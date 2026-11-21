@@ -7,6 +7,7 @@ import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.books.BookChapters
 import watch.kivo.player.core.books.BookProgress
+import watch.kivo.player.core.books.SLEEP_RESTART_WINDOW_MS
 import watch.kivo.player.core.books.SleepChoice
 import watch.kivo.player.core.books.SleepCommand
 import watch.kivo.player.core.books.SleepState
