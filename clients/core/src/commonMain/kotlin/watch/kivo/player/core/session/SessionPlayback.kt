@@ -17,6 +17,7 @@ import watch.kivo.player.api.models.Track
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.result
+import watch.kivo.player.core.Done
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.catalog.subtitleSearchFile
 import watch.kivo.player.core.player.PlayChoice
@@ -145,7 +146,7 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
             open = { openBook(it, connection, core.downloads) },
             capabilities = { core.report.report() },
             readSpeed = { session.account.currentUser().playback.bookSpeed },
-            saveSpeed = { session.account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
+            saveSpeed = { session.account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) is Done.Ok },
             scope = core.scope,
         )
         session.scope.launch { session.playsEnded.collect { model.playEnded(it.playId, it.message) } }
