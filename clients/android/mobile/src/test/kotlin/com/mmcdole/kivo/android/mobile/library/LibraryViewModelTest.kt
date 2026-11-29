@@ -104,21 +104,25 @@ class LibraryViewModelTest : CoreTest() {
     @Test
     fun whatsChosenShowsANewGridAndOpensTheLibraryNextTime() {
         val session = signIn()
-        val model = LibraryViewModel(session, "lib2")
-        val first = model.state.value.pager
-        model.grid.choose(GridSort.AddedAt)
-        model.grid.choose(model.state.value.filters.toggling(GridFilter.Genre("Drama")), settle = true)
-        model.grid.choose(LibraryTab.BookSeries)
-        assertTrue(model.state.value.pager !== first, "a new grid for what's chosen")
+        // On the main thread, as the grid's reads of the library change it there.
+        val model = onMain {
+            LibraryViewModel(session, "lib2").apply {
+                val first = state.value.pager
+                grid.choose(GridSort.AddedAt)
+                grid.choose(state.value.filters.toggling(GridFilter.Genre("Drama")), settle = true)
+                grid.choose(LibraryTab.BookSeries)
+                assertTrue(state.value.pager !== first, "a new grid for what's chosen")
+            }
+        }
         awaitValue(model.state) { it.offerRead == OfferRead.Read }
 
-        val reopened = LibraryViewModel(session, "lib2").state.value
+        val reopened = onMain { LibraryViewModel(session, "lib2").state.value }
         assertEquals(LibraryTab.BookSeries, reopened.tab)
         assertEquals(GridSort.AddedAt, reopened.sort)
         assertEquals(listOf(GridFilter.Genre("Drama")), reopened.filters.chosen)
         assertEquals(CardShape.Square, reopened.cardShape.card)
 
-        val once = LibraryViewModel(session, "lib2", oneOffSort = GridSort.ReleaseDate).state.value
+        val once = onMain { LibraryViewModel(session, "lib2", oneOffSort = GridSort.ReleaseDate).state.value }
         assertEquals(LibraryTab.Titles, once.tab)
         assertEquals(GridSort.ReleaseDate, once.sort)
         assertTrue(once.filters.isEmpty)

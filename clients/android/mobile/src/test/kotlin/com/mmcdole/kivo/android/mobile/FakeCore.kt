@@ -182,6 +182,9 @@ open class CoreTest {
 
     fun heldStore(): ViewModelStore = viewModels
 
+    /** [block]'s value, run on the main thread, as a screen calls the core: for what the core only takes from there. */
+    fun <T> onMain(block: () -> T): T = runBlocking(Dispatchers.Main) { block() }
+
     @org.junit.After
     fun tearDown() {
         // What the test started stops on the main thread before the next test takes it.
