@@ -1,5 +1,5 @@
 import { waitFor } from "@testing-library/react";
-import { delay } from "msw";
+import { delay, HttpResponse } from "msw";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { locationOf, renderApp, screen } from "@/test/render";
 import { closeEvents, http, mockIds, onRequest, problem, scenarios, sent, serveMockApi, server } from "@/test/server";
@@ -164,6 +164,15 @@ describe("Sign in with another device", () => {
     expect(await screen.findByText("K7Q-2M9", {}, { timeout: 4000 })).toBeInTheDocument();
     expect(sent("POST", "/device-codes")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
+  it("offers Retry when asking for a code gets no answer", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (SMART-TV; Linux; Tizen 7.0)");
+    serveMockApi(scenarios.signedOut);
+    server.use(http.post("/api/v1/device-codes", () => HttpResponse.error(), { once: true }));
+    const { user } = renderApp("/");
+    await user.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("K7Q-2M9")).toBeInTheDocument();
   });
 
   it("names a Tizen TV for its make, and starts a new code the moment one expires", {

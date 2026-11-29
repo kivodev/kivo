@@ -255,10 +255,15 @@ export function useBrowserLink(name: string, onSignedIn: () => void): BrowserLin
         timer = setTimeout(resolve, ms);
       });
     void (async () => {
-      const started = await client.POST("/api/v1/device-codes", {
-        body: isPackaged ? { name, ...packagedSession() } : { name, kind: "browser" },
-      });
-      if (stopped) return;
+      const started = await client
+        .POST("/api/v1/device-codes", {
+          body: isPackaged ? { name, ...packagedSession() } : { name, kind: "browser" },
+        })
+        .catch((e: unknown) => {
+          // No answer at all, as offline: the panel offers Retry.
+          if (!stopped) setError(e);
+        });
+      if (stopped || !started) return;
       if (!started.data) {
         setError(started.error ?? new Error("no answer"));
         // Too many codes pending from this address: the server says when
@@ -317,6 +322,7 @@ export function useBrowserLink(name: string, onSignedIn: () => void): BrowserLin
             setError(e);
             return;
           }
+          if (stopped) return;
           done();
           return;
         }
