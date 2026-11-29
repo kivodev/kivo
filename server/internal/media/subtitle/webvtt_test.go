@@ -2,6 +2,8 @@ package subtitle
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -24,6 +26,23 @@ func TestSRT(t *testing.T) {
 	want := "WEBVTT\n\n00:00:01.500 --> 00:00:03.000\n<i>Hello</i>\nthere\n\n00:01:02.250 --> 00:01:04.000\nArrows -> are not timings\n"
 	if string(got) != want {
 		t.Fatalf("got\n%q\nwant\n%q", got, want)
+	}
+}
+
+func TestReadFileRefusesAnOverlongFile(t *testing.T) {
+	dir := t.TempDir()
+	ok, big := filepath.Join(dir, "ok.srt"), filepath.Join(dir, "big.srt")
+	if err := os.WriteFile(ok, make([]byte, maxSize), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(big, make([]byte, maxSize+1), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := ReadFile(ok); err != nil || len(b) != maxSize {
+		t.Fatalf("a file at the limit: %d bytes, %v", len(b), err)
+	}
+	if _, err := ReadFile(big); err == nil {
+		t.Fatal("a file over the limit was read")
 	}
 }
 

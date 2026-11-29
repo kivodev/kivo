@@ -5,6 +5,8 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"io"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -23,6 +25,24 @@ var ErrFormat = errors.New("unsupported format")
 
 // maxSize caps how much is read. A feature film's subtitles are well under 1 MB.
 const maxSize = 16 << 20
+
+// ReadFile reads a text subtitle file, reading no more than a subtitle
+// file can be. A larger file fails.
+func ReadFile(path string) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	b, err := io.ReadAll(io.LimitReader(f, maxSize+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(b) > maxSize {
+		return nil, fmt.Errorf("%s is over %d bytes", path, maxSize)
+	}
+	return b, nil
+}
 
 // WebVTT converts a text subtitle file in SRT, VTT, ASS or SSA to WebVTT.
 // Text in UTF-16 with a byte-order mark is converted to UTF-8, and so is

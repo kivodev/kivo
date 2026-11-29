@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -349,7 +348,7 @@ func (s *planner) subtitleFile(ctx context.Context, f catalog.File, name string)
 // convertedSubtitle reads the text subtitle file at p, in format from,
 // and converts it to WebVTT.
 func convertedSubtitle(p string, from media.SubtitleFormat, typ string) (Media, error) {
-	b, err := os.ReadFile(p)
+	b, err := subtitle.ReadFile(p)
 	if err != nil {
 		return Media{}, err
 	}

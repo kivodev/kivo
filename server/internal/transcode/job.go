@@ -326,7 +326,7 @@ func (w *textWriter) writeFile(i int) error {
 // part's source timestamps, where an embedded track's cues would be. If the
 // file can't be read, the text track is left empty and the video goes on.
 func fileCues(t TextTrack, start time.Duration) []media.Cue {
-	b, err := os.ReadFile(t.Path)
+	b, err := subtitle.ReadFile(t.Path)
 	var cues []media.Cue
 	if err == nil {
 		cues, err = subtitle.Cues(b, t.Format)
