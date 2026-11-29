@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -137,14 +138,16 @@ internal class Downloads(
             flowOf(emptyList())
         } else {
             combine(
-                q.downloads(s.connection.serverId).asFlow().mapToList(background),
+                // Each row's stored JSON is read as the rows change, not on every progress tick.
+                q.downloads(s.connection.serverId).asFlow().mapToList(background)
+                    .map { rows -> rows.map { Stored(it, readablePlan(it), authorsOf(it)) } }.flowOn(background),
                 q.everyFile().asFlow().mapToList(background),
                 transfers.live,
                 transfers.conditions,
                 transfers.slots,
             ) { rows, files, live, conditions, slots ->
                 val byDownload = files.groupBy { it.download_id }
-                rows.map { item(it, byDownload[it.id].orEmpty(), live[it.id], conditions, it.id in slots) }
+                rows.map { item(it, byDownload[it.row.id].orEmpty(), live[it.row.id], conditions, it.row.id in slots) }
             }
         }
     }
@@ -169,6 +172,11 @@ internal class Downloads(
             pickUp()
             sync()
         }
+    }
+
+    /** Lets go of [connection]'s server as its session closes; another attached since stays. */
+    internal fun detach(connection: ServerConnection) {
+        server.update { s -> s?.takeUnless { it.connection === connection } }
     }
 
     init {
@@ -415,7 +423,7 @@ internal class Downloads(
             transfers.forget(id)
         }
         transfers.release(id)
-        fs.deleteRecursively(dir(id))
+        withContext(background) { fs.deleteRecursively(dir(id)) }
         val remote = row.remote_id ?: return
         quietly { server.value?.takeIf { it.connection.serverId == row.server_id }?.connection?.downloads?.deleteDownload(remote)?.check() }
     }
@@ -648,8 +656,12 @@ internal class Downloads(
         row.remote_id?.let { apply(id, attached().connection.downloads.getDownload(it).result()) }
     }
 
-    private fun item(row: Row, files: List<FileRow>, l: Transfers.Live?, c: Transfers.Conditions, slotted: Boolean): DownloadItem {
-        val plan = readablePlan(row)
+    /** A download's row with its stored plan and a book's authors read. */
+    private class Stored(val row: Row, val plan: ServerDownload?, val authors: String?)
+
+    private fun item(stored: Stored, files: List<FileRow>, l: Transfers.Live?, c: Transfers.Conditions, slotted: Boolean): DownloadItem {
+        val row = stored.row
+        val plan = stored.plan
         val received = files.filter { it.role == PART }.sumOf { if (it.state == DONE) it.size_bytes ?: 0 else l?.received?.get(it.name) ?: 0 }
         val status = when {
             plan == null -> DownloadStatus.Failed(row.reason ?: PLAN_UNREADABLE)
@@ -665,7 +677,7 @@ internal class Downloads(
         return DownloadItem(
             id = row.id, workId = row.work_id, versionId = plan?.versionId ?: row.asked_version.orEmpty(), title = row.title, kind = WorkKind.of(row.kind),
             seriesId = row.series_id, seriesTitle = row.series_title, season = row.season?.toInt(), episode = row.episode?.toInt(),
-            authors = authorsOf(row), quality = DownloadQuality.parseOrNull(row.quality),
+            authors = stored.authors, quality = DownloadQuality.parseOrNull(row.quality),
             durationMs = plan?.durationMs?.toLong(),
             sizeBytes = row.size_bytes, sizeExact = status == DownloadStatus.Ready || plan?.sizeExact == true,
             prepared = plan?.delivery == DownloadDelivery.Conversion, status = status,

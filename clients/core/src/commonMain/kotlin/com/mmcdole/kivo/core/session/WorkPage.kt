@@ -146,8 +146,8 @@ class WorkPage internal constructor(
     fun retry() {
         reads.retryNow()
         readWork()
-        seasonsRead?.first?.let { seasonsRead = null; readSeasons(it) }
-        episodesRead?.first?.let { episodesRead = null; readEpisodes(it) }
+        seasonsRead?.let { (id, job) -> job.cancel(); seasonsRead = null; readSeasons(id) }
+        episodesRead?.let { (id, job) -> job.cancel(); episodesRead = null; readEpisodes(id) }
     }
 
     /** Stops reading: the screen is gone. */

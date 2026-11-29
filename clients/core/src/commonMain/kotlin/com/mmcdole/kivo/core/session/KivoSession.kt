@@ -274,6 +274,8 @@ class KivoSession internal constructor(
         playback.stopBook()
         if (isSignedIn) forgetOnSignOut?.cancel()
         scope.cancel()
+        core.downloads?.detach(connection)
+        connection.close()
     }
 
     /**

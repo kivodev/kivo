@@ -573,6 +573,7 @@ class KivoSessionTest {
 
         assertTrue("b.test POST /api/v1/downloads/estimate" in h.servers.seen)
         assertFalse(a.scope.isActive)
+        assertFalse(a.http.isActive, "its connections are let go")
         assertTrue(b.scope.isActive)
         assertTrue(b.isSignedIn, "leaving a server doesn't sign the next out")
     }

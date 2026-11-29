@@ -367,6 +367,18 @@ class WorkPageTest {
     }
 
     @Test
+    fun retryReadsTheListsAgainInPlaceOfTheReadsBefore() = runTest {
+        val page = page(reads, "show")
+        page.until { it.episodeIds() != null }
+
+        page.retry()
+        runCurrent()
+
+        assertEquals(1, reads.following.count { it == "children show" })
+        assertEquals(1, reads.following.count { it.startsWith("children s") && it != "children show" })
+    }
+
+    @Test
     fun closingStopsEveryRead() = runTest {
         val page = page(reads, "show")
         page.until { it.episodeIds() != null }

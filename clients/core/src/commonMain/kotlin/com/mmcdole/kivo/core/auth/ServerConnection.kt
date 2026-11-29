@@ -193,6 +193,9 @@ internal class ServerConnection(
         responsePipeline.intercept(HttpResponsePipeline.Receive) { withContext(background) { proceed() } }
     }
 
+    /** Releases [http]'s connections: the session on it is over. */
+    fun close() = http.close()
+
     val sessions = SessionsApi(reachedAt, http)
     val setup = SetupApi(reachedAt, http)
     val users = UsersApi(reachedAt, http)
