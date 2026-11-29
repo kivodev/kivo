@@ -93,10 +93,13 @@ private class Harness(val scope: TestScope, startMs: Int = 0) {
     val engine = FakeEngine()
     val audio = FakeAudio()
     val connection = server.connection()
+
+    /** Whether opening the book fails, as when the server can't be reached. */
+    var unopenable = false
     val model = BookPlayerModel(
         engine = engine,
         audio = audio,
-        open = { BookSource(book, ServerPlays(connection.plays, connection.reachability), downloaded = false) },
+        open = { check(!unopenable) { "unreachable" }; BookSource(book, ServerPlays(connection.plays, connection.reachability), downloaded = false) },
         capabilities = { capabilities },
         userSettings = UserSettings(connection),
         scope = scope.backgroundScope,
@@ -129,6 +132,24 @@ private class Harness(val scope: TestScope, startMs: Int = 0) {
 private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
 
 class BookPlayerModelTest {
+    @Test
+    fun playAfterTheBookFailedToOpenOpensItAgain() = runTest {
+        val h = Harness(this)
+        h.unopenable = true
+        h.model.play("b1")
+        runCurrent()
+        assertEquals(PlayerStatus.Error, h.model.state.value.player.status)
+
+        h.unopenable = false
+        h.model.togglePlay()
+        runCurrent()
+        h.engine.current.onReady()
+        runCurrent()
+
+        assertEquals(PlayerStatus.Playing, h.model.state.value.player.status)
+        assertEquals("b1", h.model.state.value.workId)
+    }
+
     @Test
     fun streamsThroughThePlayAtTheUsersSpeed() = runTest {
         val h = Harness(this, startMs = 420_000)

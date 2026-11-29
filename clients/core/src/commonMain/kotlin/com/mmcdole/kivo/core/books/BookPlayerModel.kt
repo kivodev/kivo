@@ -119,7 +119,11 @@ class BookPlayerModel internal constructor(
     }
 
     fun togglePlay() {
-        val controller = controller ?: return
+        val controller = controller ?: run {
+            // The book failed to open: it's opened again.
+            if (state.value.player.status == PlayerStatus.Error) state.value.workId?.let { play(it) }
+            return
+        }
         if (state.value.player.status == PlayerStatus.Error) controller.retry() else controller.togglePlay()
     }
 

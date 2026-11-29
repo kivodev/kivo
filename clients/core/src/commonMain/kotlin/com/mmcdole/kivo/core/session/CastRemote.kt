@@ -116,6 +116,8 @@ class CastRemote internal constructor(private val session: KivoSession, private 
     private var reading: Pair<String, Job>? = null
     private var readingNext: Pair<String?, Job?>? = null
     private var ticking: Job? = null
+    /** The cast asked for last, on its way to the TV; a newer one replaces it. */
+    private var casting: Job? = null
     private var askedQualities = false
 
     init {
@@ -145,7 +147,8 @@ class CastRemote internal constructor(private val session: KivoSession, private 
         chosenQuality = null
         show { it.copy(loading = choice.workId, problem = null, status = null, quality = null) }
         read(choice.workId)
-        scope.launch {
+        casting?.cancel()
+        casting = scope.launch {
             try {
                 val load = session.cast.load(device, choice, positionMs)
                 val work = state.value.work?.takeIf { it.id == choice.workId }

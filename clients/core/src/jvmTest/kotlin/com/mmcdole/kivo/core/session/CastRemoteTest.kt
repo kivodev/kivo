@@ -226,6 +226,20 @@ class CastRemoteTest {
     }
 
     @Test
+    fun aCastChosenBeforeTheLastLoadedReplacesIt() = runTest {
+        val link = FakeLink()
+        val remote = session().cast.remote(link)
+        link.connect()
+
+        remote.cast(PlayChoice("m1"))
+        remote.cast(PlayChoice("e1"))
+        val loads = link.loads.first { all -> all.any { it.contentId == "e1" } }
+
+        assertEquals(listOf("e1"), loads.map { it.contentId })
+        assertEquals("e1", remote.state.value.loading)
+    }
+
+    @Test
     fun aRefusedTokenSaysWhyAndTryAgainCastsTheSameAgain() = runTest {
         val link = FakeLink()
         val remote = session(refuseTokens = true).cast.remote(link)
