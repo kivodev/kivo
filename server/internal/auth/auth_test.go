@@ -395,6 +395,20 @@ func TestSignInFailuresLookAlike(t *testing.T) {
 	}
 }
 
+func TestOverlongUsernameIsRefusedBeforeTheThrottle(t *testing.T) {
+	f := newFixture(t)
+	f.setUp()
+	_, err := f.auth.SignIn(context.Background(), SignInRequest{Username: strings.Repeat("a", maxSignInName+1), Password: password, RemoteIP: home})
+	if !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("err = %v, want ErrInvalidCredentials", err)
+	}
+	f.auth.throttle.mu.Lock()
+	defer f.auth.throttle.mu.Unlock()
+	if n := len(f.auth.throttle.entries); n != 0 {
+		t.Fatalf("the throttle holds %d entries", n)
+	}
+}
+
 func TestUnknownUsernameCostsAHash(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture(t)

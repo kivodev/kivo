@@ -71,15 +71,24 @@ func (s *Service) Setup(ctx context.Context, r SignInRequest) (IssuedSession, er
 	return out, nil
 }
 
+// maxSignInName is the most bytes a username given at sign-in may have.
+// It's well over any username a user can have, and keeps the throttle
+// from holding arbitrarily long names.
+const maxSignInName = 256
+
 // SignIn checks a username and password and starts a session. The new
 // session replaces the user's session on the same client. Every failure
 // returns ErrInvalidCredentials and costs one hash, whether or not the user
-// exists. Before checking anything, it may refuse with a *ThrottledError.
-// It fails with ErrBusy when all hashing capacity is in use.
+// exists, except a username too long for any user to have. Before checking
+// anything, it may refuse with a *ThrottledError. It fails with ErrBusy
+// when all hashing capacity is in use.
 func (s *Service) SignIn(ctx context.Context, r SignInRequest) (IssuedSession, error) {
 	c, err := checkRequest(r)
 	if err != nil {
 		return IssuedSession{}, err
+	}
+	if len(r.Username) > maxSignInName {
+		return IssuedSession{}, ErrInvalidCredentials
 	}
 	try, d := s.throttle.begin(r.RemoteIP, r.Username)
 	if d > 0 {
