@@ -60,8 +60,13 @@ export function drawAss(
   void instance.ready.then(() => {
     ready = true;
   });
+  // A paused video hands the same frame on every tick: it is drawn once.
+  let drawn = "";
   const stopClock = frameClock(video, (frame) => {
-    if (ready) void instance.manualRender(frame);
+    const key = `${frame.mediaTime} ${frame.width}x${frame.height}`;
+    if (!ready || key === drawn) return;
+    drawn = key;
+    void instance.manualRender(frame);
   });
   return () => {
     stopClock();
