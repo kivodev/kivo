@@ -112,11 +112,15 @@ test("changing quality starts a new play at the same place, within the cap", asy
     (r) =>
       r.method() === "POST" &&
       r.url().endsWith("/api/v1/plays") &&
-      r.postDataJSON()?.settings?.quality?.mode === "limit",
+      r.postDataJSON()?.settings?.localQuality?.mode === "limit",
   );
   await page.getByRole("menuitemradio", { name: /^480p · 2 Mb\/s/ }).click();
-  const body = (await start).postDataJSON() as { settings: { quality: { maxBitrateBps: number } }; positionMs: number };
-  expect(body.settings.quality.maxBitrateBps).toBe(2_000_000);
+  const body = (await start).postDataJSON() as {
+    settings: { localQuality: { maxBitrateBps: number }; remoteQuality: { maxBitrateBps: number } };
+    positionMs: number;
+  };
+  expect(body.settings.localQuality.maxBitrateBps).toBe(2_000_000);
+  expect(body.settings.remoteQuality.maxBitrateBps).toBe(2_000_000);
   expect(body.positionMs).toBeGreaterThan(2000);
 
   await playingPast(page, body.positionMs / 1000);

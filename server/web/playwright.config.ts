@@ -9,10 +9,11 @@ import { e2e } from "./e2e/env";
 // full browser rather than the shell.
 export default defineConfig({
   testDir: "./e2e",
-  // The TV build's remote, the TV build and the mock's runs have their own
-  // configs: playwright.remote.config.ts, playwright.tv.config.ts and
-  // playwright.mock.config.ts.
-  testIgnore: ["remote/**", "tv/**", "mock/**"],
+  // The TV build's remote, the TV build, the mock's and the packaged
+  // builds' runs have their own configs: playwright.remote.config.ts,
+  // playwright.tv.config.ts, playwright.mock.config.ts,
+  // playwright.packaged.config.ts and playwright.packaged-file.config.ts.
+  testIgnore: ["remote/**", "tv/**", "mock/**", "packaged/**", "packaged-file/**"],
   globalSetup: "./e2e/global-setup.ts",
   globalTeardown: "./e2e/global-teardown.ts",
   timeout: 90_000,

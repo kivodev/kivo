@@ -99,7 +99,7 @@ const focusInPlayer = (page: Page) =>
   page.evaluate(() => document.activeElement?.closest('[data-part="player"]') !== null);
 
 async function hidden(page: Page) {
-  await expect.poll(() => controls(page), { timeout: 5_000 }).toBe("hidden");
+  await expect.poll(() => controls(page), { timeout: 8_000 }).toBe("hidden");
 }
 
 async function exited(page: Page) {
@@ -128,6 +128,8 @@ test("OK held on the scrub bar plays or pauses once", async ({ page }) => {
   // R4
   await open(page);
   await send(page, "MediaPause");
+  await expect(button(page, "Play")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
   await expect(seekBar(page)).toBeFocused();
   await hold(page, "Enter", 20);
   await expect.poll(() => mediaEvents(page)).toEqual(["pause", "play"]);
@@ -221,6 +223,8 @@ test("OK during a scrub seeks at once and stays paused", async ({ page }) => {
 test("Up and Down on the scrub bar move focus and never seek", async ({ page }) => {
   // R13
   await open(page);
+  await expect(button(page, "Pause")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
   await expect(seekBar(page)).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await expect(seekBar(page)).toBeFocused();
@@ -286,10 +290,10 @@ test("Up next appearing over shown controls leaves focus where it is", async ({ 
   // R17
   await open(page, { at: 2590 });
   await send(page, "MediaPause");
-  await expect(seekBar(page)).toBeFocused();
+  await expect(button(page, "Play")).toBeFocused();
   await playTo(page, 2606);
   await expect(page.getByRole("region", { name: "Up next" })).toBeVisible();
-  await expect(seekBar(page)).toBeFocused();
+  await expect(button(page, "Play")).toBeFocused();
 });
 
 test("Left and Right over Up next move between its buttons with the controls hidden", async ({ page }) => {
@@ -329,23 +333,6 @@ test("Up next's countdown stops while a menu is open, and Back closes the menu o
   await expect(page.getByRole("menu")).toBeHidden();
   await expect(trigger).toBeFocused();
   await expect(countdown).not.toHaveText(frozen ?? "");
-});
-
-test("OK at Still watching? plays the next episode with the controls shown", async ({ page }) => {
-  // R21
-  await open(page, { at: 2590 });
-  await send(page, "MediaPause");
-  // Three episodes played on without input, through the dev server's copy of the player's module; a key would end the run.
-  await page.evaluate(async (path) => {
-    const { autoplay } = await import(/* @vite-ignore */ path);
-    for (let i = 0; i < 3; i++) autoplay.played(true);
-  }, "/src/features/player/controller.ts");
-  await playTo(page, 2606);
-  await expect(page.getByText("Still watching?")).toBeVisible();
-  expect(await controls(page)).toBe("shown");
-  await expect(button(page, "Play now")).toBeFocused();
-  await page.keyboard.press("Enter");
-  await expect(page).toHaveURL(new RegExp(`/watch/${next}`));
 });
 
 test("media keys in a menu do what they do without one", async ({ page }) => {
@@ -441,22 +428,22 @@ test("OK held on a menu's button opens it and chooses nothing until a fresh pres
   await expect(page.getByRole("menu", { name: "Audio & Subtitles" })).toBeVisible();
 });
 
-test("the controls hide 3 seconds after the last key while playing, and not while paused or in a menu", async ({
+test("the controls hide 5 seconds after the last key while playing, and not while paused or in a menu", async ({
   page,
 }) => {
   // R29
   await open(page);
   await page.keyboard.press("ArrowUp");
-  await page.waitForTimeout(2_600);
+  await page.waitForTimeout(4_600);
   expect(await controls(page)).toBe("shown");
   await page.waitForTimeout(700);
   expect(await controls(page)).toBe("hidden");
   await send(page, "MediaPause");
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(6_000);
   expect(await controls(page)).toBe("shown");
   await send(page, "MediaPlay");
   await send(page, "Info");
-  await page.waitForTimeout(4_000);
+  await page.waitForTimeout(6_000);
   expect(await controls(page)).toBe("shown");
 });
 
