@@ -187,7 +187,7 @@ private struct DownloadGlyph: View {
     }
 
     /// The ring's fill: the same share of the whole job as the badge's percent.
-    private var done: Double { Double(item.flatMap(DownloadWords.done) ?? 0) / 100 }
+    private var done: Double { Double(item?.done?.intValue ?? 0) / 100 }
 }
 
 /// A download's progress as a ring filling from the top, dashed while the

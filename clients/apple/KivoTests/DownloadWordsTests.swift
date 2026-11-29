@@ -51,7 +51,7 @@ final class DownloadWordsTests: XCTestCase {
             DownloadWords.line(item(ready, kind: .book, authors: "Frank Herbert", quality: .original, size: 320_000_000), display: display),
             "Frank Herbert · 320 MB"
         )
-        XCTAssertNil(DownloadWords.progress(item(ready)))
+        XCTAssertNil(item(ready).progress)
     }
 
     func testNoRowSaysAResolution() {
@@ -103,18 +103,18 @@ final class DownloadWordsTests: XCTestCase {
     }
 
     func testTheRingIsTheLinesPercentAndTurnsUntilThereIsOne() {
-        let queued = DownloadWords.progress(item(DownloadStatusQueued.shared))
+        let queued = item(DownloadStatusQueued.shared).progress
         XCTAssertEqual(queued, DownloadProgress(stage: .queued, percent: nil))
         XCTAssertEqual(queued?.active, false)
-        let converting = DownloadWords.progress(item(preparing(0.45), prepared: true))
-        XCTAssertEqual(converting, DownloadProgress(stage: .preparing, percent: 22))
-        XCTAssertEqual(converting?.fraction, 0.22)
+        let converting = item(preparing(0.45), prepared: true).progress
+        XCTAssertEqual(converting, DownloadProgress(stage: .preparing, percent: KotlinInt(int: 22)))
+        XCTAssertEqual(converting?.fraction?.floatValue, 0.22)
         XCTAssertEqual(converting?.active, true)
-        XCTAssertNil(DownloadWords.progress(item(preparing(0)))?.fraction)
-        XCTAssertEqual(DownloadWords.progress(item(downloading(63)))?.active, true)
-        let paused = DownloadWords.progress(item(DownloadStatusPaused(receivedBytes: 40, totalBytes: 100), prepared: true))
-        XCTAssertEqual(paused?.percent, 70)
-        XCTAssertEqual(paused?.fraction, 0.7)
+        XCTAssertNil(item(preparing(0)).progress?.fraction)
+        XCTAssertEqual(item(downloading(63)).progress?.active, true)
+        let paused = item(DownloadStatusPaused(receivedBytes: 40, totalBytes: 100), prepared: true).progress
+        XCTAssertEqual(paused?.percent?.intValue, 70)
+        XCTAssertEqual(paused?.fraction?.floatValue, 0.7)
         XCTAssertEqual(paused?.active, false)
     }
 
@@ -123,7 +123,7 @@ final class DownloadWordsTests: XCTestCase {
         let queued = episode(DownloadStatusQueued.shared)
         let eight = Array(repeating: queued, count: 8)
         XCTAssertEqual(show([episode(preparing(0.52)), episode(preparing(0.40))]), "Downloading · 23%")
-        XCTAssertEqual(DownloadWords.progress(show: [episode(preparing(0.52))])?.stage, .downloading)
+        XCTAssertEqual(showProgress(episodes: [episode(preparing(0.52))])?.stage, .downloading)
         XCTAssertEqual(show([episode(ready), episode(downloading(50))] + eight), "Downloading · 17%")
         XCTAssertEqual(show([episode(ready), episode(downloading(50), prepared: false)] + eight), "Downloading · 15%")
         XCTAssertEqual(show([episode(preparing(0.8)), episode(downloading(30))]), "Downloading · 52%")
@@ -148,7 +148,7 @@ final class DownloadWordsTests: XCTestCase {
             item(DownloadStatusFailed(reason: "notEnoughSpace"), kind: .episode, season: 3, episode: 3),
         ]
         XCTAssertEqual(DownloadWords.line(show: Array(episodes.prefix(2)), display: display), "2 episodes · 790 MB")
-        XCTAssertNil(DownloadWords.progress(show: Array(episodes.prefix(2))))
+        XCTAssertNil(showProgress(episodes: Array(episodes.prefix(2))))
         XCTAssertEqual(DownloadWords.line(show: [episodes[0], episodes[2]], display: display), "1 episode · 380 MB")
     }
 
@@ -157,6 +157,6 @@ final class DownloadWordsTests: XCTestCase {
         XCTAssertEqual(DownloadWords.line(failed, display: display), "Not enough space")
         XCTAssertEqual(DownloadWords.line(item(DownloadStatusFailed(reason: "checkFailed")), display: display), "Didn't finish")
         XCTAssertEqual(DownloadWords.line(item(DownloadStatusFailed(reason: "notPlayable")), display: display), "Can't play here")
-        XCTAssertNil(DownloadWords.progress(failed))
+        XCTAssertNil(failed.progress)
     }
 }

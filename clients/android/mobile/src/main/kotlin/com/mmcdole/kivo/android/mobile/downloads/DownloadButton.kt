@@ -57,10 +57,12 @@ import com.mmcdole.kivo.android.mobile.ui.ActionLabel
 import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.api.models.DownloadOption
 import com.mmcdole.kivo.core.display.size
+import com.mmcdole.kivo.core.downloads.DownloadStage
 import com.mmcdole.kivo.core.downloads.DownloadStart
 import com.mmcdole.kivo.core.downloads.DownloadStatus
 import com.mmcdole.kivo.core.downloads.downloadProblem
 import com.mmcdole.kivo.core.downloads.downloadQuality
+import com.mmcdole.kivo.core.downloads.progress
 import com.mmcdole.kivo.core.settings.DownloadQuality
 
 /** What a detail page's Download button does, by its state's own words. */
@@ -139,7 +141,7 @@ fun DownloadButton(state: DownloadUiState, book: Boolean, actions: DownloadActio
 @Composable
 private fun Glyph(state: DownloadUiState) {
     val item = state.item
-    val progress = item?.let { DownloadWords.progress(it) }
+    val progress = item?.progress
     when {
         item == null && state.asking -> DownloadRing(0f, dashed = true, size = 22.dp, modifier = Modifier.testTag("asking"))
         item == null -> Icon(Icons.Default.Download, null)
@@ -147,7 +149,7 @@ private fun Glyph(state: DownloadUiState) {
         item.status is DownloadStatus.Failed -> Icon(Icons.Default.ErrorOutline, stringResource(R.string.mobile_download_failed), tint = MaterialTheme.colorScheme.error)
         progress != null -> ProgressRing(
             progress,
-            center = if (item.status is DownloadStatus.Paused) Icons.Default.Download else Icons.Default.Stop.takeIf { progress.stage != Stage.Queued },
+            center = if (item.status is DownloadStatus.Paused) Icons.Default.Download else Icons.Default.Stop.takeIf { progress.stage != DownloadStage.Queued },
             size = 22.dp,
             modifier = Modifier.testTag("progress"),
         )

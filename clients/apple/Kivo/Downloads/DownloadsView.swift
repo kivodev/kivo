@@ -318,7 +318,7 @@ private struct ShowRow: View {
                         Image(systemName: "exclamationmark.circle")
                             .font(.title3)
                             .foregroundStyle(palette.danger)
-                    } else if let progress = DownloadWords.progress(show: episodes) {
+                    } else if let progress = showProgress(episodes: episodes) {
                         DownloadRowRing(progress: progress)
                     } else {
                         Image(systemName: "chevron.right")
@@ -399,7 +399,7 @@ private struct DownloadRowRing: View {
                         .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1) * 360))
                 }
-            } else if let fraction = progress.fraction, fraction > 0 {
+            } else if let fraction = progress.fraction?.doubleValue, fraction > 0 {
                 Circle()
                     .trim(from: 0, to: min(fraction, 1))
                     .stroke(tint, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
@@ -509,7 +509,7 @@ struct DownloadRow: View {
                     .accessibilityLabel(Text("Retry"))
                     .accessibilityIdentifier("download-retry")
                 default:
-                    if let progress = DownloadWords.progress(item) {
+                    if let progress = item.progress {
                         DownloadRowRing(progress: progress)
                             .accessibilityHidden(true)
                     }
@@ -529,7 +529,7 @@ struct DownloadRow: View {
         Button {
             act(action)
         } label: {
-            if let progress = DownloadWords.progress(item) {
+            if let progress = item.progress {
                 DownloadRowRing(progress: progress, symbol: symbol)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())

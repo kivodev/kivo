@@ -77,8 +77,11 @@ import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.tapAndHold
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.downloads.DownloadItem
+import com.mmcdole.kivo.core.downloads.DownloadProgress
 import com.mmcdole.kivo.core.downloads.DownloadStatus
 import com.mmcdole.kivo.core.downloads.WaitReason
+import com.mmcdole.kivo.core.downloads.progress
+import com.mmcdole.kivo.core.downloads.showProgress
 import java.io.File
 
 /**
@@ -269,7 +272,7 @@ private fun DownloadRow(item: DownloadItem, model: RowActions, numbered: Boolean
 /** The end of a row: what it can do while it's under way, or failed; nothing once it's here. */
 @Composable
 private fun RowEnd(item: DownloadItem, model: RowActions) {
-    val progress = DownloadWords.progress(item)
+    val progress = item.progress
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
         when (val status = item.status) {
             is DownloadStatus.Downloading -> RingButton(progress, Icons.Default.Pause, stringResource(R.string.mobile_pause_download), "pause") { model.pause(item.id) }
@@ -320,7 +323,7 @@ private fun ShowRow(show: ShowDownloads, onOpen: () -> Unit, onDelete: () -> Uni
             LocalArtwork(show.episodes.firstNotNullOfOrNull { it.posterPath } ?: show.episodes.first().artworkPath, Modifier.size(56.dp, 84.dp))
             RowText(show.title, showLine(show.episodes), failed = show.episodes.all { it.status is DownloadStatus.Failed }, Modifier.weight(1f))
             Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                val progress = DownloadWords.progress(show.episodes)
+                val progress = showProgress(show.episodes)
                 when {
                     show.episodes.any { it.status is DownloadStatus.Failed } -> Icon(Icons.Default.ErrorOutline, stringResource(R.string.mobile_download_failed), tint = MaterialTheme.colorScheme.error)
                     progress != null -> ProgressRing(progress)

@@ -24,6 +24,8 @@ import com.mmcdole.kivo.core.downloads.DownloadStatus
 import com.mmcdole.kivo.core.downloads.DownloadTransport
 import com.mmcdole.kivo.core.downloads.TransferEvent
 import com.mmcdole.kivo.core.downloads.TransferRequest
+import com.mmcdole.kivo.core.downloads.done
+import com.mmcdole.kivo.core.downloads.showProgress
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.play.PlayerStatus
 import com.mmcdole.kivo.core.session.PlayerExit
@@ -159,7 +161,7 @@ class DownloadsViewModelTest : CoreTest() {
         val done = awaitValue(model.state) { it.download?.item?.status == DownloadStatus.Ready }
         assertEquals(false, done.download?.asking)
         assertTrue(asked.single().contains("\"quality\":\"high\""), asked.single())
-        assertEquals(DownloadWords.done(done.download!!.item!!), 100)
+        assertEquals(done.download!!.item!!.done, 100)
     }
 
     @Test
@@ -175,7 +177,7 @@ class DownloadsViewModelTest : CoreTest() {
         val state = awaitValue(model.state) { s -> s.movies.size == 1 && s.shows.singleOrNull()?.episodes?.all { it.status == DownloadStatus.Ready } == true }
         assertEquals("Charade", state.movies.single().title)
         assertEquals("Show", state.shows.single().title)
-        assertEquals(null, DownloadWords.progress(state.shows.single().episodes), "every episode is here")
+        assertEquals(null, showProgress(state.shows.single().episodes), "every episode is here")
         assertTrue(awaitValue(model.state) { it.storage != null }.storage!!.usedBytes >= movie.size * 3L)
 
         val show = DownloadsViewModel(downloads, "show")

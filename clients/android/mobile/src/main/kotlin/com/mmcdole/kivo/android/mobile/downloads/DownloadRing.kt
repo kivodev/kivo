@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.mmcdole.kivo.core.downloads.DownloadProgress
+import com.mmcdole.kivo.core.downloads.DownloadStage
 
 /**
  * A download's progress as a ring filling from the top: dashed while the
@@ -79,7 +81,7 @@ fun ProgressRing(progress: DownloadProgress, modifier: Modifier = Modifier, cent
         progress.fraction,
         modifier.semantics { contentDescription = state },
         active = progress.active,
-        dashed = progress.stage == Stage.Queued,
+        dashed = progress.stage == DownloadStage.Queued,
         center = center,
         size = size,
     )
