@@ -958,6 +958,9 @@ func TestWatcherTakesUpLibraryChangesAtOnce(t *testing.T) {
 		if !slices.Contains(fake.added, catalogtest.Abs("/n")) {
 			t.Fatalf("watches %v after adding a folder; want it", fake.added)
 		}
+		if !slices.Contains(fake.removed, catalogtest.Abs("/m")) {
+			t.Fatalf("removed watches %v after dropping a folder; want it", fake.removed)
+		}
 		h.clearRequests()
 
 		fake.events <- fsnotify.Event{Name: catalogtest.Abs("/n/new.mkv"), Op: fsnotify.Create}

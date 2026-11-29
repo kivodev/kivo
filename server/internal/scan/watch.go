@@ -152,7 +152,8 @@ type quietDir struct {
 }
 
 // sync adds watches for every folder and every directory a scan recorded, so
-// the watcher never lists the tree itself.
+// the watcher never lists the tree itself. It removes the watches of folders
+// no library has any more.
 func (w *watcher) sync(ctx context.Context) {
 	libs, err := w.s.deps.Catalog.Libraries(ctx)
 	if err != nil {
@@ -164,8 +165,21 @@ func (w *watcher) sync(ctx context.Context) {
 		for _, r := range l.Folders {
 			w.folders[r.Path] = r.ID
 			paths[r.ID] = r.Path
-			w.add(r.Path)
 		}
+	}
+	var removed bool
+	for p := range w.watched {
+		if _, _, ok := w.folderOf(p); !ok {
+			_ = w.n.Remove(p)
+			delete(w.watched, p)
+			removed = true
+		}
+	}
+	if removed {
+		w.full = false
+	}
+	for path := range w.folders {
+		w.add(path)
 	}
 	dirs, err := w.s.q.AllDirs(ctx)
 	if err != nil {
