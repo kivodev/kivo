@@ -3506,6 +3506,7 @@ paths:
       tags: [images]
       x-kivo-access: public
       x-kivo-receiver: true
+      security: []
       parameters:
         - name: width
           in: query
@@ -3522,7 +3523,7 @@ paths:
               schema: {type: string, format: binary}
         "304":
           description: Not modified.
-        "401": {$ref: "#/components/responses/Unauthorized"}
+        "400": {$ref: "#/components/responses/BadRequest"}
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 

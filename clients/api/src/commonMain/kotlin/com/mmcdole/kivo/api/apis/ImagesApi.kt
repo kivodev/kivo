@@ -64,7 +64,7 @@ open class ImagesApi : ApiClient {
     @Suppress("UNCHECKED_CAST")
     open suspend fun getImage(id: kotlin.String, width: kotlin.Int? = null): HttpResponse<com.mmcdole.kivo.api.infrastructure.OctetByteArray> {
 
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+        val localVariableAuthNames = listOf<String>()
 
         val localVariableBody = 
             io.ktor.client.utils.EmptyContent
@@ -78,7 +78,7 @@ open class ImagesApi : ApiClient {
             "/api/v1/images/{id}".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
-            requiresAuthentication = true,
+            requiresAuthentication = false,
         )
 
         return request(
