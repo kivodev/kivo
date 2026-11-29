@@ -6455,6 +6455,12 @@ components:
           description: The original's height in pixels, when known.
         selected: {type: boolean}
         image: {$ref: "#/components/schemas/ImageRef"}
+        previewUrl:
+          type: string
+          description: |
+            For a provider's image not yet chosen, the provider's URL of a
+            small copy, for the client to show. The image route has no
+            preview of it.
 
     ArtworkType:
       type: string

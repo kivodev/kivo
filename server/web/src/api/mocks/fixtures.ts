@@ -756,6 +756,8 @@ export function createMockApi(): MockApi {
         height: 3000,
         selected: false,
         image: { id, width: 2000, height: 3000 },
+        // The provider's small copy, which the mock serves from its own image route.
+        previewUrl: `/api/v1/images/${id}?width=240`,
       };
     });
     return [

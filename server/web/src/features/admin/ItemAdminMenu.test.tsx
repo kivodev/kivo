@@ -48,6 +48,10 @@ describe("Item admin menu", () => {
     expect(within(posters).getByRole("button", { name: /^Current/ })).toHaveAttribute("aria-pressed", "true");
     const choices = within(posters).getAllByRole("button", { name: "TMDb · English · 2000 × 3000" });
     expect(choices).toHaveLength(3);
+    // TMDb's choices load from TMDb's own small copies, as they come into view.
+    const offered = api.artwork.filter((a) => a.type === "poster" && !a.selected);
+    expect(choices.map((c) => c.querySelector("img")?.getAttribute("src"))).toEqual(offered.map((a) => a.previewUrl));
+    expect(choices[0]?.querySelector("img")).toHaveAttribute("loading", "lazy");
 
     await user.click(choices[1] as HTMLElement);
     await waitFor(() => expect(sent("POST", "/works/{id}/artwork/{artworkId}/select")).toHaveLength(1));

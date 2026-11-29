@@ -88,31 +88,28 @@ func TestListArtwork(t *testing.T) {
 	}
 }
 
-// Offered artwork's preview is made the first time it is shown, from TMDb's
-// image at a small size, re-encoded at the kind's smallest width.
+// Offered TMDb artwork carries TMDb's URL of a small copy for the client to
+// show, and the image route makes no preview of it.
 func TestArtworkPreview(t *testing.T) {
 	e := newEnv(t)
+	tmdbPreviews := strings.TrimSuffix(tmdbImages, "original")
 	_, folder := e.b.Library(catalog.Movies)
 	w := e.movie(folder, duneRel)
 	artworks := e.artwork(w, artworkPoster)
-	path, err := e.s.ImagePath(ctx, artworks[0].ID, 480)
-	if err != nil {
-		t.Fatal(err)
+	if artworks[0].Preview != tmdbPreviews+"w342/dune-poster-en.jpg" {
+		t.Errorf("preview %q", artworks[0].Preview)
 	}
-	if filepath.Base(path) != artworks[0].ID.String()+"-240.webp" {
-		t.Errorf("preview at %s", path)
+	if _, err := e.s.ImagePath(ctx, artworks[0].ID, 240); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a TMDb image's preview: %v", err)
 	}
-	if e.fx.count("/t/p/w342/dune-poster-en.jpg") != 1 || e.fx.count("/t/p/original/dune-poster-en.jpg") != 0 {
-		t.Error("the preview wasn't fetched at TMDb's small size")
-	}
-	if _, err := e.s.ImagePath(ctx, artworks[0].ID, 240); err != nil || e.fx.count("/t/p/w342/dune-poster-en.jpg") != 1 {
-		t.Errorf("a made preview was fetched again: %v", err)
+	if e.fx.count("/t/p/w342/dune-poster-en.jpg") != 0 || e.fx.count("/t/p/original/dune-poster-en.jpg") != 0 {
+		t.Error("the server fetched the TMDb image")
 	}
 	if _, err := e.s.ImagePath(ctx, id.New(), 240); !errors.Is(err, ErrNotFound) {
 		t.Errorf("an unknown ID: %v", err)
 	}
 
-	// Every kind's preview is fetched at that kind's TMDb size.
+	// Every kind's preview is TMDb's at that kind's size.
 	_, shows := e.b.Library(catalog.Shows)
 	series := e.b.Work(catalog.WorkInput{Kind: catalog.KindSeries, Title: "The Expanse",
 		ExternalIDs: []catalog.ExternalID{catalogID("tmdb", "series", "63639")}})
@@ -126,12 +123,8 @@ func TestArtworkPreview(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		name := strings.TrimPrefix(row.Origin, tmdbImages)
-		if _, err := e.s.ImagePath(ctx, a.ID, 0); err != nil {
-			t.Fatalf("%s: %v", tc.kind, err)
-		}
-		if e.fx.count("/t/p/"+tc.size+name) != 1 || e.fx.count("/t/p/original"+name) != 0 {
-			t.Errorf("the %s preview of %s wasn't fetched at %s", tc.kind, name, tc.size)
+		if want := tmdbPreviews + tc.size + strings.TrimPrefix(row.Origin, tmdbImages); a.Preview != want {
+			t.Errorf("the %s preview is %q, want %q", tc.kind, a.Preview, want)
 		}
 	}
 }

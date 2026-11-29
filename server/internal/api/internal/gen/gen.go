@@ -2076,6 +2076,11 @@ type Artwork struct {
 	// Language The text's language (ISO 639-1); absent for textless or unknown.
 	Language *string `json:"language,omitempty"`
 
+	// PreviewURL For a provider's image not yet chosen, the provider's URL of a
+	// small copy, for the client to show. The image route has no
+	// preview of it.
+	PreviewURL *string `json:"previewUrl,omitempty"`
+
 	// Provider For `provider`, which one.
 	Provider *ArtworkProvider `json:"provider,omitempty"`
 	Selected bool             `json:"selected"`

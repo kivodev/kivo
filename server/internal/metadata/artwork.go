@@ -48,7 +48,8 @@ const MaxUpload = maxImageBytes
 // Artwork is one image an admin can choose for a work. It is either the
 // work's current artwork of a kind, or an image offered from TMDb or from a
 // file next to the media. SelectArtwork takes its ID, and ImagePath serves
-// it by ID. For artwork not yet chosen, ImagePath serves a preview.
+// it by ID. For a file not yet chosen, ImagePath serves a preview. A
+// provider's image not yet chosen has none: clients show its Preview.
 type Artwork struct {
 	ID            id.ID
 	Kind          string
@@ -58,6 +59,7 @@ type Artwork struct {
 	Width, Height int    // the original's size, zero when unknown
 	Selected      bool   // whether this is the work's current artwork of its kind
 	Blurhash      string // set only on the selected one
+	Preview       string // a provider's image not yet chosen: the provider's URL of a small copy
 }
 
 // requestTimeout bounds Artwork and SelectArtwork, since a client waits on
@@ -140,7 +142,11 @@ func (s *Service) Artwork(ctx context.Context, v users.Viewer, work id.ID, kind 
 				if err != nil {
 					return err
 				}
-				out = append(out, Artwork{ID: cid, Kind: k, Source: c.source, Provider: c.provider, Language: c.lang, Width: c.width, Height: c.height})
+				a := Artwork{ID: cid, Kind: k, Source: c.source, Provider: c.provider, Language: c.lang, Width: c.width, Height: c.height}
+				if c.source == sourceProvider {
+					a.Preview = cmp.Or(c.preview, c.origin)
+				}
+				out = append(out, a)
 			}
 			d, err := q.DropArtwork(ctx, dbq.DropArtworkParams{WorkID: work, Kind: k, ListedAt: now})
 			if err != nil {
@@ -321,10 +327,9 @@ func (s *Service) put(ctx context.Context, work id.ID, p dbq.InsertImageParams) 
 	}), nil
 }
 
-// previewPath returns the path of an offered image's preview. The preview is
-// made the first time it is asked for, from TMDb's image at a small size or
-// from the file next to the media. It is re-encoded at the kind's smallest
-// width.
+// previewPath returns the path of an offered file's preview. The preview is
+// made the first time it is asked for, from the file next to the media,
+// re-encoded at the kind's smallest width. A provider's image has none.
 func (s *Service) previewPath(ctx context.Context, artwork id.ID) (string, error) {
 	c, err := s.q.GetArtwork(ctx, artwork)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -333,12 +338,15 @@ func (s *Service) previewPath(ctx context.Context, artwork id.ID) (string, error
 	if err != nil {
 		return "", err
 	}
+	if c.Source != sourceLocal {
+		return "", fmt.Errorf("%w: image %s has no preview here", ErrNotFound, artwork)
+	}
 	width := imageWidths[c.Kind][0]
 	p := s.path(c.ID, width)
 	if _, err := os.Stat(p); err == nil {
 		return p, nil
 	}
-	data, err := s.previewData(ctx, c)
+	data, err := s.artworkData(ctx, c)
 	if err == nil {
 		_, err = s.encodeAs(ctx, c.ID, c.Kind, []int{width}, data)
 	}
@@ -354,12 +362,6 @@ func (s *Service) previewPath(ctx context.Context, artwork id.ID) (string, error
 // artworkData reads an offered image in full.
 func (s *Service) artworkData(ctx context.Context, c dbq.Artwork) ([]byte, error) {
 	return s.readArtwork(ctx, c, c.Origin)
-}
-
-// previewData reads an offered image for its preview. A provider's image is
-// fetched from the smaller copy the provider offered, if any.
-func (s *Service) previewData(ctx context.Context, c dbq.Artwork) ([]byte, error) {
-	return s.readArtwork(ctx, c, cmp.Or(c.Preview.String, c.Origin))
 }
 
 // readArtwork reads an offered image. A local image is read from its file

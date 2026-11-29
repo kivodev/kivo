@@ -67,14 +67,14 @@ const (
 // ImagePath returns the file to serve for an image about width pixels wide.
 // It picks the smallest stored width at least that wide, else the largest.
 //
-// Every stored file was re-encoded by the server, so no provider URL and no
-// original file ever reaches a client. If the image is missing a width its
+// Every stored file was re-encoded by the server, so no original file ever
+// reaches a client. If the image is missing a width its
 // kind now has, the widest stored width below it is served until the work's
 // next refresh encodes it again. If the cache lost the file, ImagePath
 // returns ErrNotFound and writes nothing; the work's next refresh rebuilds
 // it.
 //
-// For the ID of an image that Artwork offers as a choice, ImagePath serves
+// For the ID of a file that Artwork offers as a choice, ImagePath serves
 // its preview.
 func (s *Service) ImagePath(ctx context.Context, img id.ID, width int) (string, error) {
 	row, err := s.q.GetImage(ctx, img)

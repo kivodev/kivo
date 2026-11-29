@@ -4622,6 +4622,12 @@ export interface components {
             height?: number;
             selected: boolean;
             image: components["schemas"]["ImageRef"];
+            /**
+             * @description For a provider's image not yet chosen, the provider's URL of a
+             *     small copy, for the client to show. The image route has no
+             *     preview of it.
+             */
+            previewUrl?: string;
         };
         /**
          * @description An image's role.

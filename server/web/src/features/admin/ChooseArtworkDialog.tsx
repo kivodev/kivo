@@ -39,6 +39,9 @@ function useTypeName() {
   return (type: ArtworkType) => names[type] ?? type;
 }
 
+/** A provider preview's box, as Artwork draws its shapes. */
+const aspects = { poster: "aspect-poster", square: "aspect-square", landscape: "aspect-landscape" } as const;
+
 const uploadTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxUploadBytes = 25 << 20;
 
@@ -90,6 +93,7 @@ function ArtworkGrid({ work, type }: { work: WorkDetail; type: ArtworkType }) {
   const words = useArtworkWords();
   const [refused, setRefused] = useState<string>();
   const poster = type === "poster";
+  const shape: keyof typeof aspects = poster ? (work.kind === "book" ? "square" : "poster") : "landscape";
   const label = useTypeName()(type);
 
   const send = (files: FileList | null) => {
@@ -133,13 +137,23 @@ function ArtworkGrid({ work, type }: { work: WorkDetail; type: ArtworkType }) {
                 onPress={() => select.mutate({ params: { path: { id: work.id, artworkId: a.id } } })}
                 className={`flex w-full cursor-pointer flex-col gap-1 rounded-md border-2 p-1 text-left data-disabled:cursor-default ${a.selected ? "border-accent" : "border-transparent hover:border-border"}`}
               >
-                <Artwork
-                  image={a.image}
-                  title={label}
-                  shape={poster ? (work.kind === "book" ? "square" : "poster") : "landscape"}
-                  fit={type === "logo" ? "contain" : "cover"}
-                  width={poster ? 160 : 240}
-                />
+                {a.previewUrl ? (
+                  // A provider's choice loads straight from the provider, as it comes into view.
+                  <img
+                    src={a.previewUrl}
+                    alt={label}
+                    loading="lazy"
+                    className={`w-full rounded-md bg-placeholder ${aspects[shape]} ${type === "logo" ? "object-contain" : "object-cover"}`}
+                  />
+                ) : (
+                  <Artwork
+                    image={a.image}
+                    title={label}
+                    shape={shape}
+                    fit={type === "logo" ? "contain" : "cover"}
+                    width={poster ? 160 : 240}
+                  />
+                )}
                 <span className="truncate text-xs text-text-muted">
                   {a.selected ? <Trans>Current</Trans> : words.sourceLine(a)}
                 </span>

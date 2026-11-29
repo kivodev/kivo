@@ -41,6 +41,7 @@ import kotlinx.serialization.encoding.*
  * @param language The text's language (ISO 639-1); absent for textless or unknown.
  * @param width The original's width in pixels, when known.
  * @param height The original's height in pixels, when known.
+ * @param previewUrl For a provider's image not yet chosen, the provider's URL of a small copy, for the client to show. The image route has no preview of it. 
  */
 @Serializable
 
@@ -69,7 +70,10 @@ data class Artwork (
     @SerialName(value = "width") val width: kotlin.Int? = null,
 
     /* The original's height in pixels, when known. */
-    @SerialName(value = "height") val height: kotlin.Int? = null
+    @SerialName(value = "height") val height: kotlin.Int? = null,
+
+    /* For a provider's image not yet chosen, the provider's URL of a small copy, for the client to show. The image route has no preview of it.  */
+    @SerialName(value = "previewUrl") val previewUrl: kotlin.String? = null
 
 ) {
 

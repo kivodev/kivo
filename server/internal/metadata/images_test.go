@@ -237,14 +237,11 @@ func TestPruneImages(t *testing.T) {
 	e.mustRefresh(w)
 	poster := e.images(w)[artworkPoster]
 	artworks := e.artwork(w, artworkPoster)
-	preview, err := e.s.ImagePath(ctx, artworks[len(artworks)-1].ID, 240)
-	if err != nil {
-		t.Fatal(err)
-	}
+	preview := e.s.path(artworks[len(artworks)-1].ID, 240)
 	upload := filepath.Join(e.uploads, "kept.png")
 	orphan := e.s.path(id.New(), 240)
 	leftover := filepath.Join(e.cache, "images", cachedir.Temp, id.New().String()+".src")
-	for _, p := range []string{upload, orphan, leftover} {
+	for _, p := range []string{preview, upload, orphan, leftover} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}

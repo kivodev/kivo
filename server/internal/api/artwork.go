@@ -75,11 +75,12 @@ func (h *handlers) SelectWorkArtwork(ctx context.Context, req gen.SelectWorkArtw
 	return gen.SelectWorkArtwork200JSONResponse(artwork(a)), nil
 }
 
-// artwork is an image to choose, shown through the image route by its ID.
+// artwork is an image to choose, shown through the image route by its ID,
+// or from the provider's preview URL when it has one.
 func artwork(a metadata.Artwork) gen.Artwork {
 	return gen.Artwork{
 		ID: a.ID, Type: gen.ArtworkType(a.Kind), Source: gen.ArtworkSource(a.Source), Provider: optAs[gen.ArtworkProvider](a.Provider), Language: opt(a.Language),
-		Width: opt(a.Width), Height: opt(a.Height), Selected: a.Selected,
+		Width: opt(a.Width), Height: opt(a.Height), Selected: a.Selected, PreviewURL: opt(a.Preview),
 		Image: gen.ImageRef{ID: a.ID, Blurhash: opt(a.Blurhash), Width: opt(a.Width), Height: opt(a.Height)},
 	}
 }

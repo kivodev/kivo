@@ -244,11 +244,11 @@ func (s *Server) recoverer(next http.Handler) http.Handler {
 }
 
 // contentSecurityPolicy keeps the web client to its own origin. It also
-// allows blob and data URLs for media and images, WebAssembly, and
-// Google's Cast sender library over the page's own scheme. It forbids
-// framing.
+// allows blob and data URLs for media and images, TMDb's images for the
+// previews in Choose artwork, WebAssembly, and Google's Cast sender library
+// over the page's own scheme. It forbids framing.
 const contentSecurityPolicy = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' www.gstatic.com; worker-src 'self' blob:; " +
-	"media-src 'self' blob: data:; img-src 'self' data: blob:; connect-src 'self'; style-src 'self'; " +
+	"media-src 'self' blob: data:; img-src 'self' data: blob: https://image.tmdb.org; connect-src 'self'; style-src 'self'; " +
 	"object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
 
 func (s *Server) headers(next http.Handler) http.Handler {
