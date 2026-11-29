@@ -20,6 +20,8 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   const [book, setBook] = useState<WorkDetail>();
   const audioRef = useRef<HTMLAudioElement>(null);
   const controllerRef = useRef<PlayerController | null>(null);
+  // Counts closes and the unmount, so a player whose code loads after one doesn't start.
+  const closes = useRef(0);
   const speed = useSuspenseQuery(currentUserQueries.current()).data.playback.bookSpeed ?? 1;
   const update = useUpdateCurrentUser();
 
@@ -35,7 +37,9 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
     const audio = audioRef.current;
     if (!audio) return undefined;
     if (!controllerRef.current) {
+      const opened = closes.current;
       const { PlayerController } = await import("./controller");
+      if (closes.current !== opened) return undefined;
       controllerRef.current ??= new PlayerController(audio, dispatch, () => {}, { fallBack: false });
     }
     return controllerRef.current;
@@ -53,6 +57,7 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   };
 
   const close = () => {
+    closes.current++;
     controllerRef.current?.dispose();
     controllerRef.current = null;
     setBook(undefined);
@@ -64,7 +69,10 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   // Leaving the page stops the play with a request that outlives the page.
   // A page restored from the back/forward cache starts again where it was.
   // Signing out unmounts the provider, which also stops the play.
-  const dispose = useEffectEvent(() => controllerRef.current?.dispose());
+  const dispose = useEffectEvent(() => {
+    closes.current++;
+    controllerRef.current?.dispose();
+  });
   useEffect(() => {
     const onPageHide = () => controllerRef.current?.stopOnExit();
     const onPageShow = (e: PageTransitionEvent) => e.persisted && controllerRef.current?.restore();

@@ -227,6 +227,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
       }
     },
     onstreamcompleted: () => {
+      if (destroyed) return;
       if (index < parts.length - 1) {
         load(index + 1, offsets[index + 1] ?? 0, true);
         return;
