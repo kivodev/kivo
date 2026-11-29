@@ -122,7 +122,7 @@ APP_SOURCES   := $(wildcard ../clients/android/*/src/main) ../clients/apple/Kivo
 APP_WIRING    := '\b(ServerConnection|LiveEvents|SignIn|Discovery|ServerList|ClientId|DeviceSettingsStore|Bandwidth|CapabilityReport|ServerPlays|PlayController|CastSender|UserSettings|LinkDevice|SubtitleSearcher|[A-Z][A-Za-z]*Repository)\('
 CORE_SOURCES  := $(wildcard ../clients/core/src/*Main)
 # The apps' video players, and the waits a timed rule would need.
-APP_PLAYERS   := $(wildcard ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/player) ../clients/apple/Kivo/Player
+APP_PLAYERS   := $(wildcard ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/player ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/*/player) ../clients/apple/Kivo/Player
 APP_TIMERS    := '\b(delay\(|Task\.sleep|asyncAfter|Timer\.|withTimeout)'
 # Numbers formatted, and units and time left worded, by the apps themselves.
 APP_FORMATS   := '\b(NumberFormat|MeasureFormat)\.|NumberFormatter\(|ByteCountFormatter|DateComponentsFormatter|String\(format:|%02l?d|Mb/s|min left'
