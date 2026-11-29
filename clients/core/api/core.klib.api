@@ -165,6 +165,22 @@ final enum class com.mmcdole.kivo.core.data/WorkPlayState : kotlin/Enum<com.mmcd
     }
 }
 
+final enum class com.mmcdole.kivo.core.downloads/DownloadStage : kotlin/Enum<com.mmcdole.kivo.core.downloads/DownloadStage> { // com.mmcdole.kivo.core.downloads/DownloadStage|null[0]
+    enum entry Downloading // com.mmcdole.kivo.core.downloads/DownloadStage.Downloading|null[0]
+    enum entry Offline // com.mmcdole.kivo.core.downloads/DownloadStage.Offline|null[0]
+    enum entry Paused // com.mmcdole.kivo.core.downloads/DownloadStage.Paused|null[0]
+    enum entry Preparing // com.mmcdole.kivo.core.downloads/DownloadStage.Preparing|null[0]
+    enum entry Queued // com.mmcdole.kivo.core.downloads/DownloadStage.Queued|null[0]
+    enum entry WaitingForServer // com.mmcdole.kivo.core.downloads/DownloadStage.WaitingForServer|null[0]
+    enum entry WaitingForWifi // com.mmcdole.kivo.core.downloads/DownloadStage.WaitingForWifi|null[0]
+
+    final val entries // com.mmcdole.kivo.core.downloads/DownloadStage.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<com.mmcdole.kivo.core.downloads/DownloadStage> // com.mmcdole.kivo.core.downloads/DownloadStage.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): com.mmcdole.kivo.core.downloads/DownloadStage // com.mmcdole.kivo.core.downloads/DownloadStage.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<com.mmcdole.kivo.core.downloads/DownloadStage> // com.mmcdole.kivo.core.downloads/DownloadStage.values|values#static(){}[0]
+}
+
 final enum class com.mmcdole.kivo.core.downloads/WaitReason : kotlin/Enum<com.mmcdole.kivo.core.downloads/WaitReason> { // com.mmcdole.kivo.core.downloads/WaitReason|null[0]
     enum entry Network // com.mmcdole.kivo.core.downloads/WaitReason.Network|null[0]
     enum entry Server // com.mmcdole.kivo.core.downloads/WaitReason.Server|null[0]
@@ -1841,6 +1857,30 @@ final class com.mmcdole.kivo.core.downloads/DownloadItem { // com.mmcdole.kivo.c
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.downloads/DownloadItem.toString|toString(){}[0]
 }
 
+final class com.mmcdole.kivo.core.downloads/DownloadProgress { // com.mmcdole.kivo.core.downloads/DownloadProgress|null[0]
+    constructor <init>(com.mmcdole.kivo.core.downloads/DownloadStage, kotlin/Int?) // com.mmcdole.kivo.core.downloads/DownloadProgress.<init>|<init>(com.mmcdole.kivo.core.downloads.DownloadStage;kotlin.Int?){}[0]
+
+    final val active // com.mmcdole.kivo.core.downloads/DownloadProgress.active|{}active[0]
+        final fun <get-active>(): kotlin/Boolean // com.mmcdole.kivo.core.downloads/DownloadProgress.active.<get-active>|<get-active>(){}[0]
+    final val fraction // com.mmcdole.kivo.core.downloads/DownloadProgress.fraction|{}fraction[0]
+        final fun <get-fraction>(): kotlin/Float? // com.mmcdole.kivo.core.downloads/DownloadProgress.fraction.<get-fraction>|<get-fraction>(){}[0]
+    final val percent // com.mmcdole.kivo.core.downloads/DownloadProgress.percent|{}percent[0]
+        final fun <get-percent>(): kotlin/Int? // com.mmcdole.kivo.core.downloads/DownloadProgress.percent.<get-percent>|<get-percent>(){}[0]
+    final val stage // com.mmcdole.kivo.core.downloads/DownloadProgress.stage|{}stage[0]
+        final fun <get-stage>(): com.mmcdole.kivo.core.downloads/DownloadStage // com.mmcdole.kivo.core.downloads/DownloadProgress.stage.<get-stage>|<get-stage>(){}[0]
+
+    final fun component1(): com.mmcdole.kivo.core.downloads/DownloadStage // com.mmcdole.kivo.core.downloads/DownloadProgress.component1|component1(){}[0]
+    final fun component2(): kotlin/Int? // com.mmcdole.kivo.core.downloads/DownloadProgress.component2|component2(){}[0]
+    final fun copy(com.mmcdole.kivo.core.downloads/DownloadStage = ..., kotlin/Int? = ...): com.mmcdole.kivo.core.downloads/DownloadProgress // com.mmcdole.kivo.core.downloads/DownloadProgress.copy|copy(com.mmcdole.kivo.core.downloads.DownloadStage;kotlin.Int?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.downloads/DownloadProgress.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.downloads/DownloadProgress.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.mmcdole.kivo.core.downloads/DownloadProgress.toString|toString(){}[0]
+
+    final object Companion { // com.mmcdole.kivo.core.downloads/DownloadProgress.Companion|null[0]
+        final fun of(com.mmcdole.kivo.core.downloads/DownloadStage, kotlin/Int?): com.mmcdole.kivo.core.downloads/DownloadProgress // com.mmcdole.kivo.core.downloads/DownloadProgress.Companion.of|of(com.mmcdole.kivo.core.downloads.DownloadStage;kotlin.Int?){}[0]
+    }
+}
+
 final class com.mmcdole.kivo.core.downloads/DownloadSource { // com.mmcdole.kivo.core.downloads/DownloadSource|null[0]
     constructor <init>(kotlin/String?) // com.mmcdole.kivo.core.downloads/DownloadSource.<init>|<init>(kotlin.String?){}[0]
 
@@ -3179,6 +3219,10 @@ final val com.mmcdole.kivo.core.data/knownRole // com.mmcdole.kivo.core.data/kno
     final fun (com.mmcdole.kivo.api.models/PersonSummary).<get-knownRole>(): com.mmcdole.kivo.core.data/CreditRole // com.mmcdole.kivo.core.data/knownRole.<get-knownRole>|<get-knownRole>@com.mmcdole.kivo.api.models.PersonSummary(){}[0]
 final val com.mmcdole.kivo.core.display/pickerName // com.mmcdole.kivo.core.display/pickerName|@com.mmcdole.kivo.api.models.Track{}pickerName[0]
     final fun (com.mmcdole.kivo.api.models/Track).<get-pickerName>(): com.mmcdole.kivo.core.display/TrackName // com.mmcdole.kivo.core.display/pickerName.<get-pickerName>|<get-pickerName>@com.mmcdole.kivo.api.models.Track(){}[0]
+final val com.mmcdole.kivo.core.downloads/done // com.mmcdole.kivo.core.downloads/done|@com.mmcdole.kivo.core.downloads.DownloadItem{}done[0]
+    final fun (com.mmcdole.kivo.core.downloads/DownloadItem).<get-done>(): kotlin/Int? // com.mmcdole.kivo.core.downloads/done.<get-done>|<get-done>@com.mmcdole.kivo.core.downloads.DownloadItem(){}[0]
+final val com.mmcdole.kivo.core.downloads/progress // com.mmcdole.kivo.core.downloads/progress|@com.mmcdole.kivo.core.downloads.DownloadItem{}progress[0]
+    final fun (com.mmcdole.kivo.core.downloads/DownloadItem).<get-progress>(): com.mmcdole.kivo.core.downloads/DownloadProgress? // com.mmcdole.kivo.core.downloads/progress.<get-progress>|<get-progress>@com.mmcdole.kivo.core.downloads.DownloadItem(){}[0]
 
 final fun (com.mmcdole.kivo.api.models/EpisodeInfo).com.mmcdole.kivo.core.data/isoAirDate(): kotlin/String? // com.mmcdole.kivo.core.data/isoAirDate|isoAirDate@com.mmcdole.kivo.api.models.EpisodeInfo(){}[0]
 final fun (com.mmcdole.kivo.api.models/WorkDetail).com.mmcdole.kivo.core.data/localTrailers(): kotlin.collections/List<com.mmcdole.kivo.api.models/WorkSummary> // com.mmcdole.kivo.core.data/localTrailers|localTrailers@com.mmcdole.kivo.api.models.WorkDetail(){}[0]
@@ -3206,5 +3250,6 @@ final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.download
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.downloads/downloadQuality(com.mmcdole.kivo.core.settings/DownloadQuality): kotlin/String // com.mmcdole.kivo.core.downloads/downloadQuality|downloadQuality@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.settings.DownloadQuality){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.play/failure(com.mmcdole.kivo.core.play/PlayerFailure): kotlin/String // com.mmcdole.kivo.core.play/failure|failure@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.play.PlayerFailure){}[0]
 final fun com.mmcdole.kivo.core.display/qualityMenu(kotlin.collections/List<com.mmcdole.kivo.api.models/QualityRung>): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.display/qualityMenu|qualityMenu(kotlin.collections.List<com.mmcdole.kivo.api.models.QualityRung>){}[0]
+final fun com.mmcdole.kivo.core.downloads/showProgress(kotlin.collections/List<com.mmcdole.kivo.core.downloads/DownloadItem>): com.mmcdole.kivo.core.downloads/DownloadProgress? // com.mmcdole.kivo.core.downloads/showProgress|showProgress(kotlin.collections.List<com.mmcdole.kivo.core.downloads.DownloadItem>){}[0]
 final fun com.mmcdole.kivo.core.player/chapterAt(kotlin.collections/List<com.mmcdole.kivo.api.models/Chapter>, kotlin/Long): com.mmcdole.kivo.api.models/Chapter? // com.mmcdole.kivo.core.player/chapterAt|chapterAt(kotlin.collections.List<com.mmcdole.kivo.api.models.Chapter>;kotlin.Long){}[0]
 final suspend fun <#A: kotlin/Any> (kotlinx.coroutines.flow/Flow<com.mmcdole.kivo.core/Load<#A>>).com.mmcdole.kivo.core/answer(): #A? // com.mmcdole.kivo.core/answer|answer@kotlinx.coroutines.flow.Flow<com.mmcdole.kivo.core.Load<0:0>>(){0§<kotlin.Any>}[0]
