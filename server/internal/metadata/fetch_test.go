@@ -104,7 +104,13 @@ func TestSingleFlight(t *testing.T) {
 		})
 	}
 	<-arrived
-	time.Sleep(50 * time.Millisecond) // the others reach the flight
+	// The other 7 wait on the first's flight before it's let go, so none
+	// misses it and asks the provider itself.
+	for deadline := time.Now().Add(5 * time.Second); e.s.fetcher.waiting() < 7; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d of 7 searches joined the flight", e.s.fetcher.waiting())
+		}
+	}
 	close(release)
 	wg.Wait()
 	close(errs)
@@ -220,4 +226,15 @@ func expireCache(t *testing.T, e *env) {
 	if err != nil {
 		t.Fatal(err)
 	}
+}
+
+// waiting is how many callers wait on calls in flight.
+func (f *fetcher) waiting() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, c := range f.calls {
+		n += c.waiters
+	}
+	return n
 }

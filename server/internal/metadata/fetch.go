@@ -51,9 +51,10 @@ type fetcher struct {
 
 // call is one request in flight, shared by every caller asking for it.
 type call struct {
-	done chan struct{}
-	body []byte
-	err  error
+	done    chan struct{}
+	body    []byte
+	err     error
+	waiters int // callers waiting on this one, under fetcher.mu
 }
 
 // request is one GET through the pipeline.
@@ -185,6 +186,7 @@ func unpack(body []byte) ([]byte, error) {
 func (f *fetcher) once(ctx context.Context, key string, fn func() ([]byte, error)) ([]byte, error) {
 	f.mu.Lock()
 	if c := f.calls[key]; c != nil {
+		c.waiters++
 		f.mu.Unlock()
 		select {
 		case <-c.done:
