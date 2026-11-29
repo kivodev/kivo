@@ -90,6 +90,16 @@ describe("Search", () => {
     expect(screen.getByRole("link", { name: /^Dune: Part Two/ })).toBeInTheDocument();
   });
 
+  it("shows a query that changes from outside the box, and keeps it", async () => {
+    serveMockApi();
+    const { router } = renderApp("/search?q=dune");
+    const box = await screen.findByRole("searchbox", { name: "Search" });
+    await router.navigate({ to: "/search", search: { q: "blade" } });
+    await waitFor(() => expect(box).toHaveValue("blade"));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(router.state.location.search).toEqual({ q: "blade" });
+  });
+
   it("says when nothing matched", async () => {
     const api = serveMockApi();
     api.search = [];

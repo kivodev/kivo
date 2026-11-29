@@ -76,6 +76,12 @@ export function SearchScreen() {
   const [q, setQuery] = useSearchQuery();
   useDocumentTitle(q ? t`Search: ${q}` : t`Search`);
   const [text, setText] = useState(q);
+  // A query set from outside the box, as by Back, replaces what it shows.
+  const [shownQ, setShownQ] = useState(q);
+  if (q !== shownQ) {
+    setShownQ(q);
+    setText(q);
+  }
   const query = q.trim();
   const results = useQuery({ ...searchQueries.results(query), enabled: query !== "", placeholderData: (p) => p });
 
