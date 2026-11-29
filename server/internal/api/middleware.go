@@ -366,9 +366,9 @@ func limitBody(w http.ResponseWriter, r *http.Request, upload bool) {
 	r.Body = timedBody{ReadCloser: http.MaxBytesReader(w, r.Body, l.size), rc: rc}
 }
 
-// timedBody clears the read deadline once the body ends. The server keeps
-// reading after the body to notice a client hanging up. A deadline left
-// set would cancel a slow response when it passed.
+// timedBody clears the read deadline once the body ends or is closed. The
+// server keeps reading after the body to notice a client hanging up. A
+// deadline left set would cancel a slow response when it passed.
 type timedBody struct {
 	io.ReadCloser
 	rc *http.ResponseController
@@ -380,6 +380,11 @@ func (b timedBody) Read(p []byte) (int, error) {
 		_ = b.rc.SetReadDeadline(time.Time{})
 	}
 	return n, err
+}
+
+func (b timedBody) Close() error {
+	_ = b.rc.SetReadDeadline(time.Time{})
+	return b.ReadCloser.Close()
 }
 
 // sameOrigin reports whether the request's Origin is this server at the
