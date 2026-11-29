@@ -58,6 +58,7 @@ type showFixture struct {
 }
 
 func newShowFixture(t *testing.T) *showFixture {
+	t.Helper()
 	f := &showFixture{t: t, b: catalogtest.New(t), m: &fakeMedia{}, tasks: &fakeTasks{}}
 	f.lib, f.folder = f.b.Library(catalog.Shows)
 	f.series = f.b.Series("Show")

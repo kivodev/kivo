@@ -35,6 +35,7 @@ type export struct {
 // "M, episode ID, intro or credits, start ms, end ms, 1 if final".
 // It returns nil when the file doesn't exist.
 func loadExport(t *testing.T, path string) *export {
+	t.Helper()
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil

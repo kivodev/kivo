@@ -89,6 +89,12 @@ func TestRegistryRechecksEvery30Seconds(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error)
 		go func() { done <- r.Run(ctx) }()
+		defer func() {
+			cancel()
+			if err := <-done; err != nil {
+				t.Errorf("Run: %v", err)
+			}
+		}()
 		scan.set(Problem{Component: "scan", Code: "folderUnreachable", RaisedAt: time.Now()})
 		time.Sleep(recheckEvery - time.Second)
 		synctest.Wait()
@@ -99,10 +105,6 @@ func TestRegistryRechecksEvery30Seconds(t *testing.T) {
 		synctest.Wait()
 		if raised.Load() != 1 {
 			t.Fatalf("after 30 seconds raised %d; want 1", raised.Load())
-		}
-		cancel()
-		if err := <-done; err != nil {
-			t.Fatalf("Run: %v", err)
 		}
 	})
 }

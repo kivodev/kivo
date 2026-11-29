@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -217,7 +218,7 @@ func styledSubtitles(t *testing.T, c *client, boot config.Bootstrap, work string
 	if method, _ := s.subtitle(); method != "burn" || s.summary() != "transcode" {
 		t.Fatalf("burned in: %+v", s.Tracks)
 	}
-	if n := c.fetch("/api/v1/" + filepath.Dir(s.URL) + "/0.m4s"); n == 0 {
+	if n := c.fetch("/api/v1/" + path.Dir(s.URL) + "/0.m4s"); n == 0 {
 		t.Fatal("the burned-in segment is empty")
 	}
 	stop(s)

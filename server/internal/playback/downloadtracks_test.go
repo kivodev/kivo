@@ -114,8 +114,10 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 	// The embedded tracks aren't extracted yet, so the preparation
 	// extracts them first.
 	f.await(d.ID, DownloadPreparing)
-	for f.extractions.count() == 0 {
-		time.Sleep(time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); f.extractions.count() == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the extraction never began")
+		}
 	}
 	if got := f.converts(); len(got) != 0 {
 		t.Fatalf("converted before its subtitles were extracted: %+v", got)

@@ -13,8 +13,8 @@ func TestPaging(t *testing.T) {
 	if _, err := pagingOf(nil, ptr(0)); problemOf(err).code != codeInvalidRequest {
 		t.Errorf("limit 0: %v", err)
 	}
-	if p, _ := pagingOf(nil, ptr(201)); p.limit != 201 {
-		t.Errorf("a limit for the list to check %+v", p)
+	if p, err := pagingOf(nil, ptr(201)); err != nil || p.limit != 201 {
+		t.Errorf("a limit for the list to check %+v %v", p, err)
 	}
 	if _, err := ownPagingOf(nil, ptr(201), 50, 200); err == nil {
 		t.Error("limit over the most")
@@ -23,7 +23,9 @@ func TestPaging(t *testing.T) {
 	if err != nil || p.limit != 50 || !p.first() || p.total(7) == nil || *p.total(7) != 7 {
 		t.Errorf("first page %+v %v", p, err)
 	}
-	p, _ = pagingOf(ptr("12"), ptr(2))
+	if p, err = pagingOf(ptr("12"), ptr(2)); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := cursor(p, parseSeq, "bad"); err != nil || n != 12 || p.first() || p.total(7) != nil {
 		t.Errorf("cursor %d %v", n, err)
 	}

@@ -134,6 +134,7 @@ func (h *harness) start() {
 			h.t.Error(err)
 		}
 	}()
+	h.t.Cleanup(h.stop)
 	synctest.Wait()
 }
 

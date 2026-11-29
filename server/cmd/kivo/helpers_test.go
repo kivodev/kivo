@@ -144,6 +144,7 @@ func makeMovie(t *testing.T, ffmpeg, path string, d time.Duration) {
 }
 
 func freeAddr(t *testing.T) string {
+	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +195,10 @@ func (c *client) call(method, path string, body any, want int, out any) {
 		c.t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatalf("%s %s: %v", method, path, err)
+	}
 	if resp.StatusCode != want {
 		c.t.Fatalf("%s %s: %d, want %d: %s", method, path, resp.StatusCode, want, b)
 	}
@@ -220,7 +224,10 @@ func (c *client) get(path string) string {
 		c.t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	b, _ := io.ReadAll(resp.Body)
+	b, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatalf("GET %s: %v", path, err)
+	}
 	if resp.StatusCode != http.StatusOK {
 		c.t.Fatalf("GET %s: %d", path, resp.StatusCode)
 	}

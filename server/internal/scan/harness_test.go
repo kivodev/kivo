@@ -325,6 +325,7 @@ type harness struct {
 }
 
 func newHarness(t *testing.T) *harness {
+	t.Helper()
 	h := &harness{t: t, b: catalogtest.New(t), tasks: &fakeTasks{}, prob: &fakeProber{}, folders: map[string]*memFS{}, down: map[string]bool{}}
 	settings, err := config.Open(ctx, h.b.DB, config.Options{})
 	if err != nil {

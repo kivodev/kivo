@@ -122,6 +122,7 @@ func (keptOnly) Chromaprint(context.Context) bool { return false }
 
 // harnessSeasons returns the IDs of the seasons a list names.
 func harnessSeasons(t *testing.T, db *store.DB, list string) []id.ID {
+	t.Helper()
 	f, err := os.Open(list)
 	if err != nil {
 		t.Fatal(err)
@@ -216,6 +217,7 @@ func seasonName(s seasonFiles) string {
 // harnessLibrary lists Kivo's present episode files and the kinds of
 // marker their chapters give them.
 func harnessLibrary(t *testing.T, db *store.DB, cat *catalog.Catalog) []harnessLibraryFile {
+	t.Helper()
 	rows, err := db.Reader().QueryContext(ctx, `SELECT DISTINCT f.id FROM media_file f
 		JOIN media_version_work vw ON vw.version_id = f.version_id
 		JOIN work e ON e.id = vw.work_id

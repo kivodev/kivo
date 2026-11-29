@@ -34,6 +34,7 @@ func New(t testing.TB) *Builder {
 	t.Helper()
 	db := storetest.New(t)
 	bus := events.NewBus()
+	t.Cleanup(bus.Close)
 	b := &Builder{t: t, DB: db, Bus: bus, Catalog: catalog.New(db, bus)}
 	t.Cleanup(func() {
 		if err := b.Catalog.CheckInvariants(context.Background()); err != nil {

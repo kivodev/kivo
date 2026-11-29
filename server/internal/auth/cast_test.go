@@ -71,8 +71,8 @@ func TestCastTokenPlaysAsTheSessionsUser(t *testing.T) {
 	if _, err := f.auth.Authenticate(ctx, ct.Token); !errors.Is(err, ErrUnauthenticated) {
 		t.Errorf("after sign-out: %v", err)
 	}
-	if alive, _ := f.auth.Alive(ctx, c); alive {
-		t.Error("Alive after sign-out")
+	if alive, err := f.auth.Alive(ctx, c); err != nil || alive {
+		t.Errorf("Alive after sign-out: %v", err)
 	}
 }
 
@@ -87,6 +87,7 @@ func TestCastTokenExpires(t *testing.T) {
 			defer close(done)
 			_ = f.auth.Run(ctx)
 		}()
+		defer func() { cancel(); <-done }()
 
 		// Used every 10 minutes, it lasts until 24 hours after it was made.
 		busy := f.castToken(app.Session.Caller())
@@ -104,15 +105,15 @@ func TestCastTokenExpires(t *testing.T) {
 		if _, err := f.auth.Authenticate(ctx, idle.Token); !errors.Is(err, ErrUnauthenticated) {
 			t.Fatalf("idle cast token: %v", err)
 		}
-		if alive, _ := f.auth.Alive(ctx, idleCaller); alive {
-			t.Fatal("idle cast token is Alive")
+		if alive, err := f.auth.Alive(ctx, idleCaller); err != nil || alive {
+			t.Fatalf("idle cast token is Alive: %v", err)
 		}
 		time.Sleep(10*time.Minute + time.Second)
 		if _, err := f.auth.Authenticate(ctx, busy.Token); !errors.Is(err, ErrUnauthenticated) {
 			t.Fatalf("a cast token past 24 hours: %v", err)
 		}
-		if alive, _ := f.auth.Alive(ctx, busyCaller); alive {
-			t.Fatal("a cast token past 24 hours is Alive")
+		if alive, err := f.auth.Alive(ctx, busyCaller); err != nil || alive {
+			t.Fatalf("a cast token past 24 hours is Alive: %v", err)
 		}
 
 		// Expired tokens are dropped on Run's next pass.
@@ -136,7 +137,5 @@ func TestCastTokenExpires(t *testing.T) {
 		if _, err := f.auth.Authenticate(ctx, ct.Token); !errors.Is(err, ErrUnauthenticated) {
 			t.Fatalf("a cast token of an expired browser session: %v", err)
 		}
-		cancel()
-		<-done
 	})
 }

@@ -103,6 +103,7 @@ type smartSample struct {
 // kind of field, groups, a cap, and kinds with and without a root above
 // them.
 func smartSamples(h *household) []smartSample {
+	h.t.Helper()
 	mine := h.lists(h.admin)[0].ID
 	movies := []catalog.WorkKind{catalog.KindMovie}
 	shows := []catalog.WorkKind{catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode}

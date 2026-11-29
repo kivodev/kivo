@@ -103,6 +103,7 @@ type fixture struct {
 // attachments.mkv from the media package's fixtures, with text, ASS, PGS
 // and DVD subtitle tracks and a font.
 func newFixture(t *testing.T, previews catalog.Schedule) *fixture {
+	t.Helper()
 	f := &fixture{t: t, b: catalogtest.New(t), m: &fakeMedia{}, tk: &fakeTasks{}, cache: t.TempDir(), folder: t.TempDir()}
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		l, err := f.b.Catalog.CreateLibrary(ctx, tx, catalog.LibraryInput{Name: "Films", Kind: catalog.Movies, Folders: []string{f.folder}, Previews: previews})

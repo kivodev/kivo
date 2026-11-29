@@ -118,6 +118,12 @@ func TestRun(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		done := make(chan error)
 		go func() { done <- c.Run(ctx) }()
+		defer func() {
+			cancel()
+			if err := <-done; err != nil {
+				t.Error(err)
+			}
+		}()
 		time.Sleep(firstCheck - time.Second)
 		synctest.Wait()
 		if n := g.count(); n != 0 {
@@ -132,10 +138,6 @@ func TestRun(t *testing.T) {
 		synctest.Wait()
 		if n := g.count(); n != 2 {
 			t.Fatalf("asked %d times after a day, want 2", n)
-		}
-		cancel()
-		if err := <-done; err != nil {
-			t.Fatal(err)
 		}
 	})
 }

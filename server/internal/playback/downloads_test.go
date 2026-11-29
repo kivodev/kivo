@@ -579,6 +579,8 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 	f.downloads()
 	m, sub := f.subtitled()
 	hold := make(chan struct{})
+	release := sync.OnceFunc(func() { close(hold) })
+	defer release()
 	f.extractions.set(nil, hold)
 	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
 	if err != nil {
@@ -600,7 +602,7 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 			t.Fatalf("items %+v, want the download extracting its subtitles", f.runner.Items(TaskPrepareDownloads))
 		}
 	}
-	close(hold)
+	release()
 	d = f.await(d.ID, DownloadReady)
 	if i := slices.IndexFunc(d.ExternalSubtitles, func(s ExternalSubtitle) bool { return s.Track == sub }); i < 0 || !d.ExternalSubtitles[i].Ready || d.ExternalSubtitles[i].Format != "vtt" {
 		t.Fatalf("its subtitle: %+v", d.ExternalSubtitles)
@@ -709,8 +711,10 @@ func TestADownloadConvertingMovesToTheSubtitleThatReplacedItsOwn(t *testing.T) {
 	if err != nil || d.Decision.Delivery != DeliverConversion || selectedOf(d.Decision, media.Subtitle) != old {
 		t.Fatalf("the download %+v %v", d, err)
 	}
-	for len(f.converts()) == 0 {
-		time.Sleep(time.Millisecond)
+	for deadline := time.Now().Add(5 * time.Second); len(f.converts()) == 0; time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the conversion never began")
+		}
 	}
 	replacement := add("x/en.2.srt")
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
@@ -774,7 +778,11 @@ func TestDownloadRefusals(t *testing.T) {
 	var refused *RefusedError
 	if !errors.As(err, &refused) || !errors.Is(err, ErrNotPlayable) || refused.Reason != RefuseFileUnplayable ||
 		refused.Unmet == nil || *refused.Unmet != (Unmet{Field: "codec", Limit: "aac,ac3,eac3", Actual: "flac"}) {
-		t.Fatalf("a book AVPlayer can't play: %v %+v", err, refused.Unmet)
+		var unmet *Unmet
+		if refused != nil {
+			unmet = refused.Unmet
+		}
+		t.Fatalf("a book AVPlayer can't play: %v %+v", err, unmet)
 	}
 	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: book, Caps: alike([]string{"flac"}, false, nil, []AudioEntry{{Codec: "flac", MaxChannels: 2}}), Quality: "standard"})
 	if err != nil || d.Decision.Delivery != DeliverFile || d.State != DownloadReady || d.Quality != "original" {

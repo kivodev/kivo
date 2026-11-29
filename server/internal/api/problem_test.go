@@ -152,9 +152,9 @@ var errorProblems = []struct {
 // that no handler answers in its own way.
 func TestErrorProblems(t *testing.T) {
 	for _, tc := range errorProblems {
-		p, _ := problemFor(fmt.Errorf("pkg: operation: %w", tc.err))
-		if p.status != tc.status || p.code != tc.code {
-			t.Errorf("%s: %d %s, want %d %s", tc.name, p.status, p.code, tc.status, tc.code)
+		p, known := problemFor(fmt.Errorf("pkg: operation: %w", tc.err))
+		if p.status != tc.status || p.code != tc.code || known != (tc.code != codeInternal) {
+			t.Errorf("%s: %d %s, known %v, want %d %s", tc.name, p.status, p.code, known, tc.status, tc.code)
 		}
 	}
 	for _, tc := range []struct {
@@ -167,13 +167,13 @@ func TestErrorProblems(t *testing.T) {
 		{"auth.ThrottledError", &auth.ThrottledError{RetryAfter: 1500 * time.Millisecond}, 1500 * time.Millisecond, ""},
 		{"playback.RefusedError", &playback.RefusedError{Err: playback.ErrNotPlayable, Reason: playback.RefuseNoTracks}, 0, "noTracks"},
 	} {
-		if p, _ := problemFor(tc.err); p.retryAfter != tc.retryAfter || p.reason != tc.reason {
-			t.Errorf("%s: retry after %v, reason %q", tc.name, p.retryAfter, p.reason)
+		if p, known := problemFor(tc.err); !known || p.retryAfter != tc.retryAfter || p.reason != tc.reason {
+			t.Errorf("%s: retry after %v, reason %q, known %v", tc.name, p.retryAfter, p.reason, known)
 		}
 	}
 	reset := time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC)
-	if p, _ := problemFor(fmt.Errorf("download subtitle: %w", &subtitles.QuotaError{Reset: reset})); p.code != "quotaUsed" || !p.resetsAt.Equal(reset) {
-		t.Errorf("subtitles.QuotaError: %s, resets at %v", p.code, p.resetsAt)
+	if p, known := problemFor(fmt.Errorf("download subtitle: %w", &subtitles.QuotaError{Reset: reset})); !known || p.code != "quotaUsed" || !p.resetsAt.Equal(reset) {
+		t.Errorf("subtitles.QuotaError: %s, resets at %v, known %v", p.code, p.resetsAt, known)
 	}
 	if p, known := problemFor(errors.New("disk on fire: /secret/path")); known || p.status != 500 || p.code != "internal" || p.detail != "" {
 		t.Errorf("an unknown error: %+v, known %v", p, known)

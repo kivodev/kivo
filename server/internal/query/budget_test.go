@@ -508,6 +508,7 @@ func smartViewer(t *testing.T, db *store.DB, q *query.Service, libs ...id.ID) (u
 	t.Helper()
 	v := budgetViewer(t, db, "smart", libs...)
 	bus := events.NewBus()
+	t.Cleanup(bus.Close)
 	svc := users.New(db, bus)
 	state := userstate.New(db, userstate.Deps{Events: bus})
 	var out []smartList

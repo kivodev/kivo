@@ -46,6 +46,6 @@ func TestIdentifyTellsTheLibraryOnce(t *testing.T) {
 	select {
 	case ev := <-sub.C():
 		t.Fatalf("another event %+v; want one", ev)
-	case <-time.After(1500 * time.Millisecond):
+	case <-time.After(3500 * time.Millisecond): // past libraryChanged's 3 s window
 	}
 }

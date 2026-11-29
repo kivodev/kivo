@@ -38,6 +38,7 @@ func TestClassifyCapturedStderr(t *testing.T) {
 
 // kindFromName reads the error a stderr fixture should map to from its name.
 func kindFromName(t *testing.T, name string) error {
+	t.Helper()
 	kind, _, _ := strings.Cut(name, "-")
 	switch kind {
 	case "unreadable":

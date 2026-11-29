@@ -35,6 +35,7 @@ type passwordServer struct {
 const oldPassword = "correct horse battery"
 
 func newPasswordServer(t *testing.T) *passwordServer {
+	t.Helper()
 	ctx := context.Background()
 	dir := t.TempDir()
 	data := filepath.Join(dir, "data")
@@ -78,6 +79,7 @@ func newPasswordServer(t *testing.T) *passwordServer {
 
 // signedIn reports whether a token still authenticates.
 func (s *passwordServer) signedIn(token string) bool {
+	s.t.Helper()
 	_, err := s.auth.Authenticate(context.Background(), token)
 	if err != nil && !errors.Is(err, auth.ErrUnauthenticated) {
 		s.t.Fatal(err)
@@ -87,6 +89,7 @@ func (s *passwordServer) signedIn(token string) bool {
 
 // signsIn reports whether anna signs in with password.
 func (s *passwordServer) signsIn(password string) bool {
+	s.t.Helper()
 	_, err := s.auth.SignIn(context.Background(), auth.SignInRequest{Username: "anna", Password: password, RemoteIP: netip.MustParseAddr("192.168.1.3")})
 	if err != nil && !errors.Is(err, auth.ErrInvalidCredentials) {
 		s.t.Fatal(err)

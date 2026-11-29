@@ -63,7 +63,9 @@ func (f *fixture) told() []told {
 }
 
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
 	f := &fixture{t: t, b: catalogtest.New(t), bus: events.NewBus()}
+	t.Cleanup(f.bus.Close)
 	f.sub = f.bus.Subscribe(func(events.Scope) bool { return true })
 	t.Cleanup(f.sub.Close)
 	f.activity = activity.New(f.b.DB, events.NewBus())
@@ -110,6 +112,7 @@ func (f *fixture) newUser(name string) id.ID {
 
 // viewer is the Viewer of the fixture's user.
 func (f *fixture) viewer() users.Viewer {
+	f.t.Helper()
 	v, err := users.New(f.b.DB, events.NewBus()).Viewer(ctx, f.user)
 	if err != nil {
 		f.t.Fatal(err)
@@ -373,6 +376,7 @@ func TestDoubleEpisodeIsOneCombinedItem(t *testing.T) {
 }
 
 func mustParent(t *testing.T, f *fixture, work id.ID) id.ID {
+	t.Helper()
 	w, err := f.b.Catalog.Work(ctx, work)
 	if err != nil {
 		t.Fatal(err)

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -118,7 +119,7 @@ func TestEndToEnd(t *testing.T) {
 	if short.Delivery != "stream" || short.summary() != "directStream" {
 		t.Fatalf("mkv: %+v", short)
 	}
-	base := "/api/v1/" + filepath.Dir(short.URL) + "/"
+	base := "/api/v1/" + path.Dir(short.URL) + "/"
 	for _, name := range []string{"index.m3u8", "main.m3u8", "init.mp4", "0.m4s", "9.m4s", "audio.m3u8", "audio-init.mp4", "audio-0.m4s", "audio-9.m4s"} {
 		if n := c.fetch(base + name); n == 0 {
 			t.Fatalf("%s is empty", name)
@@ -146,7 +147,7 @@ func TestEndToEnd(t *testing.T) {
 	if len(streamed.Tracks) != 4 || streamed.selected("subtitle").Delivery != "stream" {
 		t.Fatalf("the subtitle track: %+v", streamed.Tracks)
 	}
-	base = "/api/v1/" + filepath.Dir(streamed.URL) + "/"
+	base = "/api/v1/" + path.Dir(streamed.URL) + "/"
 	if b := c.get(base + "index.m3u8"); !strings.Contains(b, `TYPE=SUBTITLES`) || !strings.Contains(b, `URI="text-0.m3u8"`) ||
 		!strings.Contains(b, `STABLE-RENDITION-ID="`+subtitle+`"`) {
 		t.Fatalf("multivariant playlist:\n%s", b)
@@ -174,7 +175,7 @@ func TestEndToEnd(t *testing.T) {
 	if len(renditions.Tracks) != 4 || renditions.Tracks[2].TrackID != subtitle || renditions.Tracks[2].Delivery != "stream" {
 		t.Fatalf("the tracks with subtitles off: %+v", renditions.Tracks)
 	}
-	base = "/api/v1/" + filepath.Dir(renditions.URL) + "/"
+	base = "/api/v1/" + path.Dir(renditions.URL) + "/"
 	if b := c.get(base + "index.m3u8"); !strings.Contains(b, `DEFAULT=NO`) || !strings.Contains(b, `STABLE-RENDITION-ID="`+subtitle+`"`) {
 		t.Fatalf("multivariant playlist with subtitles off:\n%s", b)
 	}
@@ -209,7 +210,7 @@ func TestEndToEnd(t *testing.T) {
 	c.call("POST", "/api/v1/plays", map[string]any{"workId": works["Short Film"], "capabilities": direct, "subtitleTrackId": subtitle}, http.StatusCreated, &analyzed)
 	var manifest struct{ Sheets []string }
 	c.call("GET", "/api/v1/"+analyzed.Previews.URL, nil, http.StatusOK, &manifest)
-	if len(manifest.Sheets) != 1 || c.fetch("/api/v1/"+filepath.Dir(analyzed.Previews.URL)+"/"+manifest.Sheets[0]) == 0 {
+	if len(manifest.Sheets) != 1 || c.fetch("/api/v1/"+path.Dir(analyzed.Previews.URL)+"/"+manifest.Sheets[0]) == 0 {
 		t.Fatalf("previews %+v", manifest)
 	}
 	c.call("POST", "/api/v1/plays/"+analyzed.ID+"/stop", map[string]any{"positionMs": 0}, http.StatusNoContent, nil)
@@ -236,7 +237,7 @@ func TestEndToEnd(t *testing.T) {
 	if enc.Delivery != "stream" || enc.summary() != "transcode" {
 		t.Fatalf("a video transcode: %+v", enc)
 	}
-	base = "/api/v1/" + filepath.Dir(enc.URL) + "/"
+	base = "/api/v1/" + path.Dir(enc.URL) + "/"
 	for _, name := range []string{"index.m3u8", "main.m3u8", "init.mp4", "0.m4s", "1.m4s", "80.m4s", "81.m4s",
 		"audio.m3u8", "audio-init.mp4", "audio-0.m4s", "audio-1.m4s", "audio-80.m4s", "audio-81.m4s"} {
 		if n := c.fetch(base + name); n == 0 {

@@ -95,6 +95,7 @@ type fixture struct {
 
 // newFixture makes the service over a library of one probed video file.
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
 	f := &fixture{t: t, b: catalogtest.New(t), m: &fakeMedia{}, tk: &fakeTasks{}, cache: t.TempDir()}
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		l, err := f.b.Catalog.CreateLibrary(ctx, tx, catalog.LibraryInput{Name: "Films", Kind: catalog.Movies, Folders: []string{t.TempDir()}, Previews: catalog.Nightly})

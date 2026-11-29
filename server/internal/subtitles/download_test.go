@@ -36,6 +36,7 @@ type downloads struct {
 }
 
 func newDownloads(t *testing.T) *downloads {
+	t.Helper()
 	d := &downloads{t: t, b: catalogtest.New(t), subDir: t.TempDir(), remote: newFakeOpenSubtitles()}
 	_, folder := d.b.Library(catalog.Movies)
 	d.file = d.b.Movie(folder, "Dune", 2021).File

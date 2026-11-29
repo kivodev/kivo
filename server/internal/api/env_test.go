@@ -240,6 +240,7 @@ func newEnv(t *testing.T, o serving) *env {
 		t.Fatal(err)
 	}
 	bus := events.NewBus()
+	t.Cleanup(bus.Close)
 	e.d = Deps{
 		Catalog: e.b.Catalog, Users: users.New(db, bus), Query: query.New(db), Settings: settings,
 		Tasks: tasks.New(db, settings, events.NewBus(), tasks.Options{}), Events: bus,
@@ -342,6 +343,7 @@ func (e *env) session(user id.ID) string {
 }
 
 func (e *env) seed() {
+	e.t.Helper()
 	t := e.t
 	dir := t.TempDir()
 	e.b.Write(func(ctx context.Context, tx *store.Tx) error {

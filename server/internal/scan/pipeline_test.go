@@ -225,6 +225,7 @@ type pipeline struct {
 }
 
 func newPipeline(t *testing.T, ffmpegBin, ffprobeBin string) *pipeline {
+	t.Helper()
 	b := catalogtest.New(t)
 	cfg, err := config.Open(ctx, b.DB, config.Options{})
 	if err != nil {

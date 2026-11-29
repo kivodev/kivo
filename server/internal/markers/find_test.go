@@ -320,6 +320,7 @@ func TestDecideStores(t *testing.T) {
 
 // markers returns the markers stored for the fixture's i-th file.
 func (f *showFixture) markers(i int) []dbqMarker {
+	f.t.Helper()
 	rows, err := f.a.q.StoredMarkers(ctx, id.Set(f.files[i]))
 	if err != nil {
 		f.t.Fatal(err)

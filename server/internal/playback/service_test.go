@@ -310,7 +310,9 @@ func freeSpace(free uint64) transcode.Options {
 // newFixture returns a fixture whose transcode disk has free bytes free.
 // Zero reads the real disk.
 func newFixture(t *testing.T, free uint64) *fixture {
+	t.Helper()
 	f := &fixture{t: t, b: catalogtest.New(t), media: &instantMedia{busy: map[media.Accelerator]bool{}}, accel: &fakeAccelerators{}, requested: &requests{}, bus: events.NewBus()}
+	t.Cleanup(f.bus.Close)
 	f.sub = f.bus.Subscribe(func(events.Scope) bool { return true })
 	t.Cleanup(f.sub.Close)
 	f.users = users.New(f.b.DB, events.NewBus())
@@ -353,6 +355,7 @@ func (f *fixture) folderOf(kind catalog.LibraryKind) id.ID {
 }
 
 func (f *fixture) viewer() users.Viewer {
+	f.t.Helper()
 	v, err := f.users.Viewer(ctx, f.p.User)
 	if err != nil {
 		f.t.Fatal(err)

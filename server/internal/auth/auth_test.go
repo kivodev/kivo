@@ -40,6 +40,7 @@ type fixture struct {
 }
 
 func newFixture(t *testing.T) *fixture {
+	t.Helper()
 	db := storetest.New(t)
 	u := users.New(db, events.NewBus())
 	settings, err := config.Open(context.Background(), db, config.Options{})
@@ -99,8 +100,8 @@ func TestSetupCreatesTheAdminOnce(t *testing.T) {
 		t.Fatalf("the first admin's Viewer isn't an admin over every library")
 	}
 
-	if need, _ := f.auth.NeedsSetup(ctx); need {
-		t.Fatal("NeedsSetup after setup")
+	if need, err := f.auth.NeedsSetup(ctx); err != nil || need {
+		t.Fatalf("NeedsSetup after setup: %v", err)
 	}
 	_, err = f.auth.Setup(ctx, SignInRequest{Username: "mallory", Password: password})
 	if !errors.Is(err, ErrAlreadySetUp) {
@@ -600,8 +601,8 @@ func TestBrowserSessionsExpireWhenIdleAndAppsDont(t *testing.T) {
 		if _, err := f.auth.Authenticate(ctx, browser.Token); !errors.Is(err, ErrUnauthenticated) {
 			t.Fatalf("idle browser session: err = %v, want ErrUnauthenticated", err)
 		}
-		if alive, _ := f.auth.Alive(ctx, browser.Session.Caller()); alive {
-			t.Fatal("idle browser session is Alive")
+		if alive, err := f.auth.Alive(ctx, browser.Session.Caller()); err != nil || alive {
+			t.Fatalf("idle browser session is Alive: %v", err)
 		}
 		if _, err := f.auth.Authenticate(ctx, app.Token); err != nil {
 			t.Fatalf("idle app session expired: %v", err)
@@ -745,6 +746,8 @@ func TestMarkUsedDeduplicatesConcurrentBurst(t *testing.T) {
 	// release is closed.
 	locked := make(chan struct{})
 	release := make(chan struct{})
+	unlock := sync.OnceFunc(func() { close(release) })
+	defer unlock()
 	writerDone := make(chan error, 1)
 	go func() {
 		writerDone <- f.db.Write(ctx, func(ctx context.Context, _ *store.Tx) error {
@@ -777,7 +780,7 @@ func TestMarkUsedDeduplicatesConcurrentBurst(t *testing.T) {
 	}
 
 	// Releasing the writer lets the single touch finish and update last_used_at.
-	close(release)
+	unlock()
 	if err := <-writerDone; err != nil {
 		t.Fatal(err)
 	}

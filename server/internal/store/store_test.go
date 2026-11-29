@@ -626,10 +626,40 @@ func TestSnapshotRefusesLowSpace(t *testing.T) {
 	}
 }
 
+// Checkpoint moves the WAL's writes into the database and empties it.
 func TestCheckpoint(t *testing.T) {
-	db, _ := testDB(t, basic)
-	if err := db.Checkpoint(context.Background()); err != nil {
+	ctx := context.Background()
+	db, path := testDB(t, basic)
+	if err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
+		for i := range 100 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO item (name) VALUES (?)`, fmt.Sprint(i)); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		t.Fatal(err)
+	}
+	wal := func() int64 {
+		t.Helper()
+		fi, err := os.Stat(path + "-wal")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fi.Size()
+	}
+	if n := wal(); n == 0 {
+		t.Fatal("the writes left the WAL empty")
+	}
+	if err := db.Checkpoint(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := wal(); n != 0 {
+		t.Fatalf("WAL is %d bytes after the checkpoint, want 0", n)
+	}
+	var count int
+	if err := db.Reader().QueryRow(`SELECT count(*) FROM item`).Scan(&count); err != nil || count != 100 {
+		t.Fatalf("%d rows after the checkpoint (err=%v), want 100", count, err)
 	}
 }
 
