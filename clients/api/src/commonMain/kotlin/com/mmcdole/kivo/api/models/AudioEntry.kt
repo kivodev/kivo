@@ -38,6 +38,7 @@ import kotlinx.serialization.encoding.*
  * @param maxSampleRate 
  * @param maxBitDepth 
  * @param profiles Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`.
+ * @param minFrameSamples The fewest samples per syncframe it plays, for a player that miscounts E-AC-3 with short frames. Audio with shorter frames is transcoded.
  */
 @Serializable
 
@@ -60,7 +61,10 @@ data class AudioEntry (
     @SerialName(value = "maxBitDepth") val maxBitDepth: kotlin.Int? = null,
 
     /* Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`. */
-    @SerialName(value = "profiles") val profiles: kotlin.collections.List<kotlin.String>? = null
+    @SerialName(value = "profiles") val profiles: kotlin.collections.List<kotlin.String>? = null,
+
+    /* The fewest samples per syncframe it plays, for a player that miscounts E-AC-3 with short frames. Audio with shorter frames is transcoded. */
+    @SerialName(value = "minFrameSamples") val minFrameSamples: kotlin.Int? = null
 
 ) {
 

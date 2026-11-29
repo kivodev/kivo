@@ -53,6 +53,7 @@ func parseCapabilities(c gen.Capabilities) playback.Capabilities {
 		out.Audio = append(out.Audio, playback.AudioEntry{
 			Codec: media.Codec(a.Codec), Delivery: d, Containers: deref(a.Containers), MaxChannels: a.MaxChannels,
 			MaxSampleRate: deref(a.MaxSampleRate), MaxBitDepth: deref(a.MaxBitDepth), Profiles: deref(a.Profiles),
+			MinFrameSamples: deref(a.MinFrameSamples),
 		})
 	}
 	for _, s := range c.Subtitles {

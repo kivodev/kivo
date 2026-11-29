@@ -3785,6 +3785,10 @@ msgstr "Couldn't connect securely to {0}. Check the address, that the server is 
 msgid "Remote quality limit"
 msgstr "Remote quality limit"
 
+#: src/features/admin/PlayCards.tsx
+msgid "Can't play this frame size"
+msgstr "Can't play this frame size"
+
 #: src/features/user/SettingsScreen.tsx
 msgid "Only forced"
 msgstr "Only forced"

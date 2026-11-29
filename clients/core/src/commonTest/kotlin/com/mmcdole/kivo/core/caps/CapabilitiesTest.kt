@@ -209,6 +209,26 @@ class AudioCapabilitiesTest {
     }
 
     @Test
+    fun passedThroughEac3PlaysShortFramesOnlyFromMatroskaAndTs() {
+        val eac3 = audioEntries(decoders, receiver, AudioSettings(), both).filter { it.codec == "eac3" }
+        assertEquals(
+            listOf(
+                AudioEntry("eac3", listOf("file"), 8, containers = listOf("mkv", "ts", "m2ts")),
+                AudioEntry("eac3", both, 8, minFrameSamples = 1536),
+            ),
+            eac3,
+        )
+        val streamOnly = audioEntries(decoders, receiver, AudioSettings(), listOf("stream")).filter { it.codec == "eac3" }
+        assertEquals(listOf(AudioEntry("eac3", listOf("stream"), 8, minFrameSamples = 1536)), streamOnly)
+    }
+
+    @Test
+    fun decodedEac3HasNoFrameLimit() {
+        val eac3 = audioEntries(decoders, receiver, AudioSettings(passthrough = PassthroughMode.Off), both).filter { it.codec == "eac3" }
+        assertEquals(listOf(AudioEntry("eac3", both, 6)), eac3)
+    }
+
+    @Test
     fun aCodecNeitherPassedNorDecodedIsLeftToTheServer() {
         assertEquals(null, report(receiver, AudioSettings())["dts"])
     }

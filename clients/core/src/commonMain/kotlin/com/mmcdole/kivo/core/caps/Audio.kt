@@ -70,5 +70,23 @@ internal fun audioEntries(decoders: List<AudioAnswer>, sink: AudioSink, settings
     val passed = passthroughCodecs(sink, settings)
     val channels = deviceChannels(settings.maxChannels, sink)
     val decoded = decoders.filter { it.codec !in passed }.map { AudioEntry(it.codec, delivery, minOf(it.channels, channels)) }
-    return decoded + passed.map { (codec, max) -> AudioEntry(codec, delivery, max) }
+    return decoded + passed.flatMap { (codec, max) -> passthroughEntries(codec, max, delivery) }
 }
+
+/**
+ * The entries for a passed-through codec. Media3 miscounts passed-through
+ * E-AC-3 when an MP4 sample holds several short syncframes, so its clock
+ * runs slow and video drops frames (androidx/media#3598, fixed by #3587).
+ * Such E-AC-3 plays from Matroska and MPEG-TS, which hold one syncframe a
+ * sample; elsewhere only full-length frames play. Drop the limit once Media3
+ * includes the fix.
+ */
+private fun passthroughEntries(codec: String, max: Int, delivery: List<String>): List<AudioEntry> =
+    if (codec != "eac3") {
+        listOf(AudioEntry(codec, delivery, max))
+    } else {
+        listOfNotNull(
+            AudioEntry(codec, listOf("file"), max, containers = listOf("mkv", "ts", "m2ts")).takeIf { "file" in delivery },
+            AudioEntry(codec, delivery, max, minFrameSamples = 1536),
+        )
+    }

@@ -33,12 +33,13 @@ func TestNoFlagsInExportedNames(t *testing.T) {
 	}
 	// "Profile" is the codecs' own word, as in H.264 High or Dolby Vision
 	// profile 7, and requests and probe results have to carry it. The same
-	// goes for "keyframe", which contains "frames".
+	// goes for "keyframe" and "frame samples", which contain "frames".
 	delete(flags, "profile")
 	for _, dir := range []string{"..", "."} {
 		for _, name := range exportedNames(t, dir) {
 			for f := range flags {
-				if strings.Contains(strings.ReplaceAll(strings.ToLower(name), "keyframe", ""), f) {
+				words := strings.NewReplacer("keyframe", "", "framesamples", "").Replace(strings.ToLower(name))
+				if strings.Contains(words, f) {
 					t.Errorf("%s/%s carries ffmpeg's option %q", dir, name, f)
 				}
 			}

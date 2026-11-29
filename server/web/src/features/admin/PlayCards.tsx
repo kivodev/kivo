@@ -381,6 +381,8 @@ function useBriefReason() {
         return t`Can't play non-square pixels`;
       case "audioSampleRateUnsupported":
         return t`Can't play this sample rate`;
+      case "audioFrameSizeUnsupported":
+        return t`Can't play this frame size`;
       case "audioChannelsUnsupported":
         return t`More channels than this device plays`;
       case "trackSelectionUnsupported":

@@ -57,6 +57,7 @@ const audio: Keys<AudioEntry> = {
   maxSampleRate: true,
   maxBitDepth: true,
   profiles: true,
+  minFrameSamples: true,
 };
 const subtitle: Keys<SubtitleEntry> = { codec: true, delivery: true, containers: true };
 const settings: Keys<Schemas["PlaybackSettings"]> = {

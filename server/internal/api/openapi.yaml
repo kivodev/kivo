@@ -7006,6 +7006,12 @@ components:
           type: array
           description: Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`.
           items: {type: string}
+        minFrameSamples:
+          type: integer
+          description: >-
+            The fewest samples per syncframe it plays, for a player that
+            miscounts E-AC-3 with short frames. Audio with shorter frames is
+            transcoded.
 
     SubtitleEntry:
       type: object
@@ -7253,7 +7259,8 @@ components:
         `audioChannelsUnsupported` (`maxChannels`),
         `audioSampleRateUnsupported` (`maxSampleRate`),
         `audioBitDepthUnsupported` (`maxBitDepth`), `audioProfileUnsupported`
-        (`profiles`), `subtitleCodecUnsupported` (a subtitle's `codec` and
+        (`profiles`), `audioFrameSizeUnsupported` (`minFrameSamples`),
+        `subtitleCodecUnsupported` (a subtitle's `codec` and
         `delivery`), `trackSelectionUnsupported` (another audio track than
         the file's default, without `trackSelection`) and
         `streamCodecUnsupported` (the codec plays from the file but not in
@@ -7270,7 +7277,8 @@ components:
         videoLevelUnsupported, videoBitDepthUnsupported, videoResolutionUnsupported, videoFrameRateUnsupported,
         videoBitrateUnsupported, videoRefFramesUnsupported, videoInterlacedUnsupported, videoAnamorphicUnsupported,
         videoHdrUnsupported, audioCodecUnsupported, audioChannelsUnsupported, audioSampleRateUnsupported,
-        audioBitDepthUnsupported, audioProfileUnsupported, subtitleCodecUnsupported, trackSelectionUnsupported,
+        audioBitDepthUnsupported, audioProfileUnsupported, audioFrameSizeUnsupported, subtitleCodecUnsupported,
+        trackSelectionUnsupported,
         streamCodecUnsupported, directPlayDisabled, burnSubtitlesEnabled, clientQualityLimit, remoteQualityLimit,
         bandwidthLimit, dialogueBoost, keyframeIndexMissing, subtitlePreparing, fallback, downloadQuality]
 

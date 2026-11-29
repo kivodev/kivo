@@ -5027,6 +5027,8 @@ export interface components {
             maxBitDepth?: number;
             /** @description Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`. */
             profiles?: string[];
+            /** @description The fewest samples per syncframe it plays, for a player that miscounts E-AC-3 with short frames. Audio with shorter frames is transcoded. */
+            minFrameSamples?: number;
         };
         /**
          * @description A subtitle codec a client shows, and how. The server converts a
@@ -5227,7 +5229,8 @@ export interface components {
          *     `audioChannelsUnsupported` (`maxChannels`),
          *     `audioSampleRateUnsupported` (`maxSampleRate`),
          *     `audioBitDepthUnsupported` (`maxBitDepth`), `audioProfileUnsupported`
-         *     (`profiles`), `subtitleCodecUnsupported` (a subtitle's `codec` and
+         *     (`profiles`), `audioFrameSizeUnsupported` (`minFrameSamples`),
+         *     `subtitleCodecUnsupported` (a subtitle's `codec` and
          *     `delivery`), `trackSelectionUnsupported` (another audio track than
          *     the file's default, without `trackSelection`) and
          *     `streamCodecUnsupported` (the codec plays from the file but not in
@@ -5242,7 +5245,7 @@ export interface components {
          *     from the file.
          * @enum {string}
          */
-        TrackReason: "containerUnsupported" | "videoCodecUnsupported" | "videoCodecTagUnsupported" | "videoProfileUnsupported" | "videoLevelUnsupported" | "videoBitDepthUnsupported" | "videoResolutionUnsupported" | "videoFrameRateUnsupported" | "videoBitrateUnsupported" | "videoRefFramesUnsupported" | "videoInterlacedUnsupported" | "videoAnamorphicUnsupported" | "videoHdrUnsupported" | "audioCodecUnsupported" | "audioChannelsUnsupported" | "audioSampleRateUnsupported" | "audioBitDepthUnsupported" | "audioProfileUnsupported" | "subtitleCodecUnsupported" | "trackSelectionUnsupported" | "streamCodecUnsupported" | "directPlayDisabled" | "burnSubtitlesEnabled" | "clientQualityLimit" | "remoteQualityLimit" | "bandwidthLimit" | "dialogueBoost" | "keyframeIndexMissing" | "subtitlePreparing" | "fallback" | "downloadQuality";
+        TrackReason: "containerUnsupported" | "videoCodecUnsupported" | "videoCodecTagUnsupported" | "videoProfileUnsupported" | "videoLevelUnsupported" | "videoBitDepthUnsupported" | "videoResolutionUnsupported" | "videoFrameRateUnsupported" | "videoBitrateUnsupported" | "videoRefFramesUnsupported" | "videoInterlacedUnsupported" | "videoAnamorphicUnsupported" | "videoHdrUnsupported" | "audioCodecUnsupported" | "audioChannelsUnsupported" | "audioSampleRateUnsupported" | "audioBitDepthUnsupported" | "audioProfileUnsupported" | "audioFrameSizeUnsupported" | "subtitleCodecUnsupported" | "trackSelectionUnsupported" | "streamCodecUnsupported" | "directPlayDisabled" | "burnSubtitlesEnabled" | "clientQualityLimit" | "remoteQualityLimit" | "bandwidthLimit" | "dialogueBoost" | "keyframeIndexMissing" | "subtitlePreparing" | "fallback" | "downloadQuality";
         /**
          * @description Why a play or download can't happen: `noTracks` the file has
          *     nothing to play; `fileUnplayable` the work plays only as its file

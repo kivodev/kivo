@@ -82,6 +82,9 @@ type AudioEntry struct {
 	MaxSampleRate int         `json:"maxSampleRate,omitempty"`
 	MaxBitDepth   int         `json:"maxBitDepth,omitempty"`
 	Profiles      []string    `json:"profiles,omitempty"` // as ffprobe prints them: LC, HE-AAC, Dolby TrueHD + Dolby Atmos
+	// MinFrameSamples is the fewest samples per syncframe the client plays,
+	// for a player that miscounts shorter E-AC-3 frames. Zero is any.
+	MinFrameSamples int `json:"minFrameSamples,omitempty"`
 }
 
 // SubtitleEntry is a subtitle codec a client shows, and how: read from the
@@ -289,6 +292,17 @@ func atMost[N int | float64](why Reason, field string, ceiling, actual N) check 
 	}
 }
 
+// atLeast checks a declared floor. A zero floor is none, and an unknown
+// value holds.
+func atLeast(why Reason, field string, floor, actual int) check {
+	return func() verdict {
+		if floor > 0 && actual > 0 && actual < floor {
+			return failed(why, field, strconv.Itoa(floor), strconv.Itoa(actual))
+		}
+		return holds
+	}
+}
+
 // hdrShows reports whether a video entry shows a video's dynamic range. A
 // Dolby Vision video matches when its profile is listed, or with
 // DoviFallback when its base layer does. SDR always matches.
@@ -365,6 +379,7 @@ func judgeAudio(entries []AudioEntry, a media.Track, d Delivery, containers []st
 			listed(true, ReasonAudioProfileUnsupported, "profiles", e.Profiles, a.Profile),
 			atMost(ReasonAudioSampleRateUnsupported, "maxSampleRate", e.MaxSampleRate, a.SampleRate),
 			atMost(ReasonAudioBitDepthUnsupported, "maxBitDepth", e.MaxBitDepth, a.BitDepth),
+			atLeast(ReasonAudioFrameSizeUnsupported, "minFrameSamples", e.MinFrameSamples, a.FrameSamples),
 			func() verdict {
 				if a.Channels > e.MaxChannels {
 					return failed(ReasonAudioChannelsUnsupported, "maxChannels", strconv.Itoa(e.MaxChannels), strconv.Itoa(a.Channels))

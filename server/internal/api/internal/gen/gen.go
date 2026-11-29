@@ -1532,6 +1532,7 @@ const (
 	TrackReasonAudioBitDepthUnsupported   TrackReason = "audioBitDepthUnsupported"
 	TrackReasonAudioChannelsUnsupported   TrackReason = "audioChannelsUnsupported"
 	TrackReasonAudioCodecUnsupported      TrackReason = "audioCodecUnsupported"
+	TrackReasonAudioFrameSizeUnsupported  TrackReason = "audioFrameSizeUnsupported"
 	TrackReasonAudioProfileUnsupported    TrackReason = "audioProfileUnsupported"
 	TrackReasonAudioSampleRateUnsupported TrackReason = "audioSampleRateUnsupported"
 	TrackReasonBandwidthLimit             TrackReason = "bandwidthLimit"
@@ -1570,6 +1571,8 @@ func (e TrackReason) Valid() bool {
 	case TrackReasonAudioChannelsUnsupported:
 		return true
 	case TrackReasonAudioCodecUnsupported:
+		return true
+	case TrackReasonAudioFrameSizeUnsupported:
 		return true
 	case TrackReasonAudioProfileUnsupported:
 		return true
@@ -2127,6 +2130,9 @@ type AudioEntry struct {
 	// MaxChannels The most channels that reach the output: decoded on the device, no more than its speakers or its own setting; passed through, as many as the receiver takes. Audio with more channels is transcoded to AAC with as many as the client's AAC entry allows, at most 6; to stereo it's mixed keeping dialogue clear.
 	MaxChannels   int  `json:"maxChannels"`
 	MaxSampleRate *int `json:"maxSampleRate,omitempty"`
+
+	// MinFrameSamples The fewest samples per syncframe it plays, for a player that miscounts E-AC-3 with short frames. Audio with shorter frames is transcoded.
+	MinFrameSamples *int `json:"minFrameSamples,omitempty"`
 
 	// Profiles Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`.
 	Profiles *[]string `json:"profiles,omitempty"`
@@ -4845,7 +4851,8 @@ type TrackDelivery string
 // `audioChannelsUnsupported` (`maxChannels`),
 // `audioSampleRateUnsupported` (`maxSampleRate`),
 // `audioBitDepthUnsupported` (`maxBitDepth`), `audioProfileUnsupported`
-// (`profiles`), `subtitleCodecUnsupported` (a subtitle's `codec` and
+// (`profiles`), `audioFrameSizeUnsupported` (`minFrameSamples`),
+// `subtitleCodecUnsupported` (a subtitle's `codec` and
 // `delivery`), `trackSelectionUnsupported` (another audio track than
 // the file's default, without `trackSelection`) and
 // `streamCodecUnsupported` (the codec plays from the file but not in

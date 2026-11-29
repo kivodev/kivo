@@ -91,6 +91,10 @@ type Track struct {
 	Channels      int    `json:"channels,omitempty"`
 	ChannelLayout string `json:"channel_layout,omitempty"` // such as "5.1(side)" or "stereo"
 	SampleRate    int    `json:"sample_rate,omitempty"`    // Hz
+	// FrameSamples is the samples per syncframe of an E-AC-3 track's
+	// independent substream: 1536, 768, 512 or 256. It's zero when unknown
+	// or for other codecs.
+	FrameSamples int `json:"frame_samples,omitempty"`
 }
 
 // SpecLevel is a video track's level as its codec's specification writes

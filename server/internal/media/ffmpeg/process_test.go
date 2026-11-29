@@ -343,6 +343,25 @@ func TestFakeProbe(t *testing.T) {
 	}
 }
 
+// TestFakeProbeFrameSamplesFailure checks that an E-AC-3 track whose
+// frames can't be read probes with no samples per frame.
+func TestFakeProbeFrameSamplesFailure(t *testing.T) {
+	probe := filepath.Join(t.TempDir(), "probe.json")
+	if err := os.WriteFile(probe, []byte(`{"format": {"format_name": "mov,mp4,m4a,3gp,3g2,mj2"}, "streams": [
+		{"index": 0, "codec_type": "audio", "codec_name": "eac3", "channels": 6, "sample_rate": "48000"}]}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r := useFake(t, "output", probe)
+	r.ffmpeg = filepath.Join(t.TempDir(), "ffmpeg")
+	res, err := r.Probe(t.Context(), "/m/a.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Tracks) != 1 || res.Tracks[0].FrameSamples != 0 {
+		t.Errorf("tracks %+v, want one with no samples per frame", res.Tracks)
+	}
+}
+
 func TestFakeImage(t *testing.T) {
 	r := useFake(t, "output", fixture(t, "h264.mkv.keyframes"))
 	got, err := r.Image(t.Context(), "/m/poster.jpg", []media.ImageOut{{Width: 240, Path: "/c/p240.webp"}})

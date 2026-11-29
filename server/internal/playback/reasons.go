@@ -27,6 +27,7 @@ const (
 	ReasonAudioSampleRateUnsupported Reason = "audioSampleRateUnsupported"
 	ReasonAudioBitDepthUnsupported   Reason = "audioBitDepthUnsupported"
 	ReasonAudioProfileUnsupported    Reason = "audioProfileUnsupported"
+	ReasonAudioFrameSizeUnsupported  Reason = "audioFrameSizeUnsupported"
 	ReasonSubtitleCodecUnsupported   Reason = "subtitleCodecUnsupported"
 	// ReasonTrackSelectionUnsupported means the audio track isn't the
 	// file's default, and the client plays only that one from a file.

@@ -29,6 +29,7 @@
     "audioSampleRateUnsupported": "This device can't play the audio's sample rate.",
     "audioBitDepthUnsupported": "This device can't play the audio's bit depth.",
     "audioProfileUnsupported": "This device can't play the audio's profile.",
+    "audioFrameSizeUnsupported": "This device can't play the audio's frame size.",
     "subtitleCodecUnsupported": "This device can't show these subtitles.",
     "trackSelectionUnsupported": "This device plays only the file's default audio track.",
     "streamCodecUnsupported": "This device plays the codec from the file, but not in a stream.",

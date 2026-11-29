@@ -823,3 +823,51 @@ func TestMigrationRecommendations(t *testing.T) {
 		t.Errorf("recommendations after deleting their work: %s", got)
 	}
 }
+
+// 0079 makes each probed file with an embedded E-AC-3 audio track due a
+// probe. Files without one, unprobed files and failed probes are left as
+// they are, and every track keeps its ID.
+func TestMigrationEAC3FrameSamples(t *testing.T) {
+	ctx := context.Background()
+	db, path := testDB(t, through(t, "_recommendations.sql"))
+	err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO library (id, name, kind, created_at) VALUES (x'01', 'Movies', 'movies', 0);
+			INSERT INTO library_folder (id, library_id, path) VALUES (x'02', x'01', '/movies');
+			INSERT INTO media_file (id, folder_id, rel_path, size, mtime, status, generation, probed, probe_error, identified) VALUES
+				(x'11', x'02', 'a.mp4', 1, 0, 'present', 3, 3, NULL, 3),
+				(x'12', x'02', 'b.mkv', 1, 0, 'present', 2, 2, NULL, 2),
+				(x'13', x'02', 'c.mkv', 1, 0, 'present', 2, NULL, NULL, NULL),
+				(x'14', x'02', 'd.mkv', 1, 0, 'present', 2, 2, 'corrupt', 2);
+			INSERT INTO media_track (id, file_id, source, stream_index, type, codec, info) VALUES
+				(x'a1', x'11', 'embedded', 0, 'video', 'h264', '{"width":1920}'),
+				(x'a2', x'11', 'embedded', 1, 'audio', 'eac3', '{"channels":6}'),
+				(x'a3', x'12', 'embedded', 0, 'video', 'h264', NULL),
+				(x'a4', x'12', 'embedded', 1, 'audio', 'ac3', NULL),
+				(x'a5', x'13', 'embedded', 1, 'audio', 'eac3', NULL);`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	up, err := open(ctx, path, embeddedMigrations(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer up.Close()
+	read := func(query string) (out string) {
+		t.Helper()
+		if err := up.Reader().QueryRowContext(ctx, query).Scan(&out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got, want := read(`SELECT group_concat(hex(id) || ' ' || coalesce(probed, '-') || ' ' || coalesce(identified, '-'), ', ')
+		FROM (SELECT * FROM media_file ORDER BY id)`), "11 - 3, 12 2 2, 13 - -, 14 2 2"; got != want {
+		t.Errorf("files: %s, want %s", got, want)
+	}
+	if got := read(`SELECT group_concat(hex(id), ',') FROM (SELECT id FROM media_track ORDER BY id)`); got != "A1,A2,A3,A4,A5" {
+		t.Errorf("tracks: %s", got)
+	}
+}

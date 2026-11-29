@@ -3,6 +3,7 @@ package ffmpeg
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strconv"
 	"strings"
 	"time"
@@ -22,7 +23,29 @@ func (r *Runner) Probe(ctx context.Context, path string) (media.ProbeResult, err
 	if err != nil {
 		return media.ProbeResult{}, &media.Error{Op: op, Kind: media.ErrSourceCorrupt, Detail: "ffprobe output: " + err.Error()}
 	}
+	for i, t := range res.Tracks {
+		if t.Kind != media.Audio || t.Codec != media.EAC3 {
+			continue
+		}
+		n, err := r.eac3FrameSamples(ctx, path, t.Index)
+		if errors.Is(err, media.ErrCancelled) || errors.Is(err, media.ErrTimeout) {
+			return media.ProbeResult{}, err
+		}
+		res.Tracks[i].FrameSamples = n
+	}
 	return res, nil
+}
+
+// eac3FrameSamples reads the samples per syncframe of the E-AC-3 track at
+// index from its first few frames. It's zero when they can't be read.
+func (r *Runner) eac3FrameSamples(ctx context.Context, path string, index int) (int, error) {
+	args := appendInput([]string{"-hide_banner", "-loglevel", "error"}, path)
+	args = append(args, "-map", "0:"+strconv.Itoa(index), "-c", "copy", "-frames:a", "4", "-f", "eac3", "pipe:1")
+	out, err := run(ctx, "read frames of "+path, media.ErrSourceUnreadable, r.ffmpeg, args, spawn{background: true})
+	if err != nil {
+		return 0, err
+	}
+	return media.EAC3FrameSamples(out), nil
 }
 
 // probeJSON is the part of ffprobe's JSON output Kivo reads.
