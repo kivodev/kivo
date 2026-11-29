@@ -53,7 +53,7 @@
     ["videoLevelUnsupported", "This device can't play this video's level."],
     ["videoBitDepthUnsupported", "This device can't play this video's bit depth."],
     ["videoResolutionUnsupported", "The video is larger than this device plays."],
-    ["videoFramerateUnsupported", "This device can't play this video's frame rate."],
+    ["videoFrameRateUnsupported", "This device can't play this video's frame rate."],
     ["videoBitrateUnsupported", "The video's bitrate is higher than this device plays."],
     ["videoRefFramesUnsupported", "The video uses more reference frames than this device plays."],
     ["videoInterlacedUnsupported", "This device can't play interlaced video."],

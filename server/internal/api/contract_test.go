@@ -1,9 +1,13 @@
 package api
 
 import (
+	"go/ast"
+	"go/parser"
+	"go/token"
 	"net/http"
 	"os"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"gopkg.in/yaml.v3"
@@ -14,6 +18,45 @@ import (
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
 )
+
+// TestEveryTrackReasonIsInTheContract checks that each reason the playback
+// package declares is a value the contract gives a track's reason. The
+// reasons for a CPU transcode are said only in the server's log.
+func TestEveryTrackReasonIsInTheContract(t *testing.T) {
+	logged := map[playback.Reason]bool{
+		playback.ReasonAcceleratorFailed: true, playback.ReasonNoAccelerator: true, playback.ReasonAcceleratorUnsupported: true,
+	}
+	f, err := parser.ParseFile(token.NewFileSet(), "../playback/reasons.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for _, d := range f.Decls {
+		g, ok := d.(*ast.GenDecl)
+		if !ok || g.Tok != token.CONST {
+			continue
+		}
+		for _, spec := range g.Specs {
+			v := spec.(*ast.ValueSpec)
+			if typ, ok := v.Type.(*ast.Ident); !ok || typ.Name != "Reason" {
+				continue
+			}
+			for _, lit := range v.Values {
+				s, err := strconv.Unquote(lit.(*ast.BasicLit).Value)
+				if err != nil {
+					t.Fatal(err)
+				}
+				n++
+				if r := playback.Reason(s); !logged[r] && !gen.TrackReason(r).Valid() {
+					t.Errorf("reason %q isn't a TrackReason in the contract", r)
+				}
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("found no reasons")
+	}
+}
 
 // TestQueryAcceptsEveryContractValue checks that a rule takes every value
 // the contract gives a resolution.

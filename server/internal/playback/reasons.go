@@ -16,7 +16,7 @@ const (
 	ReasonVideoLevelUnsupported      Reason = "videoLevelUnsupported"
 	ReasonVideoBitDepthUnsupported   Reason = "videoBitDepthUnsupported"
 	ReasonVideoResolutionUnsupported Reason = "videoResolutionUnsupported"
-	ReasonVideoFramerateUnsupported  Reason = "videoFramerateUnsupported"
+	ReasonVideoFrameRateUnsupported  Reason = "videoFrameRateUnsupported"
 	ReasonVideoBitrateUnsupported    Reason = "videoBitrateUnsupported"
 	ReasonVideoRefFramesUnsupported  Reason = "videoRefFramesUnsupported"
 	ReasonVideoInterlacedUnsupported Reason = "videoInterlacedUnsupported"

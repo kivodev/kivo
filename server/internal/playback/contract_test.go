@@ -98,8 +98,8 @@ func TestVideoLimits(t *testing.T) {
 		unmet Unmet
 	}{
 		{"a level above the entry's, as specification decimals", VideoEntry{MaxLevel: 4.1}, video(), ReasonVideoLevelUnsupported, Unmet{"maxLevel", "4.1", "5.1"}},
-		{"a frame rate", VideoEntry{MaxFramerate: 30}, video(), ReasonVideoFramerateUnsupported, Unmet{"maxFramerate", "30", "59.94"}},
-		{"a bitrate", VideoEntry{MaxBitrate: 20_000_000}, video(), ReasonVideoBitrateUnsupported, Unmet{"maxBitrate", "20000000", "30000000"}},
+		{"a frame rate", VideoEntry{MaxFramerate: 30}, video(), ReasonVideoFrameRateUnsupported, Unmet{"maxFrameRate", "30", "59.94"}},
+		{"a bitrate", VideoEntry{MaxBitrate: 20_000_000}, video(), ReasonVideoBitrateUnsupported, Unmet{"maxBitrateBps", "20000000", "30000000"}},
 		{"reference frames", VideoEntry{MaxRefFrames: 4}, video(), ReasonVideoRefFramesUnsupported, Unmet{"maxRefFrames", "4", "5"}},
 		{"a profile", VideoEntry{Profiles: []string{"Main"}}, video(), ReasonVideoProfileUnsupported, Unmet{"profiles", "Main", "High"}},
 		{"a bit depth", VideoEntry{MaxBitDepth: 8}, hevcAs("h264"), ReasonVideoBitDepthUnsupported, Unmet{"maxBitDepth", "8", "10"}},
