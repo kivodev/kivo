@@ -89,12 +89,24 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // keys dispatches every key press (see usePlayerKeys). The menus and a remote's focus tell it when they move focus.
   const [keys] = useState(() => new KeyDispatcher());
 
-  // Controls show on any input and hide after 3 seconds while playing, 5 with a remote. Pausing shows them.
+  // A remote's scrub pauses until OK or Play seeks to its target, or Back cancels it.
+  const scrubbing = useScrubTarget({
+    play,
+    live,
+    positionMs: state.positionMs,
+    paused: state.paused,
+    reveal: () => reveal(),
+    run,
+  });
+
+  // Controls show on any input and hide after 3 seconds while playing, 5 with a remote, but not while a scrub
+  // is pending. Pausing shows them.
   const menus = usePlayerMenus(keys);
   const { menu, searching } = menus;
-  const { visible, reveal, hide } = useControlsVisibility(state.status === "playing" && !state.paused && !menu, {
-    remote,
-  });
+  const { visible, reveal, hide } = useControlsVisibility(
+    state.status === "playing" && !state.paused && !menu && scrubbing.target === undefined,
+    { remote },
+  );
   // A pause shows them however it came: from the controls, the browser's own media keys or the TV.
   const showPaused = useEffectEvent(reveal);
   useEffect(() => {
@@ -153,11 +165,16 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // The button over the picture. A remote focuses it while the controls are hidden.
   const overlay = upNext.shows ? "upNext" : marker ? "skip" : undefined;
 
-  // Hiding the controls drops a remote's scrub target.
-  const scrubbing = useScrubTarget({ play, live, positionMs: state.positionMs, reveal, run });
-  const hideControls = () => {
-    hide();
-    scrubbing.drop();
+  // Anything that hides the controls, opens a menu over them or takes the media from live cancels a pending scrub.
+  const menuOpen = menu !== undefined || searching;
+  const cancelScrub = useEffectEvent(scrubbing.cancel);
+  useEffect(() => {
+    if (!visible || menuOpen || !live) cancelScrub();
+  }, [visible, menuOpen, live]);
+  /** Plays or pauses. With a scrub pending, it seeks to the target and plays. */
+  const togglePlay = () => {
+    reveal();
+    if (!scrubbing.commit(true)) run((c) => c.togglePlay());
   };
   const { fullscreen, toggle: toggleFullscreen } = useFullscreen(videoRef);
   const { thumbRef, playRef, transportRef, overlayRef, ...focus } = useRemoteFocus(
@@ -179,9 +196,15 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   };
 
   const commands: Record<KeyCommand, (repeatCount: number) => void> = {
-    togglePlay: () => control((c) => c.togglePlay()),
-    play: () => control((c) => c.resume()),
-    pause: () => control((c) => c.pause()),
+    togglePlay,
+    play: () => {
+      reveal();
+      if (!scrubbing.commit(true)) run((c) => c.resume());
+    },
+    pause: () => {
+      reveal();
+      if (!scrubbing.commit(false)) run((c) => c.pause());
+    },
     revealAndPause: () => control((c) => c.pause()),
     skipBack: () => scrubbing.skipBy(-backMs),
     skipForward: () => scrubbing.skipBy(forwardMs),
@@ -191,6 +214,10 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       // Once the video has ended, OK on the bar doesn't start it over.
       if (scrubbing.commit() || state.ended) return reveal();
       control((c) => c.togglePlay());
+    },
+    cancelScrub: () => {
+      reveal();
+      scrubbing.cancel();
     },
     // With the controls hidden, Up next keeps them hidden.
     focusLeft: () => {
@@ -213,7 +240,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     next: upNext.playNow,
     showControls: reveal,
     skip: () => marker && skipPast(marker, run),
-    hideControls,
+    hideControls: hide,
     closeMenu,
     exit,
     info: () => {
@@ -239,7 +266,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
         remote,
         controlsVisible: visible,
         loading: !live,
-        menuOpen: menu !== undefined || searching,
+        menuOpen,
+        scrubbing: scrubbing.target !== undefined,
         overlay,
         handled: focusHandles(target, key),
         onScrubBar: focus.onScrubBar(),
@@ -263,7 +291,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     paused: state.paused,
     onInput,
     onTogglePlay: () => perform("togglePlay", 0),
-    onHideControls: hideControls,
+    onHideControls: hide,
     onFullscreen: toggleFullscreen,
   });
 
@@ -405,8 +433,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
               paused={state.paused}
               playRef={playRef}
               onPrevious={() => previousId && playWork(previousId)}
-              onSkip={(deltaMs) => control((c) => c.skip(deltaMs))}
-              onTogglePlay={() => control((c) => c.togglePlay())}
+              onSkip={scrubbing.skipBy}
+              onTogglePlay={togglePlay}
               onNext={upNext.playNow}
             />
             <div className="flex flex-1 basis-0 items-center justify-end gap-1">

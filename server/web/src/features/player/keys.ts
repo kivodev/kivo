@@ -1,7 +1,10 @@
 // Keyboard and remote keys. Media keys and the TV remote's keys arrive as
 // KeyboardEvent.key values. A keyboard also has the usual letters, and its
 // arrows skip and change the volume. A remote's arrows scrub and move
-// through the controls instead.
+// through the controls instead. A remote's scrub pauses playback until OK
+// on the scrub bar or Play seeks to its target, or Back cancels it, and
+// either plays on if it played before. With a scrub pending, play and pause
+// seek to its target first.
 
 export type KeyCommand =
   | "togglePlay"
@@ -13,12 +16,14 @@ export type KeyCommand =
   | "skipBack"
   /** Forward 30 seconds, or the scrub target forward as far when there is one. */
   | "skipForward"
-  /** Show controls with focus on the scrub bar and move its target back a step. */
+  /** Show controls with focus on the scrub bar and move its target back a step, pausing as a scrub begins. */
   | "scrubBack"
-  /** Show controls with focus on the scrub bar and move its target forward a step. */
+  /** Show controls with focus on the scrub bar and move its target forward a step, pausing as a scrub begins. */
   | "scrubForward"
-  /** OK on the scrub bar. It seeks to the target, or plays or pauses when there is none. */
+  /** OK on the scrub bar. It seeks to the target and plays on if it played before, or plays or pauses with none. */
   | "scrubOk"
+  /** Drop the scrub target without seeking, playing on if it played before, and keep the controls up. */
+  | "cancelScrub"
   /** Move focus to the control beside the focused one, in its row. */
   | "focusLeft"
   | "focusRight"
@@ -57,6 +62,8 @@ export type KeyContext = {
    */
   handled: boolean;
   onScrubBar: boolean;
+  /** A remote's scrub target is pending. */
+  scrubbing?: boolean;
 };
 
 /** Back on a remote: 461 on webOS and 10009 on Tizen. These, and Escape on a TV's keyboard, become GoBack. */
@@ -94,8 +101,9 @@ export function keyName({ key, keyCode }: { key: string; keyCode: number }, remo
 /**
  * The command for a key named by `keyName`, or undefined to let the key do
  * its default. Media keys, Info and Back always go to the player. Back
- * closes an open menu, leaves while the video loads, hides shown controls,
- * and leaves when they are hidden. An open menu takes every other key.
+ * closes an open menu, cancels a pending scrub, leaves while the video
+ * loads, hides shown controls, and leaves when they are hidden. An open
+ * menu takes every other key.
  */
 export function keyCommand(key: string, context: KeyContext): KeyCommand | undefined {
   const player = playerKey(key, context);
@@ -135,7 +143,10 @@ export function mediaKeyCommand(key: string): KeyCommand | undefined {
 }
 
 /** Media keys, Info, Back and a computer's Escape. It returns null for any other key. */
-function playerKey(key: string, { menuOpen, loading, controlsVisible }: KeyContext): KeyCommand | undefined | null {
+function playerKey(
+  key: string,
+  { menuOpen, loading, controlsVisible, scrubbing }: KeyContext,
+): KeyCommand | undefined | null {
   const media = mediaKeyCommand(key);
   if (media) return media;
   switch (key) {
@@ -143,6 +154,7 @@ function playerKey(key: string, { menuOpen, loading, controlsVisible }: KeyConte
       return "info";
     case "GoBack":
       if (menuOpen) return "closeMenu";
+      if (scrubbing) return "cancelScrub";
       return loading || !controlsVisible ? "exit" : "hideControls";
     // Escape closes and hides but never leaves. With nothing to close, the browser handles it, for example to leave fullscreen.
     case "Escape":
@@ -156,10 +168,10 @@ function playerKey(key: string, { menuOpen, loading, controlsVisible }: KeyConte
 /**
  * A remote's OK and arrows. Null leaves the key to the keyboard's map.
  *
- * With the controls hidden, OK, Up and Down show them with focus on play or
- * pause, and Left and Right show them and scrub. Over a Skip button, OK
- * skips and Left and Right still scrub. Over Up next, OK, Left and Right go
- * to its buttons.
+ * With the controls hidden, OK plays or pauses, and Up and Down show them,
+ * all with focus on play or pause. Left and Right show them and scrub. Over
+ * a Skip button, OK skips and Left and Right still scrub. Over Up next, OK,
+ * Left and Right go to its buttons.
  *
  * With the controls shown, the scrub bar takes Left and Right to scrub and
  * OK to seek, or to play or pause. Elsewhere the arrows move focus and OK
@@ -173,7 +185,7 @@ function remoteCommand(
     case "Enter":
       if (controlsVisible) return onScrubBar ? "scrubOk" : undefined;
       if (overlay === "skip") return "skip";
-      return overlay === "upNext" ? undefined : "showControls";
+      return overlay === "upNext" ? undefined : "togglePlay";
     case "ArrowLeft":
     case "ArrowRight": {
       const left = key === "ArrowLeft";

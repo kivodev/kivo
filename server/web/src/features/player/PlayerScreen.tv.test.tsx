@@ -84,7 +84,10 @@ describe("Player on a TV remote", () => {
   const preview = () => document.querySelector('[data-part="scrub-preview"]');
   const controls = () => document.querySelector('[data-part="player"]')?.getAttribute("data-controls");
 
-  it("scrubs with Left and Right from hidden controls, seeking to the target a second after the last press", async () => {
+  /** Waits longer than the timer that once committed a scrub on its own. */
+  const aWhile = () => new Promise((resolve) => setTimeout(resolve, 1200));
+
+  it("pauses as Left and Right scrub from hidden controls, and seeks on OK however late, playing on", async () => {
     serveMockApi();
     const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
     await playing();
@@ -97,9 +100,17 @@ describe("Player on a TV remote", () => {
     expect(controls()).toBe("shown");
     expect(seekBar()).toHaveFocus();
     expect(preview()).toHaveTextContent("1:12:23");
+    await waitFor(() => expect(video().paused).toBe(true));
+    await aWhile();
     expect(heartbeats().some((h) => h.positionMs === resumeMs + 20_000)).toBe(false);
-    await waitFor(() => expect(heartbeats().at(-1)?.positionMs).toBe(resumeMs + 20_000), { timeout: 2000 });
+    expect(controls()).toBe("shown");
+    expect(preview()).toHaveTextContent("1:12:23");
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(heartbeats().at(-1)?.positionMs).toBe(resumeMs + 20_000));
     expect(preview()).toBeNull();
+    await waitFor(() => expect(video().paused).toBe(false));
+    expect(screen.getByRole("button", { name: "Pause" })).toBeInTheDocument();
   });
 
   it("scrubs further as Right is held", async () => {
@@ -115,25 +126,74 @@ describe("Player on a TV remote", () => {
     expect(preview()).toHaveTextContent("1:13:23");
   });
 
-  it("seeks at once on OK, plays or pauses on OK with no target, and Back drops a target", async () => {
+  it("cancels a scrub on Back and plays on from where it was, with the controls up until another Back", async () => {
+    serveMockApi();
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    await waitFor(() => expect(pause()).toHaveFocus());
+    await user.keyboard("{GoBack}");
+    const at = video().currentTime;
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(video().paused).toBe(true));
+
+    await user.keyboard("{GoBack}");
+    expect(controls()).toBe("shown");
+    expect(preview()).toBeNull();
+    await waitFor(() => expect(video().paused).toBe(false));
+    await aWhile();
+    expect(video().currentTime).toBe(at);
+    expect(heartbeats().some((h) => h.positionMs === resumeMs + 10_000)).toBe(false);
+
+    await user.keyboard("{GoBack}");
+    expect(controls()).toBe("hidden");
+  });
+
+  it("pauses on OK with the controls hidden, showing them on play", async () => {
+    serveMockApi();
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    await waitFor(() => expect(pause()).toHaveFocus());
+    await user.keyboard("{GoBack}");
+    expect(controls()).toBe("hidden");
+
+    await user.keyboard("{Enter}");
+    expect(controls()).toBe("shown");
+    await waitFor(() => expect(video().paused).toBe(true));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Play" })).toHaveFocus());
+  });
+
+  it("seeks to a scrub's target and plays on Play, though paused before", async () => {
+    serveMockApi();
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    await waitFor(() => expect(pause()).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(await screen.findByRole("button", { name: "Play" })).toBeInTheDocument();
+    await user.keyboard("{ArrowUp}{ArrowRight}");
+    expect(preview()).toHaveTextContent("1:12:13");
+
+    await user.keyboard("{MediaPlayPause}");
+    await waitFor(() => expect(heartbeats().at(-1)?.positionMs).toBe(resumeMs + 10_000));
+    expect(preview()).toBeNull();
+    await waitFor(() => expect(video().paused).toBe(false));
+  });
+
+  it("plays or pauses on OK on the bar with no target, and a scrub begun paused stays paused when cancelled", async () => {
     serveMockApi();
     const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
     await playing();
     await waitFor(() => expect(pause()).toHaveFocus());
     await user.keyboard("{ArrowUp}");
     expect(seekBar()).toHaveFocus();
-    await user.keyboard("{ArrowRight}{Enter}");
-    await waitFor(() => expect(heartbeats().at(-1)?.positionMs).toBe(resumeMs + 10_000));
-    expect(preview()).toBeNull();
-
     await user.keyboard("{Enter}");
     expect(await screen.findByRole("button", { name: "Play" })).toBeInTheDocument();
 
     await user.keyboard("{ArrowRight}{GoBack}");
-    expect(controls()).toBe("hidden");
+    expect(controls()).toBe("shown");
     expect(preview()).toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    expect(heartbeats().some((h) => h.positionMs === resumeMs + 20_000)).toBe(false);
+    await aWhile();
+    expect(heartbeats().some((h) => h.positionMs === resumeMs + 10_000)).toBe(false);
+    expect(video().paused).toBe(true);
   });
 
   it("starts on play or pause, goes up to the scrub bar and back down, and along the buttons, with nothing above the bar", async () => {

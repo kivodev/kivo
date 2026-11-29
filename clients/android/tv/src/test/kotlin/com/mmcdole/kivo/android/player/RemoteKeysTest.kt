@@ -10,9 +10,9 @@ class RemoteKeysTest {
     private val shown = RemoteState(controlsVisible = true)
 
     @Test
-    fun withControlsHiddenOkShowsThemOnPlayAndTheArrowsShowThemAndScrub() {
-        assertEquals(PlayerCommand.FocusPlay, playerCommand(KeyEvent.KEYCODE_DPAD_CENTER, hidden))
-        assertEquals(PlayerCommand.FocusPlay, playerCommand(KeyEvent.KEYCODE_ENTER, hidden))
+    fun withControlsHiddenOkPausesOrPlaysAndTheArrowsShowThemAndScrub() {
+        assertEquals(PlayerCommand.PauseOrResume, playerCommand(KeyEvent.KEYCODE_DPAD_CENTER, hidden))
+        assertEquals(PlayerCommand.PauseOrResume, playerCommand(KeyEvent.KEYCODE_ENTER, hidden))
         assertEquals(PlayerCommand.ScrubBack, playerCommand(KeyEvent.KEYCODE_DPAD_LEFT, hidden))
         assertEquals(PlayerCommand.ScrubForward, playerCommand(KeyEvent.KEYCODE_DPAD_RIGHT, hidden))
         assertEquals(PlayerCommand.ShowControls, playerCommand(KeyEvent.KEYCODE_DPAD_UP, hidden))
@@ -55,6 +55,27 @@ class RemoteKeysTest {
             assertEquals(PlayerCommand.Exit, playerCommand(key, hidden.copy(overlay = Overlay.Skip)))
             assertEquals(PlayerCommand.Exit, playerCommand(key, hidden.copy(overlay = Overlay.UpNext)))
         }
+    }
+
+    @Test
+    fun backCancelsAPendingScrubBeforeHidingTheControls() {
+        val scrubbing = shown.copy(scrubbing = true)
+        for (key in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE)) {
+            assertEquals(PlayerCommand.CancelScrub, playerCommand(key, scrubbing))
+            assertEquals(PlayerCommand.CloseMenu, playerCommand(key, scrubbing.copy(menuOpen = true)))
+        }
+    }
+
+    @Test
+    fun duringAScrubTheScrubBarTakesOkAndTheArrowsAndMediaKeysStayThePlayers() {
+        val scrubbing = shown.copy(scrubbing = true)
+        for (key in listOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            assertNull(playerCommand(key, scrubbing))
+        }
+        assertEquals(PlayerCommand.TogglePlay, playerCommand(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, scrubbing))
+        assertEquals(PlayerCommand.Play, playerCommand(KeyEvent.KEYCODE_MEDIA_PLAY, scrubbing))
+        assertEquals(PlayerCommand.SkipForward, playerCommand(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD, scrubbing))
+        assertEquals(PlayerCommand.SkipBack, playerCommand(KeyEvent.KEYCODE_MEDIA_REWIND, scrubbing))
     }
 
     @Test

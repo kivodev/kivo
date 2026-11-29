@@ -16,8 +16,8 @@ const onBar = (key: string): KeyContext => ({ ...shown, onScrubBar: true, handle
 const onButton = (key: string): KeyContext => ({ ...shown, handled: key === "Enter" || key === " " });
 
 describe("keyCommand on a remote", () => {
-  it("shows hidden controls with OK, Up and Down, and scrubs with Left and Right", () => {
-    expect(keyCommand("Enter", hidden)).toBe("showControls");
+  it("plays or pauses with OK from hidden controls, shows them with Up and Down, and scrubs with Left and Right", () => {
+    expect(keyCommand("Enter", hidden)).toBe("togglePlay");
     expect(keyCommand("ArrowLeft", hidden)).toBe("scrubBack");
     expect(keyCommand("ArrowRight", hidden)).toBe("scrubForward");
     expect(keyCommand("ArrowUp", hidden)).toBe("showControls");
@@ -92,6 +92,14 @@ describe("keyCommand's player keys", () => {
     expect(keyCommand("GoBack", hidden)).toBe("exit");
     expect(keyCommand("GoBack", { ...hidden, overlay: "skip" })).toBe("exit");
     expect(keyCommand("GoBack", { ...hidden, overlay: "upNext" })).toBe("exit");
+  });
+
+  it("cancels a pending scrub on Back before hiding the controls, after closing a menu", () => {
+    const scrubbing: KeyContext = { ...shown, scrubbing: true };
+    expect(keyCommand("GoBack", scrubbing)).toBe("cancelScrub");
+    expect(keyCommand("GoBack", { ...scrubbing, menuOpen: true })).toBe("closeMenu");
+    expect(keyCommand("Enter", { ...onBar("Enter"), scrubbing: true })).toBe("scrubOk");
+    expect(keyCommand("MediaPlayPause", scrubbing)).toBe("togglePlay");
   });
 
   it("exits on Back while the video loads", () => {

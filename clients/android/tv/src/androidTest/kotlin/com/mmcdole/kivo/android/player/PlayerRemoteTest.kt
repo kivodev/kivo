@@ -84,14 +84,14 @@ class PlayerRemoteTest {
     }
 
     @Test
-    fun okWithTheControlsHiddenShowsThemOnPlayOrPauseAndKeepsPlaying() { // R2, R3
+    fun okWithTheControlsHiddenPausesOnceAndShowsThemOnPlayOrPause() { // R2, R3
         player.open(MIDDLE_MS)
         hideControls()
         player.press(KeyEvent.KEYCODE_DPAD_CENTER, repeats = 20)
         assertTrue(player.controlsShown)
-        playPause().assertIsFocused()
-        assertFalse(player.engine.paused)
-        assertEquals(listOf("play"), player.engine.calls)
+        player.node(player.context.getString(R.string.play)).assertIsFocused()
+        assertTrue(player.engine.paused)
+        assertEquals(listOf("play", "pause"), player.engine.calls)
     }
 
     @Test
@@ -142,36 +142,52 @@ class PlayerRemoteTest {
     }
 
     @Test
-    fun rightWithTheControlsHiddenShowsThemAndScrubsTenSeconds() { // R9
+    fun rightWithTheControlsHiddenPausesAndScrubsTenSecondsUntilOk() { // R9
         player.open(MIDDLE_MS)
         hideControls()
         player.press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertTrue(player.controlsShown)
         player.node("scrub").assertIsFocused()
+        assertTrue(player.engine.paused)
+        player.advance(10_000)
         assertEquals(emptyList(), player.engine.seeks)
-        player.advance(1_100)
-        assertEquals(listOf(MIDDLE_MS + 10_000L), player.engine.seeks)
+        assertTrue(player.controlsShown)
+        player.press(KeyEvent.KEYCODE_DPAD_CENTER)
+        assertEquals(listOf("play", "pause", "seek ${MIDDLE_MS + 10_000L}", "play"), player.engine.calls)
     }
 
     @Test
-    fun rightHeldFromHiddenScrubsFasterAndSeeksOnce() { // R10
+    fun rightHeldFromHiddenScrubsFasterAndSeeksOnceOnOk() { // R10
         player.open(MIDDLE_MS)
         hideControls()
         player.press(KeyEvent.KEYCODE_DPAD_RIGHT, repeats = 20)
         player.node("scrub").assertIsFocused()
-        player.advance(1_100)
+        player.press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(MIDDLE_MS + (0..20).sumOf(::scrubStepMs)), player.engine.seeks)
     }
 
     @Test
-    fun backDuringAScrubDropsItAndHidesTheControls() { // R11
+    fun backDuringAScrubCancelsItAndPlaysOnWithTheControlsUp() { // R11
         player.open(MIDDLE_MS)
         hideControls()
         player.press(KeyEvent.KEYCODE_DPAD_RIGHT)
         player.press(KeyEvent.KEYCODE_BACK)
-        assertFalse(player.controlsShown)
-        player.advance(1_500)
+        assertTrue(player.controlsShown)
+        assertFalse(player.engine.paused)
         assertEquals(emptyList(), player.engine.seeks)
+        player.press(KeyEvent.KEYCODE_BACK)
+        assertFalse(player.controlsShown)
+        assertTrue(player.showing)
+    }
+
+    @Test
+    fun playDuringAScrubSeeksAndPlays() {
+        player.open(MIDDLE_MS)
+        player.press(KeyEvent.KEYCODE_MEDIA_PAUSE)
+        player.press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        player.press(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        assertEquals(listOf(MIDDLE_MS + 10_000L), player.engine.seeks)
+        assertFalse(player.engine.paused)
     }
 
     @Test
@@ -205,7 +221,7 @@ class PlayerRemoteTest {
         player.node("skip").assertIsFocused()
         player.press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertTrue(player.controlsShown)
-        player.advance(1_100)
+        player.press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(IN_INTRO_MS + 10_000L), player.engine.seeks)
     }
 
@@ -349,7 +365,7 @@ class PlayerRemoteTest {
         player.press(KeyEvent.KEYCODE_MEDIA_FAST_FORWARD)
         player.press(KeyEvent.KEYCODE_MEDIA_REWIND)
         assertEquals(emptyList(), player.engine.seeks)
-        player.advance(1_100)
+        player.press(KeyEvent.KEYCODE_DPAD_CENTER)
         assertEquals(listOf(MIDDLE_MS + 30_000L), player.engine.seeks)
     }
 

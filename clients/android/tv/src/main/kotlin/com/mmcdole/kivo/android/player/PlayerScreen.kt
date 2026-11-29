@@ -163,10 +163,6 @@ import com.mmcdole.kivo.core.session.PlayerExit
 import com.mmcdole.kivo.core.settings.Quality
 import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize
-import kotlinx.coroutines.delay
-
-/** A scrub seeks to its target after this long without another step. */
-private const val SCRUB_COMMIT_MS = 1_000L
 
 /**
  * The player: the video with its subtitles, controls that show on
@@ -185,8 +181,14 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     val episode = work?.episode
     val live = state.live
 
-    // Leaving the app stops the play; coming back starts it again where it was.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.controller.stopOnExit() }
+    // Where Left and Right have moved the scrub bar; OK or Play seeks there, and Back or anything else that drops it doesn't.
+    val scrubTarget = remember { ScrubTarget(model.controller::pause, model.controller::resume, model.controller::seek) }
+
+    // Leaving the app stops the play; coming back starts it again where it was, playing if it played before a scrub.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        scrubTarget.cancel()
+        model.controller.stopOnExit()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { model.controller.restore() }
     // The screen stays on while the video plays or loads; paused, the screensaver may start.
     val view = LocalView.current
@@ -241,56 +243,49 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     val showUpNext = model.screen.next != null && ui.upNext.shows
     val stillWatching = showUpNext && ui.upNext.phase == UpNextPhase.StillWatching
     val marker = ui.skipMarker
-    // A menu or panel open holds the controls up and up next's countdown.
-    LaunchedEffect(menu != null) { video.setMenuOpen(open = menu != null) }
+    // A menu or panel open holds the controls up and up next's countdown, and drops a scrub.
+    LaunchedEffect(menu != null) {
+        if (menu != null) scrubTarget.cancel()
+        video.setMenuOpen(open = menu != null)
+    }
 
     fun reveal(focus: FocusRequester? = null) {
         if (!video.screen.value.ui.controlsShown) revealFocus = focus
         video.showControls()
     }
 
-    // Where Left and Right have moved the scrub bar to; a pause or OK seeks there, and hiding the controls drops it.
-    var scrubTarget by remember { mutableStateOf<Long?>(null) }
     fun moveScrubTarget(deltaMs: Long) {
         reveal()
         val duration = current?.durationMs?.toLong() ?: return
         if (!live) return
-        scrubTarget = ((scrubTarget ?: state.positionMs) + deltaMs).coerceIn(0, duration)
+        scrubTarget.move(deltaMs, state.positionMs, duration, playing = !state.paused)
     }
     fun scrub(direction: Int, repeatCount: Int) = moveScrubTarget(direction * scrubStepMs(repeatCount))
-    fun commitScrub(): Boolean {
-        val target = scrubTarget ?: return false
-        scrubTarget = null
-        model.controller.seek(target)
-        return true
-    }
-    LaunchedEffect(scrubTarget) {
-        if (scrubTarget == null) return@LaunchedEffect
-        delay(SCRUB_COMMIT_MS)
-        commitScrub()
+    val scrubbing = scrubTarget.targetMs != null
+    // A pending scrub holds the controls up; controls hidden or a play gone from live under it drop it.
+    LaunchedEffect(scrubbing) { video.setScrubbing(held = scrubbing) }
+    LaunchedEffect(visible, live) {
+        if (!visible || !live) scrubTarget.cancel()
     }
 
     /** Back 10 or forward 30 seconds: from the scrub target while there is one, else from the position. */
     fun skipBy(deltaMs: Long) {
-        if (scrubTarget != null) return moveScrubTarget(deltaMs)
+        if (scrubbing) return moveScrubTarget(deltaMs)
         reveal()
         model.controller.skip(deltaMs)
     }
 
-    fun hide() {
-        video.hideControls()
-        scrubTarget = null
-    }
-    LaunchedEffect(visible) {
-        if (!visible) scrubTarget = null
+    /** Plays or pauses; with a scrub pending, seeks to its target and plays. */
+    fun togglePlay() {
+        if (!scrubTarget.commit(play = true)) model.controller.togglePlay()
     }
 
     fun perform(command: PlayerCommand, repeatCount: Int) {
         val c = model.controller
         when (command) {
-            PlayerCommand.TogglePlay -> { reveal(); c.togglePlay() }
-            PlayerCommand.Play -> { reveal(); c.resume() }
-            PlayerCommand.Pause -> { reveal(); c.pause() }
+            PlayerCommand.TogglePlay -> { reveal(); togglePlay() }
+            PlayerCommand.Play -> { reveal(); if (!scrubTarget.commit(play = true)) c.resume() }
+            PlayerCommand.Pause -> { reveal(); if (!scrubTarget.commit(play = false)) c.pause() }
             PlayerCommand.SkipBack -> skipBy(-SKIP_BACK_MS)
             PlayerCommand.SkipForward -> skipBy(SKIP_FORWARD_MS)
             PlayerCommand.ScrubBack -> scrub(-1, repeatCount)
@@ -298,10 +293,11 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
             PlayerCommand.Previous -> model.playPrevious()
             PlayerCommand.Next -> video.playNext()
             PlayerCommand.ShowControls -> reveal()
-            PlayerCommand.FocusPlay -> reveal(playButton)
+            PlayerCommand.PauseOrResume -> { reveal(playButton); togglePlay() }
             PlayerCommand.FocusTracks -> reveal(tracksButton)
             PlayerCommand.Skip -> video.skipMarker()
-            PlayerCommand.HideControls -> hide()
+            PlayerCommand.CancelScrub -> { reveal(); scrubTarget.cancel() }
+            PlayerCommand.HideControls -> video.hideControls()
             PlayerCommand.CloseMenu -> menus = menus.dropLast(1)
             PlayerCommand.Exit -> navigator.pop()
             PlayerCommand.Info -> {
@@ -320,7 +316,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
             marker != null -> Overlay.Skip
             else -> Overlay.None
         }
-        val command = playerCommand(code, RemoteState(visible, overlay, menuOpen = menu != null, loading = !live))
+        val command = playerCommand(code, RemoteState(visible, overlay, menuOpen = menu != null, loading = !live, scrubbing = scrubbing))
         // A key the shown controls take keeps them up.
         if (command == null && visible) reveal()
         command?.let { KeyAction { repeatCount -> perform(it, repeatCount) } }
@@ -396,17 +392,17 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
                 hasEpisodes = episode != null,
                 hasPrevious = episode?.previousId != null,
                 hasNext = episode?.nextId != null,
-                scrubTarget = scrubTarget,
+                scrubTarget = scrubTarget.targetMs,
                 scrubBar = scrubBar,
                 playButton = playButton,
                 tracksButton = tracksButton,
                 hasTracks = current?.let { tracksPanelShows(model, it) } == true,
                 preview = { at -> model.screen.previews?.let { SpriteFrame.atOrNull(it.manifest, it.url, at) } },
-                onToggle = { model.controller.togglePlay() },
-                onBack = { model.controller.skip(-SKIP_BACK_MS) },
-                onForward = { model.controller.skip(SKIP_FORWARD_MS) },
+                onToggle = ::togglePlay,
+                onBack = { skipBy(-SKIP_BACK_MS) },
+                onForward = { skipBy(SKIP_FORWARD_MS) },
                 onScrub = ::scrub,
-                onCommitScrub = ::commitScrub,
+                onCommitScrub = { scrubTarget.commit() },
                 onPrevious = model::playPrevious,
                 onNext = video::playNext,
                 onMenu = ::openMenu,
