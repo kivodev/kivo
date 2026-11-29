@@ -21,6 +21,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -232,20 +233,24 @@ private data class Burst(val forward: Boolean, val count: Int)
 
 /** The taps, double taps and swipe down on the video itself. */
 @Composable
-private fun VideoGestures(onTap: () -> Unit, onSkip: (forward: Boolean) -> Unit, onClose: () -> Unit) {
+internal fun VideoGestures(onTap: () -> Unit, onSkip: (forward: Boolean) -> Unit, onClose: () -> Unit) {
+    // The detectors outlive recompositions, so they call the latest callbacks.
+    val tap by rememberUpdatedState(onTap)
+    val skip by rememberUpdatedState(onSkip)
+    val close by rememberUpdatedState(onClose)
     Box(
         Modifier
             .fillMaxSize()
             .testTag("video")
             .pointerInput(Unit) {
                 detectTapGestures(
-                    onTap = { onTap() },
+                    onTap = { tap() },
                     onDoubleTap = { at ->
                         val third = size.width / 3f
                         when {
-                            at.x < third -> onSkip(false)
-                            at.x > third * 2 -> onSkip(true)
-                            else -> onTap()
+                            at.x < third -> skip(false)
+                            at.x > third * 2 -> skip(true)
+                            else -> tap()
                         }
                     },
                 )
@@ -253,7 +258,7 @@ private fun VideoGestures(onTap: () -> Unit, onSkip: (forward: Boolean) -> Unit,
             .pointerInput(Unit) {
                 val far = 96.dp.toPx()
                 var pulled = 0f
-                detectVerticalDragGestures(onDragStart = { pulled = 0f }, onDragEnd = { if (pulled > far) onClose() }) { _, dy -> pulled += dy }
+                detectVerticalDragGestures(onDragStart = { pulled = 0f }, onDragEnd = { if (pulled > far) close() }) { _, dy -> pulled += dy }
             },
     )
 }
