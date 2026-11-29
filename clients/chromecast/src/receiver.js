@@ -145,7 +145,7 @@ export class Receiver {
       return this.loadError();
     }
     const workId = workOf(req.media);
-    this.generation++;
+    const generation = ++this.generation;
     await this.endPlay('replaced');
     this.clearError();
     this.clearTimer('idleTimer');
@@ -166,7 +166,13 @@ export class Receiver {
         settings: settingsOf(custom),
       };
       const position = typeof req.currentTime === 'number' && req.currentTime >= 0 ? Math.round(req.currentTime * 1000) : undefined;
-      const started = await this.startPlay({ ...this.choices, positionMs: position });
+      const server = this.server;
+      const started = await this.startPlay({ ...this.choices, positionMs: position }, false, () => generation === this.generation);
+      if (generation !== this.generation) {
+        // A newer LOAD came while this one started: it plays instead.
+        server.stop(started.id, {}).catch(() => {});
+        return this.loadError();
+      }
       this.apply(req, started);
       return req;
     } catch (e) {
@@ -178,9 +184,10 @@ export class Receiver {
   /**
    * Starts a play of choices with this device's capabilities, and reads its
    * work (and the next episode) for the screens. A version in parts is
-   * asked for again as one stream, with direct play off.
+   * asked for again as one stream, with direct play off. A play no longer
+   * current() is returned without becoming the current play.
    */
-  async startPlay(choices, oneStream = false) {
+  async startPlay(choices, oneStream = false, current = () => true) {
     const body = { workId: choices.workId, capabilities: legacy.capabilities(this.capabilities()) }; // Migration (api-naming): remove after every client has updated past this release.
     for (const k of ['versionId', 'audioTrackId', 'subtitleTrackId', 'positionMs']) {
       if (choices[k] !== undefined && choices[k] !== null && choices[k] !== '') body[k] = choices[k];
@@ -195,9 +202,10 @@ export class Receiver {
     this.contacted();
     if (started.delivery === 'file' && started.parts.length > 1 && !oneStream) {
       await this.server.stop(started.id, {}).catch(() => {});
-      return this.startPlay(choices, true);
+      return this.startPlay(choices, true, current);
     }
     const work = await workP.catch(() => this.work);
+    if (!current()) return started;
     this.adopt(started, work);
     this.log.info('play started', { delivery: started.delivery, local: started.local });
     return started;

@@ -503,6 +503,31 @@ test('a status sent while a load is under way leaves the media it loads from alo
   assert.equal(player.queue[0].media.contentUrl, undefined);
 });
 
+test('a LOAD that a newer one overtakes while starting stops its play, and the newer one plays', async (t) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  let n = 0;
+  const { r, player, srv } = setup(t, {
+    'POST plays': async ({ body }) => {
+      const id = `play-${++n}`;
+      if (n === 1) await held;
+      return [201, started({ id, workId: body.workId, startMs: 0 })];
+    },
+  });
+  const first = player.senderLoad(senderLoad());
+  await settle();
+  const newer = await player.senderLoad(senderLoad());
+  release();
+  const overtaken = await first;
+  await settle();
+  assert.equal(overtaken.type, 'LOAD_FAILED');
+  assert.ok(srv.requests.some((q) => q.method === 'POST' && q.path === 'plays/play-1/stop'));
+  assert.equal(newer.media.contentUrl, 'http://192.0.2.10:8484/api/v1/plays/play-2/hls/index.m3u8');
+  assert.equal(r.started.id, 'play-2');
+});
+
 test('closing stops the play and ends the token', async (t) => {
   const { r, player, srv } = setup(t);
   await player.senderLoad(senderLoad());
