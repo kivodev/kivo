@@ -251,7 +251,8 @@ jobs:
       - run: >-
           ./gradlew :android:app:lintDebug
           :android:app:testDebugUnitTest :android:tv:testDebugUnitTest :android:platform:testDebugUnitTest
-          :android:tv:compileDebugAndroidTestKotlin
+          :android:mobile:testDebugUnitTest
+          :android:tv:compileDebugAndroidTestKotlin :android:mobile:compileDebugAndroidTestKotlin
       - if: needs.changes.outputs.full == 'true'
         run: ./gradlew :android:app:assembleRelease
       - if: needs.changes.outputs.full == 'true'
