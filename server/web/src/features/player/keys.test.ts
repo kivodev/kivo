@@ -94,7 +94,7 @@ describe("keyCommand's player keys", () => {
     expect(keyCommand("GoBack", { ...hidden, overlay: "upNext" })).toBe("exit");
   });
 
-  it("cancels a pending scrub on Back before hiding the controls, after closing a menu", () => {
+  it("cancels a pending scrub on Back, after closing a menu", () => {
     const scrubbing: KeyContext = { ...shown, scrubbing: true };
     expect(keyCommand("GoBack", scrubbing)).toBe("cancelScrub");
     expect(keyCommand("GoBack", { ...scrubbing, menuOpen: true })).toBe("closeMenu");

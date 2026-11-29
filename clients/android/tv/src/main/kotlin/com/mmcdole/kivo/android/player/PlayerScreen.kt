@@ -296,7 +296,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
             PlayerCommand.PauseOrResume -> { reveal(playButton); togglePlay() }
             PlayerCommand.FocusTracks -> reveal(tracksButton)
             PlayerCommand.Skip -> video.skipMarker()
-            PlayerCommand.CancelScrub -> { reveal(); scrubTarget.cancel() }
+            PlayerCommand.CancelScrub -> { scrubTarget.cancel(); video.hideControls() }
             PlayerCommand.HideControls -> video.hideControls()
             PlayerCommand.CloseMenu -> menus = menus.dropLast(1)
             PlayerCommand.Exit -> navigator.pop()

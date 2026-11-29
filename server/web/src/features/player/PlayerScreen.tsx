@@ -216,8 +216,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       control((c) => c.togglePlay());
     },
     cancelScrub: () => {
-      reveal();
       scrubbing.cancel();
+      hide();
     },
     // With the controls hidden, Up next keeps them hidden.
     focusLeft: () => {

@@ -167,17 +167,15 @@ class PlayerRemoteTest {
     }
 
     @Test
-    fun backDuringAScrubCancelsItAndPlaysOnWithTheControlsUp() { // R11
+    fun backDuringAScrubCancelsItHidesTheControlsAndPlaysOn() { // R11
         player.open(MIDDLE_MS)
         hideControls()
         player.press(KeyEvent.KEYCODE_DPAD_RIGHT)
         player.press(KeyEvent.KEYCODE_BACK)
-        assertTrue(player.controlsShown)
-        assertFalse(player.engine.paused)
-        assertEquals(emptyList(), player.engine.seeks)
-        player.press(KeyEvent.KEYCODE_BACK)
         assertFalse(player.controlsShown)
         assertTrue(player.showing)
+        assertFalse(player.engine.paused)
+        assertEquals(emptyList(), player.engine.seeks)
     }
 
     @Test

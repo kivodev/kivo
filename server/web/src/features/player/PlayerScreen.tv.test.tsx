@@ -126,9 +126,9 @@ describe("Player on a TV remote", () => {
     expect(preview()).toHaveTextContent("1:13:23");
   });
 
-  it("cancels a scrub on Back and plays on from where it was, with the controls up until another Back", async () => {
+  it("cancels a scrub on Back, hiding the controls and playing on from where it was", async () => {
     serveMockApi();
-    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    const { user, router } = renderApp(`/watch/${mockIds.dunePartTwo}`);
     await playing();
     await waitFor(() => expect(pause()).toHaveFocus());
     await user.keyboard("{GoBack}");
@@ -137,15 +137,14 @@ describe("Player on a TV remote", () => {
     await waitFor(() => expect(video().paused).toBe(true));
 
     await user.keyboard("{GoBack}");
-    expect(controls()).toBe("shown");
+    expect(controls()).toBe("hidden");
     expect(preview()).toBeNull();
     await waitFor(() => expect(video().paused).toBe(false));
     await aWhile();
     expect(video().currentTime).toBe(at);
     expect(heartbeats().some((h) => h.positionMs === resumeMs + 10_000)).toBe(false);
-
-    await user.keyboard("{GoBack}");
     expect(controls()).toBe("hidden");
+    expect(locationOf(router)).toBe(`/watch/${mockIds.dunePartTwo}`);
   });
 
   it("pauses on OK with the controls hidden, showing them on play", async () => {
@@ -189,7 +188,7 @@ describe("Player on a TV remote", () => {
     expect(await screen.findByRole("button", { name: "Play" })).toBeInTheDocument();
 
     await user.keyboard("{ArrowRight}{GoBack}");
-    expect(controls()).toBe("shown");
+    expect(controls()).toBe("hidden");
     expect(preview()).toBeNull();
     await aWhile();
     expect(heartbeats().some((h) => h.positionMs === resumeMs + 10_000)).toBe(false);

@@ -58,7 +58,7 @@ class RemoteKeysTest {
     }
 
     @Test
-    fun backCancelsAPendingScrubBeforeHidingTheControls() {
+    fun backCancelsAPendingScrubAfterClosingAMenu() {
         val scrubbing = shown.copy(scrubbing = true)
         for (key in listOf(KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE)) {
             assertEquals(PlayerCommand.CancelScrub, playerCommand(key, scrubbing))

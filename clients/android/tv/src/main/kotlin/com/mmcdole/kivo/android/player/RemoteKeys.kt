@@ -36,7 +36,7 @@ enum class PlayerCommand {
     /** Skip to the end of the intro or credits, leaving the controls hidden. */
     Skip,
 
-    /** Drop the scrub target without seeking, playing on if it played before, and keep the controls up. */
+    /** Drop the scrub target without seeking, playing on if it played before, and hide the controls. */
     CancelScrub,
     HideControls,
     CloseMenu,
@@ -61,7 +61,8 @@ data class RemoteState(
 
 /**
  * The remote map. Media keys, Info and Back are always the player's: Back
- * closes an open menu, cancels a pending scrub, leaves while the video
+ * closes an open menu, cancels a pending scrub and hides the controls in
+ * one press, leaves while the video
  * loads, hides shown controls, and leaves when they're hidden. A menu takes
  * OK and the arrows, as do the shown controls' focused control, where the
  * scrub bar's Left and Right scrub and its OK seeks to the target. With the

@@ -22,7 +22,7 @@ export type KeyCommand =
   | "scrubForward"
   /** OK on the scrub bar. It seeks to the target and plays on if it played before, or plays or pauses with none. */
   | "scrubOk"
-  /** Drop the scrub target without seeking, playing on if it played before, and keep the controls up. */
+  /** Drop the scrub target without seeking, playing on if it played before, and hide the controls. */
   | "cancelScrub"
   /** Move focus to the control beside the focused one, in its row. */
   | "focusLeft"
@@ -101,7 +101,8 @@ export function keyName({ key, keyCode }: { key: string; keyCode: number }, remo
 /**
  * The command for a key named by `keyName`, or undefined to let the key do
  * its default. Media keys, Info and Back always go to the player. Back
- * closes an open menu, cancels a pending scrub, leaves while the video
+ * closes an open menu, cancels a pending scrub and hides the controls in
+ * one press, leaves while the video
  * loads, hides shown controls, and leaves when they are hidden. An open
  * menu takes every other key.
  */
