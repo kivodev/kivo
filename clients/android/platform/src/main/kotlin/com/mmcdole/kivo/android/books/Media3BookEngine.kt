@@ -240,7 +240,7 @@ class Media3BookEngine(
         override fun onPlayerError(error: PlaybackException) {
             if (failed) return
             failed = true
-            events?.onFailure(PlayerError(failureCode(error.errorCode), "${error.errorCodeName}: ${error.message}"))
+            events?.onFailure(PlayerError(failureCode(error.errorCode, error.cause), "${error.errorCodeName}: ${error.message}"))
         }
     }
 }

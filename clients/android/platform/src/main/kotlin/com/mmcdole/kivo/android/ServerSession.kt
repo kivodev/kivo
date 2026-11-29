@@ -39,7 +39,7 @@ class ServerSession(val graph: AppGraph, val session: KivoSession) {
      */
     val libraryList: StateFlow<List<Library>?> = session.library.libraries()
         .map { it.getOrNull() }
-        .stateIn(graph.scope, SharingStarted.WhileSubscribed(5_000), null)
+        .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** The last search typed, which Search opens on again. */
     var lastSearch = ""

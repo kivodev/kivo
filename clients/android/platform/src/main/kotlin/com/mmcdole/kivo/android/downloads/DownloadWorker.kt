@@ -24,6 +24,9 @@ import java.io.File
  * title and how much of the file is here.
  */
 class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    /** This file's notification, apart from those of files downloading alongside it. */
+    private val notificationId = inputData.getString(ID).hashCode()
+
     override suspend fun doWork(): Result {
         val transport = (applicationContext as HasAppGraph).graph.transport ?: return Result.failure()
         val id = inputData.getString(ID) ?: return Result.failure()
@@ -66,7 +69,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     }
 
     private fun notify(title: String?, percent: Int) {
-        applicationContext.getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION, notification(title, percent))
+        applicationContext.getSystemService(NotificationManager::class.java)?.notify(notificationId, notification(title, percent))
     }
 
     override suspend fun getForegroundInfo(): ForegroundInfo = foregroundInfo(null, 0)
@@ -74,9 +77,9 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     private fun foregroundInfo(title: String?, percent: Int): ForegroundInfo {
         val notification = notification(title, percent)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            ForegroundInfo(NOTIFICATION, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            ForegroundInfo(notificationId, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {
-            ForegroundInfo(NOTIFICATION, notification)
+            ForegroundInfo(notificationId, notification)
         }
     }
 
@@ -104,7 +107,6 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     companion object {
         const val ID = "id"
         private const val CHANNEL = "downloads"
-        private const val NOTIFICATION = 0x6b69
         private const val FOREGROUND_AFTER_MS = 1_000L
 
         /** How much of a file is here, 0 to 100. */

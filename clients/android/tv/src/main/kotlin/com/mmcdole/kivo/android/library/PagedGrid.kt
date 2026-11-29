@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +41,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mmcdole.kivo.android.ui.ArtworkDwellMs
 import com.mmcdole.kivo.android.ui.CardGap
 import com.mmcdole.kivo.android.ui.CaptionGap
@@ -159,7 +159,7 @@ fun PagedCards(
     entry: FocusRequester = remember { FocusRequester() },
     card: @Composable (item: GridItem?, width: Dp, modifier: Modifier) -> Unit,
 ) {
-    val pages by paged.state.collectAsState()
+    val pages by paged.state.collectAsStateWithLifecycle()
     val total = pages.total ?: 0
     val columns = gridColumns(shape)
     val width = gridCardWidth(shape)
@@ -173,6 +173,7 @@ fun PagedCards(
 
     // Channel Up and Down page the grid, and focus goes as far, to the card in the same place on the next page.
     fun page(step: Int) {
+        if (lines == 0) return
         val page = grid.layoutInfo.visibleItemsInfo.size
         val column = focused % columns
         val target = ((focused / columns + step * page).coerceIn(0, lines - 1) * columns + column).coerceAtMost(total - 1)

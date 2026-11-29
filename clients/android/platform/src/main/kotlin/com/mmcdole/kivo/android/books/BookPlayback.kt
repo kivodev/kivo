@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.job
@@ -31,16 +32,16 @@ class BookPlayback(session: ServerSession) {
         engine.previous = model::previousChapter
         engine.next = model::nextChapter
         scope.launch {
-            model.state.map { it.work }.distinctUntilChanged { a, b -> a?.id == b?.id }.collect { work ->
+            model.state.map { it.work }.distinctUntilChanged { a, b -> a?.id == b?.id }.collectLatest { work ->
                 engine.metadata = work?.let(::metadataOf) ?: MediaMetadata.EMPTY
-                val cover = work?.images?.poster ?: return@collect
+                val cover = work?.images?.poster ?: return@collectLatest
                 val bytes = try {
                     session.session.bytes(session.session.imageUrl(cover.id, COVER_PX))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                     // The notification shows the app's icon instead.
-                    return@collect
+                    return@collectLatest
                 }
                 engine.metadata = metadataOf(work).buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
             }

@@ -19,9 +19,8 @@ import kotlin.time.Duration.Companion.seconds
  */
 internal class NsdServiceBrowser(private val context: Context) : ServiceBrowser<NsdServiceInfo> {
     private val nsd = context.getSystemService(NsdManager::class.java)
-    private var listener: NsdManager.DiscoveryListener? = null
 
-    override fun start(onFound: (NsdServiceInfo) -> Unit) {
+    override fun start(onFound: (NsdServiceInfo) -> Unit): () -> Unit {
         val l = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(service: NsdServiceInfo) = onFound(service)
             override fun onServiceLost(service: NsdServiceInfo) = Unit
@@ -30,15 +29,9 @@ internal class NsdServiceBrowser(private val context: Context) : ServiceBrowser<
             override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
         }
-        listener = l
         nsd.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, l)
-    }
-
-    override fun stop() {
-        val l = listener ?: return
-        listener = null
         // Stopping a discovery that failed to start throws; there's nothing left to stop then.
-        runCatching { nsd.stopServiceDiscovery(l) }
+        return { runCatching { nsd.stopServiceDiscovery(l) } }
     }
 
     override suspend fun resolve(service: NsdServiceInfo): ResolvedService? = withTimeoutOrNull(RESOLVE_TIMEOUT) {

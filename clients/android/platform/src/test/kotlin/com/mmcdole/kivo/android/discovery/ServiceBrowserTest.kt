@@ -18,10 +18,9 @@ private class FakeBrowser(
     val order = mutableListOf<String>()
     var stopped = false
 
-    override fun start(onFound: (String) -> Unit) = services.forEach(onFound)
-
-    override fun stop() {
-        stopped = true
+    override fun start(onFound: (String) -> Unit): () -> Unit {
+        services.forEach(onFound)
+        return { stopped = true }
     }
 
     override suspend fun resolve(service: String): ResolvedService? {

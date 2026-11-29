@@ -15,9 +15,8 @@ import kotlin.time.Duration
  * port and TXT record.
  */
 internal interface ServiceBrowser<S> {
-    fun start(onFound: (S) -> Unit)
-
-    fun stop()
+    /** Starts a browse of its own, returning what stops it. */
+    fun start(onFound: (S) -> Unit): () -> Unit
 
     /** [service]'s addresses, port and TXT record; null when it can't be resolved. */
     suspend fun resolve(service: S): ResolvedService?
@@ -52,7 +51,7 @@ internal fun <S> ServiceBrowser<S>.servers(core: KivoClient, timeout: Duration):
  */
 internal fun <S> ServiceBrowser<S>.find(timeout: Duration): Flow<Advertised> = channelFlow {
     val found = Channel<S>(Channel.UNLIMITED)
-    start { found.trySend(it) }
+    val stop = start { found.trySend(it) }
     try {
         withTimeoutOrNull(timeout) {
             for (service in found) {

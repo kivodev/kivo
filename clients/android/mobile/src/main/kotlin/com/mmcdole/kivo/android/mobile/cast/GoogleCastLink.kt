@@ -113,7 +113,8 @@ class GoogleCastLink private constructor(private val context: CastContext) : Cas
     }
 
     override fun setVolume(volume: Float) {
-        session?.volume = volume.toDouble()
+        // Throws IOException when the session's connection drops meanwhile.
+        runCatching { session?.volume = volume.toDouble() }
     }
 
     override fun send(message: String) {
