@@ -9,8 +9,10 @@ if [ "$(id -u)" = 0 ]; then
   chown "${PUID}:${PGID}" /config /data /cache
   groups=""
   for dev in /dev/dri/* /dev/nvidia*; do
-    [ -e "$dev" ] || continue
+    [ -c "$dev" ] || continue
     g="$(stat -c %g "$dev")"
+    # Root's group would give the server root's file access.
+    [ "$g" != 0 ] || continue
     case ",$groups," in *",$g,"*) ;; *) groups="${groups:+$groups,}$g" ;; esac
   done
   if [ -n "$groups" ]; then
