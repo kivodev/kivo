@@ -23,6 +23,7 @@ flowchart TB
         atv["Android TV<br/>(Compose)"]
         web["Web client<br/>(React, TypeScript)"]
         tizen["Samsung TV<br/>(packaged web client)"]
+        webos["LG TV<br/>(packaged web client)"]
         cast["Cast receiver<br/>(static page)"]
     end
 
@@ -43,6 +44,7 @@ flowchart TB
     core --> kt
     web --> ts
     tizen --> ts
+    webos --> ts
     kt -- "HTTPS + WebSocket<br/>(live events)" --> server
     ts -- "HTTPS + WebSocket<br/>(live events)" --> server
     cast -- "HTTPS: plays, media" --> server
@@ -64,7 +66,7 @@ The server's packages live under `server/internal`, one component per package, a
  api        HTTP, WebSocket, authentication, access, health pages
  features   scan  identify  previews  subtitles  markers  transcode  playback
  domain     store  config  media  discovery  tasks  users  auth  catalog
-            activity  query  metadata  userstate  release
+            activity  query  metadata  userstate
  helpers    fault  id  events  health  keylock  atomicfile  cachedir  egress  parse
             version
 ```
@@ -84,7 +86,7 @@ The main components:
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions, each account's Home layout and lists, credentials and sessions, and watch state and what's in each list.
 - **`query`** answers every read the UI needs, filtered by the caller's permissions.
 - **`tasks`** runs all background work, and **`events`** fans out live-update hints.
-- **`release`** checks once a day whether a newer Kivo release is out, for the admin's notice.
+- **`version`** holds the server's version and checks once a day whether a newer Kivo release is out, for the admin's notice.
 - **`api`** exposes it all over HTTP and WebSocket. It runs no SQL and holds no domain rules, though a handler may combine reads from several services into one response.
 
 Several of these rules are enforced by tests in `internal/archtest` rather than left to review: the layering, that only `egress` makes outbound requests, that each component writes only the tables and columns it owns, and that only `store` begins and ends transactions.
@@ -118,6 +120,7 @@ The core talks to the server through the generated `:api` module over Ktor, and 
 - **iPhone and iPad** (`clients/apple`). SwiftUI, with AVPlayer for playback, its own overlay for styled and image subtitles, background downloads, AirPlay, Picture in Picture, and a Google Cast sender. The project is generated from `project.yml` with XcodeGen.
 - **Android TV, Google TV and Android phones** (`clients/android`). Jetpack Compose with Compose for TV, and Media3 for playback. It runs on Fire TV too. One APK in four modules: `app` picks the TV or phone interface at launch, `tv` and `mobile` hold their screens (the phone's with downloads and a Google Cast sender), and `platform` holds the core's Android implementations, such as the Media3 engine and the downloads' transfers on WorkManager.
 - **Samsung TV** (`clients/tizen`). The web client's TV build packaged into a Tizen web app, so the app's code ships in the package and only data, artwork and media come from the server. It keeps an app session's token rather than a cookie, and uses Samsung's own player for direct play.
+- **LG TV** (`clients/webos`). The same packaged TV build as a webOS web app, installed in Developer Mode; it isn't in LG's store.
 - **Cast receiver** (`clients/chromecast`). A Google Cast Web Receiver: a static page with no build step, no server address and no secret in it. One hosted copy serves every Kivo server, since each cast names its own server.
 
 Design tokens (`shared/tokens.json`) are generated into each client's theme. Display tables (`shared/display/`: names of codecs, languages, playback reasons and so on) are shared by the server, the web client and the Kotlin core, and shared test vectors keep their wording identical. The server names tracks and versions from them (`Track.name`, `Track.fullName`, `Version.name`), and clients show those names as sent.
@@ -270,7 +273,7 @@ server/
     media/container/   MP4 and Matroska parsing, keyframes, the fMP4 segment splitter
     media/ffmpeg/      ffmpeg command lines, accelerator detection
     parse/             the file and folder name parser, for video and audiobook paths
-    version/           the server's version, which release-please raises, and the version parser
+    version/           the server's version, which release-please raises, the version parser and the release check
   web/                 the web client (React, TypeScript), embedded into the server at build
   testdata/naming/     naming fixtures from permissively licensed projects
   docker/              the container entrypoint and an Unraid template
@@ -286,6 +289,7 @@ clients/
   android/             the Android app, for TVs and phones
   apple/               the iPhone and iPad app (SwiftUI, XcodeGen); see FIRST-RUN.md
   tizen/               the Samsung TV packaging of the web client's TV build
+  webos/               the LG TV packaging of the same build
   chromecast/          the Google Cast Web Receiver
   tokens/              generators from tokens.json to Compose and SwiftUI themes
   benchmark/           Android performance benchmarks
