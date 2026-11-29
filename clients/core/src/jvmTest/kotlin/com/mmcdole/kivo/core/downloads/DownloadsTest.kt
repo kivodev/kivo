@@ -189,12 +189,16 @@ private class Harness(
     val transport = FakeTransport()
     val disk = Disk(File(dir, "downloads").path)
     val driver = driver ?: JdbcSqliteDriver("jdbc:sqlite:${File(dir, "downloads.db").path}").also { DownloadDatabase.Schema.create(it) }
-    var settings = DeviceSettings()
+    // Read the way the app reads them, suspending, so a cancelled caller stops there.
+    private val storedSettings = MutableStateFlow(DeviceSettings())
+    var settings: DeviceSettings
+        get() = storedSettings.value
+        set(value) { storedSettings.value = value }
     var clock = 1_000_000_000_000L
     // On the test's scheduler, so advanceUntilIdle runs the manager's work,
     // which backgroundScope's it wouldn't wait for.
     val downloads = Downloads(
-        DownloadDatabase(this.driver), disk, transport, { settings }, CoroutineScope(StandardTestDispatcher(scope.testScheduler) + SupervisorJob()),
+        DownloadDatabase(this.driver), disk, transport, { storedSettings.first() }, CoroutineScope(StandardTestDispatcher(scope.testScheduler) + SupervisorJob()),
         now = { clock }, background = StandardTestDispatcher(scope.testScheduler),
     )
 
