@@ -63,7 +63,7 @@ func (s *Downloads) prepare(ctx context.Context, download id.ID) error {
 	}
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	p := &preparation{user: d.UserID, cancel: cancel, total: duration(c.files)}
+	p := &preparation{user: d.UserID, cancel: cancel, total: duration(c.files), done: make(chan struct{})}
 	s.mu.Lock()
 	s.preparing[d.ID] = p
 	s.mu.Unlock()
@@ -74,6 +74,7 @@ func (s *Downloads) prepare(ctx context.Context, download id.ID) error {
 		s.mu.Lock()
 		delete(s.preparing, d.ID)
 		s.mu.Unlock()
+		close(p.done)
 		if requeued {
 			s.changed(d.UserID)
 		}

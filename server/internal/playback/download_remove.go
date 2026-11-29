@@ -15,7 +15,7 @@ import (
 
 // Delete deletes one of the user's downloads on the server, once
 // its app has every file or no longer wants it. Its preparation stops,
-// and its conversion is deleted.
+// and once it has, its conversion is deleted.
 func (s *Downloads) Delete(ctx context.Context, p auth.Caller, download id.ID) error {
 	d, err := s.own(ctx, p.User, download)
 	if err != nil {
@@ -28,11 +28,20 @@ func (s *Downloads) Delete(ctx context.Context, p auth.Caller, download id.ID) e
 		return err
 	}
 	s.mu.Lock()
-	if prep := s.preparing[d.ID]; prep != nil {
+	prep := s.preparing[d.ID]
+	if prep != nil {
 		prep.removed = true
 		prep.cancel()
 	}
+	delete(s.attempts, d.ID)
 	s.mu.Unlock()
+	if prep != nil {
+		select {
+		case <-prep.done:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	if err := s.deps.Transcoder.DeleteDownload(d.ID.String()); err != nil {
 		return err
 	}

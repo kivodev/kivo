@@ -198,9 +198,15 @@ func TestDownloadsArePreparedOneAtATimeInLine(t *testing.T) {
 	}
 
 	// Removing the first download stops it, and the next one takes its
-	// place.
+	// place. Its conversion has stopped by the time Delete returns.
 	if err := f.dl.Delete(ctx, f.p, a.ID); err != nil {
 		t.Fatal(err)
+	}
+	f.dl.mu.Lock()
+	_, still := f.dl.preparing[a.ID]
+	f.dl.mu.Unlock()
+	if still {
+		t.Fatal("removed, its preparation is still running")
 	}
 	if _, err := f.dl.Status(ctx, f.p, a.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("removed: %v", err)

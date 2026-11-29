@@ -79,6 +79,7 @@ type preparation struct {
 	cancel   context.CancelFunc
 	removed  bool // the app removed the download, so cancelling isn't a failure
 	notified time.Time
+	done     chan struct{} // closed once the preparation has stopped
 }
 
 // progressLocked returns how far a preparation has got and about how long
