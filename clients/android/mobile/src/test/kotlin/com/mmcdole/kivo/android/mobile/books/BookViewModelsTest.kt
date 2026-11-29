@@ -66,16 +66,18 @@ class BookViewModelsTest : CoreTest() {
     @Test
     fun theMiniPlayerShowsTheBookFromWhereItWasLeft() {
         val engine = AudioEngine()
-        val books = signIn().playback.bookPlayer(engine, engine)
+        val session = signIn()
+        // The player is the main thread's, as a screen drives it.
+        val books = onMain { session.playback.bookPlayer(engine, engine) }
         val mini = held { MiniPlayerViewModel(books) }
         assertFalse(mini.state.value.shown)
-        mini.play("b1", fromStart = false)
+        onMain { mini.play("b1", fromStart = false) }
         val state = awaitValue(mini.state) { it.playing }
         assertEquals("The Martian", state.title)
         assertEquals(1, state.chapterIndex)
         assertEquals(0.3f, state.fraction)
         assertEquals(210_000L / 60_000 * 60_000, state.remainingMs)
-        mini.togglePlay()
+        onMain { mini.togglePlay() }
         assertFalse(awaitValue(mini.state) { !it.playing }.playing)
         assertTrue(engine.paused)
     }
@@ -83,17 +85,18 @@ class BookViewModelsTest : CoreTest() {
     @Test
     fun nowPlayingMovesByChapterSetsTheSleepTimerAndStops() {
         val engine = AudioEngine()
-        val books = signIn().playback.bookPlayer(engine, engine)
+        val session = signIn()
+        val books = onMain { session.playback.bookPlayer(engine, engine) }
         val model = held { NowPlayingViewModel(books) }
-        books.play("b1")
+        onMain { books.play("b1") }
         val playing = awaitValue(model.state) { it.playing && it.progress != null }
         assertEquals("Middle", playing.progress?.chapterTitle)
         assertEquals(3, playing.chapters.size)
-        model.nextChapter()
+        onMain { model.nextChapter() }
         assertEquals(180_000L, awaitValue(model.state) { it.progress?.chapterIndex == 2 }.progress?.chapterStartMs)
-        model.setSleep(SleepChoice.Minutes(15))
+        onMain { model.setSleep(SleepChoice.Minutes(15)) }
         assertIs<SleepState.Running>(awaitValue(model.state) { it.sleep is SleepState.Running }.sleep)
-        model.stop()
+        onMain { model.stop() }
         assertFalse(awaitValue(model.state) { !it.shown }.shown)
     }
 }
