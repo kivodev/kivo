@@ -19,6 +19,8 @@ cp app-icon.svg "$root/server/web/public/icon.svg"
 magick "$root/server/web/public/icon-512.png" -define icon:auto-resize=256,64,48,32,24,16 "$root/server/cmd/kivo/kivo.ico"
 # The web client's logo, served beside the icons (Logo.tsx).
 for f in lockup lockup-light mark mark-light; do cp "$f.svg" "$root/server/web/public/$f.svg"; done
+# The Cast receiver's logo.
+cp lockup.svg "$root/clients/chromecast/lockup.svg"
 # TMDB's logo, for the credit in Settings › About. It's TMDB's, kept as
 # they publish it. Android draws it from a vector drawable of the same path
 # (clients/android/tv/src/main/res/drawable/tmdb_logo.xml).
@@ -26,6 +28,8 @@ cp tmdb.svg "$root/server/web/public/tmdb.svg"
 # TV launchers put the icon on a card of their own, often wider than it is
 # tall, so the TV's icon is the mark alone on a clear ground (tv-icon.svg).
 rsvg-convert -w 512 tv-icon.svg -o "$root/clients/tizen/icon.png"
+rsvg-convert -w 80 tv-icon.svg -o "$root/clients/webos/icon.png"
+rsvg-convert -w 130 tv-icon.svg -o "$root/clients/webos/largeIcon.png"
 
 # iOS draws its logos from vectors in the asset catalog: the sign-in lockup
 # for each appearance, and the launch screen's mark at 144 points, centred
