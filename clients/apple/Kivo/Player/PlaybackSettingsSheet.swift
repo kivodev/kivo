@@ -33,9 +33,9 @@ struct PlaybackSettingsSheet: View {
                     if model.offline {
                         Text("Downloaded")
                     }
-                    if !model.offline, !qualityOptions.isEmpty {
+                    if !model.offline, !model.qualities.isEmpty {
                         NavigationLink {
-                            ChoiceList(title: String(localized: "Quality"), items: qualityOptions, id: \.self, label: qualityLabel, chosen: { $0.quality == model.quality }) {
+                            ChoiceList(title: String(localized: "Quality"), items: model.qualities, id: \.self, label: qualityLabel, chosen: { $0.quality == model.quality }, enabled: underCap) {
                                 model.chooseQuality($0)
                             }
                         } label: {
@@ -44,7 +44,7 @@ struct PlaybackSettingsSheet: View {
                     }
                     if let work = model.work, work.versions.count > 1, !model.offline {
                         NavigationLink {
-                            ChoiceList(title: String(localized: "Version"), items: work.versions, id: \.id, label: { "\($0.name) · \(Display.app.size(bytes: $0.sizeBytes))" }, chosen: { $0.id == model.version?.id }) {
+                            ChoiceList(title: String(localized: "Version"), items: work.versions, id: \.id, label: { "\($0.name) · \(Display.app.size(bytes: $0.sizeBytes))" }, chosen: { $0.id == model.version?.id }, enabled: \.available) {
                                 model.chooseVersion($0.id)
                             }
                         } label: {
@@ -80,13 +80,11 @@ struct PlaybackSettingsSheet: View {
         speed == 1 ? String(localized: "Normal") : "\(speed.formatted())×"
     }
 
-    /// Auto, Original with the file's bitrate, and only the rungs below it.
-    private var qualityOptions: [QualityOption] {
-        let source = model.version?.bitrateBps?.int64Value
-        return model.qualities.filter { option in
-            guard let rung = option.rung, let source else { return true }
-            return rung.bitrateBps < source
-        }
+    /// Whether the server's cap on this play allows [option]: Auto always, Original only without a cap.
+    private func underCap(_ option: QualityOption) -> Bool {
+        guard let cap = model.play?.limitBps?.int64Value else { return true }
+        if let rung = option.rung { return rung.bitrateBps <= cap }
+        return !(option.quality is Quality.Original)
     }
 
     /// A quality as the menu lists it, Original with the file's bitrate: "Original · 20 Mb/s".
@@ -109,6 +107,7 @@ private struct ChoiceList<Item, ID: Hashable>: View {
     let id: KeyPath<Item, ID>
     let label: (Item) -> String
     let chosen: (Item) -> Bool
+    var enabled: (Item) -> Bool = { _ in true }
     let choose: (Item) -> Void
     @Environment(\.dismiss) private var dismiss
 
@@ -119,6 +118,7 @@ private struct ChoiceList<Item, ID: Hashable>: View {
                     choose(item)
                     dismiss()
                 }
+                .disabled(!enabled(item))
             }
         }
         .navigationTitle(title)

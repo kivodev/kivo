@@ -128,8 +128,13 @@ final class SubtitleOverlayView: UIView {
         apply([])
         guard key != nil else { return }
         loading = Task { [weak self] in
-            // A file that can't be read draws nothing.
-            guard let made = try? await make(), !Task.isCancelled, let self, self.key == key else { return }
+            let made = try? await make()
+            guard !Task.isCancelled, let self, self.key == key else { return }
+            guard let made else {
+                // A file that can't be read draws nothing, and the next update tries it again.
+                self.key = nil
+                return
+            }
             self.renderer = made
             self.tick()
         }

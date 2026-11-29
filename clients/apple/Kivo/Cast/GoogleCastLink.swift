@@ -121,9 +121,10 @@ final class GoogleCastLink: NSObject, KivoCore.CastLink {
         mediaChanged(client?.mediaStatus)
     }
 
-    private func detach() {
+    private func detach(from session: GCKCastSession) {
         client?.remove(self)
         client = nil
+        if let channel { session.remove(channel) }
         channel = nil
         events?.onMedia(media: nil)
     }
@@ -172,12 +173,12 @@ extension GoogleCastLink: GCKSessionManagerListener {
     }
 
     func sessionManager(_ sessionManager: GCKSessionManager, didEnd session: GCKCastSession, withError error: Error?) {
-        detach()
+        detach(from: session)
         castStateChanged()
     }
 
     func sessionManager(_ sessionManager: GCKSessionManager, didFailToStart session: GCKCastSession, withError error: Error) {
-        detach()
+        detach(from: session)
         castStateChanged()
     }
 

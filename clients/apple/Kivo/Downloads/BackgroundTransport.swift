@@ -42,6 +42,8 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
     /// Transfers cancelled, whose resume data, arriving late from a move, isn't kept.
     private var cancelled: Set<String> = []
     private var lastProgress: [String: Date] = [:]
+    /// Tasks whose file couldn't be moved into place, with why.
+    private var unkept: [ObjectIdentifier: String] = [:]
     /// iOS's handlers for a background launch, by session, called once its events are delivered.
     private var completions: [String: () -> Void] = [:]
     private var sessions: [String: URLSession] = [:]
@@ -222,21 +224,23 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             try files.moveItem(at: location, to: destination)
         } catch {
             NSLog("Kivo: couldn't keep a download's file: \(error)")
+            lock.withLock { unkept[ObjectIdentifier(downloadTask)] = error.localizedDescription }
         }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
         guard let tag = Tag(task.taskDescription) else { return }
-        let reported = lock.withLock {
-            if stopping.remove(ObjectIdentifier(task)) != nil { return false }
+        let (reported, unkeptBecause) = lock.withLock {
+            let unkeptBecause = unkept.removeValue(forKey: ObjectIdentifier(task))
+            if stopping.remove(ObjectIdentifier(task)) != nil { return (false, unkeptBecause) }
             // One that ended while the app was away is reported; one an
             // attempt started since replaces isn't.
             if let current = underway[tag.id] {
-                guard current.task === task else { return false }
+                guard current.task === task else { return (false, unkeptBecause) }
                 underway[tag.id] = nil
             }
             lastProgress[tag.id] = nil
-            return true
+            return (true, unkeptBecause)
         }
         guard reported else { return }
         let status = (task.response as? HTTPURLResponse)?.statusCode ?? 0
@@ -250,6 +254,8 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
                 return // cancelled by the core
             }
             events?(TransferEventFailed(id: tag.id, status: Int32(status), message: error.localizedDescription))
+        } else if let unkeptBecause {
+            events?(TransferEventFailed(id: tag.id, status: 0, message: unkeptBecause))
         } else if (200..<300).contains(status) {
             events?(TransferEventFinished(id: tag.id))
         } else {

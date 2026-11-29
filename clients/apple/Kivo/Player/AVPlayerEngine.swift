@@ -307,9 +307,10 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     /// rendition's ID; a text track of the file by its stream index; or none.
     private func selectSubtitle(in item: AVPlayerItem) {
         Task { @MainActor [weak self] in
+            let wanted = self?.subtitle
             guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
             var option: AVMediaSelectionOption?
-            switch self?.subtitle.map({ onEnum(of: $0) }) {
+            switch wanted.map({ onEnum(of: $0) }) {
             case let .stream(stream):
                 let renditions = group.options.filter { $0.mediaType == .subtitle }
                 option = renditions.indices.contains(Int(stream.position)) ? renditions[Int(stream.position)] : nil
@@ -320,7 +321,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
             default:
                 option = nil
             }
-            guard let self, item === self.player.currentItem else { return }
+            // A later choice selects its own.
+            guard let self, item === self.player.currentItem, self.subtitle as AnyObject? === wanted as AnyObject? else { return }
             item.select(option, in: group)
         }
     }
