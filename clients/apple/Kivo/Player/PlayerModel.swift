@@ -141,6 +141,8 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         play.map { Quality.companion.of(request: $0.quality) }
     }
 
+    var limitBps: Int64? { play?.limitBps?.int64Value }
+
     /// The subtitle track showing, or off, as the core's player says.
     var subtitle: String {
         state?.subtitleTrackId ?? SUBTITLES_OFF

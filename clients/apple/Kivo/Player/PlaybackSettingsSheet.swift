@@ -82,7 +82,7 @@ struct PlaybackSettingsSheet: View {
 
     /// Whether the server's cap on this play allows [option]: Auto always, Original only without a cap.
     private func underCap(_ option: QualityOption) -> Bool {
-        guard let cap = model.play?.limitBps?.int64Value else { return true }
+        guard let cap = model.limitBps else { return true }
         if let rung = option.rung { return rung.bitrateBps <= cap }
         return !(option.quality is Quality.Original)
     }

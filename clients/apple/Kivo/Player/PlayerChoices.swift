@@ -20,6 +20,8 @@ protocol PlayerChoices: AnyObject {
     var qualities: [QualityOption] { get }
     /// The quality playing.
     var quality: Quality? { get }
+    /// The bitrate cap the server sets on the play, when one applies: no quality above it can be chosen.
+    var limitBps: Int64? { get }
     var speed: Float { get }
     /// What Stream info says of the play; nil before it starts.
     var streamInfo: StreamInfo? { get }
