@@ -86,9 +86,13 @@ func (r *Responder) advertise(ctx context.Context, ifaces []string) error {
 	if err != nil {
 		return err
 	}
+	// rename stops when advertise returns, so a failed Respond isn't held
+	// up waiting for it.
+	rctx, cancel := context.WithCancel(ctx)
 	var wg sync.WaitGroup
 	defer wg.Wait()
-	wg.Go(func() { r.rename(ctx, rp, h, cfg) })
+	defer cancel()
+	wg.Go(func() { r.rename(rctx, rp, h, cfg) })
 	if err := rp.Respond(ctx); err != nil && !errors.Is(err, context.Canceled) {
 		return err
 	}
