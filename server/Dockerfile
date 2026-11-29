@@ -79,12 +79,17 @@ RUN set -eu; \
 ARG JELLYFIN_FFMPEG=8.1.3-1
 ARG JELLYFIN_FFMPEG_SHA256_amd64=fbef9f81a53e175194e3f67832618a86111f7bd37197df21a5d748c34289f9c0
 ARG JELLYFIN_FFMPEG_SHA256_arm64=4af743bd776eda082d40c851a4201e51a77a258145dd6ebe164dade39b35b2d0
-ADD https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v${JELLYFIN_FFMPEG}/jellyfin-ffmpeg8_${JELLYFIN_FFMPEG}-trixie_${TARGETARCH}.deb /tmp/jellyfin-ffmpeg.deb
+# Downloaded in the same step that installs it, so the .deb isn't kept in a
+# layer.
 RUN set -eu; \
+    apt-get update; \
+    apt-get install -y --no-install-recommends ca-certificates curl; \
+    curl -fsSL -o /tmp/jellyfin-ffmpeg.deb \
+      "https://github.com/jellyfin/jellyfin-ffmpeg/releases/download/v${JELLYFIN_FFMPEG}/jellyfin-ffmpeg8_${JELLYFIN_FFMPEG}-trixie_${TARGETARCH}.deb"; \
     sum="$(eval echo "\$JELLYFIN_FFMPEG_SHA256_${TARGETARCH}")"; \
     echo "${sum}  /tmp/jellyfin-ffmpeg.deb" | sha256sum -c -; \
-    apt-get update; \
-    apt-get install -y --no-install-recommends /tmp/jellyfin-ffmpeg.deb ca-certificates tzdata util-linux mesa-va-drivers; \
+    apt-get install -y --no-install-recommends /tmp/jellyfin-ffmpeg.deb tzdata util-linux mesa-va-drivers; \
+    apt-get purge -y --auto-remove curl; \
     rm -rf /var/lib/apt/lists/* /tmp/jellyfin-ffmpeg.deb
 COPY --from=server /out/kivo /usr/local/bin/kivo
 COPY LICENSE /usr/share/doc/kivo/LICENSE
@@ -98,6 +103,6 @@ ENV KIVO_DATA_DIR=/data \
     PUID=99 PGID=100 UMASK=022
 VOLUME ["/config", "/data", "/cache"]
 EXPOSE 8484 5353/udp
-HEALTHCHECK --interval=30s --timeout=5s CMD ["kivo", "healthcheck"]
+HEALTHCHECK --interval=30s --timeout=5s CMD ["kivo", "healthcheck", "-config", "/config/server.toml"]
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["kivo", "-config", "/config/server.toml"]

@@ -5,3 +5,7 @@ server/web/node_modules/
 server/web/dist/
 **/*_test.go
 **/testdata/
+.claude/
+**/node_modules/
+server/web/playwright-report/
+server/web/test-results/
