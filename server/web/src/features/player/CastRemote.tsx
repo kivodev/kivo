@@ -74,10 +74,14 @@ export function CastRemote() {
     void castLink.cast(request.current, { title: work.title, image });
   }, [work.id, work.title, image, search]);
 
-  // When the TV plays on to another episode, the remote follows.
+  // When the TV plays on to another episode, the remote follows. It reads
+  // the live state: the cast above, in the same commit, has just changed it.
   const onTv = media?.workId;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: checks again whenever the TV's state changes.
   useEffect(() => {
-    if (onTv && onTv !== work.id && !loading && !failure) playWork(onTv);
+    const now = castLink.getSnapshot();
+    const playing = now.media?.workId;
+    if (playing && playing !== work.id && !now.loading && !now.failure) playWork(playing);
   }, [onTv, work.id, loading, failure, playWork]);
 
   const ours = media?.workId === work.id ? media : undefined;
