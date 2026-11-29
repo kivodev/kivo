@@ -27,6 +27,7 @@ import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.done
+import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.Reachability
 import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.data.GridItem
@@ -184,7 +185,7 @@ class SessionLibrary internal constructor(
      * show before the server answers.
      */
     fun libraries(): Flow<Load<List<Library>>> = flow {
-        emitAll(reachability.load(libraryList.libraries(), libraryList.kept()).onEach { load -> load.getOrNull()?.let { lastLibraries = it } })
+        emitAll(reachability.load(libraryList.libraries(), quietly { libraryList.kept() }).onEach { load -> load.getOrNull()?.let { lastLibraries = it } })
     }
 
     /**

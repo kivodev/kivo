@@ -50,6 +50,8 @@ class KeystoreSecureStore(context: Context) : SecureStore {
         prefs.edit().remove(key).apply()
     }
 
+    /** Synchronized, so two first uses don't each make a key. */
+    @Synchronized
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }

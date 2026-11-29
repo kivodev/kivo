@@ -373,7 +373,7 @@ internal class Transfers(
             delay(Downloads.backoff(attempt))
             // Off the waiting list first: start() cancels the retry it finds there.
             retries.remove(key)
-            row(id)?.let { r -> q.files(id).executeAsList().firstOrNull { it.name == name }?.let { start(r, it) } }
+            quietly { row(id)?.let { r -> q.files(id).executeAsList().firstOrNull { it.name == name }?.let { start(r, it) } } }
         }
     }
 

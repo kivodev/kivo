@@ -165,8 +165,8 @@ internal class Downloads(
     fun attach(server: DownloadServer) {
         this.server.value = server
         scope.launch {
-            transfers.followCellular()
-            pickUp()
+            quietly { transfers.followCellular() }
+            quietly { pickUp() }
             sync()
         }
     }
@@ -674,11 +674,15 @@ internal class Downloads(
         )
     }
 
-    /** A book's authors, from its work as downloaded. */
+    /** A book's authors, from its work as downloaded; null for one stored in a shape this app no longer reads. */
     private fun authorsOf(row: Row): String? = if (row.kind != WorkKind.Book.value) {
         null
     } else {
-        kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work)).book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
+        try {
+            kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work)).book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
+        } catch (_: SerializationException) {
+            null
+        }
     }
 
     /** The files of a download the server has ready: its parts, its subtitle files, their fonts. */

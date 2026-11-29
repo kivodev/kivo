@@ -240,7 +240,7 @@ class VideoPlayer internal constructor(
 
     /** Switches the dialogue boost, kept on this device for later plays, and plays on from the position with it. */
     fun boostDialogue(on: Boolean) {
-        core.scope.launch { core.setDialogueBoost(on) }
+        core.scope.launch { quietly { core.setDialogueBoost(on) } }
         controller.boostDialogue(on)
     }
 
@@ -300,7 +300,7 @@ class VideoPlayer internal constructor(
 
     private fun close() {
         val measured = engine.bandwidthBps?.takeIf { online && controller.current?.local == false }
-        if (measured != null) core.scope.launch { core.bandwidth.remember(measured) }
+        if (measured != null) core.scope.launch { quietly { core.bandwidth.remember(measured) } }
         job.cancel()
         if (online) session.connection.address.streaming(this, false)
         rules.dispose()

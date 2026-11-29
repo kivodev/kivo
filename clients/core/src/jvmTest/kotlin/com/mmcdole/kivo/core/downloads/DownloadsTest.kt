@@ -888,6 +888,18 @@ class DownloadsTest {
         assertNull(h.item()?.quality)
     }
 
+    @Test
+    fun aBookKeptInAShapeThisVersionCantReadStillLists() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val id = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.driver.execute(null, "UPDATE download SET kind = 'book', work = '{\"unreadable\"' WHERE id = '$id'", 0)
+        val item = h.item()
+        assertEquals(id, item?.id, "the list still shows")
+        assertNull(item?.authors)
+    }
+
     // Migration (downloads): remove after every client has updated past this release.
     @Test
     fun anEarlierVersionsDownloadPlaysOnAtItsQualityNow() = runTest {

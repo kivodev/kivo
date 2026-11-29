@@ -198,7 +198,7 @@ class CastRemote internal constructor(private val session: KivoSession, private 
 
     /** Switches the dialogue boost on the TV, kept on this device for later plays, as the player does. */
     fun boostDialogue(on: Boolean) {
-        session.core.scope.launch { session.core.setDialogueBoost(on) }
+        session.core.scope.launch { quietly { session.core.setDialogueBoost(on) } }
         link.send(CastMessages.setDialogueBoost(on))
     }
 
