@@ -163,15 +163,15 @@ final class PlayerModel: PlayerChoices, Scrubbable {
 
     var dialogueBoost: DialogueBoost? { play?.dialogueBoost }
 
-    var streamInfo: StreamInfo? {
+    var streamFacts: StreamFacts? {
         play.map {
-            StreamInfo(
-                tracks: $0.tracks,
-                delivery: $0.delivery,
-                local: $0.local,
-                bitrateBps: $0.bitrateBps?.int64Value,
-                downloadSource: downloadSource,
-                client: nil
+            StreamFacts.companion.of(
+                play: $0,
+                version: version,
+                subtitleTrackId: subtitle,
+                quality: quality,
+                offline: offline,
+                convertedFrom: downloadSource?.convertedFrom
             )
         }
     }

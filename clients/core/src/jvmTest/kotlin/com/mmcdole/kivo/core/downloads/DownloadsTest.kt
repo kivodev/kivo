@@ -27,8 +27,10 @@ import com.mmcdole.kivo.core.auth.AddressChange
 import com.mmcdole.kivo.core.auth.NetworkEpoch
 import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.player.PlayTracks
+import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.proofOf
 import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.display.StreamFacts
 import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
@@ -822,8 +824,7 @@ class DownloadsTest {
     @Test
     fun aDownloadedOriginalPlaysDirectlyAsItsSource() = runTest {
         val (started, source) = playOffline(DownloadDelivery.File, "original")
-        val en = Display()
-        assertEquals("Direct Play", en.method(started))
+        assertEquals("Direct Play", StreamFacts.of(started, null, SUBTITLES_OFF).method)
         val (video, audio) = started.tracks
         assertEquals(listOf(TrackDelivery.File, TrackDelivery.File), listOf(video.delivery, audio.delivery))
         assertEquals(listOf("hevc", "ac3"), listOf(video.codec, audio.codec), "the source's tracks are the file's")
@@ -836,10 +837,10 @@ class DownloadsTest {
     @Test
     fun aDownloadedConversionPlaysDirectlyAsWhatItBecame() = runTest {
         val (started, source) = playOffline(DownloadDelivery.Conversion, "standard")
-        val en = Display()
-        assertEquals("Direct Play", en.method(started))
+        val facts = StreamFacts.of(started, null, SUBTITLES_OFF)
+        assertEquals("Direct Play", facts.method)
         val (video, audio) = started.tracks
-        assertEquals("Direct Play", en.method(video))
+        assertEquals("Direct Play", facts.tracks.first().method)
         assertNull(video.reason)
         assertEquals("h264", video.codec)
         assertEquals(TrackTranscode(width = 1280, height = 720), video.transcode, "what the file is now, without how it was made")

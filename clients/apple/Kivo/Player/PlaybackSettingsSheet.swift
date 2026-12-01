@@ -59,7 +59,7 @@ struct PlaybackSettingsSheet: View {
                         LabeledContent(String(localized: "Speed"), value: Self.speedLabel(model.speed))
                     }
                 }
-                if model.streamInfo != nil {
+                if model.streamFacts != nil {
                     Section {
                         NavigationLink(String(localized: "Stream info")) { StreamInfoView(model: model) }
                     }

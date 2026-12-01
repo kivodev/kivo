@@ -1,11 +1,8 @@
 package com.mmcdole.kivo.core.display
 
-import com.mmcdole.kivo.api.models.PlayDelivery
-import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.PlayTrack
 import com.mmcdole.kivo.api.models.Resolution
 import com.mmcdole.kivo.api.models.TrackDelivery
-import com.mmcdole.kivo.api.models.TrackType
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -118,7 +115,7 @@ internal val media: MediaTable by lazy { json.decodeFromString(MediaTable.serial
 
 private val words: WordsTable by lazy { json.decodeFromString(WordsTable.serializer(), DisplayJson.WORDS) }
 
-private val STYLED_CODECS = setOf("ass", "ssa")
+internal val STYLED_CODECS = setOf("ass", "ssa")
 private val IMAGE_CODECS = setOf("hdmv_pgs_subtitle", "pgs", "dvd_subtitle")
 
 /**
@@ -137,17 +134,10 @@ class Display {
     internal val tracks: TrackWords get() = table.tracks
 
     /** "Direct Play", "Direct Stream" or "Transcode"; an unknown method as sent. */
-    fun method(method: String): String = table.methods[method] ?: method
-
-    /** How [play] is delivered, by its selected video, or without video its audio: "Direct Play", "Direct Stream" or "Transcode". */
-    fun method(play: PlayStarted): String {
-        val main = play.tracks.firstOrNull { it.type == TrackType.Video && it.selected == true }
-            ?: play.tracks.firstOrNull { it.type == TrackType.Audio && it.selected == true }
-        return main?.let(::method) ?: method(if (play.delivery == PlayDelivery.File) "directPlay" else "directStream")
-    }
+    internal fun method(method: String): String = table.methods[method] ?: method
 
     /** How [track] of a play is delivered: Direct Play from the file, Transcode when it's encoded, else Direct Stream. */
-    fun method(track: PlayTrack): String = method(
+    internal fun method(track: PlayTrack): String = method(
         when {
             track.delivery == TrackDelivery.File -> "directPlay"
             track.transcode != null -> "transcode"
@@ -163,7 +153,7 @@ class Display {
      * play as it's delivered: burned in, ASS, a picture format, or any other
      * text.
      */
-    fun subtitleKind(track: PlayTrack): String {
+    internal fun subtitleKind(track: PlayTrack): String {
         val kinds = table.subtitleKinds
         val kind = when {
             track.delivery == TrackDelivery.Burn -> "burn"
@@ -175,13 +165,13 @@ class Display {
     }
 
     /** Where a subtitle track lives: "Embedded", "External" or "Downloaded". */
-    fun subtitleSource(source: String): String? = table.tracks.sources[source]
+    internal fun subtitleSource(source: String): String? = table.tracks.sources[source]
 
     /** A codec as people know it: "TrueHD", "SRT". */
     fun codec(codec: String): String = media.codecs[codec] ?: codec.uppercase()
 
     /** A container as people know it: "matroska,webm" is MKV. */
-    fun container(container: String): String {
+    internal fun container(container: String): String {
         val first = container.substringBefore(',')
         return media.containers[first] ?: first.uppercase()
     }

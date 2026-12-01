@@ -1299,15 +1299,9 @@ public final class com/mmcdole/kivo/core/display/Display {
 	public fun <init> ()V
 	public final fun channels (I)Ljava/lang/String;
 	public final fun codec (Ljava/lang/String;)Ljava/lang/String;
-	public final fun container (Ljava/lang/String;)Ljava/lang/String;
 	public final fun language (Ljava/lang/String;)Ljava/lang/String;
-	public final fun method (Lcom/mmcdole/kivo/api/models/PlayStarted;)Ljava/lang/String;
-	public final fun method (Lcom/mmcdole/kivo/api/models/PlayTrack;)Ljava/lang/String;
-	public final fun method (Ljava/lang/String;)Ljava/lang/String;
 	public final fun reason (Ljava/lang/String;)Ljava/lang/String;
 	public final fun resolution (Lcom/mmcdole/kivo/api/models/Resolution;)Ljava/lang/String;
-	public final fun subtitleKind (Lcom/mmcdole/kivo/api/models/PlayTrack;)Ljava/lang/String;
-	public final fun subtitleSource (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class com/mmcdole/kivo/core/display/FormatsKt {
@@ -1321,6 +1315,119 @@ public final class com/mmcdole/kivo/core/display/FormatsKt {
 	public static final fun runtime (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
 	public static final fun size (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
 	public static final fun timeLeft (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamContainer {
+	public fun <init> (Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lcom/mmcdole/kivo/core/display/StreamContainer;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/StreamContainer;Ljava/lang/String;ZILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamContainer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getUnsupported ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamFacts {
+	public static final field Companion Lcom/mmcdole/kivo/core/display/StreamFacts$Companion;
+	public fun <init> (Ljava/lang/String;ZLjava/lang/String;Lcom/mmcdole/kivo/core/display/StreamContainer;Ljava/util/List;Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;Lcom/mmcdole/kivo/core/display/StreamQualityFact;Lcom/mmcdole/kivo/api/models/PlayDelivery;ZLjava/lang/String;Ljava/lang/Long;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/Long;
+	public final fun component2 ()Z
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Lcom/mmcdole/kivo/core/display/StreamContainer;
+	public final fun component5 ()Ljava/util/List;
+	public final fun component6 ()Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;
+	public final fun component7 ()Lcom/mmcdole/kivo/core/display/StreamQualityFact;
+	public final fun component8 ()Lcom/mmcdole/kivo/api/models/PlayDelivery;
+	public final fun component9 ()Z
+	public final fun copy (Ljava/lang/String;ZLjava/lang/String;Lcom/mmcdole/kivo/core/display/StreamContainer;Ljava/util/List;Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;Lcom/mmcdole/kivo/core/display/StreamQualityFact;Lcom/mmcdole/kivo/api/models/PlayDelivery;ZLjava/lang/String;Ljava/lang/Long;)Lcom/mmcdole/kivo/core/display/StreamFacts;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/StreamFacts;Ljava/lang/String;ZLjava/lang/String;Lcom/mmcdole/kivo/core/display/StreamContainer;Ljava/util/List;Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;Lcom/mmcdole/kivo/core/display/StreamQualityFact;Lcom/mmcdole/kivo/api/models/PlayDelivery;ZLjava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamFacts;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBitrateBps ()Ljava/lang/Long;
+	public final fun getClient ()Ljava/lang/String;
+	public final fun getContainer ()Lcom/mmcdole/kivo/core/display/StreamContainer;
+	public final fun getConvertedFrom ()Ljava/lang/String;
+	public final fun getDelivery ()Lcom/mmcdole/kivo/api/models/PlayDelivery;
+	public final fun getLocal ()Z
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getOffline ()Z
+	public final fun getQuality ()Lcom/mmcdole/kivo/core/display/StreamQualityFact;
+	public final fun getSubtitle ()Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;
+	public final fun getTracks ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamFacts$Companion {
+	public final fun of (Lcom/mmcdole/kivo/api/models/PlayStarted;Lcom/mmcdole/kivo/api/models/Version;Ljava/lang/String;Lcom/mmcdole/kivo/core/settings/Quality;ZLjava/lang/String;)Lcom/mmcdole/kivo/core/display/StreamFacts;
+	public final fun of (Ljava/util/List;Lcom/mmcdole/kivo/api/models/PlayDelivery;ZLjava/lang/Long;Lcom/mmcdole/kivo/api/models/Version;Lcom/mmcdole/kivo/core/settings/Quality;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;)Lcom/mmcdole/kivo/core/display/StreamFacts;
+	public static synthetic fun of$default (Lcom/mmcdole/kivo/core/display/StreamFacts$Companion;Lcom/mmcdole/kivo/api/models/PlayStarted;Lcom/mmcdole/kivo/api/models/Version;Ljava/lang/String;Lcom/mmcdole/kivo/core/settings/Quality;ZLjava/lang/String;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamFacts;
+	public static synthetic fun of$default (Lcom/mmcdole/kivo/core/display/StreamFacts$Companion;Ljava/util/List;Lcom/mmcdole/kivo/api/models/PlayDelivery;ZLjava/lang/Long;Lcom/mmcdole/kivo/api/models/Version;Lcom/mmcdole/kivo/core/settings/Quality;Ljava/lang/String;ZLjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamFacts;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamQualityFact {
+	public fun <init> (JLjava/lang/Long;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ljava/lang/Long;
+	public final fun copy (JLjava/lang/Long;)Lcom/mmcdole/kivo/core/display/StreamQualityFact;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/StreamQualityFact;JLjava/lang/Long;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamQualityFact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCapBps ()J
+	public final fun getOriginalUnderBps ()Ljava/lang/Long;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamReason {
+	public fun <init> (Ljava/lang/String;Lcom/mmcdole/kivo/api/models/CapabilityMismatch;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/mmcdole/kivo/api/models/CapabilityMismatch;
+	public final fun copy (Ljava/lang/String;Lcom/mmcdole/kivo/api/models/CapabilityMismatch;)Lcom/mmcdole/kivo/core/display/StreamReason;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/StreamReason;Ljava/lang/String;Lcom/mmcdole/kivo/api/models/CapabilityMismatch;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamReason;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMismatch ()Lcom/mmcdole/kivo/api/models/CapabilityMismatch;
+	public final fun getText ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamSubtitleFact {
+	public fun <init> (Ljava/lang/String;Lcom/mmcdole/kivo/api/models/TrackDelivery;Lcom/mmcdole/kivo/core/display/StreamReason;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lcom/mmcdole/kivo/api/models/TrackDelivery;
+	public final fun component3 ()Lcom/mmcdole/kivo/core/display/StreamReason;
+	public final fun copy (Ljava/lang/String;Lcom/mmcdole/kivo/api/models/TrackDelivery;Lcom/mmcdole/kivo/core/display/StreamReason;)Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;Ljava/lang/String;Lcom/mmcdole/kivo/api/models/TrackDelivery;Lcom/mmcdole/kivo/core/display/StreamReason;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamSubtitleFact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDelivery ()Lcom/mmcdole/kivo/api/models/TrackDelivery;
+	public final fun getReason ()Lcom/mmcdole/kivo/core/display/StreamReason;
+	public final fun getSummary ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/display/StreamTrackFact {
+	public fun <init> (Lcom/mmcdole/kivo/api/models/TrackType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/mmcdole/kivo/core/display/StreamReason;)V
+	public final fun component1 ()Lcom/mmcdole/kivo/api/models/TrackType;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Lcom/mmcdole/kivo/core/display/StreamReason;
+	public final fun copy (Lcom/mmcdole/kivo/api/models/TrackType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/mmcdole/kivo/core/display/StreamReason;)Lcom/mmcdole/kivo/core/display/StreamTrackFact;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/StreamTrackFact;Lcom/mmcdole/kivo/api/models/TrackType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lcom/mmcdole/kivo/core/display/StreamReason;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/StreamTrackFact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMethod ()Ljava/lang/String;
+	public final fun getOutput ()Ljava/lang/String;
+	public final fun getReason ()Lcom/mmcdole/kivo/core/display/StreamReason;
+	public final fun getSource ()Ljava/lang/String;
+	public final fun getSummary ()Ljava/lang/String;
+	public final fun getType ()Lcom/mmcdole/kivo/api/models/TrackType;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/mmcdole/kivo/core/display/TrackName {
@@ -1338,7 +1445,6 @@ public final class com/mmcdole/kivo/core/display/TrackName {
 }
 
 public final class com/mmcdole/kivo/core/display/TrackNamesKt {
-	public static final fun delivered (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/api/models/PlayTrack;)Ljava/lang/String;
 	public static final fun getPickerName (Lcom/mmcdole/kivo/api/models/Track;)Lcom/mmcdole/kivo/core/display/TrackName;
 }
 

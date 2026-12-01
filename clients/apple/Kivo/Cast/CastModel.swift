@@ -206,14 +206,18 @@ final class CastModel: PlayerChoices, Scrubbable {
 
     var speed: Float { media?.speed ?? 1 }
 
-    var streamInfo: StreamInfo? {
+    var streamFacts: StreamFacts? {
         guard let status, !status.tracks.isEmpty else { return nil }
-        return StreamInfo(
+        return StreamFacts.companion.of(
             tracks: status.tracks,
             delivery: nil,
             local: status.local?.boolValue ?? true,
             bitrateBps: nil,
-            downloadSource: nil,
+            version: version,
+            quality: quality,
+            subtitleTrackId: subtitle,
+            offline: false,
+            convertedFrom: nil,
             client: device
         )
     }

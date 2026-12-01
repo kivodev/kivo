@@ -35,98 +35,66 @@ struct StreamInfoView: View {
     }
 
     private var rows: [Row] {
-        guard let play = model.streamInfo else { return [] }
-        let display = model.display
-        let version = model.version
-        let source = { (id: String) in version?.tracks.first { $0.id == id } }
-        let selected = play.tracks.filter { $0.selected?.boolValue == true }
-        let main = selected.first { $0.type == .video } ?? selected.first { $0.type == .audio }
+        guard let facts = model.streamFacts else { return [] }
         var rows = [
-            Row(label: String(localized: "Playback"), value: main.map { display.method(track: $0) } ?? display.method(method: "directPlay")),
-            Row(label: String(localized: "Source"), value: sourceValue),
+            Row(label: String(localized: "Playback"), value: facts.method),
+            Row(label: String(localized: "Source"), value: sourceValue(facts)),
         ]
-
-        if play.delivery == .stream, let container = version?.container {
-            let name = display.container(container: container)
-            let repackaged = selected.contains { $0.reason == .containerUnsupported }
+        if let container = facts.container {
             rows.append(Row(
                 label: String(localized: "Container"),
-                value: String(localized: "\(name) → HLS stream"),
-                why: repackaged ? String(localized: "This device can't play \(name) files.") : nil
+                value: String(localized: "\(container.name) → HLS stream"),
+                why: container.unsupported ? String(localized: "This device can't play \(container.name) files.") : nil
             ))
         }
-
-        for track in selected where track.type != .subtitle {
-            let from = source(track.trackId)?.fullName
-            let output = track.transcode.map { transcode in
-                [display.delivered(track: track), track.type == .video ? transcode.encoder : nil].compactMap { $0 }.joined(separator: " · ")
-            }
-            // A file's track with what it became is a download's conversion, which is what the file holds.
-            let what = track.delivery == .file && output != nil
-                ? output ?? ""
-                : [from, output].compactMap { $0 }.joined(separator: " → ")
-            let method = display.method(track: track)
+        for track in facts.tracks {
             rows.append(Row(
                 label: track.type == .video ? String(localized: "Video") : String(localized: "Audio"),
-                value: what.isEmpty ? method : "\(method) · \(what)",
-                why: track.delivery == .file ? nil : why(track)
+                value: track.summary,
+                why: why(track.reason)
             ))
         }
-
-        rows.append(subtitleRow(play: play, track: source(model.subtitle)))
-
-        if !model.offline, let quality = model.quality, let cap = Int64(quality.key) {
-            let limited = selected.contains { $0.reason == .clientQualityLimit }
-            let source = version?.bitrateBps?.int64Value
+        if let subtitle = facts.subtitle {
+            // A download's subtitle is as the server prepared it; the streaming reason doesn't apply.
+            rows.append(Row(
+                label: String(localized: "Subtitles"),
+                value: subtitle.summary,
+                why: why(subtitle.reason),
+                note: facts.offline ? downloadedNote(subtitle.delivery) : nil
+            ))
+        } else {
+            rows.append(Row(label: String(localized: "Subtitles"), value: String(localized: "Off")))
+        }
+        if let quality = facts.quality {
+            let cap = Display.app.bitrate(bps: quality.capBps)
             rows.append(Row(
                 label: String(localized: "Quality"),
-                value: !limited && source.map { $0 <= cap } == true
-                    ? String(localized: "Original: the file (\(Display.app.bitrate(bps: source ?? 0))) is under your \(Display.app.bitrate(bps: cap)) limit")
-                    : String(localized: "Limited to \(Display.app.bitrate(bps: cap))")
+                value: quality.originalUnderBps.map {
+                    String(localized: "Original: the file (\(Display.app.bitrate(bps: $0.int64Value))) is under your \(cap) limit")
+                } ?? String(localized: "Limited to \(cap)")
             ))
         }
         rows.append(Row(
             label: String(localized: "Delivery"),
             value: [
-                play.delivery.map { $0 == .stream ? "HLS" : String(localized: "File") },
-                play.local ? String(localized: "Local") : String(localized: "Remote"),
+                facts.delivery.map { $0 == .stream ? "HLS" : String(localized: "File") },
+                facts.local ? String(localized: "Local") : String(localized: "Remote"),
             ].compactMap { $0 }.joined(separator: " · ")
         ))
-        if let client = play.client {
+        if let client = facts.client {
             rows.append(Row(label: String(localized: "Client"), value: client))
         }
-        if let bitrate = play.bitrateBps {
-            rows.append(Row(label: String(localized: "Bitrate"), value: Display.app.bitrate(bps: bitrate)))
+        if let bitrate = facts.bitrateBps {
+            rows.append(Row(label: String(localized: "Bitrate"), value: Display.app.bitrate(bps: bitrate.int64Value)))
         }
         return rows
     }
 
     /// "Server" when streaming; a download's "Downloaded", or "Downloaded (converted from HEVC 1080p)".
-    private var sourceValue: String {
-        guard model.offline else { return String(localized: "Server") }
-        guard let from = model.streamInfo?.downloadSource?.convertedFrom else { return String(localized: "Downloaded") }
+    private func sourceValue(_ facts: StreamFacts) -> String {
+        guard facts.offline else { return String(localized: "Server") }
+        guard let from = facts.convertedFrom else { return String(localized: "Downloaded") }
         return String(localized: "Downloaded (converted from \(from))")
-    }
-
-    /// The subtitle showing, as the play delivers it.
-    private func subtitleRow(play: StreamInfo, track: Track?) -> Row {
-        let label = String(localized: "Subtitles")
-        guard model.subtitle != SUBTITLES_OFF, let shown = play.tracks.first(where: { $0.type == .subtitle && $0.trackId == model.subtitle }) else {
-            return Row(label: label, value: String(localized: "Off"))
-        }
-        let display = model.display
-        let styled = ["ass", "ssa"]
-        // A styled track shown plain doesn't name its codec: "Plain (ASS)" would read as styled.
-        let plainStyled = track.map { styled.contains($0.codec) } == true && shown.delivery != .burn && !styled.contains(shown.codec ?? "")
-        var kind = display.subtitleKind(track: shown)
-        if let track, !plainStyled { kind += " (\(display.codec(codec: track.codec)))" }
-        let source = track?.subtitle.flatMap { display.subtitleSource(source: $0.source) }
-        let value = [track?.name, kind, source].compactMap { $0 }.joined(separator: " · ")
-        if model.offline {
-            // A download's subtitle is as the server prepared it; the streaming reason doesn't apply.
-            return Row(label: label, value: value, note: downloadedNote(shown.delivery))
-        }
-        return Row(label: label, value: value, why: why(shown))
     }
 
     /// How a download holds its subtitle: burned into the conversion, a text track of its file, or a file beside it.
@@ -138,12 +106,11 @@ struct StreamInfoView: View {
         }
     }
 
-    /// Why a track isn't as the file has it, with the capability it failed; repackaging is the Container line's.
-    private func why(_ track: PlayTrack) -> String? {
-        guard let reason = track.reason, reason != .containerUnsupported else { return nil }
-        let why = model.display.reason(code: reason.value)
-        guard let mismatch = track.mismatch else { return why }
-        return "\(why) (\(Self.words(mismatch)))"
+    /// Why a track isn't as the file has it, with the capability it failed.
+    private func why(_ reason: StreamReason?) -> String? {
+        guard let reason else { return nil }
+        guard let mismatch = reason.mismatch else { return reason.text }
+        return "\(reason.text) (\(Self.words(mismatch)))"
     }
 
     /// The capability a file failed: "maxLevel 5.1; this device: 4.1".

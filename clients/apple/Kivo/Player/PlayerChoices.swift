@@ -24,7 +24,7 @@ protocol PlayerChoices: AnyObject {
     var limitBps: Int64? { get }
     var speed: Float { get }
     /// What Stream info says of the play; nil before it starts.
-    var streamInfo: StreamInfo? { get }
+    var streamFacts: StreamFacts? { get }
     /// Whether Subtitles offers "Search subtitles…": a video the server
     /// plays, even with no subtitle track, never a download from its files.
     var searchesSubtitles: Bool { get }
@@ -41,17 +41,4 @@ protocol PlayerChoices: AnyObject {
     func searchSubtitles() async throws -> [SubtitleResult]
     /// Downloads a result to the server, adds its track to the version and plays on with it.
     func downloadSubtitle(_ result: SubtitleResult) async throws
-}
-
-/// What Stream info shows: the play's tracks, each as it's delivered, the play's delivery and where it plays.
-struct StreamInfo {
-    let tracks: [PlayTrack]
-    /// `stream` or `file`; nil on a cast, which only the TV knows.
-    let delivery: PlayDelivery?
-    let local: Bool
-    let bitrateBps: Int64?
-    /// Where a download playing came from.
-    let downloadSource: DownloadSource?
-    /// The Cast device playing it.
-    let client: String?
 }
