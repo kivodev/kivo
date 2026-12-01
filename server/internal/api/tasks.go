@@ -24,10 +24,10 @@ func (h *handlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestObject) 
 // task puts a task on the wire.
 func task(t tasks.Status) gen.Task {
 	out := gen.Task{
-		ID: gen.TaskName(t.Name), Section: gen.TaskSection(t.Section()), Nightly: t.Schedule == tasks.Nightly, PendingCount: t.PendingCount,
-		Running: t.Running, Stoppable: t.Running && !t.Unstoppable,
+		ID: gen.TaskName(t.Name), Section: gen.TaskSection(t.Section), Nightly: t.Nightly, PendingCount: t.PendingCount,
+		Running: t.Running, Stoppable: t.Stoppable,
 	}
-	if items, ok := t.Work.(tasks.Items); ok && items.Failed != nil {
+	if t.HasFailures {
 		out.FailedCount = ptr(t.Failures)
 	}
 	if t.Last != nil {

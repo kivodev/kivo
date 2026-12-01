@@ -204,7 +204,7 @@ func (s *Stream) Job() JobInfo {
 	if j == nil {
 		return JobInfo{}
 	}
-	info := JobInfo{State: JobRunning, From: j.from, Next: j.next, Encoded: s.at(j.next)}
+	info := JobInfo{State: jobRunning, From: j.from, Next: j.next, Encoded: s.at(j.next)}
 	if w := j.workingLocked(); j.next > j.from && w > 0 {
 		info.Speed = float64(s.at(j.next)-s.at(j.from)) / float64(w)
 	}
@@ -212,9 +212,9 @@ func (s *Stream) Job() JobInfo {
 	case j.failed():
 		info.State, info.Err = JobFailed, j.err
 	case j.exited:
-		info.State = JobDone
+		info.State = jobDone
 	case j.paused:
-		info.State = JobPaused
+		info.State = jobPaused
 	}
 	if j.out != nil {
 		info.Diagnostics = j.out.Diagnostics()

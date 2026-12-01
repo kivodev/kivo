@@ -4,9 +4,9 @@ import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { ModalDialog } from "@/components/ModalDialog";
+import { TvDialogButton } from "@/tv/dialog";
 import { isTv } from "@/tv/flag";
-import { TvDialogButton } from "@/tv/forms/dialog";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { type Credit, loadLicenses } from "./licenses";
 
 /**
@@ -99,8 +99,8 @@ function WebRow({ credit }: { credit: Credit }) {
 
 function TvRow({ credit }: { credit: Credit }) {
   return (
-    <TvControl kind="row" onPress={() => {}} className="rounded-md px-3 py-2">
+    <TvFocusable kind="row" onPress={() => {}} className="rounded-md px-3 py-2">
       <Heading credit={credit} />
-    </TvControl>
+    </TvFocusable>
   );
 }

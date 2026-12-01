@@ -73,9 +73,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
 import com.mmcdole.kivo.android.AppGraph
+import com.mmcdole.kivo.android.QrMatrix
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.platform.R as PlatformR
 import com.mmcdole.kivo.android.mobile.theme.space
@@ -255,7 +254,7 @@ private fun LinkCode(link: LinkUi, serverName: String, onRetry: () -> Unit) {
         val url = link.linkUrl
         if (url != null) QrCode(url, 220.dp) else Spacer(Modifier.size(220.dp))
         Text(
-            link.code?.let(::groupedCode) ?: "",
+            link.code ?: "",
             Modifier.testTag("linkCode"),
             style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace),
         )
@@ -266,12 +265,12 @@ private fun LinkCode(link: LinkUi, serverName: String, onRetry: () -> Unit) {
 /** A QR code of [text], dark on light. */
 @Composable
 private fun QrCode(text: String, size: Dp) {
-    val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0) }
+    val matrix = remember(text) { QrMatrix.encode(text) }
     Canvas(Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(Color.White).padding(space(3))) {
         val cell = this.size.width / matrix.width
         for (y in 0 until matrix.height) {
             for (x in 0 until matrix.width) {
-                if (matrix.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
             }
         }
     }

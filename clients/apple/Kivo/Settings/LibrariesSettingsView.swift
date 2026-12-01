@@ -53,7 +53,6 @@ struct LibrariesSettingsView: View {
         Task {
             guard let done = try? await server.session.account.setLibraries(choices: choices) else { return }
             failure = done.problemOrNull()?.sentence
-            if failure == nil { server.reloadLibraries() }
         }
     }
 }

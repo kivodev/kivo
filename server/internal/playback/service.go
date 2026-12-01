@@ -2,6 +2,7 @@ package playback
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -17,6 +18,7 @@ import (
 	"github.com/mmcdole/kivo/internal/previews"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
+	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
@@ -78,7 +80,7 @@ type Deps struct {
 	// Markers gives a play its chapters and markers.
 	Markers *markers.Service
 	// Tasks prepares downloads.
-	Tasks Tasks
+	Tasks tasks.Enqueuer
 	// Activity records each play's start.
 	Activity *activity.Service
 	// Subtitles gives the embedded subtitles the subtitles package
@@ -156,4 +158,23 @@ func (s *Service) Run(ctx context.Context) error {
 // notify tells admins that "Now playing" changed.
 func (s *Service) notify() {
 	s.deps.Events.Publish(events.Event{Kind: events.PlaysChanged, Scope: events.Scope{AdminOnly: true}})
+}
+
+// planner plans a play and a download the same way. It chooses a work's
+// version and tracks, decides how each is delivered, chooses the encoder,
+// builds the transcode, and reads which subtitles are prepared. It holds
+// no play and no download. Service and Downloads share one.
+type planner struct {
+	deps Deps
+
+	accelFailure acceleratorFailure
+}
+
+// visible reports whether a viewer may see a work.
+func (s *planner) visible(ctx context.Context, v users.Viewer, work id.ID) (bool, error) {
+	err := s.deps.Catalog.Visible(ctx, v, work)
+	if errors.Is(err, catalog.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
 }

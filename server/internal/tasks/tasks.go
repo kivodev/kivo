@@ -18,6 +18,11 @@ var (
 	ErrNotStoppable = fault.Coded(fault.Conflict, "notStoppable", "this task's work isn't stopped midway")
 )
 
+// Enqueuer enqueues a task's items to be done now. *Runner implements it.
+type Enqueuer interface {
+	Enqueue(task string, items ...id.ID)
+}
+
 // Section is the table of the Tasks page that a task is listed in.
 type Section string
 
@@ -159,8 +164,14 @@ type Failure struct {
 
 // Status is a task as the Tasks page shows it.
 type Status struct {
-	Task
-	Last *Outcome // the last run, or nil if it never ran
+	Name    string
+	Section Section
+	Nightly bool
+	// Stoppable is true while the task is running and may be stopped.
+	Stoppable bool
+	// HasFailures is true for an Items task that tracks failed items.
+	HasFailures bool
+	Last        *Outcome // the last run, or nil if it never ran
 	// Next is when the schedule next begins a run. It is zero for an
 	// on-demand task and for a task that isn't wanted.
 	Next time.Time
@@ -180,8 +191,7 @@ type Status struct {
 	// PendingCount is how many items are left for the next run, while no
 	// run is working.
 	PendingCount int
-	Failures     int    // items that failed for good
-	Items        []Item // items in flight, as Runner.Items lists them
+	Failures     int // items that failed for good
 }
 
 // Outcome is how a run ended.

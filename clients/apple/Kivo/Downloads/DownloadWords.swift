@@ -12,13 +12,13 @@ enum DownloadWords {
     /// "Paused · 40%". Once it's here, how long it plays and its size,
     /// "47m · 312 MB", a book's authors in its runtime's place. A failed
     /// one says only why.
-    static func line(_ item: DownloadItem, display: Display) -> String {
+    static func line(_ item: DownloadItem) -> String {
         if let progress = item.progress { return progress.words }
-        if let failed = item.status as? DownloadStatusFailed { return display.downloadFailure(reason: failed.reason) }
+        if let failed = item.status as? DownloadStatusFailed { return Display.shared.downloadFailure(reason: failed.reason) }
         let what = item.kind == .book
             ? item.authors
-            : item.durationMs.map(\.int64Value).flatMap { $0 > 0 ? display.runtime(ms: $0) : nil }
-        return [what, display.size(bytes: item.sizeBytes)].compactMap { $0 }.joined(separator: " · ")
+            : item.durationMs.map(\.int64Value).flatMap { $0 > 0 ? Display.shared.runtime(ms: $0) : nil }
+        return [what, Display.shared.size(bytes: item.sizeBytes)].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// A row's title: an episode's number leads it on its show's page
@@ -32,13 +32,13 @@ enum DownloadWords {
     /// episode that hasn't failed is here, else one state for the whole
     /// show and how much of it is done, "Downloading · 47%". When every one
     /// failed, why the first did.
-    static func line(show episodes: [DownloadItem], display: Display) -> String {
+    static func line(show episodes: [DownloadItem]) -> String {
         if let progress = showProgress(episodes: episodes) { return progress.words }
         let ready = episodes.filter { $0.status is DownloadStatusReady }
         if ready.isEmpty, let failed = episodes.lazy.compactMap({ $0.status as? DownloadStatusFailed }).first {
-            return display.downloadFailure(reason: failed.reason)
+            return Display.shared.downloadFailure(reason: failed.reason)
         }
-        let size = display.size(bytes: ready.reduce(Int64(0)) { $0 + $1.sizeBytes })
+        let size = Display.shared.size(bytes: ready.reduce(Int64(0)) { $0 + $1.sizeBytes })
         return ready.count == 1 ? String(localized: "1 episode · \(size)") : String(localized: "\(ready.count) episodes · \(size)")
     }
 

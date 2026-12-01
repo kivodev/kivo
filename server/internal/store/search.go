@@ -66,7 +66,7 @@ func foldUnicode(s string) string {
 	return strings.Join(strings.Fields(b.String()), " ")
 }
 
-// MatchRank ranks a row of work_fts, person_fts or collection_fts that
+// matchRank ranks a row of work_fts, person_fts or collection_fts that
 // matches a query. Lower ranks are better.
 //   - text is the row's first column, which is a work's title or a
 //     person's or collection's name.
@@ -84,7 +84,7 @@ func foldUnicode(s string) string {
 //     credited on the work)
 //
 // SQL calls it as the FTS5 auxiliary function match_rank(table, text, key).
-func MatchRank(text, key string, columns uint64) int {
+func matchRank(text, key string, columns uint64) int {
 	if columns&1 == 0 {
 		if columns&2 != 0 {
 			return 5

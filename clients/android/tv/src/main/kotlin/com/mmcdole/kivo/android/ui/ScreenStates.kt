@@ -29,6 +29,7 @@ import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.words
 import com.mmcdole.kivo.core.Compatibility
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 import kotlinx.coroutines.delay
 
@@ -80,7 +81,7 @@ fun Failed(problem: RequestProblem, server: String, onRetry: () -> Unit, onChang
             KivoButton(stringResource(R.string.change_server), onChangeServer, Modifier.focusKey(focus, CHANGE_SERVER))
         }
     } else {
-        EmptyState(stringResource(R.string.couldnt_load), display.problem(problem)) {
+        EmptyState(stringResource(R.string.couldnt_load), Display.problem(problem)) {
             KivoButton(stringResource(R.string.try_again), onRetry, Modifier.focusKey(focus, RETRY), primary = true)
         }
     }
@@ -123,7 +124,7 @@ fun InlineFailed(problem: RequestProblem, server: String, onRetry: () -> Unit, m
             color = Kivo.colors.text,
         )
         Text(
-            if (unreachable) stringResource(R.string.unreachable_retrying, retryCountdown(onRetry)) else display.problem(problem),
+            if (unreachable) stringResource(R.string.unreachable_retrying, retryCountdown(onRetry)) else Display.problem(problem),
             style = TvType.small,
             color = Kivo.colors.textMuted,
         )

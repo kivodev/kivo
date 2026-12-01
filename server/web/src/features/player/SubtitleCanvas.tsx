@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import { mediaUrl } from "@/api/playback";
 import type { PlayTrack } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
-import { canvasRenderer } from "./useSubtitleChoice";
+import { canvasRenderer } from "./useTrackChoices";
 
 type Props = {
   videoRef: RefObject<HTMLVideoElement | null>;

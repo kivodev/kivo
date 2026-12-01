@@ -42,7 +42,8 @@ class LinkCodeTest {
         preferences.delete()
     }
 
-    private fun waiting(code: String) = LinkProgress.Waiting(code, "http://kivo.local:8484/link?code=$code&server=s-1")
+    private fun waiting(code: String, declined: Boolean = false) =
+        LinkProgress.Waiting(code, "http://kivo.local:8484/link?code=$code&server=s-1", declined)
 
     /** A session on a server that doesn't answer, as a signed-in code opens. */
     private fun session(): KivoSession {
@@ -72,10 +73,7 @@ class LinkCodeTest {
             links(
                 flow {
                     emit(waiting("ABC234"))
-                    emit(LinkProgress.Denied)
-                },
-                flow {
-                    emit(waiting("XYZ789"))
+                    emit(waiting("XYZ789", declined = true))
                     awaitCancellation()
                 },
             ),

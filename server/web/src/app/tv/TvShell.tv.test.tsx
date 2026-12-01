@@ -168,23 +168,12 @@ describe("TV shell", () => {
     await waitFor(() => expect(isTvPaused()).toBe(false));
   });
 
-  it("keeps the remote on a play that fails before the shell has seen the player", async () => {
-    // A slow TV: the shell sees the page change well after the play failed.
-    const Observer = MutationObserver;
-    vi.stubGlobal(
-      "MutationObserver",
-      class extends Observer {
-        constructor(changed: MutationCallback) {
-          super((records, observer) => setTimeout(() => changed(records, observer), 200));
-        }
-      },
-    );
+  it("keeps the remote on a play that fails", async () => {
     serveMockApi();
     server.use(http.post("/api/v1/plays", () => problem(503, "notReady")));
     renderApp(`/watch/${mockIds.dunePartTwo}`);
     await screen.findByRole("button", { name: "Try again" });
-    await new Promise((resolve) => setTimeout(resolve, 400));
-    expect(isTvPaused()).toBe(false);
+    await waitFor(() => expect(isTvPaused()).toBe(false));
   });
 
   it("keeps the splash up until the first screen shows", async () => {

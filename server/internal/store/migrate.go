@@ -11,8 +11,8 @@ import (
 	"strings"
 )
 
-// Version returns the applied migration version, PRAGMA user_version.
-func (db *DB) Version(ctx context.Context) (int, error) {
+// version returns the applied migration version, PRAGMA user_version.
+func (db *DB) version(ctx context.Context) (int, error) {
 	var v int
 	if err := db.writer.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&v); err != nil {
 		return 0, err
@@ -34,7 +34,7 @@ func (db *DB) migrate(ctx context.Context, migs fs.FS) error {
 	if len(all) == 0 {
 		return errors.New("no migrations")
 	}
-	cur, err := db.Version(ctx)
+	cur, err := db.version(ctx)
 	if err != nil {
 		return err
 	}
@@ -54,7 +54,7 @@ func (db *DB) migrate(ctx context.Context, migs fs.FS) error {
 		// previous binary with this file, restored with `kivo restore`.
 		snap := fmt.Sprintf("%s.v%d.snapshot", db.path, cur)
 		slog.InfoContext(ctx, "store: snapshot before migrating", "path", snap)
-		if err := db.Snapshot(ctx, snap); err != nil {
+		if err := db.snapshot(ctx, snap); err != nil {
 			return fmt.Errorf("snapshot before migrating: %w", err)
 		}
 	}

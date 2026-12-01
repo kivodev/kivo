@@ -87,14 +87,12 @@ final class SignInModel {
     func chooseSaved() async {
         guard let saved else { return }
         await run {
-            for address in saved.addresses {
-                if let found = try? await self.app.core.serverAt(address: address), found.info.id == saved.id {
-                    self.username = ""
-                    self.choose(found)
-                    return
-                }
+            if let found = try? await self.app.core.reach(server: saved) {
+                self.username = ""
+                self.choose(found)
+            } else {
+                self.message = String(localized: "Can't reach \(saved.name). Check your connection or enter its address.")
             }
-            self.message = String(localized: "Can't reach \(saved.name). Check your connection or enter its address.")
         }
     }
 

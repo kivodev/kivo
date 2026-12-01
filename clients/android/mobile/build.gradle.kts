@@ -89,8 +89,6 @@ dependencies {
     implementation("io.coil-kt.coil3:coil-compose:$coilVersion")
     // The player's video surface and subtitles.
     implementation("androidx.media3:media3-ui:1.11.1")
-    // The sign-in code's link as a QR code, and reading the QR codes Link a device scans.
-    implementation("com.google.zxing:core:3.5.4")
     // Casting to a TV: Google's Cast sender and its MediaRouteButton.
     implementation("com.google.android.gms:play-services-cast-framework:22.3.1")
     implementation("androidx.mediarouter:mediarouter:1.8.1")

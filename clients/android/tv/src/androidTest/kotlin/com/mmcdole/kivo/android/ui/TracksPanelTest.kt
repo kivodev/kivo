@@ -46,7 +46,7 @@ class TracksPanelTest {
         Track(id, TrackType.Audio, codec, id == "a1", name, name, language = "eng", title = title, commentary = commentary.takeIf { it }, audio = AudioTrackInfo(channels, layout))
 
     private fun subtitle(id: String, language: String, title: String? = null) =
-        Display().language(language).let { name ->
+        Display.language(language).let { name ->
             Track(id, TrackType.Subtitle, "hdmv_pgs_subtitle", false, name, name, language = language, title = title, subtitle = SubtitleTrackInfo("embedded"))
         }
 

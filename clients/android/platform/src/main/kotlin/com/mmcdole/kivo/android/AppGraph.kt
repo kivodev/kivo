@@ -9,7 +9,6 @@ import com.mmcdole.kivo.android.discovery.servers
 import com.mmcdole.kivo.android.player.SessionPlayers
 import com.mmcdole.kivo.android.settings.ScreenSettingsStore
 import com.mmcdole.kivo.core.discovery.FoundServer
-import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.downloads.DownloadStatus
 import com.mmcdole.kivo.core.session.AppState
 import com.mmcdole.kivo.core.session.Device
@@ -63,8 +62,6 @@ class AppGraph(
 
     /** This TV's name, such as "Living Room": its sessions' name. */
     val name: String = device.name
-
-    val display: Display get() = core.display
 
     /** This TV's settings that only the app's screens follow, kept in the app's preferences. */
     val screenSettings = ScreenSettingsStore(device.preferences)

@@ -5,11 +5,11 @@ import "testing"
 // TestMinApp checks that the oldest app the server supports is a release,
 // and one that exists: no newer than the latest.
 func TestMinApp(t *testing.T) {
-	v, ok := Parse(MinApp)
+	v, ok := parse(MinApp)
 	if !ok || v.pre {
 		t.Fatalf("MinApp %q isn't a release's major.minor.patch", MinApp)
 	}
-	if Newer(MinApp, latest) {
+	if newer(MinApp, latest) {
 		t.Errorf("MinApp %s is newer than the latest release %s", MinApp, latest)
 	}
 }

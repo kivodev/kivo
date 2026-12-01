@@ -81,6 +81,7 @@ dependencies {
 
     api("io.coil-kt.coil3:coil:$coilVersion")
     implementation("io.coil-kt.coil3:coil-network-ktor3:$coilVersion")
+    api("com.google.zxing:core:3.5.4")
 
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")

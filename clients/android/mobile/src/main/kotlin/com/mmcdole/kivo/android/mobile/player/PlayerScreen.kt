@@ -54,7 +54,7 @@ import com.mmcdole.kivo.android.mobile.app.PlayerRoute
 import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.cast.LocalCast
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.android.player.LoadedPlayer
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.core.display.pickerName
@@ -348,7 +348,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
         val q = option.quality
         MenuItem(
             q.key,
-            display.quality(option, if (q == Quality.Original) sourceBps else null),
+            Display.quality(option, if (q == Quality.Original) sourceBps else null),
             ticked = q.key == selectedQuality,
             enabled = when (q) {
                 Quality.Auto -> true
@@ -359,7 +359,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
     }
     val missing = stringResource(R.string.mobile_version_missing)
     val versions = state.screen.work?.versions.orEmpty().map { v ->
-        MenuItem(v.id, if (v.available) v.name else missing.format(v.name), display.size(v.sizeBytes), ticked = v.id == play.versionId, enabled = v.available)
+        MenuItem(v.id, if (v.available) v.name else missing.format(v.name), Display.size(v.sizeBytes), ticked = v.id == play.versionId, enabled = v.available)
     }
     val speeds = Speeds.map { MenuItem(it.toString(), speedLabel(it), ticked = it == state.speed) }
 

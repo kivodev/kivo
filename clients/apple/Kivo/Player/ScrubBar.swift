@@ -32,13 +32,13 @@ struct ScrubBar: View {
         let duration = Double(model.scrubDurationMs)
         let shown = target ?? Double(model.scrubPositionMs)
         HStack(spacing: KivoTokens.spacing * 3) {
-            Text(Display.app.clock(ms: Int64(shown)))
+            Text(Display.shared.clock(ms: Int64(shown)))
                 .frame(minWidth: 48, alignment: .leading)
             GeometryReader { geometry in
                 track(width: geometry.size.width, duration: duration, shown: shown)
             }
             .frame(height: 44)
-            Text("-" + Display.app.clock(ms: Int64(max(0, duration - shown))))
+            Text("-" + Display.shared.clock(ms: Int64(max(0, duration - shown))))
                 .frame(minWidth: 52, alignment: .trailing)
         }
         .font(.caption.monospacedDigit().weight(.medium))
@@ -46,7 +46,7 @@ struct ScrubBar: View {
         .sensoryFeedback(.selection, trigger: chapterIndex)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Playback position"))
-        .accessibilityValue(Text("\(Display.app.clock(ms: Int64(shown))) of \(Display.app.clock(ms: Int64(duration)))"))
+        .accessibilityValue(Text("\(Display.shared.clock(ms: Int64(shown))) of \(Display.shared.clock(ms: Int64(duration)))"))
         .accessibilityIdentifier("scrub bar")
         .accessibilityAdjustableAction { direction in
             model.skip(by: direction == .increment ? SKIP_FORWARD_MS : -SKIP_BACK_MS)
@@ -144,7 +144,7 @@ struct ScrubBar: View {
             if let previews = model.previews {
                 PreviewFrame(previews: previews, positionMs: Int64(target))
             }
-            Text(Display.app.clock(ms: Int64(target)))
+            Text(Display.shared.clock(ms: Int64(target)))
                 .font(.subheadline.monospacedDigit().weight(.semibold))
             if let chapter = chapterAt(chapters: model.chapters, positionMs: Int64(target))?.title {
                 Text(chapter).font(.caption).lineLimit(1).frame(maxWidth: 200)

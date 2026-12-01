@@ -1,9 +1,9 @@
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { TvDialogButton, useTvDialog } from "@/tv/dialog";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup } from "@/tv/focus";
-import { TvDialogButton, useTvDialog } from "@/tv/forms/dialog";
 import { Button } from "./Button";
 
 type Props = {

@@ -11,9 +11,9 @@ import com.mmcdole.kivo.android.settings.ScreenSettings
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.watchnext.WatchNext
 import com.mmcdole.kivo.api.models.SubtitleResult
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.play.PlayChoice
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.session.PlayerScreenState
 import com.mmcdole.kivo.core.settings.Quality
 import kotlinx.coroutines.channels.Channel
@@ -53,22 +53,12 @@ class PlayerViewModel(
      */
     val video = server.playback.videoPlayer(engine, args.choice, CONTROLS_HIDE_MS, positionMs = if (args.fromStart) 0 else null)
 
-    val controller = video.controller
-
     /** What the core's player shows around the video: the work, its next episode, the qualities, the controls, Skip, up next and where it goes once done. */
     var screen by mutableStateOf(PlayerScreenState())
         private set
 
     /** How this TV draws subtitles and sets up the display. */
     var screenSettings by mutableStateOf<ScreenSettings?>(null)
-        private set
-
-    /** The subtitle track showing, or [SUBTITLES_OFF], as the core's player says. */
-    var subtitle by mutableStateOf(SUBTITLES_OFF)
-        private set
-
-    /** The audio track playing, as the core's player says. */
-    var audio by mutableStateOf<String?>(null)
         private set
 
     /** How fast this video plays, chosen in the player; every play of it keeps it, and the next video starts at normal. */
@@ -88,17 +78,10 @@ class PlayerViewModel(
                 val e = w.episode
                 engine.metadata = MediaMetadata.Builder()
                     .setTitle(w.title)
-                    .setArtist(e?.let { "${it.seriesTitle} · ${graph.display.episodeCode(it)}" })
+                    .setArtist(e?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
                     .build()
                 engine.playPrevious = ::playPrevious.takeIf { e?.previousId != null }
                 engine.playNext = video::playNext.takeIf { e?.nextId != null }
-            }
-        }
-        // The tracks showing, which the core's player shows on the engine itself.
-        viewModelScope.launch {
-            controller.state.collect {
-                subtitle = it.subtitleTrackId
-                audio = it.audioTrackId
             }
         }
     }

@@ -76,7 +76,7 @@ func (c *Checker) Newer() (Release, bool) {
 // ends. It returns at once when the check is off or the running version
 // isn't a semantic version. A failed check is logged and tried again the next day.
 func (c *Checker) Run(ctx context.Context) error {
-	if _, ok := Parse(c.opt.Version); !c.opt.Check || !ok {
+	if _, ok := parse(c.opt.Version); !c.opt.Check || !ok {
 		return nil
 	}
 	t := time.NewTimer(firstCheck)
@@ -112,7 +112,7 @@ func (c *Checker) check(ctx context.Context) error {
 	if err := json.Unmarshal(resp.Body, &r); err != nil {
 		return fmt.Errorf("github's answer: %w", err)
 	}
-	if r.Draft || r.Prerelease || !Newer(r.TagName, c.opt.Version) {
+	if r.Draft || r.Prerelease || !newer(r.TagName, c.opt.Version) {
 		return nil
 	}
 	c.mu.Lock()

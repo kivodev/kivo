@@ -33,7 +33,7 @@ func withoutAudio(c Capabilities, codec media.Codec) Capabilities {
 // bitrate ffmpeg writes full-length frames at.
 func TestShortFrameEAC3(t *testing.T) {
 	mkv, mp4 := "matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2"
-	eac3 := func(samples int) *SourceTrack {
+	eac3 := func(samples int) *sourceTrack {
 		a := audio("eac3", 6)
 		a.FrameSamples = samples
 		return a
@@ -41,25 +41,25 @@ func TestShortFrameEAC3(t *testing.T) {
 	slow := Limit{MaxBitrate: 4_000_000, Reason: ReasonRemoteQualityLimit}
 	for _, c := range []struct {
 		name     string
-		in       Input
+		in       input
 		delivery Delivery
 		reason   Reason      // the audio's, when it's encoded
 		codec    media.Codec // what it's encoded as, when that matters
 	}{
-		{"short frames from mkv", Input{Caps: shortFrameTV, Source: Source{Container: mkv, Video: h264(), Audio: eac3(768)}}, DeliverFile, "", ""},
-		{"short frames in a transcode", Input{Caps: shortFrameTV, Limit: slow, Source: Source{Container: mkv, Bitrate: 20_000_000, Video: h264(), Audio: eac3(768)}},
+		{"short frames from mkv", input{Caps: shortFrameTV, Source: source{Container: mkv, Video: h264(), Audio: eac3(768)}}, DeliverFile, "", ""},
+		{"short frames in a transcode", input{Caps: shortFrameTV, Limit: slow, Source: source{Container: mkv, Bitrate: 20_000_000, Video: h264(), Audio: eac3(768)}},
 			DeliverStream, ReasonAudioFrameSizeUnsupported, ""},
-		{"short frames in a remux", Input{Caps: shortFrameTV, Source: Source{Container: "avi", Video: h264(), Audio: eac3(512)}},
+		{"short frames in a remux", input{Caps: shortFrameTV, Source: source{Container: "avi", Video: h264(), Audio: eac3(512)}},
 			DeliverStream, ReasonAudioFrameSizeUnsupported, ""},
-		{"short frames from mp4", Input{Caps: shortFrameTV, Source: Source{Container: mp4, Video: h264(), Audio: eac3(768)}},
+		{"short frames from mp4", input{Caps: shortFrameTV, Source: source{Container: mp4, Video: h264(), Audio: eac3(768)}},
 			DeliverStream, ReasonAudioFrameSizeUnsupported, ""},
-		{"short frames to stereo PCM", Input{Caps: stereoShortFrameTV, Source: Source{Container: mp4, Video: h264(), Audio: eac3(768)}},
+		{"short frames to stereo PCM", input{Caps: stereoShortFrameTV, Source: source{Container: mp4, Video: h264(), Audio: eac3(768)}},
 			DeliverStream, ReasonAudioFrameSizeUnsupported, media.EAC3},
-		{"unknown frames from mp4", Input{Caps: shortFrameTV, Source: Source{Container: mp4, Video: h264(), Audio: eac3(0)}}, DeliverFile, "", ""},
-		{"unknown frames in a remux", Input{Caps: shortFrameTV, Source: Source{Container: "avi", Video: h264(), Audio: eac3(0)}}, DeliverStream, "", ""},
-		{"full frames in a remux", Input{Caps: shortFrameTV, Source: Source{Container: "avi", Video: h264(), Audio: eac3(1536)}}, DeliverStream, "", ""},
-		{"no floor", Input{Caps: androidTV, Source: Source{Container: mp4, Video: h264(), Audio: eac3(768)}}, DeliverFile, "", ""},
-		{"no floor in a remux", Input{Caps: safari, Source: Source{Container: "avi", Video: h264(), Audio: eac3(768)}}, DeliverStream, "", ""},
+		{"unknown frames from mp4", input{Caps: shortFrameTV, Source: source{Container: mp4, Video: h264(), Audio: eac3(0)}}, DeliverFile, "", ""},
+		{"unknown frames in a remux", input{Caps: shortFrameTV, Source: source{Container: "avi", Video: h264(), Audio: eac3(0)}}, DeliverStream, "", ""},
+		{"full frames in a remux", input{Caps: shortFrameTV, Source: source{Container: "avi", Video: h264(), Audio: eac3(1536)}}, DeliverStream, "", ""},
+		{"no floor", input{Caps: androidTV, Source: source{Container: mp4, Video: h264(), Audio: eac3(768)}}, DeliverFile, "", ""},
+		{"no floor in a remux", input{Caps: safari, Source: source{Container: "avi", Video: h264(), Audio: eac3(768)}}, DeliverStream, "", ""},
 	} {
 		c.in.Source.DefaultAudio, c.in.Source.Remuxable = true, true
 		d := decided(c.in)

@@ -11,7 +11,6 @@ import (
 	"slices"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/auth"
@@ -124,45 +123,18 @@ func (h *handlers) UpdatePlay(ctx context.Context, req gen.UpdatePlayRequestObje
 // viewer.
 func (h *handlers) StopPlay(ctx context.Context, req gen.StopPlayRequestObject) (gen.StopPlayResponseObject, error) {
 	b := req.Body
-	if utf8.RuneCountInString(deref(b.Message)) > 500 {
-		return nil, invalid("message: at most 500 characters", field("/message", "tooLarge"))
-	}
 	c := callerOf(ctx)
-	failure, err := stopFailure(b, c)
-	if err != nil {
-		return nil, err
-	}
-	r := playback.StopRequest{Message: deref(b.Message), Failure: failure}
+	r := playback.StopRequest{Message: deref(b.Message)}
 	if b.PositionMs != nil {
 		r.Position = ptr(duration(*b.PositionMs))
+	}
+	if b.Code != nil || b.Detail != nil {
+		r.Failure = &playback.FailReport{Code: string(deref(b.Code)), Detail: deref(b.Detail)}
 	}
 	if err := h.deps.Playback.Stop(ctx, c.Caller, c.viewer, req.ID, r); err != nil {
 		return nil, err
 	}
 	return gen.StopPlay204Response{}, nil
-}
-
-// stopFailure is the failure a stop reports, if it has a code. Only the
-// play's own player reports one, with the position it failed at: not the
-// Cast receiver, whose failures are its sender's to report, and not an
-// admin stopping someone else's play, which the service refuses.
-func stopFailure(b *gen.StopPlayJSONRequestBody, c caller) (*playback.FailReport, error) {
-	if b.Code == nil {
-		if b.Detail != nil {
-			return nil, invalid("detail goes with a code", field("/code", "required"))
-		}
-		return nil, nil
-	}
-	if !c.CastToken.IsZero() {
-		return nil, problem{status: http.StatusForbidden, code: codeForbidden, detail: "only the play's owner reports its failure"}
-	}
-	if b.PositionMs == nil {
-		return nil, invalid("a code needs the position playback failed at", field("/positionMs", "required"))
-	}
-	if utf8.RuneCountInString(deref(b.Detail)) > 1000 {
-		return nil, invalid("detail: at most 1000 characters", field("/detail", "tooLarge"))
-	}
-	return &playback.FailReport{Position: duration(*b.PositionMs), Code: string(*b.Code), Detail: deref(b.Detail)}, nil
 }
 
 func (h *handlers) FallbackPlay(ctx context.Context, req gen.FallbackPlayRequestObject) (gen.FallbackPlayResponseObject, error) {
@@ -497,4 +469,64 @@ func quality(q playback.Quality) *gen.QualityRequest {
 		return &gen.QualityRequest{Mode: gen.QualityModeLimit, MaxBitrateBps: ptr(int64(q.MaxBitrate))}
 	}
 	return nil
+}
+
+// playTracks is every choice of a play or a download on the wire. A
+// subtitle delivered external takes its URL and fonts from externals,
+// which belong to the play or the download (owner). Without externals, as
+// for "Now playing", it has neither.
+func playTracks(d playback.Decision, externals []playback.ExternalSubtitle, owner string, of id.ID) []gen.PlayTrack {
+	out := []gen.PlayTrack{}
+	for _, t := range d.Tracks {
+		pt := gen.PlayTrack{
+			TrackID: offOr(t.Track), Type: gen.TrackType(t.Type), Delivery: optAs[gen.TrackDelivery](t.Delivery),
+			Codec: optAs[string](t.Codec), Hdr: optAs[gen.HdrFormat](t.HDR), Reason: optAs[gen.TrackReason](t.Reason),
+			Mismatch: capabilityMismatch(t.Unmet),
+		}
+		if t.Selected {
+			pt.Selected = ptr(true)
+		}
+		if t.Delivery == playback.DeliverFile && t.Index >= 0 {
+			pt.Index = ptr(t.Index)
+		}
+		pt.Transcode = trackTranscode(t)
+		if i := slices.IndexFunc(externals, func(s playback.ExternalSubtitle) bool { return s.Track == t.Track }); i >= 0 && t.Delivery == playback.DeliverExternal {
+			pt.URL = ptr(mediaURL(owner, of, "subtitles", externals[i].Name))
+			for _, hash := range externals[i].Fonts {
+				pt.Fonts = ptr(append(deref(pt.Fonts), fontURL(hash)))
+			}
+		}
+		out = append(out, pt)
+	}
+	return out
+}
+
+// offOr is a track's ID on the wire, or off for the zero ID.
+func offOr(track id.ID) string {
+	if track.IsZero() {
+		return "off"
+	}
+	return track.String()
+}
+
+// trackTranscode is what an encoded track becomes. It's nil for a track
+// that isn't encoded.
+func trackTranscode(t playback.TrackDecision) *gen.TrackTranscode {
+	switch {
+	case !t.Transcoded():
+		return nil
+	case t.Video != nil:
+		return &gen.TrackTranscode{
+			Width: opt(t.Video.Width), Height: opt(t.Video.Height), BitrateBps: opt(int64(t.Video.Bitrate)), Encoder: opt(t.Encoder),
+		}
+	}
+	return &gen.TrackTranscode{Channels: opt(t.Audio.Channels), BitrateBps: opt(int64(t.Audio.Bitrate))}
+}
+
+// capabilityMismatch is a failed capability on the wire.
+func capabilityMismatch(u *playback.Unmet) *gen.CapabilityMismatch {
+	if u == nil {
+		return nil
+	}
+	return &gen.CapabilityMismatch{Field: u.Field, Declared: opt(u.Limit), Actual: u.Actual}
 }

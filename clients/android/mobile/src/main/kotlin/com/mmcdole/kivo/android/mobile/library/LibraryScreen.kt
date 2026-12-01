@@ -107,7 +107,7 @@ import com.mmcdole.kivo.android.mobile.ui.WorkCard
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.cast.CastButton
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.api.models.LibraryKind
 import com.mmcdole.kivo.api.models.Resolution
 import com.mmcdole.kivo.api.models.WorkQuery
@@ -735,7 +735,7 @@ private fun sortShort(sort: GridSort?) = stringResource(
     },
 )
 
-private fun resolutionName(r: Resolution) = display.resolution(r)
+private fun resolutionName(r: Resolution) = Display.resolution(r)
 
 @Composable
 private fun dynamicRangeName(range: DynamicRange) = stringResource(if (range == DynamicRange.DolbyVision) R.string.mobile_dolby_vision else R.string.mobile_hdr)

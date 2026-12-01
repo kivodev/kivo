@@ -27,7 +27,6 @@ final class CastModel: PlayerChoices, Scrubbable {
     /// Nothing plays on the TV any more, or the session ended.
     @ObservationIgnored var stopped: () -> Void = {}
 
-    let display: Display
     @ObservationIgnored private let session: KivoSession
     @ObservationIgnored private let remote: CastRemote
     /// The system's list of Cast devices to connect to.
@@ -37,9 +36,8 @@ final class CastModel: PlayerChoices, Scrubbable {
     /// Whether the last state had something on the TV.
     @ObservationIgnored private var wasActive = false
 
-    init(session: KivoSession, display: Display) {
+    init(session: KivoSession) {
         self.session = session
-        self.display = display
         let (link, showDevices) = Self.makeLink(session: session)
         self.showDevices = showDevices
         remote = session.cast.remote(link: link)
@@ -113,7 +111,7 @@ final class CastModel: PlayerChoices, Scrubbable {
     /// An episode's "S3 · E4 · Reload", or a movie's "1990 · PG-13".
     var line: String? {
         guard let work else { return nil }
-        if let episode = work.episode { return "\(Display.app.episodeCode(episode: episode)) · \(work.title)" }
+        if let episode = work.episode { return "\(Display.shared.episodeCode(episode: episode)) · \(work.title)" }
         let parts = [work.year.map { String($0.intValue) }, work.contentRating].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
@@ -266,8 +264,8 @@ extension CastModel {
         case .serverOutdated: return String(localized: "Update the server to cast to this TV.")
         case .receiverOutdated: return String(localized: "The TV's receiver is older than the server.")
         case .notPlayable, .noFallback, .playbackFailed: return String(localized: "This can't be played on this TV.")
-        case .invalidRequest: return Display.app.problem(code: "")
-        default: return Display.app.problem(code: code)
+        case .invalidRequest: return Display.shared.problem(code: "")
+        default: return Display.shared.problem(code: code)
         }
     }
 }

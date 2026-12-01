@@ -109,7 +109,7 @@ ORDER BY m.work_id, m.is_primary DESC, s.sort_name, s.id`)
 // withBooks attaches each book's authors, narrators and series to its
 // summaries. It uses one statement for the credits and one for the series,
 // covering every book at once.
-func (s *Service) withBooks(ctx context.Context, vw viewer, lists ...[]WorkSummary) error {
+func withBooks(ctx context.Context, q querier, vw viewer, lists ...[]WorkSummary) error {
 	var works []id.ID
 	books := map[id.ID]*BookInfo{}
 	for _, l := range lists {
@@ -124,33 +124,31 @@ func (s *Service) withBooks(ctx context.Context, vw viewer, lists ...[]WorkSumma
 		return nil
 	}
 	args := vw.args(sql.Named("works", id.Set(works...)))
-	err := s.db.Read(ctx, func(tx *sql.Tx) error {
-		err := each(ctx, tx, bookCreditsOf, args, func(r scanner) error {
-			var work id.ID
-			var role string
-			var p PersonRef
-			if err := r.Scan(&work, &role, &p.ID, &p.Name); err != nil {
-				return err
-			}
-			if b := books[work]; role == catalog.RoleAuthor {
-				b.Authors = append(b.Authors, p)
-			} else {
-				b.Narrators = append(b.Narrators, p)
-			}
-			return nil
-		})
-		if err != nil {
+	err := each(ctx, q, bookCreditsOf, args, func(r scanner) error {
+		var work id.ID
+		var role string
+		var p PersonRef
+		if err := r.Scan(&work, &role, &p.ID, &p.Name); err != nil {
 			return err
 		}
-		return each(ctx, tx, bookSeriesOf, args, func(r scanner) error {
-			var work id.ID
-			var sr SeriesRef
-			if err := r.Scan(&work, &sr.ID, &sr.Name, &sr.Position, &sr.num, &sr.Primary); err != nil {
-				return err
-			}
-			books[work].Series = append(books[work].Series, sr)
-			return nil
-		})
+		if b := books[work]; role == catalog.RoleAuthor {
+			b.Authors = append(b.Authors, p)
+		} else {
+			b.Narrators = append(b.Narrators, p)
+		}
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	err = each(ctx, q, bookSeriesOf, args, func(r scanner) error {
+		var work id.ID
+		var sr SeriesRef
+		if err := r.Scan(&work, &sr.ID, &sr.Name, &sr.Position, &sr.num, &sr.Primary); err != nil {
+			return err
+		}
+		books[work].Series = append(books[work].Series, sr)
+		return nil
 	})
 	if err != nil {
 		return err
@@ -244,7 +242,7 @@ func (s *Service) Authors(ctx context.Context, v users.Viewer, lib id.ID, o Grid
 		err := r.Scan(append([]any{&a.ID, &a.Name, &a.Books}, p.dest()...)...)
 		a.Photo = p.image()
 		return err
-	})
+	}, nil)
 }
 
 // SeriesList returns a page of the series of the books in an
@@ -253,22 +251,20 @@ func (s *Service) Authors(ctx context.Context, v users.Viewer, lib id.ID, o Grid
 func (s *Service) SeriesList(ctx context.Context, v users.Viewer, lib id.ID, o GridOptions) (GridPage[SeriesSummary], error) {
 	vw := viewerOf(v)
 	var firsts []WorkSummary // each series' first book, for its cover
-	g, err := nameList(ctx, s, vw, lib, o, bookSeriesLetters, bookSeriesList, func(r scanner, c *SeriesSummary) error {
+	return nameList(ctx, s, vw, lib, o, bookSeriesLetters, bookSeriesList, func(r scanner, c *SeriesSummary) error {
 		var first WorkSummary
 		err := r.Scan(&c.ID, &c.Name, &c.Books, &first.ID)
 		firsts = append(firsts, first)
 		return err
+	}, func(tx *sql.Tx, items []SeriesSummary) error {
+		if err := withImages(ctx, tx, vw, firsts); err != nil {
+			return err
+		}
+		for i := range items {
+			items[i].Images = firsts[i].Images
+		}
+		return nil
 	})
-	if err != nil {
-		return GridPage[SeriesSummary]{}, err
-	}
-	if err := s.withImages(ctx, vw, firsts); err != nil {
-		return GridPage[SeriesSummary]{}, err
-	}
-	for i := range g.Items {
-		g.Items[i].Images = firsts[i].Images
-	}
-	return g, nil
 }
 
 // personOne reads a person credited on a work the Viewer sees, with their
@@ -325,13 +321,12 @@ func (s *Service) Person(ctx context.Context, v users.Viewer, person id.ID) (Per
 		if wrote, err = summaries(ctx, tx, personBooks, vw.args(sql.Named("person", person), sql.Named("role", catalog.RoleAuthor))); err != nil {
 			return err
 		}
-		p.Narrated, err = summaries(ctx, tx, personBooks, vw.args(sql.Named("person", person), sql.Named("role", catalog.RoleNarrator)))
-		return err
+		if p.Narrated, err = summaries(ctx, tx, personBooks, vw.args(sql.Named("person", person), sql.Named("role", catalog.RoleNarrator))); err != nil {
+			return err
+		}
+		return decorate(ctx, tx, vw, p.Roots, wrote, p.Narrated)
 	})
 	if err != nil {
-		return Person{}, err
-	}
-	if err := s.decorate(ctx, vw, p.Roots, wrote, p.Narrated); err != nil {
 		return Person{}, err
 	}
 	bySeries := map[id.ID]*Series{}
@@ -417,13 +412,12 @@ func (s *Service) Series(ctx context.Context, v users.Viewer, series id.ID) (Ser
 			return notFound(err)
 		}
 		var err error
-		out.Books, err = summaries(ctx, tx, seriesBooks, args)
-		return err
+		if out.Books, err = summaries(ctx, tx, seriesBooks, args); err != nil {
+			return err
+		}
+		return decorate(ctx, tx, vw, out.Books)
 	})
 	if err != nil {
-		return Series{}, err
-	}
-	if err := s.decorate(ctx, vw, out.Books); err != nil {
 		return Series{}, err
 	}
 	return out, nil

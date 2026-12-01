@@ -5,7 +5,6 @@ import SwiftUI
 /// change: the player's own play, or a cast's on the TV.
 @MainActor
 protocol PlayerChoices: AnyObject {
-    var display: Display { get }
     /// The sheet open: Audio & Subtitles, or Playback settings.
     var sheet: PlayerSheet? { get set }
     var work: WorkDetail? { get }

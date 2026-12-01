@@ -59,8 +59,8 @@ final class ServerModel {
         self.session = session
         self.app = app
         state = Observed(session.state)
-        book = BookPlayer(session: session, artwork: { Self.artwork(session, at: session.baseUrl) }, display: app.display)
-        cast = CastModel(session: session, display: app.display)
+        book = BookPlayer(session: session, artwork: { Self.artwork(session) })
+        cast = CastModel(session: session)
         navigation = Navigation(serverId: session.savedServer.value.id)
         if let downloads = session.downloads {
             onDevice = (Observed([], downloads.items), Observed([], downloads.asking), Observed(0, downloads.deleted.map { $0.int32Value }))
@@ -71,7 +71,13 @@ final class ServerModel {
         if session.unreachable.value.boolValue { navigation.tab = .downloads }
         // Casting hands over to and from the player from the start.
         _ = player
-        reloadLibraries()
+        librariesTask = Task { [weak self, session] in
+            for await load in session.library.libraries() {
+                guard let libraries = load.getOrNull() as? [Library] else { continue }
+                self?.libraries = libraries
+                self?.navigation.librariesRead(libraries)
+            }
+        }
         listsTask = Task { [weak self, session] in
             for await load in session.library.lists() {
                 if let problem = load.problemOrNull(), !problem.isUnreachable { self?.listsFailure = problem }
@@ -97,7 +103,7 @@ final class ServerModel {
     func startDownload(_ workId: String) {
         Task {
             guard let start = try? await session.downloads?.download(choice: PlayChoice(workId: workId)) else { return }
-            if let sentence = display.downloadProblem(start: start) {
+            if let sentence = Display.shared.downloadProblem(start: start) {
                 problem = sentence
             } else {
                 Haptics.success()
@@ -122,14 +128,17 @@ final class ServerModel {
         download(of: workId).flatMap { $0.status is DownloadStatusReady ? $0 : nil }
     }
 
-    var display: Display { app.display }
-
     var artwork: ArtworkSource {
-        Self.artwork(session, at: baseUrl)
+        _ = baseUrl
+        return Self.artwork(session)
     }
 
-    private static func artwork(_ session: KivoSession, at baseUrl: String) -> ArtworkSource {
-        ArtworkSource(baseURL: baseUrl, authorization: { [session] in session.authorization(url: $0) }, serverId: session.savedServer.value.id)
+    private static func artwork(_ session: KivoSession) -> ArtworkSource {
+        ArtworkSource(
+            imageUrl: { [session] in session.imageUrl(id: $0, width: $1) },
+            authorization: { [session] in session.authorization(url: $0) },
+            serverId: session.savedServer.value.id
+        )
     }
 
     var pinnedLibraries: [Library] { libraries.filter(\.pinned) }
@@ -140,18 +149,6 @@ final class ServerModel {
     func library(of libraryId: String?) -> Library? {
         guard let libraryId else { return nil }
         return libraries.first { $0.id == libraryId }
-    }
-
-    /// Reads the libraries again, as after the user changes their order or which are pinned, then follows them.
-    func reloadLibraries() {
-        librariesTask?.cancel()
-        librariesTask = Task { [weak self, session] in
-            for await load in session.library.libraries() {
-                guard let libraries = load.getOrNull() as? [Library] else { continue }
-                self?.libraries = libraries
-                self?.navigation.librariesRead(libraries)
-            }
-        }
     }
 
     /// Plays a book in the book player, from where the user left it or from [positionMs], such as a chapter's start.

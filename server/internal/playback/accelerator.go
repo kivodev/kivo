@@ -60,8 +60,8 @@ func (s *planner) accelerators(cpu bool) ([]media.Caps, Reason) {
 // encoders lists what a video transcode may be encoded on: the CPU's
 // H.264, and each accelerator's codecs. The CPU's HEVC isn't listed,
 // because it's too slow for playback.
-func (s *planner) encoders(cpu bool) []Encoder {
-	out := []Encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
+func (s *planner) encoders(cpu bool) []encoder {
+	out := []encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
 	accel, _ := s.accelerators(cpu)
 	for _, a := range accel {
 		for _, e := range a.Encoders {
@@ -72,8 +72,8 @@ func (s *planner) encoders(cpu bool) []Encoder {
 }
 
 // encoderOn is codec as accelerator a encodes it.
-func encoderOn(a media.Caps, codec media.Codec) Encoder {
-	return Encoder{Codec: codec, ToneMap: a.ToneMap != "", BurnIn: a.BurnIn != ""}
+func encoderOn(a media.Caps, codec media.Codec) encoder {
+	return encoder{Codec: codec, ToneMap: a.ToneMap != "", BurnIn: a.BurnIn != ""}
 }
 
 // chooseAccelerator names the device for a play's or a download's video

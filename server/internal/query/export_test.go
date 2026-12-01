@@ -35,27 +35,33 @@ func (s *Service) QueryWorksAt(ctx context.Context, v users.Viewer, q WorkQuery,
 func (s *Service) Compiled(t *testing.T, q WorkQuery, v users.Viewer, now time.Time, only []catalog.WorkKind) (counted, page string, args []any) {
 	t.Helper()
 	vw, seed := viewerOf(v), seedOf(q, now)
-	c, err := compilePage(context.Background(), s.db.Reader(), q, vw, now, seed, only, reading{})
+	p, err := compilePage(context.Background(), s.db.Reader(), q, vw, now, seed, only, reading{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return compile(q, vw, now, seed, only, reading{}).counted, c.page, append(c.args, sql.Named("limit", 50), sql.Named("offset", 0))
+	c := compile(q, vw, now, seed, only, reading{}, true)
+	return c.sql, p.sql, append(p.args, sql.Named("limit", 50), sql.Named("offset", 0))
 }
 
 // CompiledIn returns the statements q compiles to as the Viewer when it is
 // read in lib, as QueryWorks compiles them, with their arguments for the
 // first page.
 func (s *Service) CompiledIn(q WorkQuery, v users.Viewer, in Scope) (counted, page string, args []any) {
-	c := compile(q, viewerOf(v), time.Now(), "", nil, reading{library: in.Library, unmatched: in.Unmatched, letters: titled(q)})
-	return c.counted, c.page, append(c.args, sql.Named("limit", 60), sql.Named("offset", 0))
+	rd := reading{library: in.Library, unmatched: in.Unmatched, letters: titled(q)}
+	vw, now := viewerOf(v), time.Now()
+	c := compile(q, vw, now, "", nil, rd, true)
+	p := compile(q, vw, now, "", nil, rd, false)
+	return c.sql, p.sql, append(c.args, sql.Named("limit", 60), sql.Named("offset", 0))
 }
 
 // CompiledList returns the statements the read of a manual list in sort
 // compiles to as the Viewer, with their arguments for the first page.
 func (s *Service) CompiledList(v users.Viewer, list id.ID, sort userstate.ListSort, only []catalog.WorkKind) (counted, page string, args []any) {
 	q, rd, _ := List{ID: list, Sort: sort}.reads()
-	c := compile(q, viewerOf(v), time.Now(), "", only, rd)
-	return c.counted, c.page, append(c.args, sql.Named("limit", 60), sql.Named("offset", 0))
+	vw, now := viewerOf(v), time.Now()
+	c := compile(q, vw, now, "", only, rd, true)
+	p := compile(q, vw, now, "", only, rd, false)
+	return c.sql, p.sql, append(c.args, sql.Named("limit", 60), sql.Named("offset", 0))
 }
 
 // Bits returns the bit each resolution and each range has in work_library.

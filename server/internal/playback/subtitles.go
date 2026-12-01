@@ -46,28 +46,28 @@ func subtitleFileCodec(x catalog.SubtitleFile) media.Codec {
 	return media.Codec(catalog.SubtitleCodec(x.Format))
 }
 
-// subtitleSource finds a subtitle track among a file's embedded tracks and
+// findSubtitleSource finds a subtitle track among a file's embedded tracks and
 // its subtitle files, which sit next to it or were downloaded for it.
-func subtitleSource(f catalog.File, track id.ID) (SubtitleSource, bool) {
+func findSubtitleSource(f catalog.File, track id.ID) (subtitleSource, bool) {
 	subs := subtitleSources(f)
-	i := slices.IndexFunc(subs, func(s SubtitleSource) bool { return s.Track == track })
+	i := slices.IndexFunc(subs, func(s subtitleSource) bool { return s.Track == track })
 	if i < 0 {
-		return SubtitleSource{}, false
+		return subtitleSource{}, false
 	}
 	return subs[i], true
 }
 
 // subtitleSources lists a file's subtitle tracks, embedded and then its
-// subtitle files, as Decide sees them before they're looked up as prepared.
-func subtitleSources(f catalog.File) []SubtitleSource {
-	var out []SubtitleSource
+// subtitle files, as decide sees them before they're looked up as prepared.
+func subtitleSources(f catalog.File) []subtitleSource {
+	var out []subtitleSource
 	for _, t := range f.Tracks {
 		if media.TrackKind(t.Type) == media.Subtitle {
-			out = append(out, SubtitleSource{Track: t.ID, Index: t.Index, Codec: media.Codec(t.Codec)})
+			out = append(out, subtitleSource{Track: t.ID, Index: t.Index, Codec: media.Codec(t.Codec)})
 		}
 	}
 	for _, x := range f.SubtitleFiles {
-		out = append(out, SubtitleSource{Track: x.ID, Index: -1, Codec: subtitleFileCodec(x), OwnFile: true})
+		out = append(out, subtitleSource{Track: x.ID, Index: -1, Codec: subtitleFileCodec(x), OwnFile: true})
 	}
 	return out
 }
@@ -122,7 +122,7 @@ func (s *planner) styledOf(ctx context.Context, f catalog.File) styled {
 // client or burned in. An ASS track is ready once the file is styled and
 // the track is extracted. Another text track is ready once it's extracted
 // as WebVTT. A PGS track is ready once it's extracted.
-func (s *planner) prepared(ctx context.Context, f catalog.File, sub SubtitleSource, st styled) bool {
+func (s *planner) prepared(ctx context.Context, f catalog.File, sub subtitleSource, st styled) bool {
 	if sub.OwnFile {
 		return false
 	}
@@ -234,7 +234,7 @@ func (s *planner) textTracks(ctx context.Context, c *choice) []transcode.TextTra
 		if t.Type != media.Subtitle || t.Track.IsZero() || t.Delivery == DeliverExternal || t.Delivery == DeliverStream || t.Selected {
 			continue
 		}
-		if src, ok := subtitleSource(c.files[0], t.Track); ok && formatOf(src.Codec).Text() {
+		if src, ok := findSubtitleSource(c.files[0], t.Track); ok && formatOf(src.Codec).Text() {
 			out = append(out, s.textTrack(ctx, c, t.Track))
 		}
 	}

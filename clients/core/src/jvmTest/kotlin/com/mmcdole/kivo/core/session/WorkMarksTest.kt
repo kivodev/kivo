@@ -131,7 +131,7 @@ class WorkMarksTest {
 
     @Test
     fun aDownloadThatCantStartSaysWhy() {
-        val display = Display()
+        val display = Display
         assertNull(display.downloadProblem(DownloadStart.Started("d1")))
         assertNotNull(display.downloadProblem(DownloadStart.NoRoom(1_000_000_000)))
         assertNotNull(display.downloadProblem(DownloadStart.Refused("notPlayable")))

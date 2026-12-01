@@ -6,7 +6,7 @@ import { reportClientError } from "@/api/clientErrors";
 import { Button } from "@/components/Button";
 import { LoadError } from "@/components/LoadError";
 import { isPackaged } from "@/tv/flag";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { packagedServer } from "@/tv/packaged";
 
 /**
@@ -33,11 +33,11 @@ export function RouteError({ error }: ErrorComponentProps) {
       alternative={
         isPackaged &&
         packagedServer() !== undefined && (
-          <TvControl focusKey="load-error:change-server">
+          <TvFocusable focusKey="load-error:change-server">
             <Button onPress={() => void router.navigate({ to: "/server" })}>
               <Trans>Change server</Trans>
             </Button>
-          </TvControl>
+          </TvFocusable>
         )
       }
     />

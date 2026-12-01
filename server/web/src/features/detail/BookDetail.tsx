@@ -9,7 +9,6 @@ import { useBookPlayer } from "@/features/player/useBookPlayer";
 import { formatClock, formatDate, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
 import { BookNumber } from "./BookShelf";
 import { primarySeries } from "./bookSeries";
 import { DetailMenu } from "./DetailMenu";
@@ -26,7 +25,7 @@ function People({ people, kind }: { people: readonly PersonRef[]; kind: "author"
       {people.map((p, i) => (
         <Fragment key={p.id}>
           {i > 0 && ", "}
-          <TvControl focusKey={`${kind}:${p.id}`} className="inline-block">
+          <TvFocusable focusKey={`${kind}:${p.id}`} className="inline-block">
             <Link
               to="/people/$personId"
               params={{ personId: p.id }}
@@ -34,7 +33,7 @@ function People({ people, kind }: { people: readonly PersonRef[]; kind: "author"
             >
               {p.name}
             </Link>
-          </TvControl>
+          </TvFocusable>
         </Fragment>
       ))}
     </>
@@ -87,7 +86,7 @@ export function BookDetail({ work }: { work: WorkDetail }) {
         <div className="flex max-w-prose flex-col gap-3">
           {series && (
             <LinkLine data-part="book-series" className="text-sm text-text-muted">
-              <TvControl focusKey={`book-series:${series.id}`} className="inline-block">
+              <TvFocusable focusKey={`book-series:${series.id}`} className="inline-block">
                 <Link
                   to="/book-series/$seriesId"
                   params={{ seriesId: series.id }}
@@ -95,7 +94,7 @@ export function BookDetail({ work }: { work: WorkDetail }) {
                 >
                   {series.name}
                 </Link>
-              </TvControl>
+              </TvFocusable>
               {series.position && (
                 <>
                   {" · "}

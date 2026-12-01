@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TrackNamesTest {
-    private val en = Display()
+    private val en = Display
 
     @Test
     fun aPickerShowsTheServersNameWithTheTitleUnderIt() {

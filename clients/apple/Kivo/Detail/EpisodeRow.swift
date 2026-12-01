@@ -35,7 +35,7 @@ struct EpisodeRow: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         HStack(spacing: KivoTokens.spacing * 1.5) {
-                            if let line = episode.timeLeft ?? episode.durationMs.map({ Display.app.runtime(ms: $0.int64Value) }) {
+                            if let line = episode.timeLeft ?? episode.durationMs.map({ Display.shared.runtime(ms: $0.int64Value) }) {
                                 Text(line)
                             }
                             if let badge = episode.matchBadge { Text(badge) }
@@ -175,7 +175,7 @@ private struct EpisodeCard: View {
     private var played: Bool { episode.userState?.played == true }
 
     private var secondLine: String? {
-        let parts = [episode.timeLeft ?? episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }, episode.matchBadge]
+        let parts = [episode.timeLeft ?? episode.durationMs.map { Display.shared.runtime(ms: $0.int64Value) }, episode.matchBadge]
         let line = parts.compactMap { $0 }.joined(separator: " · ")
         return line.isEmpty ? nil : line
     }

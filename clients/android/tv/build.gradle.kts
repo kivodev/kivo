@@ -83,7 +83,6 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     implementation("io.coil-kt.coil3:coil-compose:$coilVersion")
-    implementation("com.google.zxing:core:3.5.4")
 
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")

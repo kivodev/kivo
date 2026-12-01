@@ -159,7 +159,7 @@ struct QualitySettingsView: View {
                     DeviceHeading()
                 } footer: {
                     if let cap {
-                        Text("Limited to \(Display.app.bitrate(bps: cap)) by the server.")
+                        Text("Limited to \(Display.shared.bitrate(bps: cap)) by the server.")
                     }
                 }
             } else if let failure {
@@ -181,7 +181,7 @@ struct QualitySettingsView: View {
 
     private var options: some View {
         ForEach(qualities, id: \.self) { option in
-            Text(server.display.quality(option: option, sourceBps: nil)).tag(option.quality)
+            Text(Display.shared.quality(option: option, sourceBps: nil)).tag(option.quality)
         }
     }
 

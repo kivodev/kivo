@@ -13,7 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DisplayTest {
-    private val en = Display()
+    private val en = Display
 
     @Test
     fun fallsBackAsTheWebClientDoes() {
@@ -68,5 +68,22 @@ class DisplayTest {
             menu.map { it.quality },
         )
         assertEquals(listOf(null, null) + ladder, menu.map { it.rung })
+    }
+
+    @Test
+    fun formatsRatingsSpeedsCountsAndMinutes() {
+        assertEquals("8.2", Display.rating(8.2))
+        assertEquals("8.0", Display.rating(8.0))
+        assertEquals("8.3", Display.rating(8.25))
+        assertEquals("0.5×", Display.speed(0.5))
+        assertEquals("0.75×", Display.speed(0.75))
+        assertEquals("1×", Display.speed(1.0))
+        assertEquals("1.25×", Display.speed(1.25))
+        assertEquals("2×", Display.speed(2.0))
+        assertEquals("237", Display.count(237))
+        assertEquals("1,234", Display.count(1_234))
+        assertEquals("90", Display.minutes(5_400_000))
+        assertEquals("1.5", Display.minutes(90_000))
+        assertEquals("0.75", Display.minutes(45_000))
     }
 }

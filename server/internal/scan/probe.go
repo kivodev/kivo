@@ -40,7 +40,7 @@ func (s *Scanner) probeAll(ctx context.Context, lib catalog.Library) error {
 	}
 	var mu sync.Mutex
 	done := 0
-	tasks.Progress(ctx, StepProbe, 0, len(files))
+	tasks.Progress(ctx, stepProbe, 0, len(files))
 	g, gctx := errgroup.WithContext(ctx)
 	g.SetLimit(probeAtOnce)
 	for _, f := range files {
@@ -54,7 +54,7 @@ func (s *Scanner) probeAll(ctx context.Context, lib catalog.Library) error {
 			}
 			mu.Lock()
 			done++
-			tasks.Progress(ctx, StepProbe, done, len(files))
+			tasks.Progress(ctx, stepProbe, done, len(files))
 			mu.Unlock()
 			return nil
 		})

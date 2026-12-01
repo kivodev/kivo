@@ -16,13 +16,13 @@ enum BookWords {
 
     /// "Chapter 12 · 4 hr 21 min left", under the mini player's title.
     static func miniLine(_ progress: BookProgress) -> String {
-        "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.app.timeLeft(ms: progress.remainingMs))"
+        "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.shared.timeLeft(ms: progress.remainingMs))"
     }
 
     /// "Chapter 12 of 56 · 14h 2m left in the book".
     static func bookLine(_ progress: BookProgress) -> String {
         let place = String(localized: "Chapter \(progress.chapterIndex + 1) of \(progress.chapterCount)")
-        let left = String(localized: "\(Display.app.runtime(ms: progress.remainingMs)) left in the book")
+        let left = String(localized: "\(Display.shared.runtime(ms: progress.remainingMs)) left in the book")
         return "\(place) · \(left)"
     }
 
@@ -33,7 +33,7 @@ enum BookWords {
 
     /// "1.25×".
     static func speed(_ speed: Double) -> String {
-        String(format: "%g×", speed)
+        Display.shared.speed(value: speed)
     }
 
     /// "15 minutes", or "End of chapter".

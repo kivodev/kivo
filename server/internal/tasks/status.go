@@ -95,7 +95,15 @@ func (r *Runner) Tasks(ctx context.Context) ([]Status, error) {
 func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 	now := time.Now()
 	r.mu.Lock()
-	s := Status{Task: t.Task, Last: t.last, Next: r.nextLocked(t, now), Every: r.every(t)}
+	s := Status{
+		Name:        t.Name,
+		Section:     t.Section(),
+		Nightly:     t.Schedule == Nightly,
+		HasFailures: t.items != nil && t.items.Failed != nil,
+		Last:        t.last,
+		Next:        r.nextLocked(t, now),
+		Every:       r.every(t),
+	}
 	if t.items == nil {
 		s.Running = t.call != nil || t.open != nil && r.workingLocked(t, now) || t.ending != nil
 		if c := t.call; c != nil {
@@ -108,6 +116,7 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 			return s, err
 		}
 	}
+	s.Stoppable = s.Running && !t.Unstoppable
 	if t.Wanted == nil || s.Next.IsZero() {
 		return s, nil
 	}
@@ -130,13 +139,12 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Time) error {
 	r.mu.Lock()
 	w := t.items
-	s.Items = w.listLocked()
+	busy := w.listLocked()
 	steps := r.stepItemsLocked(t)
 	working := t.open != nil && w.pass != nil && r.workingLocked(t, now)
 	s.Running = len(w.busy) > 0 || len(w.queued) > 0 || working || t.ending != nil
 	settled, inLine := w.settled, len(w.asked)+len(w.busy)
 	r.mu.Unlock()
-	defer func() { s.Items = append(s.Items, steps...) }()
 	if !s.Running && len(steps) > 0 {
 		s.Running, s.Step = true, steps[0].Step
 		for _, it := range steps {
@@ -160,10 +168,10 @@ func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Ti
 		}
 	}
 	s.Failures = c.failures
-	if len(s.Items) > 0 {
-		s.Step = s.Items[0].Step
+	if len(busy) > 0 {
+		s.Step = busy[0].Step
 		if s.Total == 0 {
-			s.Done, s.Total = s.Items[0].Done, s.Items[0].Total
+			s.Done, s.Total = busy[0].Done, busy[0].Total
 		}
 	}
 	return nil

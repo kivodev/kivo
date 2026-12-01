@@ -123,7 +123,7 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 		t.Fatalf("converted before its subtitles were extracted: %+v", got)
 	}
 	close(hold)
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, downloadReady)
 
 	want := map[id.ID]media.SubtitleFormat{
 		a.pgs: media.PGS, a.signs: media.ASS, a.fre: media.VTT, a.spanish: media.VTT, a.italian: media.PGS, a.german: media.VTT,
@@ -182,7 +182,7 @@ func TestADownloadCarriesTheTextTracksItDoesntDeliverAsFiles(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			d = f.await(d.ID, DownloadReady)
+			d = f.await(d.ID, downloadReady)
 			if selectedOf(d.Decision, media.Audio) != a.jpn || selectedOf(d.Decision, media.Subtitle) != a.pgs || len(d.ExternalSubtitles) != tt.files {
 				t.Fatalf("download %+v", d)
 			}
@@ -241,7 +241,7 @@ func TestAPGSOnlyDownload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, downloadReady)
 	if selectedOf(d.Decision, media.Audio) != jpn || selectedOf(d.Decision, media.Subtitle) != pgs ||
 		len(d.ExternalSubtitles) != 1 || d.ExternalSubtitles[0].Format != media.PGS || !d.ExternalSubtitles[0].Ready {
 		t.Fatalf("download %+v", d)

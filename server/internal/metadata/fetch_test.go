@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
+	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 const searchPath = "/3/search/movie"
@@ -141,8 +141,8 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 	}
 	// With nothing cached, the outage is the answer, and the provider rests.
 	_, err = e.s.SearchSeries(ctx, Query{Title: "Firefly"})
-	var o *outage
-	if !errors.Is(err, ErrUnavailable) || !errors.As(err, &o) || !o.until.After(time.Now()) {
+	var o *egress.OutageError
+	if !errors.Is(err, ErrUnavailable) || !errors.As(err, &o) || !o.Until.After(time.Now()) {
 		t.Fatalf("got %v, want an outage", err)
 	}
 	if n := e.fx.count("/3/search/tv"); n != 0 {
@@ -175,8 +175,8 @@ func TestRejectedKeyPausesProvider(t *testing.T) {
 		t.Fatalf("health: %+v", p)
 	}
 	_, err = e.s.Resolve(ctx, catalogID("tmdb", "movie", "438631"), "")
-	var o *outage
-	if !errors.As(err, &o) || time.Until(o.until) < 50*time.Minute {
+	var o *egress.OutageError
+	if !errors.As(err, &o) || time.Until(o.Until) < 50*time.Minute {
 		t.Fatalf("got %v, want a pause of about an hour", err)
 	}
 	if n := e.fx.count("/3/movie/438631"); n != 0 {
@@ -189,11 +189,11 @@ func TestRetryAfter(t *testing.T) {
 	e.fx.set(searchPath, http.StatusTooManyRequests)
 	// The fixture sends no Retry-After, so the first backoff applies.
 	_, err := e.s.SearchMovies(ctx, Query{Title: "Dune"})
-	var o *outage
+	var o *egress.OutageError
 	if !errors.As(err, &o) {
 		t.Fatalf("got %v", err)
 	}
-	if d := time.Until(o.until); d < 25*time.Second || d > 30*time.Second {
+	if d := time.Until(o.Until); d < 25*time.Second || d > 30*time.Second {
 		t.Fatalf("rest of %v", d)
 	}
 }

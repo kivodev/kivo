@@ -822,7 +822,7 @@ class DownloadsTest {
     @Test
     fun aDownloadedOriginalPlaysDirectlyAsItsSource() = runTest {
         val (started, source) = playOffline(DownloadDelivery.File, "original")
-        val en = Display()
+        val en = Display
         assertEquals("Direct Play", en.method(started))
         val (video, audio) = started.tracks
         assertEquals(listOf(TrackDelivery.File, TrackDelivery.File), listOf(video.delivery, audio.delivery))
@@ -836,7 +836,7 @@ class DownloadsTest {
     @Test
     fun aDownloadedConversionPlaysDirectlyAsWhatItBecame() = runTest {
         val (started, source) = playOffline(DownloadDelivery.Conversion, "standard")
-        val en = Display()
+        val en = Display
         assertEquals("Direct Play", en.method(started))
         val (video, audio) = started.tracks
         assertEquals("Direct Play", en.method(video))
@@ -1461,7 +1461,7 @@ class DownloadsTest {
 
     @Test
     fun qualitiesAreNamedByPurpose() {
-        val en = Display()
+        val en = Display
         assertEquals("High", en.downloadQuality(DownloadQuality.High))
         assertEquals("Standard", en.downloadQuality(DownloadQuality.Standard))
         assertEquals("Original", en.downloadQuality(DownloadQuality.Original))
@@ -1470,7 +1470,7 @@ class DownloadsTest {
     // Migration (downloads): remove after every client has updated past this release.
     @Test
     fun anEarlierVersionsQualityIsNamedAsItsQualityNow() {
-        val en = Display()
+        val en = Display
         assertEquals("High", en.downloadQuality(DownloadQuality.parseOrNull("1080p-high")!!))
         assertEquals("Standard", en.downloadQuality(DownloadQuality.parseOrNull("480p")!!))
     }

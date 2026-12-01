@@ -26,7 +26,7 @@ struct DownloadEpisodesSheet: View {
                                 download(wanted, at: option.quality)
                             } label: {
                                 HStack {
-                                    Text(DownloadQuality.companion.parseOrNull(value: option.quality).map { server.display.downloadQuality(quality: $0) } ?? option.quality)
+                                    Text(DownloadQuality.companion.parseOrNull(value: option.quality).map { Display.shared.downloadQuality(quality: $0) } ?? option.quality)
                                         .foregroundStyle(palette.text)
                                     Spacer()
                                     if option.quality == server.app.settings?.downloadQuality.value {
@@ -78,7 +78,7 @@ struct DownloadEpisodesSheet: View {
                     choice: PlayChoice(workId: estimate.workId),
                     quality: DownloadQuality.allCases.first { $0.value == quality }
                 ) else { break }
-                if let sentence = server.display.downloadProblem(start: start) {
+                if let sentence = Display.shared.downloadProblem(start: start) {
                     problem = sentence
                     return
                 }

@@ -60,25 +60,24 @@ fun streamInfo(
     version: Version?,
     quality: QualityRequest?,
     subtitleTrackId: String,
-    display: Display,
     words: StreamInfoWords,
 ): List<InfoRow> {
     fun sourceLabel(t: PlayTrack): String? = version?.tracks?.firstOrNull { it.id == t.trackId }?.fullName
     fun outputLabel(t: PlayTrack): String? {
         if (t.transcode == null) return null
-        val out = display.delivered(t)
+        val out = Display.delivered(t)
         return listOfNotNull(out, t.transcode?.encoder.takeIf { t.type == TrackType.Video }).joinToString(" · ")
     }
     fun why(t: PlayTrack): String? {
         val reason = t.reason?.takeIf { it != TrackReason.ContainerUnsupported } ?: return null
-        return display.reason(reason.value) + (t.mismatch?.let { " (${words.limit(it)})" } ?: "")
+        return Display.reason(reason.value) + (t.mismatch?.let { " (${words.limit(it)})" } ?: "")
     }
     val names = mapOf(TrackType.Video to words.video, TrackType.Audio to words.audio)
     val selected = play.tracks.filter { it.selected == true }
 
-    val rows = mutableListOf(InfoRow(words.playback, display.method(play)))
+    val rows = mutableListOf(InfoRow(words.playback, Display.method(play)))
     // Repackaging is the container's doing, said once on its own row.
-    val container = version?.container?.let(display::container)
+    val container = version?.container?.let(Display::container)
     if (play.delivery == PlayDelivery.Stream && container != null) {
         val repackaged = selected.any { it.reason == TrackReason.ContainerUnsupported }
         rows += InfoRow(words.container, words.toHls(container), if (repackaged) words.cantPlayContainer(container) else null)
@@ -88,7 +87,7 @@ fun streamInfo(
         // A file's track with what it became is a download's conversion, which is what the file holds.
         val what = if (t.delivery == TrackDelivery.File && t.transcode != null) outputLabel(t).orEmpty()
         else listOfNotNull(sourceLabel(t), outputLabel(t)).joinToString(" → ")
-        val method = display.method(t)
+        val method = Display.method(t)
         rows += InfoRow(
             names[t.type] ?: t.type.value,
             if (what.isEmpty()) method else "$method · $what",
@@ -103,8 +102,8 @@ fun streamInfo(
         val track = version?.tracks?.firstOrNull { it.id == subtitleTrackId }
         // A styled track shown plain doesn't name its codec: "Plain (ASS)" would read as styled.
         val plainStyled = track != null && track.codec in styledCodecs && shown.delivery != TrackDelivery.Burn && shown.codec !in styledCodecs
-        val kind = display.subtitleKind(shown) + (if (track != null && !plainStyled) " (${display.codec(track.codec)})" else "")
-        val value = listOfNotNull(track?.name, kind, track?.subtitle?.source?.let(display::subtitleSource)).joinToString(" · ")
+        val kind = Display.subtitleKind(shown) + (if (track != null && !plainStyled) " (${Display.codec(track.codec)})" else "")
+        val value = listOfNotNull(track?.name, kind, track?.subtitle?.source?.let(Display::subtitleSource)).joinToString(" · ")
         rows += InfoRow(words.subtitles, value, why(shown))
     }
 
@@ -114,10 +113,10 @@ fun streamInfo(
         val source = version?.bitrateBps
         rows += InfoRow(
             words.quality,
-            if (!limited && source != null && source <= cap) words.originalUnder(display.bitrate(source), display.bitrate(cap)) else words.limitedTo(display.bitrate(cap)),
+            if (!limited && source != null && source <= cap) words.originalUnder(Display.bitrate(source), Display.bitrate(cap)) else words.limitedTo(Display.bitrate(cap)),
         )
     }
     rows += InfoRow(words.delivery, listOf(if (play.delivery == PlayDelivery.Stream) words.hls else words.file, if (play.local) words.local else words.remote).joinToString(" · "))
-    play.bitrateBps?.let { rows += InfoRow(words.bitrate, display.bitrate(it)) }
+    play.bitrateBps?.let { rows += InfoRow(words.bitrate, Display.bitrate(it)) }
     return rows
 }

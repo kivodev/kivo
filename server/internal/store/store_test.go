@@ -49,7 +49,7 @@ func TestOpenEmbeddedMigrations(t *testing.T) {
 	if all[0].version != baselineVersion {
 		t.Fatalf("the baseline is %s, want version %d", all[0].name, baselineVersion)
 	}
-	if v, _ := db.Version(context.Background()); v != all[len(all)-1].version {
+	if v, _ := db.version(context.Background()); v != all[len(all)-1].version {
 		t.Fatalf("version = %d, want %d", v, all[len(all)-1].version)
 	}
 }
@@ -70,7 +70,7 @@ func TestCurrentDatabaseUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := schema(t, db)
-	v, _ := db.Version(ctx)
+	v, _ := db.version(ctx)
 	db.Close()
 
 	again, err := Open(ctx, path)
@@ -78,7 +78,7 @@ func TestCurrentDatabaseUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer again.Close()
-	if got, _ := again.Version(ctx); got != v {
+	if got, _ := again.version(ctx); got != v {
 		t.Fatalf("version = %d, want %d", got, v)
 	}
 	if after := schema(t, again); after != before {
@@ -130,14 +130,14 @@ func TestBaseline(t *testing.T) {
 		"0006_more.sql":     {Data: []byte(`ALTER TABLE item ADD COLUMN extra TEXT;`)},
 	}
 	db, _ := testDB(t, migs)
-	if v, _ := db.Version(ctx); v != 6 {
+	if v, _ := db.version(ctx); v != 6 {
 		t.Fatalf("a new database is at version %d, want 6", v)
 	}
 
 	// A database at the baseline gets only what follows it. The baseline
 	// can't run again on it: its table exists.
 	at, path := testDB(t, fstest.MapFS{"0005_baseline.sql": migs["0005_baseline.sql"]})
-	if v, _ := at.Version(ctx); v != 5 {
+	if v, _ := at.version(ctx); v != 5 {
 		t.Fatalf("the baseline alone leaves version %d, want 5", v)
 	}
 	at.Close()
@@ -145,7 +145,7 @@ func TestBaseline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := up.Version(ctx); v != 6 {
+	if v, _ := up.version(ctx); v != 6 {
 		t.Fatalf("upgraded from the baseline to version %d, want 6", v)
 	}
 	if _, err := up.Reader().Exec(`SELECT extra FROM item`); err != nil {
@@ -209,7 +209,7 @@ func TestFailedMigrationRollsBack(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	if v, _ := db.Version(context.Background()); v != 1 {
+	if v, _ := db.version(context.Background()); v != 1 {
 		t.Fatalf("version = %d, want 1", v)
 	}
 	var n int
@@ -495,14 +495,14 @@ func TestSearchKeyAndMatchRank(t *testing.T) {
 		{"The Tournament", "nam", 4},
 		{"Rose Name", "name rose", 4},
 	} {
-		if got := MatchRank(tt.text, SearchKey(tt.q), 1); got != tt.want {
-			t.Errorf("MatchRank(%q, %q) = %d, want %d", tt.text, tt.q, got, tt.want)
+		if got := matchRank(tt.text, SearchKey(tt.q), 1); got != tt.want {
+			t.Errorf("matchRank(%q, %q) = %d, want %d", tt.text, tt.q, got, tt.want)
 		}
 	}
-	if got := MatchRank("Garden", "rose", 2|4); got != 5 {
+	if got := matchRank("Garden", "rose", 2|4); got != 5 {
 		t.Errorf("an alternative title's match ranks %d, want 5", got)
 	}
-	if got := MatchRank("Garden", "rose", 4); got != 6 {
+	if got := matchRank("Garden", "rose", 4); got != 6 {
 		t.Errorf("a person's match ranks %d, want 6", got)
 	}
 }
@@ -567,7 +567,7 @@ func TestRestore(t *testing.T) {
 	}
 	insert("kept")
 	snap := filepath.Join(t.TempDir(), "snap.db")
-	if err := db.Snapshot(ctx, snap); err != nil {
+	if err := db.snapshot(ctx, snap); err != nil {
 		t.Fatal(err)
 	}
 	insert("after the snapshot")
@@ -618,48 +618,11 @@ func TestSnapshotRefusesLowSpace(t *testing.T) {
 	size, _ := fileSize(db.path)
 	freeBytes = func(string) (int64, bool) { return 2*size - 1, true }
 	dst := filepath.Join(t.TempDir(), "snap.db")
-	if err := db.Snapshot(context.Background(), dst); !errors.Is(err, ErrLowSpace) {
+	if err := db.snapshot(context.Background(), dst); !errors.Is(err, ErrLowSpace) {
 		t.Fatalf("err = %v, want ErrLowSpace", err)
 	}
 	if _, err := os.Stat(dst); !os.IsNotExist(err) {
 		t.Fatal("snapshot file written despite low space")
-	}
-}
-
-// Checkpoint moves the WAL's writes into the database and empties it.
-func TestCheckpoint(t *testing.T) {
-	ctx := context.Background()
-	db, path := testDB(t, basic)
-	if err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
-		for i := range 100 {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO item (name) VALUES (?)`, fmt.Sprint(i)); err != nil {
-				return err
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	wal := func() int64 {
-		t.Helper()
-		fi, err := os.Stat(path + "-wal")
-		if err != nil {
-			t.Fatal(err)
-		}
-		return fi.Size()
-	}
-	if n := wal(); n == 0 {
-		t.Fatal("the writes left the WAL empty")
-	}
-	if err := db.Checkpoint(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if n := wal(); n != 0 {
-		t.Fatalf("WAL is %d bytes after the checkpoint, want 0", n)
-	}
-	var count int
-	if err := db.Reader().QueryRow(`SELECT count(*) FROM item`).Scan(&count); err != nil || count != 100 {
-		t.Fatalf("%d rows after the checkpoint (err=%v), want 100", count, err)
 	}
 }
 
@@ -706,7 +669,7 @@ func TestUpgradeSnapshotsFirst(t *testing.T) {
 	if err := snap.Reader().QueryRow(`SELECT name FROM item`).Scan(&name); err != nil || name != "before" {
 		t.Fatalf("snapshot holds %q, %v", name, err)
 	}
-	if v, _ := snap.Version(ctx); v != 1 {
+	if v, _ := snap.version(ctx); v != 1 {
 		t.Fatalf("snapshot at version %d, want 1", v)
 	}
 }

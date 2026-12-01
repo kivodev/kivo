@@ -82,6 +82,7 @@ import com.mmcdole.kivo.api.models.Trailer
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.data.CreditRole
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.timeLeft
 import kotlinx.coroutines.CoroutineScope
@@ -557,7 +558,7 @@ internal fun BoxScope.CardOverlays(work: WorkSummary, shape: CardShape, showCode
     val colors = Kivo.colors
     val landscape = shape == CardShape.Landscape
     PlayedBadge(work)
-    val code = work.episode?.takeIf { showCode }?.let(display::episodeCode)
+    val code = work.episode?.takeIf { showCode }?.let(Display::episodeCode)
     if (code != null) {
         // A poster has no dark frame to sit on, so there the code is a badge.
         Text(
@@ -661,7 +662,7 @@ fun cardSubtitle(work: WorkSummary): String? {
             val position = work.userState?.positionMs
             val duration = work.durationMs
             if (position != null && duration != null) {
-                work.title + " · " + display.timeLeft((duration - position).toLong())
+                work.title + " · " + Display.timeLeft((duration - position).toLong())
             } else {
                 work.title
             }
@@ -671,7 +672,7 @@ fun cardSubtitle(work: WorkSummary): String? {
             val duration = work.durationMs
             // In progress, as in Continue Watching, the time left says where you are.
             if (position != null && duration != null) {
-                display.timeLeft((duration - position).toLong())
+                Display.timeLeft((duration - position).toLong())
             } else {
                 work.year?.toString()
             }

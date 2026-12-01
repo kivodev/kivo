@@ -15,6 +15,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog/dbq"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/store"
 )
 
@@ -36,6 +37,19 @@ type File struct {
 // Path is where the file is on disk.
 func (f File) Path() string {
 	return filepath.Join(f.FolderPath, filepath.FromSlash(f.RelPath))
+}
+
+// VideoTrack returns the file's first video track that isn't cover art.
+func (f File) VideoTrack() (media.Track, bool) {
+	for _, t := range f.Tracks {
+		if media.TrackKind(t.Type) != media.Video {
+			continue
+		}
+		if m := t.Media(); !m.AttachedPicture {
+			return m, true
+		}
+	}
+	return media.Track{}, false
 }
 
 // FileStatus is whether a file is at its path, as the last scan found it.
@@ -81,6 +95,24 @@ type Track struct {
 	Forced          bool
 	HearingImpaired bool
 	Info            json.RawMessage // everything else the probe found, as media.Track's JSON
+}
+
+// Media returns the track as probing described it, with catalog's canonical
+// column fields applied on top of t.Info.
+func (t Track) Media() media.Track {
+	var m media.Track
+	if err := json.Unmarshal(t.Info, &m); err != nil {
+		m = media.Track{}
+	}
+	m.Index = t.Index
+	m.Kind = media.TrackKind(t.Type)
+	m.Codec = media.Codec(t.Codec)
+	m.Language = t.Language
+	m.Title = t.Title
+	m.Default = t.Default
+	m.Forced = t.Forced
+	m.HearingImpaired = t.HearingImpaired
+	return m
 }
 
 // SubtitleFile is a subtitle file outside the media: an external one next
@@ -543,32 +575,6 @@ func (c *Catalog) Generations(ctx context.Context, files []id.ID) (map[id.ID]int
 		gens[r.ID] = r.Generation
 	}
 	return gens, err
-}
-
-// FileAt returns the file at an absolute path in a library folder, whether
-// present or gone. It returns ErrNotFound when no library has a file there.
-func (c *Catalog) FileAt(ctx context.Context, abs string) (File, error) {
-	libs, err := c.Libraries(ctx)
-	if err != nil {
-		return File{}, err
-	}
-	for _, l := range libs {
-		for _, folder := range l.Folders {
-			rel, ok := strings.CutPrefix(abs, strings.TrimSuffix(folder.Path, "/")+"/")
-			if !ok {
-				continue
-			}
-			row, err := c.q.FileByPath(ctx, dbq.FileByPathParams{FolderID: folder.ID, RelPath: rel})
-			if errors.Is(err, sql.ErrNoRows) {
-				continue
-			}
-			if err != nil {
-				return File{}, err
-			}
-			return c.File(ctx, row.ID)
-		}
-	}
-	return File{}, fmt.Errorf("%w: %s", ErrNotFound, abs)
 }
 
 // FilesByHash returns the files with this size and edge hash, whether

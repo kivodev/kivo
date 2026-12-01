@@ -22,6 +22,7 @@ import com.mmcdole.kivo.api.models.ListKind
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.Load
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 
 /** Opens a work's menu: what a long press of OK, or the Menu key, on its card or row does. */
@@ -79,7 +80,7 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
     }
     val marks = session.session.library.marks
     ChoicePanel(
-        title = listOfNotNull(cardTitle(work), work.episode?.let(display::episodeCode)).joinToString(" · "),
+        title = listOfNotNull(cardTitle(work), work.episode?.let(Display::episodeCode)).joinToString(" · "),
         choices = choices,
         selected = null,
         onSelect = { id ->

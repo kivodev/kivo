@@ -14,7 +14,8 @@ import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkQuery
 import com.mmcdole.kivo.core.data.RuleDraft
 import com.mmcdole.kivo.core.data.SmartLists
-import java.text.NumberFormat
+import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.display.minutes
 
 /** "42 movies", or "42 titles" over more than one kind. */
 @Composable
@@ -124,10 +125,7 @@ internal fun periodWords(value: String): String {
 /** A value in milliseconds as minutes. */
 internal fun minutesOf(value: String): String {
     val ms = value.toDoubleOrNull() ?: return value
-    return NumberFormat.getNumberInstance().apply {
-        isGroupingUsed = false
-        maximumFractionDigits = 3
-    }.format(ms / 60_000)
+    return Display.minutes(ms.toLong())
 }
 
 /**

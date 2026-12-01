@@ -132,7 +132,7 @@ func TestADownloadIsTheOriginalOrAConversion(t *testing.T) {
 	small := f.movie("Heat", "mp4", 3_000_000)
 	f.onDisk(small.File, "the movie")
 	d := f.mustDownload(small.Work, "high")
-	if d.State != DownloadReady || d.Decision.Delivery != DeliverFile || d.Quality != "high" {
+	if d.State != downloadReady || d.Decision.Delivery != DeliverFile || d.Quality != "high" {
 		t.Fatalf("an mp4 smaller than the estimate: %+v", d)
 	}
 	// Its size and ETag come from the file on disk.
@@ -152,13 +152,13 @@ func TestADownloadIsTheOriginalOrAConversion(t *testing.T) {
 
 	mkv := f.movie("Ronin", "mkv", 3_000_000)
 	d = f.mustDownload(mkv.Work, "high")
-	if d.Decision.Delivery != DeliverConversion || d.Decision.Summary() != DirectStream {
+	if d.Decision.Delivery != DeliverConversion || d.Decision.Summary() != methodDirectStream {
 		t.Fatalf("an mkv for AVPlayer: %+v", d.Decision)
 	}
 	if _, err := f.dl.File(ctx, f.v, d.ID, 0); err != nil && !errors.Is(err, ErrNotReady) {
 		t.Fatalf("before it's ready: %v", err)
 	}
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, downloadReady)
 	p := d.Parts[0]
 	if p.Size == 0 || len(p.SHA256) != 64 || p.ETag != `"`+p.SHA256+`"` || d.Size != p.Size || !d.SizeExact || d.Expires.Before(time.Now().Add(6*24*time.Hour)) {
 		t.Fatalf("ready: %+v", d)
@@ -186,10 +186,10 @@ func TestDownloadsArePreparedOneAtATimeInLine(t *testing.T) {
 	b := f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
 	c := f.mustDownload(f.movie("Thief", "mkv", 1).Work, "high")
 	f.await(a.ID, DownloadPreparing)
-	if got := f.await(b.ID, DownloadQueued); got.Progress != 0 || got.Remaining != 0 {
+	if got := f.await(b.ID, downloadQueued); got.Progress != 0 || got.Remaining != 0 {
 		t.Fatalf("second in line: %+v", got)
 	}
-	f.await(c.ID, DownloadQueued)
+	f.await(c.ID, downloadQueued)
 	if !f.heardDownloads(f.p.User) {
 		t.Fatal("the user didn't hear its downloads move")
 	}
@@ -212,10 +212,10 @@ func TestDownloadsArePreparedOneAtATimeInLine(t *testing.T) {
 		t.Fatalf("removed: %v", err)
 	}
 	f.await(b.ID, DownloadPreparing)
-	f.await(c.ID, DownloadQueued)
+	f.await(c.ID, downloadQueued)
 	close(f.media.hold)
-	f.await(b.ID, DownloadReady)
-	f.await(c.ID, DownloadReady)
+	f.await(b.ID, downloadReady)
+	f.await(c.ID, downloadReady)
 	var converted []string
 	for _, r := range f.media.converts {
 		converted = append(converted, filepath.Base(filepath.Dir(r.Path)))
@@ -244,7 +244,7 @@ func TestASettledDownloadTellsOnlyItsUser(t *testing.T) {
 	}
 	b := f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
 	f.await(a.ID, DownloadPreparing)
-	f.await(b.ID, DownloadQueued)
+	f.await(b.ID, downloadQueued)
 
 	// Another user's download waits behind both.
 	var friend id.ID
@@ -259,7 +259,7 @@ func TestASettledDownloadTellsOnlyItsUser(t *testing.T) {
 	f.published(events.DownloadsChanged)
 
 	close(hold)
-	f.await(a.ID, DownloadReady)
+	f.await(a.ID, downloadReady)
 	f.await(b.ID, DownloadPreparing)
 	if !f.heardDownloads(f.p.User) {
 		t.Fatal("the user didn't hear its downloads move")
@@ -288,8 +288,8 @@ func TestAPreparingDownloadSaysHowLongItHasLeft(t *testing.T) {
 func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
-	a := f.await(f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high").ID, DownloadReady)
-	b := f.await(f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high").ID, DownloadReady)
+	a := f.await(f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high").ID, downloadReady)
+	b := f.await(f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high").ID, downloadReady)
 	fa, _ := f.dl.File(ctx, f.v, a.ID, 0)
 	fb, _ := f.dl.File(ctx, f.v, b.ID, 0)
 
@@ -337,7 +337,7 @@ func TestADownloadSurvivesARestart(t *testing.T) {
 
 	// The server stops partway through.
 	stop()
-	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadQueued {
+	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != downloadQueued {
 		t.Fatalf("stopped part way: %+v", got)
 	}
 	if names, _ := f.tc.Downloads(); len(names) != 0 {
@@ -347,7 +347,7 @@ func TestADownloadSurvivesARestart(t *testing.T) {
 	// After the restart, its preparation starts again on its own.
 	f.media.hold = nil
 	f.downloads()
-	got := f.await(d.ID, DownloadReady)
+	got := f.await(d.ID, downloadReady)
 	if got.Parts[0].SHA256 == "" || len(f.media.converts) != 2 {
 		t.Fatalf("after a restart: %+v, %d conversions", got, len(f.media.converts))
 	}
@@ -358,7 +358,7 @@ func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
 	f.downloads()
 	f.media.fail = media.ErrEncoderFailed
 	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseTranscodeFailed {
+	if got := f.await(d.ID, downloadFailed); got.Reason != RefuseTranscodeFailed {
 		t.Fatalf("failed: %+v", got)
 	}
 	if _, err := f.dl.File(ctx, f.v, d.ID, 0); !errors.Is(err, ErrNotReady) {
@@ -368,16 +368,16 @@ func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
 	f.media.fail = nil
 	f.media.mu.Unlock()
 	again, err := f.dl.Retry(ctx, f.p, f.v, d.ID)
-	if err != nil || again.ID != d.ID || again.State == DownloadFailed || again.Reason != "" {
+	if err != nil || again.ID != d.ID || again.State == downloadFailed || again.Reason != "" {
 		t.Fatalf("retried: %+v %v", again, err)
 	}
-	f.await(d.ID, DownloadReady)
+	f.await(d.ID, downloadReady)
 
 	// A full disk is reported as the reason.
 	f.tc = mustTranscoder(t, f.media, 1<<20)
 	f.downloads()
 	d = f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseStorageFull {
+	if got := f.await(d.ID, downloadFailed); got.Reason != RefuseStorageFull {
 		t.Fatalf("a full disk: %+v", got)
 	}
 }
@@ -418,7 +418,7 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	a := f.dualAudioEpisode()
 	f.extract(a.file, "", false)
 	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: a.work, Caps: tv, Quality: "standard"})
-	if err != nil || d.State != DownloadQueued || selectedOf(d.Decision, media.Audio) != a.eng || selectedOf(d.Decision, media.Subtitle) != a.signs {
+	if err != nil || d.State != downloadQueued || selectedOf(d.Decision, media.Audio) != a.eng || selectedOf(d.Decision, media.Subtitle) != a.signs {
 		t.Fatalf("asked with no preference: %+v %v", d, err)
 	}
 	audio, subtitles, mode := "ja", "fr", users.SubtitlesAlways
@@ -438,7 +438,7 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	got := f.await(d.ID, DownloadReady)
+	got := f.await(d.ID, downloadReady)
 	if selectedOf(got.Decision, media.Audio) != a.eng || selectedOf(got.Decision, media.Subtitle) != a.signs {
 		t.Fatalf("prepared with audio %v and subtitle %v, want the English %v and its signs %v",
 			selectedOf(got.Decision, media.Audio), selectedOf(got.Decision, media.Subtitle), a.eng, a.signs)
@@ -456,7 +456,7 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadReady); selectedOf(got.Decision, media.Subtitle) != off {
+	if got := f.await(d.ID, downloadReady); selectedOf(got.Decision, media.Subtitle) != off {
 		t.Fatalf("subtitles off, prepared with %v", selectedOf(got.Decision, media.Subtitle))
 	}
 }
@@ -472,7 +472,7 @@ func TestADownloadWhoseVersionIsGoneFails(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseSourceUnreadable {
+	if got := f.await(d.ID, downloadFailed); got.Reason != RefuseSourceUnreadable {
 		t.Fatalf("its version gone: %+v", got)
 	}
 }
@@ -503,7 +503,7 @@ func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
 		if err := f.dl.prepare(ctx, d.ID); !errors.Is(err, media.ErrSourceUnreadable) {
 			t.Fatalf("try %d: %v", try, err)
 		}
-		if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadQueued {
+		if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != downloadQueued {
 			t.Fatalf("waiting for a later pass after try %d: %+v", try, got)
 		}
 		if open, _ := f.dl.q.OpenDownloads(ctx); !slices.Contains(open, d.ID) {
@@ -513,7 +513,7 @@ func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatalf("the last try: %v", err)
 	}
-	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadFailed || got.Reason != RefuseSourceUnreadable {
+	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != downloadFailed || got.Reason != RefuseSourceUnreadable {
 		t.Fatalf("after the last try: %+v", got)
 	}
 	if open, _ := f.dl.q.OpenDownloads(ctx); slices.Contains(open, d.ID) {
@@ -592,13 +592,13 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Decision.Delivery != DeliverFile || d.State == DownloadReady || selectedOf(d.Decision, media.Subtitle) != sub {
+	if d.Decision.Delivery != DeliverFile || d.State == downloadReady || selectedOf(d.Decision, media.Subtitle) != sub {
 		t.Fatalf("the original, its subtitle to extract: %+v", d)
 	}
 	f.await(d.ID, DownloadPreparing)
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		// The download reports its step. The runner counts the downloads.
-		if items := f.runner.Items(TaskPrepareDownloads); len(items) == 1 && items[0].Step == StepExtractSubtitles {
+		if items := f.runner.Items(TaskPrepareDownloads); len(items) == 1 && items[0].Step == stepExtractSubtitles {
 			if items[0].Done != 0 || items[0].Total != 0 {
 				t.Fatalf("its count: %+v", items[0])
 			}
@@ -609,7 +609,7 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 		}
 	}
 	release()
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, downloadReady)
 	if i := slices.IndexFunc(d.ExternalSubtitles, func(s ExternalSubtitle) bool { return s.Track == sub }); i < 0 || !d.ExternalSubtitles[i].Ready || d.ExternalSubtitles[i].Format != "vtt" {
 		t.Fatalf("its subtitle: %+v", d.ExternalSubtitles)
 	}
@@ -640,7 +640,7 @@ func TestADownloadOfUnextractableSubtitlesDoesntWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseSubtitlesUnavailable {
+	if got := f.await(d.ID, downloadFailed); got.Reason != RefuseSubtitlesUnavailable {
 		t.Fatalf("its own subtitle unextractable: %+v", got)
 	}
 
@@ -649,7 +649,7 @@ func TestADownloadOfUnextractableSubtitlesDoesntWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := f.await(d.ID, DownloadReady)
+	got := f.await(d.ID, downloadReady)
 	if i := slices.IndexFunc(got.ExternalSubtitles, func(s ExternalSubtitle) bool { return s.Track == sub }); i < 0 || got.ExternalSubtitles[i].Ready {
 		t.Fatalf("another track unextractable: %+v", got.ExternalSubtitles)
 	}
@@ -727,7 +727,7 @@ func TestADownloadConvertingMovesToTheSubtitleThatReplacedItsOwn(t *testing.T) {
 		return f.dl.SubtitlesReplaced(ctx, tx, []id.ID{old}, replacement)
 	})
 	close(f.media.hold)
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, downloadReady)
 	if selectedOf(d.Decision, media.Subtitle) != replacement || !slices.ContainsFunc(d.ExternalSubtitles, func(s ExternalSubtitle) bool { return s.Track == replacement }) {
 		t.Fatalf("ready after the replacement: subtitle %v, want %v; files %+v", selectedOf(d.Decision, media.Subtitle), replacement, d.ExternalSubtitles)
 	}
@@ -791,7 +791,7 @@ func TestDownloadRefusals(t *testing.T) {
 		t.Fatalf("a book AVPlayer can't play: %v %+v", err, unmet)
 	}
 	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: book, Caps: alike([]string{"flac"}, false, nil, []AudioEntry{{Codec: "flac", MaxChannels: 2}}), Quality: "standard"})
-	if err != nil || d.Decision.Delivery != DeliverFile || d.State != DownloadReady || d.Quality != "original" {
+	if err != nil || d.Decision.Delivery != DeliverFile || d.State != downloadReady || d.Quality != "original" {
 		t.Fatalf("a book the device plays is its original: %+v %v", d, err)
 	}
 
@@ -853,10 +853,10 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 	f.setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })
 	f.downloads()
 	d := f.mustDownload(f.hdrMovie("Dune").Work, "high")
-	if v, _ := d.Decision.Selected("video"); v.Method() != Transcode || v.Video.Codec != media.HEVC || v.Video.Bitrate != 8_000_000 {
+	if v, _ := d.Decision.Selected("video"); v.method() != methodTranscode || v.Video.Codec != media.HEVC || v.Video.Bitrate != 8_000_000 {
 		t.Fatalf("decided %+v", v)
 	}
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, downloadReady)
 	f.media.mu.Lock()
 	first, retry := f.media.converts[0], f.media.converts[len(f.media.converts)-1]
 	f.media.mu.Unlock()
@@ -973,7 +973,7 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 			converts := len(f.media.converts)
 			f.media.mu.Unlock()
 			s := status()
-			if n == 0 && !s.Running || n > 0 && converts == n && s.Step == StepConvert {
+			if n == 0 && !s.Running || n > 0 && converts == n && s.Step == stepConvert {
 				got := report{s.Running, s.Step, s.Done, s.Total}
 				t.Logf("conversion %d: %+v, %d pending", n, got, s.PendingCount)
 				if got != want {
@@ -995,17 +995,17 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 		close(was)
 	}
 
-	at(1, report{true, StepConvert, 0, 3})
+	at(1, report{true, stepConvert, 0, 3})
 	next()
-	at(2, report{true, StepConvert, 1, 3})
+	at(2, report{true, stepConvert, 1, 3})
 	next()
-	at(3, report{true, StepConvert, 2, 3})
+	at(3, report{true, stepConvert, 2, 3})
 	next()
-	f.await(last.ID, DownloadReady)
+	f.await(last.ID, downloadReady)
 	at(0, report{})
 
 	f.mustDownload(f.movie("Sicario", "mkv", 1).Work, "high")
-	at(4, report{true, StepConvert, 0, 0})
+	at(4, report{true, stepConvert, 0, 0})
 	next()
 	at(0, report{})
 
@@ -1013,12 +1013,12 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	first := f.mustDownload(f.movie("Collateral", "mkv", 1).Work, "high")
 	f.mustDownload(f.movie("Insider", "mkv", 1).Work, "high")
 	f.await(first.ID, DownloadPreparing)
-	at(5, report{true, StepConvert, 0, 2})
+	at(5, report{true, stepConvert, 0, 2})
 	stop()
 	f.downloads()
-	at(6, report{true, StepConvert, 0, 0})
+	at(6, report{true, stepConvert, 0, 0})
 	next()
-	at(7, report{true, StepConvert, 1, 2})
+	at(7, report{true, stepConvert, 1, 2})
 	next()
 	at(0, report{})
 }

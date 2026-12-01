@@ -16,11 +16,8 @@ import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.problem
 import java.util.Date
 
-/** The core's words for runtimes, episode codes, problems and tracks. */
-val display: Display = Display()
-
 /** A problem in a sentence, as the core words it. */
-fun sentence(problem: RequestProblem): String = display.problem(problem)
+fun sentence(problem: RequestProblem): String = Display.problem(problem)
 
 /** A card's shape: its artwork's aspect. */
 enum class CardShape(val aspect: Float) { Poster(2f / 3f), Landscape(16f / 9f), Square(1f) }
@@ -46,7 +43,7 @@ fun cardTitle(work: WorkSummary): String = when (work.kind) {
 
 /** A card's second line: an episode's code and title, a book's author, else the year. */
 fun cardCaption(work: WorkSummary): String? = when {
-    work.episode != null -> "${display.episodeCode(work.episode!!)} · ${work.title}"
+    work.episode != null -> "${Display.episodeCode(work.episode!!)} · ${work.title}"
     work.book != null -> work.book!!.authors.firstOrNull()?.name
     work.season != null -> work.title
     else -> work.year?.toString()

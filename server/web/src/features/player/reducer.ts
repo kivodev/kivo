@@ -1,4 +1,5 @@
 import type { CapabilityMismatch, PlayStarted, PlaySummary } from "@/api/schemas";
+import { describePlayFailure, describePlayStopped } from "@/i18n/problems";
 
 // The player's state is a small reducer over idle, loading, playing,
 // buffering, seeking and error. Pause is a flag rather than a state. A
@@ -59,6 +60,15 @@ export const initialPlayerState: PlayerState = {
 /** Whether media is loaded, so controls act on it. */
 export function isLive(status: PlayerStatus): boolean {
   return status === "playing" || status === "buffering" || status === "seeking";
+}
+
+/** What stopped the play, in a sentence. */
+export function failureText(failure: PlayerFailure): string;
+export function failureText(failure: PlayerFailure | undefined): string | undefined;
+export function failureText(failure: PlayerFailure | undefined): string | undefined {
+  if (!failure) return undefined;
+  if (failure.kind === "ended") return describePlayStopped(failure.message);
+  return describePlayFailure(failure);
 }
 
 export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {

@@ -80,7 +80,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.app.MobileNav
@@ -88,14 +87,17 @@ import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.core.books.BookPlayerModel
+import com.mmcdole.kivo.core.books.BookPlayerState
 import com.mmcdole.kivo.core.books.BookProgress
 import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.runtime
+import com.mmcdole.kivo.core.display.speed
+import com.mmcdole.kivo.core.play.PlayerStatus
 import com.mmcdole.kivo.core.play.failure
 
 /**
@@ -109,9 +111,10 @@ import com.mmcdole.kivo.core.play.failure
  */
 @Composable
 fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
-    val model = viewModel { NowPlayingViewModel(session.books.model) }
-    val state by model.state.collectAsStateWithLifecycle()
-    LaunchedEffect(state.shown) { if (!state.shown) nav.back() }
+    val books = session.books.model
+    val state by books.state.collectAsStateWithLifecycle()
+    val shown = state.workId != null
+    LaunchedEffect(shown) { if (!shown) nav.back() }
     var chaptersShown by rememberSaveable { mutableStateOf(false) }
     val close by rememberUpdatedState(nav::back)
     Column(
@@ -128,7 +131,7 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
             .testTag("nowPlaying"),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Header(onClose = nav::back, onGoToBook = state.work?.let { { nav.replaceNowPlaying(WorkRoute(it.id)) } }, onStop = model::stop)
+        Header(onClose = nav::back, onGoToBook = state.work?.let { { nav.replaceNowPlaying(WorkRoute(it.id)) } }, onStop = books::stop)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight).coerceAtMost(360.dp)
             Artwork(state.work?.images?.poster, side, Modifier.size(side).clip(RoundedCornerShape(16.dp)))
@@ -145,20 +148,20 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
         }
         Spacer(Modifier.height(space(5)))
-        ChapterSeek(state.progress, state.chapters, model::seekInChapter)
-        state.failure?.let { Text(display.failure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        ChapterSeek(state.progress, state.chapters?.list.orEmpty(), books::seekInChapter)
+        state.failure?.let { Text(Display.failure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(space(4)))
-        Transport(state, model)
+        Transport(state, books)
         Spacer(Modifier.height(space(4)))
         Row(Modifier.fillMaxWidth().padding(bottom = space(4)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            SpeedButton(state.speed, model::setSpeed)
-            SleepButton(state, model)
+            SpeedButton(state.speed, books::setSpeed)
+            SleepButton(state, books)
             IconButton(onClick = { chaptersShown = true }, modifier = Modifier.testTag("chapters")) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.mobile_chapters))
             }
         }
     }
-    if (chaptersShown) ChapterSheet(state, onPlay = model::playChapter, onDismiss = { chaptersShown = false })
+    if (chaptersShown) ChapterSheet(state, onPlay = books::playChapter, onDismiss = { chaptersShown = false })
 }
 
 /** Close at the left, and More with Go to book and Stop listening at the right. */
@@ -200,7 +203,7 @@ private fun Header(onClose: () -> Unit, onGoToBook: (() -> Unit)?, onStop: () ->
 
 /** "Andy Weir · read by Ray Porter". */
 @Composable
-private fun credit(state: NowPlayingUiState): String? {
+private fun credit(state: BookPlayerState): String? {
     val book = state.work?.book ?: return null
     val authors = book.authors.joinToString(", ") { it.name }.ifEmpty { null }
     val narrators = book.narrators.joinToString(", ") { it.name }.ifEmpty { null }?.let { stringResource(R.string.mobile_read_by, it) }
@@ -229,7 +232,7 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
             overflow = TextOverflow.Ellipsis,
         )
         val label = stringResource(R.string.mobile_chapter_position)
-        val value = display.clock(elapsed)
+        val value = Display.clock(elapsed)
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
@@ -275,14 +278,14 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
         }
         Row(Modifier.fillMaxWidth()) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
-            Text(display.clock(elapsed), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = muted)
+            Text(Display.clock(elapsed), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = muted)
             Spacer(Modifier.weight(1f))
-            Text("−" + display.clock(duration - elapsed), style = MaterialTheme.typography.labelMedium, color = muted)
+            Text("−" + Display.clock(duration - elapsed), style = MaterialTheme.typography.labelMedium, color = muted)
         }
         if (progress != null) {
             Spacer(Modifier.height(space(2)))
             Text(
-                stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, display.runtime(progress.remainingMs)),
+                stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, Display.runtime(progress.remainingMs)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -296,20 +299,20 @@ private fun chapterName(title: String?, index: Int): String = title?.takeIf { it
 
 /** Previous chapter, Back 10 seconds, Play or Pause, Forward 30 seconds and Next chapter. */
 @Composable
-private fun Transport(state: NowPlayingUiState, model: NowPlayingViewModel) {
+private fun Transport(state: BookPlayerState, books: BookPlayerModel) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        TransportButton(Icons.Default.SkipPrevious, stringResource(R.string.mobile_previous_chapter), "previousChapter", 32.dp, model::previousChapter)
-        TransportButton(Icons.Default.Replay10, stringResource(R.string.mobile_back_10), "back10", 36.dp, model::skipBack)
+        TransportButton(Icons.Default.SkipPrevious, stringResource(R.string.mobile_previous_chapter), "previousChapter", 32.dp, books::previousChapter)
+        TransportButton(Icons.Default.Replay10, stringResource(R.string.mobile_back_10), "back10", 36.dp, books::skipBack)
         Box(
             Modifier
                 .size(72.dp)
                 .clip(CircleShape)
                 .background(MaterialTheme.colorScheme.primary)
-                .clickable(onClick = model::togglePlay)
+                .clickable(onClick = books::togglePlay)
                 .testTag("nowPlayingPlay"),
             contentAlignment = Alignment.Center,
         ) {
-            if (state.loading) {
+            if (state.player.status == PlayerStatus.Loading) {
                 CircularProgressIndicator(Modifier.size(28.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 3.dp)
             } else {
                 Icon(
@@ -320,8 +323,8 @@ private fun Transport(state: NowPlayingUiState, model: NowPlayingViewModel) {
                 )
             }
         }
-        TransportButton(Icons.Default.Forward30, stringResource(R.string.mobile_forward_30), "forward30", 36.dp, model::skipForward)
-        TransportButton(Icons.Default.SkipNext, stringResource(R.string.mobile_next_chapter), "nextChapter", 32.dp, model::nextChapter)
+        TransportButton(Icons.Default.Forward30, stringResource(R.string.mobile_forward_30), "forward30", 36.dp, books::skipForward)
+        TransportButton(Icons.Default.SkipNext, stringResource(R.string.mobile_next_chapter), "nextChapter", 32.dp, books::nextChapter)
     }
 }
 
@@ -338,12 +341,12 @@ private fun SpeedButton(speed: Double, onSpeed: (Double) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { open = true }, modifier = Modifier.testTag("speed")) {
-            Text(speedLabel(speed), style = MaterialTheme.typography.titleSmall)
+            Text(Display.speed(speed), style = MaterialTheme.typography.titleSmall)
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (s in BookPlayerModel.SPEEDS) {
                 DropdownMenuItem(
-                    text = { Text(speedLabel(s), fontWeight = if (s == speed) FontWeight.SemiBold else null) },
+                    text = { Text(Display.speed(s), fontWeight = if (s == speed) FontWeight.SemiBold else null) },
                     onClick = {
                         open = false
                         onSpeed(s)
@@ -354,12 +357,9 @@ private fun SpeedButton(speed: Double, onSpeed: (Double) -> Unit) {
     }
 }
 
-/** "1.25×". */
-private fun speedLabel(speed: Double): String = "%s×".format(if (speed % 1.0 == 0.0) speed.toInt().toString() else speed.toString())
-
 /** The sleep timer: the time left beside the moon while it runs; its menu offers the last choice first, then Off and the rest. */
 @Composable
-private fun SleepButton(state: NowPlayingUiState, model: NowPlayingViewModel) {
+private fun SleepButton(state: BookPlayerState, books: BookPlayerModel) {
     var open by remember { mutableStateOf(false) }
     val running = state.sleep as? SleepState.Running
     Box {
@@ -367,22 +367,22 @@ private fun SleepButton(state: NowPlayingUiState, model: NowPlayingViewModel) {
             Icon(Icons.Default.Bedtime, stringResource(R.string.mobile_sleep_timer))
             if (running != null) {
                 Spacer(Modifier.width(space(1)))
-                Text(display.clock(running.remainingMs), style = MaterialTheme.typography.labelLarge)
+                Text(Display.clock(running.remainingMs), style = MaterialTheme.typography.labelLarge)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val choices = SleepChoice.MINUTES.map { SleepChoice.Minutes(it) } + SleepChoice.EndOfChapter
-            val ordered = listOfNotNull(state.lastSleep) + choices.filter { it != state.lastSleep }
+            val ordered = listOfNotNull(books.lastSleep) + choices.filter { it != books.lastSleep }
             if (running != null) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.mobile_off)) }, onClick = {
                     open = false
-                    model.stopSleep()
+                    books.stopSleep()
                 })
             }
             for (choice in ordered) {
                 DropdownMenuItem(text = { Text(sleepLabel(choice)) }, onClick = {
                     open = false
-                    model.setSleep(choice)
+                    books.setSleep(choice)
                 })
             }
         }
@@ -398,20 +398,20 @@ private fun sleepLabel(choice: SleepChoice): String = when (choice) {
 /** The chapters, the one playing marked; a tap plays from its start. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChapterSheet(state: NowPlayingUiState, onPlay: (Int) -> Unit, onDismiss: () -> Unit) {
+private fun ChapterSheet(state: BookPlayerState, onPlay: (Int) -> Unit, onDismiss: () -> Unit) {
     val current = state.progress?.chapterIndex ?: 0
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("chapterSheet")) {
         Text(stringResource(R.string.mobile_chapters), Modifier.padding(horizontal = space(6), vertical = space(2)), style = MaterialTheme.typography.titleMedium)
         val list = rememberLazyListState(initialFirstVisibleItemIndex = (current - 2).coerceAtLeast(0))
         LazyColumn(state = list, contentPadding = PaddingValues(bottom = space(6))) {
-            itemsIndexed(state.chapters) { index, chapter ->
+            itemsIndexed(state.chapters?.list.orEmpty()) { index, chapter ->
                 val playing = index == current
                 ListItem(
                     leadingContent = { Text("${index + 1}", Modifier.widthIn(min = 24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     headlineContent = {
                         Text(chapterName(chapter.title, index), fontWeight = if (playing) FontWeight.SemiBold else null, color = if (playing) MaterialTheme.colorScheme.primary else Color.Unspecified)
                     },
-                    trailingContent = { Text(display.clock((chapter.endMs - chapter.startMs).toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    trailingContent = { Text(Display.clock((chapter.endMs - chapter.startMs).toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable {
                         onPlay(index)

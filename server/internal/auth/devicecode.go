@@ -109,12 +109,9 @@ func (dc *deviceCodes) pruneLocked(now time.Time) {
 // one IPv6 /64, may have a few codes pending at once. Past that it returns
 // a *ThrottledError until the oldest code expires.
 func (s *Service) StartDeviceCode(_ context.Context, r DeviceCodeStart) (DeviceCode, error) {
-	c, err := checkClient(client{kind: r.Kind, name: r.Name, id: r.ClientID, device: r.Device}, SessionApp)
+	c, err := checkClient(client{kind: r.Kind, name: r.Name, id: r.ClientID, device: r.Device}, SessionApp, true)
 	if err != nil {
 		return DeviceCode{}, err
-	}
-	if c.name == "" {
-		return DeviceCode{}, ErrInvalidName
 	}
 	secret, hash := newBareToken()
 	now := time.Now()

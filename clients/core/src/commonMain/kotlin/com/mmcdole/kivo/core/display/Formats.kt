@@ -4,6 +4,7 @@ import com.mmcdole.kivo.api.models.EpisodeInfo
 import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.settings.Quality
+import kotlin.math.floor
 
 // Numbers the API sends as integers (bitrates in bits per second, sizes in
 // bytes, durations in milliseconds) in the display table's words. Every value is
@@ -88,6 +89,31 @@ fun Display.problem(code: String): String = table.problems[code] ?: table.unknow
 
 /** Why a request failed, in a sentence, by its code. */
 fun Display.problem(problem: RequestProblem): String = problem(problem.code)
+
+/** A rating out of ten to one decimal place: "8.2", "8.0". */
+fun Display.rating(value: Double): String {
+    val tenths = floor(value.coerceAtLeast(0.0) * 10.0 + 0.5).toLong()
+    return number(tenths / 10) + table.numbers.decimal + tenths % 10
+}
+
+/** A playback speed with trailing fractional zeros dropped: "0.75×", "1×", "1.25×", "2×". */
+fun Display.speed(value: Double): String {
+    val hundredths = floor(value.coerceAtLeast(0.0) * 100.0 + 0.5).toLong()
+    val whole = number(hundredths / 100)
+    val frac = (hundredths % 100).toString().padStart(2, '0').trimEnd('0')
+    return if (frac.isEmpty()) "${whole}×" else "$whole${table.numbers.decimal}$frac×"
+}
+
+/** A whole count grouped by thousands: "237", "1,234". */
+fun Display.count(value: Long): String = number(value.coerceAtLeast(0))
+
+/** Milliseconds as ungrouped minutes with up to three decimal places and trailing zeros dropped: "90", "1.5". */
+fun Display.minutes(ms: Long): String {
+    val thousandths = rounded(ms.coerceAtLeast(0), 60)
+    val whole = (thousandths / 1_000).toString()
+    val frac = (thousandths % 1_000).toString().padStart(3, '0').trimEnd('0')
+    return if (frac.isEmpty()) whole else "$whole${table.numbers.decimal}$frac"
+}
 
 /** Whole minutes, at least one. */
 private fun minutesOf(ms: Long): Long = maxOf(1, rounded(ms.coerceAtLeast(0), 60_000))

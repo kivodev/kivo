@@ -50,7 +50,7 @@ type Identifier struct {
 // Tasks enqueues items to be done now, or on behalf of an item of the task
 // a task is a step of. tasks.Runner implements it.
 type Tasks interface {
-	Enqueue(task string, items ...id.ID)
+	tasks.Enqueuer
 	EnqueueFor(owner id.ID, task string, items ...id.ID)
 }
 
@@ -231,12 +231,12 @@ func (i *Identifier) identify(ctx context.Context, lib catalog.Library, f catalo
 		return err
 	}
 	defer unlock()
-	p, units, err := i.classifyFolder(ctx, lib, f)
+	units, err := i.classifyFolder(ctx, lib, f)
 	if err != nil {
 		return err
 	}
 	for _, u := range units {
-		s, err := i.unitSnapshot(lib, p, u)
+		s, err := i.unitSnapshot(lib, u)
 		if err != nil {
 			return err
 		}

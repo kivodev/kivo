@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent } from "react";
+import { keyName } from "@/lib/keys";
 import type { KeyDispatcher, KeyInput } from "./keyDispatcher";
-import { type KeyCommand, keyName } from "./keys";
+import type { KeyCommand } from "./keys";
 
 /**
  * usePlayerKeys sends every key press, from its first keydown to its keyup,

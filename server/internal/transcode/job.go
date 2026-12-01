@@ -40,9 +40,9 @@ type JobState string
 // Job states. A stopped job (by a far seek or the stream's end) is gone, so
 // it has no state.
 const (
-	JobRunning JobState = "running"
-	JobPaused  JobState = "paused" // far enough ahead of the player
-	JobDone    JobState = "done"   // reached the end of the file
+	jobRunning JobState = "running"
+	jobPaused  JobState = "paused" // far enough ahead of the player
+	jobDone    JobState = "done"   // reached the end of the file
 	JobFailed  JobState = "failed"
 )
 

@@ -241,24 +241,20 @@ func (h *handlers) RefreshWorkMetadata(ctx context.Context, req gen.RefreshWorkM
 }
 
 func (h *handlers) ListContentRatings(ctx context.Context, req gen.ListContentRatingsRequestObject) (gen.ListContentRatingsResponseObject, error) {
-	ratings, err := h.contentRatings(ctx, req.Params.WorkID)
-	if err != nil {
-		return nil, err
+	var ratings []metadata.ContentRating
+	if req.Params.WorkID == nil {
+		ratings = h.deps.Metadata.ContentRatings("")
+	} else {
+		var err error
+		if ratings, err = h.deps.Metadata.WorkContentRatings(ctx, callerOf(ctx).viewer, *req.Params.WorkID); err != nil {
+			return nil, err
+		}
 	}
 	out := gen.ListContentRatings200JSONResponse{Items: []gen.ContentRating{}}
 	for _, r := range ratings {
 		out.Items = append(out.Items, gen.ContentRating{Name: r.Name, Age: r.Age})
 	}
 	return out, nil
-}
-
-// contentRatings lists the content ratings of a work's content rating
-// country. Without a work it uses the server's country.
-func (h *handlers) contentRatings(ctx context.Context, work *id.ID) ([]metadata.ContentRating, error) {
-	if work == nil {
-		return h.deps.Metadata.ContentRatings(""), nil
-	}
-	return h.deps.Metadata.WorkContentRatings(ctx, callerOf(ctx).viewer, *work)
 }
 
 // collectionSummary is a collection's card on the wire, with its poster.

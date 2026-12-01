@@ -36,7 +36,7 @@ type StartRequest struct {
 	Settings      Settings
 	Quality       Quality     // the client's quality setting
 	RemoteQuality *Quality    // the client's separate setting for remote viewing, if it has one
-	DialogueBoost bool        // the client's dialogue boost switch (Input.DialogueBoost)
+	DialogueBoost bool        // the client's dialogue boost switch (input.DialogueBoost)
 	Device        auth.Device // the app and device that asked, as its request identified them
 	ClientIP      netip.Addr
 }
@@ -124,11 +124,11 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 	pl := &play{
 		id: id.New(), user: p.User, username: user.Username, caller: p, request: r,
 		client: p.Name, local: local, cap: capFor(user, s.deps.Settings.Get().RemoteQualityCap, local), started: time.Now(),
-		state: StatePlaying,
+		state: statePlaying,
 	}
 	prefs := s.prefsFor(ctx, user, r.Work)
 	cpu := failed != nil && failed.fallbackOnCPU()
-	base := Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local), Encoders: s.encoders(cpu),
+	base := input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local), Encoders: s.encoders(cpu),
 		Fallback: failed != nil, DialogueBoost: r.DialogueBoost}
 	c, err := s.choose(ctx, p.User, r, prefs, base)
 	if err != nil {
@@ -194,7 +194,7 @@ type choice struct {
 	work     id.ID
 	version  catalog.Version
 	files    []catalog.File
-	input    Input
+	input    input
 	decision Decision
 	styled   styled // the first part's styled subtitles, as last looked up
 	// cpu means the video transcode runs on the CPU, because an
@@ -292,7 +292,7 @@ func (pl *play) transcodesAll() bool {
 // returns ErrNotFound. A request that names no version plays the version
 // its chosen track belongs to, or with no track chosen, the work's default
 // version (see defaultVersion).
-func (s *planner) choose(ctx context.Context, user id.ID, r StartRequest, prefs trackPrefs, base Input) (choice, error) {
+func (s *planner) choose(ctx context.Context, user id.ID, r StartRequest, prefs trackPrefs, base input) (choice, error) {
 	versions, err := s.deps.Catalog.VersionsOf(ctx, r.Work)
 	if err != nil {
 		return choice{}, err
@@ -338,7 +338,7 @@ func defaultVersion(versions []catalog.Version, last id.ID) []catalog.Version {
 // it would play, and their deliveries. It returns nil for a version with a
 // missing file, or without a track the request chooses. That way a chosen
 // track's ID selects its version when the request names none.
-func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartRequest, prefs trackPrefs, base Input) (*choice, error) {
+func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartRequest, prefs trackPrefs, base input) (*choice, error) {
 	c := &choice{work: r.Work, version: v}
 	for _, part := range v.Parts {
 		f, err := s.deps.Catalog.File(ctx, part)
@@ -351,22 +351,22 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 		c.files = append(c.files, f)
 	}
 	first := c.files[0]
-	src := Source{Container: first.Probe.Container, Ext: strings.ToLower(filepath.Ext(first.RelPath)), Bitrate: first.Probe.Bitrate}
-	var audio []SourceTrack
+	src := source{Container: first.Probe.Container, Ext: strings.ToLower(filepath.Ext(first.RelPath)), Bitrate: first.Probe.Bitrate}
+	var audio []sourceTrack
 	for _, t := range first.Tracks {
 		mt := probed(t)
 		switch {
 		case mt.Kind == media.Video && !mt.AttachedPicture, mt.Kind == media.Audio:
-			src.Tracks = append(src.Tracks, SourceTrack{ID: t.ID, Track: mt})
+			src.Tracks = append(src.Tracks, sourceTrack{ID: t.ID, Track: mt})
 		}
 		if mt.Kind == media.Audio {
-			audio = append(audio, SourceTrack{ID: t.ID, Track: mt})
+			audio = append(audio, sourceTrack{ID: t.ID, Track: mt})
 		}
 	}
-	if i := slices.IndexFunc(src.Tracks, func(t SourceTrack) bool { return t.Kind == media.Video }); i >= 0 {
+	if i := slices.IndexFunc(src.Tracks, func(t sourceTrack) bool { return t.Kind == media.Video }); i >= 0 {
 		src.Video = &src.Tracks[i]
 	}
-	if r.AudioTrack != nil && !slices.ContainsFunc(audio, func(t SourceTrack) bool { return t.ID == *r.AudioTrack }) {
+	if r.AudioTrack != nil && !slices.ContainsFunc(audio, func(t sourceTrack) bool { return t.ID == *r.AudioTrack }) {
 		return nil, nil
 	}
 	if len(audio) > 0 {
@@ -376,7 +376,7 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 		}
 		pick := pickAudio(tracks, prefs)
 		if r.AudioTrack != nil {
-			pick = slices.IndexFunc(audio, func(t SourceTrack) bool { return t.ID == *r.AudioTrack })
+			pick = slices.IndexFunc(audio, func(t sourceTrack) bool { return t.ID == *r.AudioTrack })
 		}
 		src.Audio = &audio[pick]
 		def := slices.IndexFunc(tracks, func(t media.Track) bool { return t.Default })
@@ -394,7 +394,7 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 		src.Subtitles = append(src.Subtitles, sub)
 	}
 	if !subID.IsZero() {
-		i := slices.IndexFunc(src.Subtitles, func(sub SubtitleSource) bool { return sub.Track == subID })
+		i := slices.IndexFunc(src.Subtitles, func(sub subtitleSource) bool { return sub.Track == subID })
 		if i < 0 {
 			return nil, nil
 		}
@@ -404,12 +404,12 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 	// decision actually chooses to copy video. Remuxable is only consulted
 	// in decideVideo for stream copies, so it cannot affect direct play or
 	// an already-encoded decision; for those plays it stays true unchecked.
-	if src.Video != nil && base.Target == TargetStream {
+	if src.Video != nil && base.Target == targetStream {
 		src.Remuxable = true
 	}
 	c.input = base
 	c.input.Source = src
-	c.decision = Decide(c.input)
+	c.decision = decide(c.input)
 	if r.AudioTrack == nil && c.decision.Delivery != DeliverFile {
 		c.playableAudio(audio)
 	}
@@ -417,7 +417,7 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 		c.keyframes = s.remuxKeyframes(ctx, c.files)
 		if c.keyframes == nil {
 			c.input.Source.Remuxable = false
-			c.decision = Decide(c.input)
+			c.decision = decide(c.input)
 		}
 	}
 	return c, nil
@@ -442,14 +442,14 @@ func (c *choice) copiesVideoStream() bool {
 // channels, up to the 5.1 a transcode would make anyway. Of several, the
 // one with the most channels wins, then E-AC-3 over AC-3, then the first
 // in the file.
-func (c *choice) playableAudio(audio []SourceTrack) {
+func (c *choice) playableAudio(audio []sourceTrack) {
 	in := c.input
 	a := in.Source.Audio
 	if a == nil {
 		return
 	}
 	lang, channels := media.BaseLanguage(a.Language), min(sourceChannels(a.Track), 6)
-	def := max(slices.IndexFunc(audio, func(t SourceTrack) bool { return t.Default }), 0)
+	def := max(slices.IndexFunc(audio, func(t sourceTrack) bool { return t.Default }), 0)
 	var candidates []int
 	for i, t := range audio {
 		if t.ID != a.ID && !t.IsCommentary() && !t.IsDescription() && media.BaseLanguage(t.Language) == lang &&
@@ -463,7 +463,7 @@ func (c *choice) playableAudio(audio []SourceTrack) {
 	for _, i := range candidates {
 		try := in
 		try.Source.Audio, try.Source.DefaultAudio = &audio[i], i == def
-		if d := Decide(try); d.Delivery == DeliverFile {
+		if d := decide(try); d.Delivery == DeliverFile {
 			c.input, c.decision = try, d
 			return
 		}
@@ -482,7 +482,7 @@ func dolbyRank(codec media.Codec) int {
 }
 
 // mediaTracks returns a selected track as probed, or nil for none.
-func mediaTracks(t *SourceTrack) *media.Track {
+func mediaTracks(t *sourceTrack) *media.Track {
 	if t == nil {
 		return nil
 	}
@@ -571,7 +571,7 @@ func (s *planner) transcodeWithFallback(ctx context.Context, c *choice, run func
 // redecide decides a choice again for the encoders it may use now.
 func (s *planner) redecide(c *choice) {
 	c.input.Encoders = s.encoders(c.cpu)
-	c.decision = Decide(c.input)
+	c.decision = decide(c.input)
 }
 
 // spec builds a play's or a download's transcode from its decision. The

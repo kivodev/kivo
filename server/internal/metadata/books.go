@@ -18,6 +18,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/id"
 )
 
@@ -225,7 +226,7 @@ func (s *Service) describeBook(ctx context.Context, w catalog.Work, country stri
 		return out, err
 	}
 	b, authors, err := s.bookFromProvider(ctx, w, m, country, d, fr)
-	var o *outage
+	var o *egress.OutageError
 	if errors.As(err, &o) {
 		out.later = err
 		return out, s.keepBook(ctx, w, &out)

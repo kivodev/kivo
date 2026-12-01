@@ -1600,24 +1600,18 @@
           {
             "File": "file:James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 1.mp3",
             "Name": "Part 1.mp3",
-            "Path": "/media/Audiobooks/James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 1.mp3",
             "Size": 1073741824,
             "Duration": 3600000000000,
             "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-            "Bitrate": 64000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 64000
           },
           {
             "File": "file:James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 2.mp3",
             "Name": "Part 2.mp3",
-            "Path": "/media/Audiobooks/James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 2.mp3",
             "Size": 1073741824,
             "Duration": 3600000000000,
             "Container": "mov,mp4,m4a,3gp,3g2,mj2",
-            "Bitrate": 64000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 64000
           }
         ],
         "Works": [
@@ -1745,13 +1739,10 @@
           {
             "File": "file:Bluey 1x01-02",
             "Name": "Bluey S01E01-E02.mkv",
-            "Path": "/media/Shows/Bluey/Season 01/Bluey S01E01-E02.mkv",
             "Size": 1073741824,
             "Duration": 840000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -1842,13 +1833,10 @@
           {
             "File": "file:movie:Blade Runner",
             "Name": "Blade Runner (1982) 2.mkv",
-            "Path": "/media/Movies/Blade Runner (1982)/Blade Runner (1982) 2.mkv",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -1869,13 +1857,10 @@
           {
             "File": "file:Blade Runner Final Cut",
             "Name": "Blade Runner (1982) {edition-Final Cut}.mkv",
-            "Path": "/media/Movies/Blade Runner (1982)/Blade Runner (1982) {edition-Final Cut}.mkv",
             "Size": 1073741824,
             "Duration": 7020000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -2005,13 +1990,10 @@
           {
             "File": "file:movie:Dune",
             "Name": "Dune (2021) 1.mkv",
-            "Path": "/media/Movies/Dune (2021)/Dune (2021) 1.mkv",
             "Size": 1073741824,
             "Duration": 9300000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -2156,13 +2138,10 @@
           {
             "File": "file:movie:Secret",
             "Name": "Secret (2001) 6.mkv",
-            "Path": "/media/Private/Secret (2001)/Secret (2001) 6.mkv",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -2254,13 +2233,10 @@
           {
             "File": "file:movie:Toy Story",
             "Name": "Toy Story (1995) 3.mkv",
-            "Path": "/media/Movies/Toy Story (1995)/Toy Story (1995) 3.mkv",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [

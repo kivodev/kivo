@@ -8,6 +8,7 @@ import com.mmcdole.kivo.core.Compatibility
 import com.mmcdole.kivo.core.MIN_SERVER_VERSION
 import com.mmcdole.kivo.core.discovery.FoundServer
 import com.mmcdole.kivo.core.session.KivoSession
+import com.mmcdole.kivo.core.session.LinkProgress
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
@@ -116,6 +117,6 @@ class SignInViewModelTest : CoreTest() {
 
     @Test
     fun codesAreGroupedForReading() {
-        assertEquals("K7Q-2M9", groupedCode("K7Q2M9"))
+        assertEquals("K7Q-2M9", LinkProgress.Waiting("K7Q2M9", "http://kivo.test/link").groupedCode)
     }
 }

@@ -252,7 +252,7 @@ struct SeriesDetail: View {
     /// "Play S1 E1", or "Resume 12:03" for one in progress.
     private func playLabel(_ nextUp: WorkSummary) -> String {
         if nextUp.progress != nil, let position = nextUp.userState?.positionMs?.int64Value {
-            return String(localized: "Resume \(Display.app.clock(ms: position))")
+            return String(localized: "Resume \(Display.shared.clock(ms: position))")
         }
         guard let episode = nextUp.episode else { return String(localized: "Play") }
         return String(localized: "Play S\(episode.seasonNumber) E\(episode.number)")
@@ -260,7 +260,7 @@ struct SeriesDetail: View {
 
     /// The episode's title and runtime, or the time left in it.
     private func secondLine(_ nextUp: WorkSummary) -> String {
-        let time = nextUp.timeLeft ?? nextUp.durationMs.map { Display.app.runtime(ms: $0.int64Value) }
+        let time = nextUp.timeLeft ?? nextUp.durationMs.map { Display.shared.runtime(ms: $0.int64Value) }
         return [nextUp.title, time].compactMap { $0 }.joined(separator: " · ")
     }
 

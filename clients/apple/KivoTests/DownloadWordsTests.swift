@@ -9,8 +9,6 @@ import XCTest
 /// only why when it failed. A show counts each of its episodes the same.
 @MainActor
 final class DownloadWordsTests: XCTestCase {
-    private let display = Display()
-
     private func item(
         _ status: any DownloadStatus, kind: WorkKind = .movie, season: Int? = nil, episode: Int? = nil,
         authors: String? = nil, quality: DownloadQuality = .high, durationMs: Int64? = 2_820_000, size: Int64 = 1_200_000_000, exact: Bool = true,
@@ -28,7 +26,7 @@ final class DownloadWordsTests: XCTestCase {
     private let ready = DownloadStatusReady.shared
 
     private func line(_ status: any DownloadStatus, prepared: Bool = false) -> String {
-        DownloadWords.line(item(status, size: 420_000_000, exact: false, prepared: prepared), display: display)
+        DownloadWords.line(item(status, size: 420_000_000, exact: false, prepared: prepared))
     }
 
     private func episode(_ status: any DownloadStatus, prepared: Bool = true) -> DownloadItem {
@@ -44,11 +42,11 @@ final class DownloadWordsTests: XCTestCase {
     }
 
     func testAReadyDownloadSaysHowLongItPlaysAndItsSize() {
-        XCTAssertEqual(DownloadWords.line(item(ready, kind: .episode, season: 1, episode: 2, size: 312_000_000), display: display), "47m · 312 MB")
-        XCTAssertEqual(DownloadWords.line(item(ready, durationMs: 6_720_000, size: 1_800_000_000), display: display), "1h 52m · 1.8 GB")
-        XCTAssertEqual(DownloadWords.line(item(ready, durationMs: nil), display: display), "1.2 GB")
+        XCTAssertEqual(DownloadWords.line(item(ready, kind: .episode, season: 1, episode: 2, size: 312_000_000)), "47m · 312 MB")
+        XCTAssertEqual(DownloadWords.line(item(ready, durationMs: 6_720_000, size: 1_800_000_000)), "1h 52m · 1.8 GB")
+        XCTAssertEqual(DownloadWords.line(item(ready, durationMs: nil)), "1.2 GB")
         XCTAssertEqual(
-            DownloadWords.line(item(ready, kind: .book, authors: "Frank Herbert", quality: .original, size: 320_000_000), display: display),
+            DownloadWords.line(item(ready, kind: .book, authors: "Frank Herbert", quality: .original, size: 320_000_000)),
             "Frank Herbert · 320 MB"
         )
         XCTAssertNil(item(ready).progress)
@@ -59,12 +57,12 @@ final class DownloadWordsTests: XCTestCase {
             [item(ready, quality: quality), item(ready, kind: .episode, season: 1, episode: 1, quality: quality)]
         }
         for row in rows {
-            let line = DownloadWords.line(row, display: display)
+            let line = DownloadWords.line(row)
             for word in ["4K", "1080p", "720p", "SD", "Original"] {
                 XCTAssertFalse(line.contains(word), "\(line) names a resolution")
             }
         }
-        XCTAssertEqual(DownloadWords.line(show: rows.filter { $0.kind == .episode }, display: display), "3 episodes · 3.6 GB")
+        XCTAssertEqual(DownloadWords.line(show: rows.filter { $0.kind == .episode }), "3 episodes · 3.6 GB")
     }
 
     func testAnEpisodesNumberLeadsItsTitleOnItsShowsPage() {
@@ -119,7 +117,7 @@ final class DownloadWordsTests: XCTestCase {
     }
 
     func testAShowIsOneStateAndTheAverageOfItsEpisodes() {
-        func show(_ episodes: [DownloadItem]) -> String { DownloadWords.line(show: episodes, display: display) }
+        func show(_ episodes: [DownloadItem]) -> String { DownloadWords.line(show: episodes) }
         let queued = episode(DownloadStatusQueued.shared)
         let eight = Array(repeating: queued, count: 8)
         XCTAssertEqual(show([episode(preparing(0.52)), episode(preparing(0.40))]), "Downloading · 23%")
@@ -147,16 +145,16 @@ final class DownloadWordsTests: XCTestCase {
             item(ready, kind: .episode, season: 3, episode: 2, size: 410_000_000),
             item(DownloadStatusFailed(reason: "notEnoughSpace"), kind: .episode, season: 3, episode: 3),
         ]
-        XCTAssertEqual(DownloadWords.line(show: Array(episodes.prefix(2)), display: display), "2 episodes · 790 MB")
+        XCTAssertEqual(DownloadWords.line(show: Array(episodes.prefix(2))), "2 episodes · 790 MB")
         XCTAssertNil(showProgress(episodes: Array(episodes.prefix(2))))
-        XCTAssertEqual(DownloadWords.line(show: [episodes[0], episodes[2]], display: display), "1 episode · 380 MB")
+        XCTAssertEqual(DownloadWords.line(show: [episodes[0], episodes[2]]), "1 episode · 380 MB")
     }
 
     func testAFailedOneSaysOnlyWhy() {
         let failed = item(DownloadStatusFailed(reason: "notEnoughSpace"), kind: .episode, season: 1, episode: 2)
-        XCTAssertEqual(DownloadWords.line(failed, display: display), "Not enough space")
-        XCTAssertEqual(DownloadWords.line(item(DownloadStatusFailed(reason: "checkFailed")), display: display), "Didn't finish")
-        XCTAssertEqual(DownloadWords.line(item(DownloadStatusFailed(reason: "notPlayable")), display: display), "Can't play here")
+        XCTAssertEqual(DownloadWords.line(failed), "Not enough space")
+        XCTAssertEqual(DownloadWords.line(item(DownloadStatusFailed(reason: "checkFailed"))), "Didn't finish")
+        XCTAssertEqual(DownloadWords.line(item(DownloadStatusFailed(reason: "notPlayable"))), "Can't play here")
         XCTAssertNil(failed.progress)
     }
 }

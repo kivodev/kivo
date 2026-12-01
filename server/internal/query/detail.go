@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -106,17 +105,12 @@ type Chapter struct {
 
 // Part is one file of a version.
 type Part struct {
-	File        id.ID
-	Name        string // the file's name
-	Path        string // the last known path, for admins only
-	Size        int64
-	Duration    time.Duration
-	Container   string
-	Bitrate     int // bits per second
-	Unavailable bool
-	// Chapters are the chapters in an episode's or a movie's file, which
-	// its markers come from. Other kinds have none.
-	Chapters []Chapter
+	File      id.ID
+	Name      string // the file's name
+	Size      int64
+	Duration  time.Duration
+	Container string
+	Bitrate   int // bits per second
 }
 
 // Track is one track of a version's first part. Fields that don't apply to
@@ -246,9 +240,9 @@ WHERE w.parent_id = @work AND w.kind IN ('season', 'episode')
 const shownVersion = `NOT EXISTS (SELECT 1 FROM media_file g WHERE g.version_id = vw.version_id AND g.status = 'gone')`
 
 // versionParts is every part of each shown version of the work. An
-// unreachable folder makes its part unavailable.
+// unreachable folder makes its version unavailable.
 var versionParts = stmt("VersionParts", `
-SELECT vw.version_id, coalesce(mv.edition, ''), f.id, r.library_id, r.path, f.rel_path,
+SELECT vw.version_id, coalesce(mv.edition, ''), f.id, r.library_id, f.rel_path,
   f.size, coalesce(f.container, ''), coalesce(f.duration_ms, 0),
   coalesce(f.bitrate, 0), r.reachable AS available,
   (SELECT count(*) FROM media_chapter ch WHERE ch.file_id = f.id) AS chapters
@@ -486,14 +480,14 @@ func (s *Service) Detail(ctx context.Context, v users.Viewer, work id.ID) (WorkD
 		if d.ListIDs, err = rowsOf(ctx, tx, workLists, args, func(r scanner, x *id.ID) error { return r.Scan(x) }); err != nil {
 			return err
 		}
-		if d.Versions, err = versions(ctx, tx, args, v.Admin()); err != nil {
+		if d.Versions, err = versions(ctx, tx, args); err != nil {
 			return err
 		}
 		if err := covers(ctx, tx, args, d.Versions); err != nil {
 			return err
 		}
-		if k := d.Summary.Kind; k == catalog.KindBook || k == catalog.KindEpisode || k == catalog.KindMovie {
-			if err := chapters(ctx, tx, args, k, d.Versions); err != nil {
+		if d.Summary.Kind == catalog.KindBook {
+			if err := chapters(ctx, tx, args, d.Versions); err != nil {
 				return err
 			}
 		}
@@ -506,28 +500,30 @@ func (s *Service) Detail(ctx context.Context, v users.Viewer, work id.ID) (WorkD
 			return err
 		}
 
-		d.Collections, err = rowsOf(ctx, tx, workCollections, args, scanCollection)
-		return err
+		if d.Collections, err = rowsOf(ctx, tx, workCollections, args, scanCollection); err != nil {
+			return err
+		}
+		head := []WorkSummary{d.Summary}
+		lists := [][]WorkSummary{head, d.Extras, d.Similar}
+		var next []WorkSummary
+		if d.NextUp != nil {
+			next = []WorkSummary{*d.NextUp}
+			lists = append(lists, next)
+		}
+		if err := decorate(ctx, tx, vw, lists...); err != nil {
+			return err
+		}
+		if err := withCollectionImages(ctx, tx, vw, d.Collections); err != nil {
+			return err
+		}
+		d.Summary = head[0]
+		if next != nil {
+			*d.NextUp = next[0]
+		}
+		return nil
 	})
 	if err != nil {
 		return WorkDetail{}, err
-	}
-	head := []WorkSummary{d.Summary}
-	lists := [][]WorkSummary{head, d.Extras, d.Similar}
-	var next []WorkSummary
-	if d.NextUp != nil {
-		next = []WorkSummary{*d.NextUp}
-		lists = append(lists, next)
-	}
-	if err := s.decorate(ctx, vw, lists...); err != nil {
-		return WorkDetail{}, err
-	}
-	if err := s.withCollectionImages(ctx, vw, d.Collections); err != nil {
-		return WorkDetail{}, err
-	}
-	d.Summary = head[0]
-	if next != nil {
-		*d.NextUp = next[0]
 	}
 	return d, nil
 }
@@ -584,16 +580,11 @@ func byKind(ctx context.Context, tx *sql.Tx, vw viewer, args []any, d *WorkDetai
 	return nil
 }
 
-// chapters fills in each version's chapters.
-//
-// A book's chapters go on the version's timeline, timed as playback times
-// them. Each part's own chapters are shifted by the length of the parts
-// before it. In a version of several parts, a part with no chapters becomes
-// one chapter that spans it, named after its file.
-//
-// An episode's or a movie's chapters go on each part as they are in its
-// file.
-func chapters(ctx context.Context, q querier, args []any, kind catalog.WorkKind, vs []Version) error {
+// chapters fills in a book's chapters on each version's timeline, timed as
+// playback times them. Each part's own chapters are shifted by the length
+// of the parts before it. In a version of several parts, a part with no
+// chapters becomes one chapter that spans it, named after its file.
+func chapters(ctx context.Context, q querier, args []any, vs []Version) error {
 	type row struct {
 		version, file  id.ID
 		relPath        string
@@ -622,14 +613,6 @@ func chapters(ctx context.Context, q querier, args []any, kind catalog.WorkKind,
 			offset = 0
 		case r.file != rows[i-1].file:
 			offset += time.Duration(rows[i-1].durationMs) * time.Millisecond
-		}
-		if kind != catalog.KindBook {
-			if p := partOf(v, r.file); p != nil && r.startMs.Valid {
-				p.Chapters = append(p.Chapters, Chapter{
-					Start: time.Duration(r.startMs.Int64) * time.Millisecond, End: time.Duration(r.endMs.Int64) * time.Millisecond, Title: r.title.String,
-				})
-			}
-			continue
 		}
 		ms := func(n int64) time.Duration { return offset + time.Duration(n)*time.Millisecond }
 		switch {
@@ -663,16 +646,6 @@ func covers(ctx context.Context, q querier, args []any, vs []Version) error {
 	})
 }
 
-// partOf returns v's part for file, or nil if v has none.
-func partOf(v *Version, file id.ID) *Part {
-	for i := range v.Parts {
-		if v.Parts[i].File == file {
-			return &v.Parts[i]
-		}
-	}
-	return nil
-}
-
 // inOrder orders versions as catalog.CompareVersions does, so a cut's
 // versions sit together, the best picture first.
 func inOrder(vs []Version) {
@@ -689,24 +662,21 @@ func (v Version) order() catalog.VersionOrder {
 
 // versions assembles each version from its parts and its first part's
 // tracks, both in version order.
-func versions(ctx context.Context, q querier, args []any, admin bool) ([]Version, error) {
+func versions(ctx context.Context, q querier, args []any) ([]Version, error) {
 	var out []Version
 	chapters := map[id.ID][]int{}
 	err := each(ctx, q, versionParts, args, func(r scanner) error {
 		var version, lib id.ID
-		var edition, folder, rel string
+		var edition, rel string
 		var durationMs int64
 		var available bool
 		var n int
 		var part Part
-		if err := r.Scan(&version, &edition, &part.File, &lib, &folder, &rel, &part.Size, &part.Container, &durationMs,
+		if err := r.Scan(&version, &edition, &part.File, &lib, &rel, &part.Size, &part.Container, &durationMs,
 			&part.Bitrate, &available, &n); err != nil {
 			return err
 		}
-		part.Name, part.Duration, part.Unavailable = path.Base(rel), time.Duration(durationMs)*time.Millisecond, !available
-		if admin {
-			part.Path = filepath.Join(folder, rel)
-		}
+		part.Name, part.Duration = path.Base(rel), time.Duration(durationMs)*time.Millisecond
 		if len(out) == 0 || out[len(out)-1].ID != version {
 			out = append(out, Version{ID: version, Library: lib, Edition: edition})
 		}
@@ -714,7 +684,7 @@ func versions(ctx context.Context, q querier, args []any, admin bool) ([]Version
 		ver.Parts = append(ver.Parts, part)
 		ver.Duration += part.Duration
 		ver.Size += part.Size
-		ver.Unavailable = ver.Unavailable || part.Unavailable
+		ver.Unavailable = ver.Unavailable || !available
 		chapters[ver.ID] = append(chapters[ver.ID], n)
 		return nil
 	})

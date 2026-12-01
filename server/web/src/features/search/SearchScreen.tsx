@@ -18,8 +18,7 @@ import { CollectionCard } from "@/features/browse/GroupCard";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { describeProblem } from "@/i18n/problems";
 import { isTv } from "@/tv/flag";
-import { TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { GridKeyboard } from "@/tv/keyboard/GridKeyboard";
 import { focusTv } from "@/tv/spatial";
 
@@ -146,9 +145,9 @@ export function SearchScreen() {
     >
       {isTv ? (
         <div data-part="search-keyboard" className="flex w-1/3 shrink-0 flex-col gap-6">
-          <TvControl focusKey="search:field" kind="field">
+          <TvFocusable focusKey="search:field" kind="field">
             {field}
-          </TvControl>
+          </TvFocusable>
           <GridKeyboard
             name="search"
             autoFocus
@@ -197,7 +196,7 @@ export function SearchScreen() {
               <EmptyState
                 title={t`No results for “${query}”.`}
                 action={
-                  <TvControl focusKey="search:clear">
+                  <TvFocusable focusKey="search:clear">
                     <Button
                       variant="primary"
                       onPress={() => {
@@ -207,7 +206,7 @@ export function SearchScreen() {
                     >
                       <Trans>Clear search</Trans>
                     </Button>
-                  </TvControl>
+                  </TvFocusable>
                 }
               />
             )}

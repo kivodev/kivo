@@ -958,13 +958,10 @@
           {
             "File": "file:Bluey 1x01-02",
             "Name": "Bluey S01E01-E02.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 840000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -1055,13 +1052,10 @@
           {
             "File": "file:movie:Blade Runner",
             "Name": "Blade Runner (1982) 2.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -1082,13 +1076,10 @@
           {
             "File": "file:Blade Runner Final Cut",
             "Name": "Blade Runner (1982) {edition-Final Cut}.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 7020000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -1218,13 +1209,10 @@
           {
             "File": "file:movie:Dune",
             "Name": "Dune (2021) 1.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 9300000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [
@@ -1375,13 +1363,10 @@
           {
             "File": "file:movie:Toy Story",
             "Name": "Toy Story (1995) 3.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
-            "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Bitrate": 8000000
           }
         ],
         "Works": [

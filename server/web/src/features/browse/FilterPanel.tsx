@@ -17,9 +17,9 @@ import { useIsAdmin } from "@/api/users";
 import { workQueryQueries } from "@/api/workQuery";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
+import { useTvDialog } from "@/tv/dialog";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
-import { useTvDialog } from "@/tv/forms/dialog";
 import { focusTv } from "@/tv/spatial";
 import {
   type BrowseSearch,
@@ -92,7 +92,7 @@ function SingleChoice({
 }) {
   if (isTv) {
     return (
-      <TvGroup label={label}>
+      <Group label={label}>
         {options.map((o) => (
           <TvOption
             key={o.id}
@@ -103,7 +103,7 @@ function SingleChoice({
             {o.label}
           </TvOption>
         ))}
-      </TvGroup>
+      </Group>
     );
   }
   return (
@@ -133,7 +133,7 @@ function MultiChoice({
 }) {
   if (isTv) {
     return (
-      <TvGroup label={label}>
+      <Group label={label}>
         {options.map((o) => (
           <TvOption
             key={o.id}
@@ -144,7 +144,7 @@ function MultiChoice({
             {o.label}
           </TvOption>
         ))}
-      </TvGroup>
+      </Group>
     );
   }
   return (
@@ -160,25 +160,19 @@ function MultiChoice({
   );
 }
 
-function TvGroup({ label, children }: { label: string; children: ReactNode }) {
-  return <Group label={label}>{children}</Group>;
-}
-
 function TvOption({
   focusKey,
   selected,
   onPress,
-  className,
   children,
 }: {
   focusKey: string;
   selected: boolean;
   onPress: () => void;
-  className?: string;
   children: ReactNode;
 }) {
   return (
-    <TvFocusable focusKey={focusKey} className={className}>
+    <TvFocusable focusKey={focusKey}>
       <AriaButton
         aria-pressed={selected}
         data-selected={selected || undefined}

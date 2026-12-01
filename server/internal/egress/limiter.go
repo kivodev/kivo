@@ -2,8 +2,13 @@ package egress
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log/slog"
 	"sync"
 	"time"
+
+	"github.com/mmcdole/kivo/internal/health"
 )
 
 // The rests a service is given. After failures in a row, it rests for
@@ -120,4 +125,66 @@ func (l *Limiter) Recovered() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.outage = Outage{}
+}
+
+// OutageError wraps a caller's sentinel error with when a provider may be
+// asked again.
+type OutageError struct {
+	Sentinel error
+	Provider string
+	Until    time.Time
+	Cause    error
+}
+
+func (e *OutageError) Error() string {
+	return fmt.Sprintf("%v: %s until %s: %v", e.Sentinel, e.Provider, e.Until.Format(time.RFC3339), e.Cause)
+}
+
+func (e *OutageError) Unwrap() error { return e.Sentinel }
+
+// Down returns an *OutageError wrapping sentinel while the service is resting.
+// Once the rest is over, the next request serves as the trial.
+func (l *Limiter) Down(now time.Time, sentinel error, name string) error {
+	o := l.Outage()
+	if !now.Before(o.Until) {
+		return nil
+	}
+	cause := errors.New("resting after failures")
+	if o.Rejected {
+		cause = errors.New("the API key was rejected")
+	}
+	return &OutageError{Sentinel: sentinel, Provider: name, Until: o.Until, Cause: cause}
+}
+
+// Fail records a failure, logs it, and returns an *OutageError wrapping
+// sentinel.
+func (l *Limiter) Fail(now time.Time, after time.Duration, sentinel error, component, name string, cause error) error {
+	o := l.Failed(now, after)
+	slog.Warn(component+": provider unavailable", "provider", name, "until", o.Until, "err", cause)
+	return &OutageError{Sentinel: sentinel, Provider: name, Until: o.Until, Cause: cause}
+}
+
+// Reject records a refused API key, logs it, and returns an *OutageError
+// wrapping sentinel.
+func (l *Limiter) Reject(now time.Time, sentinel error, component, name string) error {
+	o := l.Rejected(now)
+	slog.Error(component+": API key rejected", "provider", name)
+	return &OutageError{Sentinel: sentinel, Provider: name, Until: o.Until, Cause: errors.New("the API key was rejected")}
+}
+
+// Problem returns the health problem for the limiter's current outage, if any.
+func (l *Limiter) Problem(component, codePrefix, keyMessage, downMessage string) (health.Problem, bool) {
+	switch o := l.Outage(); {
+	case o.Rejected:
+		return health.Problem{
+			Component: component, Code: codePrefix + "KeyRejected", Severity: health.Error, RaisedAt: o.Since,
+			Message: keyMessage,
+		}, true
+	case o.Failures > 0:
+		return health.Problem{
+			Component: component, Code: codePrefix + "Unavailable", Severity: health.Warning, RaisedAt: o.Since,
+			Message: downMessage,
+		}, true
+	}
+	return health.Problem{}, false
 }

@@ -13,15 +13,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.qrcode.QRCodeWriter
+import com.mmcdole.kivo.android.QrMatrix
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 
 /** A QR code of [text], dark on light so phones read it from across the room. */
 @Composable
 fun QrCode(text: String, size: Dp, modifier: Modifier = Modifier) {
-    val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0) }
+    val matrix = remember(text) { QrMatrix.encode(text) }
     Canvas(
         modifier
             .size(size)
@@ -32,7 +31,7 @@ fun QrCode(text: String, size: Dp, modifier: Modifier = Modifier) {
         val cell = this.size.width / matrix.width
         for (y in 0 until matrix.height) {
             for (x in 0 until matrix.width) {
-                if (matrix.get(x, y)) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
+                if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + 0.5f, cell + 0.5f))
             }
         }
     }

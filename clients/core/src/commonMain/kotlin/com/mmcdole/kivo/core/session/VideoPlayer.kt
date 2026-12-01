@@ -17,6 +17,7 @@ import com.mmcdole.kivo.core.play.PlayController
 import com.mmcdole.kivo.core.play.PlayRequest
 import com.mmcdole.kivo.core.play.PlaySource
 import com.mmcdole.kivo.core.play.PlayerEnd
+import com.mmcdole.kivo.core.play.PlayerState
 import com.mmcdole.kivo.core.play.PlayerUi
 import com.mmcdole.kivo.core.play.PlayerUiRules
 import com.mmcdole.kivo.core.play.ServerPlays
@@ -48,8 +49,8 @@ import kotlin.time.Duration
  * [screen]: the work and its next episode, the qualities, the scrub
  * previews, what shows over the video by the timed rules every player
  * keeps, from the app's inputs, and where the player goes once it's done.
- * The app follows [controller]'s state and drives its transport (pause,
- * seek, retry and the like) directly.
+ * The app follows [playback] and [screen] and drives transport (pause,
+ * seek, skip, retry and the like) directly on this player.
  */
 class VideoPlayer internal constructor(
     private val session: KivoSession,
@@ -74,7 +75,7 @@ class VideoPlayer internal constructor(
     /** The download's play once it's open. */
     private val opened = CompletableDeferred<OfflinePlay>()
 
-    val controller: PlayController = PlayController(
+    private val controller: PlayController = PlayController(
         plays = if (online) ServerPlays(session.connection.plays, session.connection.reachability) else DownloadPlays(opened),
         engine = engine,
         capabilities = { external -> core.report.report(external) },
@@ -82,6 +83,9 @@ class VideoPlayer internal constructor(
         canFallBack = online,
         onEnded = { rules.ended() },
     )
+
+    /** The play's live playback state: status, position, paused, tracks and failures. */
+    val playback: StateFlow<PlayerState> get() = controller.state
 
     private val rules: PlayerUiRules = PlayerUiRules(
         controller.state, controller::seek, core.autoplay, session.scope, core.clock, hideControlsAfter,
@@ -220,6 +224,54 @@ class VideoPlayer internal constructor(
 
     /** Up next's Play now, or Next: [PlayerScreenState.exit] becomes the next episode. */
     fun playNext() = rules.playNext()
+
+    /** The position on the version's timeline. */
+    fun positionMs(): Long = controller.positionMs()
+
+    /** Plays or pauses; counts as user activity. */
+    fun togglePlay() {
+        rules.input()
+        controller.togglePlay()
+    }
+
+    /** Pauses playback; counts as user activity. */
+    fun pause() {
+        rules.input()
+        controller.pause()
+    }
+
+    /** Resumes playback (or starts over if ended); counts as user activity. */
+    fun resume() {
+        rules.input()
+        controller.resume()
+    }
+
+    /** Seeks to [positionMs]; counts as user activity. */
+    fun seek(positionMs: Long) {
+        rules.input()
+        controller.seek(positionMs)
+    }
+
+    /** Skips by [deltaMs] from the controls, showing them. */
+    fun skip(deltaMs: Long) {
+        rules.showControls()
+        controller.skip(deltaMs)
+    }
+
+    /** Skips by [deltaMs] without showing the controls (e.g. a double-tap or remote command); counts as user activity. */
+    fun nudge(deltaMs: Long) {
+        rules.input()
+        controller.skip(deltaMs)
+    }
+
+    /** Tries the last play request again after a failure, from where it stopped. */
+    fun retry() = controller.retry()
+
+    /** Stops the play as the app leaves or backgrounds, keeping the request for [restore]. */
+    fun stopOnExit() = controller.stopOnExit()
+
+    /** Starts the play again where [stopOnExit] stopped it. */
+    fun restore() = controller.restore()
 
     /** The play [start] starts. A null [positionMs] starts at the resume position, 0 at the start. */
     internal suspend fun request(choice: PlayChoice, positionMs: Long? = null): PlayRequest {

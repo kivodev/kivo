@@ -167,7 +167,7 @@ func (c *Catalog) CreateLibrary(ctx context.Context, tx *store.Tx, in LibraryInp
 	in = in.forKind(in.Kind)
 	l := Library{
 		ID: id.New(), Name: in.Name, Kind: in.Kind, UseLocalMetadata: in.UseLocalMetadata,
-		Previews: in.previews(), Markers: in.markers(), Subtitles: in.subtitles(), RefreshDays: in.RefreshDays,
+		Previews: in.Previews, Markers: in.Markers, Subtitles: in.Subtitles, RefreshDays: in.RefreshDays,
 		MetadataLanguage: in.MetadataLanguage, ContentRatingCountry: in.ContentRatingCountry,
 	}
 	err := q.InsertLibrary(ctx, dbq.InsertLibraryParams{
@@ -216,7 +216,7 @@ func (c *Catalog) UpdateLibrary(ctx context.Context, tx *store.Tx, lib id.ID, ch
 	in = in.forKind(cur.Kind)
 	_, err = q.UpdateLibrary(ctx, dbq.UpdateLibraryParams{
 		ID: lib, Name: in.Name, UseLocalMetadata: in.UseLocalMetadata,
-		Previews: string(in.previews()), Markers: string(in.markers()), Subtitles: string(in.subtitles()), RefreshDays: int64(in.RefreshDays),
+		Previews: string(in.Previews), Markers: string(in.Markers), Subtitles: string(in.Subtitles), RefreshDays: int64(in.RefreshDays),
 		MetadataLanguage: nullString(in.MetadataLanguage), ContentRatingCountry: nullString(in.ContentRatingCountry),
 	})
 	if err != nil {
@@ -275,14 +275,13 @@ func (in LibraryInput) validate() error {
 			return invalidField(fmt.Sprintf("/folders/%d", i), "invalid", fmt.Sprintf("folder %q is not an absolute path", p))
 		}
 	}
-	if !slices.Contains([]Schedule{"", Never, Nightly, NightlyAndAdded}, in.Previews) {
-		return invalidField("/previews", "invalid", fmt.Sprintf("previews %q", in.Previews))
-	}
-	if !slices.Contains([]Schedule{"", Never, Nightly, NightlyAndAdded}, in.Markers) {
-		return invalidField("/markers", "invalid", fmt.Sprintf("markers %q", in.Markers))
-	}
-	if !slices.Contains([]Schedule{"", Never, Nightly, NightlyAndAdded}, in.Subtitles) {
-		return invalidField("/subtitles", "invalid", fmt.Sprintf("subtitles %q", in.Subtitles))
+	for _, s := range []struct {
+		name string
+		v    Schedule
+	}{{"previews", in.Previews}, {"markers", in.Markers}, {"subtitles", in.Subtitles}} {
+		if !slices.Contains([]Schedule{"", Never, Nightly, NightlyAndAdded}, s.v) {
+			return invalidField("/"+s.name, "invalid", fmt.Sprintf("%s %q", s.name, s.v))
+		}
 	}
 	if !slices.Contains([]int{0, 30, 60, 90}, in.RefreshDays) {
 		return invalidField("/refreshDays", "invalid", fmt.Sprintf("refresh days %d", in.RefreshDays))
@@ -303,10 +302,13 @@ func invalidField(name, code, why string) error {
 	return fault.About(fmt.Errorf("%w: %s", ErrInvalid, why), fault.Field{Name: name, Code: code})
 }
 
-// forKind turns off the settings a library's kind has no use for. An
-// audiobooks library makes no preview thumbnails and has no subtitles.
-// Only a shows library has episodes to find markers in.
+// forKind applies default schedules and turns off the settings a library's
+// kind has no use for. An audiobooks library makes no preview thumbnails
+// and has no subtitles. Only a shows library has episodes to find markers in.
 func (in LibraryInput) forKind(kind LibraryKind) LibraryInput {
+	in.Previews = cmp.Or(in.Previews, Nightly)
+	in.Markers = cmp.Or(in.Markers, Nightly)
+	in.Subtitles = cmp.Or(in.Subtitles, Nightly)
 	if kind == Audiobooks {
 		in.Previews, in.Subtitles = Never, Never
 	}
@@ -314,27 +316,6 @@ func (in LibraryInput) forKind(kind LibraryKind) LibraryInput {
 		in.Markers = Never
 	}
 	return in
-}
-
-func (in LibraryInput) previews() Schedule {
-	if in.Previews == "" {
-		return Nightly
-	}
-	return in.Previews
-}
-
-func (in LibraryInput) markers() Schedule {
-	if in.Markers == "" {
-		return Nightly
-	}
-	return in.Markers
-}
-
-func (in LibraryInput) subtitles() Schedule {
-	if in.Subtitles == "" {
-		return Nightly
-	}
-	return in.Subtitles
 }
 
 // Library returns a library with its folders. It returns ErrNotFound for a

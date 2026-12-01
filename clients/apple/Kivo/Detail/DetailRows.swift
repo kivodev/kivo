@@ -74,7 +74,7 @@ struct TrailersRow: View {
                                     trailer,
                                     style: .landscape,
                                     width: width,
-                                    mark: trailer.durationMs.map { Display.app.clock(ms: $0.int64Value) }
+                                    mark: trailer.durationMs.map { Display.shared.clock(ms: $0.int64Value) }
                                 )
                             }
                         }

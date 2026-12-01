@@ -3,6 +3,7 @@ package subtitles
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -38,12 +39,6 @@ type Media interface {
 	Subtitles(ctx context.Context, req media.SubtitlesRequest) error
 }
 
-// Tasks enqueues a task's items to be done now. tasks.Runner implements
-// it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // Deps are the service's collaborators and folders.
 type Deps struct {
 	Catalog *catalog.Catalog
@@ -54,7 +49,7 @@ type Deps struct {
 	// Settings hold the OpenSubtitles credentials.
 	Settings *config.Store
 	Media    Media
-	Tasks    Tasks
+	Tasks    tasks.Enqueuer
 	// CacheDir is cache/. Extracted subtitles go in its subtitles/ folder,
 	// and the fonts they use go in its fonts/ folder.
 	CacheDir string
@@ -178,4 +173,32 @@ func (s *Service) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
 		return err
 	})
 	return out, err
+}
+
+// complete reports whether a file's subtitles are extracted at a
+// generation, and every font the result lists is in the store.
+func (s *Service) complete(file id.ID, gen int64) (bool, error) {
+	if !s.results.Has(file, gen) {
+		return false, nil
+	}
+	names, err := readFontsList(filepath.Join(s.results.Path(file, gen), fontsList))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return true, nil // extracted, and no fonts are needed
+	case err != nil:
+		return false, err
+	}
+	return s.allFontsStored(names), nil
+}
+
+// Refused says what OpenSubtitles refuses of the saved credentials: "key",
+// "account", or "" while it refuses neither.
+func (s *Service) Refused() string {
+	return s.openSubtitles.refused(s.deps.Settings.Get())
+}
+
+// Health implements health.Reporter. It reports a full cache disk, and
+// OpenSubtitles being down or refusing the key or the account.
+func (s *Service) Health(ctx context.Context) []health.Problem {
+	return append(s.room.Health(ctx), s.openSubtitles.health(s.deps.Settings.Get())...)
 }

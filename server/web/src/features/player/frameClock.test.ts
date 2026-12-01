@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { frameClock } from "./frameClock";
+import { frameClock } from "./renderers";
 
 describe("frameClock", () => {
   let frames: FrameRequestCallback[] = [];

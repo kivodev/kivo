@@ -100,14 +100,14 @@ func TestAStepShowsOnItsOwnersRow(t *testing.T) {
 		refresh, lib, files := id.New(), id.New(), []id.ID{id.New(), id.New(), id.New()}
 		h.r.Enqueue("identify", refresh)
 		synctest.Wait()
-		if s := h.status("scan"); s.Running || len(s.Items) != 0 || len(h.r.Items("scan")) != 0 {
+		if s := h.status("scan"); s.Running || len(h.r.Items("scan")) != 0 {
 			t.Fatalf("%+v while a file no scan asked for is identified, want idle", s)
 		}
 		h.r.EnqueueFor(lib, "identify", files...)
 		h.r.EnqueueFor(lib, "identify", files[0])
 		synctest.Wait()
 		want := Item{ID: lib, Step: "identify", Done: 0, Total: 3, Since: time.Now()}
-		if s := h.status("scan"); !s.Running || s.Step != "identify" || s.Done != 0 || s.Total != 3 || !sameItems(s.Items, want) {
+		if s := h.status("scan"); !s.Running || s.Step != "identify" || s.Done != 0 || s.Total != 3 || !sameItems(h.r.Items("scan"), want) {
 			t.Fatalf("%+v, want identifying 0 of 3", s)
 		}
 		sleep(150 * time.Second)
@@ -116,7 +116,7 @@ func TestAStepShowsOnItsOwnersRow(t *testing.T) {
 			t.Fatalf("%+v, want identifying 1 of 3", s)
 		}
 		sleep(2 * time.Minute)
-		if s := h.status("scan"); s.Running || len(s.Items) != 0 {
+		if s := h.status("scan"); s.Running || len(h.r.Items("scan")) != 0 {
 			t.Fatalf("%+v once every file is identified, want idle", s)
 		}
 		if done, _ := ident.outcome(); !slices.Equal(done, append([]id.ID{refresh}, files...)) {

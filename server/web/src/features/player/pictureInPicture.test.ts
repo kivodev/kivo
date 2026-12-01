@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayTrack } from "@/api/schemas";
-import { pictureInPictureNeedsNewPlay } from "./pictureInPicture";
+import { pictureInPictureNeedsNewPlay } from "./controller";
 
 const shown = (delivery: PlayTrack["delivery"]) => ({ delivery });
 

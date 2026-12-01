@@ -29,7 +29,7 @@ func (r *Runner) schedule(ctx context.Context) {
 //   - An on-demand task looks for pending items once an hour.
 func (r *Runner) look(ctx context.Context, now time.Time) {
 	r.mu.Lock()
-	open := r.window().Contains(now)
+	open := r.window().contains(now)
 	var begun []*task
 	closed := map[*task]*run{}
 	for _, t := range r.tasks {
@@ -66,7 +66,7 @@ func (r *Runner) dueLocked(t *task, now time.Time, open bool) bool {
 	case t.open != nil || t.ending != nil:
 		return false
 	case t.Schedule == Nightly:
-		return open && (t.last == nil || t.last.At.Before(r.window().Opened(now)))
+		return open && (t.last == nil || t.last.At.Before(r.window().opened(now)))
 	}
 	return t.Schedule.every != nil && !now.Before(r.nextLocked(t, now))
 }
@@ -112,7 +112,7 @@ func (r *Runner) workingLocked(t *task, now time.Time) bool {
 	case t.open == nil:
 		return false
 	}
-	return t.open.toEnd || t.Schedule != Nightly || r.window().Contains(now)
+	return t.open.toEnd || t.Schedule != Nightly || r.window().contains(now)
 }
 
 // nextLocked is when t's schedule next begins a run, as of now. For a night
@@ -127,7 +127,7 @@ func (r *Runner) workingLocked(t *task, now time.Time) bool {
 func (r *Runner) nextLocked(t *task, now time.Time) time.Time {
 	switch {
 	case t.Schedule == Nightly:
-		return r.window().Next(now)
+		return r.window().next(now)
 	case t.Schedule.every != nil:
 		from := r.boot
 		if t.last != nil && !t.last.At.After(now) {
@@ -152,7 +152,41 @@ func (r *Runner) every(t *task) time.Duration {
 
 // window is the maintenance window in the settings, read each time so a
 // change applies without a restart.
-func (r *Runner) window() Window {
+func (r *Runner) window() window {
 	st := r.settings.Get()
-	return Window{Start: st.MaintenanceStart, End: st.MaintenanceEnd}
+	return window{start: st.MaintenanceStart, end: st.MaintenanceEnd}
+}
+
+// window is the nightly maintenance window, in whole hours of the server's
+// local time. A night run begins while the window is open and ends when it
+// closes. An end that is not after start falls on the next day.
+type window struct{ start, end int }
+
+// contains reports whether t is inside the window.
+func (w window) contains(t time.Time) bool {
+	h := t.Local().Hour()
+	if w.start < w.end {
+		return h >= w.start && h < w.end
+	}
+	return h >= w.start || h < w.end
+}
+
+// next is when the window next opens after t.
+func (w window) next(t time.Time) time.Time {
+	t = t.Local()
+	open := time.Date(t.Year(), t.Month(), t.Day(), w.start, 0, 0, 0, time.Local)
+	if open.After(t) {
+		return open
+	}
+	return time.Date(t.Year(), t.Month(), t.Day()+1, w.start, 0, 0, 0, time.Local)
+}
+
+// opened is when the window last opened at or before t.
+func (w window) opened(t time.Time) time.Time {
+	t = t.Local()
+	open := time.Date(t.Year(), t.Month(), t.Day(), w.start, 0, 0, 0, time.Local)
+	if open.After(t) {
+		return time.Date(t.Year(), t.Month(), t.Day()-1, w.start, 0, 0, 0, time.Local)
+	}
+	return open
 }

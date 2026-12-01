@@ -9,9 +9,9 @@ import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Select } from "@/components/Select";
 import { formatClock, formatRuntime } from "@/i18n/format";
+import { failureText } from "./reducer";
 import { percent } from "./ScrubBar";
 import { SkipControls } from "./SkipControls";
-import { useFailureText } from "./useFailureText";
 import { useListening } from "./useListening";
 
 /** The speeds offered, from 0.5x to 3x. */
@@ -33,7 +33,7 @@ export function NowPlaying({ book, isOpen, onClose }: Props) {
   const { t } = useLingui();
   const listening = useListening(book);
   const { state, durationMs, positionMs, chapters, index, chapter, live, speed } = listening;
-  const failure = useFailureText(state.failure);
+  const failure = failureText(state.failure);
   const names = (people: readonly { name: string }[] | undefined) => people?.map((p) => p.name).join(", ");
   const authors = names(book.book?.authors);
   const narrators = names(book.book?.narrators);

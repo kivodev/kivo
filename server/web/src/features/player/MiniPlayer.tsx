@@ -10,12 +10,11 @@ import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { TV_DOCK } from "@/tv/spatial";
 import { KeyDispatcher } from "./keyDispatcher";
-import { type KeyCommand, mediaKeyCommand } from "./keys";
+import { backMs, forwardMs, type KeyCommand, mediaKeyCommand } from "./keys";
 import { NowPlaying } from "./NowPlaying";
+import { failureText } from "./reducer";
 import { SkipControls } from "./SkipControls";
-import { backMs, forwardMs } from "./skips";
 import { useBookPlayer } from "./useBookPlayer";
-import { useFailureText } from "./useFailureText";
 import { useListening } from "./useListening";
 import { useMediaSession } from "./useMediaSession";
 import { usePlayerKeys } from "./usePlayerKeys";
@@ -80,7 +79,7 @@ function Dock({ book }: { book: WorkDetail }) {
   const [open, setOpen] = useState(false);
   const listening = useListening(book);
   const { state, durationMs, positionMs, chapter, live, speed } = listening;
-  const failure = useFailureText(state.failure);
+  const failure = failureText(state.failure);
   const authors = book.book?.authors.map((a) => a.name).join(", ");
   const loading = state.status === "loading";
 

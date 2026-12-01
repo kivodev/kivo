@@ -6,6 +6,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.mmcdole.kivo.api.models.CastToken
 import com.mmcdole.kivo.api.models.ClientPlatform
 import com.mmcdole.kivo.api.models.CurrentUser
+import com.mmcdole.kivo.api.models.DeviceCode
 import com.mmcdole.kivo.api.models.DownloadEstimateItem
 import com.mmcdole.kivo.api.models.DownloadEstimateList
 import com.mmcdole.kivo.api.models.DownloadEstimateRequest
@@ -80,6 +81,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -771,6 +773,37 @@ class KivoSessionTest {
         h.servers.on("home.test", "GET", "/api/v1/libraries") { throw IOException("offline") }
         val next = h.core.restore(saved)
         assertEquals(Load.Loaded(libraries), next.library.libraries().first())
+    }
+
+    @Test
+    fun signInByLinkRenewsAfterDeniedAndExpiredAndGroupsCodes() = runTest {
+        val h = Harness(this)
+        val serverInfo = info("server-1", "Basement")
+        h.servers.server("home.test", serverInfo)
+        val at = Instant.fromEpochMilliseconds(0)
+        val codes = listOf("AAA111", "BBB222", "CCC333")
+        var created = 0
+        h.servers.on("home.test", "POST", "/api/v1/device-codes") {
+            val code = codes[created++]
+            json(DeviceCode.serializer(), DeviceCode(code, "secret-$created", at, 0, "http://home.test/link?code=$code"), HttpStatusCode.Created)
+        }
+        var polls = 0
+        h.servers.on("home.test", "POST", "/api/v1/device-codes/poll") {
+            when (++polls) {
+                1 -> problem(HttpStatusCode.Forbidden, "denied")
+                2 -> problem(HttpStatusCode.Gone, "expired")
+                else -> json(Session.serializer(), Session("s1", SessionKind.App, "TV", at, at, current = true, token = "tok", serverKey = SERVER_KEY.encoded), HttpStatusCode.Created)
+            }
+        }
+
+        val progress = h.core.signInByLink(FoundServer("http://home.test", serverInfo), "TV").toList()
+
+        val waiting = progress.filterIsInstance<LinkProgress.Waiting>()
+        assertEquals(listOf("AAA-111", "BBB-222", "CCC-333"), waiting.map(LinkProgress.Waiting::groupedCode))
+        assertEquals(listOf(false, true, false), waiting.map(LinkProgress.Waiting::declined))
+        val signedIn = progress.last() as LinkProgress.SignedIn
+        assertTrue(signedIn.session.isSignedIn)
+        signedIn.session.close()
     }
 }
 

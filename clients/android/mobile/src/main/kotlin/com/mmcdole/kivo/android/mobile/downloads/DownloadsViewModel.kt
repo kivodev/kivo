@@ -2,7 +2,7 @@ package com.mmcdole.kivo.android.mobile.downloads
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.android.quietly
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.api.models.WorkKind
@@ -96,7 +96,7 @@ class DownloadsViewModel(private val downloads: SessionDownloads, private val se
 
     fun resume(id: String) = act { downloads.resume(id).problemOrNull()?.let(::sentence) }
 
-    fun retry(id: String) = act { display.downloadProblem(downloads.retry(id)) }
+    fun retry(id: String) = act { Display.downloadProblem(downloads.retry(id)) }
 
     fun problemSeen() {
         problem.value = null

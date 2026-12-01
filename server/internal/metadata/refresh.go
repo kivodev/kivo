@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
@@ -110,13 +111,13 @@ func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 		rctx, cancel := context.WithTimeout(ctx, refreshTimeout)
 		err := s.refresh(rctx, work, refreshing)
 		cancel()
-		var o *outage
+		var o *egress.OutageError
 		switch {
 		case errors.As(err, &o):
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(time.Until(o.until)):
+			case <-time.After(time.Until(o.Until)):
 				continue
 			}
 		case errors.Is(err, catalog.ErrNotFound):

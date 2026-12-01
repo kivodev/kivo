@@ -1557,7 +1557,7 @@ func TestPacingPausesAheadAndResumes(t *testing.T) {
 		time.Sleep(time.Minute) // far longer than encoding 90 seconds takes
 		synctest.Wait()
 		j := s.Job()
-		if j.State != JobPaused || j.Next != at(90*time.Second) {
+		if j.State != jobPaused || j.Next != at(90*time.Second) {
 			t.Fatalf("with the player at 0 s: %s at segment %d, want paused at %d (90 s)", j.State, j.Next, at(90*time.Second))
 		}
 		// A 2 s segment every 100 ms is 20× realtime, and the pause doesn't
@@ -1572,7 +1572,7 @@ func TestPacingPausesAheadAndResumes(t *testing.T) {
 			t.Fatal(err)
 		}
 		synctest.Wait()
-		if s.Job().State != JobPaused {
+		if s.Job().State != jobPaused {
 			t.Fatal("resumed while the player was 66 s behind")
 		}
 		// Within 60 s the job resumes, then pauses again 90 s ahead of the
@@ -1582,7 +1582,7 @@ func TestPacingPausesAheadAndResumes(t *testing.T) {
 		}
 		time.Sleep(time.Minute)
 		synctest.Wait()
-		if j := s.Job(); j.State != JobPaused || j.Next != at(126*time.Second) {
+		if j := s.Job(); j.State != jobPaused || j.Next != at(126*time.Second) {
 			t.Fatalf("after catching up: %s at segment %d, want paused at %d", j.State, j.Next, at(126*time.Second))
 		}
 		if pauses, resumes := m.pacing(); pauses != 2 || resumes != 1 {
@@ -1596,7 +1596,7 @@ func TestPacingPausesAheadAndResumes(t *testing.T) {
 		}
 		time.Sleep(time.Minute)
 		synctest.Wait()
-		if j := s.Job(); j.State != JobPaused || j.From != far || j.Next != far+at(90*time.Second) {
+		if j := s.Job(); j.State != jobPaused || j.From != far || j.Next != far+at(90*time.Second) {
 			t.Fatalf("after a far seek: %+v", j)
 		}
 
@@ -1608,7 +1608,7 @@ func TestPacingPausesAheadAndResumes(t *testing.T) {
 		}
 		time.Sleep(time.Minute)
 		synctest.Wait()
-		if j := s.Job(); j.State != JobPaused || j.Next != next+at(90*time.Second) {
+		if j := s.Job(); j.State != jobPaused || j.Next != next+at(90*time.Second) {
 			t.Fatalf("after waiting on the job: %+v", j)
 		}
 	})
@@ -1639,7 +1639,7 @@ func TestOlderRequestDoesNotDelayTheNewerJobsPause(t *testing.T) {
 		s.mu.Lock()
 		reading := s.job.reading
 		s.mu.Unlock()
-		if j := s.Job(); reading != 40 || j.State != JobPaused || j.From != 40 || j.Next != 40+at(90*time.Second) {
+		if j := s.Job(); reading != 40 || j.State != jobPaused || j.From != 40 || j.Next != 40+at(90*time.Second) {
 			t.Fatalf("reading %d, %s from %d at segment %d; want reading 40, paused from 40 at %d", reading, j.State, j.From, j.Next, 40+at(90*time.Second))
 		}
 		select {
@@ -1907,8 +1907,8 @@ func TestJobStopsAtExistingSegment(t *testing.T) {
 		time.Sleep(time.Second)
 		synctest.Wait()
 		j := s.Job()
-		if j.State != JobDone || j.Next != 10 {
-			t.Fatalf("job after catching up to segment 10 = %+v, want JobDone at Next=10", j)
+		if j.State != jobDone || j.Next != 10 {
+			t.Fatalf("job after catching up to segment 10 = %+v, want jobDone at Next=10", j)
 		}
 	})
 }

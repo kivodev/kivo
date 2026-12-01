@@ -49,25 +49,9 @@ func (s *Service) SetPassword(ctx context.Context, by Caller, user id.ID, passwo
 	if err := checkPassword(password); err != nil {
 		return err
 	}
-	phc, err := s.hasher.hash(password)
-	if err != nil {
-		return err
-	}
-	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
-		n, err := q.SetPassword(ctx, dbq.SetPasswordParams{ID: id.New(), Secret: phc, Now: time.Now().UnixMilli(), UserID: user})
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return users.ErrNotFound
-		}
-		if err := q.DeleteOtherSessions(ctx, dbq.DeleteOtherSessionsParams{UserID: user, Keep: by.Session}); err != nil {
-			return err
-		}
-		return s.deps.Activity.PasswordSet(ctx, tx, user, by.User, netip.Addr{}, by == Caller{})
+	return s.writePassword(ctx, passwordWrite{
+		user: user, password: password, signOutOthers: true, keepSession: by.Session, actor: by.User, fromCLI: by == Caller{},
 	})
-	return err
 }
 
 // PasswordChange is a user changing their own password.
@@ -110,25 +94,40 @@ func (s *Service) ChangePassword(ctx context.Context, c Caller, r PasswordChange
 	}
 	try.succeed()
 
-	phc, err := s.hasher.hash(r.New)
+	return s.writePassword(ctx, passwordWrite{
+		user: c.User, password: r.New, signOutOthers: r.SignOutOthers, keepSession: c.Session, ip: r.RemoteIP,
+	})
+}
+
+type passwordWrite struct {
+	user, keepSession, actor id.ID
+	password                 string
+	signOutOthers, fromCLI   bool
+	ip                       netip.Addr
+}
+
+// writePassword hashes w.password, stores it, optionally signs out other
+// sessions, and records the change in activity.
+func (s *Service) writePassword(ctx context.Context, w passwordWrite) error {
+	phc, err := s.hasher.hash(w.password)
 	if err != nil {
 		return err
 	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		n, err := q.SetPassword(ctx, dbq.SetPasswordParams{ID: id.New(), Secret: phc, Now: time.Now().UnixMilli(), UserID: c.User})
+		n, err := q.SetPassword(ctx, dbq.SetPasswordParams{ID: id.New(), Secret: phc, Now: time.Now().UnixMilli(), UserID: w.user})
 		if err != nil {
 			return err
 		}
 		if n == 0 {
 			return users.ErrNotFound
 		}
-		if r.SignOutOthers {
-			if err := q.DeleteOtherSessions(ctx, dbq.DeleteOtherSessionsParams{UserID: c.User, Keep: c.Session}); err != nil {
+		if w.signOutOthers {
+			if err := q.DeleteOtherSessions(ctx, dbq.DeleteOtherSessionsParams{UserID: w.user, Keep: w.keepSession}); err != nil {
 				return err
 			}
 		}
-		return s.deps.Activity.PasswordSet(ctx, tx, c.User, id.ID{}, r.RemoteIP, false)
+		return s.deps.Activity.PasswordSet(ctx, tx, w.user, w.actor, w.ip, w.fromCLI)
 	})
 }
 

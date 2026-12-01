@@ -259,17 +259,16 @@ func (c *Catalog) RenameSeries(ctx context.Context, series id.ID, name string) (
 	if err != nil {
 		return id.ID{}, err
 	}
-	rename := func(ctx context.Context, q *dbq.Queries) error {
-		if into != series {
-			return nil
+	if into == series {
+		err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			return dbq.New(tx).RenameSeries(ctx, dbq.RenameSeriesParams{ID: series, Name: name, SortName: SortTitle(name)})
+		})
+		if err != nil {
+			return id.ID{}, err
 		}
-		return q.RenameSeries(ctx, dbq.RenameSeriesParams{ID: series, Name: name, SortName: SortTitle(name)})
 	}
 	err = store.Batches(ctx, c.db, books, func(ctx context.Context, tx *store.Tx, batch []dbq.SeriesMembershipsRow) error {
 		q := dbq.New(tx)
-		if err := rename(ctx, q); err != nil {
-			return err
-		}
 		for _, b := range batch {
 			if into != series {
 				if err := moveMembership(ctx, q, b, series, into); err != nil {
@@ -285,18 +284,13 @@ func (c *Catalog) RenameSeries(ctx context.Context, series id.ID, name string) (
 	if err != nil {
 		return id.ID{}, err
 	}
-	err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
-		if err := rename(ctx, q); err != nil { // renames a series that has no books
-			return err
+	if into != series {
+		err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			return dbq.New(tx).DeleteEmptySeries(ctx, id.Set(series))
+		})
+		if err != nil {
+			return id.ID{}, err
 		}
-		if into == series {
-			return nil
-		}
-		return q.DeleteEmptySeries(ctx, id.Set(series))
-	})
-	if err != nil {
-		return id.ID{}, err
 	}
 	return into, nil
 }

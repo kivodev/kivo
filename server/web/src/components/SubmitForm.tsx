@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Form, FormContext } from "react-aria-components";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { Button } from "./Button";
 import { FormError } from "./FormError";
 
@@ -51,7 +51,7 @@ export function SubmitForm({
   children,
 }: Props) {
   const submit = (
-    <TvControl focusKey={submitFocusKey}>
+    <TvFocusable focusKey={submitFocusKey}>
       <Button
         type="submit"
         variant={tone === "danger" ? "danger" : "primary"}
@@ -63,7 +63,7 @@ export function SubmitForm({
       >
         {submitLabel}
       </Button>
-    </TvControl>
+    </TvFocusable>
   );
   return (
     // A dialog's form opened from inside another form stands alone. It
@@ -87,11 +87,11 @@ export function SubmitForm({
         ) : (
           <div className="flex justify-end gap-2">
             {onCancel && (
-              <TvControl>
+              <TvFocusable>
                 <Button onPress={onCancel}>
                   <Trans>Cancel</Trans>
                 </Button>
-              </TvControl>
+              </TvFocusable>
             )}
             {submit}
           </div>

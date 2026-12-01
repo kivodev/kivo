@@ -6,7 +6,7 @@ import {
   MenuTrigger,
   Separator,
 } from "react-aria-components";
-import { useTvDialog } from "@/tv/forms/dialog";
+import { useTvDialog } from "@/tv/dialog";
 import { Popover } from "./Popover";
 
 const menuWidth = "min-w-56";

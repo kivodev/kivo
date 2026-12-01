@@ -14,40 +14,40 @@ func TestDialogueBoost(t *testing.T) {
 	mkv, mp4 := "matroska,webm", "mov,mp4,m4a,3gp,3g2,mj2"
 	for _, c := range []struct {
 		name      string
-		in        Input
+		in        input
 		channels  int // the boosted audio's channel count
 		boostable bool
 	}{
 		{"5.1 E-AC-3 played directly: to AAC 5.1",
-			Input{Caps: safari, Source: Source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
+			input{Caps: safari, Source: source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
 			6, true},
 		{"5.1 E-AC-3 to stereo speakers, transcoded anyway: mixed down to stereo, nothing else",
-			Input{Caps: stereoPhone, Source: Source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
+			input{Caps: stereoPhone, Source: source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
 			2, true},
 		{"TrueHD 7.1 passed through: to AAC 5.1",
-			Input{Caps: withAudio(androidTV, "truehd", 8), Source: Source{Container: mkv, Video: h264(), Audio: audio("truehd", 8), DefaultAudio: true, Remuxable: true}},
+			input{Caps: withAudio(androidTV, "truehd", 8), Source: source{Container: mkv, Video: h264(), Audio: audio("truehd", 8), DefaultAudio: true, Remuxable: true}},
 			6, true},
 		{"stereo AAC played directly: AAC again, nothing else",
-			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
+			input{Caps: browser, Source: source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
 			2, true},
 		{"AC-3 copied into a remux: to AAC",
-			Input{Caps: safari, Source: Source{Container: mkv, Video: h264(), Audio: audio("ac3", 6), DefaultAudio: true, Remuxable: true}},
+			input{Caps: safari, Source: source{Container: mkv, Video: h264(), Audio: audio("ac3", 6), DefaultAudio: true, Remuxable: true}},
 			6, true},
 		{"no keyframe index: the video encoded too",
-			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
+			input{Caps: browser, Source: source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
 			2, true},
 		{"a video transcode anyway, Opus copied: to AAC",
-			Input{Caps: browser, Source: Source{Container: mkv, Video: hevc10(), Audio: audio("opus", 2), DefaultAudio: true, Remuxable: true}},
+			input{Caps: browser, Source: source{Container: mkv, Video: hevc10(), Audio: audio("opus", 2), DefaultAudio: true, Remuxable: true}},
 			2, true},
 		{"a fallback: nothing else",
-			Input{Caps: safari, Fallback: true, Source: Source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
+			input{Caps: safari, Fallback: true, Source: source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
 			6, true},
 		{"a book: no boost",
-			Input{Caps: browser, Source: Source{Container: mp4, Audio: audio("aac", 2), DefaultAudio: true}}, 0, false},
+			input{Caps: browser, Source: source{Container: mp4, Audio: audio("aac", 2), DefaultAudio: true}}, 0, false},
 		{"a download: no boost",
-			Input{Caps: safari, Target: TargetFile, Source: Source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true}}, 0, false},
+			input{Caps: safari, Target: targetFile, Source: source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true}}, 0, false},
 		{"a client without HLS: no boost",
-			Input{Caps: noHLS(assTV), Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}}, 0, false},
+			input{Caps: noHLS(assTV), Source: source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}}, 0, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for _, on := range []bool{false, true} {
@@ -70,8 +70,8 @@ func TestDialogueBoost(t *testing.T) {
 					}
 					continue
 				}
-				if a.Method() != Transcode || a.Audio.Codec != media.AAC || !a.Audio.DialogueBoost || a.Audio.Channels != c.channels {
-					t.Errorf("boost on: audio %s %+v, want AAC with %d channels, boosted", a.Method(), a.Audio, c.channels)
+				if a.method() != methodTranscode || a.Audio.Codec != media.AAC || !a.Audio.DialogueBoost || a.Audio.Channels != c.channels {
+					t.Errorf("boost on: audio %s %+v, want AAC with %d channels, boosted", a.method(), a.Audio, c.channels)
 				}
 			}
 		})

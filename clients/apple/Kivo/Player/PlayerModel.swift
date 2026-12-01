@@ -14,7 +14,6 @@ import Observation
 final class PlayerModel: PlayerChoices, Scrubbable {
     let engine: AVPlayerEngine
     let surface: PlayerSurfaceView
-    let display: Display
     /// The work playing.
     private(set) var workId: String
     /// The core's player's play.
@@ -77,11 +76,10 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     init(_ choice: PlayChoice, at positionMs: Int64?, downloadId: String?, server: ServerModel) {
         self.server = server
         workId = choice.workId
-        display = server.display
         let app = server.app
         let session = server.session
         engine = AVPlayerEngine(
-            baseUrl: { session.baseUrl },
+            mediaUrl: { session.mediaUrl(relative: $0) },
             subtitleStyle: SubtitleStyle(size: app.subtitleSize, background: app.subtitleBackground)
         )
         surface = PlayerSurfaceView(player: engine.player)
@@ -122,11 +120,9 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         player.setMenuOpen(open: sheet != nil)
         player.setScrubbing(held: scrubbing)
         tellOverlayShows()
-        playing = Observed(player.controller.state)
+        playing = Observed(player.playback)
         shown = Observed(player.screen) { [weak self] screen in self?.screenChanged(screen, of: player) }
     }
-
-    var controller: PlayController? { player?.controller }
 
     /// Casting, which the top bar's Cast button connects.
     var cast: CastModel { server.cast }
@@ -186,19 +182,23 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var handoff: (choice: PlayChoice, positionMs: Int64)? {
         guard let play else { return nil }
         let choice = PlayChoice(workId: workId, versionId: play.versionId, audioTrackId: audioTrackId, subtitleTrackId: subtitle)
-        return (choice, controller?.positionMs() ?? Int64(state?.positionMs ?? 0))
+        return (choice, player?.positionMs() ?? Int64(state?.positionMs ?? 0))
     }
 
     /// Reads a subtitle file or font the play names: a download's from its
-    /// file here, else from the server with the session's authorization,
-    /// where the session's token may go now.
+    /// file here, else from the server through the session.
     func read(_ url: String) async throws -> Data {
-        var request = URLRequest(url: engine.mediaURL(url))
-        if let target = request.url, !target.isFileURL, let authorization = server.session.authorization(url: target.absoluteString) {
-            request.setValue(authorization, forHTTPHeaderField: "Authorization")
+        if let fileURL = URL(string: url), fileURL.isFileURL {
+            return try Data(contentsOf: fileURL)
         }
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if let http = response as? HTTPURLResponse, http.statusCode != 200 { throw URLError(.badServerResponse) }
+        let bytes = try await server.session.bytes(url: url)
+        var data = Data(count: Int(bytes.size))
+        data.withUnsafeMutableBytes { buffer in
+            guard let base = buffer.baseAddress?.assumingMemoryBound(to: Int8.self) else { return }
+            for i in 0..<bytes.size {
+                base[Int(i)] = bytes.get(index: i)
+            }
+        }
         return data
     }
 
@@ -211,7 +211,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// An episode's second line: "S1 · E1 · The Goddamn Brownies".
     var subtitleLine: String? {
         guard let work, let episode = work.episode else { return nil }
-        return "\(Display.app.episodeCode(episode: episode)) · \(work.title)"
+        return "\(Display.shared.episodeCode(episode: episode)) · \(work.title)"
     }
 
     /// "Ends at 9:41 PM" from [now], at the speed it plays, for a movie or an episode.
@@ -244,23 +244,21 @@ final class PlayerModel: PlayerChoices, Scrubbable {
 
     func togglePlay() {
         input()
-        controller?.togglePlay()
+        player?.togglePlay()
     }
 
     func skip(by deltaMs: Int64) {
-        input()
-        controller?.skip(deltaMs: deltaMs)
+        player?.skip(deltaMs: deltaMs)
     }
 
     /// A double tap's skip: it counts as someone watching, and leaves the controls as they are.
     func nudge(by deltaMs: Int64) {
-        player?.userActivity()
-        controller?.skip(deltaMs: deltaMs)
+        player?.nudge(deltaMs: deltaMs)
     }
 
     func seek(to positionMs: Int64) {
         input()
-        controller?.seek(positionMs: positionMs)
+        player?.seek(positionMs: positionMs)
     }
 
     /// Skip Intro, Recap or Credits: to the marker's end, with the controls shown as for any input.
@@ -312,7 +310,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     }
 
     func retry() {
-        controller?.retry()
+        player?.retry()
     }
 
     /// Up next's Play now: the core's player says to play the next episode (screenChanged).
@@ -334,11 +332,11 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// Picture in Picture or on an AirPlay device; coming back starts it again where it was.
     func background() {
         guard !pictureInPictureActive, !engine.player.isExternalPlaybackActive else { return }
-        controller?.stopOnExit()
+        player?.stopOnExit()
     }
 
     func foreground() {
-        controller?.restore()
+        player?.restore()
     }
 
     /// The player's screen appeared: Picture in Picture, if it's returning
@@ -432,16 +430,16 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         let session = MPNowPlayingSession(players: [engine.player])
         session.automaticallyPublishesNowPlayingInfo = true
         _ = RemoteCommands.setUp(session.remoteCommandCenter, for: .video) { [weak self] action, event in
-            guard let controller = self?.controller else { return .success }
+            guard let player = self?.player else { return .success }
             switch action {
-            case .play: controller.resume()
-            case .pause: controller.pause()
-            case .togglePlay: controller.togglePlay()
-            case .skipBack: controller.skip(deltaMs: -SKIP_BACK_MS)
-            case .skipForward: controller.skip(deltaMs: SKIP_FORWARD_MS)
+            case .play: player.resume()
+            case .pause: player.pause()
+            case .togglePlay: player.togglePlay()
+            case .skipBack: player.nudge(deltaMs: -SKIP_BACK_MS)
+            case .skipForward: player.nudge(deltaMs: SKIP_FORWARD_MS)
             case .seek:
                 guard let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-                controller.seek(positionMs: Int64(event.positionTime * 1000))
+                player.seek(positionMs: Int64(event.positionTime * 1000))
             }
             return .success
         }

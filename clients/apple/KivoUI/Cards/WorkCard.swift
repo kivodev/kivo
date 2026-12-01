@@ -91,7 +91,7 @@ public struct WorkCard: View {
     private var accessibilityText: String {
         var parts = [overline, heading].compactMap { $0 }.filter { !$0.isEmpty }
         if let line = caption == .oneLine ? work.gridDetail : (showsSecondLine ? shownSecondLine : nil), !line.isEmpty { parts.append(line) }
-        if let episode = work.episode { parts.append(Display.app.episodeCode(episode: episode)) }
+        if let episode = work.episode { parts.append(Display.shared.episodeCode(episode: episode)) }
         if let mark { parts.append(mark) }
         if let badge = work.matchBadge { parts.append(badge) }
         if let series = work.series {
@@ -153,7 +153,7 @@ public struct WorkCard: View {
                     // The match badge moves right on a landscape card or beside an episode's code.
                     let right = style == .landscape || work.episode != nil
                     if let episode = work.episode {
-                        Badge(text: Display.app.episodeCode(episode: episode))
+                        Badge(text: Display.shared.episodeCode(episode: episode))
                     }
                     if !right, let badge = work.matchBadge { Badge(text: badge) }
                     Spacer()

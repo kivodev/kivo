@@ -637,7 +637,7 @@ func TestDetailVersions(t *testing.T) {
 		t.Fatalf("the 4K copy's versions = %v, want %v", versions(copy4K), want)
 	}
 	uhd := copy4K.Versions[0]
-	if !uhd.Unavailable || uhd.Library != h.uhd || uhd.Parts[0].Path == "" || uhd.Tracks[0].Width != 3840 || uhd.Tracks[0].DolbyVisionProfile != 8 {
+	if !uhd.Unavailable || uhd.Library != h.uhd || uhd.Parts[0].Name == "" || uhd.Tracks[0].Width != 3840 || uhd.Tracks[0].DolbyVisionProfile != 8 {
 		t.Errorf("4K version = %+v", uhd)
 	}
 
@@ -647,9 +647,6 @@ func TestDetailVersions(t *testing.T) {
 	}
 	if !slices.Equal(versions(friend), order) {
 		t.Errorf("friend's versions = %v, want %v", versions(friend), order)
-	}
-	if friend.Versions[0].Parts[0].Path != "" {
-		t.Error("a non-admin sees file paths")
 	}
 	if _, err := h.q.Detail(ctx, h.friend, h.finalCut4K.Work); !errors.Is(err, query.ErrNotFound) {
 		t.Errorf("friend sees the 4K copy: %v", err)

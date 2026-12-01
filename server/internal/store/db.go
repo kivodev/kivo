@@ -114,3 +114,15 @@ func (db *DB) Reader() *sql.DB { return db.reader }
 
 // Health implements health.Reporter.
 func (db *DB) Health(context.Context) []health.Problem { return db.problems }
+
+// Optimize refreshes the query planner's statistics where they've drifted
+// (SQLite's PRAGMA optimize) and checkpoints the WAL. The nightly
+// "Optimize database" task calls it.
+func (db *DB) Optimize(ctx context.Context) error {
+	for _, q := range []string{`PRAGMA optimize`, `PRAGMA wal_checkpoint(TRUNCATE)`} {
+		if _, err := db.writer.ExecContext(ctx, q); err != nil {
+			return fmt.Errorf("run %s: %w", q, err)
+		}
+	}
+	return nil
+}

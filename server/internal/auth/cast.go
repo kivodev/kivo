@@ -57,12 +57,9 @@ func (s *Service) IssueCastToken(ctx context.Context, by Caller, n NewCastToken)
 	if by.Session.IsZero() {
 		return IssuedCastToken{}, fmt.Errorf("%w: issue cast token", ErrNotFound)
 	}
-	name, err := checkName(n.Name)
+	name, err := checkName(n.Name, true)
 	if err != nil {
 		return IssuedCastToken{}, err
-	}
-	if name == "" {
-		return IssuedCastToken{}, ErrInvalidName
 	}
 	if !n.Receiver.valid() {
 		return IssuedCastToken{}, fmt.Errorf("%w: %q", ErrInvalidReceiver, n.Receiver)

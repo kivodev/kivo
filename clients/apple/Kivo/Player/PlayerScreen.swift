@@ -466,7 +466,7 @@ private struct UpNextCard: View {
             Text(upNextLabel(upNext))
                 .font(.caption.weight(stillWatching ? .semibold : .regular))
                 .foregroundStyle(stillWatching ? palette.onPlayer : palette.onPlayerMuted)
-            Text(next.episode.map { "\(Display.app.episodeCode(episode: $0)) · \(next.title)" } ?? next.title)
+            Text(next.episode.map { "\(Display.shared.episodeCode(episode: $0)) · \(next.title)" } ?? next.title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(palette.onPlayer)
                 .lineLimit(2)
@@ -534,9 +534,9 @@ private struct PlayerErrorView: View {
     /// The failure in words, the capability a file failed, and for the stream limit what plays where.
     private var words: (title: String, sentence: String, limit: String?, plays: [PlaySummary]) {
         guard let failure = state.failure else {
-            return (String(localized: "Couldn't play this."), model.display.problem(code: "internal"), nil, [])
+            return (String(localized: "Couldn't play this."), Display.shared.problem(code: "internal"), nil, [])
         }
-        let sentence = model.display.failure(failure: failure)
+        let sentence = Display.shared.failure(failure: failure)
         switch onEnum(of: failure) {
         case .ended:
             return (String(localized: "Playback was stopped."), sentence, nil, [])

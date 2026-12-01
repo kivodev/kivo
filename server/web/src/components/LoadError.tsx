@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { errorCode, isProblem } from "@/api/problem";
 import { describeProblem } from "@/i18n/problems";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { Button, buttonClass } from "./Button";
 import { EmptyState } from "./EmptyState";
 
@@ -25,11 +25,11 @@ export function LoadError({
   const { t } = useLingui();
   if (isProblem(error) && error.status === 404) return <NotFoundState />;
   const retry = (
-    <TvControl focusKey="load-error:retry" autoFocus>
+    <TvFocusable focusKey="load-error:retry" autoFocus>
       <Button variant="primary" onPress={onRetry}>
         <Trans>Try again</Trans>
       </Button>
-    </TvControl>
+    </TvFocusable>
   );
   return (
     <EmptyState
@@ -57,11 +57,11 @@ export function NotFoundState() {
     <EmptyState
       title={t`This page doesn't exist.`}
       action={
-        <TvControl focusKey="not-found:home" autoFocus>
+        <TvFocusable focusKey="not-found:home" autoFocus>
           <Link to="/" className={buttonClass("primary")}>
             <Trans>Go to Home</Trans>
           </Link>
-        </TvControl>
+        </TvFocusable>
       }
     >
       {describeProblem("notFound")}

@@ -197,7 +197,7 @@ private struct CastUpNext: View {
                     } else {
                         Text("Up next · \(upNext?.secondsLeft ?? 0)").font(.caption).foregroundStyle(palette.onPlayerMuted)
                     }
-                    Text(next.episode.map { "\(Display.app.episodeCode(episode: $0)) · \(next.title)" } ?? next.title)
+                    Text(next.episode.map { "\(Display.shared.episodeCode(episode: $0)) · \(next.title)" } ?? next.title)
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(palette.onPlayer)
                         .lineLimit(2)

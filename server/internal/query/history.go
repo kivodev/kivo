@@ -112,17 +112,37 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 		if err != nil {
 			return err
 		}
-		works := map[id.ID]WorkSummary{}
+		if len(rows) == 0 {
+			return nil
+		}
+		seen := make(map[id.ID]bool, len(rows))
+		ids := make([]id.ID, 0, len(rows))
 		for _, r := range rows {
-			c, ok := works[r.work]
-			if !ok {
-				if c, err = summary(ctx, tx, vw, r.work); err != nil {
-					return err
-				}
-				works[r.work] = c
+			if !seen[r.work] {
+				seen[r.work] = true
+				ids = append(ids, r.work)
 			}
+		}
+		byWork, err := summariesByID(ctx, tx, vw, ids)
+		if err != nil {
+			return err
+		}
+		works := make([]WorkSummary, 0, len(byWork))
+		for _, wid := range ids {
+			if c, ok := byWork[wid]; ok {
+				works = append(works, c)
+			}
+		}
+		if err := decorate(ctx, tx, vw, works); err != nil {
+			return err
+		}
+		for _, c := range works {
+			byWork[c.ID] = c
+		}
+		items = make([]PlayEvent, 0, len(rows))
+		for _, r := range rows {
 			p := r.PlayEvent
-			p.Work, p.Started = c, time.UnixMilli(r.startedAt).UTC()
+			p.Work, p.Started = byWork[r.work], time.UnixMilli(r.startedAt).UTC()
 			p.Position = time.Duration(r.positionMs) * time.Millisecond
 			items = append(items, p)
 		}
@@ -130,16 +150,6 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 	})
 	if err != nil {
 		return Page[PlayEvent]{}, err
-	}
-	works := make([]WorkSummary, len(items))
-	for i, p := range items {
-		works[i] = p.Work
-	}
-	if err := s.decorate(ctx, vw, works); err != nil {
-		return Page[PlayEvent]{}, err
-	}
-	for i := range items {
-		items[i].Work.Images = works[i].Images
 	}
 	return page(items, limit, 0, func(p PlayEvent) position {
 		return position{List: list, N: []int64{p.Started.UnixMilli()}, ID: p.ID}

@@ -33,7 +33,7 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.timeLeft
 
 /**
@@ -65,7 +65,7 @@ fun MiniPlayer(state: MiniPlayerUiState, onOpen: () -> Unit, onBack: () -> Unit,
                 Text(state.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 state.chapterIndex?.let { chapter ->
                     Text(
-                        stringResource(R.string.mobile_mini_line, chapter + 1, display.timeLeft(state.remainingMs)),
+                        stringResource(R.string.mobile_mini_line, chapter + 1, Display.timeLeft(state.remainingMs)),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,

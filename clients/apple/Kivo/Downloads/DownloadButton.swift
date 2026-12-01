@@ -24,7 +24,7 @@ struct DownloadButton: View {
         Group {
             if let item = server.download(of: work.id) {
                 Menu {
-                    Text(DownloadWords.line(item, display: server.display))
+                    Text(DownloadWords.line(item))
                     if item.status is DownloadStatusFailed {
                         Button {
                             start { try await $0.retry(id: item.id) }
@@ -58,7 +58,7 @@ struct DownloadButton: View {
                 }
             } else if let estimate, !estimate.playable {
                 Button {
-                    problem = estimate.reason.map { server.display.reason(code: $0) } ?? String(localized: "This can't be downloaded to this device.")
+                    problem = estimate.reason.map { Display.shared.reason(code: $0) } ?? String(localized: "This can't be downloaded to this device.")
                 } label: {
                     DownloadGlyph(item: nil)
                 }
@@ -102,7 +102,7 @@ struct DownloadButton: View {
     private func optionToggle(_ option: DownloadOption) -> some View {
         let quality: DownloadQuality? = DownloadQuality.allCases.first { $0.value == option.quality }
         let isSetting: Bool = option.quality == server.app.settings?.downloadQuality.value
-        let name: String = DownloadQuality.companion.parseOrNull(value: option.quality).map { server.display.downloadQuality(quality: $0) } ?? option.quality
+        let name: String = DownloadQuality.companion.parseOrNull(value: option.quality).map { Display.shared.downloadQuality(quality: $0) } ?? option.quality
         return Toggle(name, isOn: Binding(get: { isSetting }, set: { _ in download(quality) }))
         .accessibilityIdentifier("download-\(option.quality)")
     }
@@ -116,7 +116,7 @@ struct DownloadButton: View {
 
     /// Asks for a download, or for a failed one again, saying why it couldn't start.
     private func start(_ asking: @escaping (SessionDownloads) async throws -> DownloadStart) {
-        act { [display = server.display] in display.downloadProblem(start: try await asking($0)) }
+        act { Display.shared.downloadProblem(start: try await asking($0)) }
     }
 
     /// Changes a download, saying why when it fails.
@@ -209,6 +209,32 @@ struct DownloadRing: View {
             if let center {
                 Image(systemName: center).font(.system(size: 8, weight: .bold))
             }
+        }
+    }
+}
+
+/// Under a detail page's actions, once a download is asked for: a small
+/// "Downloaded" when it's ready, else where it is, "Downloading · 42%".
+struct DownloadBadge: View {
+    let workId: String
+    @Environment(ServerModel.self) private var server
+    @Environment(\.kivoPalette) private var palette
+
+    var body: some View {
+        if let item = server.download(of: workId) {
+            Label {
+                Text(DownloadWords.badge(item))
+                    .monospacedDigit()
+            } icon: {
+                Image(systemName: item.status is DownloadStatusReady ? "arrow.down.circle.fill" : "arrow.down.circle")
+            }
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(item.status is DownloadStatusFailed ? palette.danger : palette.textMuted)
+            .padding(.horizontal, KivoTokens.spacing * 2.5)
+            .padding(.vertical, KivoTokens.spacing)
+            .background(palette.surfaceRaised, in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("download-badge")
         }
     }
 }

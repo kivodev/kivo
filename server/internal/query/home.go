@@ -394,16 +394,13 @@ func (s *Service) Home(ctx context.Context, v users.Viewer, kinds ...RowKind) (r
 				rows = append(rows, HomeRow{ID: r.ID, Kind: r.Kind, Library: r.Library, List: r.List, Items: items})
 			}
 		}
-		return nil
+		lists := make([][]WorkSummary, len(rows))
+		for i, r := range rows {
+			lists[i] = r.Items
+		}
+		return decorate(ctx, tx, vw, lists...)
 	})
 	if err != nil {
-		return nil, false, err
-	}
-	lists := make([][]WorkSummary, len(rows))
-	for i, r := range rows {
-		lists[i] = r.Items
-	}
-	if err := s.decorate(ctx, vw, lists...); err != nil {
 		return nil, false, err
 	}
 	return rows, allHidden, nil
@@ -420,7 +417,7 @@ func listRow(ctx context.Context, tx *sql.Tx, vw viewer, l List) ([]WorkSummary,
 	if err != nil {
 		return nil, err
 	}
-	return summaries(ctx, tx, statement{sql: c.page}, append(slices.Clone(c.args), sql.Named("limit", rowLimit), sql.Named("offset", 0)))
+	return summaries(ctx, tx, statement{sql: c.sql}, append(slices.Clone(c.args), sql.Named("limit", rowLimit), sql.Named("offset", 0)))
 }
 
 // bundleSummaries reads the summaries of a library's "Recently Added"

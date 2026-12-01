@@ -147,14 +147,14 @@ func (s *Service) signIn(user id.ID, client string, ip netip.Addr) activity.Sign
 // checkRequest checks and returns the client a sign-in is from. Its session
 // kind defaults to browser.
 func checkRequest(r SignInRequest) (client, error) {
-	return checkClient(client{kind: r.Kind, name: r.Name, id: r.ClientID, device: r.Device}, SessionBrowser)
+	return checkClient(client{kind: r.Kind, name: r.Name, id: r.ClientID, device: r.Device}, SessionBrowser, false)
 }
 
 // checkClient checks the client a session is for and returns it cleaned
-// up. The kind defaults to defaultKind. The name is trimmed. A platform
-// the server doesn't know is left out, and a browser session that names
-// none gets the browser platform.
-func checkClient(c client, defaultKind SessionKind) (client, error) {
+// up. The kind defaults to defaultKind. The name is trimmed, and required
+// when needName is true. A platform the server doesn't know is left out,
+// and a browser session that names none gets the browser platform.
+func checkClient(c client, defaultKind SessionKind, needName bool) (client, error) {
 	switch c.kind {
 	case "":
 		c.kind = defaultKind
@@ -172,17 +172,18 @@ func checkClient(c client, defaultKind SessionKind) (client, error) {
 		c.device.Platform = PlatformBrowser
 	}
 	var err error
-	c.name, err = checkName(c.name)
+	c.name, err = checkName(c.name, needName)
 	return c, err
 }
 
 // maxName is the most runes the name of a session or API key may have.
 const maxName = 100
 
-// checkName returns the trimmed name of a session or API key.
-func checkName(name string) (string, error) {
+// checkName returns the trimmed name of a session, API key or receiver.
+// When required is true, an empty name returns ErrInvalidName.
+func checkName(name string, required bool) (string, error) {
 	name = strings.TrimSpace(name)
-	if !utf8.ValidString(name) || utf8.RuneCountInString(name) > maxName {
+	if (required && name == "") || !utf8.ValidString(name) || utf8.RuneCountInString(name) > maxName {
 		return "", ErrInvalidName
 	}
 	return name, nil

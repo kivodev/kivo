@@ -36,7 +36,7 @@ struct StreamInfoView: View {
 
     private var rows: [Row] {
         guard let play = model.streamInfo else { return [] }
-        let display = model.display
+        let display = Display.shared
         let version = model.version
         let source = { (id: String) in version?.tracks.first { $0.id == id } }
         let selected = play.tracks.filter { $0.selected?.boolValue == true }
@@ -81,8 +81,8 @@ struct StreamInfoView: View {
             rows.append(Row(
                 label: String(localized: "Quality"),
                 value: !limited && source.map { $0 <= cap } == true
-                    ? String(localized: "Original: the file (\(Display.app.bitrate(bps: source ?? 0))) is under your \(Display.app.bitrate(bps: cap)) limit")
-                    : String(localized: "Limited to \(Display.app.bitrate(bps: cap))")
+                    ? String(localized: "Original: the file (\(Display.shared.bitrate(bps: source ?? 0))) is under your \(Display.shared.bitrate(bps: cap)) limit")
+                    : String(localized: "Limited to \(Display.shared.bitrate(bps: cap))")
             ))
         }
         rows.append(Row(
@@ -96,7 +96,7 @@ struct StreamInfoView: View {
             rows.append(Row(label: String(localized: "Client"), value: client))
         }
         if let bitrate = play.bitrateBps {
-            rows.append(Row(label: String(localized: "Bitrate"), value: Display.app.bitrate(bps: bitrate)))
+            rows.append(Row(label: String(localized: "Bitrate"), value: Display.shared.bitrate(bps: bitrate)))
         }
         return rows
     }
@@ -114,7 +114,7 @@ struct StreamInfoView: View {
         guard model.subtitle != SUBTITLES_OFF, let shown = play.tracks.first(where: { $0.type == .subtitle && $0.trackId == model.subtitle }) else {
             return Row(label: label, value: String(localized: "Off"))
         }
-        let display = model.display
+        let display = Display.shared
         let styled = ["ass", "ssa"]
         // A styled track shown plain doesn't name its codec: "Plain (ASS)" would read as styled.
         let plainStyled = track.map { styled.contains($0.codec) } == true && shown.delivery != .burn && !styled.contains(shown.codec ?? "")
@@ -141,7 +141,7 @@ struct StreamInfoView: View {
     /// Why a track isn't as the file has it, with the capability it failed; repackaging is the Container line's.
     private func why(_ track: PlayTrack) -> String? {
         guard let reason = track.reason, reason != .containerUnsupported else { return nil }
-        let why = model.display.reason(code: reason.value)
+        let why = Display.shared.reason(code: reason.value)
         guard let mismatch = track.mismatch else { return why }
         return "\(why) (\(Self.words(mismatch)))"
     }

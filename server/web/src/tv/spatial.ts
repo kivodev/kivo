@@ -12,7 +12,7 @@ import type {
   FocusableComponent,
   LayoutAdapter,
 } from "@noriginmedia/norigin-spatial-navigation";
-import { focusHandles } from "@/features/player/keys";
+import { focusHandles } from "@/lib/keys";
 import { tvMotion } from "./motion";
 import { norigin } from "./norigin";
 

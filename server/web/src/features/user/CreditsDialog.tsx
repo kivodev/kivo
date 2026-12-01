@@ -2,9 +2,9 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/Button";
 import { ModalDialog } from "@/components/ModalDialog";
+import { TvDialogButton } from "@/tv/dialog";
 import { isTv } from "@/tv/flag";
-import { TvDialogButton } from "@/tv/forms/dialog";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { LicensesDialog } from "./LicensesDialog";
 
 /**
@@ -40,11 +40,11 @@ export function CreditsDialog({ isOpen, onClose }: { isOpen: boolean; onClose: (
         <p>
           <Trans>Transcoding by {jellyfinFfmpeg} (GPL)</Trans>
         </p>
-        <TvControl focusKey="credits:licenses">
+        <TvFocusable focusKey="credits:licenses">
           <Button variant="ghost" size="sm" className="-mx-3 mt-3" onPress={() => setLicenses(true)}>
             <Trans>Open source licenses</Trans>
           </Button>
-        </TvControl>
+        </TvFocusable>
       </div>
       <LicensesDialog isOpen={licenses} onClose={() => setLicenses(false)} />
       <div className="mt-5 flex justify-end">

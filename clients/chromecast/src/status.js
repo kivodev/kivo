@@ -3,8 +3,6 @@
 // is a credential: media URLs (the content's and its text tracks') are
 // left out.
 
-import * as legacy from './legacy.js'; // Migration (api-naming): remove after every client has updated past this release.
-
 /**
  * The receiver's own status, which senders draw their menus and stream
  * info from: the play's tracks and choices, up next, and any error. The
@@ -56,7 +54,7 @@ export function sanitizeMediaStatus(mediaStatus, status) {
   if (!mediaStatus) return mediaStatus;
   const out = JSON.parse(JSON.stringify(mediaStatus));
   clean(out, status, 0, true);
-  out.customData = legacy.withStatus({ status }); // Migration (api-naming): remove after every client has updated past this release.
+  out.customData = { status };
   return out;
 }
 
@@ -83,8 +81,7 @@ function clean(v, status, depth, urls) {
   }
   // A load this receiver started keeps its marker, which is no secret.
   if (media) {
-    const data = v.customData?.prepared ? { status, prepared: v.customData.prepared } : { status };
-    v.customData = legacy.withStatus(data); // Migration (api-naming): remove after every client has updated past this release.
+    v.customData = v.customData?.prepared ? { status, prepared: v.customData.prepared } : { status };
   }
   for (const x of Object.values(v)) clean(x, status, depth + 1, urls);
 }

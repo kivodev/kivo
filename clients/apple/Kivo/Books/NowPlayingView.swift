@@ -229,7 +229,7 @@ private struct ChapterSeekBar: View {
             .frame(height: 22)
             .accessibilityElement()
             .accessibilityLabel(Text("Chapter position"))
-            .accessibilityValue(Text(Display.app.clock(ms: elapsed)))
+            .accessibilityValue(Text(Display.shared.clock(ms: elapsed)))
             .accessibilityAdjustableAction { direction in
                 switch direction {
                 case .increment: book.skipForward()
@@ -239,9 +239,9 @@ private struct ChapterSeekBar: View {
             }
             .accessibilityIdentifier("chapterSeek")
             HStack {
-                Text(Display.app.clock(ms: elapsed))
+                Text(Display.shared.clock(ms: elapsed))
                 Spacer()
-                Text(verbatim: "-\(Display.app.clock(ms: duration - elapsed))")
+                Text(verbatim: "-\(Display.shared.clock(ms: duration - elapsed))")
             }
             .font(.caption.monospacedDigit().weight(.medium))
             .foregroundStyle(.secondary)
@@ -328,7 +328,7 @@ private struct BottomRow: View {
                     if running.choice is SleepChoice.EndOfChapter {
                         Label(String(localized: "End of chapter"), systemImage: "moon.zzz.fill")
                     } else {
-                        Label(Display.app.clock(ms: running.seconds * 1000), systemImage: "moon.zzz.fill")
+                        Label(Display.shared.clock(ms: running.seconds * 1000), systemImage: "moon.zzz.fill")
                             .monospacedDigit()
                     }
                 } else {
@@ -395,7 +395,7 @@ private struct ChapterList: View {
                                     .foregroundStyle(current ? palette.accent : palette.text)
                                     .lineLimit(2)
                                 Spacer()
-                                Text(Display.app.clock(ms: Int64(chapter.endMs - chapter.startMs)))
+                                Text(Display.shared.clock(ms: Int64(chapter.endMs - chapter.startMs)))
                                     .font(.subheadline.monospacedDigit())
                                     .foregroundStyle(.secondary)
                             }

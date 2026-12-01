@@ -9,7 +9,6 @@ import { clock, heading, nextLine, remaining, runtime } from '../src/format.js';
 import { deviceOf, identityHeaders } from '../src/identity.js';
 import { Log, debugEnabled, redact } from '../src/log.js';
 import { failureCode, settingsOf, workOf } from '../src/receiver.js';
-import * as legacy from '../src/legacy.js';
 import { receiverStatus, sanitizeMediaStatus, takeToken } from '../src/status.js';
 import * as upnext from '../src/upnext.js';
 import { SERVER_ID, fakeServer } from './fakes.js';
@@ -30,7 +29,6 @@ test('heading', () => {
   const ep = { title: 'Reload', episode: { seasonNumber: 3, number: 4, seriesTitle: 'The Expanse' } };
   assert.deepEqual(heading(ep), { title: 'The Expanse', sub: 'S3 · E4 · Reload' });
   assert.equal(nextLine({ episode: { seasonNumber: 3, number: 5 } }), 'Next · S3 · E5');
-  assert.equal(nextLine({ episode: { season: 2, number: 1 } }), 'Next · S2 · E1'); // Migration (api-naming): remove after every client has updated past this release.
 });
 
 test('capabilities from what the device says', () => {
@@ -134,13 +132,12 @@ test('status never carries the token or media URLs', () => {
   const out = sanitizeMediaStatus(status, receiverStatus({ workId: 'w' }));
   const text = JSON.stringify(out);
   assert.ok(!text.includes('SECRET') && !text.includes('plays/p'), text);
-  // Migration (api-naming): remove after every client has updated past this release.
-  const both = { status: { error: null, workId: 'w' }, kivo: { error: null, workId: 'w' } };
-  assert.deepEqual(out.customData, both);
-  assert.deepEqual(out.media.customData, both);
-  assert.deepEqual(out.items[0].media.customData, both);
+  const expected = { status: { error: null, workId: 'w' } };
+  assert.deepEqual(out.customData, expected);
+  assert.deepEqual(out.media.customData, expected);
+  assert.deepEqual(out.items[0].media.customData, expected);
   const own = sanitizeMediaStatus({ media: { contentId: 'w', customData: { protocol: 3, prepared: 'k1' } } }, {});
-  assert.deepEqual(own.media.customData, { status: {}, prepared: 'k1', kivo: {} }); // Migration (api-naming): remove after every client has updated past this release.
+  assert.deepEqual(own.media.customData, { status: {}, prepared: 'k1' });
 });
 
 test('receiver status', () => {
@@ -207,36 +204,6 @@ test('choosing the server by its ID and protocol', async () => {
   srv = fakeServer({ 'GET server': info(SERVER_ID, 4) });
   await assert.rejects(chooseServer(['http://192.0.2.10:8484'], SERVER_ID, protocols, srv.fetch), (e) => e.kind === 'receiverOutdated');
   assert.ok(new ApiError(410, { code: 'playEnded', message: 'Bedtime' }).problemMessage === 'Bedtime');
-});
-
-// Migration (api-naming): remove after every client has updated past this release.
-test('protocol 2 LOADs, messages, status and server names', () => {
-  // A protocol 2 LOAD reads quality as the local quality.
-  assert.deepEqual(legacy.load({ kivo: 2, serverId: 's', quality: { mode: 'auto' }, remoteQuality: { mode: 'original' } }),
-    { protocol: 3, serverId: 's', localQuality: { mode: 'auto' }, remoteQuality: { mode: 'original' } });
-  const current = { protocol: 3, localQuality: { mode: 'auto' } };
-  assert.equal(legacy.load(current), current);
-  assert.deepEqual(legacy.load({ kivo: 1 }), { kivo: 1 });
-
-  assert.deepEqual(legacy.message({ type: 'kivo.upNext', action: 'playNow' }), { type: 'kivo.playNext' });
-  assert.deepEqual(legacy.message({ type: 'kivo.upNext', action: 'hide' }), { type: 'kivo.hideUpNext' });
-  assert.deepEqual(legacy.message({ type: 'kivo.setDialogueBoost', on: true }), { type: 'kivo.setDialogueBoost', on: true, enabled: true });
-  assert.deepEqual(legacy.message({ type: 'kivo.setQuality', quality: { mode: 'auto' } }), { type: 'kivo.setQuality', quality: { mode: 'auto' }, localQuality: { mode: 'auto' } });
-  const boost = { type: 'kivo.setDialogueBoost', enabled: false };
-  assert.equal(legacy.message(boost), boost);
-
-  assert.deepEqual(legacy.status({ workId: 'w', upNext: { phase: 'countingDown', secondsLeft: 7 } }), { workId: 'w', upNext: { phase: 'showing', secondsLeft: 7 } });
-  assert.deepEqual(legacy.withStatus({ status: { upNext: { phase: 'stillWatching', secondsLeft: 0 } } }),
-    { status: { upNext: { phase: 'stillWatching', secondsLeft: 0 } }, kivo: { upNext: { phase: 'stillWatching', secondsLeft: 0 } } });
-  assert.deepEqual(legacy.statusMessage({ type: 'kivo.status', error: null, upNext: { phase: 'countingDown', secondsLeft: 3 } }),
-    { type: 'kivo.status', error: null, upNext: { phase: 'countingDown', secondsLeft: 3 }, kivo: { error: null, upNext: { phase: 'showing', secondsLeft: 3 } } });
-
-  assert.deepEqual(legacy.settings({ localQuality: { mode: 'auto' }, remoteQuality: { mode: 'auto' } }),
-    { localQuality: { mode: 'auto' }, remoteQuality: { mode: 'auto' }, quality: { mode: 'auto' } });
-  assert.deepEqual(legacy.capabilities({ video: [{ codec: 'h264', maxFrameRate: 30 }, { codec: 'vp9' }], audio: [] }),
-    { video: [{ codec: 'h264', maxFrameRate: 30, maxFramerate: 30 }, { codec: 'vp9' }], audio: [] });
-  assert.equal(legacy.season({ seasonNumber: 3, season: 9 }), 3);
-  assert.equal(legacy.season({ season: 2 }), 2);
 });
 
 test('helpers', () => {

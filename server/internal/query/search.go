@@ -14,7 +14,7 @@ import (
 
 // In the search statements, @match is the query's words, each quoted, with
 // the last one a prefix. @key is the query as store.SearchKey makes it.
-// match_rank is store.MatchRank, an FTS5 auxiliary function.
+// match_rank is store's FTS5 auxiliary function.
 
 // searchWorks lists the works with every word of the query in their titles,
 // alternative titles or people, best first. Works whose title matches come
@@ -173,17 +173,17 @@ func (s *Service) Search(ctx context.Context, v users.Viewer, q string, limit in
 			return err
 		}
 		colls, err := rowsOf(ctx, tx, searchCollections, args, scanCollection)
+		if err != nil {
+			return err
+		}
 		if colls != nil {
 			out.Collections = colls
 		}
-		return err
+		if err := decorate(ctx, tx, vw, out.Works); err != nil {
+			return err
+		}
+		return withCollectionImages(ctx, tx, vw, out.Collections)
 	})
-	if err == nil {
-		err = s.decorate(ctx, vw, out.Works)
-	}
-	if err == nil {
-		err = s.withCollectionImages(ctx, vw, out.Collections)
-	}
 	<-done
 	if err := cmp.Or(err, peopleErr); err != nil {
 		return Results{}, err

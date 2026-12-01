@@ -45,10 +45,12 @@ import com.mmcdole.kivo.android.mobile.home.shownKinds
 import com.mmcdole.kivo.android.mobile.app.MobileNav
 import com.mmcdole.kivo.android.mobile.library.libraryIcon
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize
+import com.mmcdole.kivo.android.settings.languageName
+import com.mmcdole.kivo.android.settings.languageOptions
 import com.mmcdole.kivo.api.models.HomeRowKind
 import com.mmcdole.kivo.api.models.ListKind
 import com.mmcdole.kivo.api.models.PlaybackPreferences
@@ -59,7 +61,6 @@ import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.downloads.downloadQuality
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.DownloadQuality
-import java.util.Locale
 
 @Composable
 private fun preferences(session: ServerSession) = viewModel {
@@ -225,7 +226,7 @@ fun QualitySettingsScreen(session: ServerSession, nav: MobileNav) {
 }
 
 @Composable
-private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remote_cap, display.bitrate(bps)))
+private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remote_cap, Display.bitrate(bps)))
 
 /**
  * Downloads: the quality videos download at, whether they may use mobile
@@ -235,7 +236,7 @@ private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remot
 @Composable
 fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
     val qualityLabel = stringResource(R.string.mobile_download_quality)
-    val qualities = DownloadQuality.entries.map { Choice(it, display.downloadQuality(it)) }
+    val qualities = DownloadQuality.entries.map { Choice(it, Display.downloadQuality(it)) }
     val cellular = stringResource(R.string.mobile_cellular_downloads)
     val cellularNote = stringResource(R.string.mobile_cellular_downloads_note)
     val usedLabel = stringResource(R.string.mobile_storage_used)
@@ -245,7 +246,7 @@ fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
         item { ChoiceRow(qualityLabel, qualities, settings.downloadQuality, "downloadQuality") { model.setDownloadQuality(it) } }
         item { Toggle(cellular, settings.cellularDownloads, "cellularDownloads", detail = cellularNote) { model.setCellularDownloads(it) } }
         state.storage?.let { storage ->
-            item { Info(usedLabel, display.size(storage.usedBytes)) }
+            item { Info(usedLabel, Display.size(storage.usedBytes)) }
         }
         item { DeleteAllRow { confirm = true } }
     })
@@ -364,11 +365,7 @@ private fun LazyItemScope.OrderedSwitch(
 private fun languageChoices(): List<Choice<String?>> {
     val locale = LocalConfiguration.current.locales[0]
     return remember(locale) {
-        Locale.getISOLanguages()
-            .map { code -> Choice<String?>(Locale.forLanguageTag(code).toLanguageTag(), languageName(code, locale)) }
-            .filter { it.label.isNotBlank() && it.label != it.id }
-            .distinctBy { it.label }
-            .sortedBy { it.label.lowercase(locale) }
+        languageOptions(locale).map { Choice<String?>(it.tag, it.name) }
     }
 }
 
@@ -379,6 +376,3 @@ private fun withChosen(choices: List<Choice<String?>>, chosen: String?): List<Ch
     val locale = LocalConfiguration.current.locales[0]
     return choices.take(1) + Choice<String?>(chosen, languageName(chosen, locale)) + choices.drop(1)
 }
-
-private fun languageName(tag: String, locale: Locale): String =
-    Locale.forLanguageTag(tag).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }

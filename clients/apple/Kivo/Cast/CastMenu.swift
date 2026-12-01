@@ -87,7 +87,7 @@ struct CastMenu: View {
 
     /// "23:38 · Playing", "Paused" or "Loading".
     private var state: String {
-        let time = Display.app.clock(ms: cast.positionMs)
+        let time = Display.shared.clock(ms: cast.positionMs)
         if cast.waiting { return String(localized: "Loading") }
         return cast.playing ? String(localized: "\(time) · Playing") : String(localized: "\(time) · Paused")
     }

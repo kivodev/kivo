@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.app.PlayerRoute
-import com.mmcdole.kivo.android.mobile.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.android.player.LoadedPlayer
 import com.mmcdole.kivo.android.player.Media3Engine
 import com.mmcdole.kivo.android.player.VideoEngine
@@ -66,7 +66,7 @@ class PlayerViewModel(
     val previous = Channel<String>(Channel.BUFFERED)
 
     init {
-        viewModelScope.launch { video.controller.state.collect { s -> mutableState.update { it.copy(playback = s) } } }
+        viewModelScope.launch { video.playback.collect { s -> mutableState.update { it.copy(playback = s) } } }
         viewModelScope.launch { video.screen.collect { s -> mutableState.update { it.copy(screen = s) } } }
         // The media session's title and its Previous and Next, as the work says.
         viewModelScope.launch {
@@ -75,7 +75,7 @@ class PlayerViewModel(
                 val episode = work.episode
                 engine.metadata = MediaMetadata.Builder()
                     .setTitle(work.title)
-                    .setArtist(episode?.let { "${it.seriesTitle} · ${display.episodeCode(it)}" })
+                    .setArtist(episode?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
                     .build()
                 engine.playPrevious = episode?.previousId?.let { id -> { previous.trySend(id).let {} } }
                 engine.playNext = video::playNext.takeIf { episode?.nextId != null }
@@ -90,31 +90,19 @@ class PlayerViewModel(
     fun handOff(): PlayerRoute? {
         val playback = state.value.playback
         val play = playback.play ?: return null
-        video.controller.stopOnExit()
+        video.stopOnExit()
         return PlayerRoute(play.workId, versionId = play.versionId, audioTrackId = playback.audioTrackId, subtitleTrackId = playback.subtitleTrackId, positionMs = playback.positionMs)
     }
 
-    fun togglePlay() {
-        video.userActivity()
-        video.controller.togglePlay()
-    }
+    fun togglePlay() = video.togglePlay()
 
-    fun seek(positionMs: Long) {
-        video.userActivity()
-        video.controller.seek(positionMs)
-    }
+    fun seek(positionMs: Long) = video.seek(positionMs)
 
     /** Back 10 or forward 30 seconds from the controls, which show. */
-    fun skip(deltaMs: Long) {
-        video.showControls()
-        video.controller.skip(deltaMs)
-    }
+    fun skip(deltaMs: Long) = video.skip(deltaMs)
 
     /** A double tap's skip on one side of the video: someone is watching, and the controls stay as they are. */
-    fun nudge(forward: Boolean) {
-        video.userActivity()
-        video.controller.skip(if (forward) SKIP_FORWARD_MS else -SKIP_BACK_MS)
-    }
+    fun nudge(forward: Boolean) = video.nudge(if (forward) SKIP_FORWARD_MS else -SKIP_BACK_MS)
 
     /** A tap on the video: the controls hide while playing, and show otherwise. */
     fun toggleControls() = video.toggleControls()
@@ -159,12 +147,12 @@ class PlayerViewModel(
     }
 
     /** The app went to the background or the screen locked, outside picture in picture: the play stops. */
-    fun stopOnExit() = video.controller.stopOnExit()
+    fun stopOnExit() = video.stopOnExit()
 
     /** Back in front: the play starts again where it stopped. */
-    fun restore() = video.controller.restore()
+    fun restore() = video.restore()
 
-    fun retry() = video.controller.retry()
+    fun retry() = video.retry()
 
     override fun onCleared() {
         video.dispose()

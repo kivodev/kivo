@@ -488,11 +488,4 @@ internal fun LibrariesPage(session: ServerSession) {
 
 /** Languages by name, from the platform's locale data, as BCP 47 tags. */
 private fun languageChoices(locale: Locale): List<Choice> =
-    Locale.getISOLanguages()
-        .map { code -> Choice(Locale.forLanguageTag(code).toLanguageTag(), languageName(code, locale)) }
-        .filter { it.label.isNotBlank() && it.label != it.id }
-        .distinctBy { it.label }
-        .sortedBy { it.label.lowercase(locale) }
-
-private fun languageName(tag: String, locale: Locale): String =
-    Locale.forLanguageTag(tag).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+    languageOptions(locale).map { Choice(it.tag, it.name) }

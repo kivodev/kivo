@@ -98,14 +98,14 @@ struct PlayableDetail: View {
     private var details: [String] {
         var parts: [String] = []
         if let episode = work.episode {
-            parts.append(Display.app.episodeCode(episode: episode))
+            parts.append(Display.shared.episodeCode(episode: episode))
             if let date = airDate(episode) {
                 parts.append(date.formatted(date: .abbreviated, time: .omitted))
             }
         } else if let year = work.year {
             parts.append(String(year.intValue))
         }
-        if let ms = work.durationMs?.int64Value { parts.append(Display.app.runtime(ms: ms)) }
+        if let ms = work.durationMs?.int64Value { parts.append(Display.shared.runtime(ms: ms)) }
         if let rating = work.communityRatingText { parts.append(rating) }
         if let content = work.contentRating { parts.append(content) }
         if work.episode == nil, let genres = page.work?.genres, !genres.isEmpty {
@@ -127,7 +127,7 @@ struct PlayableDetail: View {
         guard let resumeMs = work.resumeMs else { return nil }
         let position = page.work.map { $0.resumeAt(versionId: versionId)?.int64Value } ?? resumeMs
         guard let position else { return nil }
-        return String(localized: "Resume \(Display.app.clock(ms: position))")
+        return String(localized: "Resume \(Display.shared.clock(ms: position))")
     }
 
     /// The download Play plays, once it's ready.
@@ -274,7 +274,7 @@ private struct TrackChoices: View {
                         choice(String(localized: "Version"), systemImage: "film", value: versionName) {
                             Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
                                 ForEach(work.versions, id: \.id) { version in
-                                    Text("\(version.name) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
+                                    Text("\(version.name) · \(Display.shared.size(bytes: version.sizeBytes))").tag(version.id)
                                 }
                             }
                         }
@@ -294,7 +294,6 @@ private struct TrackChoices: View {
                 if let version {
                     NavigationStack {
                         SubtitleSearchView(
-                            display: server.display,
                             search: { try await server.session.playback.subtitleResults(version: version) },
                             download: { result in
                                 let track = try await server.session.playback.addSubtitle(version: version, resultId: result.id)

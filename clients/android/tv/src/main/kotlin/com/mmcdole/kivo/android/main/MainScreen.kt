@@ -82,7 +82,7 @@ import com.mmcdole.kivo.android.settings.LicenseTextPage
 import com.mmcdole.kivo.android.settings.LicensesPage
 import com.mmcdole.kivo.android.settings.SettingsScreen
 import com.mmcdole.kivo.android.theme.Kivo
-import com.mmcdole.kivo.android.ui.display
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
@@ -160,7 +160,7 @@ fun MainScreen(session: ServerSession, onExit: () -> Unit) {
     // A mark a card or page made that failed says so once, over any screen.
     val context = LocalContext.current
     LaunchedEffect(session) {
-        session.session.library.marks.problems.collect { Toast.makeText(context, display.problem(it), Toast.LENGTH_SHORT).show() }
+        session.session.library.marks.problems.collect { Toast.makeText(context, Display.problem(it), Toast.LENGTH_SHORT).show() }
     }
 
     // A Watch Next program opens its work's page over Home.

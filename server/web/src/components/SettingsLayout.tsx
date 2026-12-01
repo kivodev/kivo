@@ -1,7 +1,7 @@
 import { Trans } from "@lingui/react/macro";
 import { createContext, type ReactNode, useContext, useEffect, useId, useRef } from "react";
 import { isTv } from "@/tv/flag";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { Button } from "./Button";
 import { FormError } from "./FormError";
 import { Icon } from "./Icon";
@@ -204,9 +204,9 @@ export function SettingsRow({
       {children && focusable ? (
         // On TV the whole line takes focus and lights up to the row's
         // edges, and OK presses its control.
-        <TvControl focusKey={`setting:${id}`} kind="row" className="-mx-4 -my-3.5 px-4 py-3.5">
+        <TvFocusable focusKey={`setting:${id}`} kind="row" className="-mx-4 -my-3.5 px-4 py-3.5">
           {line}
-        </TvControl>
+        </TvFocusable>
       ) : (
         line
       )}
@@ -214,11 +214,11 @@ export function SettingsRow({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <FormError id={labels.errorId}>{error}</FormError>
           {onRetry && (
-            <TvControl focusKey={`setting:${id}:retry`}>
+            <TvFocusable focusKey={`setting:${id}:retry`}>
               <Button size="sm" variant="ghost" onPress={onRetry}>
                 <Trans>Retry</Trans>
               </Button>
-            </TvControl>
+            </TvFocusable>
           )}
         </div>
       )}

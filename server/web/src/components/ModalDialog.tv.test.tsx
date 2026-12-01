@@ -3,8 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { i18n } from "@/i18n";
-import { TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { focusTv, TV_CONTENT } from "@/tv/spatial";
 import { startTv, stopTv } from "@/tv/start";
 import { ModalDialog, useDismissal } from "./ModalDialog";
@@ -28,12 +27,12 @@ function EditForm({ onClose }: { onClose: () => void }) {
   useDismissal("ask");
   return (
     <>
-      <TvControl focusKey="edit:name">
+      <TvFocusable focusKey="edit:name">
         <input aria-label="Name" />
-      </TvControl>
-      <TvControl focusKey="edit:close" onPress={onClose}>
+      </TvFocusable>
+      <TvFocusable focusKey="edit:close" onPress={onClose}>
         <button type="button">Close</button>
-      </TvControl>
+      </TvFocusable>
     </>
   );
 }
@@ -42,9 +41,9 @@ function Screen() {
   const [open, setOpen] = useState(false);
   return (
     <TvFocusGroup focusKey={TV_CONTENT}>
-      <TvControl focusKey="opener" onPress={() => setOpen(true)}>
+      <TvFocusable focusKey="opener" onPress={() => setOpen(true)}>
         <button type="button">Edit</button>
-      </TvControl>
+      </TvFocusable>
       <ModalDialog isOpen={open} onClose={() => setOpen(false)} title="Edit">
         <EditForm onClose={() => setOpen(false)} />
       </ModalDialog>

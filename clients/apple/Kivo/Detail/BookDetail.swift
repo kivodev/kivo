@@ -55,7 +55,7 @@ struct BookDetail: View {
     private var details: [String] {
         var parts: [String] = []
         if let year = work.year { parts.append(String(year.intValue)) }
-        if let ms = work.durationMs?.int64Value { parts.append(Display.app.runtime(ms: ms)) }
+        if let ms = work.durationMs?.int64Value { parts.append(Display.shared.runtime(ms: ms)) }
         if let genres = page.work?.genres, !genres.isEmpty { parts.append(genres.prefix(2).joined(separator: ", ")) }
         return parts
     }
@@ -99,7 +99,7 @@ struct BookDetail: View {
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: KivoTokens.spacing * 2)
-                Text(Display.app.clock(ms: Int64(chapter.startMs)))
+                Text(Display.shared.clock(ms: Int64(chapter.startMs)))
                     .font(.subheadline.monospacedDigit())
                     .foregroundStyle(palette.textMuted)
             }

@@ -204,10 +204,7 @@ func (s *Service) session(r dbq.SessionRow) Session {
 // an expired one, returns ErrNotFound. The name is trimmed, and must be 1
 // to 100 characters.
 func (s *Service) RenameSession(ctx context.Context, by Caller, session id.ID, name string) (Session, error) {
-	name, err := checkName(name)
-	if err == nil && name == "" {
-		err = ErrInvalidName
-	}
+	name, err := checkName(name, true)
 	if err != nil {
 		return Session{}, err
 	}

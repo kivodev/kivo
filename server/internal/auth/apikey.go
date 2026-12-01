@@ -31,12 +31,9 @@ type APIKey struct {
 // CreateAPIKey creates an API key for by and returns it with its token. by
 // must be an admin, which api checks. Only the token's hash is stored.
 func (s *Service) CreateAPIKey(ctx context.Context, by Caller, k NewAPIKey) (IssuedAPIKey, error) {
-	name, err := checkName(k.Name)
+	name, err := checkName(k.Name, true)
 	if err != nil {
 		return IssuedAPIKey{}, err
-	}
-	if name == "" {
-		return IssuedAPIKey{}, ErrInvalidName
 	}
 	token, hash := newCredential(apiKeyCredential)
 	key := APIKey{ID: id.New(), Name: name, Created: time.Now().Truncate(time.Millisecond)}

@@ -21,9 +21,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     var pitchAlgorithm: AVAudioTimePitchAlgorithm = .timeDomain
 
     /// Media URLs are relative to the API root and carry the play, so they need no token; a download's are absolute `file:` URLs.
-    /// The root is at the server's address in use as each item loads.
-    private var mediaBase: URL { URL(string: baseUrl() + "/api/v1/") ?? URL(fileURLWithPath: "/") }
-    private let baseUrl: () -> String
+    /// Resolved through the session at the server's address in use as each item loads.
+    private let mediaUrl: (String) -> String
     private var events: (any PlayerEngineEvents)?
     private var hls = false
     private var parts: [URL] = []
@@ -43,8 +42,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     private var notifications: [NSObjectProtocol] = []
     private var timeObserver: Any?
 
-    init(baseUrl: @escaping () -> String, subtitleStyle: SubtitleStyle) {
-        self.baseUrl = baseUrl
+    init(mediaUrl: @escaping (String) -> String, subtitleStyle: SubtitleStyle) {
+        self.mediaUrl = mediaUrl
         self.subtitleStyle = subtitleStyle
         super.init()
         // Kivo picks the subtitle: the system's caption preferences don't add one.
@@ -379,7 +378,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     /// A media URL the play names, relative to the API root, or a download's file.
     func mediaURL(_ relative: String) -> URL {
-        URL(string: relative, relativeTo: mediaBase)?.absoluteURL ?? mediaBase
+        URL(string: mediaUrl(relative)) ?? URL(fileURLWithPath: "/")
     }
 
     private func time(_ ms: Int64) -> CMTime {

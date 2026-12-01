@@ -13,11 +13,11 @@ import (
 	"time"
 )
 
-// Snapshot writes a consistent copy of the database to dst. It checks for
+// snapshot writes a consistent copy of the database to dst. It checks for
 // free space of twice the database size and runs quick_check. It then
 // runs VACUUM INTO a temp file on its own short-lived connection, and
 // renames the file into place.
-func (db *DB) Snapshot(ctx context.Context, dst string) error {
+func (db *DB) snapshot(ctx context.Context, dst string) error {
 	size, err := fileSize(db.path)
 	if err != nil {
 		return err
@@ -66,7 +66,7 @@ func (db *DB) Backup(ctx context.Context, dir string, keep int) (string, error) 
 	}
 	name := backupPrefix + time.Now().UTC().Format("20060102-150405.000") + backupSuffix
 	dst := filepath.Join(dir, name)
-	if err := db.Snapshot(ctx, dst); err != nil {
+	if err := db.snapshot(ctx, dst); err != nil {
 		return "", err
 	}
 

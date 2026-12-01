@@ -19,10 +19,9 @@ import (
 // into units. It holds the unit being identified and that unit's NFO
 // files.
 type snapshot struct {
-	lib    catalog.Library
-	parser parse.Parser
-	unit   *unit
-	nfos   map[string][]byte // NFO files by path, read from the first folder that has them
+	lib  catalog.Library
+	unit *unit
+	nfos map[string][]byte // NFO files by path, read from the first folder that has them
 }
 
 // folderKey names what is identified together with a file at rel. That is
@@ -58,23 +57,23 @@ func newParser() parse.Parser { return parse.Parser{Today: parse.DateOf(time.Now
 // the unit's NFO files. The unit is nil when f isn't catalogued, such as a
 // sample.
 func (i *Identifier) readSnapshot(ctx context.Context, lib catalog.Library, f catalog.File) (*snapshot, error) {
-	p, units, err := i.classifyFolder(ctx, lib, f)
+	units, err := i.classifyFolder(ctx, lib, f)
 	if err != nil {
 		return nil, err
 	}
 	for _, u := range units {
 		if u.has(f.ID) {
-			return i.unitSnapshot(lib, p, u)
+			return i.unitSnapshot(lib, u)
 		}
 	}
-	return &snapshot{lib: lib, parser: p}, nil
+	return &snapshot{lib: lib}, nil
 }
 
 // classifyFolder gathers the present files of the folder that file f is
 // identified with, from every folder of its library, and classifies them
 // into units. A file outside any folder is a unit of its own while it is
 // present.
-func (i *Identifier) classifyFolder(ctx context.Context, lib catalog.Library, f catalog.File) (parse.Parser, []*unit, error) {
+func (i *Identifier) classifyFolder(ctx context.Context, lib catalog.Library, f catalog.File) ([]*unit, error) {
 	p := newParser()
 	folder := folderOf(lib.Kind, f.RelPath)
 	var files []file
@@ -85,25 +84,25 @@ func (i *Identifier) classifyFolder(ctx context.Context, lib catalog.Library, f 
 		for _, r := range lib.Folders {
 			rows, err := i.q.FolderFiles(ctx, dbq.FolderFilesParams{FolderID: r.ID, Dir: folder})
 			if err != nil {
-				return p, nil, err
+				return nil, err
 			}
 			for _, row := range rows {
 				fl := file{ID: row.ID, Rel: row.RelPath, Size: row.Size, Gen: row.Generation}
 				if row.Tags.Valid {
 					if err := json.Unmarshal([]byte(row.Tags.String), &fl.tags); err != nil {
-						return p, nil, err
+						return nil, err
 					}
 				}
 				files = append(files, fl)
 			}
 		}
 	}
-	return p, classify(p, lib.Kind, folder, files), nil
+	return classify(p, lib.Kind, folder, files), nil
 }
 
 // unitSnapshot returns a snapshot of u with its NFO files read.
-func (i *Identifier) unitSnapshot(lib catalog.Library, p parse.Parser, u *unit) (*snapshot, error) {
-	s := &snapshot{lib: lib, parser: p, unit: u, nfos: map[string][]byte{}}
+func (i *Identifier) unitSnapshot(lib catalog.Library, u *unit) (*snapshot, error) {
+	s := &snapshot{lib: lib, unit: u, nfos: map[string][]byte{}}
 	if len(u.nfos) == 0 {
 		return s, nil
 	}

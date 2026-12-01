@@ -43,7 +43,6 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun SubtitleSearchPanel(
-    display: Display,
     search: suspend () -> List<SubtitleResult>,
     download: suspend (SubtitleResult) -> Unit,
     onDismiss: () -> Unit,
@@ -87,7 +86,7 @@ fun SubtitleSearchPanel(
     SidePanel(stringResource(R.string.search_subtitles_title), onDismiss) {
         val shown = results
         val message = when {
-            problem != null -> display.problem(problem!!) { DateFormat.getTimeFormat(context).format(Date(it)) }
+            problem != null -> Display.problem(problem!!) { DateFormat.getTimeFormat(context).format(Date(it)) }
             shown == null -> stringResource(R.string.loading)
             shown.isEmpty() -> stringResource(R.string.no_subtitles_found)
             else -> null
@@ -104,7 +103,7 @@ fun SubtitleSearchPanel(
             KeepInView {
                 LazyColumn(Modifier.weight(1f, fill = false), contentPadding = PaddingValues(bottom = Kivo.space(6))) {
                     itemsIndexed(shown, key = { _, r -> r.id }) { i, result ->
-                        val name = display.subtitleResultName(result, exactMatch)
+                        val name = Display.subtitleResultName(result, exactMatch)
                         val busy = downloading == result.id
                         DenseListItem(
                             selected = false,

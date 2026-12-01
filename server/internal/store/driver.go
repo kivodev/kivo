@@ -52,7 +52,7 @@ func foldFunc(ctx sqlite3.Context, arg ...sqlite3.Value) {
 }
 
 // matchRankFunc is the FTS5 auxiliary function match_rank(table, text,
-// key). It returns the row's MatchRank, computed from the columns that
+// key). It returns the row's matchRank, computed from the columns that
 // hold every phrase of the query.
 func matchRankFunc(fts fts5.Context, ctx sqlite3.Context, arg ...sqlite3.Value) {
 	all := ^uint64(0)
@@ -71,7 +71,7 @@ func matchRankFunc(fts fts5.Context, ctx sqlite3.Context, arg ...sqlite3.Value) 
 		}
 		all &= in
 	}
-	ctx.ResultInt(MatchRank(arg[0].Text(), arg[1].Text(), all))
+	ctx.ResultInt(matchRank(arg[0].Text(), arg[1].Text(), all))
 }
 
 // openWriter opens the writer pool. Its transactions take BEGIN IMMEDIATE,

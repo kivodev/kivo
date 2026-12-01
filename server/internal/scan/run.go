@@ -53,7 +53,7 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 		return err
 	}
 	dirs := s.take(lib)
-	tasks.Progress(ctx, StepWalk, 0, len(l.Folders))
+	tasks.Progress(ctx, stepWalk, 0, len(l.Folders))
 	for i, f := range l.Folders {
 		walk := []string{"."}
 		if dirs != nil {
@@ -68,7 +68,7 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 				slog.WarnContext(ctx, "scan: folder left for the next scan", "folder", f.Path, "dir", d, "err", err)
 			}
 		}
-		tasks.Progress(ctx, StepWalk, i+1, len(l.Folders))
+		tasks.Progress(ctx, stepWalk, i+1, len(l.Folders))
 	}
 	if err := s.probeAll(ctx, l); err != nil {
 		return err

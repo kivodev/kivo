@@ -59,7 +59,7 @@ func (s *Service) Unmatched(ctx context.Context, v users.Viewer, lib id.ID, afte
 	if err != nil {
 		return Page[WorkSummary]{}, err
 	}
-	var items []WorkSummary
+	var g Page[WorkSummary]
 	err = s.db.Read(ctx, func(tx *sql.Tx) error {
 		type row struct {
 			work, library id.ID
@@ -83,20 +83,18 @@ func (s *Service) Unmatched(ctx context.Context, v users.Viewer, lib id.ID, afte
 		if err != nil {
 			return err
 		}
+		var items []WorkSummary
 		for _, r := range rows {
 			c := byWork[r.work]
 			c.SortTitle, c.library, c.Path = r.sortTitle, r.library, parsedFrom(c.Kind, r.folder, r.rel)
 			items = append(items, c)
 		}
-		return nil
+		g = page(items, limit, 0, func(c WorkSummary) position {
+			return position{List: list, Library: c.library, Title: c.SortTitle, ID: c.ID}
+		})
+		return decorate(ctx, tx, vw, g.Items)
 	})
 	if err != nil {
-		return Page[WorkSummary]{}, err
-	}
-	g := page(items, limit, 0, func(c WorkSummary) position {
-		return position{List: list, Library: c.library, Title: c.SortTitle, ID: c.ID}
-	})
-	if err := s.decorate(ctx, vw, g.Items); err != nil {
 		return Page[WorkSummary]{}, err
 	}
 	return g, nil

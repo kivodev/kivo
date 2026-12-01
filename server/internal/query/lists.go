@@ -131,26 +131,24 @@ func (s *Service) Lists(ctx context.Context, v users.Viewer) ([]List, error) {
 // CountedLists returns the user's lists with each smart list's count and
 // each list's first works, for the screen that shows them.
 func (s *Service) CountedLists(ctx context.Context, v users.Viewer) ([]List, error) {
-	out, err := s.Lists(ctx, v)
-	if err != nil {
-		return nil, err
-	}
 	vw := viewerOf(v)
 	now := time.Now()
-	firsts := make([][]WorkSummary, len(out))
-	err = s.db.Read(ctx, func(tx *sql.Tx) error {
+	var out []List
+	var firsts [][]WorkSummary
+	err := s.db.Read(ctx, func(tx *sql.Tx) error {
+		var err error
+		if out, err = rowsOf(ctx, tx, listsOfUser, vw.args(), scanList); err != nil {
+			return err
+		}
+		firsts = make([][]WorkSummary, len(out))
 		for i := range out {
-			var err error
 			if firsts[i], err = firstWorks(ctx, tx, vw, &out[i], now); err != nil {
 				return err
 			}
 		}
-		return nil
+		return decorate(ctx, tx, vw, firsts...)
 	})
 	if err != nil {
-		return nil, err
-	}
-	if err := s.decorate(ctx, vw, firsts...); err != nil {
 		return nil, err
 	}
 	for i := range out {
@@ -167,12 +165,12 @@ func firstWorks(ctx context.Context, tx *sql.Tx, vw viewer, l *List, now time.Ti
 	if !ok {
 		return nil, nil
 	}
-	c := compile(q, vw, now, listSeed(l.ID, now), nil, rd)
+	c := compile(q, vw, now, listSeed(l.ID, now), nil, rd, l.Smart != nil)
 	args := append(c.args, sql.Named("limit", rowLimit), sql.Named("offset", 0))
 	if l.Smart == nil {
-		return summaries(ctx, tx, statement{sql: c.page}, args)
+		return summaries(ctx, tx, statement{sql: c.sql}, args)
 	}
-	works, total, _, err := countedSummaries(ctx, tx, statement{sql: c.counted}, args, false)
+	works, total, _, err := countedSummaries(ctx, tx, statement{sql: c.sql}, args, false)
 	l.Works = total
 	return works, err
 }
@@ -204,8 +202,7 @@ func (s *Service) ListWorks(ctx context.Context, v users.Viewer, list id.ID, kin
 		return GridPage[WorkSummary]{}, err
 	}
 	vw := viewerOf(v)
-	var items []WorkSummary
-	var total int
+	var out GridPage[WorkSummary]
 	err = s.db.Read(ctx, func(tx *sql.Tx) error {
 		l := List{ID: list}
 		var saved sql.NullString
@@ -220,16 +217,21 @@ func (s *Service) ListWorks(ctx context.Context, v users.Viewer, list id.ID, kin
 		}
 		q, rd, ok := l.reads()
 		if !ok {
+			out = gridPage[WorkSummary](nil, 0, nil)
 			return nil
 		}
 		now := time.Now()
-		items, total, _, err = readQuery(ctx, tx, vw, q, listSeed(list, now), kinds, rd, o.Offset, limit, now)
+		items, total, _, err := readQuery(ctx, tx, vw, q, listSeed(list, now), kinds, rd, o.Offset, limit, now)
+		if err != nil {
+			return err
+		}
+		out, err = summaryPage(ctx, tx, vw, items, total, nil)
 		return err
 	})
 	if err != nil {
 		return GridPage[WorkSummary]{}, err
 	}
-	return s.summaryPage(ctx, vw, items, total, nil)
+	return out, nil
 }
 
 // listOwner reads a list of the user's: its rules, NULL for a manual list,

@@ -44,7 +44,7 @@ struct PlaybackSettingsSheet: View {
                     }
                     if let work = model.work, work.versions.count > 1, !model.offline {
                         NavigationLink {
-                            ChoiceList(title: String(localized: "Version"), items: work.versions, id: \.id, label: { "\($0.name) · \(Display.app.size(bytes: $0.sizeBytes))" }, chosen: { $0.id == model.version?.id }, enabled: \.available) {
+                            ChoiceList(title: String(localized: "Version"), items: work.versions, id: \.id, label: { "\($0.name) · \(Display.shared.size(bytes: $0.sizeBytes))" }, chosen: { $0.id == model.version?.id }, enabled: \.available) {
                                 model.chooseVersion($0.id)
                             }
                         } label: {
@@ -89,7 +89,7 @@ struct PlaybackSettingsSheet: View {
 
     /// A quality as the menu lists it, Original with the file's bitrate: "Original · 20 Mb/s".
     private func qualityLabel(_ option: QualityOption) -> String {
-        model.display.quality(option: option, sourceBps: model.version?.bitrateBps)
+        Display.shared.quality(option: option, sourceBps: model.version?.bitrateBps)
     }
 
     /// The quality playing; one the server's ladder doesn't offer plays as Auto.

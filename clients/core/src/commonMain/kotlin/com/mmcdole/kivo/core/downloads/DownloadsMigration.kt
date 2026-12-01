@@ -35,15 +35,14 @@ internal fun withTrackNames(work: String): String {
     val json = kivoJson.parseToJsonElement(work) as? JsonObject ?: return work
     val versions = json["versions"] as? JsonArray ?: return work
     if (versions.all { it !is JsonObject || "name" in it }) return work
-    val display = Display()
     fun JsonObject.text(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
     fun track(t: JsonObject): JsonObject {
         if ("name" in t) return t
-        val name = if (t.text("type") == "video") display.codec(t.text("codec").orEmpty()) else display.language(t.text("language"))
+        val name = if (t.text("type") == "video") Display.codec(t.text("codec").orEmpty()) else Display.language(t.text("language"))
         return JsonObject(t + mapOf("name" to JsonPrimitive(name), "fullName" to JsonPrimitive(name)))
     }
     fun version(v: JsonObject): JsonObject {
-        val name = v.text("edition") ?: v.text("resolution")?.let { Resolution.of(it).takeIf { r -> r != Resolution.Unknown }?.let(display::resolution) ?: it }.orEmpty()
+        val name = v.text("edition") ?: v.text("resolution")?.let { Resolution.of(it).takeIf { r -> r != Resolution.Unknown }?.let(Display::resolution) ?: it }.orEmpty()
         val tracks = (v["tracks"] as? JsonArray)?.map { (it as? JsonObject)?.let(::track) ?: it }
         val added = buildMap<String, JsonElement> {
             if ("name" !in v) put("name", JsonPrimitive(name))

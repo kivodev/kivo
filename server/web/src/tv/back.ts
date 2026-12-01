@@ -6,7 +6,7 @@
 // and OK.
 
 import { useEffect, useEffectEvent } from "react";
-import { keyName } from "@/features/player/keys";
+import { keyName } from "@/lib/keys";
 import { isTvPaused } from "./spatial";
 
 /** Handles Back, returning false to leave it to the handler under it. */

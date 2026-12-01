@@ -24,6 +24,32 @@ const eventsRoute = "GET /api/v1/events"
 // client that offers its token as one.
 const eventsProtocol = "kivo"
 
+// recheckEvery is how often a socket's session and permissions are checked
+// again. It is a variable so tests can shorten it.
+var recheckEvery = 30 * time.Second
+
+// keepAliveEvery is how often a socket is sent a keep-alive frame. A TV in
+// standby, or a client whose address changed, leaves a half-open
+// connection that never closes on its side, so the client needs something
+// to arrive to tell a quiet socket from a dead one. A WebSocket ping
+// wouldn't do: browsers answer pings without showing them to the page.
+// So it is an application frame, a KeepAliveMessage, which changes nothing
+// on the client. A client that hears nothing for a few intervals
+// reconnects. The writes also make the server's TCP stack give up on a
+// peer that has gone, so its socket closes rather than waiting forever. It
+// is a variable so tests can shorten it.
+var keepAliveEvery = 25 * time.Second
+
+const (
+	writeTimeout = 10 * time.Second
+	// closeGrace is how long a write in flight when the server stops gets
+	// to finish before it's cut off.
+	closeGrace = time.Second
+	// closeSessionEnded closes a socket whose session no longer
+	// authenticates. Clients respond by signing in again.
+	closeSessionEnded websocket.StatusCode = 4401
+)
+
 // serveEvents serves the live-events socket. Each connection runs one
 // goroutine over a subscription filtered by the caller's Viewer. A
 // snapshot is sent first. If the subscription lags, the socket sends a
@@ -51,72 +77,47 @@ func (s *Server) serveEvents(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.CloseNow()
 	ctx := conn.CloseRead(context.WithoutCancel(r.Context())) // clients send nothing; this notices them leave
-	s.stream(ctx, conn, c)
+	ec := &eventConn{s: s, conn: conn, caller: c, viewer: c.viewer}
+	ec.run(ctx)
 }
 
-// recheckEvery is how often a socket's session and permissions are checked
-// again. It is a variable so tests can shorten it.
-var recheckEvery = 30 * time.Second
+// eventConn manages one live-events WebSocket connection until the client
+// leaves, the server stops, or the credential stops authenticating.
+type eventConn struct {
+	s       *Server
+	conn    *websocket.Conn
+	caller  caller
+	viewer  users.Viewer
+	sendCtx context.Context
+	sub     *events.Sub
+}
 
-// keepAliveEvery is how often a socket is sent a keep-alive frame. A TV in
-// standby, or a client whose address changed, leaves a half-open
-// connection that never closes on its side, so the client needs something
-// to arrive to tell a quiet socket from a dead one. A WebSocket ping
-// wouldn't do: browsers answer pings without showing them to the page.
-// So it is an application frame, a KeepAliveMessage, which changes nothing
-// on the client. A client that hears nothing for a few intervals
-// reconnects. The writes also make the server's TCP stack give up on a
-// peer that has gone, so its socket closes rather than waiting forever. It
-// is a variable so tests can shorten it.
-var keepAliveEvery = 25 * time.Second
-
-const (
-	writeTimeout = 10 * time.Second
-	// closeGrace is how long a write in flight when the server stops gets
-	// to finish before it's cut off.
-	closeGrace = time.Second
-	// closeSessionEnded closes a socket whose session no longer
-	// authenticates. Clients respond by signing in again.
-	closeSessionEnded websocket.StatusCode = 4401
-)
-
-// stream sends the events c may see on conn until the client leaves, the
-// server stops, or the credential stops authenticating.
-func (s *Server) stream(ctx context.Context, conn *websocket.Conn, c caller) {
+func (c *eventConn) run(ctx context.Context) {
 	// sendCtx cuts off a write still in flight closeGrace after the server
 	// stops, so Close doesn't wait out writeTimeout on a stalled socket. A
 	// cancelled write drops the connection, so a write that can finish gets
 	// the grace, and its socket still closes with StatusGoingAway below.
-	sendCtx, cancelSend := context.WithCancel(ctx)
+	var cancelSend context.CancelFunc
+	c.sendCtx, cancelSend = context.WithCancel(ctx)
 	defer cancelSend()
 	go func() {
 		select {
-		case <-s.closing:
+		case <-c.s.closing:
 			select {
 			case <-time.After(closeGrace):
 				cancelSend()
-			case <-sendCtx.Done():
+			case <-c.sendCtx.Done():
 			}
-		case <-sendCtx.Done():
+		case <-c.sendCtx.Done():
 		}
 	}()
-	goAway := func() { _ = conn.Close(websocket.StatusGoingAway, "server stopping") }
 
-	v := c.viewer
-	sub := s.deps.Events.Subscribe(scopeFilter(v))
-	defer func() { sub.Close() }()
-	if s.send(sendCtx, conn, s.snapshot()) != nil {
+	c.sub = c.s.deps.Events.Subscribe(scopeFilter(c.viewer))
+	defer func() { c.sub.Close() }()
+	if c.send(c.s.snapshot()) != nil {
 		return
 	}
-	// resync starts over with the current Viewer. It opens a new
-	// subscription, sends a resync frame so the client refetches, and
-	// sends a fresh snapshot.
-	resync := func() bool {
-		sub.Close()
-		sub = s.deps.Events.Subscribe(scopeFilter(v))
-		return s.send(sendCtx, conn, gen.ResyncMessage{Type: gen.ResyncMessageTypeResync}) == nil &&
-			s.send(sendCtx, conn, s.snapshot()) == nil
-	}
+
 	tick := time.NewTicker(recheckEvery)
 	defer tick.Stop()
 	alive := time.NewTicker(keepAliveEvery)
@@ -124,52 +125,78 @@ func (s *Server) stream(ctx context.Context, conn *websocket.Conn, c caller) {
 	for {
 		// The server stopping comes before anything else that's ready.
 		select {
-		case <-s.closing:
-			goAway()
+		case <-c.s.closing:
+			c.goAway()
 			return
 		default:
 		}
 		select {
 		case <-ctx.Done():
 			return
-		case <-s.closing:
-			goAway()
+		case <-c.s.closing:
+			c.goAway()
 			return
 		case <-alive.C:
-			if s.send(sendCtx, conn, gen.KeepAliveMessage{Type: gen.KeepAliveMessageTypeKeepAlive}) != nil {
+			if c.send(gen.KeepAliveMessage{Type: gen.KeepAliveMessageTypeKeepAlive}) != nil {
 				return
 			}
 		case <-tick.C:
-			now, ok := s.stillSignedIn(ctx, c)
-			if !ok {
-				_ = conn.Close(closeSessionEnded, "session ended")
+			if !c.recheck(ctx) {
 				return
 			}
-			// Current permissions decide what arrives, as on every request.
-			if !sameScope(v, now) {
-				v = now
-				if !resync() {
-					return
-				}
-			}
-		case e, ok := <-sub.C():
-			if !ok {
-				if !errors.Is(sub.Err(), events.ErrLagged) || !resync() {
-					return
-				}
-				continue
-			}
-			if msg, ok := eventMessage(e, v); ok && s.send(sendCtx, conn, msg) != nil {
+		case e, ok := <-c.sub.C():
+			if !c.deliver(e, ok) {
 				return
 			}
 		}
 	}
 }
 
-func (s *Server) send(ctx context.Context, conn *websocket.Conn, msg any) error {
-	ctx, cancel := context.WithTimeout(ctx, writeTimeout)
+func (c *eventConn) goAway() {
+	_ = c.conn.Close(websocket.StatusGoingAway, "server stopping")
+}
+
+func (c *eventConn) send(msg any) error {
+	ctx, cancel := context.WithTimeout(c.sendCtx, writeTimeout)
 	defer cancel()
-	return wsjson.Write(ctx, conn, msg)
+	return wsjson.Write(ctx, c.conn, msg)
+}
+
+// resync starts over with the current Viewer. It opens a new subscription,
+// sends a resync frame so the client refetches, and sends a fresh snapshot.
+func (c *eventConn) resync() bool {
+	c.sub.Close()
+	c.sub = c.s.deps.Events.Subscribe(scopeFilter(c.viewer))
+	return c.send(gen.ResyncMessage{Type: gen.ResyncMessageTypeResync}) == nil &&
+		c.send(c.s.snapshot()) == nil
+}
+
+// recheck verifies the session is still signed in and updates the subscription
+// if permissions changed. It returns false when the connection should end.
+func (c *eventConn) recheck(ctx context.Context) bool {
+	now, ok := c.s.stillSignedIn(ctx, c.caller)
+	if !ok {
+		_ = c.conn.Close(closeSessionEnded, "session ended")
+		return false
+	}
+	// Current permissions decide what arrives, as on every request.
+	if !sameScope(c.viewer, now) {
+		c.viewer = now
+		return c.resync()
+	}
+	return true
+}
+
+// deliver handles one event from the subscription, resyncing if it lagged.
+// It returns false when the connection should end.
+func (c *eventConn) deliver(e events.Event, ok bool) bool {
+	if !ok {
+		return errors.Is(c.sub.Err(), events.ErrLagged) && c.resync()
+	}
+	if msg, ok := eventMessage(e, c.viewer); ok {
+		return c.send(msg) == nil
+	}
+	return true
 }
 
 // stillSignedIn rechecks the socket's session and user, so a revoked

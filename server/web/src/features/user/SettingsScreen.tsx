@@ -31,8 +31,7 @@ import {
 import { qualityKey, qualityOf } from "@/lib/quality";
 import { useTvBack } from "@/tv/back";
 import { isPackaged, isTv } from "@/tv/flag";
-import { TvFocusGroup, useTvFocusable } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup, useTvFocusable } from "@/tv/focus";
 import { currentTvFocus, focusTv, isTvFocusIn } from "@/tv/spatial";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import { CreditsDialog } from "./CreditsDialog";
@@ -66,12 +65,9 @@ export function SettingsScreen() {
         </h1>
         <SettingsLayout>
           <AccountSection />
-          {/* Devices are managed from a browser: a list of them is no use to a remote. */}
-          {!isTv && (
-            <SettingsSection id="devices" title={<Trans>Signed-in devices</Trans>}>
-              <Sessions aria-labelledby="devices-title" />
-            </SettingsSection>
-          )}
+          <SettingsSection id="devices" title={<Trans>Signed-in devices</Trans>}>
+            <Sessions aria-labelledby="devices-title" />
+          </SettingsSection>
           <PlaybackSection />
           <AudioSection {...device} />
           <SubtitlesSection {...device} />
@@ -428,8 +424,31 @@ function AppearanceSection({ device, change }: DeviceProps) {
   );
 }
 
-function HomeSection() {
+function SaveErrorFooter({
+  problem,
+  retryFocusKey,
+  onRetry,
+}: {
+  problem: string;
+  retryFocusKey: string;
+  onRetry: () => void;
+}) {
   const { t } = useLingui();
+  return (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span role="alert" className="text-danger">
+        {t`Couldn't save. ${problem}`}
+      </span>
+      <TvFocusable focusKey={retryFocusKey}>
+        <Button size="sm" variant="ghost" onPress={onRetry}>
+          <Trans>Retry</Trans>
+        </Button>
+      </TvFocusable>
+    </span>
+  );
+}
+
+function HomeSection() {
   const layout = useSuspenseQuery(homeQueries.layout()).data.items;
   const rows = layout.filter((r) => homeRowKinds.has(r.kind));
   const saving = useSaveHomeRows();
@@ -451,27 +470,16 @@ function HomeSection() {
       <SettingsCard
         scope="account"
         footer={
-          problem ? (
-            <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <span role="alert" className="text-danger">
-                {t`Couldn't save. ${problem}`}
-              </span>
-              <TvControl focusKey="home-rows:retry">
-                <Button size="sm" variant="ghost" onPress={retry}>
-                  <Trans>Retry</Trans>
-                </Button>
-              </TvControl>
-            </span>
-          ) : undefined
+          problem ? <SaveErrorFooter problem={problem} retryFocusKey="home-rows:retry" onRetry={retry} /> : undefined
         }
       >
         {isTv ? <HomeRowsTv rows={rows} onChange={save} /> : <HomeRowOrder rows={rows} onChange={save} />}
         <SettingsRow label={<Trans>Reset Home</Trans>}>
-          <TvControl focusKey="home-rows:reset">
+          <TvFocusable focusKey="home-rows:reset">
             <Button size="sm" variant="ghost" onPress={resetHome}>
               <Trans>Reset</Trans>
             </Button>
-          </TvControl>
+          </TvFocusable>
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>
@@ -479,7 +487,6 @@ function HomeSection() {
 }
 
 function LibrariesSection() {
-  const { t } = useLingui();
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
   const saving = useSaveLibraries();
   const problem = saving.isError ? describeProblem(errorCode(saving.error)) : undefined;
@@ -490,16 +497,11 @@ function LibrariesSection() {
           scope="account"
           footer={
             problem ? (
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <span role="alert" className="text-danger">
-                  {t`Couldn't save. ${problem}`}
-                </span>
-                <TvControl focusKey="libraries:retry">
-                  <Button size="sm" variant="ghost" onPress={() => saving.retry(libraries)}>
-                    <Trans>Retry</Trans>
-                  </Button>
-                </TvControl>
-              </span>
+              <SaveErrorFooter
+                problem={problem}
+                retryFocusKey="libraries:retry"
+                onRetry={() => saving.retry(libraries)}
+              />
             ) : (
               <Trans>Unchecked libraries are hidden from the sidebar.</Trans>
             )
@@ -544,9 +546,9 @@ function AboutSection() {
         >
           <div className="flex justify-center px-4 py-6">
             {/* Focus stops here so the page scrolls to the code. */}
-            <TvControl focusKey="about:address" onPress={() => {}}>
+            <TvFocusable focusKey="about:address" onPress={() => {}}>
               <ServerAddress address={address} />
-            </TvControl>
+            </TvFocusable>
           </div>
         </SettingsCard>
       )}

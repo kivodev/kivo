@@ -47,19 +47,18 @@ func (c *Catalog) RenamePerson(ctx context.Context, person id.ID, name string) (
 	case err != nil:
 		return id.ID{}, err
 	}
-	rename := func(ctx context.Context, tx *store.Tx) error {
-		if into != person {
-			return nil
-		}
-		return reindexPerson(ctx, tx, person, func() error {
-			return dbq.New(tx).RenamePerson(ctx, dbq.RenamePersonParams{ID: person, Name: name, SortName: SortTitle(name)})
+	if into == person {
+		err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			return reindexPerson(ctx, tx, person, func() error {
+				return dbq.New(tx).RenamePerson(ctx, dbq.RenamePersonParams{ID: person, Name: name, SortName: SortTitle(name)})
+			})
 		})
+		if err != nil {
+			return id.ID{}, err
+		}
 	}
 	err = store.Batches(ctx, c.db, works, func(ctx context.Context, tx *store.Tx, batch []dbq.PersonWorksRow) error {
 		q := dbq.New(tx)
-		if err := rename(ctx, tx); err != nil {
-			return err
-		}
 		for _, w := range batch {
 			if into != person {
 				if err := moveCredits(ctx, q, w.WorkID, w.Role, person, into); err != nil {
@@ -83,23 +82,22 @@ func (c *Catalog) RenamePerson(ctx context.Context, person id.ID, name string) (
 	if err != nil {
 		return id.ID{}, err
 	}
-	err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
-		if into == person {
-			return rename(ctx, tx) // renames a person with no credits
-		}
-		if err := q.MovePersonExternalIDs(ctx, dbq.MovePersonExternalIDsParams{Into: into, From: person}); err != nil {
-			return err
-		}
-		if c.personMerged != nil {
-			if err := c.personMerged(ctx, tx, person, into); err != nil {
+	if into != person {
+		err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			q := dbq.New(tx)
+			if err := q.MovePersonExternalIDs(ctx, dbq.MovePersonExternalIDsParams{Into: into, From: person}); err != nil {
 				return err
 			}
+			if c.personMerged != nil {
+				if err := c.personMerged(ctx, tx, person, into); err != nil {
+					return err
+				}
+			}
+			return reindexPerson(ctx, tx, person, func() error { return q.DeletePerson(ctx, person) })
+		})
+		if err != nil {
+			return id.ID{}, err
 		}
-		return reindexPerson(ctx, tx, person, func() error { return q.DeletePerson(ctx, person) })
-	})
-	if err != nil {
-		return id.ID{}, err
 	}
 	return into, nil
 }

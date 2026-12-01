@@ -44,16 +44,11 @@ type Media interface {
 	Previews(ctx context.Context, req media.PreviewsRequest) (media.Previews, error)
 }
 
-// Tasks enqueues items to be done now. tasks.Runner implements it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // Deps are the service's collaborators and folders.
 type Deps struct {
 	Catalog *catalog.Catalog
 	Media   Media
-	Tasks   Tasks
+	Tasks   tasks.Enqueuer
 	// CacheDir is the cache/ folder. Previews go in its previews/ folder.
 	CacheDir string
 }

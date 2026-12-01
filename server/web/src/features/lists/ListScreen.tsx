@@ -1,10 +1,10 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { listQueries, useDeleteList, useUpdateList } from "@/api/lists";
 import type { ListSort, WorkList, WorkSummary } from "@/api/schemas";
-import { gridPageSize, gridPages, workQueries } from "@/api/works";
+import { workQueries } from "@/api/works";
 import { Button, buttonClass } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
@@ -17,7 +17,7 @@ import { CountSkeleton, GridSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { SortMenu, useSortWords } from "@/features/browse/CountLine";
 import { useBrowseLabels } from "@/features/browse/useBrowseLabels";
-import { type GridRange, useRefetchFailed, VirtualGrid } from "@/features/browse/VirtualGrid";
+import { usePagedGrid, VirtualGrid } from "@/features/browse/VirtualGrid";
 import { WorkCard, workShape } from "@/features/browse/WorkCard";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, useTvEmptyScreen } from "@/tv/focus";
@@ -55,17 +55,8 @@ export function ListScreen() {
   );
   const read = useQuery(workQueries.listPage(listId, 0));
   const first = read.data;
-  const total = first ? (first.total ?? first.items.length) : 0;
+  const { items, total, onRangeChange } = usePagedGrid(first, (i) => workQueries.listPage(listId, i));
   useTvEmptyScreen(first !== undefined && total === 0);
-  const [range, setRange] = useState<GridRange>({ start: 0, end: 0, top: 0, topEnd: 0, settles: 0 });
-  const indexes = gridPages(range.start, range.end, total);
-  const rest = useQueries({ queries: indexes.map((i) => workQueries.listPage(listId, i)) });
-  useRefetchFailed(rest, range.settles);
-  const pages = new Map([[0, first], ...indexes.map((i, k) => [i, rest[k]?.data] as const)]);
-  const items: (WorkSummary | undefined)[] = Array.from(
-    { length: total },
-    (_, i) => pages.get(Math.floor(i / gridPageSize))?.items[i % gridPageSize],
-  );
 
   if (list.isError && !list.data) {
     return <LoadError error={list.error} onRetry={() => void list.refetch()} />;
@@ -132,7 +123,7 @@ export function ListScreen() {
           items={items}
           shape="poster"
           view="grid"
-          onRangeChange={setRange}
+          onRangeChange={onRangeChange}
           renderCard={renderCard}
           renderListRow={() => null}
         />

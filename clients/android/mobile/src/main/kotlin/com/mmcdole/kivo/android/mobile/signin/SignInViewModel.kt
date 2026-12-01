@@ -108,15 +108,7 @@ class SignInViewModel(
     fun chooseSaved() {
         val saved = form.value.saved ?: return
         busy {
-            val server = saved.addresses.firstNotNullOfOrNull { address ->
-                try {
-                    client.serverAt(address).takeIf { it.info.id == saved.id }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                }
-            }
+            val server = client.reach(saved)
             if (server == null) fail(SignInError.CantReach(saved.name)) else offer(server)
         }
     }
@@ -232,25 +224,12 @@ class SignInViewModel(
      * replacement.
      */
     private fun linkCodes(server: FoundServer): Flow<LinkUi> = flow {
-        var declined = false
-        while (true) {
-            var again = false
-            client.signInByLink(server, deviceName).collect { progress ->
-                when (progress) {
-                    is LinkProgress.Waiting -> emit(LinkUi(progress.code, progress.linkUrl, declined))
-                    is LinkProgress.SignedIn -> open(progress.session)
-                    LinkProgress.Denied -> {
-                        declined = true
-                        again = true
-                    }
-                    LinkProgress.Expired -> again = true
-                    is LinkProgress.Failed -> emit(LinkUi(problem = progress.problem))
-                }
+        client.signInByLink(server, deviceName).collect { progress ->
+            when (progress) {
+                is LinkProgress.Waiting -> emit(LinkUi(progress.groupedCode, progress.linkUrl, progress.declined))
+                is LinkProgress.SignedIn -> open(progress.session)
+                is LinkProgress.Failed -> emit(LinkUi(problem = progress.problem))
             }
-            if (!again) break
         }
     }
 }
-
-/** A code as people read it: two groups of three, "K7Q-2M9". */
-fun groupedCode(code: String): String = if (code.length == 6) code.take(3) + "-" + code.drop(3) else code

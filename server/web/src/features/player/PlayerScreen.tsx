@@ -8,15 +8,17 @@ import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { useEndsAt } from "@/components/useEndsAt";
 import { labelledTitle } from "@/features/browse/WorkCard";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
+import { focusHandles } from "@/lib/keys";
 import { isTv } from "@/tv/flag";
+import { setTvPlayerActive } from "@/tv/playerState";
 import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
 import { CastButton } from "./CastButton";
 import { castLink, type LocalPlay } from "./castSession";
 import type { PlayerController } from "./controller";
 import { playsAtSpeed } from "./engine";
 import { KeyDispatcher, type KeyInput } from "./keyDispatcher";
-import { focusHandles, type KeyCommand, keyCommand } from "./keys";
-import type { SkipMarker } from "./markers";
+import { backMs, forwardMs, type KeyCommand, keyCommand } from "./keys";
+import { type SkipMarker, useSkipMarker } from "./markers";
 import { PlaybackSettingsMenu } from "./PlaybackSettingsMenu";
 import { PlayerError } from "./PlayerError";
 import { LoadingSpinner, PictureButtons, TopBar, WindowButtons } from "./PlayerOverlays";
@@ -25,23 +27,19 @@ import { isLive } from "./reducer";
 import { ScrubBar } from "./ScrubBar";
 import { StreamInfo } from "./StreamInfo";
 import { SubtitleSearch } from "./SubtitleSearch";
-import { backMs, forwardMs } from "./skips";
 import { Transport } from "./Transport";
-import { useAudioChoice } from "./useAudioChoice";
+import { useUpNext } from "./upNext";
 import { useControlsVisibility } from "./useControlsVisibility";
 import { useEndedElsewhere } from "./useEndedElsewhere";
 import { togglePictureInPicture, useFullscreen } from "./useFullscreen";
 import { useMediaSession } from "./useMediaSession";
-import { usePlaybackSpeed } from "./usePlaybackSpeed";
 import { usePlayer } from "./usePlayer";
 import { usePlayerKeys } from "./usePlayerKeys";
 import { usePlayerMenus } from "./usePlayerMenus";
 import { useRemoteFocus } from "./useRemoteFocus";
 import { useScrubTarget } from "./useScrubTarget";
-import { useSkipMarker } from "./useSkipMarker";
-import { useSubtitleChoice } from "./useSubtitleChoice";
 import { useSurfacePointer } from "./useSurfacePointer";
-import { useUpNext } from "./useUpNext";
+import { useAudioChoice, useSubtitleChoice } from "./useTrackChoices";
 import { VolumeControl } from "./VolumeControl";
 import { useWatchNavigation } from "./watchSearch";
 
@@ -364,16 +362,20 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     play ? { positionMs: state.positionMs, durationMs: play.durationMs, paused: state.paused } : undefined,
   );
 
+  const tvPlayerActive = isTv && state.status !== "error";
+  useEffect(() => {
+    if (!tvPlayerActive) return;
+    setTvPlayerActive(true);
+    return () => setTvPlayerActive(false);
+  }, [tvPlayerActive]);
+
   return (
-    // On TV the shell gives the player every key while it's here and not
-    // failed (data-failed), so the remote reaches the error's actions.
     // Clicking the picture is a pointer shortcut. The keyboard equivalents
     // are the player's own keys: Space and k play or pause, f goes full screen.
     // biome-ignore lint/a11y/noStaticElementInteractions: see above
     // biome-ignore lint/a11y/useKeyWithClickEvents: see above
     <div
       data-part="player"
-      data-failed={state.status === "error" ? "" : undefined}
       data-controls={visible ? "shown" : "hidden"}
       data-subtitle-size={device.subtitleSize}
       data-subtitle-background={device.subtitleBackground}
@@ -540,6 +542,24 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       )}
     </div>
   );
+}
+
+/**
+ * usePlaybackSpeed holds the speed the video plays at. Each work starts at
+ * normal speed, and the speed is kept across new plays of the work, such as
+ * a track or quality switch. A new play's media loads at the element's
+ * default rate, which follows the speed.
+ */
+function usePlaybackSpeed(videoRef: RefObject<HTMLVideoElement | null>, workId: string) {
+  const [chosen, setChosen] = useState<{ workId: string; speed: number }>();
+  const speed = chosen?.workId === workId ? chosen.speed : 1;
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    video.defaultPlaybackRate = speed;
+    video.playbackRate = speed;
+  }, [videoRef, speed]);
+  return [speed, (s: number) => setChosen({ workId, speed: s })] as const;
 }
 
 /** Turns the volume up or down a tenth at a time and unmutes. The volume control follows the element. */

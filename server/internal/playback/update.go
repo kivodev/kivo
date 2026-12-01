@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/events"
+	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
@@ -25,10 +27,10 @@ type PlayState string
 // The play states clients report. Clients may send others, which leave a
 // play's state as it was. "Now playing" shows a play's state.
 const (
-	StatePlaying   PlayState = "playing"
-	StatePaused    PlayState = "paused"
-	StateBuffering PlayState = "buffering"
-	StateEnded     PlayState = "ended"
+	statePlaying   PlayState = "playing"
+	statePaused    PlayState = "paused"
+	stateBuffering PlayState = "buffering"
+	stateEnded     PlayState = "ended"
 )
 
 // Heartbeat is a client's progress report.
@@ -79,7 +81,7 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 	}
 	switched := ch.audio != nil || ch.subtitle != nil
 	switch h.State {
-	case StatePlaying, StatePaused, StateBuffering, StateEnded:
+	case statePlaying, statePaused, stateBuffering, stateEnded:
 		pl.state = h.State
 	}
 	if h.Bandwidth > 0 {
@@ -146,6 +148,14 @@ type StopRequest struct {
 // a failure ends the play as failed. Only the owner reports a failure, so
 // an admin's stop of someone else's play with one is ErrNoPlay.
 func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid id.ID, r StopRequest) error {
+	if utf8.RuneCountInString(r.Message) > 500 {
+		return fault.About(fault.New(fault.Invalid, "message: at most 500 characters"), fault.Field{Name: "/message", Code: "tooLarge"})
+	}
+	if r.Failure != nil {
+		if err := validateStopFailure(p, r); err != nil {
+			return err
+		}
+	}
 	pl, err := s.owned(p, sid)
 	if errors.Is(err, ErrNoPlay) && v.Admin() && r.Failure == nil {
 		return s.endAny(ctx, sid, r.Message)
@@ -159,10 +169,32 @@ func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid i
 		s.mu.Unlock()
 	}
 	if r.Failure != nil {
-		s.logFailure(ctx, pl, *r.Failure, false)
-		return s.end(ctx, pl, EndFailed, "")
+		f := *r.Failure
+		f.Position = *r.Position
+		s.logFailure(ctx, pl, f, false)
+		return s.end(ctx, pl, endFailed, "")
 	}
-	return s.end(ctx, pl, EndStopped, "")
+	return s.end(ctx, pl, endStopped, "")
+}
+
+// validateStopFailure checks a failure reported on a stop. Only the play's own
+// player reports one, with the position it failed at: not the Cast receiver,
+// whose failures are its sender's to report, and not an admin stopping someone
+// else's play, which Stop refuses.
+func validateStopFailure(p auth.Caller, r StopRequest) error {
+	if r.Failure.Code == "" {
+		return fault.About(fault.New(fault.Invalid, "detail goes with a code"), fault.Field{Name: "/code", Code: "required"})
+	}
+	if !p.CastToken.IsZero() {
+		return fault.New(fault.Forbidden, "only the play's owner reports its failure")
+	}
+	if r.Position == nil {
+		return fault.About(fault.New(fault.Invalid, "a code needs the position playback failed at"), fault.Field{Name: "/positionMs", Code: "required"})
+	}
+	if utf8.RuneCountInString(r.Failure.Detail) > 1000 {
+		return fault.About(fault.New(fault.Invalid, "detail: at most 1000 characters"), fault.Field{Name: "/detail", Code: "tooLarge"})
+	}
+	return nil
 }
 
 // reportLocked records a play's position and returns the report to write.
@@ -193,29 +225,29 @@ func (s *Service) endAny(ctx context.Context, sid id.ID, message string) error {
 	if pl == nil {
 		return fmt.Errorf("%w: %s", ErrNoPlay, sid)
 	}
-	return s.end(ctx, pl, EndStoppedByAdmin, message)
+	return s.end(ctx, pl, endStoppedByAdmin, message)
 }
 
-// EndReason is why a play ended.
-type EndReason string
+// endReason is why a play ended.
+type endReason string
 
 // The end reasons. A play's own player already knows about a shutdown or
 // a failure, so no Ended event is sent for those.
 const (
-	EndStopped        EndReason = "stopped"
-	EndStoppedByAdmin EndReason = "stopped by an admin"
-	EndExpired        EndReason = "expired"
-	EndShutdown       EndReason = "shutdown"
-	EndFailed         EndReason = "playback failed" // a fallback play replaces the failed one
+	endStopped        endReason = "stopped"
+	endStoppedByAdmin endReason = "stopped by an admin"
+	endExpired        endReason = "expired"
+	endShutdown       endReason = "shutdown"
+	endFailed         endReason = "playback failed" // a fallback play replaces the failed one
 )
 
 // end ends a play and tells its player why, with an admin's message if
 // there is one.
-func (s *Service) end(ctx context.Context, pl *play, reason EndReason, message string) error {
+func (s *Service) end(ctx context.Context, pl *play, reason endReason, message string) error {
 	if !s.take(pl) {
 		return nil // something else ended the play first
 	}
-	if reason == EndStoppedByAdmin {
+	if reason == endStoppedByAdmin {
 		s.mu.Lock()
 		s.stopped[pl.id] = stoppedPlay{user: pl.user, message: message, at: time.Now()}
 		s.mu.Unlock()
@@ -235,7 +267,7 @@ func (s *Service) take(pl *play) bool {
 
 // close finishes a play already taken from the map. It closes the
 // transcode and writes the last position, if the play reported one.
-func (s *Service) close(ctx context.Context, pl *play, reason EndReason, message string) error {
+func (s *Service) close(ctx context.Context, pl *play, reason endReason, message string) error {
 	slog.InfoContext(ctx, "playback: play ended", "work", pl.work, "client", pl.client, "reason", reason,
 		"open", time.Since(pl.started).Round(time.Second))
 	if pl.tc != nil {
@@ -249,7 +281,7 @@ func (s *Service) close(ctx context.Context, pl *play, reason EndReason, message
 	if !report.At.IsZero() {
 		err = s.deps.Userstate.Report(ctx, report)
 	}
-	if reason != EndShutdown && reason != EndFailed {
+	if reason != endShutdown && reason != endFailed {
 		s.deps.Events.Publish(events.Event{Kind: events.PlayEnded, Scope: events.Scope{User: pl.user}, Data: Ended{Play: pl.id, Message: message}})
 	}
 	s.notify()
@@ -266,7 +298,7 @@ type FailReport struct {
 // Fallback replaces one of the caller's plays whose playback failed,
 // either in the client or in the server's transcode. The failed play ends.
 // A new play starts at the client's position with the same version and
-// tracks, and transcodes every track (Input.Fallback). A video transcode
+// tracks, and transcodes every track (input.Fallback). A video transcode
 // that ran on an accelerator runs on the CPU in the new play. A play that
 // already transcoded every track on the CPU has nothing else to try, so it
 // ends and Fallback returns ErrNoFallback.
@@ -292,7 +324,7 @@ func (s *Service) endFailed(ctx context.Context, p auth.Caller, sid id.ID, f Fai
 	if !s.take(pl) {
 		return nil, fmt.Errorf("%w: %s", ErrNoPlay, sid) // the play was stopped or expired in the meantime
 	}
-	if err := s.close(ctx, pl, EndFailed, ""); err != nil {
+	if err := s.close(ctx, pl, endFailed, ""); err != nil {
 		return nil, err
 	}
 	if pl.transcodesAll() {
@@ -340,7 +372,7 @@ func (pl *play) again(pos time.Duration) StartRequest {
 // closing their jobs and saving their positions.
 func (s *Service) endExpired(ctx context.Context) {
 	now := time.Now()
-	s.endEach(ctx, EndExpired, func(pl *play) bool { return s.expiredLocked(pl, now) })
+	s.endEach(ctx, endExpired, func(pl *play) bool { return s.expiredLocked(pl, now) })
 	s.mu.Lock()
 	for sid, st := range s.stopped {
 		if now.Sub(st.at) > stoppedKept {
@@ -374,12 +406,12 @@ func (e *StoppedError) Unwrap() error { return ErrPlayStopped }
 
 // endAll ends every play, as the server shuts down.
 func (s *Service) endAll(ctx context.Context) {
-	s.endEach(ctx, EndShutdown, func(*play) bool { return true })
+	s.endEach(ctx, endShutdown, func(*play) bool { return true })
 }
 
 // endEach ends the plays that match picks, with the given reason. match
 // runs with s.mu held.
-func (s *Service) endEach(ctx context.Context, reason EndReason, match func(*play) bool) {
+func (s *Service) endEach(ctx context.Context, reason endReason, match func(*play) bool) {
 	s.mu.Lock()
 	var done []*play
 	for _, pl := range s.plays {

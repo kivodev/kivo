@@ -2,8 +2,6 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-// FilterStyleTrial: the filter sheet, one of the two styles being compared.
-
 /// The Filter button, opening the filter sheet. Save as Smart List, chosen
 /// in the sheet, opens once the sheet has gone.
 struct FilterSheetButton: View {

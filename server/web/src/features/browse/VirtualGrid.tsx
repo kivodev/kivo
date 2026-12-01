@@ -1,4 +1,5 @@
 import tokens from "@shared/tokens.json";
+import { useQueries } from "@tanstack/react-query";
 import { observeWindowOffset, useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
   Fragment,
@@ -14,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type GridPageQuery, gridPageSize, gridPages } from "@/api/works";
 import { ArtworkLoads } from "@/components/Artwork";
 import { CardSkeleton } from "@/components/Skeleton";
 import { tvCardClass } from "@/components/tvLayout";
@@ -419,8 +421,32 @@ export function VirtualGrid<T extends { id: string }>({
   );
 }
 
+/** A page of a paged grid, holding its items and optional total count. */
+export type PagedGridPage<T extends { id: string } = { id: string }> = {
+  items: T[];
+  total?: number;
+};
+
+/**
+ * Loads the pages of a virtualized grid around where it settles, from its
+ * first page, and retries failed pages each time the grid comes to rest.
+ */
+export function usePagedGrid<P extends PagedGridPage>(first: P | undefined, page: (index: number) => GridPageQuery<P>) {
+  const [range, setRange] = useState<GridRange>({ start: 0, end: 0, top: 0, topEnd: 0, settles: 0 });
+  const total = first ? (first.total ?? first.items.length) : 0;
+  const indexes = gridPages(range.start, range.end, total);
+  const rest = useQueries({ queries: indexes.map(page) });
+  useRefetchFailed(rest, range.settles);
+  const pages = new Map([[0, first], ...indexes.map((i, k) => [i, rest[k]?.data] as const)]);
+  const items: (P["items"][number] | undefined)[] = Array.from(
+    { length: total },
+    (_, i) => pages.get(Math.floor(i / gridPageSize))?.items[i % gridPageSize],
+  );
+  return { items, total, range, onRangeChange: setRange };
+}
+
 /** Fetches the grid's pages that failed again, each time it settles. */
-export function useRefetchFailed(
+function useRefetchFailed(
   pages: readonly { isError: boolean; isFetching: boolean; refetch: () => unknown }[],
   settles: number,
 ) {

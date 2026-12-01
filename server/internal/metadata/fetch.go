@@ -67,20 +67,6 @@ type request struct {
 	fresh    Freshness
 }
 
-// outage is an ErrUnavailable that carries when the provider may be asked
-// again.
-type outage struct {
-	provider string
-	until    time.Time
-	cause    error
-}
-
-func (o *outage) Error() string {
-	return fmt.Sprintf("%v: %s until %s: %v", ErrUnavailable, o.provider, o.until.Format(time.RFC3339), o.cause)
-}
-
-func (o *outage) Is(target error) bool { return target == ErrUnavailable }
-
 func newFetcher(db *store.DB, get getter) *fetcher {
 	return &fetcher{db: db, q: dbq.New(db.Reader()), get: get, providers: map[string]*egress.Limiter{}, calls: map[string]*call{}}
 }
@@ -126,7 +112,7 @@ func (f *fetcher) answer(ctx context.Context, r request) ([]byte, error) {
 			stale = &c
 		}
 	}
-	if err := f.down(r.provider); err != nil {
+	if err := f.provider(r.provider).Down(time.Now(), ErrUnavailable, r.provider); err != nil {
 		if stale != nil {
 			return cachedResult(*stale) // an expired answer beats none while the provider is down
 		}
@@ -224,7 +210,7 @@ func (f *fetcher) remote(ctx context.Context, r request) ([]byte, error) {
 	case errors.Is(err, egress.ErrRefused) || errors.Is(err, egress.ErrTooLarge):
 		return nil, err // this response is the problem, not the provider
 	case err != nil:
-		return nil, failed(r.provider, p, 0, err)
+		return nil, p.Fail(time.Now(), 0, ErrUnavailable, "metadata", r.provider, err)
 	}
 
 	switch {
@@ -241,9 +227,9 @@ func (f *fetcher) remote(ctx context.Context, r request) ([]byte, error) {
 		}
 		return nil, ErrNotFound
 	case resp.Status == http.StatusUnauthorized:
-		return nil, reject(r.provider, p)
+		return nil, p.Reject(time.Now(), ErrUnavailable, "metadata", r.provider)
 	case resp.Status == http.StatusTooManyRequests || resp.Status >= 500:
-		return nil, failed(r.provider, p, resp.RetryAfter(), fmt.Errorf("status %d", resp.Status))
+		return nil, p.Fail(time.Now(), resp.RetryAfter(), ErrUnavailable, "metadata", r.provider, fmt.Errorf("status %d", resp.Status))
 	}
 	return nil, fmt.Errorf("answered %d", resp.Status)
 }
@@ -278,35 +264,6 @@ func (f *fetcher) provider(name string) *egress.Limiter {
 	return p
 }
 
-// down returns an outage error while the provider is resting. Once the
-// rest is over, the next request serves as the trial.
-func (f *fetcher) down(name string) error {
-	o := f.provider(name).Outage()
-	if !time.Now().Before(o.Until) {
-		return nil
-	}
-	cause := errors.New("resting after failures")
-	if o.Rejected {
-		cause = errors.New("the API key was rejected")
-	}
-	return &outage{provider: name, until: o.Until, cause: cause}
-}
-
-// failed records an outage. Requests stop until a backoff, or the
-// provider's Retry-After, has passed.
-func failed(name string, p *egress.Limiter, after time.Duration, cause error) error {
-	o := p.Failed(time.Now(), after)
-	slog.Warn("metadata: provider unavailable", "provider", name, "until", o.Until, "err", cause)
-	return &outage{provider: name, until: o.Until, cause: cause}
-}
-
-// reject pauses a provider that refused our key, and raises a problem.
-func reject(name string, p *egress.Limiter) error {
-	o := p.Rejected(time.Now())
-	slog.Error("metadata: API key rejected", "provider", name)
-	return &outage{provider: name, until: o.Until, cause: errors.New("the API key was rejected")}
-}
-
 var displayNames = map[string]string{
 	provTMDb: "TMDb", provAnimeLists: "Anime-Lists",
 	provAudible: "Audible", provAudnexus: "Audnexus",
@@ -319,18 +276,13 @@ func (f *fetcher) health() []health.Problem {
 	defer f.mu.Unlock()
 	var out []health.Problem
 	for prov, p := range f.providers {
-		o, name := p.Outage(), displayNames[prov]
-		switch {
-		case o.Rejected:
-			out = append(out, health.Problem{
-				Component: "metadata", Code: prov + "KeyRejected", Severity: health.Error, RaisedAt: o.Since,
-				Message: name + " rejected the API key. Metadata and artwork updates from " + name + " are paused.",
-			})
-		case o.Failures > 0:
-			out = append(out, health.Problem{
-				Component: "metadata", Code: prov + "Unavailable", Severity: health.Warning, RaisedAt: o.Since,
-				Message: name + " isn't responding. Metadata updates from " + name + " are paused.",
-			})
+		name := displayNames[prov]
+		if prob, ok := p.Problem(
+			"metadata", prov,
+			name+" rejected the API key. Metadata and artwork updates from "+name+" are paused.",
+			name+" isn't responding. Metadata updates from "+name+" are paused.",
+		); ok {
+			out = append(out, prob)
 		}
 	}
 	return out

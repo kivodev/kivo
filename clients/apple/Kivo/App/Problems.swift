@@ -26,7 +26,7 @@ extension Error {
     /// says when there's more, in local time, when the server knows.
     var subtitleSearchSentence: String {
         guard let throwable = kotlinException as? KotlinThrowable else { return problemSentence }
-        return Display.app.problem(problem: SubtitleSearch.shared.problem(error: throwable)) { ms in
+        return Display.shared.problem(problem: SubtitleSearch.shared.problem(error: throwable)) { ms in
             Date(timeIntervalSince1970: Double(ms.int64Value) / 1000).formatted(date: .omitted, time: .shortened)
         }
     }
@@ -40,7 +40,7 @@ extension RequestProblem {
 
     /// The problem in a sentence the user can act on.
     var sentence: String {
-        Display.app.problem(problem: self)
+        Display.shared.problem(problem: self)
     }
 
     /// Why a list's name wasn't saved, in a sentence.

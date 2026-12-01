@@ -9,8 +9,8 @@ import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Row } from "@/components/Row";
 import { Corner, cardStatus, StatusBadge } from "@/features/browse/WorkCard";
-import { keyName } from "@/features/player/keys";
 import { formatRuntime, formatTimeLeft } from "@/i18n/format";
+import { keyName } from "@/lib/keys";
 
 /** An episode's number, such as "3", or "1–2" for a multi-episode file. */
 function episodeRange(w: WorkSummary): string {

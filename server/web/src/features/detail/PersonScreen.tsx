@@ -13,8 +13,7 @@ import { RowsSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { isTv } from "@/tv/flag";
-import { useTvEmptyScreen } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, useTvEmptyScreen } from "@/tv/focus";
 import { BookShelf } from "./BookShelf";
 import { Overview } from "./Overview";
 import { RenameDialog } from "./RenameDialog";
@@ -111,11 +110,11 @@ function PersonPage({ person }: { person: Person }) {
       {person.bookSeries.map((s) => (
         <section key={s.id} className="flex flex-col gap-3">
           <h2 className="text-lg font-semibold">
-            <TvControl focusKey={`book-series:${s.id}`} className="inline-block">
+            <TvFocusable focusKey={`book-series:${s.id}`} className="inline-block">
               <Link to="/book-series/$seriesId" params={{ seriesId: s.id }} className="hover:text-accent">
                 {s.name}
               </Link>
-            </TvControl>
+            </TvFocusable>
           </h2>
           <BookShelf books={s.items} seriesId={s.id} autoFocus={s.id === firstShelf} />
         </section>

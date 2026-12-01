@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
 import { createContext, type ReactNode, useContext, useEffect, useId, useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { useTvDialog } from "@/tv/dialog";
 import { TvFocusGroup } from "@/tv/focus";
-import { useTvDialog } from "@/tv/forms/dialog";
 import { Button } from "./Button";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Icon } from "./Icon";

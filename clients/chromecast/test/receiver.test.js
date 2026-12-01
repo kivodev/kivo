@@ -57,13 +57,10 @@ test('a LOAD starts the play as the token, with the device capabilities, and pla
   assert.equal(body.positionMs, 120000);
   assert.equal(body.audioTrackId, 'a2');
   assert.equal(body.subtitleTrackId, 'off');
-  // The local quality goes under both its names, for a server on protocol 2 or 3.
-  // Migration (api-naming): remove after every client has updated past this release.
   assert.deepEqual(body.settings, {
-    localQuality: { mode: 'limit', maxBitrateBps: 4000000 }, remoteQuality: { mode: 'auto' }, quality: { mode: 'limit', maxBitrateBps: 4000000 },
+    localQuality: { mode: 'limit', maxBitrateBps: 4000000 }, remoteQuality: { mode: 'auto' },
   });
   assert.equal(body.quality, undefined);
-  for (const v of body.capabilities.video) assert.equal(v.maxFramerate, v.maxFrameRate); // Migration (api-naming): remove after every client has updated past this release.
   assert.deepEqual(body.capabilities.video.map((v) => [v.codec, v.delivery]), [['h264', ['file', 'stream']]]);
   assert.deepEqual(body.capabilities.audio.map((a) => [a.codec, a.delivery]), [['aac', ['file', 'stream']], ['ac3', ['file']]]);
   assert.deepEqual(body.capabilities.subtitles, [{ codec: 'webvtt', delivery: ['stream', 'external'] }]);
@@ -109,9 +106,6 @@ test('the media status hides media URLs and adds the receiver status', async (t)
     ['s2', undefined, undefined], ['off', 'none', true],
   ]);
   assert.equal(status.customData.status.decision, undefined);
-  // Protocol 2 senders read the same status under kivo.
-  // Migration (api-naming): remove after every client has updated past this release.
-  assert.deepEqual(status.customData.kivo, status.customData.status);
 });
 
 test('every API request but server info names the receiver in its identity headers', async (t) => {
@@ -242,7 +236,7 @@ test('a subtitle with a delivery shows at once, one without and audio start a ne
   await r.onMessage({ type: 'kivo.setDialogueBoost', enabled: true });
   assert.equal(plays[3].body.dialogueBoost, true);
   await r.onMessage({ type: 'kivo.setQuality', localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' } });
-  assert.deepEqual(plays[4].body.settings, { localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' }, quality: { mode: 'original' } }); // Migration (api-naming): remove after every client has updated past this release.
+  assert.deepEqual(plays[4].body.settings, { localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' } });
 });
 
 test('a subtitle a play carries in its stream is matched to its rendition and shows at once', async (t) => {
@@ -313,7 +307,7 @@ test('a file plays directly, with its subtitle file showing; one in parts is ask
 
   parts = 2;
   const again = await player.senderLoad(senderLoad({ localQuality: { mode: 'auto' } }));
-  assert.deepEqual(plays.at(-1).body.settings, { localQuality: { mode: 'auto' }, directPlay: false, quality: { mode: 'auto' } }); // Migration (api-naming): remove after every client has updated past this release.
+  assert.deepEqual(plays.at(-1).body.settings, { localQuality: { mode: 'auto' }, directPlay: false });
   assert.ok(srv.requests.some((q) => q.path === `plays/play-${plays.length - 1}/stop`));
   assert.equal(again.media.contentType, 'application/x-mpegurl');
 });
@@ -328,11 +322,9 @@ test('up next counts the time left near the end and plays the next episode when 
   assert.equal(r.status().upNext.phase, 'countingDown');
   const status = player.interceptors.MEDIA_STATUS({});
   assert.deepEqual(status.customData.status.upNext, { phase: 'countingDown', secondsLeft: 34 });
-  assert.deepEqual(status.customData.kivo.upNext, { phase: 'showing', secondsLeft: 34 }); // Migration (api-naming): remove after every client has updated past this release.
   const message = context.messages.at(-1).data;
   assert.equal(message.type, 'kivo.status');
   assert.equal(message.upNext.phase, 'countingDown');
-  assert.equal(message.kivo.upNext.phase, 'showing'); // Migration (api-naming): remove after every client has updated past this release.
   assert.equal(r.ui.card.title, 'Triple Point');
   assert.equal(r.ui.card.line, 'Next · S3 · E5');
   assert.equal(r.ui.card.secondsLeft, 34);
@@ -363,52 +355,19 @@ test('after three on their own, the end asks "Still watching?"', async (t) => {
 });
 
 test('Hide puts the card away for the rest of the episode', async (t) => {
-  for (const hide of [{ type: 'kivo.hideUpNext' }, { type: 'kivo.upNext', action: 'hide' }]) { // Migration (api-naming): remove after every client has updated past this release.
-    const { r, player } = setup(t);
-    await player.senderLoad(senderLoad());
-    await settle();
-    player.state = 'PLAYING';
-    player.emit('TIME_UPDATE', { currentMediaTime: (45 * 60000 - 34000) / 1000 });
-    assert.equal(r.status().upNext.phase, 'countingDown');
-    await r.onMessage(hide);
-    assert.equal(r.status().upNext.phase, 'dismissed', hide.type);
-    assert.equal(r.ui.card, undefined);
-  }
-});
-
-// Migration (api-naming): remove after every client has updated past this release.
-test('a protocol 2 sender casts through a protocol 2 server', async (t) => {
-  const { r, player, plays, srv } = setup(t, {
-    [`GET works/${WORK}`]: ok({ ...episode, episode: { season: 3, number: 4, seriesTitle: 'The Expanse', nextId: NEXT } }),
-  }, { castProtocol: 2 });
-  const req = await player.senderLoad(senderLoad({
-    protocol: undefined, kivo: 2, quality: { mode: 'limit', maxBitrateBps: 4000000 }, remoteQuality: { mode: 'auto' },
-  }));
-  assert.equal(req.type, undefined, 'the load goes ahead');
-  assert.equal(plays.length, 1);
-  assert.deepEqual(plays[0].body.settings, {
-    localQuality: { mode: 'limit', maxBitrateBps: 4000000 }, remoteQuality: { mode: 'auto' }, quality: { mode: 'limit', maxBitrateBps: 4000000 },
-  });
-  assert.equal(req.media.metadata.season, 3);
-  assert.ok(!JSON.stringify(req.media).includes('SECRET'));
-  assert.ok(srv.requests.every((q) => !q.url.includes('SECRET')));
-
-  player.state = 'PLAYING';
-  await r.onMessage({ type: 'kivo.setDialogueBoost', on: true });
-  assert.equal(plays[1].body.dialogueBoost, true);
-  await r.onMessage(JSON.stringify({ type: 'kivo.setQuality', quality: { mode: 'original' }, remoteQuality: { mode: 'original' } }));
-  assert.deepEqual(plays[2].body.settings, { localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' }, quality: { mode: 'original' } });
-  await r.onMessage({ type: 'kivo.upNext', action: 'playNow' });
-  assert.equal(plays.length, 4);
-  assert.equal(plays[3].body.workId, NEXT);
-});
-
-// Migration (api-naming): remove after every client has updated past this release.
-test('a protocol 3 sender casts through a protocol 2 server, and a server outside 2 and 3 is refused', async (t) => {
-  const { player, plays } = setup(t, {}, { castProtocol: 2 });
+  const { r, player } = setup(t);
   await player.senderLoad(senderLoad());
-  assert.equal(plays.length, 1);
-  for (const [castProtocol, line] of [[1, /Update the server/], [4, /older than the server/]]) {
+  await settle();
+  player.state = 'PLAYING';
+  player.emit('TIME_UPDATE', { currentMediaTime: (45 * 60000 - 34000) / 1000 });
+  assert.equal(r.status().upNext.phase, 'countingDown');
+  await r.onMessage({ type: 'kivo.hideUpNext' });
+  assert.equal(r.status().upNext.phase, 'dismissed');
+  assert.equal(r.ui.card, undefined);
+});
+
+test('a server outside the receiver\'s protocol is refused', async (t) => {
+  for (const [castProtocol, line] of [[2, /Update the server/], [4, /older than the server/]]) {
     const { player: p, plays: none, ui } = setup(t, {}, { castProtocol });
     const out = await p.senderLoad(senderLoad());
     assert.equal(out.type, 'LOAD_FAILED');

@@ -87,17 +87,16 @@ class BookViewModelsTest : CoreTest() {
         val engine = AudioEngine()
         val session = signIn()
         val books = onMain { session.playback.bookPlayer(engine, engine) }
-        val model = held { NowPlayingViewModel(books) }
         onMain { books.play("b1") }
-        val playing = awaitValue(model.state) { it.playing && it.progress != null }
+        val playing = awaitValue(books.state) { it.playing && it.progress != null }
         assertEquals("Middle", playing.progress?.chapterTitle)
-        assertEquals(3, playing.chapters.size)
-        onMain { model.nextChapter() }
-        assertEquals(180_000L, awaitValue(model.state) { it.progress?.chapterIndex == 2 }.progress?.chapterStartMs)
-        onMain { model.setSleep(SleepChoice.Minutes(15)) }
-        assertIs<SleepState.Running>(awaitValue(model.state) { it.sleep is SleepState.Running }.sleep)
-        onMain { model.stop() }
-        assertFalse(awaitValue(model.state) { !it.shown }.shown)
+        assertEquals(3, playing.chapters?.list?.size)
+        onMain { books.nextChapter() }
+        assertEquals(180_000L, awaitValue(books.state) { it.progress?.chapterIndex == 2 }.progress?.chapterStartMs)
+        onMain { books.setSleep(SleepChoice.Minutes(15)) }
+        assertIs<SleepState.Running>(awaitValue(books.state) { it.sleep is SleepState.Running }.sleep)
+        onMain { books.stop() }
+        assertEquals(null, awaitValue(books.state) { it.workId == null }.workId)
     }
 }
 

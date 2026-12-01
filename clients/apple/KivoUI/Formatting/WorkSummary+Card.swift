@@ -1,10 +1,29 @@
 import Foundation
 import KivoCore
 
+public extension WorkDetail {
+    /// The title with its edition, "Blade Runner · Final Cut", for a movie whose cut is named.
+    var labelledTitle: String {
+        movie?.edition.map { "\(title) · \($0)" } ?? title
+    }
+}
+
 public extension WorkSummary {
     /// The title with its edition, "Blade Runner · Final Cut", for a movie whose cut is named.
     var labelledTitle: String {
         movie?.edition.map { "\(title) · \($0)" } ?? title
+    }
+
+    /// The community rating as the details line shows it: "★ 8.2", absent without votes.
+    var communityRatingText: String? {
+        guard let rating = communityRating?.doubleValue, (communityVotes?.intValue ?? 0) > 0 else { return nil }
+        return "★ \(Display.shared.rating(value: rating))"
+    }
+
+    /// Where the user is in it; nil unless it's in progress.
+    var resumeMs: Int64? {
+        guard let position = userState?.positionMs?.int64Value, position > 0, userState?.played != true else { return nil }
+        return position
     }
 
     /// How far through it the user is, 0 to 1; nil when it isn't in progress.
@@ -33,7 +52,7 @@ public extension WorkSummary {
     /// "18 min left", for an item in progress.
     var timeLeft: String? {
         guard progress != nil, let position = userState?.positionMs?.intValue, let duration = durationMs?.intValue else { return nil }
-        return Display.app.timeLeft(ms: Int64(duration - position))
+        return Display.shared.timeLeft(ms: Int64(duration - position))
     }
 
     /// The badge for a provisional item: Identifying or Unmatched.
