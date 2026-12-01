@@ -79,7 +79,16 @@ const checked = (page: Page) =>
 test("the controls appear with Play/Pause focused, from the start and from OK, Up or Down", async ({ page }) => {
   await playDune(page);
   await expectFocus(page, { name: "Pause" });
-  for (const key of ["Enter", "ArrowUp", "ArrowDown"] as const) {
+  // OK pauses as it shows them, and OK again on Play plays on.
+  await waitHidden(page);
+  await press(page, "Enter");
+  await expect.poll(() => controls(page)).toBe("shown");
+  await expectFocus(page, { name: "Play" });
+  await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await press(page, "Enter");
+  await expectFocus(page, { name: "Pause" });
+  await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.paused)).toBe(false);
+  for (const key of ["ArrowUp", "ArrowDown"] as const) {
     await waitHidden(page);
     await press(page, key);
     await expect.poll(() => controls(page)).toBe("shown");
