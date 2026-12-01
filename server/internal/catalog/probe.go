@@ -11,6 +11,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog/dbq"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/store"
 )
 
@@ -48,6 +49,25 @@ type Track struct {
 	Forced          bool
 	HearingImpaired bool
 	Info            json.RawMessage // everything else the probe found, as media.Track's JSON
+}
+
+// VideoTrack returns the file's video track as probing described it. It is
+// the first video track that isn't cover art.
+func (f File) VideoTrack() (media.Track, bool) {
+	for _, t := range f.Tracks {
+		if media.TrackKind(t.Type) != media.Video {
+			continue
+		}
+		var mt media.Track
+		if err := json.Unmarshal(t.Info, &mt); err != nil {
+			mt = media.Track{Kind: media.Video, Codec: media.Codec(t.Codec)}
+		}
+		mt.Index = t.Index
+		if !mt.AttachedPicture {
+			return mt, true
+		}
+	}
+	return media.Track{}, false
 }
 
 // Track sources, as media_track.source records them.

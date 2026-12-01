@@ -2,7 +2,6 @@ package markers
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 
@@ -98,23 +97,4 @@ func (s *Service) Tasks() []tasks.Task {
 // Health implements health.Reporter. It reports a full cache disk.
 func (s *Service) Health(ctx context.Context) []health.Problem {
 	return s.room.Health(ctx)
-}
-
-// videoTrack returns a file's video track as probing described it. It is
-// the first video track that isn't cover art.
-func videoTrack(f catalog.File) (media.Track, bool) {
-	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) != media.Video {
-			continue
-		}
-		var mt media.Track
-		if err := json.Unmarshal(t.Info, &mt); err != nil {
-			mt = media.Track{Kind: media.Video, Codec: media.Codec(t.Codec)}
-		}
-		mt.Index = t.Index
-		if !mt.AttachedPicture {
-			return mt, true
-		}
-	}
-	return media.Track{}, false
 }

@@ -4,7 +4,6 @@ package metadata
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -81,7 +80,6 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, f *found, l l
 			}
 			p, err := s.encodeLocal(ctx, kind, lf)
 			if err == nil {
-				p.Source, p.Origin, p.OriginMtime = sourceLocal, lf.origin(), sql.NullInt64{Int64: mtime, Valid: true}
 				replace(p)
 				continue
 			}
@@ -98,7 +96,6 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, f *found, l l
 			}
 			p, err := s.encodeCover(ctx, *c)
 			if err == nil {
-				p.Source, p.Origin, p.OriginMtime = sourceLocal, c.file.origin(), sql.NullInt64{Int64: mtime, Valid: true}
 				replace(p)
 				continue
 			}
@@ -143,7 +140,6 @@ func (s *Service) remoteArtwork(ctx context.Context, kind string, remotes []remo
 	for _, r := range remotes[:min(len(remotes), maxTries)] {
 		p, err := s.encodeRemote(ctx, kind, r)
 		if err == nil {
-			p.Source, p.Origin = sourceProvider, r.url
 			return &p, false, nil
 		}
 		if errors.Is(err, ErrUnavailable) || ctx.Err() != nil || errors.Is(err, media.ErrSourceUnreadable) || errors.Is(err, media.ErrTimeout) {
@@ -224,18 +220,11 @@ func (s *Service) recordCollectionArt(ctx context.Context, tx *store.Tx, plan co
 		if err != nil {
 			return err
 		}
-		tx.AfterCommit(func() {
-			for _, r := range old {
-				s.deleteImage(r)
-			}
-		})
+		s.deleteImagesAfterCommit(tx, old)
 	}
 	for _, p := range plan.add {
-		err := q.InsertCollectionImage(ctx, dbq.InsertCollectionImageParams{
-			ID: p.ID, CollectionID: coll, Kind: p.Kind, Source: p.Source, Origin: p.Origin,
-			Width: p.Width, Height: p.Height, Blurhash: p.Blurhash, FetchedAt: p.FetchedAt,
-		})
-		if err != nil {
+		p.CollectionID = coll
+		if err := q.InsertImage(ctx, p); err != nil {
 			return err
 		}
 	}
@@ -258,11 +247,7 @@ func (s *Service) ClearArtwork(ctx context.Context, tx *store.Tx, work id.ID) er
 			return err
 		}
 	}
-	tx.AfterCommit(func() {
-		for _, r := range rows {
-			s.deleteImage(r)
-		}
-	})
+	s.deleteImagesAfterCommit(tx, rows)
 	return nil
 }
 

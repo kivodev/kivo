@@ -333,7 +333,7 @@ func readPictures(ctx context.Context, a *Service, f seasonFile, language string
 		return &detect.Fingerprint{}, nil
 	}
 	var video *media.SampleVideo
-	if v, ok := videoTrack(f.File); ok {
+	if v, ok := f.File.VideoTrack(); ok {
 		video = &media.SampleVideo{Track: v.Index, Source: v, Accelerator: a.decoder(v)}
 	}
 	d := f.Probe.Duration

@@ -6,7 +6,6 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
-	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
@@ -28,7 +27,7 @@ func thumbnailsOf(t catalog.Trailer) []string {
 // record.
 type trailerPlan struct {
 	key   string
-	thumb dbq.InsertTrailerImageParams
+	thumb dbq.InsertImageParams
 }
 
 // planTrailers encodes the thumbnails of the trailers a refresh writes,
@@ -89,10 +88,7 @@ func (s *Service) fetchThumbnail(ctx context.Context, w catalog.Work, t catalog.
 			slog.WarnContext(ctx, "metadata: trailer thumbnail skipped", "work", w.ID, "err", err)
 			return nil, false, nil
 		}
-		return &trailerPlan{key: t.Key, thumb: dbq.InsertTrailerImageParams{
-			ID: img.ID, Kind: artworkThumb, Source: sourceProvider, Origin: u,
-			Width: img.Width, Height: img.Height, Blurhash: img.Blurhash, FetchedAt: time.Now().UnixMilli(),
-		}}, false, nil
+		return &trailerPlan{key: t.Key, thumb: img}, false, nil
 	}
 	return nil, len(urls) > 0, nil
 }
@@ -108,11 +104,13 @@ func (s *Service) recordTrailers(ctx context.Context, tx *store.Tx, work id.ID, 
 	if err != nil {
 		return err
 	}
+	var dropped []dbq.Image
 	for _, b := range before {
 		if !slices.ContainsFunc(kept, func(k dbq.Image) bool { return k.ID == b.ID }) {
-			tx.AfterCommit(func() { s.deleteImage(b) })
+			dropped = append(dropped, b)
 		}
 	}
+	s.deleteImagesAfterCommit(tx, dropped)
 	for _, p := range plans {
 		trailer, err := q.TrailerOf(ctx, dbq.TrailerOfParams{WorkID: work, Key: p.key})
 		if errors.Is(err, sql.ErrNoRows) {
@@ -126,13 +124,9 @@ func (s *Service) recordTrailers(ctx context.Context, tx *store.Tx, work id.ID, 
 		if err != nil {
 			return err
 		}
-		tx.AfterCommit(func() {
-			for _, r := range old {
-				s.deleteImage(r)
-			}
-		})
+		s.deleteImagesAfterCommit(tx, old)
 		p.thumb.TrailerID = trailer
-		if err := q.InsertTrailerImage(ctx, p.thumb); err != nil {
+		if err := q.InsertImage(ctx, p.thumb); err != nil {
 			return err
 		}
 	}

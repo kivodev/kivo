@@ -26,6 +26,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // Image kinds: a work's artwork, and a person's photo.
@@ -115,6 +116,8 @@ func (s *Service) present(row dbq.Image) bool {
 	return true
 }
 
+// encodeLocal encodes a library folder's image file, recording the file and
+// its mtime as the image's origin.
 func (s *Service) encodeLocal(ctx context.Context, kind string, f localFile) (dbq.InsertImageParams, error) {
 	data, err := f.read()
 	if err != nil {
@@ -124,9 +127,12 @@ func (s *Service) encodeLocal(ctx context.Context, kind string, f localFile) (db
 	if err != nil {
 		return p, fmt.Errorf("encode %s: %w", f.origin(), err)
 	}
+	p.Source, p.Origin, p.OriginMtime = sourceLocal, f.origin(), sql.NullInt64{Int64: f.mtime.UnixMilli(), Valid: true}
 	return p, nil
 }
 
+// encodeRemote fetches and encodes a provider's image, recording its URL as
+// the image's origin.
 func (s *Service) encodeRemote(ctx context.Context, kind string, r remoteImage) (dbq.InsertImageParams, error) {
 	data, err := s.fetcher.fetch(ctx, request{provider: r.provider, url: r.url})
 	if err != nil {
@@ -136,6 +142,7 @@ func (s *Service) encodeRemote(ctx context.Context, kind string, r remoteImage) 
 	if err != nil {
 		return p, fmt.Errorf("encode %s: %w", r.url, err)
 	}
+	p.Source, p.Origin, p.FetchedAt = sourceProvider, r.url, time.Now().UnixMilli()
 	return p, nil
 }
 
@@ -146,14 +153,12 @@ func (s *Service) encodeCover(ctx context.Context, c embeddedCover) (dbq.InsertI
 	if c.width*c.height > maxPixels {
 		return dbq.InsertImageParams{}, fmt.Errorf("%w: %dx%d is over %d pixels", ErrBadImage, c.width, c.height, maxPixels)
 	}
-	if _, err := s.encodeTemp(); err != nil {
-		return dbq.InsertImageParams{}, err
-	}
 	p, err := s.encodeFile(ctx, id.New(), artworkPoster, imageWidths[artworkPoster], c.file.origin())
 	if err != nil {
 		return p, fmt.Errorf("encode the cover of %s: %w", c.file.origin(), err)
 	}
 	p.Width, p.Height = int64(c.width), int64(c.height)
+	p.Source, p.Origin, p.OriginMtime = sourceLocal, c.file.origin(), sql.NullInt64{Int64: c.file.mtime.UnixMilli(), Valid: true}
 	return p, nil
 }
 
@@ -197,11 +202,12 @@ func (s *Service) encodeTemp() (string, error) {
 
 // encodeFile re-encodes the picture in the file at src to WebP at the given
 // widths. src is an image, or a media file with an embedded cover. It
-// computes the blurhash and renames the files into the cache under img. It
-// encodes in the folder encodeTemp creates, which the caller must already
-// have created.
+// computes the blurhash and renames the files into the cache under img.
 func (s *Service) encodeFile(ctx context.Context, img id.ID, kind string, widths []int, src string) (dbq.InsertImageParams, error) {
-	tmp := filepath.Join(s.imageCache, cachedir.Temp)
+	tmp, err := s.encodeTemp()
+	if err != nil {
+		return dbq.InsertImageParams{}, err
+	}
 	name := id.New().String()
 
 	var outs []media.ImageOut
@@ -292,6 +298,19 @@ func webpSize(b []byte) (w, h int, err error) {
 		return int(bits&0x3fff) + 1, int(bits>>14&0x3fff) + 1, nil
 	}
 	return 0, 0, bad
+}
+
+// deleteImagesAfterCommit removes deleted images' files, and the originals
+// of uploads, once tx commits.
+func (s *Service) deleteImagesAfterCommit(tx *store.Tx, rows []dbq.Image) {
+	if len(rows) == 0 {
+		return
+	}
+	tx.AfterCommit(func() {
+		for _, r := range rows {
+			s.deleteImage(r)
+		}
+	})
 }
 
 // deleteImage removes a deleted image's files, and the original of an

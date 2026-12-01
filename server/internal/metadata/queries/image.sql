@@ -5,18 +5,18 @@ SELECT * FROM image WHERE work_id = @work_id ORDER BY kind;
 SELECT * FROM image WHERE id = @id;
 
 -- name: InsertImage :exec
-INSERT INTO image (id, work_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at)
-VALUES (@id, @work_id, @kind, @source, @origin, @origin_mtime, @width, @height, @blurhash, @chosen, @fetched_at);
+-- An image of a work, person, collection or trailer: the one owner ID set.
+INSERT INTO image (id, work_id, person_id, collection_id, trailer_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at)
+VALUES (@id, @work_id, @person_id, @collection_id, @trailer_id, @kind, @source, @origin, @origin_mtime, @width, @height, @blurhash, @chosen, @fetched_at);
+
+-- name: DeleteWorkImages :many
+DELETE FROM image WHERE work_id = @work_id AND kind = @kind RETURNING *;
 
 -- name: PersonPhoto :one
 -- The photo of the person an external ID names.
 SELECT i.* FROM person_external_id x
 JOIN image i ON i.person_id = x.person_id AND i.kind = 'photo'
 WHERE x.provider = @provider AND x.kind = @kind AND x.ext_id = @ext_id;
-
--- name: InsertPersonImage :exec
-INSERT INTO image (id, person_id, kind, source, origin, width, height, blurhash, fetched_at)
-VALUES (@id, @person_id, @kind, @source, @origin, @width, @height, @blurhash, @fetched_at);
 
 -- name: DeletePersonImages :many
 DELETE FROM image WHERE person_id = @person_id AND kind = @kind RETURNING *;
@@ -30,10 +30,6 @@ ORDER BY i.kind;
 
 -- name: CollectionOf :one
 SELECT id FROM collection WHERE key = @key;
-
--- name: InsertCollectionImage :exec
-INSERT INTO image (id, collection_id, kind, source, origin, width, height, blurhash, fetched_at)
-VALUES (@id, @collection_id, @kind, @source, @origin, @width, @height, @blurhash, @fetched_at);
 
 -- name: DeleteCollectionImages :many
 DELETE FROM image WHERE collection_id = @collection_id AND kind = @kind RETURNING *;
@@ -52,10 +48,6 @@ WHERE t.work_id = @work_id AND t.key = @key;
 
 -- name: TrailerOf :one
 SELECT id FROM trailer WHERE work_id = @work_id AND key = @key;
-
--- name: InsertTrailerImage :exec
-INSERT INTO image (id, trailer_id, kind, source, origin, width, height, blurhash, fetched_at)
-VALUES (@id, @trailer_id, @kind, @source, @origin, @width, @height, @blurhash, @fetched_at);
 
 -- name: DeleteTrailerImages :many
 DELETE FROM image WHERE trailer_id = @trailer_id AND kind = @kind RETURNING *;

@@ -299,19 +299,11 @@ func (s *Service) put(ctx context.Context, work id.ID, p dbq.InsertImageParams) 
 	p.WorkID, p.Chosen, p.FetchedAt = work, true, time.Now().UnixMilli()
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		rows, err := q.WorkImages(ctx, work)
+		old, err := q.DeleteWorkImages(ctx, dbq.DeleteWorkImagesParams{WorkID: work, Kind: p.Kind})
 		if err != nil {
 			return err
 		}
-		for _, r := range rows {
-			if r.Kind != p.Kind {
-				continue
-			}
-			if err := q.DeleteImage(ctx, r.ID); err != nil {
-				return err
-			}
-			tx.AfterCommit(func() { s.deleteImage(r) })
-		}
+		s.deleteImagesAfterCommit(tx, old)
 		return q.InsertImage(ctx, p)
 	})
 	if err != nil {

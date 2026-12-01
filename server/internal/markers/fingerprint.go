@@ -159,7 +159,7 @@ func (s *Service) fingerprint(ctx context.Context, f fileToRead, language string
 	if err == nil && f.part == f.parts {
 		length := min(time.Duration(float64(d)*tailShare), tailMax)
 		req := media.SampleRequest{Path: f.File.Path(), AudioTrack: audio, Start: d - length, Length: length}
-		if v, ok := videoTrack(f.File); ok {
+		if v, ok := f.File.VideoTrack(); ok {
 			req.Video = &media.SampleVideo{Track: v.Index, Source: v, Accelerator: s.decoder(v)}
 		}
 		fp.Tail, err = s.sample(ctx, req)

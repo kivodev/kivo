@@ -142,7 +142,7 @@ func (s *Service) make(ctx context.Context, file id.ID) error {
 	if err != nil {
 		return err
 	}
-	video, ok := videoTrack(f)
+	video, ok := f.VideoTrack()
 	switch {
 	case lib.Previews == catalog.Never || !ok || f.Probe.Duration == 0:
 		return nil // nothing to show, or the file isn't probed yet
@@ -223,23 +223,4 @@ func (s *Service) Probed(tx *store.Tx, lib catalog.Library, file id.ID) {
 	if lib.Previews == catalog.NightlyAndAdded {
 		tx.AfterCommit(func() { s.deps.Tasks.Enqueue(TaskMakePreviews, file) })
 	}
-}
-
-// videoTrack returns a file's video track as probing described it. It is
-// the first video track that isn't cover art.
-func videoTrack(f catalog.File) (media.Track, bool) {
-	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) != media.Video {
-			continue
-		}
-		var mt media.Track
-		if err := json.Unmarshal(t.Info, &mt); err != nil {
-			mt = media.Track{Kind: media.Video, Codec: media.Codec(t.Codec)}
-		}
-		mt.Index = t.Index
-		if !mt.AttachedPicture {
-			return mt, true
-		}
-	}
-	return media.Track{}, false
 }

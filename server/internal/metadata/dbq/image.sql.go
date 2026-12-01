@@ -228,6 +228,53 @@ func (q *Queries) DeleteTrailerImages(ctx context.Context, arg DeleteTrailerImag
 	return items, nil
 }
 
+const deleteWorkImages = `-- name: DeleteWorkImages :many
+DELETE FROM image WHERE work_id = ?1 AND kind = ?2 RETURNING id, work_id, person_id, collection_id, trailer_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at
+`
+
+type DeleteWorkImagesParams struct {
+	WorkID id.ID
+	Kind   string
+}
+
+func (q *Queries) DeleteWorkImages(ctx context.Context, arg DeleteWorkImagesParams) ([]Image, error) {
+	rows, err := q.db.QueryContext(ctx, deleteWorkImages, arg.WorkID, arg.Kind)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Image
+	for rows.Next() {
+		var i Image
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkID,
+			&i.PersonID,
+			&i.CollectionID,
+			&i.TrailerID,
+			&i.Kind,
+			&i.Source,
+			&i.Origin,
+			&i.OriginMtime,
+			&i.Width,
+			&i.Height,
+			&i.Blurhash,
+			&i.Chosen,
+			&i.FetchedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const dropArtwork = `-- name: DropArtwork :many
 DELETE FROM artwork WHERE work_id = ?1 AND kind = ?2 AND listed_at < ?3
 RETURNING id, kind
@@ -320,61 +367,36 @@ func (q *Queries) GetImage(ctx context.Context, argID id.ID) (Image, error) {
 	return i, err
 }
 
-const insertCollectionImage = `-- name: InsertCollectionImage :exec
-INSERT INTO image (id, collection_id, kind, source, origin, width, height, blurhash, fetched_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-`
-
-type InsertCollectionImageParams struct {
-	ID           id.ID
-	CollectionID id.ID
-	Kind         string
-	Source       string
-	Origin       string
-	Width        int64
-	Height       int64
-	Blurhash     string
-	FetchedAt    int64
-}
-
-func (q *Queries) InsertCollectionImage(ctx context.Context, arg InsertCollectionImageParams) error {
-	_, err := q.db.ExecContext(ctx, insertCollectionImage,
-		arg.ID,
-		arg.CollectionID,
-		arg.Kind,
-		arg.Source,
-		arg.Origin,
-		arg.Width,
-		arg.Height,
-		arg.Blurhash,
-		arg.FetchedAt,
-	)
-	return err
-}
-
 const insertImage = `-- name: InsertImage :exec
-INSERT INTO image (id, work_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+INSERT INTO image (id, work_id, person_id, collection_id, trailer_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
 `
 
 type InsertImageParams struct {
-	ID          id.ID
-	WorkID      id.ID
-	Kind        string
-	Source      string
-	Origin      string
-	OriginMtime sql.NullInt64
-	Width       int64
-	Height      int64
-	Blurhash    string
-	Chosen      bool
-	FetchedAt   int64
+	ID           id.ID
+	WorkID       id.ID
+	PersonID     id.ID
+	CollectionID id.ID
+	TrailerID    id.ID
+	Kind         string
+	Source       string
+	Origin       string
+	OriginMtime  sql.NullInt64
+	Width        int64
+	Height       int64
+	Blurhash     string
+	Chosen       bool
+	FetchedAt    int64
 }
 
+// An image of a work, person, collection or trailer: the one owner ID set.
 func (q *Queries) InsertImage(ctx context.Context, arg InsertImageParams) error {
 	_, err := q.db.ExecContext(ctx, insertImage,
 		arg.ID,
 		arg.WorkID,
+		arg.PersonID,
+		arg.CollectionID,
+		arg.TrailerID,
 		arg.Kind,
 		arg.Source,
 		arg.Origin,
@@ -383,70 +405,6 @@ func (q *Queries) InsertImage(ctx context.Context, arg InsertImageParams) error 
 		arg.Height,
 		arg.Blurhash,
 		arg.Chosen,
-		arg.FetchedAt,
-	)
-	return err
-}
-
-const insertPersonImage = `-- name: InsertPersonImage :exec
-INSERT INTO image (id, person_id, kind, source, origin, width, height, blurhash, fetched_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-`
-
-type InsertPersonImageParams struct {
-	ID        id.ID
-	PersonID  id.ID
-	Kind      string
-	Source    string
-	Origin    string
-	Width     int64
-	Height    int64
-	Blurhash  string
-	FetchedAt int64
-}
-
-func (q *Queries) InsertPersonImage(ctx context.Context, arg InsertPersonImageParams) error {
-	_, err := q.db.ExecContext(ctx, insertPersonImage,
-		arg.ID,
-		arg.PersonID,
-		arg.Kind,
-		arg.Source,
-		arg.Origin,
-		arg.Width,
-		arg.Height,
-		arg.Blurhash,
-		arg.FetchedAt,
-	)
-	return err
-}
-
-const insertTrailerImage = `-- name: InsertTrailerImage :exec
-INSERT INTO image (id, trailer_id, kind, source, origin, width, height, blurhash, fetched_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
-`
-
-type InsertTrailerImageParams struct {
-	ID        id.ID
-	TrailerID id.ID
-	Kind      string
-	Source    string
-	Origin    string
-	Width     int64
-	Height    int64
-	Blurhash  string
-	FetchedAt int64
-}
-
-func (q *Queries) InsertTrailerImage(ctx context.Context, arg InsertTrailerImageParams) error {
-	_, err := q.db.ExecContext(ctx, insertTrailerImage,
-		arg.ID,
-		arg.TrailerID,
-		arg.Kind,
-		arg.Source,
-		arg.Origin,
-		arg.Width,
-		arg.Height,
-		arg.Blurhash,
 		arg.FetchedAt,
 	)
 	return err
