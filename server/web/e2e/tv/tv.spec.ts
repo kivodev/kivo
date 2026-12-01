@@ -467,12 +467,18 @@ test("the player route keeps the keys: the app's focus and Back stand down", asy
   // The rail is gone, and an arrow doesn't move app focus out to a card or the rail.
   await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
   await press(page, "ArrowLeft", "ArrowDown", "ArrowRight");
-  const focus = await page.evaluate(() => ({
-    inPlayer: document.activeElement?.closest('[data-part="player"]') !== null,
-    key: document.activeElement?.getAttribute("data-tv-focus-key") ?? null,
-  }));
-  expect(focus.inPlayer).toBe(true);
-  expect(focus.key === null || focus.key.startsWith("player-error:")).toBe(true);
+  // Focus lands in the player once the play starts or fails, never on the app's focus.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const el = document.activeElement;
+          const key = el?.getAttribute("data-tv-focus-key") ?? null;
+          return el?.closest('[data-part="player"]') != null && (key === null || key.startsWith("player-error:"));
+        }),
+      { message: "focus in the player" },
+    )
+    .toBe(true);
   // Back leaves the player for the page it came from; the e2e/remote suite covers its keys.
   await back(page);
   await expect(page).toHaveURL(/\/works\//);
