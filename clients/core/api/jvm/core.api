@@ -1316,28 +1316,11 @@ public final class com/mmcdole/kivo/core/display/FormatsKt {
 	public static final fun episodeCode (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/api/models/EpisodeInfo;)Ljava/lang/String;
 	public static final fun problem (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/core/RequestProblem;)Ljava/lang/String;
 	public static final fun problem (Lcom/mmcdole/kivo/core/display/Display;Ljava/lang/String;)Ljava/lang/String;
-	public static final fun quality (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/core/display/QualityOption;Ljava/lang/Long;)Ljava/lang/String;
+	public static final fun quality (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/core/settings/QualityOption;Ljava/lang/Long;)Ljava/lang/String;
 	public static final fun rung (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/api/models/QualityRung;)Ljava/lang/String;
 	public static final fun runtime (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
 	public static final fun size (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
 	public static final fun timeLeft (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
-}
-
-public final class com/mmcdole/kivo/core/display/QualityLadderKt {
-	public static final fun qualityMenu (Ljava/util/List;)Ljava/util/List;
-}
-
-public final class com/mmcdole/kivo/core/display/QualityOption {
-	public fun <init> (Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;)V
-	public final fun component1 ()Lcom/mmcdole/kivo/core/settings/Quality;
-	public final fun component2 ()Lcom/mmcdole/kivo/api/models/QualityRung;
-	public final fun copy (Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;)Lcom/mmcdole/kivo/core/display/QualityOption;
-	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/display/QualityOption;Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/display/QualityOption;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getQuality ()Lcom/mmcdole/kivo/core/settings/Quality;
-	public final fun getRung ()Lcom/mmcdole/kivo/api/models/QualityRung;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class com/mmcdole/kivo/core/display/TrackName {
@@ -2740,6 +2723,23 @@ public final class com/mmcdole/kivo/core/settings/Quality$Limit : com/mmcdole/ki
 public final class com/mmcdole/kivo/core/settings/Quality$Original : com/mmcdole/kivo/core/settings/Quality {
 	public static final field INSTANCE Lcom/mmcdole/kivo/core/settings/Quality$Original;
 	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/settings/QualityKt {
+	public static final fun qualityMenu (Ljava/util/List;)Ljava/util/List;
+}
+
+public final class com/mmcdole/kivo/core/settings/QualityOption {
+	public fun <init> (Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;)V
+	public final fun component1 ()Lcom/mmcdole/kivo/core/settings/Quality;
+	public final fun component2 ()Lcom/mmcdole/kivo/api/models/QualityRung;
+	public final fun copy (Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;)Lcom/mmcdole/kivo/core/settings/QualityOption;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/settings/QualityOption;Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/settings/QualityOption;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getQuality ()Lcom/mmcdole/kivo/core/settings/Quality;
+	public final fun getRung ()Lcom/mmcdole/kivo/api/models/QualityRung;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

@@ -36,9 +36,9 @@ import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.api.models.ServerInfo
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.quality
-import com.mmcdole.kivo.core.display.qualityMenu
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.qualityMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow

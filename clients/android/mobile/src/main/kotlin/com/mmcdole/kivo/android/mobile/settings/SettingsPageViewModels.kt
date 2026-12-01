@@ -21,7 +21,6 @@ import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.answer
 import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.display.QualityOption
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.downloads.DownloadStorage
 import com.mmcdole.kivo.core.session.KivoClient
@@ -30,6 +29,7 @@ import com.mmcdole.kivo.core.session.SignedInDevice
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.DownloadQuality
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.QualityOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow

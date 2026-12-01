@@ -9,7 +9,6 @@ import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.answer
 import com.mmcdole.kivo.core.data.withTrack
-import com.mmcdole.kivo.core.display.qualityMenu
 import com.mmcdole.kivo.core.downloads.DownloadStatus
 import com.mmcdole.kivo.core.downloads.OfflinePlay
 import com.mmcdole.kivo.core.play.PlayChoice
@@ -23,6 +22,7 @@ import com.mmcdole.kivo.core.play.ServerPlays
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.qualityMenu
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

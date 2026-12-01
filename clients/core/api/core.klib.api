@@ -1758,22 +1758,6 @@ final class com.mmcdole.kivo.core.display/Display { // com.mmcdole.kivo.core.dis
     final fun subtitleSource(kotlin/String): kotlin/String? // com.mmcdole.kivo.core.display/Display.subtitleSource|subtitleSource(kotlin.String){}[0]
 }
 
-final class com.mmcdole.kivo.core.display/QualityOption { // com.mmcdole.kivo.core.display/QualityOption|null[0]
-    constructor <init>(com.mmcdole.kivo.core.settings/Quality, com.mmcdole.kivo.api.models/QualityRung?) // com.mmcdole.kivo.core.display/QualityOption.<init>|<init>(com.mmcdole.kivo.core.settings.Quality;com.mmcdole.kivo.api.models.QualityRung?){}[0]
-
-    final val quality // com.mmcdole.kivo.core.display/QualityOption.quality|{}quality[0]
-        final fun <get-quality>(): com.mmcdole.kivo.core.settings/Quality // com.mmcdole.kivo.core.display/QualityOption.quality.<get-quality>|<get-quality>(){}[0]
-    final val rung // com.mmcdole.kivo.core.display/QualityOption.rung|{}rung[0]
-        final fun <get-rung>(): com.mmcdole.kivo.api.models/QualityRung? // com.mmcdole.kivo.core.display/QualityOption.rung.<get-rung>|<get-rung>(){}[0]
-
-    final fun component1(): com.mmcdole.kivo.core.settings/Quality // com.mmcdole.kivo.core.display/QualityOption.component1|component1(){}[0]
-    final fun component2(): com.mmcdole.kivo.api.models/QualityRung? // com.mmcdole.kivo.core.display/QualityOption.component2|component2(){}[0]
-    final fun copy(com.mmcdole.kivo.core.settings/Quality = ..., com.mmcdole.kivo.api.models/QualityRung? = ...): com.mmcdole.kivo.core.display/QualityOption // com.mmcdole.kivo.core.display/QualityOption.copy|copy(com.mmcdole.kivo.core.settings.Quality;com.mmcdole.kivo.api.models.QualityRung?){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.display/QualityOption.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.display/QualityOption.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.mmcdole.kivo.core.display/QualityOption.toString|toString(){}[0]
-}
-
 final class com.mmcdole.kivo.core.display/TrackName { // com.mmcdole.kivo.core.display/TrackName|null[0]
     constructor <init>(kotlin/String, kotlin/String? = ...) // com.mmcdole.kivo.core.display/TrackName.<init>|<init>(kotlin.String;kotlin.String?){}[0]
 
@@ -2198,7 +2182,7 @@ final class com.mmcdole.kivo.core.session/CastRemoteState { // com.mmcdole.kivo.
     final val problem // com.mmcdole.kivo.core.session/CastRemoteState.problem|{}problem[0]
         final fun <get-problem>(): com.mmcdole.kivo.core.session/CastProblem? // com.mmcdole.kivo.core.session/CastRemoteState.problem.<get-problem>|<get-problem>(){}[0]
     final val qualities // com.mmcdole.kivo.core.session/CastRemoteState.qualities|{}qualities[0]
-        final fun <get-qualities>(): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.session/CastRemoteState.qualities.<get-qualities>|<get-qualities>(){}[0]
+        final fun <get-qualities>(): kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> // com.mmcdole.kivo.core.session/CastRemoteState.qualities.<get-qualities>|<get-qualities>(){}[0]
     final val quality // com.mmcdole.kivo.core.session/CastRemoteState.quality|{}quality[0]
         final fun <get-quality>(): com.mmcdole.kivo.core.settings/Quality? // com.mmcdole.kivo.core.session/CastRemoteState.quality.<get-quality>|<get-quality>(){}[0]
     final val status // com.mmcdole.kivo.core.session/CastRemoteState.status|{}status[0]
@@ -2213,7 +2197,7 @@ final class com.mmcdole.kivo.core.session/CastRemoteState { // com.mmcdole.kivo.
         final fun <get-work>(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.session/CastRemoteState.work.<get-work>|<get-work>(){}[0]
 
     final fun component1(): com.mmcdole.kivo.core.cast/CastLinkState // com.mmcdole.kivo.core.session/CastRemoteState.component1|component1(){}[0]
-    final fun component10(): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.session/CastRemoteState.component10|component10(){}[0]
+    final fun component10(): kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> // com.mmcdole.kivo.core.session/CastRemoteState.component10|component10(){}[0]
     final fun component11(): com.mmcdole.kivo.core.settings/Quality? // com.mmcdole.kivo.core.session/CastRemoteState.component11|component11(){}[0]
     final fun component2(): com.mmcdole.kivo.core.cast/CastMedia? // com.mmcdole.kivo.core.session/CastRemoteState.component2|component2(){}[0]
     final fun component3(): com.mmcdole.kivo.core.cast/CastStatus? // com.mmcdole.kivo.core.session/CastRemoteState.component3|component3(){}[0]
@@ -2368,7 +2352,7 @@ final class com.mmcdole.kivo.core.session/LibraryGridState { // com.mmcdole.kivo
 }
 
 final class com.mmcdole.kivo.core.session/PlayerScreenState { // com.mmcdole.kivo.core.session/PlayerScreenState|null[0]
-    constructor <init>(com.mmcdole.kivo.core.play/PlayerUi = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/Version? = ..., kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> = ..., com.mmcdole.kivo.core.session/ScrubPreviews? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.downloads/DownloadSource? = ..., com.mmcdole.kivo.core.session/PlayerExit? = ...) // com.mmcdole.kivo.core.session/PlayerScreenState.<init>|<init>(com.mmcdole.kivo.core.play.PlayerUi;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.Version?;kotlin.collections.List<com.mmcdole.kivo.core.display.QualityOption>;com.mmcdole.kivo.core.session.ScrubPreviews?;kotlin.Boolean;com.mmcdole.kivo.core.downloads.DownloadSource?;com.mmcdole.kivo.core.session.PlayerExit?){}[0]
+    constructor <init>(com.mmcdole.kivo.core.play/PlayerUi = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/Version? = ..., kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> = ..., com.mmcdole.kivo.core.session/ScrubPreviews? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.downloads/DownloadSource? = ..., com.mmcdole.kivo.core.session/PlayerExit? = ...) // com.mmcdole.kivo.core.session/PlayerScreenState.<init>|<init>(com.mmcdole.kivo.core.play.PlayerUi;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.Version?;kotlin.collections.List<com.mmcdole.kivo.core.settings.QualityOption>;com.mmcdole.kivo.core.session.ScrubPreviews?;kotlin.Boolean;com.mmcdole.kivo.core.downloads.DownloadSource?;com.mmcdole.kivo.core.session.PlayerExit?){}[0]
 
     final val downloadSource // com.mmcdole.kivo.core.session/PlayerScreenState.downloadSource|{}downloadSource[0]
         final fun <get-downloadSource>(): com.mmcdole.kivo.core.downloads/DownloadSource? // com.mmcdole.kivo.core.session/PlayerScreenState.downloadSource.<get-downloadSource>|<get-downloadSource>(){}[0]
@@ -2381,7 +2365,7 @@ final class com.mmcdole.kivo.core.session/PlayerScreenState { // com.mmcdole.kiv
     final val previews // com.mmcdole.kivo.core.session/PlayerScreenState.previews|{}previews[0]
         final fun <get-previews>(): com.mmcdole.kivo.core.session/ScrubPreviews? // com.mmcdole.kivo.core.session/PlayerScreenState.previews.<get-previews>|<get-previews>(){}[0]
     final val qualities // com.mmcdole.kivo.core.session/PlayerScreenState.qualities|{}qualities[0]
-        final fun <get-qualities>(): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.session/PlayerScreenState.qualities.<get-qualities>|<get-qualities>(){}[0]
+        final fun <get-qualities>(): kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> // com.mmcdole.kivo.core.session/PlayerScreenState.qualities.<get-qualities>|<get-qualities>(){}[0]
     final val ui // com.mmcdole.kivo.core.session/PlayerScreenState.ui|{}ui[0]
         final fun <get-ui>(): com.mmcdole.kivo.core.play/PlayerUi // com.mmcdole.kivo.core.session/PlayerScreenState.ui.<get-ui>|<get-ui>(){}[0]
     final val version // com.mmcdole.kivo.core.session/PlayerScreenState.version|{}version[0]
@@ -2393,12 +2377,12 @@ final class com.mmcdole.kivo.core.session/PlayerScreenState { // com.mmcdole.kiv
     final fun component2(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.session/PlayerScreenState.component2|component2(){}[0]
     final fun component3(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.session/PlayerScreenState.component3|component3(){}[0]
     final fun component4(): com.mmcdole.kivo.api.models/Version? // com.mmcdole.kivo.core.session/PlayerScreenState.component4|component4(){}[0]
-    final fun component5(): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.session/PlayerScreenState.component5|component5(){}[0]
+    final fun component5(): kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> // com.mmcdole.kivo.core.session/PlayerScreenState.component5|component5(){}[0]
     final fun component6(): com.mmcdole.kivo.core.session/ScrubPreviews? // com.mmcdole.kivo.core.session/PlayerScreenState.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // com.mmcdole.kivo.core.session/PlayerScreenState.component7|component7(){}[0]
     final fun component8(): com.mmcdole.kivo.core.downloads/DownloadSource? // com.mmcdole.kivo.core.session/PlayerScreenState.component8|component8(){}[0]
     final fun component9(): com.mmcdole.kivo.core.session/PlayerExit? // com.mmcdole.kivo.core.session/PlayerScreenState.component9|component9(){}[0]
-    final fun copy(com.mmcdole.kivo.core.play/PlayerUi = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/Version? = ..., kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> = ..., com.mmcdole.kivo.core.session/ScrubPreviews? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.downloads/DownloadSource? = ..., com.mmcdole.kivo.core.session/PlayerExit? = ...): com.mmcdole.kivo.core.session/PlayerScreenState // com.mmcdole.kivo.core.session/PlayerScreenState.copy|copy(com.mmcdole.kivo.core.play.PlayerUi;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.Version?;kotlin.collections.List<com.mmcdole.kivo.core.display.QualityOption>;com.mmcdole.kivo.core.session.ScrubPreviews?;kotlin.Boolean;com.mmcdole.kivo.core.downloads.DownloadSource?;com.mmcdole.kivo.core.session.PlayerExit?){}[0]
+    final fun copy(com.mmcdole.kivo.core.play/PlayerUi = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., com.mmcdole.kivo.api.models/Version? = ..., kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> = ..., com.mmcdole.kivo.core.session/ScrubPreviews? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.downloads/DownloadSource? = ..., com.mmcdole.kivo.core.session/PlayerExit? = ...): com.mmcdole.kivo.core.session/PlayerScreenState // com.mmcdole.kivo.core.session/PlayerScreenState.copy|copy(com.mmcdole.kivo.core.play.PlayerUi;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.WorkDetail?;com.mmcdole.kivo.api.models.Version?;kotlin.collections.List<com.mmcdole.kivo.core.settings.QualityOption>;com.mmcdole.kivo.core.session.ScrubPreviews?;kotlin.Boolean;com.mmcdole.kivo.core.downloads.DownloadSource?;com.mmcdole.kivo.core.session.PlayerExit?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.session/PlayerScreenState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.session/PlayerScreenState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.session/PlayerScreenState.toString|toString(){}[0]
@@ -2530,7 +2514,7 @@ final class com.mmcdole.kivo.core.session/SessionPlayback { // com.mmcdole.kivo.
     final fun videoPlayer(com.mmcdole.kivo.core.player/PlayerEngine, com.mmcdole.kivo.core.play/PlayChoice, kotlin/Long, kotlin/String? = ..., kotlin/Long? = ...): com.mmcdole.kivo.core.session/VideoPlayer // com.mmcdole.kivo.core.session/SessionPlayback.videoPlayer|videoPlayer(com.mmcdole.kivo.core.player.PlayerEngine;com.mmcdole.kivo.core.play.PlayChoice;kotlin.Long;kotlin.String?;kotlin.Long?){}[0]
     final suspend fun addSubtitle(com.mmcdole.kivo.api.models/Version, kotlin/String): com.mmcdole.kivo.api.models/Track // com.mmcdole.kivo.core.session/SessionPlayback.addSubtitle|addSubtitle(com.mmcdole.kivo.api.models.Version;kotlin.String){}[0]
     final suspend fun qualityLadder(): kotlin.collections/List<com.mmcdole.kivo.api.models/QualityRung> // com.mmcdole.kivo.core.session/SessionPlayback.qualityLadder|qualityLadder(){}[0]
-    final suspend fun qualityMenu(): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.session/SessionPlayback.qualityMenu|qualityMenu(){}[0]
+    final suspend fun qualityMenu(): kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> // com.mmcdole.kivo.core.session/SessionPlayback.qualityMenu|qualityMenu(){}[0]
     final suspend fun subtitleResults(com.mmcdole.kivo.api.models/Version): kotlin.collections/List<com.mmcdole.kivo.api.models/SubtitleResult> // com.mmcdole.kivo.core.session/SessionPlayback.subtitleResults|subtitleResults(com.mmcdole.kivo.api.models.Version){}[0]
 }
 
@@ -2699,6 +2683,22 @@ final class com.mmcdole.kivo.core.settings/DeviceSettings { // com.mmcdole.kivo.
     final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.settings/DeviceSettings.hashCode|hashCode(){}[0]
     final fun onLadder(kotlin.collections/List<com.mmcdole.kivo.api.models/QualityRung>): com.mmcdole.kivo.core.settings/DeviceSettings // com.mmcdole.kivo.core.settings/DeviceSettings.onLadder|onLadder(kotlin.collections.List<com.mmcdole.kivo.api.models.QualityRung>){}[0]
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.settings/DeviceSettings.toString|toString(){}[0]
+}
+
+final class com.mmcdole.kivo.core.settings/QualityOption { // com.mmcdole.kivo.core.settings/QualityOption|null[0]
+    constructor <init>(com.mmcdole.kivo.core.settings/Quality, com.mmcdole.kivo.api.models/QualityRung?) // com.mmcdole.kivo.core.settings/QualityOption.<init>|<init>(com.mmcdole.kivo.core.settings.Quality;com.mmcdole.kivo.api.models.QualityRung?){}[0]
+
+    final val quality // com.mmcdole.kivo.core.settings/QualityOption.quality|{}quality[0]
+        final fun <get-quality>(): com.mmcdole.kivo.core.settings/Quality // com.mmcdole.kivo.core.settings/QualityOption.quality.<get-quality>|<get-quality>(){}[0]
+    final val rung // com.mmcdole.kivo.core.settings/QualityOption.rung|{}rung[0]
+        final fun <get-rung>(): com.mmcdole.kivo.api.models/QualityRung? // com.mmcdole.kivo.core.settings/QualityOption.rung.<get-rung>|<get-rung>(){}[0]
+
+    final fun component1(): com.mmcdole.kivo.core.settings/Quality // com.mmcdole.kivo.core.settings/QualityOption.component1|component1(){}[0]
+    final fun component2(): com.mmcdole.kivo.api.models/QualityRung? // com.mmcdole.kivo.core.settings/QualityOption.component2|component2(){}[0]
+    final fun copy(com.mmcdole.kivo.core.settings/Quality = ..., com.mmcdole.kivo.api.models/QualityRung? = ...): com.mmcdole.kivo.core.settings/QualityOption // com.mmcdole.kivo.core.settings/QualityOption.copy|copy(com.mmcdole.kivo.core.settings.Quality;com.mmcdole.kivo.api.models.QualityRung?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.settings/QualityOption.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.settings/QualityOption.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.mmcdole.kivo.core.settings/QualityOption.toString|toString(){}[0]
 }
 
 sealed class <#A: out kotlin/Any> com.mmcdole.kivo.core/Done { // com.mmcdole.kivo.core/Done|null[0]
@@ -3240,7 +3240,7 @@ final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/episodeCode(com.mmcdole.kivo.api.models/EpisodeInfo): kotlin/String // com.mmcdole.kivo.core.display/episodeCode|episodeCode@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.api.models.EpisodeInfo){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/problem(com.mmcdole.kivo.core/RequestProblem): kotlin/String // com.mmcdole.kivo.core.display/problem|problem@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.RequestProblem){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/problem(kotlin/String): kotlin/String // com.mmcdole.kivo.core.display/problem|problem@com.mmcdole.kivo.core.display.Display(kotlin.String){}[0]
-final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/quality(com.mmcdole.kivo.core.display/QualityOption, kotlin/Long?): kotlin/String // com.mmcdole.kivo.core.display/quality|quality@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.display.QualityOption;kotlin.Long?){}[0]
+final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/quality(com.mmcdole.kivo.core.settings/QualityOption, kotlin/Long?): kotlin/String // com.mmcdole.kivo.core.display/quality|quality@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.settings.QualityOption;kotlin.Long?){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/rung(com.mmcdole.kivo.api.models/QualityRung): kotlin/String // com.mmcdole.kivo.core.display/rung|rung@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.api.models.QualityRung){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/runtime(kotlin/Long): kotlin/String // com.mmcdole.kivo.core.display/runtime|runtime@com.mmcdole.kivo.core.display.Display(kotlin.Long){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.display/size(kotlin/Long): kotlin/String // com.mmcdole.kivo.core.display/size|size@com.mmcdole.kivo.core.display.Display(kotlin.Long){}[0]
@@ -3249,7 +3249,7 @@ final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.download
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.downloads/downloadProblem(com.mmcdole.kivo.core.downloads/DownloadStart): kotlin/String? // com.mmcdole.kivo.core.downloads/downloadProblem|downloadProblem@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.downloads.DownloadStart){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.downloads/downloadQuality(com.mmcdole.kivo.core.settings/DownloadQuality): kotlin/String // com.mmcdole.kivo.core.downloads/downloadQuality|downloadQuality@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.settings.DownloadQuality){}[0]
 final fun (com.mmcdole.kivo.core.display/Display).com.mmcdole.kivo.core.play/failure(com.mmcdole.kivo.core.play/PlayerFailure): kotlin/String // com.mmcdole.kivo.core.play/failure|failure@com.mmcdole.kivo.core.display.Display(com.mmcdole.kivo.core.play.PlayerFailure){}[0]
-final fun com.mmcdole.kivo.core.display/qualityMenu(kotlin.collections/List<com.mmcdole.kivo.api.models/QualityRung>): kotlin.collections/List<com.mmcdole.kivo.core.display/QualityOption> // com.mmcdole.kivo.core.display/qualityMenu|qualityMenu(kotlin.collections.List<com.mmcdole.kivo.api.models.QualityRung>){}[0]
 final fun com.mmcdole.kivo.core.downloads/showProgress(kotlin.collections/List<com.mmcdole.kivo.core.downloads/DownloadItem>): com.mmcdole.kivo.core.downloads/DownloadProgress? // com.mmcdole.kivo.core.downloads/showProgress|showProgress(kotlin.collections.List<com.mmcdole.kivo.core.downloads.DownloadItem>){}[0]
 final fun com.mmcdole.kivo.core.player/chapterAt(kotlin.collections/List<com.mmcdole.kivo.api.models/Chapter>, kotlin/Long): com.mmcdole.kivo.api.models/Chapter? // com.mmcdole.kivo.core.player/chapterAt|chapterAt(kotlin.collections.List<com.mmcdole.kivo.api.models.Chapter>;kotlin.Long){}[0]
+final fun com.mmcdole.kivo.core.settings/qualityMenu(kotlin.collections/List<com.mmcdole.kivo.api.models/QualityRung>): kotlin.collections/List<com.mmcdole.kivo.core.settings/QualityOption> // com.mmcdole.kivo.core.settings/qualityMenu|qualityMenu(kotlin.collections.List<com.mmcdole.kivo.api.models.QualityRung>){}[0]
 final suspend fun <#A: kotlin/Any> (kotlinx.coroutines.flow/Flow<com.mmcdole.kivo.core/Load<#A>>).com.mmcdole.kivo.core/answer(): #A? // com.mmcdole.kivo.core/answer|answer@kotlinx.coroutines.flow.Flow<com.mmcdole.kivo.core.Load<0:0>>(){0§<kotlin.Any>}[0]

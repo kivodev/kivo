@@ -13,7 +13,6 @@ import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.display.QualityOption
 import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
@@ -42,6 +41,7 @@ import kotlin.test.assertTrue
 import com.mmcdole.kivo.api.models.Download as ServerDownload
 import com.mmcdole.kivo.core.downloads.db.Download as Row
 import com.mmcdole.kivo.core.downloads.db.Download_file as FileRow
+import com.mmcdole.kivo.core.settings.QualityOption
 
 // The video player's screen as an app gets it from SessionPlayback.videoPlayer:
 // the stream or the download it plays, the work and its next episode, the

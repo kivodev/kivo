@@ -13,11 +13,11 @@ import com.mmcdole.kivo.core.books.BookAudio
 import com.mmcdole.kivo.core.books.BookPlayerModel
 import com.mmcdole.kivo.core.books.openBook
 import com.mmcdole.kivo.core.data.SubtitleSearcher
-import com.mmcdole.kivo.core.display.QualityOption
-import com.mmcdole.kivo.core.display.qualityMenu
+import com.mmcdole.kivo.core.settings.QualityOption
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.settings.DeviceSettings
+import com.mmcdole.kivo.core.settings.qualityMenu
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
