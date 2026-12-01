@@ -2710,6 +2710,7 @@ public final class com/mmcdole/kivo/core/session/VideoPlayer {
 	public final fun handOver ()V
 	public final fun hideControls ()V
 	public final fun hideUpNext ()V
+	public final fun nudge (J)V
 	public final fun pause ()V
 	public final fun playNext ()V
 	public final fun positionMs ()J

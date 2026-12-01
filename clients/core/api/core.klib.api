@@ -2727,6 +2727,7 @@ final class com.mmcdole.kivo.core.session/VideoPlayer { // com.mmcdole.kivo.core
     final fun handOver() // com.mmcdole.kivo.core.session/VideoPlayer.handOver|handOver(){}[0]
     final fun hideControls() // com.mmcdole.kivo.core.session/VideoPlayer.hideControls|hideControls(){}[0]
     final fun hideUpNext() // com.mmcdole.kivo.core.session/VideoPlayer.hideUpNext|hideUpNext(){}[0]
+    final fun nudge(kotlin/Long) // com.mmcdole.kivo.core.session/VideoPlayer.nudge|nudge(kotlin.Long){}[0]
     final fun pause() // com.mmcdole.kivo.core.session/VideoPlayer.pause|pause(){}[0]
     final fun playNext() // com.mmcdole.kivo.core.session/VideoPlayer.playNext|playNext(){}[0]
     final fun positionMs(): kotlin/Long // com.mmcdole.kivo.core.session/VideoPlayer.positionMs|positionMs(){}[0]
