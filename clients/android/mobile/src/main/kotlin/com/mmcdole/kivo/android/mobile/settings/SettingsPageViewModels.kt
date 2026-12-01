@@ -25,6 +25,7 @@ import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.downloads.DownloadStorage
 import com.mmcdole.kivo.core.session.KivoClient
 import com.mmcdole.kivo.core.session.KivoSession
+import com.mmcdole.kivo.core.session.SessionAccount
 import com.mmcdole.kivo.core.session.SignedInDevice
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.DownloadQuality
@@ -258,7 +259,7 @@ data class ChangePasswordUiState(
 
 /**
  * Change password: the current password and a new one of at least
- * [MINIMUM_LENGTH] characters, and whether to sign out the user's other
+ * [SessionAccount.MIN_PASSWORD_LENGTH] characters, and whether to sign out the user's other
  * browsers and apps. This app stays signed in.
  */
 class ChangePasswordViewModel(private val session: KivoSession) : ViewModel() {
@@ -266,20 +267,15 @@ class ChangePasswordViewModel(private val session: KivoSession) : ViewModel() {
     val state: StateFlow<ChangePasswordUiState> = mutableState.asStateFlow()
 
     fun change(current: String, password: String, signOutOthers: Boolean) {
-        if (current.isEmpty() || password.length < MINIMUM_LENGTH || state.value.changing) return
+        if (current.isEmpty() || password.length < SessionAccount.MIN_PASSWORD_LENGTH || state.value.changing) return
         mutableState.value = ChangePasswordUiState(changing = true)
         viewModelScope.launch {
             mutableState.value = when (val done = session.account.changePassword(current, password, signOutOthers)) {
                 is Done.Ok -> ChangePasswordUiState(changed = true)
-                is Done.Failed -> {
-                    val problem = done.problem
-                    val code = problem.knownCode
-                    // A wrong current password is the server's refusal of the password, never of the session.
-                    if (code == ProblemCode.WrongPassword || code == ProblemCode.InvalidCredentials || problem is RequestProblem.SignedOut || (problem as? RequestProblem.Refused)?.status == 401) {
-                        ChangePasswordUiState(wrongPassword = true)
-                    } else {
-                        ChangePasswordUiState(failure = sentence(problem))
-                    }
+                is Done.Failed -> if (done.problem.knownCode == ProblemCode.WrongPassword) {
+                    ChangePasswordUiState(wrongPassword = true)
+                } else {
+                    ChangePasswordUiState(failure = sentence(done.problem))
                 }
             }
         }
@@ -287,10 +283,6 @@ class ChangePasswordViewModel(private val session: KivoSession) : ViewModel() {
 
     /** The current password was changed, so it may be right now. */
     fun edited() = mutableState.update { it.copy(wrongPassword = false) }
-
-    companion object {
-        const val MINIMUM_LENGTH = 8
-    }
 }
 
 data class HomeSettingsUiState(

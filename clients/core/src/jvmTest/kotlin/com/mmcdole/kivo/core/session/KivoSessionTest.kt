@@ -27,10 +27,12 @@ import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.api.models.WorkSummaryPage
 import com.mmcdole.kivo.core.Compatibility
+import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.MIN_SERVER_VERSION
 import com.mmcdole.kivo.core.MemoryPreferences
 import com.mmcdole.kivo.core.MemoryStore
+import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.SERVER_KEY
 import com.mmcdole.kivo.core.auth.ClientIdentity
 import com.mmcdole.kivo.core.auth.SavedServer
@@ -97,6 +99,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -454,6 +457,23 @@ class KivoSessionTest {
         assertEquals("https://kivo.example.com/api/v1/images/i1?width=480", session.imageUrl("i1", 480))
         session.account.currentUser()
         assertTrue("kivo.example.com GET /api/v1/users/me" in h.servers.seen)
+    }
+
+    @Test
+    fun aWrongCurrentPasswordFailsAsWrongPasswordHoweverTheServerSaysIt() = runTest {
+        val h = Harness(this)
+        h.servers.server("home.test", info("server-1"))
+        h.device.signedInTo("server-1")
+        val session = h.core.restore(home)
+        var answer = "invalidCredentials"
+        h.servers.on("home.test", "POST", "/api/v1/users/me/change-password") { problem(HttpStatusCode.BadRequest, answer) }
+
+        val wrong = assertIs<Done.Failed>(session.account.changePassword("wrong", "a new password", signOutOthers = true))
+        assertEquals(ProblemCode.WrongPassword, wrong.problem.knownCode)
+
+        answer = "weakPassword"
+        val other = assertIs<Done.Failed>(session.account.changePassword("right", "a new password", signOutOthers = true))
+        assertEquals("weakPassword", other.problem.code, "any other refusal is as the server said it")
     }
 
     @Test

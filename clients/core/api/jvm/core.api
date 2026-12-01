@@ -2444,6 +2444,8 @@ public final class com/mmcdole/kivo/core/session/ScrubPreviews {
 }
 
 public final class com/mmcdole/kivo/core/session/SessionAccount {
+	public static final field Companion Lcom/mmcdole/kivo/core/session/SessionAccount$Companion;
+	public static final field MIN_PASSWORD_LENGTH I
 	public final fun changePassword (Ljava/lang/String;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun currentUser (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun sessions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2456,6 +2458,9 @@ public final class com/mmcdole/kivo/core/session/SessionAccount {
 	public final fun signOutEverywhereElse (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun signOutSession (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun updatePlayback (Lcom/mmcdole/kivo/api/models/PlaybackPreferencesUpdate;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class com/mmcdole/kivo/core/session/SessionAccount$Companion {
 }
 
 public final class com/mmcdole/kivo/core/session/SessionCast {

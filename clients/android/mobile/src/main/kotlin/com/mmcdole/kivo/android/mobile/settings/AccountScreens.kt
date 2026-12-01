@@ -47,6 +47,7 @@ import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.api.models.SessionKind
 import com.mmcdole.kivo.core.Load
+import com.mmcdole.kivo.core.session.SessionAccount
 import com.mmcdole.kivo.core.session.SignedInDevice
 
 /**
@@ -184,7 +185,7 @@ fun ChangePasswordScreen(session: ServerSession, nav: MobileNav) {
     var password by rememberSaveable { mutableStateOf("") }
     var signOutOthers by rememberSaveable { mutableStateOf(true) }
     LaunchedEffect(state.changed) { if (state.changed) nav.back() }
-    val ready = current.isNotEmpty() && password.length >= ChangePasswordViewModel.MINIMUM_LENGTH && !state.changing
+    val ready = current.isNotEmpty() && password.length >= SessionAccount.MIN_PASSWORD_LENGTH && !state.changing
     Scaffold(topBar = { PageTopBar(stringResource(R.string.mobile_change_password), nav::back) }) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(space(4)).wideWidth(KivoTokens.Container.form).testTag("changePasswordPage"),

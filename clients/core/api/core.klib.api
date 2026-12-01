@@ -2433,6 +2433,11 @@ final class com.mmcdole.kivo.core.session/SessionAccount { // com.mmcdole.kivo.c
     final suspend fun signOutEverywhereElse(): com.mmcdole.kivo.core/Done<kotlin/Unit> // com.mmcdole.kivo.core.session/SessionAccount.signOutEverywhereElse|signOutEverywhereElse(){}[0]
     final suspend fun signOutSession(kotlin/String): com.mmcdole.kivo.core/Done<kotlin/Unit> // com.mmcdole.kivo.core.session/SessionAccount.signOutSession|signOutSession(kotlin.String){}[0]
     final suspend fun updatePlayback(com.mmcdole.kivo.api.models/PlaybackPreferencesUpdate): com.mmcdole.kivo.core/Done<com.mmcdole.kivo.api.models/CurrentUser> // com.mmcdole.kivo.core.session/SessionAccount.updatePlayback|updatePlayback(com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate){}[0]
+
+    final object Companion { // com.mmcdole.kivo.core.session/SessionAccount.Companion|null[0]
+        final const val MIN_PASSWORD_LENGTH // com.mmcdole.kivo.core.session/SessionAccount.Companion.MIN_PASSWORD_LENGTH|{}MIN_PASSWORD_LENGTH[0]
+            final fun <get-MIN_PASSWORD_LENGTH>(): kotlin/Int // com.mmcdole.kivo.core.session/SessionAccount.Companion.MIN_PASSWORD_LENGTH.<get-MIN_PASSWORD_LENGTH>|<get-MIN_PASSWORD_LENGTH>(){}[0]
+    }
 }
 
 final class com.mmcdole.kivo.core.session/SessionCast { // com.mmcdole.kivo.core.session/SessionCast|null[0]

@@ -24,10 +24,8 @@ struct ChangePasswordView: View {
         case new
     }
 
-    private static let minimumLength = 8
-
     private var ready: Bool {
-        !current.isEmpty && newPassword.count >= Self.minimumLength && !changing
+        !current.isEmpty && newPassword.count >= Int(SessionAccount.companion.MIN_PASSWORD_LENGTH) && !changing
     }
 
     var body: some View {
@@ -94,9 +92,7 @@ struct ChangePasswordView: View {
         }
         failure = nil
         wrongPassword = false
-        // A wrong current password is the server's refusal of the password, never of the session.
-        let unauthorized = problem is RequestProblem.SignedOut || (problem as? RequestProblem.Refused)?.status == 401
-        if problem.knownCode == .wrongPassword || problem.knownCode == .invalidCredentials || unauthorized {
+        if problem.knownCode == .wrongPassword {
             wrongPassword = true
             field = .current
         } else {
