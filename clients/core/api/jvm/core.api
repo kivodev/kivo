@@ -2690,18 +2690,27 @@ public final class com/mmcdole/kivo/core/session/VideoPlayer {
 	public final fun chooseSubtitle (Ljava/lang/String;)V
 	public final fun chooseVersion (Ljava/lang/String;)V
 	public final fun dispose ()V
-	public final fun getController ()Lcom/mmcdole/kivo/core/play/PlayController;
+	public final fun getPlayback ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getScreen ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun handOver ()V
 	public final fun hideControls ()V
 	public final fun hideUpNext ()V
+	public final fun pause ()V
 	public final fun playNext ()V
+	public final fun positionMs ()J
+	public final fun restore ()V
+	public final fun resume ()V
+	public final fun retry ()V
+	public final fun seek (J)V
 	public final fun setMenuOpen (Z)V
 	public final fun setOverlayVisible (Z)V
 	public final fun setScrubbing (Z)V
 	public final fun showControls ()V
+	public final fun skip (J)V
 	public final fun skipMarker ()V
+	public final fun stopOnExit ()V
 	public final fun toggleControls ()V
+	public final fun togglePlay ()V
 	public final fun userActivity ()V
 }
 

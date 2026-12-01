@@ -2694,8 +2694,8 @@ final class com.mmcdole.kivo.core.session/SignedInDevice { // com.mmcdole.kivo.c
 }
 
 final class com.mmcdole.kivo.core.session/VideoPlayer { // com.mmcdole.kivo.core.session/VideoPlayer|null[0]
-    final val controller // com.mmcdole.kivo.core.session/VideoPlayer.controller|{}controller[0]
-        final fun <get-controller>(): com.mmcdole.kivo.core.play/PlayController // com.mmcdole.kivo.core.session/VideoPlayer.controller.<get-controller>|<get-controller>(){}[0]
+    final val playback // com.mmcdole.kivo.core.session/VideoPlayer.playback|{}playback[0]
+        final fun <get-playback>(): kotlinx.coroutines.flow/StateFlow<com.mmcdole.kivo.core.play/PlayerState> // com.mmcdole.kivo.core.session/VideoPlayer.playback.<get-playback>|<get-playback>(){}[0]
     final val screen // com.mmcdole.kivo.core.session/VideoPlayer.screen|{}screen[0]
         final fun <get-screen>(): kotlinx.coroutines.flow/StateFlow<com.mmcdole.kivo.core.session/PlayerScreenState> // com.mmcdole.kivo.core.session/VideoPlayer.screen.<get-screen>|<get-screen>(){}[0]
 
@@ -2708,13 +2708,22 @@ final class com.mmcdole.kivo.core.session/VideoPlayer { // com.mmcdole.kivo.core
     final fun handOver() // com.mmcdole.kivo.core.session/VideoPlayer.handOver|handOver(){}[0]
     final fun hideControls() // com.mmcdole.kivo.core.session/VideoPlayer.hideControls|hideControls(){}[0]
     final fun hideUpNext() // com.mmcdole.kivo.core.session/VideoPlayer.hideUpNext|hideUpNext(){}[0]
+    final fun pause() // com.mmcdole.kivo.core.session/VideoPlayer.pause|pause(){}[0]
     final fun playNext() // com.mmcdole.kivo.core.session/VideoPlayer.playNext|playNext(){}[0]
+    final fun positionMs(): kotlin/Long // com.mmcdole.kivo.core.session/VideoPlayer.positionMs|positionMs(){}[0]
+    final fun restore() // com.mmcdole.kivo.core.session/VideoPlayer.restore|restore(){}[0]
+    final fun resume() // com.mmcdole.kivo.core.session/VideoPlayer.resume|resume(){}[0]
+    final fun retry() // com.mmcdole.kivo.core.session/VideoPlayer.retry|retry(){}[0]
+    final fun seek(kotlin/Long) // com.mmcdole.kivo.core.session/VideoPlayer.seek|seek(kotlin.Long){}[0]
     final fun setMenuOpen(kotlin/Boolean) // com.mmcdole.kivo.core.session/VideoPlayer.setMenuOpen|setMenuOpen(kotlin.Boolean){}[0]
     final fun setOverlayVisible(kotlin/Boolean) // com.mmcdole.kivo.core.session/VideoPlayer.setOverlayVisible|setOverlayVisible(kotlin.Boolean){}[0]
     final fun setScrubbing(kotlin/Boolean) // com.mmcdole.kivo.core.session/VideoPlayer.setScrubbing|setScrubbing(kotlin.Boolean){}[0]
     final fun showControls() // com.mmcdole.kivo.core.session/VideoPlayer.showControls|showControls(){}[0]
+    final fun skip(kotlin/Long) // com.mmcdole.kivo.core.session/VideoPlayer.skip|skip(kotlin.Long){}[0]
     final fun skipMarker() // com.mmcdole.kivo.core.session/VideoPlayer.skipMarker|skipMarker(){}[0]
+    final fun stopOnExit() // com.mmcdole.kivo.core.session/VideoPlayer.stopOnExit|stopOnExit(){}[0]
     final fun toggleControls() // com.mmcdole.kivo.core.session/VideoPlayer.toggleControls|toggleControls(){}[0]
+    final fun togglePlay() // com.mmcdole.kivo.core.session/VideoPlayer.togglePlay|togglePlay(){}[0]
     final fun userActivity() // com.mmcdole.kivo.core.session/VideoPlayer.userActivity|userActivity(){}[0]
     final suspend fun addSubtitle(kotlin/String) // com.mmcdole.kivo.core.session/VideoPlayer.addSubtitle|addSubtitle(kotlin.String){}[0]
 }

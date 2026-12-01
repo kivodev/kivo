@@ -101,7 +101,7 @@ import com.mmcdole.kivo.android.settings.SubtitleSize
 @Composable
 fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigator) {
     val model = viewModel { PlayerViewModel(session, args) }
-    val state by model.controller.state.collectAsStateWithLifecycle()
+    val state by model.video.playback.collectAsStateWithLifecycle()
     val user by session.session.user.collectAsStateWithLifecycle()
     val current = state.play
     val work = model.screen.work
@@ -110,14 +110,14 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     val live = state.live
 
     // Where Left and Right have moved the scrub bar; OK or Play seeks there, and Back or anything else that drops it doesn't.
-    val scrubTarget = remember { ScrubTarget(model.controller::pause, model.controller::resume, model.controller::seek) }
+    val scrubTarget = remember { ScrubTarget(model.video::pause, model.video::resume, model.video::seek) }
 
     // Leaving the app stops the play; coming back starts it again where it was, playing if it played before a scrub.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         scrubTarget.cancel()
-        model.controller.stopOnExit()
+        model.video.stopOnExit()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_START) { model.controller.restore() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { model.video.restore() }
     // The screen stays on while the video plays or loads; paused, the screensaver may start.
     val view = LocalView.current
     val awake = when (state.status) {
@@ -200,20 +200,19 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     fun skipBy(deltaMs: Long) {
         if (scrubbing) return moveScrubTarget(deltaMs)
         reveal()
-        model.controller.skip(deltaMs)
+        video.skip(deltaMs)
     }
 
     /** Plays or pauses; with a scrub pending, seeks to its target and plays. */
     fun togglePlay() {
-        if (!scrubTarget.commit(play = true)) model.controller.togglePlay()
+        if (!scrubTarget.commit(play = true)) video.togglePlay()
     }
 
     fun perform(command: PlayerCommand, repeatCount: Int) {
-        val c = model.controller
         when (command) {
             PlayerCommand.TogglePlay -> { reveal(); togglePlay() }
-            PlayerCommand.Play -> { reveal(); if (!scrubTarget.commit(play = true)) c.resume() }
-            PlayerCommand.Pause -> { reveal(); if (!scrubTarget.commit(play = false)) c.pause() }
+            PlayerCommand.Play -> { reveal(); if (!scrubTarget.commit(play = true)) video.resume() }
+            PlayerCommand.Pause -> { reveal(); if (!scrubTarget.commit(play = false)) video.pause() }
             PlayerCommand.SkipBack -> skipBy(-SKIP_BACK_MS)
             PlayerCommand.SkipForward -> skipBy(SKIP_FORWARD_MS)
             PlayerCommand.ScrubBack -> scrub(-1, repeatCount)
@@ -353,7 +352,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
             PlayerError(
                 state = state,
                 admin = user?.admin == true,
-                onRetry = { model.controller.retry() },
+                onRetry = { model.video.retry() },
                 onPlayOther = other?.let { { model.playVersion(it.id) } },
                 onBack = { navigator.pop() },
             )

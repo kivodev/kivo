@@ -66,7 +66,7 @@ class PlayerViewModel(
     val previous = Channel<String>(Channel.BUFFERED)
 
     init {
-        viewModelScope.launch { video.controller.state.collect { s -> mutableState.update { it.copy(playback = s) } } }
+        viewModelScope.launch { video.playback.collect { s -> mutableState.update { it.copy(playback = s) } } }
         viewModelScope.launch { video.screen.collect { s -> mutableState.update { it.copy(screen = s) } } }
         // The media session's title and its Previous and Next, as the work says.
         viewModelScope.launch {
@@ -90,30 +90,30 @@ class PlayerViewModel(
     fun handOff(): PlayerRoute? {
         val playback = state.value.playback
         val play = playback.play ?: return null
-        video.controller.stopOnExit()
+        video.stopOnExit()
         return PlayerRoute(play.workId, versionId = play.versionId, audioTrackId = playback.audioTrackId, subtitleTrackId = playback.subtitleTrackId, positionMs = playback.positionMs)
     }
 
     fun togglePlay() {
         video.userActivity()
-        video.controller.togglePlay()
+        video.togglePlay()
     }
 
     fun seek(positionMs: Long) {
         video.userActivity()
-        video.controller.seek(positionMs)
+        video.seek(positionMs)
     }
 
     /** Back 10 or forward 30 seconds from the controls, which show. */
     fun skip(deltaMs: Long) {
         video.showControls()
-        video.controller.skip(deltaMs)
+        video.skip(deltaMs)
     }
 
     /** A double tap's skip on one side of the video: someone is watching, and the controls stay as they are. */
     fun nudge(forward: Boolean) {
         video.userActivity()
-        video.controller.skip(if (forward) SKIP_FORWARD_MS else -SKIP_BACK_MS)
+        video.skip(if (forward) SKIP_FORWARD_MS else -SKIP_BACK_MS)
     }
 
     /** A tap on the video: the controls hide while playing, and show otherwise. */
@@ -159,12 +159,12 @@ class PlayerViewModel(
     }
 
     /** The app went to the background or the screen locked, outside picture in picture: the play stops. */
-    fun stopOnExit() = video.controller.stopOnExit()
+    fun stopOnExit() = video.stopOnExit()
 
     /** Back in front: the play starts again where it stopped. */
-    fun restore() = video.controller.restore()
+    fun restore() = video.restore()
 
-    fun retry() = video.controller.retry()
+    fun retry() = video.retry()
 
     override fun onCleared() {
         video.dispose()

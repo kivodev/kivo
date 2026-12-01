@@ -54,8 +54,6 @@ class PlayerViewModel(
      */
     val video = server.playback.videoPlayer(engine, args.choice, CONTROLS_HIDE_MS, positionMs = if (args.fromStart) 0 else null)
 
-    val controller = video.controller
-
     /** What the core's player shows around the video: the work, its next episode, the qualities, the controls, Skip, up next and where it goes once done. */
     var screen by mutableStateOf(PlayerScreenState())
         private set
@@ -97,7 +95,7 @@ class PlayerViewModel(
         }
         // The tracks showing, which the core's player shows on the engine itself.
         viewModelScope.launch {
-            controller.state.collect {
+            video.playback.collect {
                 subtitle = it.subtitleTrackId
                 audio = it.audioTrackId
             }

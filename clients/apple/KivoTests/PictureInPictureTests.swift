@@ -64,23 +64,23 @@ final class PictureInPictureTests: XCTestCase {
     func testASubtitleFilePlaysAgainBurnedInAndBackAsAFile() async throws {
         Self.deliveries = ["external", "burn", "external"]
         play()
-        try await until("the subtitle file showing") { self.player.controller.state.value.subtitle is TrackShowExternal }
+        try await until("the subtitle file showing") { self.player.playback.value.subtitle is TrackShowExternal }
         XCTAssertEqual(try externalSubtitles(play: 0), ["ass", "hdmv_pgs_subtitle"])
 
         player.setOverlayVisible(visible: false)
-        try await until("a play with the subtitle burned in") { self.player.controller.state.value.subtitle is TrackShowBurned }
+        try await until("a play with the subtitle burned in") { self.player.playback.value.subtitle is TrackShowBurned }
         XCTAssertEqual(try externalSubtitles(play: 1), [], "a play in Picture in Picture asks for no subtitle files")
         XCTAssertEqual(try body(play: 1)["subtitleTrackId"] as? String, "s1")
 
         player.setOverlayVisible(visible: true)
-        try await until("the subtitle file again") { self.player.controller.state.value.subtitle is TrackShowExternal }
+        try await until("the subtitle file again") { self.player.playback.value.subtitle is TrackShowExternal }
         XCTAssertEqual(try externalSubtitles(play: 2), ["ass", "hdmv_pgs_subtitle"])
     }
 
     func testASubtitleInTheStreamCarriesOn() async throws {
         Self.deliveries = ["stream"]
         play()
-        try await until("the subtitle in the stream") { self.player.controller.state.value.subtitle is TrackShowStream }
+        try await until("the subtitle in the stream") { self.player.playback.value.subtitle is TrackShowStream }
 
         player.setOverlayVisible(visible: false)
         try await Task.sleep(for: .milliseconds(500))

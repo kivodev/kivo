@@ -132,9 +132,9 @@ private fun HttpRequestData.text(): String = when (val content = body) {
 
 /** The player once its play is playing: ready on [engine], and the work read with the version playing. */
 private suspend fun VideoPlayer.playing(engine: FakeEngine, playId: String? = null): VideoPlayer {
-    controller.state.first { it.play != null && (playId == null || it.play?.id == playId) }
+    playback.first { it.play != null && (playId == null || it.play?.id == playId) }
     engine.current.onReady()
-    controller.state.first { it.status == PlayerStatus.Playing }
+    playback.first { it.status == PlayerStatus.Playing }
     screen.first { it.version != null }
     return this
 }
