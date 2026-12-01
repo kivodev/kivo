@@ -9,26 +9,26 @@ import {
 import type { WorkSummary } from "@/api/schemas";
 import { NotFoundState } from "@/components/LoadError";
 import { BlankPending } from "@/components/Skeleton";
-import { createAddressRoute } from "@/routes/address";
 import { createAdminRouteTree } from "@/routes/admin";
-import { authedRoute } from "@/routes/authed";
-import { bookSeriesRoute, personRoute } from "@/routes/books";
-import { collectionRoute } from "@/routes/collection";
-import { historyRoute } from "@/routes/history";
-import { homeRoute } from "@/routes/home";
-import { inviteRoute } from "@/routes/invite";
-import { librariesRoute } from "@/routes/libraries";
-import { libraryRoute } from "@/routes/library";
-import { linkRoute } from "@/routes/link";
-import { listRoute, listsRoute } from "@/routes/lists";
+import {
+  authedRoute,
+  bookSeriesRoute,
+  collectionRoute,
+  historyRoute,
+  homeRoute,
+  librariesRoute,
+  libraryRoute,
+  listRoute,
+  listsRoute,
+  personRoute,
+  searchRoute,
+  settingsRoute,
+  watchRoute,
+  workRoute,
+} from "@/routes/app";
+import { inviteRoute, linkRoute, setupRoute, signInRoute } from "@/routes/auth";
+import { createAddressRoute, createUpdateRoute } from "@/routes/packaged";
 import { rootRoute } from "@/routes/root";
-import { searchRoute } from "@/routes/search";
-import { settingsRoute } from "@/routes/settings";
-import { setupRoute } from "@/routes/setup";
-import { signInRoute } from "@/routes/signIn";
-import { createUpdateRoute } from "@/routes/update";
-import { watchRoute } from "@/routes/watch";
-import { workRoute } from "@/routes/work";
 import { isPackaged, isTv } from "@/tv/flag";
 import { RouteError } from "./RouteError";
 

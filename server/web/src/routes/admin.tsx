@@ -13,7 +13,7 @@ import { settingsQueries } from "@/api/settings";
 import { taskQueries } from "@/api/tasks";
 import { userQueries } from "@/api/users";
 import { workQueries } from "@/api/works";
-import { authedRoute } from "./authed";
+import { authedRoute } from "./app";
 
 /** The web-only admin tree is made only when the router includes it. */
 export function createAdminRouteTree() {

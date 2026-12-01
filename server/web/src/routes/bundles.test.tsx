@@ -6,9 +6,8 @@ import { createAppRouter } from "@/app/router";
 import { LibrarySkeleton, PageSkeleton } from "@/components/Skeleton";
 import { useCast } from "@/features/player/CastButton";
 import { castLink } from "@/features/player/castSession";
-import { listRoute, listsRoute } from "./lists";
-import { signInRoute } from "./signIn";
-import { watchRoute } from "./watch";
+import { listRoute, listsRoute, watchRoute } from "./app";
+import { signInRoute } from "./auth";
 
 describe("web route bundles", () => {
   it("keeps every admin page available on web", () => {
