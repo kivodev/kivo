@@ -9,6 +9,7 @@ import { useEndsAt } from "@/components/useEndsAt";
 import { labelledTitle } from "@/features/browse/WorkCard";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
 import { isTv } from "@/tv/flag";
+import { useOwnTvRemote } from "@/tv/playerState";
 import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
 import { CastButton } from "./CastButton";
 import { castLink, type LocalPlay } from "./castSession";
@@ -364,16 +365,18 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     play ? { positionMs: state.positionMs, durationMs: play.durationMs, paused: state.paused } : undefined,
   );
 
+  // On TV the player has every key while it's here, except when its play
+  // fails: then spatial navigation and Back stay on, so the remote reaches
+  // Try again or goes back.
+  useOwnTvRemote(state.status !== "error");
+
   return (
-    // On TV the shell gives the player every key while it's here and not
-    // failed (data-failed), so the remote reaches the error's actions.
     // Clicking the picture is a pointer shortcut. The keyboard equivalents
     // are the player's own keys: Space and k play or pause, f goes full screen.
     // biome-ignore lint/a11y/noStaticElementInteractions: see above
     // biome-ignore lint/a11y/useKeyWithClickEvents: see above
     <div
       data-part="player"
-      data-failed={state.status === "error" ? "" : undefined}
       data-controls={visible ? "shown" : "hidden"}
       data-subtitle-size={device.subtitleSize}
       data-subtitle-background={device.subtitleBackground}

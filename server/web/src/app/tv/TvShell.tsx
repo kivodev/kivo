@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Outlet, type ParsedLocation, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { libraryQueries } from "@/api/libraries";
 import { useLiveEvents } from "@/api/live";
 import { workQueries } from "@/api/works";
@@ -11,44 +11,13 @@ import { useTvShellBack } from "@/tv/back";
 import { ExitDialog } from "@/tv/ExitDialog";
 import { TvFocusGroup } from "@/tv/focus";
 import { expectTvScreen, firstTvFocusIn, rememberTvFocus, settleTvFocus } from "@/tv/focusMemory";
+import { useTvPlayerActive } from "@/tv/playerState";
 import { currentTvFocus, focusTv, isTvFocusIn, leaveTvDock, pauseTv, TV_CONTENT, TV_RAIL } from "@/tv/spatial";
 import { type RailKey, railKeys, TvRail, useGoToDestination } from "./TvRail";
 
 // A history entry's key, which Back returns to with its focus.
 function entryOf(location: ParsedLocation): string {
   return location.state.__TSR_key ?? location.href;
-}
-
-// The player's own element, unless its play failed. While it's on the
-// screen the player has every key.
-const playerSelector = '[data-part="player"]:not([data-failed])';
-
-/**
- * Whether the player is on the screen and playing, rather than its route
- * alone: while the player loads, when its data fails and an error shows in
- * its place, or when a play fails and the player shows why, spatial
- * navigation and Back must stay on so the remote can reach Try again or go
- * back. It watches the page for the player's element and its failure
- * (data-failed), only on its route. The shell alone pauses spatial
- * navigation, so whichever it sees last, the player or its failure, the
- * remote ends up as the screen needs.
- */
-function usePlayerOnScreen(watching: boolean): boolean {
-  const subscribe = useCallback(
-    (changed: () => void) => {
-      if (!watching) return () => {};
-      const observer = new MutationObserver(changed);
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["data-failed"],
-      });
-      return () => observer.disconnect();
-    },
-    [watching],
-  );
-  return useSyncExternalStore(subscribe, () => watching && document.querySelector(playerSelector) !== null);
 }
 
 // The rail entry of a library: its own if it's pinned, else More libraries.
@@ -110,7 +79,7 @@ export function TvShell() {
   const matchRoute = useMatchRoute();
   const live = useLiveEvents();
   const watching = matchRoute({ to: "/watch/$workId" }) !== false;
-  const playing = usePlayerOnScreen(watching);
+  const playing = useTvPlayerActive() && watching;
   const here = useDestination();
   const workLibrary = useWorkLibrary();
   const docked = useBookPlayer().book !== undefined && !watching;
