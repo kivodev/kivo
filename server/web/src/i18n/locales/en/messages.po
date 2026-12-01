@@ -42,7 +42,7 @@ msgstr "Sign out this TV?"
 msgid "Choose {name}"
 msgstr "Choose {name}"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Reset Home"
 msgstr "Reset Home"
 
@@ -73,6 +73,7 @@ msgstr "Release notes"
 #: src/features/player/AudioSubtitlesMenu.tsx
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Audio"
 msgstr "Audio"
 
@@ -99,7 +100,7 @@ msgstr "This browser"
 msgid "{name} failed"
 msgstr "{name} failed"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "years"
 msgstr "years"
 
@@ -197,18 +198,18 @@ msgstr "Encodes {0}"
 msgid "All your devices"
 msgstr "All your devices"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Always"
 msgstr "Always"
 
 #: src/features/admin/ItemAdminMenu.tsx
 #: src/features/admin/UnmatchedScreen.tsx
 #: src/features/browse/FilterPanel.tsx
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Match"
 msgstr "Match"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Shadow"
 msgstr "Shadow"
 
@@ -272,7 +273,7 @@ msgstr "doesn't contain"
 msgid "{label} isn't set"
 msgstr "{label} isn't set"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Light"
 msgstr "Light"
 
@@ -363,11 +364,11 @@ msgstr "{0, plural, one {# chapter} other {# chapters}}"
 msgid "Play state"
 msgstr "Play state"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Remote quality"
 msgstr "Remote quality"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Subtitle language"
 msgstr "Subtitle language"
 
@@ -457,7 +458,7 @@ msgstr "Account menu for {name}"
 msgid "Scenes"
 msgstr "Scenes"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Small"
 msgstr "Small"
 
@@ -572,7 +573,7 @@ msgid "Metadata"
 msgstr "Metadata"
 
 #: src/features/browse/BatchEditDialog.tsx
-#: src/features/browse/LibraryScreen.tsx
+#: src/features/browse/LibrarySelection.tsx
 msgid "{count, plural, one {Edit # book} other {Edit # books}}"
 msgstr "{count, plural, one {Edit # book} other {Edit # books}}"
 
@@ -581,7 +582,7 @@ msgstr "{count, plural, one {Edit # book} other {Edit # books}}"
 #: src/features/admin/TaskScreen.tsx
 #: src/features/auth/SignInScreen.tsx
 #: src/features/user/Sessions.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Retry"
 msgstr "Retry"
 
@@ -593,7 +594,7 @@ msgstr "Can't play this frame rate"
 msgid "A year, YYYY-MM or YYYY-MM-DD."
 msgstr "A year, YYYY-MM or YYYY-MM-DD."
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "months"
 msgstr "months"
 
@@ -775,7 +776,7 @@ msgstr "{label} choices"
 #: src/features/auth/InviteScreen.tsx
 #: src/features/auth/SignInScreen.tsx
 #: src/features/setup/SetupWizard.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Password"
 msgstr "Password"
 
@@ -861,7 +862,7 @@ msgstr "Subtitle"
 #: src/app/AppShell.tsx
 #: src/app/tv/TvRail.tsx
 #: src/features/admin/FixMatchDialog.tsx
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 #: src/features/search/SearchScreen.tsx
 msgid "Search"
 msgstr "Search"
@@ -872,7 +873,7 @@ msgstr "Search"
 msgid "Add to List"
 msgstr "Add to List"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Appearance"
 msgstr "Appearance"
 
@@ -882,6 +883,7 @@ msgstr "Network shares may not report changes. All libraries are also scanned ev
 
 #: src/features/admin/UserScreen.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Account"
 msgstr "Account"
 
@@ -894,7 +896,7 @@ msgstr "Forget all"
 msgid "Last episode added"
 msgstr "Last episode added"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "To manage this server, open this address in a browser."
 msgstr "To manage this server, open this address in a browser."
 
@@ -908,7 +910,7 @@ msgstr "Raises the daily download limit."
 msgid "Original ({0} is under the {1} limit)"
 msgstr "Original ({0} is under the {1} limit)"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Medium"
 msgstr "Medium"
 
@@ -916,7 +918,7 @@ msgstr "Medium"
 msgid "Seek"
 msgstr "Seek"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Subtitle background"
 msgstr "Subtitle background"
 
@@ -942,11 +944,11 @@ msgstr "Episodes"
 msgid "Released"
 msgstr "Released"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Episodes use the audio and subtitle tracks last chosen for the show."
 msgstr "Episodes use the audio and subtitle tracks last chosen for the show."
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Unit"
 msgstr "Unit"
 
@@ -954,7 +956,7 @@ msgstr "Unit"
 msgid "{label} (downmix)"
 msgstr "{label} (downmix)"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Field"
 msgstr "Field"
 
@@ -965,7 +967,7 @@ msgstr "Disable account"
 #: src/components/TrackPicker.tsx
 #: src/features/admin/TranscodingScreen.tsx
 #: src/features/player/StreamInfo.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Off"
 msgstr "Off"
 
@@ -1039,7 +1041,7 @@ msgstr "Can't play this level"
 msgid "Choose artwork for {title}"
 msgstr "Choose artwork for {title}"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Add Rule"
 msgstr "Add Rule"
 
@@ -1084,7 +1086,7 @@ msgstr "or"
 msgid "Discard"
 msgstr "Discard"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Match <0/> of These"
 msgstr "Match <0/> of These"
 
@@ -1179,7 +1181,7 @@ msgstr "Filters"
 msgid "Play another version"
 msgstr "Play another version"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Play next episode automatically"
 msgstr "Play next episode automatically"
 
@@ -1241,6 +1243,7 @@ msgstr "{s}×"
 #: src/features/player/PlaybackSettingsMenu.tsx
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Quality"
 msgstr "Quality"
 
@@ -1267,11 +1270,11 @@ msgstr "New files"
 
 #: src/components/ConfirmDialog.tsx
 #: src/components/SubmitForm.tsx
-#: src/features/browse/LibraryScreen.tsx
+#: src/features/browse/LibrarySelection.tsx
 msgid "Cancel"
 msgstr "Cancel"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Signed in to {server}"
 msgstr "Signed in to {server}"
 
@@ -1405,17 +1408,17 @@ msgstr "Today"
 msgid "Add another folder"
 msgstr "Add another folder"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "None"
 msgstr "None"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Show subtitles"
 msgstr "Show subtitles"
 
 #: src/features/detail/PlaybackControls.tsx
 #: src/features/player/PlaybackSettingsMenu.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 #: src/features/user/TvVersions.tsx
 msgid "Version"
 msgstr "Version"
@@ -1489,7 +1492,7 @@ msgstr "Best available accelerator"
 msgid "Edit"
 msgstr "Edit"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "When the audio isn't in your subtitle language"
 msgstr "When the audio isn't in your subtitle language"
 
@@ -1504,7 +1507,7 @@ msgstr "{0} needs Kivo {1} or newer. You have {2}."
 msgid "Server's limit"
 msgstr "Server's limit"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Remember choices per show"
 msgstr "Remember choices per show"
 
@@ -1575,7 +1578,7 @@ msgstr "No GPU found. Video is transcoded on the CPU. To use a GPU, pass it to t
 msgid "Standalone books"
 msgstr "Standalone books"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Unchecked libraries are hidden from the sidebar."
 msgstr "Unchecked libraries are hidden from the sidebar."
 
@@ -1606,7 +1609,7 @@ msgstr "Sign out"
 msgid "Show diagnostics"
 msgstr "Show diagnostics"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Theme"
 msgstr "Theme"
 
@@ -1735,7 +1738,7 @@ msgstr "No {state} {noun}"
 msgid "Simultaneous streams"
 msgstr "Simultaneous streams"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "How many"
 msgstr "How many"
 
@@ -1786,6 +1789,7 @@ msgstr "Background"
 
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Playback"
 msgstr "Playback"
 
@@ -1825,7 +1829,7 @@ msgid "Revoke"
 msgstr "Revoke"
 
 #: src/features/player/PlaybackSettingsMenu.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Based on connection speed and limits"
 msgstr "Based on connection speed and limits"
 
@@ -1886,7 +1890,7 @@ msgstr "Allow"
 msgid "Add library"
 msgstr "Add library"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Change password…"
 msgstr "Change password…"
 
@@ -1951,7 +1955,7 @@ msgstr "Picture in picture"
 #: src/app/RouteError.tsx
 #: src/features/auth/SignInScreen.tsx
 #: src/features/auth/UpdateScreen.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Change server"
 msgstr "Change server"
 
@@ -1982,7 +1986,7 @@ msgstr "Up one folder"
 msgid "Getting a code…"
 msgstr "Getting a code…"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Original"
 msgstr "Original"
 
@@ -2000,7 +2004,7 @@ msgstr "Next"
 msgid "Create"
 msgstr "Create"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "and"
 msgstr "and"
 
@@ -2012,6 +2016,7 @@ msgstr "Scan"
 #: src/app/tv/TvRail.tsx
 #: src/features/home/HomeScreen.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Home"
 msgstr "Home"
 
@@ -2064,7 +2069,7 @@ msgstr "Movies"
 msgid "Search subtitles…"
 msgstr "Search subtitles…"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "weeks"
 msgstr "weeks"
 
@@ -2204,7 +2209,7 @@ msgstr "From 50% to 100%."
 msgid "{admin} added {user}"
 msgstr "{admin} added {user}"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "days"
 msgstr "days"
 
@@ -2245,7 +2250,7 @@ msgid "Search the log"
 msgstr "Search the log"
 
 #: src/features/libraries/EditLibraryForm.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Server default"
 msgstr "Server default"
 
@@ -2286,7 +2291,7 @@ msgid "More actions for {name}"
 msgstr "More actions for {name}"
 
 #: src/features/browse/LibraryScreen.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "View"
 msgstr "View"
 
@@ -2302,7 +2307,7 @@ msgstr "Every 30 days"
 msgid "Can't reach {server}. Reconnecting…"
 msgstr "Can't reach {server}. Reconnecting…"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Match Any of These"
 msgstr "Match Any of These"
 
@@ -2322,7 +2327,7 @@ msgstr "Cleaning up"
 msgid "Move down: {name}"
 msgstr "Move down: {name}"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Large"
 msgstr "Large"
 
@@ -2490,11 +2495,11 @@ msgid "Nightly tasks run {start} to {end}"
 msgstr "Nightly tasks run {start} to {end}"
 
 #: src/features/user/CreditsDialog.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Credits"
 msgstr "Credits"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Match All of These"
 msgstr "Match All of These"
 
@@ -2560,7 +2565,7 @@ msgid "Recently played"
 msgstr "Recently played"
 
 #: src/features/browse/FilterPanel.tsx
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Any"
 msgstr "Any"
 
@@ -2572,7 +2577,7 @@ msgstr "Access"
 msgid "watched"
 msgstr "watched"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "min"
 msgstr "min"
 
@@ -2602,7 +2607,7 @@ msgid "Artwork type"
 msgstr "Artwork type"
 
 #: src/features/libraries/LibrarySetup.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "No libraries yet"
 msgstr "No libraries yet"
 
@@ -2672,7 +2677,7 @@ msgid "Not on your home network"
 msgstr "Not on your home network"
 
 #: src/features/admin/FixMatchDialog.tsx
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Choose"
 msgstr "Choose"
 
@@ -2737,6 +2742,7 @@ msgid "Empty"
 msgstr "Empty"
 
 #: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "All"
 msgstr "All"
 
@@ -2817,7 +2823,7 @@ msgstr "View diagnostics"
 msgid "Description"
 msgstr "Description"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Couldn't save. {problem}"
 msgstr "Couldn't save. {problem}"
 
@@ -2860,6 +2866,7 @@ msgstr "{name} has to sign in again."
 #: src/features/lists/SmartListDialog.tsx
 #: src/features/user/LibraryOrder.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Libraries"
 msgstr "Libraries"
 
@@ -2889,7 +2896,7 @@ msgstr "Kivo is starting"
 msgid "{count, plural, one {# season} other {# seasons}}"
 msgstr "{count, plural, one {# season} other {# seasons}}"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Reset"
 msgstr "Reset"
 
@@ -3073,7 +3080,7 @@ msgstr "Rename {name}"
 msgid "Use address ranges such as 192.168.1.0/24, separated by commas."
 msgstr "Use address ranges such as 192.168.1.0/24, separated by commas."
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Original language"
 msgstr "Original language"
 
@@ -3095,7 +3102,7 @@ msgstr "Files at once"
 msgid "Step {0} of {1}"
 msgstr "Step {0} of {1}"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Dark"
 msgstr "Dark"
 
@@ -3207,7 +3214,7 @@ msgstr " or "
 msgid "Kivo {version} is available"
 msgstr "Kivo {version} is available"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Subtitle size"
 msgstr "Subtitle size"
 
@@ -3215,7 +3222,7 @@ msgstr "Subtitle size"
 msgid "Plays"
 msgstr "Plays"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Change server?"
 msgstr "Change server?"
 
@@ -3254,7 +3261,7 @@ msgstr "Book"
 msgid "Clean up preview thumbnails"
 msgstr "Clean up preview thumbnails"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Based on this device's audio output"
 msgstr "Based on this device's audio output"
 
@@ -3299,7 +3306,7 @@ msgstr "For users without a limit of their own."
 msgid "OS {version}"
 msgstr "OS {version}"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Audio language"
 msgstr "Audio language"
 
@@ -3316,7 +3323,7 @@ msgstr "Mute"
 msgid "Narrators"
 msgstr "Narrators"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Auto"
 msgstr "Auto"
 
@@ -3334,7 +3341,7 @@ msgstr "Transcoding by {jellyfinFfmpeg} (GPL)"
 msgid "Casting to {0}"
 msgstr "Casting to {0}"
 
-#: src/features/browse/LibraryScreen.tsx
+#: src/features/browse/LibrarySelection.tsx
 msgid "Select"
 msgstr "Select"
 
@@ -3496,7 +3503,7 @@ msgstr "OpenSubtitles password"
 msgid "Command"
 msgstr "Command"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Remove rule"
 msgstr "Remove rule"
 
@@ -3508,7 +3515,7 @@ msgstr "Can't play non-square pixels"
 msgid "Sign in with another device"
 msgstr "Sign in with another device"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Foreign audio only"
 msgstr "Foreign audio only"
 
@@ -3581,11 +3588,11 @@ msgstr "Allow {name} to sign in as {username}?"
 msgid "Play"
 msgstr "Play"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Local network quality"
 msgstr "Local network quality"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Change…"
 msgstr "Change…"
 
@@ -3605,6 +3612,7 @@ msgstr "Playing"
 #: src/features/player/PlayerVideo.tsx
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Subtitles"
 msgstr "Subtitles"
 
@@ -3658,7 +3666,7 @@ msgstr "Fix match: {title}"
 msgid "Streaming works on your local network. Set up remote access later in Network settings."
 msgstr "Streaming works on your local network. Set up remote access later in Network settings."
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "This TV will be signed out of {server}."
 msgstr "This TV will be signed out of {server}."
 
@@ -3756,11 +3764,11 @@ msgstr "Clear filters"
 msgid "Every {interval}"
 msgstr "Every {interval}"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Limited to {capped} by the server."
 msgstr "Limited to {capped} by the server."
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "For the parts in another language"
 msgstr "For the parts in another language"
 
@@ -3789,7 +3797,7 @@ msgstr "Remote quality limit"
 msgid "Can't play this frame size"
 msgstr "Can't play this frame size"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Only forced"
 msgstr "Only forced"
 
@@ -3878,11 +3886,12 @@ msgstr "Extract subtitles"
 msgid "Decade"
 msgstr "Decade"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Makes speech clearer and evens out loud scenes, playing some audio as AAC."
 msgstr "Makes speech clearer and evens out loud scenes, playing some audio as AAC."
 
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "About"
 msgstr "About"
 
@@ -3927,7 +3936,7 @@ msgstr "The viewer can resume from where it stopped."
 msgid "Author"
 msgstr "Author"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Maximum audio channels"
 msgstr "Maximum audio channels"
 
@@ -3948,7 +3957,7 @@ msgstr "Browse server folders or enter a path"
 msgid "No results for “{query}”."
 msgstr "No results for “{query}”."
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Box"
 msgstr "Box"
 
@@ -3976,7 +3985,7 @@ msgstr "Finding files"
 msgid "unwatched"
 msgstr "unwatched"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Connect this TV to another server."
 msgstr "Connect this TV to another server."
 
@@ -3994,7 +4003,7 @@ msgstr "Why: {0}"
 msgid "Video"
 msgstr "Video"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Styled subtitles keep their own look."
 msgstr "Styled subtitles keep their own look."
 
@@ -4116,7 +4125,7 @@ msgstr "Chapter {0}"
 msgid "Working now"
 msgstr "Working now"
 
-#: src/features/lists/SmartListDialog.tsx
+#: src/features/lists/SmartListRules.tsx
 msgid "Condition"
 msgstr "Condition"
 
@@ -4147,7 +4156,7 @@ msgstr "Library changes"
 
 #: src/features/admin/PlayCards.tsx
 #: src/features/player/AudioSubtitlesMenu.tsx
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Dialogue boost"
 msgstr "Dialogue boost"
 
@@ -4237,6 +4246,7 @@ msgid "{0, plural, one {Remove # folder?} other {Remove # folders?}}"
 msgstr "{0, plural, one {Remove # folder?} other {Remove # folders?}}"
 
 #: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Display"
 msgstr "Display"
 
