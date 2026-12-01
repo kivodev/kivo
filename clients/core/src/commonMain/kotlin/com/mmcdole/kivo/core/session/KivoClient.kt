@@ -51,10 +51,8 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -372,22 +370,34 @@ class KivoClient internal constructor(
 
     /**
      * Signs in to [found] by linking, as a session named [name]: the
-     * code to show while it waits, then the signed-in session, with the
-     * server saved as [signIn] saves it, or why it ended. Collecting again
-     * starts a new code. It never fails: a failure is
+     * code to show while it waits, replaced by a new one when it expires or
+     * is declined ([LinkProgress.Waiting.declined] after a decline), then
+     * the signed-in session, with the server saved as [signIn] saves it.
+     * Collecting again starts a new code. It never fails: a failure is
      * [LinkProgress.Failed].
      */
     fun signInByLink(found: FoundServer, name: String): Flow<LinkProgress> = flow {
         val connection = connection(found.info.id, found.baseUrl)
-        val states = SignIn(connection, name, clientId()).link().map { state ->
-            when (state) {
-                is LinkState.Waiting -> LinkProgress.Waiting(state.code, state.linkUrl)
-                is LinkState.SignedIn -> LinkProgress.SignedIn(session(found, connection))
-                LinkState.Denied -> LinkProgress.Denied
-                LinkState.Expired -> LinkProgress.Expired
+        val signIn = SignIn(connection, name, clientId())
+        var declined = false
+        var again = true
+        while (again) {
+            again = false
+            signIn.link().collect { state ->
+                when (state) {
+                    is LinkState.Waiting -> emit(LinkProgress.Waiting(state.code, state.linkUrl, declined))
+                    is LinkState.SignedIn -> emit(LinkProgress.SignedIn(session(found, connection)))
+                    LinkState.Denied -> {
+                        declined = true
+                        again = true
+                    }
+                    LinkState.Expired -> {
+                        declined = false
+                        again = true
+                    }
+                }
             }
         }
-        emitAll(states)
     }.catch { e ->
         if (e is CancellationException) throw e
         emit(LinkProgress.Failed(RequestProblem.of(e)))
@@ -464,17 +474,18 @@ private val REACH_RETRY = 1500.milliseconds
 
 /** Where signing in by linking is ([KivoClient.signInByLink]). */
 sealed interface LinkProgress {
-    /** Show [code], and [linkUrl] as a QR code, until someone answers it. */
-    data class Waiting(val code: String, val linkUrl: String) : LinkProgress
+    /**
+     * Show [code], as [groupedCode], and [linkUrl] as a QR code, until
+     * someone answers it; [declined] when it replaces a code declined on
+     * the other device.
+     */
+    data class Waiting(val code: String, val linkUrl: String, val declined: Boolean = false) : LinkProgress {
+        /** The code as people read it across a room: two groups of three, "K7Q-2M9". */
+        val groupedCode: String get() = if (code.length == 6) code.take(3) + "-" + code.drop(3) else code
+    }
 
     /** Approved: the app is signed in, as [session]. */
     data class SignedIn(val session: KivoSession) : LinkProgress
-
-    /** Declined on the other device. */
-    data object Denied : LinkProgress
-
-    /** The code expired unanswered. */
-    data object Expired : LinkProgress
 
     /** The link couldn't be started or followed, for [problem]. */
     data class Failed(val problem: RequestProblem) : LinkProgress

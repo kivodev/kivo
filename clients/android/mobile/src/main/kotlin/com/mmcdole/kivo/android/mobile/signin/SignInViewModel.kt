@@ -48,7 +48,7 @@ sealed interface SignInError {
     data class Problem(val problem: RequestProblem) : SignInError
 }
 
-/** The code to approve on a signed-in device, once it's come; whether the last was declined, or why none could be had. */
+/** The code to approve on a signed-in device, grouped for reading, once it's come; whether the last was declined, or why none could be had. */
 data class LinkUi(val code: String? = null, val linkUrl: String? = null, val declined: Boolean = false, val problem: RequestProblem? = null)
 
 /** The servers found on the network so far, whether it's still looking, and whether it has started to. */
@@ -227,30 +227,16 @@ class SignInViewModel(
     }
 
     /**
-     * Codes for [server] until one is approved, which opens the session: an
-     * expired code is replaced, and a declined one says so over its
-     * replacement.
+     * Codes for [server] until one is approved, which opens the session; the
+     * core replaces an expired or declined code.
      */
     private fun linkCodes(server: FoundServer): Flow<LinkUi> = flow {
-        var declined = false
-        while (true) {
-            var again = false
-            client.signInByLink(server, deviceName).collect { progress ->
-                when (progress) {
-                    is LinkProgress.Waiting -> emit(LinkUi(progress.code, progress.linkUrl, declined))
-                    is LinkProgress.SignedIn -> open(progress.session)
-                    LinkProgress.Denied -> {
-                        declined = true
-                        again = true
-                    }
-                    LinkProgress.Expired -> again = true
-                    is LinkProgress.Failed -> emit(LinkUi(problem = progress.problem))
-                }
+        client.signInByLink(server, deviceName).collect { progress ->
+            when (progress) {
+                is LinkProgress.Waiting -> emit(LinkUi(progress.groupedCode, progress.linkUrl, progress.declined))
+                is LinkProgress.SignedIn -> open(progress.session)
+                is LinkProgress.Failed -> emit(LinkUi(problem = progress.problem))
             }
-            if (!again) break
         }
     }
 }
-
-/** A code as people read it: two groups of three, "K7Q-2M9". */
-fun groupedCode(code: String): String = if (code.length == 6) code.take(3) + "-" + code.drop(3) else code

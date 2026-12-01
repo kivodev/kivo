@@ -893,31 +893,24 @@ sealed interface com.mmcdole.kivo.core.session/LinkProgress { // com.mmcdole.kiv
     }
 
     final class Waiting : com.mmcdole.kivo.core.session/LinkProgress { // com.mmcdole.kivo.core.session/LinkProgress.Waiting|null[0]
-        constructor <init>(kotlin/String, kotlin/String) // com.mmcdole.kivo.core.session/LinkProgress.Waiting.<init>|<init>(kotlin.String;kotlin.String){}[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/Boolean = ...) // com.mmcdole.kivo.core.session/LinkProgress.Waiting.<init>|<init>(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
 
         final val code // com.mmcdole.kivo.core.session/LinkProgress.Waiting.code|{}code[0]
             final fun <get-code>(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Waiting.code.<get-code>|<get-code>(){}[0]
+        final val declined // com.mmcdole.kivo.core.session/LinkProgress.Waiting.declined|{}declined[0]
+            final fun <get-declined>(): kotlin/Boolean // com.mmcdole.kivo.core.session/LinkProgress.Waiting.declined.<get-declined>|<get-declined>(){}[0]
+        final val groupedCode // com.mmcdole.kivo.core.session/LinkProgress.Waiting.groupedCode|{}groupedCode[0]
+            final fun <get-groupedCode>(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Waiting.groupedCode.<get-groupedCode>|<get-groupedCode>(){}[0]
         final val linkUrl // com.mmcdole.kivo.core.session/LinkProgress.Waiting.linkUrl|{}linkUrl[0]
             final fun <get-linkUrl>(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Waiting.linkUrl.<get-linkUrl>|<get-linkUrl>(){}[0]
 
         final fun component1(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Waiting.component1|component1(){}[0]
         final fun component2(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Waiting.component2|component2(){}[0]
-        final fun copy(kotlin/String = ..., kotlin/String = ...): com.mmcdole.kivo.core.session/LinkProgress.Waiting // com.mmcdole.kivo.core.session/LinkProgress.Waiting.copy|copy(kotlin.String;kotlin.String){}[0]
+        final fun component3(): kotlin/Boolean // com.mmcdole.kivo.core.session/LinkProgress.Waiting.component3|component3(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ...): com.mmcdole.kivo.core.session/LinkProgress.Waiting // com.mmcdole.kivo.core.session/LinkProgress.Waiting.copy|copy(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.session/LinkProgress.Waiting.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.session/LinkProgress.Waiting.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Waiting.toString|toString(){}[0]
-    }
-
-    final object Denied : com.mmcdole.kivo.core.session/LinkProgress { // com.mmcdole.kivo.core.session/LinkProgress.Denied|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.session/LinkProgress.Denied.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.session/LinkProgress.Denied.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Denied.toString|toString(){}[0]
-    }
-
-    final object Expired : com.mmcdole.kivo.core.session/LinkProgress { // com.mmcdole.kivo.core.session/LinkProgress.Expired|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.session/LinkProgress.Expired.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.session/LinkProgress.Expired.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // com.mmcdole.kivo.core.session/LinkProgress.Expired.toString|toString(){}[0]
     }
 }
 

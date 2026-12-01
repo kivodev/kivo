@@ -6,6 +6,7 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.mmcdole.kivo.api.models.CastToken
 import com.mmcdole.kivo.api.models.ClientPlatform
 import com.mmcdole.kivo.api.models.CurrentUser
+import com.mmcdole.kivo.api.models.DeviceCode
 import com.mmcdole.kivo.api.models.DownloadEstimateItem
 import com.mmcdole.kivo.api.models.DownloadEstimateList
 import com.mmcdole.kivo.api.models.DownloadEstimateRequest
@@ -80,6 +81,7 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -97,6 +99,7 @@ import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -514,6 +517,40 @@ class KivoSessionTest {
         val signIn = h.servers.clients[h.servers.seen.indexOf("home.test POST /api/v1/sessions")]
         assertEquals("kivo-android 1.0", signIn, "the app says who it is as it signs in")
         assertTrue(h.servers.clients.all { it == signIn }, "on every request")
+    }
+
+    @Test
+    fun signingInByLinkReplacesADeclinedOrExpiredCodeUntilOneIsApproved() = runTest {
+        val h = Harness(this)
+        h.servers.server("home.test", info("server-1", "Basement"))
+        val at = Instant.fromEpochMilliseconds(0)
+        val codes = AtomicInteger()
+        h.servers.on("home.test", "POST", "/api/v1/device-codes") {
+            val n = codes.incrementAndGet()
+            json(DeviceCode.serializer(), DeviceCode("ABC23$n", "secret-$n", at, 2, "http://home.test/link?code=ABC23$n"), HttpStatusCode.Created)
+        }
+        val polls = AtomicInteger()
+        h.servers.on("home.test", "POST", "/api/v1/device-codes/poll") {
+            when (polls.incrementAndGet()) {
+                1 -> problem(HttpStatusCode.Forbidden, "denied")
+                2 -> problem(HttpStatusCode.Gone, "expired")
+                else -> json(Session.serializer(), Session("s1", SessionKind.App, "Living Room", at, at, current = true, token = "tok", serverKey = SERVER_KEY.encoded), HttpStatusCode.Created)
+            }
+        }
+
+        val progress = h.core.signInByLink(FoundServer("http://home.test", info("server-1", "Basement")), "Living Room").toList()
+
+        assertEquals(
+            listOf(
+                LinkProgress.Waiting("ABC231", "http://home.test/link?code=ABC231"),
+                LinkProgress.Waiting("ABC232", "http://home.test/link?code=ABC232", declined = true),
+                LinkProgress.Waiting("ABC233", "http://home.test/link?code=ABC233", declined = false),
+            ),
+            progress.dropLast(1),
+            "a declined code says so over its replacement, and an expired one doesn't",
+        )
+        assertTrue(assertIs<LinkProgress.SignedIn>(progress.last()).session.isSignedIn)
+        assertEquals("ABC-231", LinkProgress.Waiting("ABC231", "").groupedCode)
     }
 
     @Test

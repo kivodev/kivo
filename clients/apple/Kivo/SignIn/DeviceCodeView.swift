@@ -27,7 +27,7 @@ struct DeviceCodeView: View {
                         .foregroundStyle(palette.textMuted)
                     QRCode(text: waiting.linkUrl)
                         .frame(maxWidth: 240)
-                    Text(Self.grouped(waiting.code))
+                    Text(waiting.groupedCode)
                         .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
                         .accessibilityIdentifier("link-code")
                         .accessibilityLabel(waiting.code)
@@ -56,30 +56,21 @@ struct DeviceCodeView: View {
     /// Follows codes until one is approved, or the link fails.
     private func link() async {
         failed = false
-        while !Task.isCancelled {
-            for await progress in app.core.signInByLink(found: found, name: name) {
-                switch onEnum(of: progress) {
-                case let .waiting(next):
-                    waiting = next
-                case let .signedIn(signedIn):
-                    app.core.signedIn(session: signedIn.session)
-                    return
-                case .denied:
-                    message = String(localized: "Sign-in was declined.")
-                case .expired:
-                    message = nil
-                case let .failed(failure):
-                    waiting = nil
-                    message = failure.problem.sentence
-                    failed = true
-                    return
-                }
+        message = nil
+        for await progress in app.core.signInByLink(found: found, name: name) {
+            switch onEnum(of: progress) {
+            case let .waiting(next):
+                waiting = next
+                message = next.declined ? String(localized: "Sign-in was declined.") : nil
+            case let .signedIn(signedIn):
+                app.core.signedIn(session: signedIn.session)
+                return
+            case let .failed(failure):
+                waiting = nil
+                message = failure.problem.sentence
+                failed = true
+                return
             }
         }
-    }
-
-    /// A code in two groups of three, "K7Q-2M9", to read across a room.
-    static func grouped(_ code: String) -> String {
-        code.count == 6 ? "\(code.prefix(3))-\(code.suffix(3))" : code
     }
 }

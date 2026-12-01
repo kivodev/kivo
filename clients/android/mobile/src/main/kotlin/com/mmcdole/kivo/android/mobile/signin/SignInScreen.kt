@@ -255,7 +255,7 @@ private fun LinkCode(link: LinkUi, serverName: String, onRetry: () -> Unit) {
         val url = link.linkUrl
         if (url != null) QrCode(url, 220.dp) else Spacer(Modifier.size(220.dp))
         Text(
-            link.code?.let(::groupedCode) ?: "",
+            link.code ?: "",
             Modifier.testTag("linkCode"),
             style = MaterialTheme.typography.displaySmall.copy(fontFamily = FontFamily.Monospace),
         )

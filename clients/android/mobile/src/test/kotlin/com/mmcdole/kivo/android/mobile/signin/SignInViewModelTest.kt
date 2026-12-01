@@ -113,9 +113,4 @@ class SignInViewModelTest : CoreTest() {
         model.connect()
         assertTrue(awaitValue(model.state) { it.step is SignInStep.Password }.step is SignInStep.Password)
     }
-
-    @Test
-    fun codesAreGroupedForReading() {
-        assertEquals("K7Q-2M9", groupedCode("K7Q2M9"))
-    }
 }

@@ -287,27 +287,16 @@ internal fun LinkCode(
     onChangeServer: () -> Unit,
 ) {
     var waiting by remember { mutableStateOf<LinkProgress.Waiting?>(null) }
-    var declined by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<RequestProblem?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
     LaunchedEffect(attempt) {
         error = null
-        // An expired or denied code is replaced by another.
-        while (true) {
-            var again = false
-            link().collect { progress ->
-                when (progress) {
-                    is LinkProgress.Waiting -> waiting = progress
-                    is LinkProgress.SignedIn -> onSignedIn(progress.session)
-                    LinkProgress.Denied -> {
-                        declined = true
-                        again = true
-                    }
-                    LinkProgress.Expired -> again = true
-                    is LinkProgress.Failed -> error = progress.problem
-                }
+        link().collect { progress ->
+            when (progress) {
+                is LinkProgress.Waiting -> waiting = progress
+                is LinkProgress.SignedIn -> onSignedIn(progress.session)
+                is LinkProgress.Failed -> error = progress.problem
             }
-            if (!again) break
         }
     }
     val password = remember { FocusRequester() }
@@ -336,7 +325,7 @@ internal fun LinkCode(
             Lockup(Modifier.padding(bottom = LockupGap))
             Text(stringResource(R.string.sign_in_title), style = TvType.title, color = Kivo.colors.text)
             Spacer(Modifier.height(CodeStepsGap))
-            if (declined) {
+            if (code?.declined == true) {
                 Text(stringResource(R.string.sign_in_declined), style = TvType.body, color = Kivo.colors.danger, modifier = Modifier.testTag("signInDeclined"))
                 Spacer(Modifier.height(CodeStepsGap))
             }
@@ -347,7 +336,7 @@ internal fun LinkCode(
                 if (code == null) {
                     Text(stringResource(R.string.loading), style = TvType.body, color = Kivo.colors.textMuted)
                 } else {
-                    Text(groupedCode(code.code), style = CodeStyle, color = Kivo.colors.text, maxLines = 1, modifier = Modifier.testTag("linkCode"))
+                    Text(code.groupedCode, style = CodeStyle, color = Kivo.colors.text, maxLines = 1, modifier = Modifier.testTag("linkCode"))
                 }
             }
             Box(Modifier.height(CodeActionsGap), contentAlignment = Alignment.CenterStart) {
@@ -367,9 +356,6 @@ internal fun LinkCode(
     }
     FocusOnOpen(password)
 }
-
-/** A code as people read it: two groups of three, "K7Q-2M9". */
-internal fun groupedCode(code: String): String = if (code.length == 6) code.take(3) + "-" + code.drop(3) else code
 
 /**
  * Signing in with a password, a step at a time, each field with the
