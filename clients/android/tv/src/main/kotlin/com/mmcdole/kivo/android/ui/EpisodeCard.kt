@@ -66,6 +66,7 @@ import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.api.models.WorkSummary
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.runtime
 import com.mmcdole.kivo.core.display.timeLeft
 import kotlinx.coroutines.flow.first
@@ -274,8 +275,8 @@ private fun EpisodeText(episode: WorkSummary, current: Boolean, lines: Int, lit:
     val duration = episode.durationMs
     val time = when {
         duration == null -> null
-        position != null -> display.timeLeft((duration - position).toLong())
-        else -> display.runtime(duration.toLong())
+        position != null -> Display.timeLeft((duration - position).toLong())
+        else -> Display.runtime(duration.toLong())
     }
     val synopsis = remember(e?.overview) { synopsisLine(e?.overview) }
     val timeStyle = remember { TvType.small.copy(fontWeight = KivoTokens.FontWeights.medium) }

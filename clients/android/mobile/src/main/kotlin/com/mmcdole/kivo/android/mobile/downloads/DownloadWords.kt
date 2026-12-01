@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.api.models.WorkKind
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.runtime
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.downloads.DownloadItem
@@ -41,9 +41,9 @@ fun words(progress: DownloadProgress): String {
 @Composable
 fun downloadLine(item: DownloadItem): String {
     item.progress?.let { return words(it) }
-    (item.status as? DownloadStatus.Failed)?.let { return display.downloadFailure(it.reason) }
-    val what = if (item.kind == WorkKind.Book) item.authors else item.durationMs?.takeIf { it > 0 }?.let { display.runtime(it) }
-    return listOfNotNull(what, display.size(item.sizeBytes)).joinToString(" · ")
+    (item.status as? DownloadStatus.Failed)?.let { return Display.downloadFailure(it.reason) }
+    val what = if (item.kind == WorkKind.Book) item.authors else item.durationMs?.takeIf { it > 0 }?.let { Display.runtime(it) }
+    return listOfNotNull(what, Display.size(item.sizeBytes)).joinToString(" · ")
 }
 
 /**
@@ -55,8 +55,8 @@ fun downloadLine(item: DownloadItem): String {
 fun showLine(episodes: List<DownloadItem>): String {
     showProgress(episodes)?.let { return words(it) }
     val ready = episodes.filter { it.status == DownloadStatus.Ready }
-    if (ready.isEmpty()) episodes.firstNotNullOfOrNull { it.status as? DownloadStatus.Failed }?.let { return display.downloadFailure(it.reason) }
-    return pluralStringResource(R.plurals.mobile_download_episodes_size, ready.size, ready.size, display.size(ready.sumOf { it.sizeBytes }))
+    if (ready.isEmpty()) episodes.firstNotNullOfOrNull { it.status as? DownloadStatus.Failed }?.let { return Display.downloadFailure(it.reason) }
+    return pluralStringResource(R.plurals.mobile_download_episodes_size, ready.size, ready.size, Display.size(ready.sumOf { it.sizeBytes }))
 }
 
 /** A row's title: an episode's number leads it on its show's page ([numbered]), "2. Trouble in Lumpy Space". */

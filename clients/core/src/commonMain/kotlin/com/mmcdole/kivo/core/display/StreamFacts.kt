@@ -78,8 +78,6 @@ data class StreamFacts(
     val bitrateBps: Long?,
 ) {
     companion object {
-        private val display = Display()
-
         /** The facts of [play], with the subtitle [subtitleTrackId] showing, chosen during playback or not. */
         @DefaultArgumentInterop.Enabled
         fun of(
@@ -117,23 +115,23 @@ data class StreamFacts(
         ): StreamFacts {
             val selected = tracks.filter { it.selected == true }
             val main = selected.firstOrNull { it.type == TrackType.Video } ?: selected.firstOrNull { it.type == TrackType.Audio }
-            val method = main?.let(display::method)
-                ?: display.method(if (delivery == PlayDelivery.Stream) "directStream" else "directPlay")
+            val method = main?.let(Display::method)
+                ?: Display.method(if (delivery == PlayDelivery.Stream) "directStream" else "directPlay")
 
             // Repackaging is the container's doing, said once on its own line.
             val container = version?.container?.takeIf { delivery == PlayDelivery.Stream }?.let {
-                StreamContainer(display.container(it), selected.any { t -> t.reason == TrackReason.ContainerUnsupported })
+                StreamContainer(Display.container(it), selected.any { t -> t.reason == TrackReason.ContainerUnsupported })
             }
 
             val trackFacts = selected.filter { it.type != TrackType.Subtitle }.map { t ->
                 val output = t.transcode?.let { transcode ->
-                    listOfNotNull(display.delivered(t), transcode.encoder.takeIf { t.type == TrackType.Video }).joinToString(" · ")
+                    listOfNotNull(Display.delivered(t), transcode.encoder.takeIf { t.type == TrackType.Video }).joinToString(" · ")
                 }
                 // A file's track with what it became is a download's conversion, which is what the file holds.
                 val converted = t.delivery == TrackDelivery.File && output != null
                 StreamTrackFact(
                     type = t.type,
-                    method = display.method(t),
+                    method = Display.method(t),
                     source = if (converted) null else version?.tracks?.firstOrNull { it.id == t.trackId }?.fullName,
                     output = output,
                     reason = if (t.delivery == TrackDelivery.File) null else reasonOf(t),
@@ -169,14 +167,14 @@ data class StreamFacts(
             val track = version?.tracks?.firstOrNull { it.id == subtitleTrackId }
             // A styled track shown plain doesn't name its codec: "Plain (ASS)" would read as styled.
             val plainStyled = track != null && track.codec in STYLED_CODECS && shown.delivery != TrackDelivery.Burn && shown.codec !in STYLED_CODECS
-            val kind = display.subtitleKind(shown) + (if (track != null && !plainStyled) " (${display.codec(track.codec)})" else "")
-            val summary = listOfNotNull(track?.name, kind, track?.subtitle?.source?.let(display::subtitleSource)).joinToString(" · ")
+            val kind = Display.subtitleKind(shown) + (if (track != null && !plainStyled) " (${Display.codec(track.codec)})" else "")
+            val summary = listOfNotNull(track?.name, kind, track?.subtitle?.source?.let(Display::subtitleSource)).joinToString(" · ")
             return StreamSubtitleFact(summary, shown.delivery, if (offline) null else reasonOf(shown))
         }
 
         private fun reasonOf(track: PlayTrack): StreamReason? {
             val reason = track.reason?.takeIf { it != TrackReason.ContainerUnsupported } ?: return null
-            return StreamReason(display.reason(reason.value), track.mismatch)
+            return StreamReason(Display.reason(reason.value), track.mismatch)
         }
     }
 }

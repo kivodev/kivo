@@ -93,7 +93,6 @@ import com.mmcdole.kivo.android.ui.TrailerCard
 import com.mmcdole.kivo.android.ui.WorkCard
 import com.mmcdole.kivo.android.ui.LocalSession
 import com.mmcdole.kivo.android.ui.Overview
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.EpisodeCardRow
 import com.mmcdole.kivo.android.ui.EpisodeCardRowSkeleton
@@ -338,9 +337,9 @@ internal fun OverviewSlot(
 }
 
 /** The details line: year, runtime, community rating, content rating and, once read, genres. */
-private fun metaLine(head: WorkSummary, work: WorkDetail?, display: Display): String = listOfNotNull(
+private fun metaLine(head: WorkSummary, work: WorkDetail?): String = listOfNotNull(
     head.year?.toString(),
-    head.durationMs?.let { display.runtime(it.toLong()) },
+    head.durationMs?.let { Display.runtime(it.toLong()) },
     head.communityRating?.let { "★ ${formatRating(it)}" },
     head.contentRating,
     work?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null },
@@ -360,7 +359,7 @@ private fun MovieDetail(model: DetailViewModel, page: Page, navigator: Navigator
                 Column(Modifier.bringsTopIntoView()) {
                     HeroTitle(labelledTitle(head.title, head.movie))
                     Spacer(Modifier.height(HeroGap))
-                    HeroLine(metaLine(head, work, display))
+                    HeroLine(metaLine(head, work))
                     Spacer(Modifier.height(HeroGap))
                     ActionRow(model, page, choices, hero, navigator)
                     Spacer(Modifier.height(HeroGap))
@@ -416,7 +415,7 @@ private fun ActionRow(
                 Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
             }
         } else {
-            PlayButton(if (position != null) stringResource(R.string.resume_at, display.clock(position.toLong())) else stringResource(R.string.play), hero) { play(fromStart = false) }
+            PlayButton(if (position != null) stringResource(R.string.resume_at, Display.clock(position.toLong())) else stringResource(R.string.play), hero) { play(fromStart = false) }
             if (position != null) RestartButton(hero) { play(fromStart = true) }
         }
         chips?.invoke()
@@ -521,7 +520,7 @@ internal fun LazyListScope.extraRows(work: WorkDetail, memory: FocusMemory, navi
                     LandscapeWidth,
                     { navigator.push(Screen.Work(w.id)) },
                     Modifier.focusKey(memory, "row/${w.id}"),
-                    mark = w.durationMs?.let { display.clock(it.toLong()) },
+                    mark = w.durationMs?.let { Display.clock(it.toLong()) },
                 )
             }
             items(online, key = { it.id }) { trailer ->
@@ -676,9 +675,9 @@ private fun EpisodeLine(head: WorkSummary) {
     val e = head.episode
     HeroLine(
         listOfNotNull(
-            e?.let(display::episodeCode),
+            e?.let(Display::episodeCode),
             e?.airDate?.let { java.time.LocalDate.parse(it.toString()).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) },
-            head.durationMs?.let { display.runtime(it.toLong()) },
+            head.durationMs?.let { Display.runtime(it.toLong()) },
             head.communityRating?.let { "★ ${formatRating(it)}" },
             head.contentRating,
         ).joinToString(" · "),

@@ -59,9 +59,9 @@ import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.Loading
 import com.mmcdole.kivo.android.ui.QrCode
 import com.mmcdole.kivo.android.ui.TextInput
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.core.Compatibility
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 import com.mmcdole.kivo.core.session.LinkProgress
 import com.mmcdole.kivo.core.session.KivoSession
@@ -262,7 +262,7 @@ private fun Address(graph: AppGraph, onFound: (FoundServer) -> Unit, onBack: () 
         )
         Text(stringResource(R.string.address_hint), style = TvType.small, color = Kivo.colors.textMuted)
         // Anything but a problem document means no Kivo server answered there.
-        error?.let { Text(if (it is RequestProblem.Refused && it.problem != null) display.problem(it) else stringResource(R.string.address_unreachable), style = TvType.body, color = Kivo.colors.danger) }
+        error?.let { Text(if (it is RequestProblem.Refused && it.problem != null) Display.problem(it) else stringResource(R.string.address_unreachable), style = TvType.body, color = Kivo.colors.danger) }
         Row(horizontalArrangement = Arrangement.spacedBy(Kivo.space(3))) {
             KivoButton(stringResource(if (busy) R.string.connecting else R.string.connect), connect, primary = true, enabled = !busy)
             KivoButton(stringResource(R.string.back), onBack)
@@ -304,7 +304,7 @@ internal fun LinkCode(
 
     val failed = error
     if (failed != null) {
-        EmptyState(stringResource(R.string.couldnt_get_sign_in_code), display.problem(failed)) {
+        EmptyState(stringResource(R.string.couldnt_get_sign_in_code), Display.problem(failed)) {
             KivoButton(stringResource(R.string.try_again), { attempt++ }, Modifier.focusRequester(password), primary = true)
             KivoButton(stringResource(R.string.sign_in_with_password), onPassword)
         }
@@ -398,7 +398,7 @@ private fun Password(graph: AppGraph, server: FoundServer, onBack: () -> Unit) {
         }
         if (askingPassword) {
             TextInput(stringResource(R.string.password), password, { password = it }, Modifier.focusRequester(field), password = true, imeAction = ImeAction.Done, onDone = submit)
-            error?.let { Text(display.problem(it), style = TvType.body, color = Kivo.colors.danger) }
+            error?.let { Text(Display.problem(it), style = TvType.body, color = Kivo.colors.danger) }
             Row(horizontalArrangement = Arrangement.spacedBy(Kivo.space(3))) {
                 KivoButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), submit, primary = true, enabled = !busy && password.isNotEmpty())
                 KivoButton(stringResource(R.string.back), { askingPassword = false })

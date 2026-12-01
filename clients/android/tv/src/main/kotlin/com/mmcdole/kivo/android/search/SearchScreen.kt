@@ -64,7 +64,6 @@ import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.TextInput
 import com.mmcdole.kivo.android.ui.WorkCard
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.Lit
 import com.mmcdole.kivo.android.ui.raisedOnFocus
@@ -73,6 +72,7 @@ import com.mmcdole.kivo.android.ui.roleLabel
 import com.mmcdole.kivo.api.models.SearchResults
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -197,7 +197,7 @@ fun SearchScreen(session: ServerSession, navigator: Navigator) {
             val results = model.results
             val failed = model.failed
             when {
-                failed != null -> EmptyState(stringResource(R.string.couldnt_load), display.problem(failed), InsideMargin) {
+                failed != null -> EmptyState(stringResource(R.string.couldnt_load), Display.problem(failed), InsideMargin) {
                     KivoButton(stringResource(R.string.try_again), model::retry, Modifier.testTag("tryAgain"), primary = true)
                 }
                 results == null -> EmptyState(stringResource(R.string.search_prompt), null, InsideMargin)

@@ -26,12 +26,12 @@ import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.SidePanel
 import com.mmcdole.kivo.android.ui.TextInput
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.api.models.ClientPlatform
 import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 import com.mmcdole.kivo.api.models.PendingDevice
 import com.mmcdole.kivo.core.auth.LinkCode
@@ -126,7 +126,7 @@ internal fun LinkDevicePanel(username: String, actions: LinkActions, onDismiss: 
 /** A code that didn't work says to look for a new one; anything else is its problem. */
 @Composable
 private fun linkProblem(code: String): String =
-    if (ProblemCode.of(code) == ProblemCode.NotFound) stringResource(R.string.link_code_didnt_work) else display.problem(code)
+    if (ProblemCode.of(code) == ProblemCode.NotFound) stringResource(R.string.link_code_didnt_work) else Display.problem(code)
 
 @Composable
 private fun EnterCode(busy: Boolean, onContinue: (String) -> Unit) {

@@ -20,7 +20,6 @@ import com.mmcdole.kivo.core.discovery.FoundAddress
 import com.mmcdole.kivo.core.discovery.FoundServer
 
 import com.mmcdole.kivo.core.discovery.serviceUrl
-import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.downloads.Downloads
 import com.mmcdole.kivo.core.downloads.NetworkPath
 import com.mmcdole.kivo.core.downloads.TransferEvent
@@ -124,9 +123,6 @@ class KivoClient internal constructor(
     internal suspend fun settingsNow(): DeviceSettings = settings.first()
 
     internal suspend fun clientId(): String = clientIds.get()
-
-    /** The display tables. */
-    val display: Display = Display()
 
     /** From the platform's background transfers: how a transfer is going. Any thread. */
     fun transferChanged(event: TransferEvent) {

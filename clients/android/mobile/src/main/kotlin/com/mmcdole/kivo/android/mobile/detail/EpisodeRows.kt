@@ -63,7 +63,6 @@ import com.mmcdole.kivo.android.mobile.ui.NamedCard
 import com.mmcdole.kivo.android.mobile.ui.ProgressBar
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.cardImage
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.progressOf
 import com.mmcdole.kivo.android.mobile.ui.roleName
 import com.mmcdole.kivo.android.mobile.ui.tapAndHold
@@ -72,6 +71,7 @@ import com.mmcdole.kivo.api.models.ImageRef
 import com.mmcdole.kivo.api.models.Trailer
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.Load
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.runtime
 import com.mmcdole.kivo.core.display.size
@@ -194,8 +194,8 @@ private fun EpisodeLines(episode: WorkSummary, current: Boolean, modifier: Modif
         val position = episode.userState?.positionMs
         val duration = episode.durationMs
         val time = when {
-            duration != null && position != null -> display.timeLeft((duration - position).toLong())
-            duration != null -> display.runtime(duration.toLong())
+            duration != null && position != null -> Display.timeLeft((duration - position).toLong())
+            duration != null -> Display.runtime(duration.toLong())
             else -> null
         }
         time?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -249,7 +249,7 @@ internal fun TrailersRow(local: List<WorkSummary>, online: List<Trailer>, nav: M
                 TrailerCard(
                     title = work.title,
                     image = cardImage(work, CardShape.Landscape),
-                    mark = work.durationMs?.let { display.clock(it.toLong()) },
+                    mark = work.durationMs?.let { Display.clock(it.toLong()) },
                     markAt = Alignment.BottomEnd,
                     opens = null,
                     onClick = { nav.openWork(work) },

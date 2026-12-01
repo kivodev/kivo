@@ -10,7 +10,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class DisplayTest {
-    private val en = Display()
+    private val en = Display
 
     @Test
     fun fallsBackAsTheWebClientDoes() {

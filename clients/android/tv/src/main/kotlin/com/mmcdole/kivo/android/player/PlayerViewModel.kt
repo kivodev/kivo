@@ -11,6 +11,7 @@ import com.mmcdole.kivo.android.settings.ScreenSettings
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.watchnext.WatchNext
 import com.mmcdole.kivo.api.models.SubtitleResult
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
@@ -88,7 +89,7 @@ class PlayerViewModel(
                 val e = w.episode
                 engine.metadata = MediaMetadata.Builder()
                     .setTitle(w.title)
-                    .setArtist(e?.let { "${it.seriesTitle} · ${graph.display.episodeCode(it)}" })
+                    .setArtist(e?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
                     .build()
                 engine.playPrevious = ::playPrevious.takeIf { e?.previousId != null }
                 engine.playNext = video::playNext.takeIf { e?.nextId != null }

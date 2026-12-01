@@ -54,8 +54,8 @@ import androidx.core.content.ContextCompat
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.ActionLabel
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.api.models.DownloadOption
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.downloads.DownloadStage
 import com.mmcdole.kivo.core.downloads.DownloadStart
@@ -99,7 +99,7 @@ fun DownloadButton(state: DownloadUiState, book: Boolean, actions: DownloadActio
             .clickable(enabled = !state.asking) {
                 when {
                     item != null -> sheet = true
-                    estimate != null && !estimate.playable -> refused = estimate.reason?.let { display.reason(it) } ?: display.downloadProblem(DownloadStart.Refused(DownloadStatus.NOT_PLAYABLE))
+                    estimate != null && !estimate.playable -> refused = estimate.reason?.let { Display.reason(it) } ?: Display.downloadProblem(DownloadStart.Refused(DownloadStatus.NOT_PLAYABLE))
                     book -> {
                         ask()
                         actions.download(null)
@@ -180,9 +180,9 @@ private fun QualitySheet(state: DownloadUiState, onDismiss: () -> Unit, onPick: 
 /** A quality: its name, and its size, "Up to 4.1 GB" where the server converts it. */
 @Composable
 private fun OptionRow(option: DownloadOption, checked: Boolean, note: String? = null, onClick: () -> Unit) {
-    val size = display.size(option.sizeBytes)
+    val size = Display.size(option.sizeBytes)
     ListItem(
-        headlineContent = { Text(DownloadQuality.parseOrNull(option.quality)?.let(display::downloadQuality) ?: option.quality) },
+        headlineContent = { Text(DownloadQuality.parseOrNull(option.quality)?.let(Display::downloadQuality) ?: option.quality) },
         supportingContent = { Text(note ?: if (option.asIs) size else stringResource(R.string.mobile_up_to_size, size)) },
         trailingContent = { if (checked) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
@@ -198,7 +198,7 @@ private fun ManageSheet(state: DownloadUiState, actions: DownloadActions, onDism
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("downloadSheet")) {
         SheetTitle(item.title)
         Text(
-            listOfNotNull(downloadLine(item), item.quality?.let(display::downloadQuality)).joinToString(" · "),
+            listOfNotNull(downloadLine(item), item.quality?.let(Display::downloadQuality)).joinToString(" · "),
             Modifier.padding(horizontal = space(6)).padding(bottom = space(2)),
             style = MaterialTheme.typography.bodyMedium,
             color = if (item.status is DownloadStatus.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -237,7 +237,7 @@ fun EpisodesSheet(state: DownloadUiState, onPick: (String) -> Unit, onDismiss: (
             for (option in sheet.qualities(wanted)) {
                 val total = wanted.sumOf { e -> e.options.firstOrNull { it.quality == option.quality }?.sizeBytes ?: 0 }
                 val asIs = wanted.all { e -> e.options.firstOrNull { it.quality == option.quality }?.asIs == true }
-                val size = display.size(total)
+                val size = Display.size(total)
                 OptionRow(option, checked = option.quality == state.setting?.value, note = if (asIs) size else stringResource(R.string.mobile_up_to_size, size)) {
                     ask()
                     onPick(option.quality)

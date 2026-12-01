@@ -2,7 +2,6 @@ package com.mmcdole.kivo.android.mobile.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.settings.ScreenSettings
 import com.mmcdole.kivo.android.settings.ScreenSettingsStore
@@ -21,6 +20,7 @@ import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.answer
 import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.downloads.DownloadStorage
 import com.mmcdole.kivo.core.session.KivoClient
@@ -414,4 +414,4 @@ private fun <T> moved(all: List<T>, from: Int, by: Int): List<T> {
 }
 
 /** A quality as Quality's menu names it, by the core's words. */
-fun qualityName(option: QualityOption): String = display.quality(option, null)
+fun qualityName(option: QualityOption): String = Display.quality(option, null)

@@ -88,12 +88,12 @@ import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.core.books.BookPlayerModel
 import com.mmcdole.kivo.core.books.BookProgress
 import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.runtime
 import com.mmcdole.kivo.core.play.failure
@@ -146,7 +146,7 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
         }
         Spacer(Modifier.height(space(5)))
         ChapterSeek(state.progress, state.chapters, model::seekInChapter)
-        state.failure?.let { Text(display.failure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        state.failure?.let { Text(Display.failure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(space(4)))
         Transport(state, model)
         Spacer(Modifier.height(space(4)))
@@ -229,7 +229,7 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
             overflow = TextOverflow.Ellipsis,
         )
         val label = stringResource(R.string.mobile_chapter_position)
-        val value = display.clock(elapsed)
+        val value = Display.clock(elapsed)
         BoxWithConstraints(
             Modifier
                 .fillMaxWidth()
@@ -275,14 +275,14 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
         }
         Row(Modifier.fillMaxWidth()) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
-            Text(display.clock(elapsed), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = muted)
+            Text(Display.clock(elapsed), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = muted)
             Spacer(Modifier.weight(1f))
-            Text("−" + display.clock(duration - elapsed), style = MaterialTheme.typography.labelMedium, color = muted)
+            Text("−" + Display.clock(duration - elapsed), style = MaterialTheme.typography.labelMedium, color = muted)
         }
         if (progress != null) {
             Spacer(Modifier.height(space(2)))
             Text(
-                stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, display.runtime(progress.remainingMs)),
+                stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, Display.runtime(progress.remainingMs)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -367,7 +367,7 @@ private fun SleepButton(state: NowPlayingUiState, model: NowPlayingViewModel) {
             Icon(Icons.Default.Bedtime, stringResource(R.string.mobile_sleep_timer))
             if (running != null) {
                 Spacer(Modifier.width(space(1)))
-                Text(display.clock(running.remainingMs), style = MaterialTheme.typography.labelLarge)
+                Text(Display.clock(running.remainingMs), style = MaterialTheme.typography.labelLarge)
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -411,7 +411,7 @@ private fun ChapterSheet(state: NowPlayingUiState, onPlay: (Int) -> Unit, onDism
                     headlineContent = {
                         Text(chapterName(chapter.title, index), fontWeight = if (playing) FontWeight.SemiBold else null, color = if (playing) MaterialTheme.colorScheme.primary else Color.Unspecified)
                     },
-                    trailingContent = { Text(display.clock((chapter.endMs - chapter.startMs).toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                    trailingContent = { Text(Display.clock((chapter.endMs - chapter.startMs).toLong()), color = MaterialTheme.colorScheme.onSurfaceVariant) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable {
                         onPlay(index)

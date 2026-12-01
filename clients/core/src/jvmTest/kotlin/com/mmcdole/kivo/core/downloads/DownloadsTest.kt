@@ -1462,7 +1462,7 @@ class DownloadsTest {
 
     @Test
     fun qualitiesAreNamedByPurpose() {
-        val en = Display()
+        val en = Display
         assertEquals("High", en.downloadQuality(DownloadQuality.High))
         assertEquals("Standard", en.downloadQuality(DownloadQuality.Standard))
         assertEquals("Original", en.downloadQuality(DownloadQuality.Original))
@@ -1471,7 +1471,7 @@ class DownloadsTest {
     // Migration (downloads): remove after every client has updated past this release.
     @Test
     fun anEarlierVersionsQualityIsNamedAsItsQualityNow() {
-        val en = Display()
+        val en = Display
         assertEquals("High", en.downloadQuality(DownloadQuality.parseOrNull("1080p-high")!!))
         assertEquals("Standard", en.downloadQuality(DownloadQuality.parseOrNull("480p")!!))
     }

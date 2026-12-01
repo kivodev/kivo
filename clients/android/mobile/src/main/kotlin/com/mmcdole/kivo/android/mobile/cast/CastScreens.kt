@@ -73,11 +73,11 @@ import com.mmcdole.kivo.android.mobile.app.PlayerRoute
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
 import com.mmcdole.kivo.android.mobile.ui.CardCorners
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.cast.CastLinkState
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 import com.mmcdole.kivo.core.session.CastProblem
 import com.mmcdole.kivo.core.session.CastRemote
@@ -145,8 +145,8 @@ private fun CastProblem.words(): String = when (this) {
         ProblemCode.ServerOutdated -> stringResource(R.string.mobile_cast_server_outdated)
         ProblemCode.ReceiverOutdated -> stringResource(R.string.mobile_cast_receiver_outdated)
         ProblemCode.NotPlayable, ProblemCode.NoFallback, ProblemCode.PlaybackFailed -> stringResource(R.string.mobile_cast_not_playable)
-        ProblemCode.InvalidRequest -> display.problem("")
-        else -> display.problem(code)
+        ProblemCode.InvalidRequest -> Display.problem("")
+        else -> Display.problem(code)
     }
 }
 
@@ -156,7 +156,7 @@ private fun title(work: WorkDetail?): String = work?.episode?.seriesTitle ?: wor
 /** An episode's "S3 · E4 · Reload", or a movie's "1990 · PG-13". */
 private fun line(work: WorkDetail?): String? {
     work ?: return null
-    work.episode?.let { return "${display.episodeCode(it)} · ${work.title}" }
+    work.episode?.let { return "${Display.episodeCode(it)} · ${work.title}" }
     return listOfNotNull(work.year?.toString(), work.contentRating).joinToString(" · ").ifEmpty { null }
 }
 
@@ -252,9 +252,9 @@ fun CastRemoteScreen(cast: CastRemote, onClose: () -> Unit, onContinueHere: (Pla
                 )
                 Row(Modifier.fillMaxWidth()) {
                     val shown = scrubbing?.let { (it * duration).toLong() } ?: state.positionMs
-                    Text(display.clock(shown), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Display.clock(shown), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.weight(1f))
-                    Text(display.clock(state.durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Display.clock(state.durationMs), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Row(Modifier.padding(top = space(4)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(6))) {
                     IconButton(onClick = { cast.skip(-SKIP_BACK_MS) }) { Icon(Icons.Default.Replay10, stringResource(R.string.mobile_back_10), Modifier.size(32.dp)) }

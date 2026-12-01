@@ -54,6 +54,7 @@ import com.mmcdole.kivo.android.ui.TrackColumns
 import com.mmcdole.kivo.android.ui.columns
 import com.mmcdole.kivo.android.ui.tracksMenuWidth
 import com.mmcdole.kivo.android.ui.choosable
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.display.size
@@ -64,7 +65,6 @@ import com.mmcdole.kivo.android.ui.LocalSession
 import com.mmcdole.kivo.android.ui.panelProperties
 import com.mmcdole.kivo.android.ui.rememberPanelKeys
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.api.models.CapabilityMismatch
 import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.TrackType
@@ -122,7 +122,6 @@ internal fun Menus(
         null -> Unit
         // A subtitle chosen here plays at once, and Audio & Subtitles shows it chosen.
         PlayerMenu.SubtitleSearch -> SubtitleSearchPanel(
-            display = LocalSession.current.graph.display,
             search = { model.searchSubtitles() },
             download = {
                 model.downloadSubtitle(it)
@@ -258,7 +257,7 @@ private class QualityChoices(val choices: List<Choice>, val selected: String)
 private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityChoices {
     val sourceBps = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }?.bitrateBps
     val cap = play.limitBps
-    val limited = cap?.let { stringResource(R.string.limited_for_play, display.bitrate(it)) }
+    val limited = cap?.let { stringResource(R.string.limited_for_play, Display.bitrate(it)) }
     val selected = Quality.of(play.quality).key
     val autoDetail = stringResource(R.string.auto_detail)
     val choices = model.screen.qualities.map { option ->
@@ -266,7 +265,7 @@ private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityCh
         val allowed = option.allowedUnder(cap)
         Choice(
             q.key,
-            display.quality(option, if (q == Quality.Original) sourceBps else null),
+            Display.quality(option, if (q == Quality.Original) sourceBps else null),
             when {
                 q == Quality.Auto -> autoDetail
                 !allowed -> limited
@@ -281,14 +280,13 @@ private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityCh
 /** The work's versions, a missing one disabled, each with its video codec and size. */
 @Composable
 private fun versionChoices(model: PlayerViewModel): List<Choice> {
-    val display = LocalSession.current.graph.display
     val missing = stringResource(R.string.version_missing)
     return model.screen.work?.versions.orEmpty().map { v ->
-        val codec = v.tracks.firstOrNull { it.type == TrackType.Video }?.let { display.codec(it.codec) }
+        val codec = v.tracks.firstOrNull { it.type == TrackType.Video }?.let { Display.codec(it.codec) }
         Choice(
             v.id,
             if (v.available) v.name else missing.format(v.name),
-            listOfNotNull(codec, display.size(v.sizeBytes)).joinToString(" · "),
+            listOfNotNull(codec, Display.size(v.sizeBytes)).joinToString(" · "),
             enabled = v.available,
         )
     }
@@ -320,7 +318,6 @@ private fun limitWords(): (CapabilityMismatch) -> String {
 
 @Composable
 private fun StreamInfoPanel(model: PlayerViewModel, play: PlayStarted, onClose: () -> Unit) {
-    val display = LocalSession.current.graph.display
     val version = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }
     val subtitle = model.subtitle
     val words = StreamInfoWords(
@@ -343,7 +340,7 @@ private fun StreamInfoPanel(model: PlayerViewModel, play: PlayStarted, onClose: 
         limitedTo = stringResource(R.string.info_limited_to).let { t -> { c: String -> t.format(c) } },
         limit = limitWords(),
     )
-    val rows = streamInfo(play, version, play.quality, subtitle, display, words)
+    val rows = streamInfo(play, version, play.quality, subtitle, words)
     val why = stringResource(R.string.info_why)
     val keys = rememberPanelKeys()
     Dialog(onDismissRequest = onClose, properties = panelProperties()) {

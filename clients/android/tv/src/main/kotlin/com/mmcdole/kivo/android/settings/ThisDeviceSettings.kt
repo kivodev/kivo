@@ -30,10 +30,10 @@ import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.android.ui.focusKey
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.api.models.ServerInfo
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.settings.DeviceSettings
@@ -110,7 +110,7 @@ internal fun QualityPage(session: ServerSession) {
         item {
             val title = stringResource(R.string.remote_quality)
             val choices = qualityChoices(rungs.orEmpty())
-            val cap = server.remoteCapBps?.let { stringResource(R.string.limited_by_server, display.bitrate(it)) }
+            val cap = server.remoteCapBps?.let { stringResource(R.string.limited_by_server, Display.bitrate(it)) }
             SettingRow(title, choices.label(shown.remoteQuality), {
                 pick(Picking(title, choices, shown.remoteQuality.key) { id -> model.update { it.copy(remoteQuality = Quality.of(id)) } })
             }, Modifier.focusKey(memory, "remoteQuality"), supporting = cap)
@@ -142,7 +142,7 @@ internal fun DisplayPage(session: ServerSession) {
 private fun qualityChoices(rungs: List<QualityRung>): List<Choice> {
     val autoDetail = stringResource(R.string.auto_detail)
     return qualityMenu(rungs).map { option ->
-        Choice(option.quality.key, display.quality(option, null), autoDetail.takeIf { option.quality == Quality.Auto })
+        Choice(option.quality.key, Display.quality(option, null), autoDetail.takeIf { option.quality == Quality.Auto })
     }
 }
 

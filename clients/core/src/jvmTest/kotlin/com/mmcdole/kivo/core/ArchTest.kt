@@ -33,7 +33,7 @@ class ArchTest {
         "downloads" to setOf("", "auth", "display", "live", "play", "player", "settings"),
         "books" to setOf("auth", "downloads", "play", "player", "settings"),
         "session" to setOf(
-            "", "auth", "books", "caps", "cast", "data", "discovery", "display", "downloads", "live", "play", "player",
+            "", "auth", "books", "caps", "cast", "data", "discovery", "downloads", "live", "play", "player",
             "settings",
         ),
         "apple" to setOf("auth", "caps", "downloads", "session"),

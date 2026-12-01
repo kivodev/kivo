@@ -17,13 +17,11 @@ import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.VersionPart
 import com.mmcdole.kivo.api.models.VideoTrackInfo
-import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class StreamInfoTest {
-    private val display = Display()
     private val words = StreamInfoWords(
         playback = "Playback", container = "Container", video = "Video", audio = "Audio", subtitles = "Subtitles",
         quality = "QualityRequest", delivery = "Delivery", bitrate = "Bitrate", off = "Off", hls = "HLS", file = "File",
@@ -63,7 +61,7 @@ class StreamInfoTest {
 
     @Test
     fun aDirectStreamSaysWhatEachTrackDoesAndWhy() {
-        val rows = streamInfo(play, version, null, "ts", display, words)
+        val rows = streamInfo(play, version, null, "ts", words)
         assertEquals(
             listOf(
                 InfoRow("Playback", "Direct Stream"),
@@ -90,7 +88,7 @@ class StreamInfoTest {
             tracks = listOf(PlayTrack("tv", TrackType.Video, selected = true, delivery = TrackDelivery.File, index = 0), PlayTrack("off", TrackType.Subtitle, selected = true, delivery = TrackDelivery.None)),
             bitrateBps = null,
         )
-        val rows = streamInfo(direct, version.copy(bitrateBps = 4_000_000), QualityRequest("limit", maxBitrateBps = 8_000_000), SUBTITLES_OFF, display, words)
+        val rows = streamInfo(direct, version.copy(bitrateBps = 4_000_000), QualityRequest("limit", maxBitrateBps = 8_000_000), SUBTITLES_OFF, words)
         assertEquals(
             listOf(
                 InfoRow("Playback", "Direct Play"),
@@ -109,7 +107,7 @@ class StreamInfoTest {
             tracks = play.tracks + PlayTrack("tx", TrackType.Subtitle, delivery = TrackDelivery.External, codec = "ass", url = "plays/s/subtitles/x.ass"),
         )
         val styled = version.copy(tracks = version.tracks + Track("tx", TrackType.Subtitle, "ass", false, "French", "French · ASS · External", language = "fre", subtitle = SubtitleTrackInfo("external")))
-        val rows = streamInfo(withFile, styled, null, "tx", display, words)
+        val rows = streamInfo(withFile, styled, null, "tx", words)
         assertEquals(InfoRow("Subtitles", "French · Styled (ASS) · External"), rows.single { it.label == "Subtitles" })
     }
 }

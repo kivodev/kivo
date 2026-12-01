@@ -35,10 +35,10 @@ import kotlinx.coroutines.flow.map
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.data.selectedVersion
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.pickerName
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.play.PlayChoice
@@ -75,7 +75,7 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
     when (open) {
         Picker.Version -> PickerSheet(
             stringResource(R.string.mobile_version),
-            work.versions.map { v -> Choice(v.id, v.name, display.size(v.sizeBytes)) },
+            work.versions.map { v -> Choice(v.id, v.name, Display.size(v.sizeBytes)) },
             version.id,
             onPick = { it?.let(model.page::chooseVersion) },
             onDismiss = { open = null },

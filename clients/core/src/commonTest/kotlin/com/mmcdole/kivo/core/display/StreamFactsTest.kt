@@ -59,7 +59,7 @@ class StreamFactsTest {
         assertEquals("Transcode · English · TrueHD 7.1 · Default → AAC 5.1", facts.tracks[1].summary)
         assertEquals(CapabilityMismatch("maxChannels", "8", "6"), facts.tracks[1].reason?.mismatch)
         assertEquals("English · Plain · Embedded", facts.subtitle?.summary, "styled track delivered plain omits ASS codec")
-        assertEquals(Display().reason("subtitlePreparing"), facts.subtitle?.reason?.text)
+        assertEquals(Display.reason("subtitlePreparing"), facts.subtitle?.reason?.text)
         assertNull(facts.quality)
         assertEquals(9_000_000L, facts.bitrateBps)
     }
@@ -89,7 +89,7 @@ class StreamFactsTest {
 
         val streaming = StreamFacts.of(withStyled, styledVersion, subtitleTrackId = "tx")
         assertEquals("French · Styled (ASS) · External", streaming.subtitle?.summary)
-        assertEquals(Display().reason("subtitlePreparing"), streaming.subtitle?.reason?.text)
+        assertEquals(Display.reason("subtitlePreparing"), streaming.subtitle?.reason?.text)
 
         val offline = StreamFacts.of(withStyled, styledVersion, subtitleTrackId = "tx", offline = true, convertedFrom = "HEVC 1080p")
         assertNull(offline.subtitle?.reason)

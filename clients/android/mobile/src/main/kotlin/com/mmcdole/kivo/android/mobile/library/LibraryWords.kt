@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.api.models.LibraryKind
 import com.mmcdole.kivo.api.models.Resolution
 import com.mmcdole.kivo.core.data.DynamicRange
@@ -13,6 +12,7 @@ import com.mmcdole.kivo.core.data.GridFilter
 import com.mmcdole.kivo.core.data.GridSort
 import com.mmcdole.kivo.core.data.LibraryTab
 import com.mmcdole.kivo.core.data.WorkPlayState
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.session.GridEmptyCase
 import com.mmcdole.kivo.core.session.LibraryGridState
 
@@ -160,7 +160,7 @@ internal fun sortShort(sort: GridSort?) = stringResource(
     },
 )
 
-private fun resolutionName(r: Resolution) = display.resolution(r)
+private fun resolutionName(r: Resolution) = Display.resolution(r)
 
 @Composable
 private fun dynamicRangeName(range: DynamicRange) = stringResource(if (range == DynamicRange.DolbyVision) R.string.mobile_dolby_vision else R.string.mobile_hdr)

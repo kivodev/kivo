@@ -34,6 +34,7 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.api.models.HomeRowKind
 import com.mmcdole.kivo.api.models.ListRef
 import com.mmcdole.kivo.api.models.WorkSummary
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.session.WorkMarks
 import kotlinx.coroutines.launch
@@ -82,7 +83,7 @@ fun WorkActionsSheet(menu: WorkMenu, onAction: (WorkAction) -> Unit, onDismiss: 
     val work = menu.work
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, modifier = Modifier.testTag("workActions")) {
         Text(
-            listOfNotNull(cardTitle(work), work.episode?.let { display.episodeCode(it) }).joinToString(" · "),
+            listOfNotNull(cardTitle(work), work.episode?.let { Display.episodeCode(it) }).joinToString(" · "),
             Modifier.padding(horizontal = space(6), vertical = space(2)),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,

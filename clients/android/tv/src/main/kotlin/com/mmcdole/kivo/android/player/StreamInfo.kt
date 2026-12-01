@@ -55,7 +55,6 @@ fun streamInfo(
     version: Version?,
     quality: QualityRequest?,
     subtitleTrackId: String,
-    display: Display,
     words: StreamInfoWords,
 ): List<InfoRow> {
     val facts = StreamFacts.of(play, version, subtitleTrackId, Quality.of(quality))
@@ -68,10 +67,10 @@ fun streamInfo(
         val subtitle = facts.subtitle
         add(if (subtitle == null) InfoRow(words.subtitles, words.off) else InfoRow(words.subtitles, subtitle.summary, why(subtitle.reason)))
         facts.quality?.let { q ->
-            val cap = display.bitrate(q.capBps)
-            add(InfoRow(words.quality, q.originalUnderBps?.let { words.originalUnder(display.bitrate(it), cap) } ?: words.limitedTo(cap)))
+            val cap = Display.bitrate(q.capBps)
+            add(InfoRow(words.quality, q.originalUnderBps?.let { words.originalUnder(Display.bitrate(it), cap) } ?: words.limitedTo(cap)))
         }
         add(InfoRow(words.delivery, listOf(if (facts.delivery == PlayDelivery.Stream) words.hls else words.file, if (facts.local) words.local else words.remote).joinToString(" · ")))
-        facts.bitrateBps?.let { add(InfoRow(words.bitrate, display.bitrate(it))) }
+        facts.bitrateBps?.let { add(InfoRow(words.bitrate, Display.bitrate(it))) }
     }
 }

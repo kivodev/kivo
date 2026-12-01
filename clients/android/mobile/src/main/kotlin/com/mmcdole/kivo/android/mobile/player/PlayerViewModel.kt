@@ -5,10 +5,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.app.PlayerRoute
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.player.LoadedPlayer
 import com.mmcdole.kivo.android.player.Media3Engine
 import com.mmcdole.kivo.android.player.VideoEngine
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.play.PlayerState
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
@@ -75,7 +75,7 @@ class PlayerViewModel(
                 val episode = work.episode
                 engine.metadata = MediaMetadata.Builder()
                     .setTitle(work.title)
-                    .setArtist(episode?.let { "${it.seriesTitle} · ${display.episodeCode(it)}" })
+                    .setArtist(episode?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
                     .build()
                 engine.playPrevious = episode?.previousId?.let { id -> { previous.trySend(id).let {} } }
                 engine.playNext = video::playNext.takeIf { episode?.nextId != null }

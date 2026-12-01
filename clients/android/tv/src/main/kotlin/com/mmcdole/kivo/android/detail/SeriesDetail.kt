@@ -50,7 +50,6 @@ import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.LocalSession
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.EpisodeCardRow
 import com.mmcdole.kivo.android.ui.EpisodeCardRowSkeleton
@@ -61,6 +60,7 @@ import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.formatRating
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.api.models.WorkSummary
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.size
@@ -142,7 +142,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                             PlayButton(
                                 when {
                                     nextUp == null -> stringResource(R.string.play)
-                                    position != null -> stringResource(R.string.resume_at, display.clock(position.toLong()))
+                                    position != null -> stringResource(R.string.resume_at, Display.clock(position.toLong()))
                                     else -> stringResource(R.string.play_episode, e?.seasonNumber ?: 0, e?.number ?: 0)
                                 },
                                 hero,
@@ -157,8 +157,8 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     }
                     Spacer(Modifier.height(HeroGapTight))
                     // What the button plays: "S3 · E4 · Reload · 30 min left".
-                    val left = nextUp?.userState?.positionMs?.let { p -> nextUp.durationMs?.let { d -> display.timeLeft((d - p).toLong()) } }
-                    HeroLine(if (nextUp == null) "" else listOfNotNull(nextUp.episode?.let(display::episodeCode), nextUp.title, left).joinToString(" · "))
+                    val left = nextUp?.userState?.positionMs?.let { p -> nextUp.durationMs?.let { d -> Display.timeLeft((d - p).toLong()) } }
+                    HeroLine(if (nextUp == null) "" else listOfNotNull(nextUp.episode?.let(Display::episodeCode), nextUp.title, left).joinToString(" · "))
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                     // Room for its focus outline, and enough that it's wholly off the screen with the episodes at the top.

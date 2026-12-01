@@ -66,6 +66,7 @@ import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.Artwork
 import com.mmcdole.kivo.android.ui.endsAt
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.size
@@ -78,7 +79,6 @@ import com.mmcdole.kivo.android.ui.LocalSession
 import com.mmcdole.kivo.android.ui.OkKeys
 import com.mmcdole.kivo.android.ui.focusRing
 import com.mmcdole.kivo.android.ui.Lit
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.core.player.MarkerKind
@@ -246,7 +246,7 @@ private fun ScrubBar(
                 ) {
                     if (frame != null) PreviewFrame(frame)
                     Text(
-                        listOfNotNull(display.clock(scrubbing), chapter).joinToString(" · "),
+                        listOfNotNull(Display.clock(scrubbing), chapter).joinToString(" · "),
                         style = TvType.smallStrong,
                         color = colors.onPlayer,
                     )
@@ -254,7 +254,7 @@ private fun ScrubBar(
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(display.clock(shown), style = TvType.body, color = colors.onPlayer, maxLines = 1, modifier = Modifier.width(playedWidth))
+            Text(Display.clock(shown), style = TvType.body, color = colors.onPlayer, maxLines = 1, modifier = Modifier.width(playedWidth))
             Box(
                 modifier
                     .weight(1f)
@@ -298,7 +298,7 @@ private fun ScrubBar(
                 }
             }
             Text(
-                "−" + display.clock(durationMs - shown),
+                "−" + Display.clock(durationMs - shown),
                 style = TvType.body,
                 color = colors.onPlayer,
                 textAlign = TextAlign.End,
@@ -418,7 +418,7 @@ internal fun UpNext(model: PlayerViewModel, upNext: UpNext, play: FocusRequester
     ) {
         Artwork(next.images.still ?: next.images.backdrop, next.title, KivoTokens.Aspect.landscape, KivoTokens.Layout.upNextWidth)
         Text(stringResource(if (asks) R.string.still_watching else R.string.up_next).uppercase(), style = TvType.smallStrong, color = colors.onPlayerMuted)
-        Text(listOfNotNull(next.episode?.let(display::episodeCode), next.title).joinToString(" · "), style = TvType.bodyStrong, color = colors.onPlayer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(listOfNotNull(next.episode?.let(Display::episodeCode), next.title).joinToString(" · "), style = TvType.bodyStrong, color = colors.onPlayer, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (countsDown) Text(stringResource(R.string.playing_in, upNext.secondsLeft), style = TvType.small, color = colors.onPlayerMuted)
         Row(horizontalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
             KivoButton(stringResource(R.string.play_now), model.video::playNext, Modifier.focusRequester(play).testTag("playNow"), primary = true)

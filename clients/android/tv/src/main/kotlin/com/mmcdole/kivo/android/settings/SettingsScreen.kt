@@ -66,11 +66,11 @@ import com.mmcdole.kivo.android.ui.SettingSwitch
 import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SafeTop
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
 
 /** Settings' groups, in the order Settings lists them. */
@@ -471,7 +471,7 @@ internal fun SaveFailed(failed: FailedSave?) {
         horizontalArrangement = Arrangement.spacedBy(Kivo.space(3)),
     ) {
         Text(
-            stringResource(R.string.couldnt_save, display.problem(failed.problem)),
+            stringResource(R.string.couldnt_save, Display.problem(failed.problem)),
             style = TvType.small,
             color = Kivo.colors.danger,
             modifier = Modifier.weight(1f),
@@ -486,7 +486,7 @@ internal fun LoadFailed(problem: RequestProblem, onRetry: () -> Unit) {
     val retry = remember { FocusRequester() }
     Column(Modifier.settingWidth().padding(horizontal = Kivo.space(4)), verticalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
         Text(stringResource(R.string.couldnt_load), style = TvType.bodyStrong, color = Kivo.colors.text)
-        Text(display.problem(problem), style = TvType.small, color = Kivo.colors.textMuted)
+        Text(Display.problem(problem), style = TvType.small, color = Kivo.colors.textMuted)
         Box(Modifier.padding(top = Kivo.space(1))) {
             KivoButton(stringResource(R.string.retry), onRetry, Modifier.focusRequester(retry).testTag("retryLoad"))
         }

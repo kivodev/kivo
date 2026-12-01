@@ -67,6 +67,7 @@ import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.labelledTitle
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.android.ui.KivoButton
@@ -80,7 +81,6 @@ import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.rememberKeyDispatcher
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.core.player.UpNext
 import com.mmcdole.kivo.core.player.UpNextPhase
@@ -311,7 +311,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
             Controls(
                 title = when {
                     work == null -> ""
-                    episode != null -> listOf(episode.seriesTitle, display.episodeCode(episode), work.title).joinToString(" · ")
+                    episode != null -> listOf(episode.seriesTitle, Display.episodeCode(episode), work.title).joinToString(" · ")
                     else -> labelledTitle(work.title, work.movie)
                 },
                 state = state,
@@ -451,7 +451,6 @@ private fun Spinner(modifier: Modifier = Modifier) {
 private fun PlayerError(state: PlayerState, admin: Boolean, onRetry: () -> Unit, onPlayOther: (() -> Unit)?, onBack: () -> Unit) {
     val failure = state.failure ?: return
     val colors = Kivo.colors
-    val display = LocalSession.current.graph.display
     val problem = failure as? PlayerFailure.Problem
     val limit = problem?.knownCode == ProblemCode.StreamLimit
     val title = when {
@@ -459,7 +458,7 @@ private fun PlayerError(state: PlayerState, admin: Boolean, onRetry: () -> Unit,
         limit -> stringResource(R.string.stream_limit_title)
         else -> stringResource(R.string.couldnt_play)
     }
-    val sentence = display.failure(failure)
+    val sentence = Display.failure(failure)
     val retry = remember { FocusRequester() }
     Box(Modifier.fillMaxSize().background(colors.playerScrim), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 640.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(Kivo.space(3))) {

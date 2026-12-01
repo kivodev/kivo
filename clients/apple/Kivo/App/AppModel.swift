@@ -76,7 +76,7 @@ final class AppModel {
         transport.events = { event in core.transferChanged(event: event) }
         connectivity = Connectivity(core: core)
         self.core = core
-        display = core.display
+        display = .app
         deviceSettings = Observed(nil, core.settings.map { $0 as DeviceSettings? })
         _ = state
     }

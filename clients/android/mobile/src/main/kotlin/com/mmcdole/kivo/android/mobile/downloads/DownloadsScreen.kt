@@ -73,8 +73,8 @@ import com.mmcdole.kivo.android.mobile.ui.Loading
 import com.mmcdole.kivo.android.mobile.ui.Message
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.mobile.ui.TabTopBar
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.tapAndHold
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.downloads.DownloadItem
 import com.mmcdole.kivo.core.downloads.DownloadProgress
@@ -206,7 +206,7 @@ private fun Note(text: String) {
 private fun StorageLine(state: DownloadsUiState) {
     val storage = state.storage ?: return
     Text(
-        stringResource(R.string.mobile_storage_line, display.size(storage.usedBytes), display.size(storage.freeBytes)),
+        stringResource(R.string.mobile_storage_line, Display.size(storage.usedBytes), Display.size(storage.freeBytes)),
         Modifier.fillMaxWidth().padding(space(4)).testTag("storage"),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -337,7 +337,7 @@ private fun ShowRow(show: ShowDownloads, onOpen: () -> Unit, onDelete: () -> Uni
         val count = show.episodes.size
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(pluralStringResource(R.plurals.mobile_delete_episodes, count, count, display.size(show.episodes.sumOf { it.sizeBytes }))) },
+            title = { Text(pluralStringResource(R.plurals.mobile_delete_episodes, count, count, Display.size(show.episodes.sumOf { it.sizeBytes }))) },
             confirmButton = {
                 TextButton(onClick = {
                     confirming = false

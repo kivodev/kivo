@@ -99,7 +99,6 @@ import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.mobile.ui.ProgressBar
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.labelledTitle
 import com.mmcdole.kivo.android.mobile.ui.markPlayedLabel
 import com.mmcdole.kivo.android.mobile.ui.progressOf
@@ -111,6 +110,7 @@ import com.mmcdole.kivo.core.data.localTrailers
 import com.mmcdole.kivo.core.data.resumeAt
 import com.mmcdole.kivo.core.data.selectedVersion
 import com.mmcdole.kivo.core.data.youTubeTrailers
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.runtime
@@ -275,10 +275,10 @@ private fun metaLine(head: WorkSummary, work: WorkDetail?): String {
     val series = head.series
     val years = series?.lastAirYear?.takeIf { it != head.year }?.let { last -> head.year?.let { stringResource(R.string.mobile_years_range, it, last) } }
     return listOfNotNull(
-        head.episode?.let { display.episodeCode(it) },
+        head.episode?.let { Display.episodeCode(it) },
         years ?: head.year?.toString(),
         series?.seasonCount?.let { pluralStringResource(R.plurals.mobile_count_seasons, it, it) },
-        head.durationMs?.takeIf { head.kind != WorkKind.Series }?.let { display.runtime(it.toLong()) },
+        head.durationMs?.takeIf { head.kind != WorkKind.Series }?.let { Display.runtime(it.toLong()) },
         head.communityRating?.takeIf { (head.communityVotes ?: 0) > 0 }?.let { stringResource(R.string.mobile_rating, it) },
         head.contentRating,
         work?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null },
@@ -308,13 +308,13 @@ private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailVi
     Column(Modifier.padding(horizontal = space(4), vertical = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
         if (available) {
             PlayButton(
-                if (position != null && !book) stringResource(R.string.mobile_resume_at, display.clock(position.toLong())) else stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
+                if (position != null && !book) stringResource(R.string.mobile_resume_at, Display.clock(position.toLong())) else stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
             ) { play(fromStart = false) }
             val duration = head.durationMs
             if (book && duration != null && position != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(3))) {
                     progressOf(head)?.let { ProgressBar(it, Modifier.width(72.dp).clip(CircleShape)) }
-                    Text(display.timeLeft((duration - position).toLong()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(Display.timeLeft((duration - position).toLong()), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -340,7 +340,7 @@ private fun SeriesActions(head: WorkSummary, state: DetailUiState, model: Detail
             val episode = next.episode
             PlayButton(
                 when {
-                    position != null -> stringResource(R.string.mobile_resume_at, display.clock(position.toLong()))
+                    position != null -> stringResource(R.string.mobile_resume_at, Display.clock(position.toLong()))
                     episode != null -> stringResource(R.string.mobile_play_episode, episode.seasonNumber, episode.number)
                     else -> stringResource(R.string.mobile_play)
                 },

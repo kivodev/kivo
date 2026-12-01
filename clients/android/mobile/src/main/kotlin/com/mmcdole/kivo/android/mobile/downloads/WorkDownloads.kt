@@ -1,12 +1,12 @@
 package com.mmcdole.kivo.android.mobile.downloads
 
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.quietly
 import com.mmcdole.kivo.api.models.DownloadEstimate
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.downloads.DownloadItem
 import com.mmcdole.kivo.core.downloads.downloadProblem
 import com.mmcdole.kivo.core.play.PlayChoice
@@ -103,7 +103,7 @@ class WorkDownloads(
     fun download(quality: DownloadQuality? = null) {
         val t = targets.value ?: return
         act {
-            display.downloadProblem(
+            Display.downloadProblem(
                 if (t.book) downloads.download(PlayChoice(t.choice.workId), DownloadQuality.Original) else downloads.download(t.choice, quality),
             )
         }
@@ -113,7 +113,7 @@ class WorkDownloads(
 
     fun resume() = state.value.item?.let { act { downloads.resume(it.id).problemOrNull()?.let(::sentence) } }
 
-    fun retry() = state.value.item?.let { act { display.downloadProblem(downloads.retry(it.id)) } }
+    fun retry() = state.value.item?.let { act { Display.downloadProblem(downloads.retry(it.id)) } }
 
     fun remove() = state.value.item?.let { act { downloads.delete(it.id).problemOrNull()?.let(::sentence) } }
 
@@ -150,7 +150,7 @@ class WorkDownloads(
         sheet.value = null
         act {
             estimates.filter { it.playable && it.workId !in downloaded }.firstNotNullOfOrNull { estimate ->
-                display.downloadProblem(downloads.download(PlayChoice(estimate.workId), DownloadQuality.parseOrNull(quality)))
+                Display.downloadProblem(downloads.download(PlayChoice(estimate.workId), DownloadQuality.parseOrNull(quality)))
             }
         }
     }

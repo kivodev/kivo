@@ -29,13 +29,13 @@ import com.mmcdole.kivo.android.ui.choosable
 import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.ValueRow
 import com.mmcdole.kivo.android.ui.LocalSession
-import com.mmcdole.kivo.android.ui.display
 import com.mmcdole.kivo.api.models.Track
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.data.SubtitleSearch
 import com.mmcdole.kivo.core.data.selectedVersion
 import com.mmcdole.kivo.core.data.withTrack
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
@@ -71,7 +71,6 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
     var open by remember { mutableStateOf<Picker?>(null) }
     val offLabel = stringResource(R.string.off)
     val missingLabel = stringResource(R.string.version_missing)
-    val display = LocalSession.current.graph.display
 
     // What plays: the track chosen, else the one Automatic plays.
     val audio = choices.audioTrackId ?: automatic.audio
@@ -101,9 +100,9 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
         Picker.Version -> ChoicePanel(
             title = stringResource(R.string.version),
             choices = work.versions.map { v ->
-                val codec = v.tracks.firstOrNull { it.type == TrackType.Video }?.let { display.codec(it.codec) }
+                val codec = v.tracks.firstOrNull { it.type == TrackType.Video }?.let { Display.codec(it.codec) }
                 val name = v.name
-                Choice(v.id, if (v.available) name else missingLabel.format(name), listOfNotNull(codec, display.size(v.sizeBytes)).joinToString(" · "))
+                Choice(v.id, if (v.available) name else missingLabel.format(name), listOfNotNull(codec, Display.size(v.sizeBytes)).joinToString(" · "))
             },
             selected = version.id,
             onSelect = {
@@ -123,7 +122,6 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
         Picker.SubtitleSearch -> {
             val session = LocalSession.current
             SubtitleSearchPanel(
-                display = display,
                 search = { session.session.playback.subtitleResults(version) },
                 download = { result ->
                     val track = session.session.playback.addSubtitle(version, result.id)

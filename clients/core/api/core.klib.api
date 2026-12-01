@@ -1735,16 +1735,6 @@ final class com.mmcdole.kivo.core.discovery/FoundServer { // com.mmcdole.kivo.co
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.discovery/FoundServer.toString|toString(){}[0]
 }
 
-final class com.mmcdole.kivo.core.display/Display { // com.mmcdole.kivo.core.display/Display|null[0]
-    constructor <init>() // com.mmcdole.kivo.core.display/Display.<init>|<init>(){}[0]
-
-    final fun channels(kotlin/Int): kotlin/String // com.mmcdole.kivo.core.display/Display.channels|channels(kotlin.Int){}[0]
-    final fun codec(kotlin/String): kotlin/String // com.mmcdole.kivo.core.display/Display.codec|codec(kotlin.String){}[0]
-    final fun language(kotlin/String?): kotlin/String // com.mmcdole.kivo.core.display/Display.language|language(kotlin.String?){}[0]
-    final fun reason(kotlin/String): kotlin/String // com.mmcdole.kivo.core.display/Display.reason|reason(kotlin.String){}[0]
-    final fun resolution(com.mmcdole.kivo.api.models/Resolution): kotlin/String // com.mmcdole.kivo.core.display/Display.resolution|resolution(com.mmcdole.kivo.api.models.Resolution){}[0]
-}
-
 final class com.mmcdole.kivo.core.display/StreamContainer { // com.mmcdole.kivo.core.display/StreamContainer|null[0]
     constructor <init>(kotlin/String, kotlin/Boolean) // com.mmcdole.kivo.core.display/StreamContainer.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
 
@@ -2348,8 +2338,6 @@ final class com.mmcdole.kivo.core.session/KivoClient { // com.mmcdole.kivo.core.
     constructor <init>(com.mmcdole.kivo.core.session/Device, io.ktor.client.engine/HttpClientEngine) // com.mmcdole.kivo.core.session/KivoClient.<init>|<init>(com.mmcdole.kivo.core.session.Device;io.ktor.client.engine.HttpClientEngine){}[0]
     constructor <init>(com.mmcdole.kivo.core.session/Device, io.ktor.client.engine/HttpClientEngine, kotlin.coroutines/CoroutineContext) // com.mmcdole.kivo.core.session/KivoClient.<init>|<init>(com.mmcdole.kivo.core.session.Device;io.ktor.client.engine.HttpClientEngine;kotlin.coroutines.CoroutineContext){}[0]
 
-    final val display // com.mmcdole.kivo.core.session/KivoClient.display|{}display[0]
-        final fun <get-display>(): com.mmcdole.kivo.core.display/Display // com.mmcdole.kivo.core.session/KivoClient.display.<get-display>|<get-display>(){}[0]
     final val servers // com.mmcdole.kivo.core.session/KivoClient.servers|{}servers[0]
         final fun <get-servers>(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<com.mmcdole.kivo.core.auth/SavedServer>> // com.mmcdole.kivo.core.session/KivoClient.servers.<get-servers>|<get-servers>(){}[0]
     final val settings // com.mmcdole.kivo.core.session/KivoClient.settings|{}settings[0]
@@ -3329,6 +3317,14 @@ final object com.mmcdole.kivo.core.data/SmartLists { // com.mmcdole.kivo.core.da
 final object com.mmcdole.kivo.core.data/SubtitleSearch { // com.mmcdole.kivo.core.data/SubtitleSearch|null[0]
     final fun offered(com.mmcdole.kivo.api.models/Version?, kotlin/Boolean = ...): kotlin/Boolean // com.mmcdole.kivo.core.data/SubtitleSearch.offered|offered(com.mmcdole.kivo.api.models.Version?;kotlin.Boolean){}[0]
     final fun problem(kotlin/Throwable): com.mmcdole.kivo.core.data/SubtitleSearchProblem // com.mmcdole.kivo.core.data/SubtitleSearch.problem|problem(kotlin.Throwable){}[0]
+}
+
+final object com.mmcdole.kivo.core.display/Display { // com.mmcdole.kivo.core.display/Display|null[0]
+    final fun channels(kotlin/Int): kotlin/String // com.mmcdole.kivo.core.display/Display.channels|channels(kotlin.Int){}[0]
+    final fun codec(kotlin/String): kotlin/String // com.mmcdole.kivo.core.display/Display.codec|codec(kotlin.String){}[0]
+    final fun language(kotlin/String?): kotlin/String // com.mmcdole.kivo.core.display/Display.language|language(kotlin.String?){}[0]
+    final fun reason(kotlin/String): kotlin/String // com.mmcdole.kivo.core.display/Display.reason|reason(kotlin.String){}[0]
+    final fun resolution(com.mmcdole.kivo.api.models/Resolution): kotlin/String // com.mmcdole.kivo.core.display/Display.resolution|resolution(com.mmcdole.kivo.api.models.Resolution){}[0]
 }
 
 final const val com.mmcdole.kivo.core.cast/CAST_APP_ID // com.mmcdole.kivo.core.cast/CAST_APP_ID|{}CAST_APP_ID[0]

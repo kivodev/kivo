@@ -89,11 +89,11 @@ import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
 import com.mmcdole.kivo.android.mobile.ui.LocalSession
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.endsAt
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.ProblemCode
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.play.PlayerFailure
@@ -138,7 +138,7 @@ fun PlayerTopRow(work: WorkDetail?, onClose: () -> Unit, onPictureInPicture: (()
             Text(work?.title.orEmpty(), style = MaterialTheme.typography.titleMedium, color = colors.onPlayer, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (episode != null) {
                 Text(
-                    "${episode.seriesTitle} · ${display.episodeCode(episode)}",
+                    "${episode.seriesTitle} · ${Display.episodeCode(episode)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onPlayerMuted,
                     maxLines = 1,
@@ -255,9 +255,9 @@ private fun ScrubBar(
     val scrubbing by rememberUpdatedState(onScrubbing)
     val seek by rememberUpdatedState(onSeek)
     val label = stringResource(R.string.mobile_playback_position)
-    val value = stringResource(R.string.mobile_time_of, display.clock(shown), display.clock(durationMs))
+    val value = stringResource(R.string.mobile_time_of, Display.clock(shown), Display.clock(durationMs))
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(display.clock(shown), style = MaterialTheme.typography.labelMedium, color = colors.onPlayer, modifier = Modifier.widthIn(min = 44.dp).clearAndSetSemantics {})
+        Text(Display.clock(shown), style = MaterialTheme.typography.labelMedium, color = colors.onPlayer, modifier = Modifier.widthIn(min = 44.dp).clearAndSetSemantics {})
         BoxWithConstraints(
             Modifier
                 .weight(1f)
@@ -313,7 +313,7 @@ private fun ScrubBar(
             }
         }
         Text(
-            "−" + display.clock(durationMs - shown),
+            "−" + Display.clock(durationMs - shown),
             style = MaterialTheme.typography.labelMedium,
             color = colors.onPlayer,
             textAlign = TextAlign.End,
@@ -336,7 +336,7 @@ private fun ScrubTarget(at: Long, chapters: List<Chapter>, frame: SpriteFrame?, 
     ) {
         if (frame != null) PreviewFrame(frame)
         Text(
-            listOfNotNull(display.clock(at), chapterAt(chapters, at)?.title).joinToString(" · "),
+            listOfNotNull(Display.clock(at), chapterAt(chapters, at)?.title).joinToString(" · "),
             style = MaterialTheme.typography.labelLarge,
             color = colors.onPlayer,
         )
@@ -439,7 +439,7 @@ fun UpNextCard(next: WorkDetail, upNext: UpNext, onPlayNow: () -> Unit, onHide: 
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(space(1))) {
             Text(stringResource(if (asks) R.string.mobile_still_watching else R.string.mobile_up_next), style = MaterialTheme.typography.labelMedium, color = colors.onPlayerMuted)
             Text(
-                listOfNotNull(next.episode?.let(display::episodeCode), next.title).joinToString(" · "),
+                listOfNotNull(next.episode?.let(Display::episodeCode), next.title).joinToString(" · "),
                 style = MaterialTheme.typography.titleSmall,
                 color = colors.onPlayer,
                 maxLines = 1,
@@ -469,7 +469,7 @@ fun PlayerErrorPanel(playback: PlayerState, onRetry: () -> Unit, onBack: () -> U
     Box(Modifier.fillMaxSize().background(colors.playerScrim).testTag("playerError"), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 480.dp).padding(space(6)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(space(3))) {
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge, color = colors.onPlayer, textAlign = TextAlign.Center)
-            Text(display.failure(failure), style = MaterialTheme.typography.bodyMedium, color = colors.onPlayerMuted, textAlign = TextAlign.Center)
+            Text(Display.failure(failure), style = MaterialTheme.typography.bodyMedium, color = colors.onPlayerMuted, textAlign = TextAlign.Center)
             Row(horizontalArrangement = Arrangement.spacedBy(space(3))) {
                 Button(onClick = onRetry) { Text(stringResource(R.string.mobile_try_again)) }
                 OutlinedButton(onClick = onBack) { Text(stringResource(R.string.mobile_back)) }

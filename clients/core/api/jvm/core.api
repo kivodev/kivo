@@ -1296,7 +1296,7 @@ public final class com/mmcdole/kivo/core/discovery/FoundServer {
 }
 
 public final class com/mmcdole/kivo/core/display/Display {
-	public fun <init> ()V
+	public static final field INSTANCE Lcom/mmcdole/kivo/core/display/Display;
 	public final fun channels (I)Ljava/lang/String;
 	public final fun codec (Ljava/lang/String;)Ljava/lang/String;
 	public final fun language (Ljava/lang/String;)Ljava/lang/String;
@@ -2307,7 +2307,6 @@ public final class com/mmcdole/kivo/core/session/KivoClient {
 	public final fun changeServer ()V
 	public final fun compatibility (Lcom/mmcdole/kivo/api/models/ServerInfo;)Lcom/mmcdole/kivo/core/Compatibility;
 	public final fun confirmDiscovered (Ljava/lang/String;Ljava/util/List;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun getDisplay ()Lcom/mmcdole/kivo/core/display/Display;
 	public final fun getServers ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getSettings ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;

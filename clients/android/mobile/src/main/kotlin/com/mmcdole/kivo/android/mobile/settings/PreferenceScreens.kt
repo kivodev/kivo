@@ -45,7 +45,6 @@ import com.mmcdole.kivo.android.mobile.home.shownKinds
 import com.mmcdole.kivo.android.mobile.app.MobileNav
 import com.mmcdole.kivo.android.mobile.library.libraryIcon
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.android.mobile.ui.display
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize
@@ -54,6 +53,7 @@ import com.mmcdole.kivo.api.models.ListKind
 import com.mmcdole.kivo.api.models.PlaybackPreferences
 import com.mmcdole.kivo.api.models.SubtitleMode
 import com.mmcdole.kivo.core.Load
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.downloads.downloadQuality
@@ -225,7 +225,7 @@ fun QualitySettingsScreen(session: ServerSession, nav: MobileNav) {
 }
 
 @Composable
-private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remote_cap, display.bitrate(bps)))
+private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remote_cap, Display.bitrate(bps)))
 
 /**
  * Downloads: the quality videos download at, whether they may use mobile
@@ -235,7 +235,7 @@ private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remot
 @Composable
 fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
     val qualityLabel = stringResource(R.string.mobile_download_quality)
-    val qualities = DownloadQuality.entries.map { Choice(it, display.downloadQuality(it)) }
+    val qualities = DownloadQuality.entries.map { Choice(it, Display.downloadQuality(it)) }
     val cellular = stringResource(R.string.mobile_cellular_downloads)
     val cellularNote = stringResource(R.string.mobile_cellular_downloads_note)
     val usedLabel = stringResource(R.string.mobile_storage_used)
@@ -245,7 +245,7 @@ fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
         item { ChoiceRow(qualityLabel, qualities, settings.downloadQuality, "downloadQuality") { model.setDownloadQuality(it) } }
         item { Toggle(cellular, settings.cellularDownloads, "cellularDownloads", detail = cellularNote) { model.setCellularDownloads(it) } }
         state.storage?.let { storage ->
-            item { Info(usedLabel, display.size(storage.usedBytes)) }
+            item { Info(usedLabel, Display.size(storage.usedBytes)) }
         }
         item { DeleteAllRow { confirm = true } }
     })

@@ -127,7 +127,7 @@ private val IMAGE_CODECS = setOf("hdmv_pgs_subtitle", "pgs", "dvd_subtitle")
  * here ([bitrate], [problem]), so every app says them alike. Each screen's
  * own words stay in its platform's resources.
  */
-class Display {
+object Display {
     internal val table: WordsTable = words
     internal val languages: LanguageNames = LanguageNames.table
 

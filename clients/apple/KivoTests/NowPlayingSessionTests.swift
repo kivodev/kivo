@@ -34,7 +34,7 @@ final class NowPlayingSessionTests: XCTestCase {
         book = BookPlayer(
             session: session,
             artwork: { ArtworkSource(baseURL: address, authorization: { _ in nil }, serverId: "now-playing-test") },
-            display: core.display
+            display: .app
         )
     }
 
