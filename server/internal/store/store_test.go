@@ -626,8 +626,8 @@ func TestSnapshotRefusesLowSpace(t *testing.T) {
 	}
 }
 
-// Checkpoint moves the WAL's writes into the database and empties it.
-func TestCheckpoint(t *testing.T) {
+// Optimize moves the WAL's writes into the database and empties it.
+func TestOptimize(t *testing.T) {
 	ctx := context.Background()
 	db, path := testDB(t, basic)
 	if err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
@@ -651,7 +651,7 @@ func TestCheckpoint(t *testing.T) {
 	if n := wal(); n == 0 {
 		t.Fatal("the writes left the WAL empty")
 	}
-	if err := db.Checkpoint(ctx); err != nil {
+	if err := db.Optimize(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if n := wal(); n != 0 {
