@@ -160,7 +160,8 @@ func TestSessions(t *testing.T) {
 	recheckSoon(t)
 	e := newEnv(t, serving{})
 	tv := e.session(e.nobody)
-	tvID := decode[map[string]any](t, e.do("GET", "/api/v1/sessions/current", tv, nil))["id"].(string)
+	tvSessions := decode[list](t, e.do("GET", "/api/v1/sessions", tv, nil)).Items
+	tvID := tvSessions[slices.IndexFunc(tvSessions, func(s map[string]any) bool { return s["current"] == true })]["id"].(string)
 	phone := e.session(e.nobody)
 	got := decode[list](t, e.do("GET", "/api/v1/sessions", phone, nil))
 	if len(got.Items) != 3 || slices.IndexFunc(got.Items, func(s map[string]any) bool { return s["id"] == tvID }) < 0 {
@@ -192,12 +193,6 @@ func TestSessions(t *testing.T) {
 	}
 	if w := e.do("DELETE", "/api/v1/sessions/"+admins[0]["id"].(string), phone, nil); w.Code != http.StatusNotFound {
 		t.Errorf("signing out the admin's: %d", w.Code)
-	}
-	if w := e.do("GET", "/api/v1/sessions/"+admins[0]["id"].(string), phone, nil); w.Code != http.StatusNotFound {
-		t.Errorf("getting the admin's: %d", w.Code)
-	}
-	if s := decode[map[string]any](t, e.do("GET", "/api/v1/sessions/"+tvID, e.adminToken, nil)); s["id"] != tvID || s["current"] != false {
-		t.Errorf("an admin getting the TV's: %v", s)
 	}
 
 	conn, ctx := e.dial(tv)
@@ -525,15 +520,12 @@ func TestAPIKeys(t *testing.T) {
 	if me := decode[map[string]any](t, e.do("GET", "/api/v1/users/me", token, nil)); me["username"] != "admin" {
 		t.Errorf("the key's user: %v", me)
 	}
-	// The key has no session to show or sign out.
-	if w := e.do("GET", "/api/v1/sessions/current", token, nil); w.Code != http.StatusNotFound {
-		t.Errorf("the key's session: %d", w.Code)
-	}
+	// The key has no session to sign out.
 	if w := e.do("DELETE", "/api/v1/sessions/current", token, nil); w.Code != http.StatusNotFound {
 		t.Errorf("signing the key out: %d", w.Code)
 	}
-	if got := decode[map[string]any](t, e.do("GET", "/api/v1/api-keys/"+k["id"].(string), e.adminToken, nil)); got["lastUsedAt"] == nil || got["token"] != nil {
-		t.Errorf("after use: %v", got)
+	if keys := decode[list](t, e.do("GET", "/api/v1/api-keys", e.adminToken, nil)).Items; len(keys) != 1 || keys[0]["id"] != k["id"] || keys[0]["lastUsedAt"] == nil || keys[0]["token"] != nil {
+		t.Errorf("after use: %v", keys)
 	}
 	for _, s := range decode[list](t, e.do("GET", "/api/v1/sessions", e.adminToken, nil)).Items {
 		if s["id"] == k["id"] {
@@ -557,9 +549,6 @@ func TestAPIKeys(t *testing.T) {
 	}
 	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != closeSessionEnded {
 		t.Errorf("the key's socket: %v", err)
-	}
-	if w := e.do("GET", "/api/v1/api-keys/"+k["id"].(string), e.adminToken, nil); w.Code != http.StatusNotFound {
-		t.Errorf("a revoked key's page: %d", w.Code)
 	}
 	if keys := decode[list](t, e.do("GET", "/api/v1/api-keys", e.adminToken, nil)).Items; len(keys) != 0 {
 		t.Errorf("after revoking: %v", keys)
@@ -631,8 +620,8 @@ func TestRenameSession(t *testing.T) {
 	if s := decode[map[string]any](t, w); w.Code != http.StatusOK || s["name"] != "Anna's iPhone" || s["current"] != true {
 		t.Fatalf("rename own: %d %v", w.Code, s)
 	}
-	if s := decode[map[string]any](t, e.do("GET", path, e.adminToken, nil)); s["name"] != "Anna's iPhone" {
-		t.Errorf("after the rename: %v", s)
+	if items := decode[list](t, e.do("GET", "/api/v1/sessions", e.adminToken, nil)).Items; len(items) != 1 || items[0]["name"] != "Anna's iPhone" {
+		t.Errorf("after the rename: %v", items)
 	}
 	if w := e.do("PATCH", path, e.adminToken, map[string]any{"name": "   "}); w.Code != http.StatusBadRequest {
 		t.Errorf("a blank name: %d", w.Code)

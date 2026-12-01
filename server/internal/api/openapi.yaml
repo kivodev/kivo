@@ -41,12 +41,12 @@ info:
     5. **Lists.** A list is the envelope `{items}` of one item type, and
        a paged list's page size is `limit`. A grid's schema is named
        `…Page`, a feed's `…Feed` and a whole list's `…List`
-       (`WorkSummaryPage`, `WorkSummaryFeed`, `WorkSummaryList`). Each kind of list has one
+       (`WorkSummaryPage`, `ActivityFeed`, `WorkSummaryList`). Each kind of list has one
        paging style. A grid (a work query, a list's works, and a library's
        collections, authors and book series) is paged by position: `offset`
        items from the start, with `total` on every page; a work query and a
-       list's works have `total` on the first page (offset 0) only. A feed (the Unmatched
-       and Missing files lists, activity, history, play events and the
+       list's works have `total` on the first page (offset 0) only. A feed (the
+       Missing files list, activity, history, play events and the
        logs) is read in order: `next` is an opaque keyset cursor, passed back as `after`,
        and `total`, where a feed has one, is set on its first page only.
        A list that isn't paged comes back whole, with neither: an item's
@@ -507,21 +507,6 @@ paths:
         default: {$ref: "#/components/responses/Error"}
 
   /api/v1/sessions/current:
-    get:
-      operationId: getCurrentSession
-      summary: Get current session
-      description: An API key is no session, so its caller gets `404`.
-      tags: [sessions]
-      x-kivo-access: signedIn
-      responses:
-        "200":
-          description: The caller's session.
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Session"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        default: {$ref: "#/components/responses/Error"}
     delete:
       operationId: deleteCurrentSession
       summary: Sign out
@@ -543,21 +528,6 @@ paths:
   /api/v1/sessions/{id}:
     parameters:
       - {$ref: "#/components/parameters/ID"}
-    get:
-      operationId: getSession
-      summary: Get session
-      description: One of the caller's own, or any for an admin; anyone else's is `404`.
-      tags: [sessions]
-      x-kivo-access: signedIn
-      responses:
-        "200":
-          description: The session.
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Session"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        default: {$ref: "#/components/responses/Error"}
     patch:
       operationId: updateSession
       summary: Rename session
@@ -645,21 +615,6 @@ paths:
   /api/v1/api-keys/{id}:
     parameters:
       - {$ref: "#/components/parameters/ID"}
-    get:
-      operationId: getApiKey
-      summary: Get API key
-      tags: [api-keys]
-      x-kivo-access: admin
-      responses:
-        "200":
-          description: The API key.
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/ApiKey"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        default: {$ref: "#/components/responses/Error"}
     delete:
       operationId: deleteApiKey
       summary: Revoke API key
@@ -2273,34 +2228,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/unmatched-works:
-    get:
-      operationId: listUnmatchedWorks
-      summary: List unmatched works
-      description: |
-        Backs the Unmatched list.
-        The unmatched items of every library, or with `libraryId` of one,
-        library by library and each by title, each summary with its `path`.
-        A feed, read in order by `after`.
-      tags: [works]
-      x-kivo-access: admin
-      parameters:
-        - name: libraryId
-          in: query
-          schema: {$ref: "#/components/schemas/ID"}
-        - {$ref: "#/components/parameters/After"}
-        - {$ref: "#/components/parameters/Limit"}
-      responses:
-        "200":
-          description: A page of summaries.
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/WorkSummaryFeed"}
-        "400": {$ref: "#/components/responses/BadRequest"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        default: {$ref: "#/components/responses/Error"}
-
   /api/v1/people/{id}:
     parameters:
       - {$ref: "#/components/parameters/ID"}
@@ -2879,25 +2806,6 @@ paths:
   /api/v1/plays/{id}:
     parameters:
       - {$ref: "#/components/parameters/ID"}
-    get:
-      operationId: getPlay
-      summary: Get play
-      description: |
-        Backs the player's diagnostics.
-        The play as Now playing lists it, with its decision and transcode
-        diagnostics. An unknown or ended play is `404`.
-      tags: [plays]
-      x-kivo-access: admin
-      responses:
-        "200":
-          description: The play.
-          content:
-            application/json:
-              schema: {$ref: "#/components/schemas/Play"}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        "404": {$ref: "#/components/responses/NotFound"}
-        default: {$ref: "#/components/responses/Error"}
     patch:
       operationId: updatePlay
       summary: Send play heartbeat
@@ -5084,7 +4992,7 @@ components:
           description: Read the query in this library alone; every library when absent.
         unmatched:
           type: boolean
-          description: Admins only (ignored for others). Only unmatched items. Default false.
+          description: Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false.
         offset: {type: integer, minimum: 0}
         limit: {type: integer, minimum: 1}
 
@@ -5404,7 +5312,7 @@ components:
         path:
           type: string
           description: |
-            In the unmatched list only: the folder a series or book was
+            In an unmatched work query only: the folder a series or book was
             parsed from, else the file, as found in its library.
             Absent when it has no file there.
 
@@ -5869,18 +5777,6 @@ components:
             On the first page (offset 0) of a work query read in one
             library and sorted by title. See `LetterStart`.
           items: {$ref: "#/components/schemas/LetterStart"}
-
-    WorkSummaryFeed:
-      type: object
-      description: A page of a feed of works.
-      required: [items]
-      properties:
-        items:
-          type: array
-          items: {$ref: "#/components/schemas/WorkSummary"}
-        next:
-          type: string
-          description: The cursor of the page after this one; absent on the last.
 
     WorkSummaryList:
       type: object

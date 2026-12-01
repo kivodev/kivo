@@ -51,7 +51,6 @@ import com.mmcdole.kivo.api.models.WorkFieldValueList
 import com.mmcdole.kivo.api.models.WorkList
 import com.mmcdole.kivo.api.models.WorkListList
 import com.mmcdole.kivo.api.models.WorkQueryRequest
-import com.mmcdole.kivo.api.models.WorkSummaryFeed
 import com.mmcdole.kivo.api.models.WorkSummaryList
 import com.mmcdole.kivo.api.models.WorkSummaryPage
 import com.mmcdole.kivo.api.models.WorkUpdate
@@ -511,44 +510,6 @@ open class WorksApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/v1/lists",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * List unmatched works
-     * Backs the Unmatched list. The unmatched items of every library, or with &#x60;libraryId&#x60; of one, library by library and each by title, each summary with its &#x60;path&#x60;. A feed, read in order by &#x60;after&#x60;. 
-     * @param libraryId  (optional)
-     * @param after The &#x60;next&#x60; cursor from the previous page. (optional)
-     * @param limit Page size. The default and the most a page holds depend on the listing. (optional)
-     * @return WorkSummaryFeed
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listUnmatchedWorks(libraryId: kotlin.String? = null, after: kotlin.String? = null, limit: kotlin.Int? = null): HttpResponse<WorkSummaryFeed> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        libraryId?.apply { localVariableQuery["libraryId"] = listOf("$libraryId") }
-        after?.apply { localVariableQuery["after"] = listOf("$after") }
-        limit?.apply { localVariableQuery["limit"] = listOf("$limit") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/unmatched-works",
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

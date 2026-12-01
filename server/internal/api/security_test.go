@@ -204,7 +204,7 @@ func TestCookieFlags(t *testing.T) {
 			t.Errorf("client cookie %s beside %s", client, c)
 		}
 		// The cookie it set signs the next request in.
-		r2 := httptest.NewRequest("GET", "/api/v1/sessions/current", nil)
+		r2 := httptest.NewRequest("GET", "/api/v1/users/me", nil)
 		mod(r2)
 		r2.AddCookie(c)
 		w2 := httptest.NewRecorder()

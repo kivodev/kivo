@@ -9,9 +9,8 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-// Page is one page of a listing that is read in order by cursor: History,
-// Missing files and Unmatched. A grid is read by position instead (see
-// GridPage).
+// Page is one page of a listing that is read in order by cursor: History and
+// Missing files. A grid is read by position instead (see GridPage).
 type Page[T any] struct {
 	Items []T
 	Next  Cursor // empty on the last page
@@ -47,11 +46,10 @@ func pageLimit(n int) (int, error) {
 // the meantime don't shift what comes next. A position names its listing,
 // so a cursor from one sort can't be replayed against another.
 type position struct {
-	List    string  `json:"l"`
-	Library id.ID   `json:"b,omitzero"`  // the Unmatched list's first key
-	N       []int64 `json:"n,omitempty"` // numeric keys, in sort order
-	Title   string  `json:"t,omitempty"`
-	ID      id.ID   `json:"i"`
+	List  string  `json:"l"`
+	N     []int64 `json:"n,omitempty"` // numeric keys, in sort order
+	Title string  `json:"t,omitempty"`
+	ID    id.ID   `json:"i"`
 }
 
 // cursor encodes p as JSON in base64.

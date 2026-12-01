@@ -677,17 +677,6 @@ func (s *Service) Plays() []Play {
 	return out
 }
 
-// Play describes one active play, for the player's diagnostics.
-func (s *Service) Play(sid id.ID) (Play, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	pl, ok := s.plays[sid]
-	if !ok {
-		return Play{}, fmt.Errorf("%w: %s", ErrNoPlay, sid)
-	}
-	return pl.infoLocked(), nil
-}
-
 // infoLocked describes the play.
 func (pl *play) infoLocked() Play {
 	out := Play{

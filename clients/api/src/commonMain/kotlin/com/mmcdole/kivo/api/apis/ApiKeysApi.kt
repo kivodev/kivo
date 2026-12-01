@@ -123,39 +123,6 @@ open class ApiKeysApi : ApiClient {
 
 
     /**
-     * Get API key
-     * 
-     * @param id 
-     * @return ApiKey
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getApiKey(id: kotlin.String): HttpResponse<ApiKey> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/api-keys/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * List API keys
      * Every API key, newest first.
      * @return ApiKeyList

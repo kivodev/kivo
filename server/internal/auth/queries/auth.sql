@@ -134,9 +134,6 @@ VALUES (@id, @token_hash, @name, @created_by, @created_at);
 -- Every API key, newest first.
 SELECT id, name, created_at, last_used_at FROM api_key ORDER BY created_at DESC;
 
--- name: APIKey :one
-SELECT id, name, created_at, last_used_at FROM api_key WHERE id = @id;
-
 -- name: DeleteAPIKey :one
 DELETE FROM api_key WHERE id = @id RETURNING created_by;
 

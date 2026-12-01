@@ -231,12 +231,13 @@ func TestAdminStopAndWatchHistory(t *testing.T) {
 		t.Fatalf("heartbeat: %d", w.Code)
 	}
 
-	// An admin reads it for diagnostics; its owner can't.
-	one := "/api/v1/plays/" + sid
-	if w := e.do("GET", one, e.adminToken, nil); w.Code != http.StatusOK || decode[map[string]any](t, w)["username"] != "friend" {
+	// An admin reads it in Now playing; its owner can't.
+	if w := e.do("GET", "/api/v1/plays", e.adminToken, nil); w.Code != http.StatusOK {
 		t.Fatalf("an admin's read: %d %s", w.Code, w.Body.String())
+	} else if items := decode[list](t, w).Items; len(items) != 1 || items[0]["id"] != sid || items[0]["username"] != "friend" {
+		t.Fatalf("an admin's read: %+v", items)
 	}
-	if w := e.do("GET", one, token, nil); w.Code != http.StatusForbidden {
+	if w := e.do("GET", "/api/v1/plays", token, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("the owner's read: %d", w.Code)
 	}
 
@@ -261,8 +262,8 @@ func TestAdminStopAndWatchHistory(t *testing.T) {
 	if w := e.do("PATCH", hb, e.nobodyToken, map[string]any{"positionMs": 0, "state": "playing"}); w.Code != http.StatusNotFound {
 		t.Fatalf("a stranger's heartbeat after an admin's stop: %d", w.Code)
 	}
-	if w := e.do("GET", one, e.adminToken, nil); w.Code != http.StatusNotFound {
-		t.Fatalf("an admin's read after the stop: %d", w.Code)
+	if w := e.do("GET", "/api/v1/plays", e.adminToken, nil); w.Code != http.StatusOK || len(decode[list](t, w).Items) != 0 {
+		t.Fatalf("an admin's read after the stop: %d %s", w.Code, w.Body.String())
 	}
 
 	// The play is in the friend's history, where its last heartbeat left it,

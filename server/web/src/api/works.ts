@@ -1,6 +1,11 @@
-import { type QueryClient, type QueryKey, queryOptions, useQueryClient } from "@tanstack/react-query";
+import {
+  infiniteQueryOptions,
+  type QueryClient,
+  type QueryKey,
+  queryOptions,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { $api, client } from "./client";
-import { keysetPages } from "./pages";
 import { apiPaths, invalidatePaths, pathKey, readsPath, workViewPaths } from "./paths";
 import { retryPageDelay, shouldRetryPage } from "./problem";
 import type { paths } from "./schema";
@@ -136,20 +141,32 @@ export const workQueries = {
     });
   },
 
-  /** A library's Unmatched list, by title, one keyset page at a time. */
+  /** A library's Unmatched list, by title, one offset page at a time. */
   unmatched: (libraryId: string) => {
-    const query = { libraryId, limit: gridPageSize };
-    return keysetPages(
-      ["get", apiPaths.unmatchedWorks, { params: { query } }, "pages"] as const,
-      async (after, signal) => {
-        const { data, error } = await client.GET("/api/v1/unmatched-works", {
+    const body: WorkQueryRequest = {
+      query: { kinds: ["movie", "series", "video", "book"] },
+      library: libraryId,
+      unmatched: true,
+      limit: gridPageSize,
+    };
+    return infiniteQueryOptions({
+      queryKey: [...pathKey(apiPaths.workQuery), { body }, "pages"] as const,
+      queryFn: async ({ pageParam, signal }) => {
+        const { data, error } = await client.POST("/api/v1/works/query", {
           signal,
-          params: { query: { ...query, after } },
+          body: { ...body, offset: pageParam > 0 ? pageParam : undefined },
         });
         if (error) throw error;
         return data;
       },
-    );
+      initialPageParam: 0,
+      getNextPageParam: (last, pages) => {
+        const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+        const total = pages[0]?.total;
+        if (total !== undefined) return loaded < total ? loaded : undefined;
+        return last.items.length === gridPageSize ? loaded : undefined;
+      },
+    });
   },
 
   /**

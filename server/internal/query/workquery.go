@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"math"
+	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -905,7 +907,10 @@ func (s *Service) runQuery(ctx context.Context, vw viewer, q WorkQuery, seed str
 			}
 		}
 		items, total, letters, err = readQuery(ctx, tx, vw, q, seed, only, rd, o.Offset, limit, now)
-		return err
+		if err != nil || !rd.unmatched {
+			return err
+		}
+		return withPath(ctx, tx, vw, rd.library, items)
 	})
 	if err != nil {
 		return GridPage[WorkSummary]{}, err
@@ -965,4 +970,80 @@ func countedSummaries(ctx context.Context, q querier, st statement, args []any, 
 	}
 	starts, _ := railLetters(byLetter)
 	return out, total, starts, nil
+}
+
+// pathsOf reads, for each of a set of works, the first file by path of the
+// work or its descendants in @library, or in any visible library when
+// @any_library is true.
+var pathsOf = stmt("PathsOf", `
+SELECT w.id, coalesce(r.path, ''), coalesce(f.rel_path, '')
+FROM json_each(@works) j
+JOIN work w ON w.id = unhex(j.value)
+LEFT JOIN media_file f ON f.id = (
+  -- CROSS JOIN reads the work's tree first, not the library's files.
+  SELECT df.id FROM work d
+  CROSS JOIN media_version_work dv ON dv.work_id = d.id
+  CROSS JOIN media_file df ON df.version_id = dv.version_id
+  CROSS JOIN library_folder dr ON dr.id = df.folder_id
+  CROSS JOIN library l ON l.id = dr.library_id
+  WHERE d.root_id = w.id AND l.deleting_at IS NULL
+    AND (@any_library OR dr.library_id = @library)
+    AND `+libraryVisible+`
+  ORDER BY dr.path, df.rel_path LIMIT 1)
+LEFT JOIN library_folder r ON r.id = f.folder_id
+WHERE `+visible)
+
+// withPath sets each summary's Path to what it was parsed from, in one
+// statement for the page.
+func withPath(ctx context.Context, q querier, vw viewer, lib id.ID, items []WorkSummary) error {
+	if len(items) == 0 {
+		return nil
+	}
+	works := make([]id.ID, len(items))
+	for i, c := range items {
+		works[i] = c.ID
+	}
+	type row struct {
+		work        id.ID
+		folder, rel string
+	}
+	rows, err := rowsOf(ctx, q, pathsOf, vw.args(
+		sql.Named("works", id.Set(works...)),
+		sql.Named("library", lib),
+		sql.Named("any_library", lib.IsZero()),
+	), func(r scanner, x *row) error {
+		return r.Scan(&x.work, &x.folder, &x.rel)
+	})
+	if err != nil {
+		return err
+	}
+	byWork := make(map[id.ID]row, len(rows))
+	for _, r := range rows {
+		byWork[r.work] = r
+	}
+	for i := range items {
+		if r, ok := byWork[items[i].ID]; ok {
+			items[i].Path = parsedFrom(items[i].Kind, r.folder, r.rel)
+		}
+	}
+	return nil
+}
+
+// parsedFrom returns what an unmatched work was parsed from. For a series,
+// that is its top folder under the library folder. For a book, it is the
+// book's folder. Otherwise it is the file itself. It is empty for a work
+// with no file.
+func parsedFrom(kind catalog.WorkKind, folder, rel string) string {
+	if rel == "" {
+		return ""
+	}
+	dir := path.Dir(rel)
+	switch {
+	case dir == ".":
+	case kind == catalog.KindSeries:
+		rel, _, _ = strings.Cut(rel, "/")
+	case kind == catalog.KindBook:
+		rel = dir
+	}
+	return filepath.Join(folder, rel)
 }

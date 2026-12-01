@@ -223,11 +223,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get current session
-         * @description An API key is no session, so its caller gets `404`.
-         */
-        get: operations["getCurrentSession"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -251,11 +247,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /**
-         * Get session
-         * @description One of the caller's own, or any for an admin; anyone else's is `404`.
-         */
-        get: operations["getSession"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -314,8 +306,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Get API key */
-        get: operations["getApiKey"];
+        get?: never;
         put?: never;
         post?: never;
         /**
@@ -1624,29 +1615,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/unmatched-works": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List unmatched works
-         * @description Backs the Unmatched list.
-         *     The unmatched items of every library, or with `libraryId` of one,
-         *     library by library and each by title, each summary with its `path`.
-         *     A feed, read in order by `after`.
-         */
-        get: operations["listUnmatchedWorks"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/people/{id}": {
         parameters: {
             query?: never;
@@ -2119,13 +2087,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /**
-         * Get play
-         * @description Backs the player's diagnostics.
-         *     The play as Now playing lists it, with its decision and transcode
-         *     diagnostics. An unknown or ended play is `404`.
-         */
-        get: operations["getPlay"];
+        get?: never;
         put?: never;
         post?: never;
         delete?: never;
@@ -3669,7 +3631,7 @@ export interface components {
             query: components["schemas"]["WorkQuery"];
             /** @description Read the query in this library alone; every library when absent. */
             library?: components["schemas"]["ID"];
-            /** @description Admins only (ignored for others). Only unmatched items. Default false. */
+            /** @description Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false. */
             unmatched?: boolean;
             offset?: number;
             limit?: number;
@@ -3890,7 +3852,7 @@ export interface components {
              */
             libraryId?: components["schemas"]["ID"];
             /**
-             * @description In the unmatched list only: the folder a series or book was
+             * @description In an unmatched work query only: the folder a series or book was
              *     parsed from, else the file, as found in its library.
              *     Absent when it has no file there.
              */
@@ -4179,12 +4141,6 @@ export interface components {
              *     library and sorted by title. See `LetterStart`.
              */
             letters?: components["schemas"]["LetterStart"][];
-        };
-        /** @description A page of a feed of works. */
-        WorkSummaryFeed: {
-            items: components["schemas"]["WorkSummary"][];
-            /** @description The cursor of the page after this one; absent on the last. */
-            next?: string;
         };
         /** @description A whole list of works. */
         WorkSummaryList: {
@@ -6257,29 +6213,6 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    getCurrentSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The caller's session. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            default: components["responses"]["Error"];
-        };
-    };
     deleteCurrentSession: {
         parameters: {
             query?: never;
@@ -6296,31 +6229,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            default: components["responses"]["Error"];
-        };
-    };
-    getSession: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The session. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Session"];
-                };
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -6428,32 +6336,6 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-            default: components["responses"]["Error"];
-        };
-    };
-    getApiKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The API key. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiKey"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             default: components["responses"]["Error"];
         };
     };
@@ -8212,36 +8094,6 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listUnmatchedWorks: {
-        parameters: {
-            query?: {
-                libraryId?: components["schemas"]["ID"];
-                /** @description The `next` cursor from the previous page. */
-                after?: components["parameters"]["After"];
-                /** @description Page size. The default and the most a page holds depend on the listing. */
-                limit?: components["parameters"]["Limit"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description A page of summaries. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WorkSummaryFeed"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            default: components["responses"]["Error"];
-        };
-    };
     getPerson: {
         parameters: {
             query?: never;
@@ -8826,32 +8678,6 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
-            default: components["responses"]["Error"];
-        };
-    };
-    getPlay: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: components["parameters"]["ID"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The play. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Play"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
             default: components["responses"]["Error"];
         };
     };

@@ -44,21 +44,6 @@ func (h *handlers) GetCollection(ctx context.Context, req gen.GetCollectionReque
 	}, nil
 }
 
-// ListUnmatchedWorks returns a page of the Unmatched list, which holds the
-// unmatched works of one library or of every library.
-func (h *handlers) ListUnmatchedWorks(ctx context.Context, req gen.ListUnmatchedWorksRequestObject) (gen.ListUnmatchedWorksResponseObject, error) {
-	p := req.Params
-	pg, err := pagingOf(p.After, p.Limit)
-	if err != nil {
-		return nil, err
-	}
-	page, err := h.deps.Query.Unmatched(ctx, callerOf(ctx).viewer, deref(p.LibraryID), query.Cursor(pg.after), pg.limit)
-	if err != nil {
-		return nil, err
-	}
-	return gen.ListUnmatchedWorks200JSONResponse{Items: summaries(page.Items), Next: opt(string(page.Next))}, nil
-}
-
 func (h *handlers) GetWork(ctx context.Context, req gen.GetWorkRequestObject) (gen.GetWorkResponseObject, error) {
 	w, err := h.detail(ctx, callerOf(ctx).viewer, req.ID)
 	if err != nil {

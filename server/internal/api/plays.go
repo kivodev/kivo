@@ -75,18 +75,6 @@ func (h *handlers) ListPlays(ctx context.Context, _ gen.ListPlaysRequestObject) 
 	return gen.ListPlays200JSONResponse(gen.PlayList{Items: items}), nil
 }
 
-func (h *handlers) GetPlay(ctx context.Context, req gen.GetPlayRequestObject) (gen.GetPlayResponseObject, error) {
-	pl, err := h.deps.Playback.Play(req.ID)
-	if err != nil {
-		return nil, err
-	}
-	byWork, err := h.playSummaries(ctx, []playback.Play{pl})
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetPlay200JSONResponse(playInfo(pl, byWork[pl.Work])), nil
-}
-
 // playSummaries reads the summaries of the played works that the admin may
 // see.
 func (h *handlers) playSummaries(ctx context.Context, plays []playback.Play) (map[id.ID]query.WorkSummary, error) {

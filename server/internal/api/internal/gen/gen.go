@@ -5374,7 +5374,7 @@ type WorkQueryRequest struct {
 	// `dolbyVision` Dolby Vision.
 	Query WorkQuery `json:"query"`
 
-	// Unmatched Admins only (ignored for others). Only unmatched items. Default false.
+	// Unmatched Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false.
 	Unmatched *bool `json:"unmatched,omitempty"`
 }
 
@@ -5422,7 +5422,7 @@ type WorkSummary struct {
 	MatchState MatchState `json:"matchState"`
 	Movie      *MovieInfo `json:"movie,omitempty"`
 
-	// Path In the unmatched list only: the folder a series or book was
+	// Path In an unmatched work query only: the folder a series or book was
 	// parsed from, else the file, as found in its library.
 	// Absent when it has no file there.
 	Path   *string     `json:"path,omitempty"`
@@ -5433,14 +5433,6 @@ type WorkSummary struct {
 	// UserState The user's state for a work. For a series or season, `played` means every episode is.
 	UserState *UserState `json:"userState,omitempty"`
 	Year      *int       `json:"year,omitempty"`
-}
-
-// WorkSummaryFeed A page of a feed of works.
-type WorkSummaryFeed struct {
-	Items []WorkSummary `json:"items"`
-
-	// Next The cursor of the page after this one; absent on the last.
-	Next *string `json:"next,omitempty"`
 }
 
 // WorkSummaryList A whole list of works.
@@ -5754,17 +5746,6 @@ type DeleteOtherSessionsParamsExcept string
 type ListSessionsParams struct {
 	// UserID The user; the caller's own when absent.
 	UserID *ID `form:"userId,omitempty" json:"userId,omitempty"`
-}
-
-// ListUnmatchedWorksParams defines parameters for ListUnmatchedWorks.
-type ListUnmatchedWorksParams struct {
-	LibraryID *ID `form:"libraryId,omitempty" json:"libraryId,omitempty"`
-
-	// After The `next` cursor from the previous page.
-	After *After `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit Page size. The default and the most a page holds depend on the listing.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListCurrentUserPlayEventsParams defines parameters for ListCurrentUserPlayEvents.
@@ -6120,9 +6101,6 @@ type ServerInterface interface {
 	// DeleteAPIKey Revoke API key
 	// (DELETE /api/v1/api-keys/{id})
 	DeleteAPIKey(w http.ResponseWriter, r *http.Request, id ID)
-	// GetAPIKey Get API key
-	// (GET /api/v1/api-keys/{id})
-	GetAPIKey(w http.ResponseWriter, r *http.Request, id ID)
 	// GetBandwidthTest Get bandwidth test
 	// (GET /api/v1/bandwidth-test)
 	GetBandwidthTest(w http.ResponseWriter, r *http.Request, params GetBandwidthTestParams)
@@ -6312,9 +6290,6 @@ type ServerInterface interface {
 	// StartPlay Start play
 	// (POST /api/v1/plays)
 	StartPlay(w http.ResponseWriter, r *http.Request)
-	// GetPlay Get play
-	// (GET /api/v1/plays/{id})
-	GetPlay(w http.ResponseWriter, r *http.Request, id ID)
 	// UpdatePlay Send play heartbeat
 	// (PATCH /api/v1/plays/{id})
 	UpdatePlay(w http.ResponseWriter, r *http.Request, id ID)
@@ -6342,15 +6317,9 @@ type ServerInterface interface {
 	// DeleteCurrentSession Sign out
 	// (DELETE /api/v1/sessions/current)
 	DeleteCurrentSession(w http.ResponseWriter, r *http.Request)
-	// GetCurrentSession Get current session
-	// (GET /api/v1/sessions/current)
-	GetCurrentSession(w http.ResponseWriter, r *http.Request)
 	// DeleteSession Revoke session
 	// (DELETE /api/v1/sessions/{id})
 	DeleteSession(w http.ResponseWriter, r *http.Request, id ID)
-	// GetSession Get session
-	// (GET /api/v1/sessions/{id})
-	GetSession(w http.ResponseWriter, r *http.Request, id ID)
 	// UpdateSession Rename session
 	// (PATCH /api/v1/sessions/{id})
 	UpdateSession(w http.ResponseWriter, r *http.Request, id ID)
@@ -6381,9 +6350,6 @@ type ServerInterface interface {
 	// StopTask Stop task
 	// (POST /api/v1/tasks/{task}/stop)
 	StopTask(w http.ResponseWriter, r *http.Request, task TaskID)
-	// ListUnmatchedWorks List unmatched works
-	// (GET /api/v1/unmatched-works)
-	ListUnmatchedWorks(w http.ResponseWriter, r *http.Request, params ListUnmatchedWorksParams)
 	// ListUsers List users
 	// (GET /api/v1/users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
@@ -6600,32 +6566,6 @@ func (siw *ServerInterfaceWrapper) DeleteAPIKey(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAPIKey(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetAPIKey operation middleware
-func (siw *ServerInterfaceWrapper) GetAPIKey(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id ID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetAPIKey(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8368,32 +8308,6 @@ func (siw *ServerInterfaceWrapper) StartPlay(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// GetPlay operation middleware
-func (siw *ServerInterfaceWrapper) GetPlay(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id ID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetPlay(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // UpdatePlay operation middleware
 func (siw *ServerInterfaceWrapper) UpdatePlay(w http.ResponseWriter, r *http.Request) {
 
@@ -8645,20 +8559,6 @@ func (siw *ServerInterfaceWrapper) DeleteCurrentSession(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
-// GetCurrentSession operation middleware
-func (siw *ServerInterfaceWrapper) GetCurrentSession(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetCurrentSession(w, r)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
 // DeleteSession operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSession(w http.ResponseWriter, r *http.Request) {
 
@@ -8676,32 +8576,6 @@ func (siw *ServerInterfaceWrapper) DeleteSession(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteSession(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// GetSession operation middleware
-func (siw *ServerInterfaceWrapper) GetSession(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id ID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSession(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8902,65 +8776,6 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StopTask(w, r, task)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListUnmatchedWorks operation middleware
-func (siw *ServerInterfaceWrapper) ListUnmatchedWorks(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListUnmatchedWorksParams
-
-	// ------------- Optional query parameter "libraryId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListUnmatchedWorks(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9891,14 +9706,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/sessions", wrapper.ListSessions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/sessions", wrapper.CreateSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/sessions/current", wrapper.DeleteCurrentSession)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/sessions/current", wrapper.GetCurrentSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/sessions/{id}", wrapper.DeleteSession)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/sessions/{id}", wrapper.GetSession)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/sessions/{id}", wrapper.UpdateSession)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/api-keys", wrapper.ListAPIKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/api-keys", wrapper.CreateAPIKey)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/api-keys/{id}", wrapper.DeleteAPIKey)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/api-keys/{id}", wrapper.GetAPIKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/device-codes", wrapper.CreateDeviceCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/device-codes/poll", wrapper.PollDeviceCode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/device-codes/{code}", wrapper.GetDeviceCode)
@@ -9962,7 +9774,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.UploadWorkArtwork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork/{artworkId}/select", wrapper.SelectWorkArtwork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/collections/{id}", wrapper.GetCollection)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/unmatched-works", wrapper.ListUnmatchedWorks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.GetPerson)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.UpdatePerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/book-series/{id}", wrapper.GetBookSeries)
@@ -9984,7 +9795,6 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/play-events", wrapper.ListPlayEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/plays", wrapper.ListPlays)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays", wrapper.StartPlay)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/plays/{id}", wrapper.GetPlay)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/plays/{id}", wrapper.UpdatePlay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays/{id}/stop", wrapper.StopPlay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays/{id}/fallback", wrapper.FallbackPlay)
@@ -10413,93 +10223,6 @@ type DeleteAPIKeydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DeleteAPIKeydefaultApplicationProblemPlusJSONResponse) VisitDeleteAPIKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAPIKeyRequestObject struct {
-	ID ID `json:"id"`
-}
-
-type GetAPIKeyResponseObject interface {
-	VisitGetAPIKeyResponse(w http.ResponseWriter) error
-}
-
-type GetAPIKey200JSONResponse APIKey
-
-func (response GetAPIKey200JSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAPIKey401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response GetAPIKey401ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAPIKey403ApplicationProblemPlusJSONResponse struct {
-	ForbiddenApplicationProblemPlusJSONResponse
-}
-
-func (response GetAPIKey403ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAPIKey404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
-}
-
-func (response GetAPIKey404ApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetAPIKeydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetAPIKeydefaultApplicationProblemPlusJSONResponse) VisitGetAPIKeyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15753,93 +15476,6 @@ func (response StartPlaydefaultApplicationProblemPlusJSONResponse) VisitStartPla
 	return err
 }
 
-type GetPlayRequestObject struct {
-	ID ID `json:"id"`
-}
-
-type GetPlayResponseObject interface {
-	VisitGetPlayResponse(w http.ResponseWriter) error
-}
-
-type GetPlay200JSONResponse Play
-
-func (response GetPlay200JSONResponse) VisitGetPlayResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetPlay401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response GetPlay401ApplicationProblemPlusJSONResponse) VisitGetPlayResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetPlay403ApplicationProblemPlusJSONResponse struct {
-	ForbiddenApplicationProblemPlusJSONResponse
-}
-
-func (response GetPlay403ApplicationProblemPlusJSONResponse) VisitGetPlayResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetPlay404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
-}
-
-func (response GetPlay404ApplicationProblemPlusJSONResponse) VisitGetPlayResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetPlaydefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetPlaydefaultApplicationProblemPlusJSONResponse) VisitGetPlayResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type UpdatePlayRequestObject struct {
 	ID   ID `json:"id"`
 	Body *UpdatePlayJSONRequestBody
@@ -16606,76 +16242,6 @@ func (response DeleteCurrentSessiondefaultApplicationProblemPlusJSONResponse) Vi
 	return err
 }
 
-type GetCurrentSessionRequestObject struct {
-}
-
-type GetCurrentSessionResponseObject interface {
-	VisitGetCurrentSessionResponse(w http.ResponseWriter) error
-}
-
-type GetCurrentSession200JSONResponse Session
-
-func (response GetCurrentSession200JSONResponse) VisitGetCurrentSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetCurrentSession401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response GetCurrentSession401ApplicationProblemPlusJSONResponse) VisitGetCurrentSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetCurrentSession404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
-}
-
-func (response GetCurrentSession404ApplicationProblemPlusJSONResponse) VisitGetCurrentSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetCurrentSessiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetCurrentSessiondefaultApplicationProblemPlusJSONResponse) VisitGetCurrentSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type DeleteSessionRequestObject struct {
 	ID ID `json:"id"`
 }
@@ -16730,77 +16296,6 @@ type DeleteSessiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DeleteSessiondefaultApplicationProblemPlusJSONResponse) VisitDeleteSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSessionRequestObject struct {
-	ID ID `json:"id"`
-}
-
-type GetSessionResponseObject interface {
-	VisitGetSessionResponse(w http.ResponseWriter) error
-}
-
-type GetSession200JSONResponse Session
-
-func (response GetSession200JSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSession401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response GetSession401ApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSession404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
-}
-
-func (response GetSession404ApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type GetSessiondefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response GetSessiondefaultApplicationProblemPlusJSONResponse) VisitGetSessionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -17617,93 +17112,6 @@ type StopTaskdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response StopTaskdefaultApplicationProblemPlusJSONResponse) VisitStopTaskResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListUnmatchedWorksRequestObject struct {
-	Params ListUnmatchedWorksParams
-}
-
-type ListUnmatchedWorksResponseObject interface {
-	VisitListUnmatchedWorksResponse(w http.ResponseWriter) error
-}
-
-type ListUnmatchedWorks200JSONResponse WorkSummaryFeed
-
-func (response ListUnmatchedWorks200JSONResponse) VisitListUnmatchedWorksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListUnmatchedWorks400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
-}
-
-func (response ListUnmatchedWorks400ApplicationProblemPlusJSONResponse) VisitListUnmatchedWorksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListUnmatchedWorks401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response ListUnmatchedWorks401ApplicationProblemPlusJSONResponse) VisitListUnmatchedWorksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListUnmatchedWorks403ApplicationProblemPlusJSONResponse struct {
-	ForbiddenApplicationProblemPlusJSONResponse
-}
-
-func (response ListUnmatchedWorks403ApplicationProblemPlusJSONResponse) VisitListUnmatchedWorksResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListUnmatchedWorksdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListUnmatchedWorksdefaultApplicationProblemPlusJSONResponse) VisitListUnmatchedWorksResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -20324,9 +19732,6 @@ type StrictServerInterface interface {
 	// DeleteAPIKey Revoke API key
 	// (DELETE /api/v1/api-keys/{id})
 	DeleteAPIKey(ctx context.Context, request DeleteAPIKeyRequestObject) (DeleteAPIKeyResponseObject, error)
-	// GetAPIKey Get API key
-	// (GET /api/v1/api-keys/{id})
-	GetAPIKey(ctx context.Context, request GetAPIKeyRequestObject) (GetAPIKeyResponseObject, error)
 	// GetBandwidthTest Get bandwidth test
 	// (GET /api/v1/bandwidth-test)
 	GetBandwidthTest(ctx context.Context, request GetBandwidthTestRequestObject) (GetBandwidthTestResponseObject, error)
@@ -20516,9 +19921,6 @@ type StrictServerInterface interface {
 	// StartPlay Start play
 	// (POST /api/v1/plays)
 	StartPlay(ctx context.Context, request StartPlayRequestObject) (StartPlayResponseObject, error)
-	// GetPlay Get play
-	// (GET /api/v1/plays/{id})
-	GetPlay(ctx context.Context, request GetPlayRequestObject) (GetPlayResponseObject, error)
 	// UpdatePlay Send play heartbeat
 	// (PATCH /api/v1/plays/{id})
 	UpdatePlay(ctx context.Context, request UpdatePlayRequestObject) (UpdatePlayResponseObject, error)
@@ -20546,15 +19948,9 @@ type StrictServerInterface interface {
 	// DeleteCurrentSession Sign out
 	// (DELETE /api/v1/sessions/current)
 	DeleteCurrentSession(ctx context.Context, request DeleteCurrentSessionRequestObject) (DeleteCurrentSessionResponseObject, error)
-	// GetCurrentSession Get current session
-	// (GET /api/v1/sessions/current)
-	GetCurrentSession(ctx context.Context, request GetCurrentSessionRequestObject) (GetCurrentSessionResponseObject, error)
 	// DeleteSession Revoke session
 	// (DELETE /api/v1/sessions/{id})
 	DeleteSession(ctx context.Context, request DeleteSessionRequestObject) (DeleteSessionResponseObject, error)
-	// GetSession Get session
-	// (GET /api/v1/sessions/{id})
-	GetSession(ctx context.Context, request GetSessionRequestObject) (GetSessionResponseObject, error)
 	// UpdateSession Rename session
 	// (PATCH /api/v1/sessions/{id})
 	UpdateSession(ctx context.Context, request UpdateSessionRequestObject) (UpdateSessionResponseObject, error)
@@ -20585,9 +19981,6 @@ type StrictServerInterface interface {
 	// StopTask Stop task
 	// (POST /api/v1/tasks/{task}/stop)
 	StopTask(ctx context.Context, request StopTaskRequestObject) (StopTaskResponseObject, error)
-	// ListUnmatchedWorks List unmatched works
-	// (GET /api/v1/unmatched-works)
-	ListUnmatchedWorks(ctx context.Context, request ListUnmatchedWorksRequestObject) (ListUnmatchedWorksResponseObject, error)
 	// ListUsers List users
 	// (GET /api/v1/users)
 	ListUsers(ctx context.Context, request ListUsersRequestObject) (ListUsersResponseObject, error)
@@ -20840,32 +20233,6 @@ func (sh *strictHandler) DeleteAPIKey(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAPIKeyResponseObject); ok {
 		if err := validResponse.VisitDeleteAPIKeyResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetAPIKey operation middleware
-func (sh *strictHandler) GetAPIKey(w http.ResponseWriter, r *http.Request, id ID) {
-	var request GetAPIKeyRequestObject
-
-	request.ID = id
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetAPIKey(ctx, request.(GetAPIKeyRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetAPIKey")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetAPIKeyResponseObject); ok {
-		if err := validResponse.VisitGetAPIKeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22625,32 +21992,6 @@ func (sh *strictHandler) StartPlay(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// GetPlay operation middleware
-func (sh *strictHandler) GetPlay(w http.ResponseWriter, r *http.Request, id ID) {
-	var request GetPlayRequestObject
-
-	request.ID = id
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetPlay(ctx, request.(GetPlayRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetPlay")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetPlayResponseObject); ok {
-		if err := validResponse.VisitGetPlayResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // UpdatePlay operation middleware
 func (sh *strictHandler) UpdatePlay(w http.ResponseWriter, r *http.Request, id ID) {
 	var request UpdatePlayRequestObject
@@ -22909,30 +22250,6 @@ func (sh *strictHandler) DeleteCurrentSession(w http.ResponseWriter, r *http.Req
 	}
 }
 
-// GetCurrentSession operation middleware
-func (sh *strictHandler) GetCurrentSession(w http.ResponseWriter, r *http.Request) {
-	var request GetCurrentSessionRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetCurrentSession(ctx, request.(GetCurrentSessionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetCurrentSession")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetCurrentSessionResponseObject); ok {
-		if err := validResponse.VisitGetCurrentSessionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
 // DeleteSession operation middleware
 func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request, id ID) {
 	var request DeleteSessionRequestObject
@@ -22952,32 +22269,6 @@ func (sh *strictHandler) DeleteSession(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteSessionResponseObject); ok {
 		if err := validResponse.VisitDeleteSessionResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// GetSession operation middleware
-func (sh *strictHandler) GetSession(w http.ResponseWriter, r *http.Request, id ID) {
-	var request GetSessionRequestObject
-
-	request.ID = id
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetSession(ctx, request.(GetSessionRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetSession")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetSessionResponseObject); ok {
-		if err := validResponse.VisitGetSessionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23259,32 +22550,6 @@ func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, task T
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StopTaskResponseObject); ok {
 		if err := validResponse.VisitStopTaskResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListUnmatchedWorks operation middleware
-func (sh *strictHandler) ListUnmatchedWorks(w http.ResponseWriter, r *http.Request, params ListUnmatchedWorksParams) {
-	var request ListUnmatchedWorksRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListUnmatchedWorks(ctx, request.(ListUnmatchedWorksRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListUnmatchedWorks")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListUnmatchedWorksResponseObject); ok {
-		if err := validResponse.VisitListUnmatchedWorksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

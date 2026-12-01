@@ -25,14 +25,6 @@ func (h *handlers) CreateAPIKey(ctx context.Context, req gen.CreateAPIKeyRequest
 	return gen.CreateAPIKey201JSONResponse(out), nil
 }
 
-func (h *handlers) GetAPIKey(ctx context.Context, req gen.GetAPIKeyRequestObject) (gen.GetAPIKeyResponseObject, error) {
-	k, err := h.deps.Auth.APIKey(ctx, req.ID)
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetAPIKey200JSONResponse(apiKey(k)), nil
-}
-
 // DeleteAPIKey revokes an API key. Its next request fails, and its
 // live-events sockets close at once.
 func (h *handlers) DeleteAPIKey(ctx context.Context, req gen.DeleteAPIKeyRequestObject) (gen.DeleteAPIKeyResponseObject, error) {

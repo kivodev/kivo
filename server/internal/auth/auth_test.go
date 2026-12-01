@@ -697,8 +697,8 @@ func TestLastUsedIsWrittenWhenStale(t *testing.T) {
 		if err != nil || len(sessions) != 1 || !sessions[0].LastUsed.Equal(used) {
 			t.Fatalf("Sessions = %+v, %v, want last used %v", sessions, err, used)
 		}
-		if k, err := f.auth.APIKey(ctx, key.Key.ID); err != nil || !k.LastUsed.Equal(used) {
-			t.Fatalf("APIKey = %+v, %v, want last used %v", k, err, used)
+		if keys, err := f.auth.APIKeys(ctx); err != nil || len(keys) != 1 || keys[0].ID != key.Key.ID || !keys[0].LastUsed.Equal(used) {
+			t.Fatalf("APIKeys = %+v, %v, want last used %v", keys, err, used)
 		}
 	})
 }

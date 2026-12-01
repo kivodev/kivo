@@ -3,6 +3,7 @@ package api
 import (
 	"net/http"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,7 +82,13 @@ func TestDevice(t *testing.T) {
 	if w.Code != http.StatusCreated {
 		t.Fatalf("start: %d %s", w.Code, w.Body.String())
 	}
-	pl := decode[gen.Play](t, e.do("GET", "/api/v1/plays/"+decode[gen.PlayStarted](t, w).ID.String(), e.adminToken, nil))
+	started := decode[gen.PlayStarted](t, w)
+	plays := decode[gen.PlayList](t, e.do("GET", "/api/v1/plays", e.adminToken, nil))
+	i := slices.IndexFunc(plays.Items, func(p gen.Play) bool { return p.ID == started.ID })
+	if i < 0 {
+		t.Fatalf("play %v not in %+v", started.ID, plays.Items)
+	}
+	pl := plays.Items[i]
 	if pl.Device == nil || !reflect.DeepEqual(*pl.Device, want) || pl.Delivery != gen.PlayDeliveryFile || len(pl.Tracks) != 3 {
 		t.Fatalf("now playing: %+v", pl)
 	}

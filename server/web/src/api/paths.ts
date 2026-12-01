@@ -24,7 +24,6 @@ export const apiPaths = {
   workFiles: "/api/v1/works/{id}/files",
   workQuery: "/api/v1/works/query",
   workFieldValues: "/api/v1/work-fields/{field}/values",
-  unmatchedWorks: "/api/v1/unmatched-works",
   collection: "/api/v1/collections/{id}",
   workArtwork: "/api/v1/works/{id}/artwork",
   search: "/api/v1/search",
@@ -75,17 +74,15 @@ export const libraryGridPaths: readonly ApiPath[] = [
 
 /**
  * Paths whose responses show works, each with its user state. These are a
- * work's page, work queries and the grids, children, collections, the
- * Unmatched list, Home, lists, search, and the book pages of people and
- * series. Whatever
- * changes a work refetches these.
+ * work's page, work queries and the grids, children, collections, Home,
+ * lists, search, and the book pages of people and series. Whatever changes
+ * a work refetches these.
  */
 export const workViewPaths: readonly ApiPath[] = [
   apiPaths.work,
   ...libraryGridPaths,
   apiPaths.workChildren,
   apiPaths.collection,
-  apiPaths.unmatchedWorks,
   apiPaths.home,
   apiPaths.lists,
   apiPaths.listWorks,

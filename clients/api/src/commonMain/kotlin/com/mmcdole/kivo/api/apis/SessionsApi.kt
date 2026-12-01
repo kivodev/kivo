@@ -368,38 +368,6 @@ open class SessionsApi : ApiClient {
 
 
     /**
-     * Get current session
-     * An API key is no session, so its caller gets &#x60;404&#x60;.
-     * @return Session
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getCurrentSession(): HttpResponse<Session> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/sessions/current",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * Get pending device
      * The device waiting on a code. Shown before approving. A code that is unknown, expired or already answered is &#x60;404&#x60;; guessed codes back off as failed sign-ins do. 
      * @param code The code the device shows, in any case, with or without spaces or a hyphen.
@@ -419,39 +387,6 @@ open class SessionsApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/v1/device-codes/{code}".replace("{" + "code" + "}", "$code"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Get session
-     * One of the caller&#39;s own, or any for an admin; anyone else&#39;s is &#x60;404&#x60;.
-     * @param id 
-     * @return Session
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getSession(id: kotlin.String): HttpResponse<Session> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/sessions/{id}".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

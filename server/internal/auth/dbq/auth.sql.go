@@ -12,29 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-const aPIKey = `-- name: APIKey :one
-SELECT id, name, created_at, last_used_at FROM api_key WHERE id = ?1
-`
-
-type APIKeyRow struct {
-	ID         id.ID
-	Name       string
-	CreatedAt  int64
-	LastUsedAt sql.NullInt64
-}
-
-func (q *Queries) APIKey(ctx context.Context, argID id.ID) (APIKeyRow, error) {
-	row := q.db.QueryRowContext(ctx, aPIKey, argID)
-	var i APIKeyRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.CreatedAt,
-		&i.LastUsedAt,
-	)
-	return i, err
-}
-
 const aPIKeyAlive = `-- name: APIKeyAlive :one
 SELECT EXISTS (
   SELECT 1 FROM api_key k JOIN user u ON u.id = k.created_by
