@@ -632,7 +632,7 @@ class KivoSessionTest {
         assertNull(request.positionMs)
         assertEquals(0, player.request(PlayChoice("w1"), 0).positionMs)
         assertEquals(42_000, player.request(PlayChoice("w1"), 42_000).positionMs)
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -651,7 +651,7 @@ class KivoSessionTest {
         assertEquals(QualityRequest("original"), request.localQuality)
         assertEquals(QualityRequest("limit", maxBitrateBps = 3_000_000), request.remoteQuality)
         assertFalse(request.dialogueBoost)
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -665,7 +665,7 @@ class KivoSessionTest {
         testScheduler.runCurrent()
 
         assertTrue(h.core.settings.first().dialogueBoost)
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -683,7 +683,7 @@ class KivoSessionTest {
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         val first = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
         repeat(2) { h.core.autoplay.playedOnItsOwn() }
-        first.dispose()
+        first.close()
 
         val second = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
         assertEquals(2, h.core.autoplay.count, "a new player keeps the run")
@@ -704,7 +704,7 @@ class KivoSessionTest {
         h.core.autoplay.playedOnItsOwn()
         session.playback.confirmStillWatching()
         assertEquals(0, h.core.autoplay.count, "and so does input elsewhere")
-        second.dispose()
+        second.close()
     }
 
     @Test
@@ -720,13 +720,13 @@ class KivoSessionTest {
         val first = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
         first.setHasNextEpisode(hasNext = true)
         assertEquals(UpNextPhase.Waiting, h.core.autoplay.await { it.phase == UpNextPhase.Waiting }?.phase, "off on another device")
-        first.dispose()
+        first.close()
 
         autoplayNext = true
         val second = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
         second.setHasNextEpisode(hasNext = true)
         assertEquals(UpNextPhase.CountingDown, h.core.autoplay.await { it.phase == UpNextPhase.CountingDown }?.phase, "on again")
-        second.dispose()
+        second.close()
     }
 
     @Test

@@ -95,6 +95,7 @@ var errorProblems = []struct {
 
 	{"scan.ErrRelativePath", scan.ErrRelativePath, 400, "invalidRequest"},
 	{"scan.ErrUnreadable", scan.ErrUnreadable, 400, "invalidRequest"},
+	{"scan.ErrNotFound", scan.ErrNotFound, 404, "notFound"},
 
 	{"metadata.ErrNotFound", metadata.ErrNotFound, 404, "notFound"},
 	{"metadata.ErrUnavailable", metadata.ErrUnavailable, 503, "providerUnavailable"},

@@ -108,11 +108,11 @@ class SettingsViewModelsTest : CoreTest() {
     fun aWrongCurrentPasswordSaysSoAndARightOneChangesIt() {
         val model = ChangePasswordViewModel(signIn())
         model.change("wrong", "longenough", signOutOthers = true)
-        assertTrue(awaitValue(model.state) { !it.changing && it.wrongPassword }.wrongPassword)
+        assertEquals(ChangePasswordState.WrongPassword, awaitValue(model.state) { it == ChangePasswordState.WrongPassword })
         model.change("right", "short", signOutOthers = true)
-        assertEquals(false, model.state.value.changing, "too short a password isn't sent")
+        assertEquals(ChangePasswordState.WrongPassword, model.state.value, "too short a password isn't sent")
         model.change("right", "longenough", signOutOthers = false)
-        assertTrue(awaitValue(model.state) { it.changed }.changed)
+        assertEquals(ChangePasswordState.Changed, awaitValue(model.state) { it == ChangePasswordState.Changed })
     }
 
     @Test

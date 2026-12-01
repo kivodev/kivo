@@ -2,9 +2,9 @@ import { useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
 import { Dialog, Popover } from "react-aria-components";
 import type { PlayStarted, PlayTrack, QualityRequest, Version } from "@/api/schemas";
-import { containerName, subtitleLine, trackLine } from "@/components/trackLabels";
 import { formatBitrate } from "@/i18n/format";
 import { describeReason, methodLabel, mismatchLabel, playMethod } from "@/i18n/playback";
+import { containerName, subtitleLine, trackLine } from "@/i18n/tracks";
 
 type Row = { label: string; value: string; why?: string };
 

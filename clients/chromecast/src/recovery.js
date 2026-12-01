@@ -14,13 +14,15 @@ const MAX_FALLBACKS = 2;
  * Keeps the current play alive with periodic heartbeats, tracks whether the
  * server is reachable, and falls back to server transcodes when the Cast
  * media player reports a playback error.
+ *
+ * `host` is the narrow collaborator surface provided by Receiver:
+ * `{ now, logError, snapshot, onUnreachable, onReachable, onFallback, restart, fail, failWith }`.
  */
 export class PlayRecovery {
-  constructor(receiver) {
-    this.receiver = receiver;
+  constructor(host) {
+    this.host = host;
     this.fallbacks = 0; // since the work's play started
     this.lastContact = 0;
-    this.unreachable = false;
     this.restartWhenReachable = false;
     this.failing = undefined; // the play whose media error is being handled
     this.heartbeat = undefined;
@@ -41,66 +43,46 @@ export class PlayRecovery {
   }
 
   clearReachability() {
-    this.unreachable = false;
     this.restartWhenReachable = false;
   }
 
   /** Reports the position and keeps the play alive. */
   async beat(state) {
-    const r = this.receiver;
-    const play = r.started;
-    if (!play || !r.server) return;
-    const body = { positionMs: Math.max(0, Math.round(r.currentMs())), state: state || this.heartbeatState() };
-    if (r.shownSubtitle) body.subtitleTrackId = r.shownSubtitle;
+    const { play, server, positionMs, playerState, subtitleTrackId } = this.host.snapshot();
+    if (!play || !server) return;
+    const body = { positionMs, state: state || heartbeatState(playerState) };
+    if (subtitleTrackId) body.subtitleTrackId = subtitleTrackId;
     try {
-      await r.server.heartbeat(play.id, body);
+      await server.heartbeat(play.id, body);
       this.contacted();
     } catch (e) {
-      if (r.started !== play) return;
+      if (this.host.snapshot().play !== play) return;
       this.onPlayProblem(e);
-    }
-  }
-
-  heartbeatState() {
-    switch (this.receiver.playerState()) {
-      case 'PAUSED': return 'paused';
-      case 'BUFFERING': return 'buffering';
-      default: return 'playing';
     }
   }
 
   /** A heartbeat's or a request's failure while playing. */
   onPlayProblem(e) {
-    const r = this.receiver;
-    if (e instanceof ApiError && e.status === 401) return r.fail('signedOut');
-    if (e instanceof ApiError && e.code === 'playEnded') return r.fail('playEnded', e.problemMessage);
-    if (e instanceof ApiError && e.status === 404) return r.restart();
+    if (e instanceof ApiError && e.status === 401) return this.host.fail('signedOut');
+    if (e instanceof ApiError && e.code === 'playEnded') return this.host.fail('playEnded', e.problemMessage);
+    if (e instanceof ApiError && e.status === 404) return this.host.restart();
     if (e instanceof NetworkError) return this.checkReachable();
-    r.log.error('request failed', { status: e.status, code: e.code });
+    this.host.logError('request failed', { status: e.status, code: e.code });
   }
 
   /** The server answered: an error saying it couldn't be reached clears. */
   contacted() {
-    const r = this.receiver;
-    this.lastContact = r.now();
-    if (!this.unreachable) return;
-    this.unreachable = false;
-    r.setError(undefined);
-    if (this.restartWhenReachable) {
-      this.restartWhenReachable = false;
-      r.restart();
-      return;
-    }
-    if (r.playerState() === 'PAUSED') r.showPaused(false);
-    else r.ui.playing();
+    this.lastContact = this.host.now();
+    if (!this.host.snapshot().unreachable) return;
+    const restart = this.restartWhenReachable;
+    this.restartWhenReachable = false;
+    this.host.onReachable(restart);
   }
 
   /** After 30 seconds without an answer, the TV says the server can't be reached. */
   checkReachable() {
-    const r = this.receiver;
-    if (this.unreachable || r.now() - this.lastContact < UNREACHABLE_MS) return;
-    this.unreachable = true;
-    r.showUnreachable();
+    if (this.host.snapshot().unreachable || this.host.now() - this.lastContact < UNREACHABLE_MS) return;
+    this.host.onUnreachable();
   }
 
   /**
@@ -110,12 +92,11 @@ export class PlayRecovery {
    * MAX_FALLBACKS times; after that, it can't play here.
    */
   async onMediaError(e) {
-    const r = this.receiver;
-    const play = r.started;
+    const { play, switching } = this.host.snapshot();
     // The framework reports one failure more than once, and the first
     // report claims it before anything is awaited: a second one handled
     // alongside would end the cast while the first falls back.
-    if (!play || r.switching || this.failing === play) return;
+    if (!play || switching || this.failing === play) return;
     this.failing = play;
     try {
       await this.recover(play, e);
@@ -125,27 +106,36 @@ export class PlayRecovery {
   }
 
   async recover(play, e) {
-    const r = this.receiver;
-    r.log.error('media error', { detailedErrorCode: e.detailedErrorCode, reason: e.reason });
+    const { server } = this.host.snapshot();
+    if (!server) return;
+    this.host.logError('media error', { detailedErrorCode: e.detailedErrorCode, reason: e.reason });
     try {
-      await r.server.request('GET', 'server', undefined, { timeoutMs: 4000 });
+      await server.request('GET', 'server', undefined, { timeoutMs: 4000 });
       this.contacted();
     } catch {
       this.restartWhenReachable = true;
-      this.lastContact = Math.min(this.lastContact, r.now() - UNREACHABLE_MS);
+      this.lastContact = Math.min(this.lastContact, this.host.now() - UNREACHABLE_MS);
       this.checkReachable();
       return;
     }
-    if (this.fallbacks >= MAX_FALLBACKS) return r.fail('playbackFailed');
+    if (this.fallbacks >= MAX_FALLBACKS) return this.host.fail('playbackFailed');
     this.fallbacks++;
     try {
-      const started = await r.server.fallback(play.id, {
-        positionMs: Math.round(r.currentMs()), code: failureCode(e.detailedErrorCode, e.error), detail: String(e.detailedErrorCode || ''),
+      const { positionMs } = this.host.snapshot();
+      const started = await server.fallback(play.id, {
+        positionMs, code: failureCode(e.detailedErrorCode, e.error), detail: String(e.detailedErrorCode || ''),
       });
-      r.adopt(started, r.work);
-      await r.loadStarted(started);
+      await this.host.onFallback(started);
     } catch (err) {
-      r.failWith(err);
+      this.host.failWith(err);
     }
+  }
+}
+
+function heartbeatState(playerState) {
+  switch (playerState) {
+    case 'PAUSED': return 'paused';
+    case 'BUFFERING': return 'buffering';
+    default: return 'playing';
   }
 }

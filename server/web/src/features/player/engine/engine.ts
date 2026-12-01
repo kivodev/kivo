@@ -33,6 +33,38 @@ export type EngineEnv = {
   avplay?: boolean;
 };
 
+/**
+ * Attaches a play's media to the video or audio element, or on a Samsung TV
+ * a file's to AVPlay, which leaves the element empty. When no engine here
+ * plays the delivery, it reports `unsupported` and resolves to undefined.
+ * A TV keeps smaller buffers.
+ */
+export async function attachEngine(
+  media: HTMLMediaElement,
+  play: PlayStarted,
+  events: EngineEvents,
+  tv = isTv,
+): Promise<Engine | undefined> {
+  const guarded = once(events);
+  switch (chooseEngine(play.delivery, engineEnv(media))) {
+    case "file":
+      return fileEngine(media, play, guarded);
+    case "avplay": {
+      const player = avplay();
+      if (!player) return fileEngine(media, play, guarded);
+      const { avplayEngine } = await import("./avplay");
+      return avplayEngine(media, play, guarded, player);
+    }
+    case "native":
+      return nativeEngine(media, play, guarded);
+    case "hlsjs":
+      return hlsJsEngine(media, play, guarded, tv);
+    default:
+      guarded.onFailure({ code: "unsupported", detail: `no engine plays ${play.delivery} here` });
+      return undefined;
+  }
+}
+
 /** Which engine plays a delivery here, or undefined when none can. */
 export function chooseEngine(delivery: string, env: EngineEnv): EngineKind | undefined {
   // A Samsung TV's own player plays the original file at its full quality,
@@ -45,9 +77,6 @@ export function chooseEngine(delivery: string, env: EngineEnv): EngineKind | und
   return env.mse ? "hlsjs" : undefined;
 }
 
-/** Whether Samsung's AVPlay is there to play files: on the packaged TV app. */
-const hasAvplay = () => isPackaged && avplay() !== undefined;
-
 /**
  * Whether a delivery's engine plays at a chosen speed. AVPlay plays a film
  * only at normal speed: its own speeds are a fast-forward and rewind,
@@ -55,69 +84,6 @@ const hasAvplay = () => isPackaged && avplay() !== undefined;
  */
 export function playsAtSpeed(delivery: string): boolean {
   return chooseEngine(delivery, { mse: true, nativeHls: false, apple: false, avplay: hasAvplay() }) !== "avplay";
-}
-
-function engineEnv(media: HTMLMediaElement): EngineEnv {
-  const mse = globalThis.MediaSource ?? (globalThis as { ManagedMediaSource?: typeof MediaSource }).ManagedMediaSource;
-  return {
-    mse: mse?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"') ?? false,
-    nativeHls: media.canPlayType("application/vnd.apple.mpegurl") !== "",
-    apple: currentBrowser().safari,
-    avplay: hasAvplay(),
-  };
-}
-
-const mediaErrorCodes: Record<number, FailureCode> = {
-  2: "networkError", // MEDIA_ERR_NETWORK
-  3: "mediaDecodeError", // MEDIA_ERR_DECODE
-  4: "unsupported", // MEDIA_ERR_SRC_NOT_SUPPORTED
-};
-
-function mediaFailure(media: HTMLMediaElement): EngineFailure | undefined {
-  const error = media.error;
-  const code = error ? mediaErrorCodes[error.code] : undefined;
-  return error && code ? { code, detail: `MediaError ${error.code}: ${error.message}` } : undefined;
-}
-
-/** Event listeners on the media element, removed together. */
-function listeners(media: HTMLMediaElement) {
-  const added: [string, () => void][] = [];
-  return {
-    on: (type: keyof HTMLMediaElementEventMap, fn: () => void) => {
-      media.addEventListener(type, fn);
-      added.push([type, fn]);
-    },
-    clear: () => {
-      for (const [type, fn] of added) media.removeEventListener(type, fn);
-    },
-  };
-}
-
-/**
- * Playing and pausing through the media element, for the engines that play
- * through it, with what the element does passed on as the engine's events.
- * Call it after the engine's own listeners, which then run first.
- */
-function elementTransport(
-  media: HTMLMediaElement,
-  on: ReturnType<typeof listeners>["on"],
-  events: EngineEvents,
-): Pick<Engine, "paused" | "ended" | "play" | "pause"> {
-  on("play", events.onPlay);
-  on("pause", () => {
-    // Reaching the end of a part pauses on the way to the next one.
-    if (!media.ended) events.onPause();
-  });
-  on("waiting", events.onWaiting);
-  on("playing", events.onPlaying);
-  on("seeked", events.onSeeked);
-  on("timeupdate", events.onTime);
-  return {
-    paused: () => media.paused,
-    ended: () => media.ended,
-    play: () => media.play(),
-    pause: () => media.pause(),
-  };
 }
 
 /**
@@ -144,50 +110,81 @@ export function audioIndex(play: PlayStarted, trackId: string): number {
   return play.tracks.filter((t) => t.type === "audio").findIndex((t) => t.trackId === trackId);
 }
 
-/** The media element's text tracks of the media, showing the chosen one. They're added as the media loads. */
-function mediaSubtitles(media: HTMLMediaElement, play: PlayStarted) {
-  let shown: string | undefined;
-  const apply = () => {
-    const tracks = Array.from(media.textTracks).filter(isMediaTrack);
-    const i = subtitleIndex(
-      play,
-      shown,
-      tracks.map((t) => t.id || undefined),
-    );
-    for (const [k, track] of tracks.entries()) track.mode = k === i ? "showing" : "disabled";
-  };
-  media.textTracks.addEventListener("addtrack", apply);
+// What a TV's hls.js may buffer of the playing level: about 45 MB ahead and
+// 10 MB behind. A TV has about 1 to 1.5 GB of RAM for the whole browser and
+// the app, and its decoder takes its share, so a buffer held in seconds is
+// too much for a high-bitrate stream: 15 seconds ahead and 8 behind of a
+// 60 Mb/s remux is about 170 MB. A 4K remux whose video is copied runs at
+// 40 to 100 Mb/s, so the budget is enough for several seconds of one.
+const tvForwardBytes = 45_000_000;
+const tvBackBytes = 10_000_000;
+// Ahead, at least six seconds, so a slow segment or a peak in a 4K remux
+// doesn't stall playback, and at most 15 seconds, which rides out a slow
+// second at any bitrate.
+const tvForwardSeconds = { min: 6, max: 15 };
+// Behind, enough for a short rewind.
+const tvBackSeconds = { min: 2, max: 8 };
+
+const clamp = (n: number, { min, max }: { min: number; max: number }) => Math.min(Math.max(n, min), max);
+
+/**
+ * The seconds a TV buffers of a level of this bitrate, in bits a second:
+ * its byte budget at that rate, within the limits. hls.js works out the
+ * forward length itself from bufferConfig, and the back length is set from
+ * this as the level changes.
+ */
+export function tvBufferSeconds(bitrate: number): { forward: number; back: number } {
+  const at = (bytes: number) => (bitrate > 0 ? (8 * bytes) / bitrate : Number.POSITIVE_INFINITY);
+  return { forward: clamp(at(tvForwardBytes), tvForwardSeconds), back: clamp(at(tvBackBytes), tvBackSeconds) };
+}
+
+/**
+ * How much hls.js buffers. hls.js (1.7) buffers ahead, in seconds of the
+ * playing level, min(max(8 * maxBufferSize / bitrate, maxBufferLength),
+ * maxMaxBufferLength), with the level's peak bitrate: maxBufferSize only
+ * lengthens the buffer of a low bitrate, and doesn't cap a high one. So the
+ * TV's maxBufferLength is its minimum and maxMaxBufferLength its maximum,
+ * and maxBufferSize, its byte budget, sets the length between them, as
+ * tvBufferSeconds does. hls.js loads a segment while the buffer is short of
+ * that, so it can hold up to a segment more. It shortens maxMaxBufferLength
+ * itself if the browser's buffer still fills. Behind, it keeps
+ * backBufferLength seconds, but at least a segment, whatever the bitrate, so
+ * the engine sets that by the level as it changes. The starting 8 seconds
+ * hold until a level is chosen, before any segment loads. hls.js's own
+ * defaults are 30 seconds ahead, 600 at most, a 60 MB budget and an
+ * unlimited back buffer; the web build keeps 30 seconds each way.
+ *
+ * File delivery plays through the video element itself, or AVPlay on a
+ * Samsung TV, which buffer as they decide, so none of this applies to it.
+ */
+export function bufferConfig(tv: boolean) {
+  return tv
+    ? {
+        maxBufferLength: tvForwardSeconds.min,
+        maxMaxBufferLength: tvForwardSeconds.max,
+        maxBufferSize: tvForwardBytes,
+        backBufferLength: tvBackSeconds.max,
+      }
+    : { maxBufferLength: 30, backBufferLength: 30 };
+}
+
+// ---- Private engines and helpers --------------------------------------------
+
+/** Whether Samsung's AVPlay is there to play files: on the packaged TV app. */
+const hasAvplay = () => isPackaged && avplay() !== undefined;
+
+function engineEnv(media: HTMLMediaElement): EngineEnv {
+  const mse = globalThis.MediaSource ?? (globalThis as { ManagedMediaSource?: typeof MediaSource }).ManagedMediaSource;
   return {
-    show: (trackId: string | undefined) => {
-      shown = trackId;
-      apply();
-    },
-    destroy: () => media.textTracks.removeEventListener("addtrack", apply),
+    mse: mse?.isTypeSupported('video/mp4; codecs="avc1.42E01E,mp4a.40.2"') ?? false,
+    nativeHls: media.canPlayType("application/vnd.apple.mpegurl") !== "",
+    apple: currentBrowser().safari,
+    avplay: hasAvplay(),
   };
 }
 
 /** A media element's audio tracks, which only Safari has without a flag. */
 type AudioTracks = ArrayLike<{ enabled: boolean }>;
-
-/** Stops the element and drops its source, so the decoder is released. */
-function release(media: HTMLMediaElement) {
-  media.pause();
-  media.removeAttribute("src");
-  media.load();
-}
-
-/** Calls onFailure once, ignoring what follows the first failure. */
-function once(events: EngineEvents): EngineEvents {
-  let failed = false;
-  return {
-    ...events,
-    onFailure: (failure) => {
-      if (failed) return;
-      failed = true;
-      events.onFailure(failure);
-    },
-  };
-}
 
 /** Direct play of each part's file in turn. A position is offset by the parts before its part. */
 function fileEngine(media: HTMLMediaElement, play: PlayStarted, events: EngineEvents): Engine {
@@ -314,64 +311,6 @@ function nativeEngine(media: HTMLMediaElement, play: PlayStarted, events: Engine
   };
 }
 
-// What a TV's hls.js may buffer of the playing level: about 45 MB ahead and
-// 10 MB behind. A TV has about 1 to 1.5 GB of RAM for the whole browser and
-// the app, and its decoder takes its share, so a buffer held in seconds is
-// too much for a high-bitrate stream: 15 seconds ahead and 8 behind of a
-// 60 Mb/s remux is about 170 MB. A 4K remux whose video is copied runs at
-// 40 to 100 Mb/s, so the budget is enough for several seconds of one.
-const tvForwardBytes = 45_000_000;
-const tvBackBytes = 10_000_000;
-// Ahead, at least six seconds, so a slow segment or a peak in a 4K remux
-// doesn't stall playback, and at most 15 seconds, which rides out a slow
-// second at any bitrate.
-const tvForwardSeconds = { min: 6, max: 15 };
-// Behind, enough for a short rewind.
-const tvBackSeconds = { min: 2, max: 8 };
-
-const clamp = (n: number, { min, max }: { min: number; max: number }) => Math.min(Math.max(n, min), max);
-
-/**
- * The seconds a TV buffers of a level of this bitrate, in bits a second:
- * its byte budget at that rate, within the limits. hls.js works out the
- * forward length itself from bufferConfig, and the back length is set from
- * this as the level changes.
- */
-export function tvBufferSeconds(bitrate: number): { forward: number; back: number } {
-  const at = (bytes: number) => (bitrate > 0 ? (8 * bytes) / bitrate : Number.POSITIVE_INFINITY);
-  return { forward: clamp(at(tvForwardBytes), tvForwardSeconds), back: clamp(at(tvBackBytes), tvBackSeconds) };
-}
-
-/**
- * How much hls.js buffers. hls.js (1.7) buffers ahead, in seconds of the
- * playing level, min(max(8 * maxBufferSize / bitrate, maxBufferLength),
- * maxMaxBufferLength), with the level's peak bitrate: maxBufferSize only
- * lengthens the buffer of a low bitrate, and doesn't cap a high one. So the
- * TV's maxBufferLength is its minimum and maxMaxBufferLength its maximum,
- * and maxBufferSize, its byte budget, sets the length between them, as
- * tvBufferSeconds does. hls.js loads a segment while the buffer is short of
- * that, so it can hold up to a segment more. It shortens maxMaxBufferLength
- * itself if the browser's buffer still fills. Behind, it keeps
- * backBufferLength seconds, but at least a segment, whatever the bitrate, so
- * the engine sets that by the level as it changes. The starting 8 seconds
- * hold until a level is chosen, before any segment loads. hls.js's own
- * defaults are 30 seconds ahead, 600 at most, a 60 MB budget and an
- * unlimited back buffer; the web build keeps 30 seconds each way.
- *
- * File delivery plays through the video element itself, or AVPlay on a
- * Samsung TV, which buffer as they decide, so none of this applies to it.
- */
-export function bufferConfig(tv: boolean) {
-  return tv
-    ? {
-        maxBufferLength: tvForwardSeconds.min,
-        maxMaxBufferLength: tvForwardSeconds.max,
-        maxBufferSize: tvForwardBytes,
-        backBufferLength: tvBackSeconds.max,
-      }
-    : { maxBufferLength: 30, backBufferLength: 30 };
-}
-
 /** How many times in a row hls.js loads again after a network error without an HTTP error status. */
 const maxNetworkRetries = 3;
 
@@ -494,34 +433,97 @@ async function hlsJsEngine(
   };
 }
 
+const mediaErrorCodes: Record<number, FailureCode> = {
+  2: "networkError", // MEDIA_ERR_NETWORK
+  3: "mediaDecodeError", // MEDIA_ERR_DECODE
+  4: "unsupported", // MEDIA_ERR_SRC_NOT_SUPPORTED
+};
+
+function mediaFailure(media: HTMLMediaElement): EngineFailure | undefined {
+  const error = media.error;
+  const code = error ? mediaErrorCodes[error.code] : undefined;
+  return error && code ? { code, detail: `MediaError ${error.code}: ${error.message}` } : undefined;
+}
+
+/** Event listeners on the media element, removed together. */
+function listeners(media: HTMLMediaElement) {
+  const added: [string, () => void][] = [];
+  return {
+    on: (type: keyof HTMLMediaElementEventMap, fn: () => void) => {
+      media.addEventListener(type, fn);
+      added.push([type, fn]);
+    },
+    clear: () => {
+      for (const [type, fn] of added) media.removeEventListener(type, fn);
+    },
+  };
+}
+
 /**
- * Attaches a play's media to the video or audio element, or on a Samsung TV
- * a file's to AVPlay, which leaves the element empty. When no engine here
- * plays the delivery, it reports `unsupported` and resolves to undefined.
- * A TV keeps smaller buffers.
+ * Playing and pausing through the media element, for the engines that play
+ * through it, with what the element does passed on as the engine's events.
+ * Call it after the engine's own listeners, which then run first.
  */
-export async function attachEngine(
+function elementTransport(
   media: HTMLMediaElement,
-  play: PlayStarted,
+  on: ReturnType<typeof listeners>["on"],
   events: EngineEvents,
-  tv = isTv,
-): Promise<Engine | undefined> {
-  const guarded = once(events);
-  switch (chooseEngine(play.delivery, engineEnv(media))) {
-    case "file":
-      return fileEngine(media, play, guarded);
-    case "avplay": {
-      const player = avplay();
-      if (!player) return fileEngine(media, play, guarded);
-      const { avplayEngine } = await import("./avplay");
-      return avplayEngine(media, play, guarded, player);
-    }
-    case "native":
-      return nativeEngine(media, play, guarded);
-    case "hlsjs":
-      return hlsJsEngine(media, play, guarded, tv);
-    default:
-      guarded.onFailure({ code: "unsupported", detail: `no engine plays ${play.delivery} here` });
-      return undefined;
-  }
+): Pick<Engine, "paused" | "ended" | "play" | "pause"> {
+  on("play", events.onPlay);
+  on("pause", () => {
+    // Reaching the end of a part pauses on the way to the next one.
+    if (!media.ended) events.onPause();
+  });
+  on("waiting", events.onWaiting);
+  on("playing", events.onPlaying);
+  on("seeked", events.onSeeked);
+  on("timeupdate", events.onTime);
+  return {
+    paused: () => media.paused,
+    ended: () => media.ended,
+    play: () => media.play(),
+    pause: () => media.pause(),
+  };
+}
+
+/** The media element's text tracks of the media, showing the chosen one. They're added as the media loads. */
+function mediaSubtitles(media: HTMLMediaElement, play: PlayStarted) {
+  let shown: string | undefined;
+  const apply = () => {
+    const tracks = Array.from(media.textTracks).filter(isMediaTrack);
+    const i = subtitleIndex(
+      play,
+      shown,
+      tracks.map((t) => t.id || undefined),
+    );
+    for (const [k, track] of tracks.entries()) track.mode = k === i ? "showing" : "disabled";
+  };
+  media.textTracks.addEventListener("addtrack", apply);
+  return {
+    show: (trackId: string | undefined) => {
+      shown = trackId;
+      apply();
+    },
+    destroy: () => media.textTracks.removeEventListener("addtrack", apply),
+  };
+}
+
+/** Stops the element and drops its source, so the decoder is released. */
+function release(media: HTMLMediaElement) {
+  media.pause();
+  media.removeAttribute("src");
+  media.load();
+}
+
+/** Calls onFailure once, ignoring what follows the first failure. */
+function once(events: EngineEvents): EngineEvents {
+  let failed = false;
+  return {
+    ...events,
+    onFailure: (failure) => {
+      if (failed) return;
+      failed = true;
+      events.onFailure(failure);
+    },
+  };
 }

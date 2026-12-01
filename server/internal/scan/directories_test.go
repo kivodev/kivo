@@ -24,24 +24,24 @@ func TestDirectories(t *testing.T) {
 	if err := os.Symlink(filepath.Join(dir, "a"), filepath.Join(dir, "c")); err != nil {
 		t.Fatal(err)
 	}
-	dirs, found, err := Directories(dir)
-	if err != nil || !found || !slices.Equal(dirs, []Directory{{"a", filepath.Join(dir, "a")}, {"b", filepath.Join(dir, "b")}, {"c", filepath.Join(dir, "c")}}) {
-		t.Errorf("listing %v %v %v", dirs, found, err)
+	dirs, err := Directories(dir)
+	if err != nil || !slices.Equal(dirs, []Directory{{"a", filepath.Join(dir, "a")}, {"b", filepath.Join(dir, "b")}, {"c", filepath.Join(dir, "c")}}) {
+		t.Errorf("listing %v %v", dirs, err)
 	}
-	if _, _, err := Directories("relative"); !errors.Is(err, ErrRelativePath) {
+	if _, err := Directories("relative"); !errors.Is(err, ErrRelativePath) {
 		t.Errorf("relative: %v", err)
 	}
-	if _, _, err := Directories(filepath.Join(dir, "file.mkv")); !errors.Is(err, ErrUnreadable) {
+	if _, err := Directories(filepath.Join(dir, "file.mkv")); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("a file: %v", err)
 	}
-	if _, found, err := Directories(filepath.Join(dir, "nope")); found || err != nil {
-		t.Errorf("missing: %v %v", found, err)
+	if _, err := Directories(filepath.Join(dir, "nope")); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing: %v", err)
 	}
 	starts := PickerStarts()
 	if len(starts) == 0 || filepath.Dir(starts[0].Path) != starts[0].Path {
 		t.Fatalf("picker starts %v", starts)
 	}
-	if _, found, err := Directories(starts[0].Path); !found || err != nil {
-		t.Errorf("listing %s: %v %v", starts[0].Path, found, err)
+	if _, err := Directories(starts[0].Path); err != nil {
+		t.Errorf("listing %s: %v", starts[0].Path, err)
 	}
 }

@@ -1,8 +1,8 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import type { CastToken, DialogueBoost, PlayTrack, QualityRequest } from "@/api/schemas";
+import { type UpNextState, upNextHidden } from "@/features/player/upNext";
 import { describeProblem } from "@/i18n/problems";
-import { type UpNextState, upNextHidden } from "./upNext";
 
 // The contract with Kivo's Web Receiver, matching the native apps' core
 // (clients/core cast/Cast.kt). It covers a LOAD that names the work, the

@@ -23,8 +23,8 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var state: PlayerState? { playing?.value }
     /// Playing a download from its files: no quality, version or other track to choose.
     var offline: Bool { shown?.value.offline ?? false }
-    /// Where a download playing came from, for stream info's Source line.
-    var downloadSource: DownloadSource? { shown?.value.downloadSource }
+    /// What a converted download was converted from, for stream info's Source line.
+    var convertedFrom: String? { shown?.value.convertedFrom }
     var work: WorkDetail? { shown?.value.work }
     /// The next episode, for up next: none without the server unless it's downloaded.
     var next: WorkDetail? { shown?.value.next }
@@ -169,7 +169,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
                 subtitleTrackId: subtitle,
                 quality: quality,
                 offline: offline,
-                convertedFrom: downloadSource?.convertedFrom
+                convertedFrom: convertedFrom
             )
         }
     }
@@ -354,7 +354,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         pictureInPicture?.stopPictureInPicture()
         restoring?(false)
         restoring = nil
-        player?.dispose()
+        player?.close()
         player = nil
         nowPlaying = nil
     }

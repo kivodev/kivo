@@ -112,7 +112,7 @@ func TestBootstrapValidate(t *testing.T) {
 	} {
 		b := DefaultBootstrap()
 		mutate(&b)
-		if b.Validate() == nil {
+		if b.validate() == nil {
 			t.Errorf("%s: accepted", name)
 		}
 	}
@@ -196,9 +196,9 @@ func TestPublicURL(t *testing.T) {
 		"kivo.example.com": false, "ftp://kivo.example.com": false, "https://kivo.example.com/?a=1": false,
 		"https://me:pw@kivo.example.com": false,
 	} {
-		s := Defaults()
+		s := defaults()
 		s.PublicURL = u
-		if err := s.Validate(); (err == nil) != ok {
+		if err := s.validate(); (err == nil) != ok {
 			t.Errorf("%q: err = %v", u, err)
 		}
 	}
@@ -211,7 +211,7 @@ func TestUpdateWritesOnlyChangedNonDefaultFields(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := s.Get(); got.ServerName != Defaults().ServerName {
+	if got := s.Get(); got.ServerName != defaults().ServerName {
 		t.Fatalf("fresh server: %+v", got)
 	}
 
@@ -227,7 +227,7 @@ func TestUpdateWritesOnlyChangedNonDefaultFields(t *testing.T) {
 	}
 
 	// Setting a field back to its default removes its row.
-	if err := s.Update(ctx, func(c *Settings) error { c.ServerName = Defaults().ServerName; return nil }); err != nil {
+	if err := s.Update(ctx, func(c *Settings) error { c.ServerName = defaults().ServerName; return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if got := rows(t, db); len(got) != 1 {
@@ -304,56 +304,56 @@ func TestOpenIgnoresUnknownUnreadableAndInvalidRows(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := s.Get()
-	if got.ServerName != "Den" || got.PlayedThreshold != Defaults().PlayedThreshold || got.VideoTranscodeLimit != 0 ||
+	if got.ServerName != "Den" || got.PlayedThreshold != defaults().PlayedThreshold || got.VideoTranscodeLimit != 0 ||
 		!slices.Equal(got.LocalNetworks, []string{"10.0.0.0/8"}) {
 		t.Fatalf("got %+v", got)
 	}
 }
 
 func TestDefaultsAreValid(t *testing.T) {
-	if err := Defaults().Validate(); err != nil {
+	if err := defaults().validate(); err != nil {
 		t.Fatal(err)
 	}
 	b := DefaultBootstrap()
-	if err := b.Validate(); err != nil {
+	if err := b.validate(); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestAcceleratorSettings(t *testing.T) {
 	for _, ok := range []string{"auto", "none", "qsv:/dev/dri/renderD128", "vaapi:/dev/dri/renderD129", "nvenc:0"} {
-		s := Defaults()
+		s := defaults()
 		s.Accelerator = ok
-		if err := s.Validate(); err != nil {
+		if err := s.validate(); err != nil {
 			t.Errorf("%q: %v", ok, err)
 		}
 	}
 	for _, bad := range []string{"", "off", "on", "qsv:", "cuda:0", "/dev/dri/renderD128"} {
-		s := Defaults()
+		s := defaults()
 		s.Accelerator = bad
-		if s.Validate() == nil {
+		if s.validate() == nil {
 			t.Errorf("%q accepted", bad)
 		}
 	}
-	s := Defaults()
+	s := defaults()
 	s.VideoTranscodeLimit = -1
-	if s.Validate() == nil {
+	if s.validate() == nil {
 		t.Error("a negative transcode limit accepted")
 	}
 }
 
 func TestMaintenanceWindow(t *testing.T) {
 	for _, w := range [][2]int{{2, 6}, {23, 4}, {0, 23}} {
-		s := Defaults()
+		s := defaults()
 		s.MaintenanceStart, s.MaintenanceEnd = w[0], w[1]
-		if err := s.Validate(); err != nil {
+		if err := s.validate(); err != nil {
 			t.Errorf("%v: %v", w, err)
 		}
 	}
 	for _, w := range [][2]int{{3, 3}, {-1, 4}, {2, 24}} {
-		s := Defaults()
+		s := defaults()
 		s.MaintenanceStart, s.MaintenanceEnd = w[0], w[1]
-		if s.Validate() == nil {
+		if s.validate() == nil {
 			t.Errorf("%v accepted", w)
 		}
 	}
@@ -405,20 +405,20 @@ func TestOpenPreservesMaintenanceWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, def := reopened.Get(), Defaults()
+	got, def := reopened.Get(), defaults()
 	if got.MaintenanceStart != def.MaintenanceStart || got.MaintenanceEnd != def.MaintenanceEnd || got.ServerName != "Den" {
 		t.Errorf("corrupt window reloaded as %+v, want defaults [%d %d] and ServerName Den", got, def.MaintenanceStart, def.MaintenanceEnd)
 	}
 }
 
 func TestRescanEvery(t *testing.T) {
-	if every := Defaults().RescanEvery; every != 12*60 {
+	if every := defaults().RescanEvery; every != 12*60 {
 		t.Errorf("default %d minutes, want 12 hours", every)
 	}
 	for n, ok := range map[int]bool{0: false, 14: false, 15: true, 12 * 60: true, 24 * 60: true, 24*60 + 1: false} {
-		s := Defaults()
+		s := defaults()
 		s.RescanEvery = n
-		if err := s.Validate(); (err == nil) != ok {
+		if err := s.validate(); (err == nil) != ok {
 			t.Errorf("%d: %v", n, err)
 		}
 	}
@@ -426,9 +426,9 @@ func TestRescanEvery(t *testing.T) {
 
 func TestPreviewsAtOnce(t *testing.T) {
 	for n, ok := range map[int]bool{0: false, 1: true, 3: true, 8: true, 9: false} {
-		s := Defaults()
+		s := defaults()
 		s.PreviewsAtOnce = n
-		if err := s.Validate(); (err == nil) != ok {
+		if err := s.validate(); (err == nil) != ok {
 			t.Errorf("%d: %v", n, err)
 		}
 	}
@@ -436,9 +436,9 @@ func TestPreviewsAtOnce(t *testing.T) {
 
 func TestMarkersAtOnce(t *testing.T) {
 	for n, ok := range map[int]bool{0: false, 1: true, 4: true, 5: false} {
-		s := Defaults()
+		s := defaults()
 		s.MarkersAtOnce = n
-		if err := s.Validate(); (err == nil) != ok {
+		if err := s.validate(); (err == nil) != ok {
 			t.Errorf("%d: %v", n, err)
 		}
 	}

@@ -2,7 +2,6 @@ package com.mmcdole.kivo.core.data
 
 import com.mmcdole.kivo.api.check
 import com.mmcdole.kivo.api.models.ListCreate
-import com.mmcdole.kivo.api.models.ListKind
 import com.mmcdole.kivo.api.models.ListMove
 import com.mmcdole.kivo.api.models.ListSort
 import com.mmcdole.kivo.api.models.ListUpdate
@@ -23,15 +22,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
-
-/** The orders a manual list is shown in. */
-object ListSorts {
-    /** A manual list's sort, [ListSort.Custom] for one this app doesn't know; null for a smart list, which has none. */
-    fun of(list: WorkList): ListSort? = list.sort?.let { if (it == ListSort.Unknown) ListSort.Custom else it }
-}
-
-/** Whether the Lists page gives the list a shelf: a kind this app knows, and the built-in list only with something in it. */
-val WorkList.hasShelf: Boolean get() = kind != ListKind.Unknown && (!builtIn || workCount > 0)
 
 /** The user's lists and the works in them, a manual list's in its sort; the live events tell every screen, this app's too. */
 internal class ListsRepository(private val connection: ServerConnection, private val invalidations: Flow<Invalidation>) {

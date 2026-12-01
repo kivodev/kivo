@@ -58,156 +58,6 @@ type Props = {
   books: boolean;
 };
 
-const optionClass =
-  "cursor-pointer rounded-full border border-border px-3 py-1 text-sm text-text data-selected:border-accent data-selected:bg-surface-hover data-selected:font-semibold";
-/** An option a pointer or a finger picks: at least 44 px tall on a touch screen. */
-const pickedOptionClass = `${optionClass} inline-flex items-center pointer-coarse:min-h-11`;
-
-type Choice = { id: string; label: ReactNode };
-
-function Group({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <Label className="text-xs font-semibold tracking-wide text-text-muted uppercase">{label}</Label>
-      <div className="flex flex-wrap gap-2">{children}</div>
-    </div>
-  );
-}
-
-/**
- * On TV, filter choices are focusable toggle buttons rather than radio/checkbox
- * groups: a radio group takes arrow keys for its own selection instead of
- * moving spatial focus.
- */
-function TvChoices({
-  label,
-  options,
-  isSelected,
-  onPress,
-}: {
-  label: string;
-  options: readonly Choice[];
-  isSelected: (id: string) => boolean;
-  onPress: (id: string) => void;
-}) {
-  return (
-    <Group label={label}>
-      {options.map((o) => (
-        <TvOption
-          key={o.id}
-          focusKey={`filter:${label}:${o.id}`}
-          selected={isSelected(o.id)}
-          onPress={() => onPress(o.id)}
-        >
-          {o.label}
-        </TvOption>
-      ))}
-    </Group>
-  );
-}
-
-/** One choice among options, as radio buttons, or as buttons on TV. */
-function SingleChoice({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: readonly Choice[];
-  onChange: (value: string) => void;
-}) {
-  if (isTv) {
-    return <TvChoices label={label} options={options} isSelected={(id) => id === value} onPress={onChange} />;
-  }
-  return (
-    <RadioGroup aria-label={label} value={value} onChange={onChange}>
-      <Group label={label}>
-        {options.map((o) => (
-          <Radio key={o.id} value={o.id} className={pickedOptionClass}>
-            {o.label}
-          </Radio>
-        ))}
-      </Group>
-    </RadioGroup>
-  );
-}
-
-/** Any number of options, as checkboxes, or as buttons on TV. */
-function MultiChoice({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: readonly string[];
-  options: readonly Choice[];
-  onChange: (value: string[]) => void;
-}) {
-  if (isTv) {
-    return (
-      <TvChoices
-        label={label}
-        options={options}
-        isSelected={(id) => value.includes(id)}
-        onPress={(id) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])}
-      />
-    );
-  }
-  return (
-    <CheckboxGroup aria-label={label} value={[...value]} onChange={onChange}>
-      <Group label={label}>
-        {options.map((o) => (
-          <Checkbox key={o.id} value={o.id} className={pickedOptionClass}>
-            {o.label}
-          </Checkbox>
-        ))}
-      </Group>
-    </CheckboxGroup>
-  );
-}
-
-function TvOption({
-  focusKey,
-  selected,
-  onPress,
-  children,
-}: {
-  focusKey: string;
-  selected: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <TvFocusable focusKey={focusKey}>
-      <AriaButton
-        aria-pressed={selected}
-        data-selected={selected || undefined}
-        onPress={onPress}
-        className={optionClass}
-      >
-        {children}
-      </AriaButton>
-    </TvFocusable>
-  );
-}
-
-// Focus starts on the dialog's first option as it opens, once the options
-// have registered, which is after this does.
-function FocusFirst() {
-  useEffect(() => {
-    const timer = setTimeout(() => focusTv("filters"), 0);
-    return () => clearTimeout(timer);
-  }, []);
-  return null;
-}
-
-function set<K extends keyof BrowseSearch>(search: BrowseSearch, key: K, value: BrowseSearch[K]): BrowseSearch {
-  return { ...search, [key]: Array.isArray(value) && value.length === 0 ? undefined : value };
-}
-
 type MultiKey = "genre" | "contentRating" | "resolution" | "dynamicRange";
 
 /**
@@ -340,6 +190,156 @@ export function FilterPanel({ values, labels, books }: Props) {
       </Popover>
     </DialogTrigger>
   );
+}
+
+const optionClass =
+  "cursor-pointer rounded-full border border-border px-3 py-1 text-sm text-text data-selected:border-accent data-selected:bg-surface-hover data-selected:font-semibold";
+/** An option a pointer or a finger picks: at least 44 px tall on a touch screen. */
+const pickedOptionClass = `${optionClass} inline-flex items-center pointer-coarse:min-h-11`;
+
+type Choice = { id: string; label: ReactNode };
+
+/** One choice among options, as radio buttons, or as buttons on TV. */
+function SingleChoice({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: readonly Choice[];
+  onChange: (value: string) => void;
+}) {
+  if (isTv) {
+    return <TvChoices label={label} options={options} isSelected={(id) => id === value} onPress={onChange} />;
+  }
+  return (
+    <RadioGroup aria-label={label} value={value} onChange={onChange}>
+      <Group label={label}>
+        {options.map((o) => (
+          <Radio key={o.id} value={o.id} className={pickedOptionClass}>
+            {o.label}
+          </Radio>
+        ))}
+      </Group>
+    </RadioGroup>
+  );
+}
+
+/** Any number of options, as checkboxes, or as buttons on TV. */
+function MultiChoice({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: readonly string[];
+  options: readonly Choice[];
+  onChange: (value: string[]) => void;
+}) {
+  if (isTv) {
+    return (
+      <TvChoices
+        label={label}
+        options={options}
+        isSelected={(id) => value.includes(id)}
+        onPress={(id) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])}
+      />
+    );
+  }
+  return (
+    <CheckboxGroup aria-label={label} value={[...value]} onChange={onChange}>
+      <Group label={label}>
+        {options.map((o) => (
+          <Checkbox key={o.id} value={o.id} className={pickedOptionClass}>
+            {o.label}
+          </Checkbox>
+        ))}
+      </Group>
+    </CheckboxGroup>
+  );
+}
+
+/**
+ * On TV, filter choices are focusable toggle buttons rather than radio/checkbox
+ * groups: a radio group takes arrow keys for its own selection instead of
+ * moving spatial focus.
+ */
+function TvChoices({
+  label,
+  options,
+  isSelected,
+  onPress,
+}: {
+  label: string;
+  options: readonly Choice[];
+  isSelected: (id: string) => boolean;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <Group label={label}>
+      {options.map((o) => (
+        <TvOption
+          key={o.id}
+          focusKey={`filter:${label}:${o.id}`}
+          selected={isSelected(o.id)}
+          onPress={() => onPress(o.id)}
+        >
+          {o.label}
+        </TvOption>
+      ))}
+    </Group>
+  );
+}
+
+function TvOption({
+  focusKey,
+  selected,
+  onPress,
+  children,
+}: {
+  focusKey: string;
+  selected: boolean;
+  onPress: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <TvFocusable focusKey={focusKey}>
+      <AriaButton
+        aria-pressed={selected}
+        data-selected={selected || undefined}
+        onPress={onPress}
+        className={optionClass}
+      >
+        {children}
+      </AriaButton>
+    </TvFocusable>
+  );
+}
+
+function Group({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <Label className="text-xs font-semibold tracking-wide text-text-muted uppercase">{label}</Label>
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  );
+}
+
+// Focus starts on the dialog's first option as it opens, once the options
+// have registered, which is after this does.
+function FocusFirst() {
+  useEffect(() => {
+    const timer = setTimeout(() => focusTv("filters"), 0);
+    return () => clearTimeout(timer);
+  }, []);
+  return null;
+}
+
+function set<K extends keyof BrowseSearch>(search: BrowseSearch, key: K, value: BrowseSearch[K]): BrowseSearch {
+  return { ...search, [key]: Array.isArray(value) && value.length === 0 ? undefined : value };
 }
 
 /** The decades a library's years fall in, newest first. */

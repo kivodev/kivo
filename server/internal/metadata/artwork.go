@@ -349,14 +349,10 @@ func (s *Service) previewPath(ctx context.Context, artwork id.ID) (string, error
 	return p, nil
 }
 
-// artworkData reads an offered image in full.
+// artworkData reads an offered image in full. A local image is read from
+// its file through its library folder. A provider's image is fetched from
+// its origin URL.
 func (s *Service) artworkData(ctx context.Context, c dbq.Artwork) ([]byte, error) {
-	return s.readArtwork(ctx, c, c.Origin)
-}
-
-// readArtwork reads an offered image. A local image is read from its file
-// through its library folder. A provider's image is fetched from url.
-func (s *Service) readArtwork(ctx context.Context, c dbq.Artwork, url string) ([]byte, error) {
 	if c.Source == sourceLocal {
 		rel, err := filepath.Rel(c.Folder.String, c.Origin)
 		if err != nil {
@@ -368,7 +364,7 @@ func (s *Service) readArtwork(ctx context.Context, c dbq.Artwork, url string) ([
 		}
 		return b, err
 	}
-	return s.fetcher.fetch(ctx, request{provider: c.Provider.String, url: url})
+	return s.fetcher.fetch(ctx, request{provider: c.Provider.String, url: c.Origin})
 }
 
 func (s *Service) uploadPath(name string) string {

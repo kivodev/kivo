@@ -29,6 +29,7 @@ import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.player.PlayTracks
 import com.mmcdole.kivo.core.proofOf
 import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.display.StreamFacts
 import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
@@ -802,7 +803,7 @@ class DownloadsTest {
     }
 
     /** A download of [delivery] played offline: the play and its Source line. */
-    private suspend fun TestScope.playOffline(delivery: DownloadDelivery, quality: String): Pair<PlayStarted, DownloadSource> {
+    private suspend fun TestScope.playOffline(delivery: DownloadDelivery, quality: String): Pair<PlayStarted, String?> {
         val h = Harness(this)
         h.remote = download(delivery = delivery).copy(quality = quality, tracks = plannedTracks(delivery))
         val version = """{"id":"v1","name":"1080p","available":true,"durationMs":7200000,"sizeBytes":20000000000,"parts":[],"workIds":["w1"],
@@ -816,28 +817,27 @@ class DownloadsTest {
         h.arriveAll()
         h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         val play = h.downloads.offline(id)
-        return play.plays.start(com.mmcdole.kivo.api.models.PlayCreate("w1", caps)) to play.source()
+        return play.plays.start(com.mmcdole.kivo.api.models.PlayCreate("w1", caps)) to play.convertedFrom()
     }
 
     @Test
     fun aDownloadedOriginalPlaysDirectlyAsItsSource() = runTest {
-        val (started, source) = playOffline(DownloadDelivery.File, "original")
-        val en = Display
-        assertEquals("Direct Play", en.method(started))
+        val (started, convertedFrom) = playOffline(DownloadDelivery.File, "original")
+        assertEquals("Direct Play", StreamFacts.of(started, version = null, subtitleTrackId = "off").method)
         val (video, audio) = started.tracks
         assertEquals(listOf(TrackDelivery.File, TrackDelivery.File), listOf(video.delivery, audio.delivery))
         assertEquals(listOf("hevc", "ac3"), listOf(video.codec, audio.codec), "the source's tracks are the file's")
         assertEquals(listOf(0, 1), listOf(video.index, audio.index))
         assertEquals(listOf(null, null), listOf(video.reason, audio.reason))
         assertNull(video.transcode)
-        assertEquals(DownloadSource(null), source)
+        assertNull(convertedFrom)
     }
 
     @Test
     fun aDownloadedConversionPlaysDirectlyAsWhatItBecame() = runTest {
-        val (started, source) = playOffline(DownloadDelivery.Conversion, "standard")
+        val (started, convertedFrom) = playOffline(DownloadDelivery.Conversion, "standard")
         val en = Display
-        assertEquals("Direct Play", en.method(started))
+        assertEquals("Direct Play", StreamFacts.of(started, version = null, subtitleTrackId = "off").method)
         val (video, audio) = started.tracks
         assertEquals("Direct Play", en.method(video))
         assertNull(video.reason)
@@ -845,7 +845,7 @@ class DownloadsTest {
         assertEquals(TrackTranscode(width = 1280, height = 720), video.transcode, "what the file is now, without how it was made")
         assertEquals("aac", audio.codec)
         assertEquals(TrackTranscode(channels = 2), audio.transcode)
-        assertEquals(DownloadSource("HEVC"), source)
+        assertEquals("HEVC", convertedFrom)
     }
 
     @Test

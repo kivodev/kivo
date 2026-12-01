@@ -56,7 +56,7 @@ final class PictureInPictureTests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        player?.dispose()
+        player?.close()
         session.close()
         server.stop()
     }

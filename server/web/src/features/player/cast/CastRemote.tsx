@@ -9,19 +9,19 @@ import { workQueries } from "@/api/works";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { AudioSubtitlesMenu, audioSubtitles } from "@/features/player/AudioSubtitlesMenu";
+import { PlaybackSettingsMenu } from "@/features/player/PlaybackSettingsMenu";
+import { playerButton } from "@/features/player/PlayerMenu";
+import { ScrubBar } from "@/features/player/ScrubBar";
+import { Transport } from "@/features/player/Transport";
+import { UpNextCard } from "@/features/player/UpNextCard";
+import { upNextShows } from "@/features/player/upNext";
+import { useWatchNavigation } from "@/features/player/watchSearch";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
-import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { CastButton, CastGlyph, useCast } from "./CastButton";
 import { type CastRequest, castMessages } from "./castProtocol";
 import { castLink } from "./castSession";
-import { PlaybackSettingsMenu } from "./PlaybackSettingsMenu";
-import { playerButton } from "./PlayerMenu";
-import { ScrubBar } from "./ScrubBar";
-import { Transport } from "./Transport";
-import { UpNextCard } from "./UpNextCard";
-import { upNextShows } from "./upNext";
-import { useWatchNavigation } from "./watchSearch";
 
 const watchRoute = getRouteApi("/authed/watch/$workId");
 
@@ -96,8 +96,6 @@ export function CastRemote() {
   const subtitle = status?.subtitleTrackId ?? "off";
   const problem = failure ?? (status?.error === "serverUnreachable" ? t`Can't reach the server.` : undefined);
   const [menu, setMenu] = useState<"tracks" | "settings">();
-  const tracksRef = useRef<HTMLButtonElement>(null);
-  const playRef = useRef<HTMLButtonElement>(null);
   const next = status?.nextWorkId;
 
   return (
@@ -180,7 +178,6 @@ export function CastRemote() {
                 hasNext={episode?.nextId !== undefined}
                 live={ours !== undefined && !waiting}
                 paused={ours?.state !== "playing"}
-                playRef={playRef}
                 onPrevious={() => episode?.previousId && playWork(episode.previousId)}
                 onSkip={(deltaMs) => ours && castLink.seek(ours.positionMs + deltaMs)}
                 onTogglePlay={() => castLink.togglePlay()}
@@ -214,14 +211,12 @@ export function CastRemote() {
                 subtitle={subtitle}
                 onAudio={(audioTrackId) => castLink.send(castMessages.setTracks({ audioTrackId }))}
                 onSubtitle={(subtitleTrackId) => castLink.send(castMessages.setTracks({ subtitleTrackId }))}
-                onSearchSubtitles={() => {}}
                 onDialogueBoost={(on) => {
                   saveDeviceSettings({ ...deviceSettings(), dialogueBoost: on });
                   castLink.send(castMessages.setDialogueBoost(on));
                 }}
                 isOpen={menu === "tracks"}
                 onOpenChange={(open) => setMenu(open ? "tracks" : undefined)}
-                triggerRef={tracksRef}
               />
             )}
             <PlaybackSettingsMenu
@@ -237,7 +232,6 @@ export function CastRemote() {
               onSpeed={(rate) => castLink.setRate(rate)}
               isOpen={menu === "settings"}
               onOpenChange={(open) => setMenu(open ? "settings" : undefined)}
-              triggerRef={tracks ? undefined : tracksRef}
             />
           </div>
         )}

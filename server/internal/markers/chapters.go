@@ -1,7 +1,6 @@
 package markers
 
 import (
-	"context"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -9,7 +8,6 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/id"
 )
 
 // MarkerKind is the part of a video a marker's "Skip" button skips.
@@ -76,16 +74,6 @@ func kindsFor(work catalog.WorkKind) []MarkerKind {
 		return []MarkerKind{CreditsMarker}
 	}
 	return nil
-}
-
-// workKind returns a work's kind. It returns "" when the work can't be
-// read, which gives its plays no markers.
-func (s *Service) workKind(ctx context.Context, work id.ID) catalog.WorkKind {
-	w, err := s.deps.Catalog.Work(ctx, work)
-	if err != nil {
-		return ""
-	}
-	return w.Kind
 }
 
 // chapters returns a version's chapters on its timeline, and its markers,

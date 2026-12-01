@@ -183,8 +183,10 @@ fun ChangePasswordScreen(session: ServerSession, nav: MobileNav) {
     var current by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     var signOutOthers by rememberSaveable { mutableStateOf(true) }
-    LaunchedEffect(state.changed) { if (state.changed) nav.back() }
-    val ready = current.isNotEmpty() && password.length >= com.mmcdole.kivo.core.session.SessionAccount.MIN_PASSWORD_LENGTH && !state.changing
+    LaunchedEffect(state) { if (state == ChangePasswordState.Changed) nav.back() }
+    val changing = state == ChangePasswordState.Changing
+    val wrongPassword = state == ChangePasswordState.WrongPassword
+    val ready = current.isNotEmpty() && password.length >= com.mmcdole.kivo.core.session.SessionAccount.MIN_PASSWORD_LENGTH && !changing
     Scaffold(topBar = { PageTopBar(stringResource(R.string.mobile_change_password), nav::back) }) { padding ->
         Column(
             Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(space(4)).wideWidth(KivoTokens.Container.form).testTag("changePasswordPage"),
@@ -198,8 +200,8 @@ fun ChangePasswordScreen(session: ServerSession, nav: MobileNav) {
                 },
                 label = { Text(stringResource(R.string.mobile_current_password)) },
                 singleLine = true,
-                isError = state.wrongPassword,
-                supportingText = if (state.wrongPassword) ({ Text(stringResource(R.string.mobile_wrong_password)) }) else null,
+                isError = wrongPassword,
+                supportingText = if (wrongPassword) ({ Text(stringResource(R.string.mobile_wrong_password)) }) else null,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth().testTag("currentPassword"),
@@ -215,9 +217,9 @@ fun ChangePasswordScreen(session: ServerSession, nav: MobileNav) {
                 modifier = Modifier.fillMaxWidth().testTag("newPassword"),
             )
             Toggle(stringResource(R.string.mobile_sign_out_other_devices), signOutOthers, "signOutOthers") { signOutOthers = it }
-            state.failure?.let { FailureRow(it) { model.change(current, password, signOutOthers) } }
+            (state as? ChangePasswordState.Failed)?.let { FailureRow(it.message) { model.change(current, password, signOutOthers) } }
             Button(onClick = { model.change(current, password, signOutOthers) }, enabled = ready, modifier = Modifier.fillMaxWidth().testTag("change")) {
-                if (state.changing) CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.mobile_change_password))
+                if (changing) CircularProgressIndicator(Modifier.padding(2.dp), strokeWidth = 2.dp) else Text(stringResource(R.string.mobile_change_password))
             }
         }
     }

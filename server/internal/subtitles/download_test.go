@@ -53,7 +53,7 @@ func newDownloads(t *testing.T) *downloads {
 		CacheDir: t.TempDir(), SubtitleDir: d.subDir,
 	}, Options{})
 	d.s.openSubtitles.get = d.remote
-	d.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	d.s.results.Room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return d
 }
 

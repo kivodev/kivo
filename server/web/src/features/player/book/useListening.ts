@@ -1,6 +1,6 @@
 import type { WorkDetail } from "@/api/schemas";
+import { isLive } from "@/features/player/engine/reducer";
 import { bookChapters, chapterIndexAt, nextChapterMs, previousChapterMs } from "./chapters";
-import { isLive } from "./reducer";
 import { useBookPlayer } from "./useBookPlayer";
 
 /**

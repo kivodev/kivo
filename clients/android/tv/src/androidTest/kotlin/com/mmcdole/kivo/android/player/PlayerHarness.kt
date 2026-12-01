@@ -241,7 +241,7 @@ class PlayerHarness(private val compose: ComposeContentTestRule, private val clo
             }
             waitFor { video.screen.value.exit != null }
             check(video.screen.value.exit == PlayerExit.Next(PlayChoice(NEXT), downloadId = null))
-            onMain { video.dispose() }
+            onMain { video.close() }
         }
     }
 

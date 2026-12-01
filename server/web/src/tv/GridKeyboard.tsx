@@ -6,7 +6,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { memo, type ReactNode } from "react";
 import { Button } from "@/components/Button";
-import { TvFocusable, TvFocusGroup } from "@/tv/focus";
+import { TvFocusable, TvFocusGroup } from "./focus";
 
 const columns = 6;
 const letters = "abcdefghijklmnopqrstuvwxyz0123456789";

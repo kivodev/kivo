@@ -1,6 +1,6 @@
 import { startBackKeys, stopBackKeys } from "./back";
 import { forgetFocus } from "./focusMemory";
-import { setTvPlayerActive } from "./playerState";
+import { resetTvPlayerActive } from "./playerState";
 import { startSpatial, stopSpatial } from "./spatial";
 import { registerMediaKeys } from "./tizen";
 
@@ -28,6 +28,6 @@ export function stopTv() {
   stopBackKeys();
   stopSpatial();
   forgetFocus();
-  setTvPlayerActive(false);
+  resetTvPlayerActive();
   delete document.documentElement.dataset.tv;
 }

@@ -4,15 +4,15 @@ import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "rea
 import type { QualityRequest, WorkDetail } from "@/api/schemas";
 import { currentUserQueries } from "@/api/users";
 import { workQueries } from "@/api/works";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { labelledTitle } from "@/features/browse/WorkCard";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
 import { focusHandles } from "@/lib/keys";
-import { isTv } from "@/tv/flag";
-import { setTvPlayerActive } from "@/tv/playerState";
-import { castLink, type LocalPlay } from "./castSession";
-import type { PlayerController } from "./controller";
-import { playsAtSpeed } from "./engine";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
+import { useOwnTvRemote } from "@/tv/playerState";
+import { castLink, type LocalPlay } from "./cast/castSession";
+import type { PlayerController } from "./engine/controller";
+import { playsAtSpeed } from "./engine/engine";
+import { isLive } from "./engine/reducer";
 import { KeyDispatcher, type KeyInput } from "./keyDispatcher";
 import { backMs, forwardMs, type KeyCommand, keyCommand } from "./keys";
 import { type SkipMarker, useSkipMarker } from "./markers";
@@ -20,7 +20,6 @@ import { PlayerControls } from "./PlayerControls";
 import { PlayerError } from "./PlayerError";
 import { LoadingSpinner, PictureButtons } from "./PlayerOverlays";
 import { PlayerVideo } from "./PlayerVideo";
-import { isLive } from "./reducer";
 import { SubtitleSearch } from "./SubtitleSearch";
 import { useUpNext } from "./upNext";
 import { useControlsVisibility } from "./useControlsVisibility";
@@ -93,9 +92,9 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // Controls show on any input and hide after 3 seconds while playing, 5 with a remote, but not while a scrub
   // is pending. Pausing shows them.
   const menus = usePlayerMenus(keys);
-  const { menu, searching } = menus;
+  const { menu } = menus;
   const { visible, reveal, hide } = useControlsVisibility(
-    state.status === "playing" && !state.paused && !menu && scrubbing.target === undefined,
+    state.status === "playing" && !state.paused && !menus.isOpen && scrubbing.target === undefined,
     { remote },
   );
   // A pause shows them however it came: from the controls, the browser's own media keys or the TV.
@@ -133,7 +132,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     play,
     live,
     positionMs: state.positionMs,
-    counting: state.status === "playing" && !state.paused && !menu && !searching,
+    counting: state.status === "playing" && !state.paused && !menus.isOpen,
     autoplayNext,
     run: autoplayRun,
     onRunChange: onAutoplayRun,
@@ -157,11 +156,10 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   const overlay = upNext.shows ? "upNext" : marker ? "skip" : undefined;
 
   // Anything that hides the controls, opens a menu over them or takes the media from live cancels a pending scrub.
-  const menuOpen = menu !== undefined || searching;
   const cancelScrub = useEffectEvent(scrubbing.cancel);
   useEffect(() => {
-    if (!visible || menuOpen || !live) cancelScrub();
-  }, [visible, menuOpen, live]);
+    if (!visible || menus.isOpen || !live) cancelScrub();
+  }, [visible, menus.isOpen, live]);
   /** Plays or pauses. With a scrub pending, it seeks to the target and plays. */
   const togglePlay = () => {
     reveal();
@@ -176,7 +174,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       live,
       overlay,
       stillWatching: upNext.stillWatching,
-      menuOpen: menu !== undefined || searching,
+      menuOpen: menus.isOpen,
     },
     keys,
   );
@@ -257,7 +255,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
         remote,
         controlsVisible: visible,
         loading: !live,
-        menuOpen,
+        menuOpen: menus.isOpen,
         scrubbing: scrubbing.target !== undefined,
         overlay,
         handled: focusHandles(target, key),
@@ -277,7 +275,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   };
   const surface = useSurfacePointer({
     visible,
-    menuOpen: menu !== undefined,
+    menuOpen: menus.isOpen,
     failed: state.status === "error",
     paused: state.paused,
     onInput,
@@ -330,12 +328,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     play ? { positionMs: state.positionMs, durationMs: play.durationMs, paused: state.paused } : undefined,
   );
 
-  const tvPlayerActive = isTv && state.status !== "error";
-  useEffect(() => {
-    if (!tvPlayerActive) return;
-    setTvPlayerActive(true);
-    return () => setTvPlayerActive(false);
-  }, [tvPlayerActive]);
+  useOwnTvRemote(state.status !== "error");
 
   return (
     // Clicking the picture is a pointer shortcut. The keyboard equivalents
@@ -399,7 +392,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
           chooseAudio(trackId);
         }}
         onSubtitle={chooseSubtitle}
-        onSearchSubtitles={() => menus.setSearching(true)}
+        onSearchSubtitles={() => menus.open("search")}
         onDialogueBoost={boostDialogue}
         onQuality={(q) => {
           setPicked({ quality: q });
@@ -429,10 +422,10 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       {version?.parts[0] && (
         <SubtitleSearch
           fileId={version.parts[0].fileId}
-          isOpen={searching}
-          onClose={() => menus.setSearching(false)}
+          isOpen={menu === "search"}
+          onClose={() => menus.openChange("search")(false)}
           onDownloaded={(trackId) => {
-            menus.setSearching(false);
+            menus.openChange("search")(false);
             pickSubtitle(trackId);
             control((c) => void c.switchTracks({ subtitleTrackId: trackId }));
           }}

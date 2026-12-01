@@ -7,6 +7,7 @@ import com.mmcdole.kivo.core.Compatibility
 import com.mmcdole.kivo.core.MIN_SERVER_VERSION
 import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
+import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.kivoJson
 import com.mmcdole.kivo.core.problem
@@ -34,8 +35,10 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -45,6 +48,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
@@ -297,6 +301,50 @@ class AppStateTest {
         h.core.changeServer()
 
         assertEquals(AppState.SignedOut(null), h.core.state.value)
+    }
+
+    @Test
+    fun signingOutAndChangingServerRevokesTheSessionDeletesDownloadsAndLeavesWithoutFlashingTheServer() = appTest(withDownloads = true) { h ->
+        h.servers.on("home.test", "DELETE", "/api/v1/sessions/current") { empty() }
+        val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
+        store.checked("server-1", 1, 2)
+        h.core.start()
+        val session = h.core.session()
+        val states = mutableListOf<AppState>()
+        val collect = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { h.core.state.collect { states += it } }
+
+        h.core.signOutAndChangeServer()
+        assertEquals(AppState.SignedOut(null), h.core.state.first { it is AppState.SignedOut })
+        testScheduler.runCurrent()
+        collect.cancel()
+
+        assertTrue("home.test DELETE /api/v1/sessions/current" in h.servers.seen, "revokes the session while HTTP is still open")
+        assertFalse(session.isSignedIn)
+        assertNull(h.core.lastSignedIn())
+        assertNull(store.serverCheck("server-1").executeAsOneOrNull(), "deletes this server's downloads")
+        assertFalse(session.scope.isActive)
+        assertFalse(session.http.isActive)
+        assertTrue(states.none { it == AppState.SignedOut(home) }, "never flashes SignedOut(server): $states")
+    }
+
+    @Test
+    fun openingASavedServerSwitchesWhenSignedInAndIgnoresOneWithoutASession() = appTest { h ->
+        h.servers.server("b.test", info("b"))
+        h.device.signedInTo("b")
+        h.core.restore(SavedServer("b", "b", listOf("http://b.test"))).close()
+        h.core.start()
+        val first = h.core.session()
+        assertEquals("b", first.serverId)
+
+        assertTrue(h.core.openSaved("server-1"))
+        val opened = assertIs<AppState.SignedIn>(h.core.state.value).session
+        assertEquals("server-1", opened.serverId)
+        assertFalse(first.scope.isActive)
+
+        h.device.secureStore.values.remove("kivo.token.b")
+        assertFalse(h.core.openSaved("b"))
+        assertSame(opened, assertIs<AppState.SignedIn>(h.core.state.value).session)
+        assertFalse(h.core.openSaved("unknown"))
     }
 
     @Test

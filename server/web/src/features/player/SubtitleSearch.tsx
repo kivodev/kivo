@@ -6,9 +6,9 @@ import type { SubtitleResult } from "@/api/schemas";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { ModalDialog } from "@/components/ModalDialog";
-import { languageName } from "@/components/trackLabels";
 import { formatTimeOfDay } from "@/i18n/format";
 import { describeProblem, describeSubtitleFailure } from "@/i18n/problems";
+import { languageName } from "@/i18n/tracks";
 
 export type SubtitleSearchProps = {
   /** The version's file, which is its first part. */

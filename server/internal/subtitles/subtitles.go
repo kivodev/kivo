@@ -77,7 +77,6 @@ type Service struct {
 	// results holds each file's extracted subtitles at a generation, in
 	// cache/subtitles/<xx>/<file>/<generation>/.
 	results  cachedir.Results
-	room     *health.Room
 	replaced func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error // Options.Replaced
 
 	// fonts is held while an extraction adds fonts to the store and puts
@@ -94,10 +93,10 @@ func New(db *store.DB, d Deps, opt Options) *Service {
 	if opt.Replaced == nil {
 		opt.Replaced = func(context.Context, *store.Tx, []id.ID, id.ID) error { return nil }
 	}
-	results, room := cachedir.Open(d.CacheDir, "subtitles", "Subtitle preparation is paused.", 0, d.Catalog.Generations)
+	results := cachedir.Open(d.CacheDir, "subtitles", "Subtitle preparation is paused.", 0, d.Catalog.Generations)
 	return &Service{
 		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(),
-		results: results, room: room, replaced: opt.Replaced,
+		results: results, replaced: opt.Replaced,
 	}
 }
 
@@ -186,5 +185,5 @@ func (s *Service) Refused() string {
 // Health implements health.Reporter. It reports a full cache disk, and
 // OpenSubtitles being down or refusing the key or the account.
 func (s *Service) Health(ctx context.Context) []health.Problem {
-	return append(s.room.Health(ctx), s.openSubtitles.health(s.deps.Settings.Get())...)
+	return append(s.results.Room.Health(ctx), s.openSubtitles.health(s.deps.Settings.Get())...)
 }

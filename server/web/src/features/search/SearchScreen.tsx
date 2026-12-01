@@ -13,13 +13,13 @@ import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { PersonCard, useRoleLabel } from "@/components/PersonCard";
 import { Row } from "@/components/Row";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { CollectionCard } from "@/features/browse/GroupCard";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { describeProblem } from "@/i18n/problems";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
-import { GridKeyboard } from "@/tv/keyboard/GridKeyboard";
+import { GridKeyboard } from "@/tv/GridKeyboard";
 import { focusTv } from "@/tv/spatial";
 
 // On TV the results sit beside the keyboard, in two thirds of the screen, so

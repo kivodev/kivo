@@ -58,12 +58,20 @@ const (
 
 // qualityFor is the quality a play applies. It's the client's remote
 // quality when the play is remote and the client has one, and otherwise
-// the client's quality.
+// the client's quality. Fields that belong to another mode are cleared.
 func (r StartRequest) qualityFor(local bool) Quality {
+	q := r.Quality
 	if !local && r.RemoteQuality != nil {
-		return *r.RemoteQuality
+		q = *r.RemoteQuality
 	}
-	return r.Quality
+	switch q.Mode {
+	case QualityLimit:
+		return Quality{Mode: QualityLimit, MaxBitrate: q.MaxBitrate}
+	case QualityOriginal:
+		return Quality{Mode: QualityOriginal}
+	default:
+		return Quality{Mode: QualityAuto, Bandwidth: q.Bandwidth}
+	}
 }
 
 // Started describes a started play for the client.

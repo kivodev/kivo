@@ -53,14 +53,13 @@ type Service struct {
 	// names the fingerprint version, a fingerprint of an older version
 	// counts as not made, and it is pruned like an older generation's.
 	results cachedir.Results
-	room    *health.Room
 }
 
 // New returns the service. It removes whatever an interrupted read left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	results, room := cachedir.Open(d.CacheDir, "markers", "Finding intro and credits is paused.", detect.FingerprintVersion, d.Catalog.Generations)
-	return &Service{db: db, q: dbq.New(db.Reader()), deps: d, results: results, room: room}
+	results := cachedir.Open(d.CacheDir, "markers", "Finding intro and credits is paused.", detect.FingerprintVersion, d.Catalog.Generations)
+	return &Service{db: db, q: dbq.New(db.Reader()), deps: d, results: results}
 }
 
 // Tasks returns the package's tasks, for cmd/kivo to add. Files are
@@ -77,5 +76,5 @@ func (s *Service) Tasks() []tasks.Task {
 
 // Health implements health.Reporter. It reports a full cache disk.
 func (s *Service) Health(ctx context.Context) []health.Problem {
-	return s.room.Health(ctx)
+	return s.results.Room.Health(ctx)
 }

@@ -411,9 +411,24 @@ func (h *harness) library(kind catalog.LibraryKind, paths ...string) catalog.Lib
 	return l
 }
 
+func (h *harness) scanFolder(ctx context.Context, folder id.ID, dir string) error {
+	f, err := h.b.Catalog.Folder(ctx, folder)
+	if errors.Is(err, catalog.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	lib, err := h.b.Catalog.Library(ctx, f.Library)
+	if err != nil {
+		return err
+	}
+	return h.s.scanFolder(ctx, folder, lib.Kind, dir)
+}
+
 // scan walks the whole of folder, without probing.
 func (h *harness) scan(folder id.ID) error {
-	return h.s.scanFolder(context.Background(), folder, ".")
+	return h.scanFolder(context.Background(), folder, ".")
 }
 
 func (h *harness) mustScan(folder id.ID) {
@@ -426,7 +441,7 @@ func (h *harness) mustScan(folder id.ID) {
 // scanDir walks one directory of folder and what changed below it.
 func (h *harness) scanDir(folder id.ID, dir string) {
 	h.t.Helper()
-	if err := h.s.scanFolder(context.Background(), folder, dir); err != nil {
+	if err := h.scanFolder(context.Background(), folder, dir); err != nil {
 		h.t.Fatal(err)
 	}
 }

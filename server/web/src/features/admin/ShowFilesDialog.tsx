@@ -5,8 +5,8 @@ import type { MediaFile, WorkDetail } from "@/api/schemas";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { ModalDialog } from "@/components/ModalDialog";
-import { containerName } from "@/components/trackLabels";
 import { formatBitrate, formatRuntime, formatSize } from "@/i18n/format";
+import { containerName } from "@/i18n/tracks";
 
 type Props = { work: WorkDetail; isOpen: boolean; onClose: () => void };
 

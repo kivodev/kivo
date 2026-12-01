@@ -33,46 +33,34 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Localized-copy classification for a [CastProblem], or [Text] when the server or display tables already have the exact sentence. */
-sealed class CastProblemKind {
-    data object Unreachable : CastProblemKind()
-    data object SignedOut : CastProblemKind()
-    data object PlayEnded : CastProblemKind()
-    data object ServerOutdated : CastProblemKind()
-    data object ReceiverOutdated : CastProblemKind()
-    data object NotPlayable : CastProblemKind()
+/** Why a cast stopped or couldn't start: localized variants, or [Text] when the server or display tables already have the exact sentence. */
+sealed class CastProblem {
+    /** The TV can't reach the server, and keeps trying. */
+    data object Unreachable : CastProblem()
+    data object SignedOut : CastProblem()
+    data object PlayEnded : CastProblem()
+    data object ServerOutdated : CastProblem()
+    data object ReceiverOutdated : CastProblem()
+    data object NotPlayable : CastProblem()
     /** Ready sentence from an admin message, a server refusal, or the shared problem table. */
-    data class Text(val sentence: String) : CastProblemKind()
-}
+    data class Text(val sentence: String) : CastProblem()
 
-/** Why a cast stopped or couldn't start. */
-sealed interface CastProblem {
-    /** Classifies this problem for localized presentation in the apps. */
-    fun kind(): CastProblemKind = when (this) {
-        is Refused -> CastProblemKind.Text(Display.problem(problem))
-        Unreachable -> CastProblemKind.Unreachable
-        is Receiver -> when {
-            !message.isNullOrEmpty() -> CastProblemKind.Text(message)
+    internal companion object {
+        fun ofReceiver(code: String, message: String?): CastProblem = when {
+            !message.isNullOrEmpty() -> Text(message)
             else -> when (ProblemCode.of(code)) {
-                ProblemCode.SignedOut -> CastProblemKind.SignedOut
-                ProblemCode.PlayEnded -> CastProblemKind.PlayEnded
-                ProblemCode.ServerOutdated -> CastProblemKind.ServerOutdated
-                ProblemCode.ReceiverOutdated -> CastProblemKind.ReceiverOutdated
-                ProblemCode.NotPlayable, ProblemCode.NoFallback, ProblemCode.PlaybackFailed -> CastProblemKind.NotPlayable
-                ProblemCode.InvalidRequest -> CastProblemKind.Text(Display.problem(""))
-                else -> CastProblemKind.Text(Display.problem(code))
+                ProblemCode.SignedOut -> SignedOut
+                ProblemCode.PlayEnded -> PlayEnded
+                ProblemCode.ServerOutdated -> ServerOutdated
+                ProblemCode.ReceiverOutdated -> ReceiverOutdated
+                ProblemCode.NotPlayable, ProblemCode.NoFallback, ProblemCode.PlaybackFailed -> NotPlayable
+                ProblemCode.InvalidRequest -> Text(Display.problem(""))
+                else -> Text(Display.problem(code))
             }
         }
+
+        fun ofRefused(problem: RequestProblem): CastProblem = Text(Display.problem(problem))
     }
-
-    /** The receiver stopped with [code], such as `signedOut`; [message] is an admin's words when they stopped the play. */
-    data class Receiver(val code: String, val message: String?) : CastProblem
-
-    /** The server didn't give a cast token. */
-    data class Refused(val problem: RequestProblem) : CastProblem
-
-    /** The TV can't reach the server, and keeps trying. */
-    data object Unreachable : CastProblem
 }
 
 /** Where a play stopped on a TV, to carry on with here. */
@@ -190,7 +178,7 @@ class CastRemote internal constructor(private val session: KivoSession, private 
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (state.value.loading == choice.workId) show { it.copy(loading = null, problem = CastProblem.Refused(RequestProblem.of(e))) }
+                if (state.value.loading == choice.workId) show { it.copy(loading = null, problem = CastProblem.ofRefused(RequestProblem.of(e))) }
             }
         }
         return true
@@ -340,7 +328,7 @@ class CastRemote internal constructor(private val session: KivoSession, private 
         show { s ->
             val problem = when {
                 status.unreachable -> CastProblem.Unreachable
-                error != null -> CastProblem.Receiver(error, status.message)
+                error != null -> CastProblem.ofReceiver(error, status.message)
                 s.problem == CastProblem.Unreachable -> null
                 else -> s.problem
             }

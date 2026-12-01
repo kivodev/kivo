@@ -249,7 +249,7 @@ class CastRemoteTest {
         val refused = remote.until { it.problem != null }
         assertNull(refused.loading)
         assertTrue(refused.active, "the remote stays to say why")
-        assertIs<RequestProblem.Refused>(assertIs<CastProblem.Refused>(refused.problem).problem)
+        assertIs<CastProblem.Text>(refused.problem)
 
         remote.retry()
         assertEquals("m1", remote.state.value.loading)
@@ -265,7 +265,7 @@ class CastRemoteTest {
         remote.cast(PlayChoice("m1"))
 
         link.events.onMessage("""{"type":"kivo.status","workId":"m1","error":"signedOut"}""")
-        assertEquals(CastProblem.Receiver("signedOut", null), remote.state.value.problem)
+        assertEquals(CastProblem.SignedOut, remote.state.value.problem)
         assertNull(remote.state.value.loading)
 
         link.events.onMessage("""{"type":"kivo.status","workId":"m1","versionId":"v1","error":"serverUnreachable"}""")
@@ -281,7 +281,7 @@ class CastRemoteTest {
         link.connect()
         link.media("m1", CastMedia.State.Paused, 120_000, """{"status":{"workId":"m1","versionId":"v1","audioTrackId":"a1"}}""")
         link.events.onMessage("""{"type":"kivo.status","workId":"m1","versionId":"v1","audioTrackId":"a1","error":"playbackFailed"}""")
-        assertIs<CastProblem.Receiver>(remote.state.value.problem)
+        assertEquals(CastProblem.NotPlayable, remote.state.value.problem)
 
         remote.retry()
         val load = link.loads.first { it.isNotEmpty() }.single()
@@ -340,17 +340,16 @@ class CastRemoteTest {
     }
 
     @Test
-    fun castProblemKindClassifiesReceiverAndServerFailures() {
-        assertEquals(CastProblemKind.Unreachable, CastProblem.Unreachable.kind())
-        assertEquals(CastProblemKind.SignedOut, CastProblem.Receiver("signedOut", null).kind())
-        assertEquals(CastProblemKind.PlayEnded, CastProblem.Receiver("playEnded", null).kind())
-        assertEquals(CastProblemKind.ServerOutdated, CastProblem.Receiver("serverOutdated", null).kind())
-        assertEquals(CastProblemKind.ReceiverOutdated, CastProblem.Receiver("receiverOutdated", null).kind())
-        assertEquals(CastProblemKind.NotPlayable, CastProblem.Receiver("notPlayable", null).kind())
-        assertEquals(CastProblemKind.NotPlayable, CastProblem.Receiver("noFallback", null).kind())
-        assertEquals(CastProblemKind.NotPlayable, CastProblem.Receiver("playbackFailed", null).kind())
-        assertEquals(CastProblemKind.Text("Stopped by admin"), CastProblem.Receiver("playEnded", "Stopped by admin").kind())
-        assertIs<CastProblemKind.Text>(CastProblem.Receiver("invalidRequest", null).kind())
-        assertIs<CastProblemKind.Text>(CastProblem.Refused(RequestProblem.Unreachable).kind())
+    fun castProblemClassifiesReceiverAndServerFailures() {
+        assertEquals(CastProblem.SignedOut, CastProblem.ofReceiver("signedOut", null))
+        assertEquals(CastProblem.PlayEnded, CastProblem.ofReceiver("playEnded", null))
+        assertEquals(CastProblem.ServerOutdated, CastProblem.ofReceiver("serverOutdated", null))
+        assertEquals(CastProblem.ReceiverOutdated, CastProblem.ofReceiver("receiverOutdated", null))
+        assertEquals(CastProblem.NotPlayable, CastProblem.ofReceiver("notPlayable", null))
+        assertEquals(CastProblem.NotPlayable, CastProblem.ofReceiver("noFallback", null))
+        assertEquals(CastProblem.NotPlayable, CastProblem.ofReceiver("playbackFailed", null))
+        assertEquals(CastProblem.Text("Stopped by admin"), CastProblem.ofReceiver("playEnded", "Stopped by admin"))
+        assertIs<CastProblem.Text>(CastProblem.ofReceiver("invalidRequest", null))
+        assertIs<CastProblem.Text>(CastProblem.ofRefused(RequestProblem.Unreachable))
     }
 }

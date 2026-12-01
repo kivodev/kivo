@@ -18,10 +18,16 @@ func limitFor(r StartRequest, c Limit, local bool) Limit {
 			l = Limit{MaxBitrate: bitrate, Reason: why}
 		}
 	}
-	q := r.qualityFor(local)
-	apply(q.MaxBitrate, ReasonClientQualityLimit)
-	apply(c.MaxBitrate, c.Reason)
-	apply(q.Bandwidth*4/5, ReasonBandwidthLimit)
+	switch q := r.qualityFor(local); q.Mode {
+	case QualityLimit:
+		apply(q.MaxBitrate, ReasonClientQualityLimit)
+		apply(c.MaxBitrate, c.Reason)
+	case QualityAuto, "":
+		apply(c.MaxBitrate, c.Reason)
+		apply(q.Bandwidth*4/5, ReasonBandwidthLimit)
+	case QualityOriginal:
+		apply(c.MaxBitrate, c.Reason)
+	}
 	return l
 }
 

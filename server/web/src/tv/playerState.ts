@@ -1,16 +1,10 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { isTv } from "./flag";
 
-let active = false;
+let holders = 0;
 const listeners = new Set<() => void>();
 
-/**
- * Sets whether the video player is currently mounted and live (not showing an
- * error) on TV. While active, the TV shell pauses spatial navigation and Back
- * so the player's own key dispatcher owns every key.
- */
-export function setTvPlayerActive(next: boolean) {
-  if (active === next) return;
-  active = next;
+function notify() {
   for (const listener of listeners) listener();
 }
 
@@ -21,7 +15,35 @@ function subscribe(listener: () => void) {
   };
 }
 
+/**
+ * Claims ownership of the TV remote while `active` is true and this component
+ * is mounted. While any holder is active, the TV shell pauses spatial
+ * navigation and Back so the player's own key dispatcher owns every key.
+ */
+export function useOwnTvRemote(active: boolean) {
+  const claim = isTv && active;
+  useEffect(() => {
+    if (!claim) return;
+    const wasActive = holders > 0;
+    holders++;
+    if (!wasActive) notify();
+    return () => {
+      if (holders > 0) {
+        holders--;
+        if (holders === 0) notify();
+      }
+    };
+  }, [claim]);
+}
+
 /** Whether the video player currently owns the TV remote. */
 export function useTvPlayerActive(): boolean {
-  return useSyncExternalStore(subscribe, () => active);
+  return useSyncExternalStore(subscribe, () => holders > 0);
+}
+
+/** Releases all TV remote holders, for test teardown (`stopTv`). */
+export function resetTvPlayerActive() {
+  if (holders === 0) return;
+  holders = 0;
+  notify();
 }

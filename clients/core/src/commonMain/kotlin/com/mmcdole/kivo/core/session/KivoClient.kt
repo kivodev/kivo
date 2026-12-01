@@ -191,6 +191,9 @@ class KivoClient internal constructor(
     /** The server being opened, which leaving for sign-in or another server ends. */
     private var opening: Job? = null
 
+    /** The open session's sign-out watcher, cancelled when leaving the server directly. */
+    private var signOutWatcher: Job? = null
+
     /**
      * Opens the last server signed in to that this device still holds a
      * session on, else signs in. Once, as the app starts, when the platform
@@ -230,8 +233,53 @@ class KivoClient internal constructor(
      */
     fun changeServer() {
         opening?.cancel()
+        signOutWatcher?.cancel()
+        signOutWatcher = null
         (state.value as? AppState.SignedIn)?.session?.close()
         mutableState.value = AppState.SignedOut(null)
+    }
+
+    /**
+     * Signs out of the open server, ending its session on the server and
+     * forgetting its token and downloads, then leaves for sign-in to choose
+     * a server again.
+     */
+    fun signOutAndChangeServer() {
+        val session = (state.value as? AppState.SignedIn)?.session
+        if (session == null) {
+            changeServer()
+            return
+        }
+        if (signOutWatcher == null) return
+        signOutWatcher?.cancel()
+        signOutWatcher = null
+        open {
+            try {
+                quietly { session.signOut() }
+            } finally {
+                session.close()
+                if ((state.value as? AppState.SignedIn)?.session === session) {
+                    mutableState.value = AppState.SignedOut(null)
+                }
+            }
+        }
+    }
+
+    /**
+     * Opens the saved server with [serverId] in place of any server open
+     * now, when this device still holds a session on it; returns whether it
+     * opened.
+     */
+    @Throws(Exception::class)
+    suspend fun openSaved(serverId: String): Boolean {
+        val saved = savedServers().firstOrNull { it.id == serverId } ?: return false
+        val session = restore(saved)
+        if (!session.isSignedIn) {
+            session.close()
+            return false
+        }
+        signedIn(session)
+        return true
     }
 
     /**
@@ -296,12 +344,14 @@ class KivoClient internal constructor(
 
     /** Signed in: shows [session]'s server until it's signed out, then signs in to it again. */
     private fun show(session: KivoSession) {
+        signOutWatcher?.cancel()
         (state.value as? AppState.SignedIn)?.session?.takeIf { it !== session }?.close()
         mutableState.value = AppState.SignedIn(session)
         // Who the app is signed in as, read as the server opens, or once it answers; the stored user shows until then.
         session.scope.launch { quietly { session.awaitReachable() } }
-        session.scope.launch {
+        signOutWatcher = session.scope.launch {
             session.awaitSignOut()
+            signOutWatcher = null
             mutableState.value = AppState.SignedOut(session.state.value.server)
             session.close()
         }
@@ -314,7 +364,7 @@ class KivoClient internal constructor(
                 .collectLatest { session ->
                     if (session == null) return@collectLatest
                     // On the session rather than here, so a sync under way goes on as the app leaves the foreground.
-                    session.scope.launch { quietly { session.downloads?.sync() } }
+                    session.scope.launch { quietly { downloads?.sync() } }
                     quietly { session.runLiveEvents() }
                 }
         }
@@ -339,7 +389,7 @@ class KivoClient internal constructor(
      * held ([KivoSession.isSignedIn]). It's opened at the address [reach]
      * would pick, a plain-HTTP one only when it proves itself with the
      * server's key, and kept with the addresses it gives now; else at its
-     * first, as [KivoSession.unreachable].
+     * first, as [SessionState.unreachable].
      */
     @Throws(Exception::class)
     suspend fun restore(server: SavedServer): KivoSession {

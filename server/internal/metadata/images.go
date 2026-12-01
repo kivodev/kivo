@@ -149,9 +149,6 @@ func (s *Service) encodeCover(ctx context.Context, c embeddedCover) (dbq.InsertI
 	if c.width*c.height > maxPixels {
 		return dbq.InsertImageParams{}, fmt.Errorf("%w: %dx%d is over %d pixels", ErrBadImage, c.width, c.height, maxPixels)
 	}
-	if _, err := s.encodeTemp(); err != nil {
-		return dbq.InsertImageParams{}, err
-	}
 	p, err := s.encodeFile(ctx, id.New(), artworkPoster, imageWidths[artworkPoster], c.file.origin())
 	if err != nil {
 		return p, fmt.Errorf("encode the cover of %s: %w", c.file.origin(), err)
@@ -201,11 +198,12 @@ func (s *Service) encodeTemp() (string, error) {
 
 // encodeFile re-encodes the picture in the file at src to WebP at the given
 // widths. src is an image, or a media file with an embedded cover. It
-// computes the blurhash and renames the files into the cache under img. It
-// encodes in the folder encodeTemp creates, which the caller must already
-// have created.
+// computes the blurhash and renames the files into the cache under img.
 func (s *Service) encodeFile(ctx context.Context, img id.ID, kind string, widths []int, src string) (dbq.InsertImageParams, error) {
-	tmp := filepath.Join(s.imageCache, cachedir.Temp)
+	tmp, err := s.encodeTemp()
+	if err != nil {
+		return dbq.InsertImageParams{}, err
+	}
 	name := id.New().String()
 
 	var outs []media.ImageOut

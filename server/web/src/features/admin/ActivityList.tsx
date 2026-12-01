@@ -7,26 +7,34 @@ import { formatCount, formatEpisodeCode, formatTimeOfDay } from "@/i18n/format";
 import { useProblemActions } from "./problemActions";
 import { useAdminLabels } from "./useAdminLabels";
 
-type Work = NonNullable<ActivityEvent["play"]>["work"];
-
-/** A work's name in a row, in bold. An episode also shows its "S3 · E4". */
-function Name({ work }: { work: Work }) {
-  const code =
-    work.seasonNumber !== undefined && work.episodeNumber !== undefined
-      ? formatEpisodeCode({ seasonNumber: work.seasonNumber, number: work.episodeNumber })
-      : undefined;
+/**
+ * Events in a bordered list, newest first, each showing when and then
+ * what. `dated` shows the date of an event from another day, when nothing
+ * above it gives the date.
+ */
+export function ActivityList({ events, dated = false }: { events: ActivityEvent[]; dated?: boolean }) {
+  const { i18n } = useLingui();
+  const today = new Date().toDateString();
+  // An event from a day other than today shows its date, when nothing else
+  // says which day it was.
+  const whenOf = (iso: string) =>
+    dated && new Date(iso).toDateString() !== today
+      ? i18n.date(iso, { month: "short", day: "numeric" })
+      : formatTimeOfDay(iso);
   return (
-    <>
-      <strong className="font-semibold">{work.title}</strong>
-      {code && ` ${code}`}
-    </>
+    <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+      {events.map((e) => (
+        <li key={e.id} data-part="activity-event" data-kind={e.kind} className="flex gap-4 px-4 py-2.5 text-sm">
+          <time dateTime={e.occurredAt} className="w-18 shrink-0 text-text-subtle tabular-nums">
+            {whenOf(e.occurredAt)}
+          </time>
+          <span className="min-w-0 flex-1">
+            <EventText event={e} />
+          </span>
+        </li>
+      ))}
+    </ol>
   );
-}
-
-/** What follows a row's words, muted: " · Remote · 203.0.113.24". */
-function Muted({ parts }: { parts: (string | undefined)[] }) {
-  const shown = parts.filter(Boolean);
-  return shown.length > 0 ? <span className="text-text-muted">{` · ${shown.join(" · ")}`}</span> : null;
 }
 
 const rowLink = "font-semibold hover:underline";
@@ -185,32 +193,24 @@ function EventText({ event }: { event: ActivityEvent }): ReactNode {
   return null;
 }
 
-/**
- * Events in a bordered list, newest first, each showing when and then
- * what. `dated` shows the date of an event from another day, when nothing
- * above it gives the date.
- */
-export function ActivityList({ events, dated = false }: { events: ActivityEvent[]; dated?: boolean }) {
-  const { i18n } = useLingui();
-  const today = new Date().toDateString();
-  // An event from a day other than today shows its date, when nothing else
-  // says which day it was.
-  const whenOf = (iso: string) =>
-    dated && new Date(iso).toDateString() !== today
-      ? i18n.date(iso, { month: "short", day: "numeric" })
-      : formatTimeOfDay(iso);
+type Work = NonNullable<ActivityEvent["play"]>["work"];
+
+/** A work's name in a row, in bold. An episode also shows its "S3 · E4". */
+function Name({ work }: { work: Work }) {
+  const code =
+    work.seasonNumber !== undefined && work.episodeNumber !== undefined
+      ? formatEpisodeCode({ seasonNumber: work.seasonNumber, number: work.episodeNumber })
+      : undefined;
   return (
-    <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-      {events.map((e) => (
-        <li key={e.id} data-part="activity-event" data-kind={e.kind} className="flex gap-4 px-4 py-2.5 text-sm">
-          <time dateTime={e.occurredAt} className="w-18 shrink-0 text-text-subtle tabular-nums">
-            {whenOf(e.occurredAt)}
-          </time>
-          <span className="min-w-0 flex-1">
-            <EventText event={e} />
-          </span>
-        </li>
-      ))}
-    </ol>
+    <>
+      <strong className="font-semibold">{work.title}</strong>
+      {code && ` ${code}`}
+    </>
   );
+}
+
+/** What follows a row's words, muted: " · Remote · 203.0.113.24". */
+function Muted({ parts }: { parts: (string | undefined)[] }) {
+  const shown = parts.filter(Boolean);
+  return shown.length > 0 ? <span className="text-text-muted">{` · ${shown.join(" · ")}`}</span> : null;
 }

@@ -6,9 +6,9 @@ import { useAcceptInvite, usernameMaxLength, userQueries } from "@/api/users";
 import { Logo } from "@/components/Logo";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { describeProblem } from "@/i18n/problems";
 import { browserName } from "@/lib/browser";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { TvExitOnBack } from "@/tv/ExitDialog";
 
 const inviteRoute = getRouteApi("/invite/$token");

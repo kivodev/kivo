@@ -17,8 +17,8 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { LoadError } from "@/components/LoadError";
 import { Select } from "@/components/Select";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { formatClock, formatDateTime, formatEpisodeCode } from "@/i18n/format";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { TvFocusable, TvFocusGroup, useTvEmptyScreen } from "@/tv/focus";
 
 const serverHistoryRoute = getRouteApi("/authed/admin/history");

@@ -1,7 +1,7 @@
 // Shared pieces of the TV build's screens.
 
-import { pageScrollTarget, scrollPage } from "@/tv/glide";
-import { tvMotion } from "@/tv/motion";
+import { pageScrollTarget, scrollPage } from "./glide";
+import { tvMotion } from "./motion";
 
 /**
  * A focusable card's classes, for TvFocusable, which uses them on TV

@@ -110,7 +110,7 @@ class PlayerViewModel(
     }
 
     override fun onCleared() {
-        video.dispose()
+        video.close()
         engine.unload()
         WatchNext.refresh(graph.context)
     }

@@ -1,12 +1,8 @@
 package com.mmcdole.kivo.core.display
 
-import com.mmcdole.kivo.api.models.PlayDelivery
-import com.mmcdole.kivo.api.models.PlayPart
-import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.PlayTrack
 import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.api.models.TrackDelivery
-import com.mmcdole.kivo.api.models.TrackTranscode
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.core.settings.Quality
 import com.mmcdole.kivo.core.settings.qualityMenu
@@ -41,21 +37,6 @@ class DisplayTest {
         assertEquals("Plain", en.subtitleKind(PlayTrack("t1", TrackType.Subtitle, delivery = TrackDelivery.File, codec = "subrip")))
         assertEquals("External", en.subtitleSource("external"))
         assertEquals("Unknown language", en.tracks.unknownLanguage)
-    }
-
-    @Test
-    fun aPlaysMethodIsItsVideosElseItsAudios() {
-        fun play(vararg tracks: PlayTrack) = PlayStarted(
-            id = "p1", workId = "w1", versionId = "v1", startMs = 0, durationMs = 1, local = true,
-            delivery = PlayDelivery.Stream, url = "plays/p1/hls/index.m3u8", tracks = tracks.toList(), parts = listOf(PlayPart(1)), chapters = emptyList(),
-        )
-        val transcoded = PlayTrack("a1", TrackType.Audio, selected = true, delivery = TrackDelivery.Stream, transcode = TrackTranscode(channels = 2))
-
-        assertEquals("Direct Play", en.method(play(PlayTrack("v1", TrackType.Video, selected = true, delivery = TrackDelivery.File))))
-        assertEquals("Direct Stream", en.method(play(PlayTrack("v1", TrackType.Video, selected = true, delivery = TrackDelivery.Stream), transcoded)))
-        assertEquals("Transcode", en.method(play(PlayTrack("v1", TrackType.Video, selected = true, delivery = TrackDelivery.Stream, transcode = TrackTranscode(1280, 720)))))
-        assertEquals("Transcode", en.method(play(transcoded)), "without video, the audio's")
-        assertEquals("Direct Stream", en.method(play(PlayTrack("v2", TrackType.Video, delivery = TrackDelivery.Stream, transcode = TrackTranscode(1280, 720)))), "only a selected track counts")
     }
 
     @Test

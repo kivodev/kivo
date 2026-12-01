@@ -139,7 +139,7 @@ class PlayerViewModel(
     fun retry() = video.retry()
 
     override fun onCleared() {
-        video.dispose()
+        video.close()
         engine.unload()
     }
 

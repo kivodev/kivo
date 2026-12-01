@@ -109,4 +109,20 @@ class StreamFactsTest {
         assertEquals("H.264 1080p · videotoolbox", facts.tracks.single().output)
         assertNull(facts.tracks.single().reason)
     }
+
+    @Test
+    fun aPlaysMethodIsItsVideosElseItsAudios() {
+        fun methodOf(vararg tracks: PlayTrack) = StreamFacts.of(
+            play.copy(tracks = tracks.toList()),
+            version = null,
+            subtitleTrackId = "off",
+        ).method
+        val transcoded = PlayTrack("a1", TrackType.Audio, selected = true, delivery = TrackDelivery.Stream, transcode = TrackTranscode(channels = 2))
+
+        assertEquals("Direct Play", methodOf(PlayTrack("v1", TrackType.Video, selected = true, delivery = TrackDelivery.File)))
+        assertEquals("Direct Stream", methodOf(PlayTrack("v1", TrackType.Video, selected = true, delivery = TrackDelivery.Stream), transcoded))
+        assertEquals("Transcode", methodOf(PlayTrack("v1", TrackType.Video, selected = true, delivery = TrackDelivery.Stream, transcode = TrackTranscode(1280, 720))))
+        assertEquals("Transcode", methodOf(transcoded), "without video, the audio's")
+        assertEquals("Direct Stream", methodOf(PlayTrack("v2", TrackType.Video, delivery = TrackDelivery.Stream, transcode = TrackTranscode(1280, 720))), "only a selected track counts")
+    }
 }

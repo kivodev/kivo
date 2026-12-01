@@ -134,7 +134,7 @@ class VideoPlayer internal constructor(
             val offline = quietly { checkNotNull(core.downloads) { "this device keeps no downloads" }.offline(downloadId) }
                 ?: return change { it.copy(exit = PlayerExit.Back) }
             opened.complete(offline)
-            change { it.copy(downloadSource = offline.source()) }
+            change { it.copy(convertedFrom = offline.convertedFrom()) }
         }
         controller.play(request(choice, positionMs))
     }
@@ -335,22 +335,22 @@ class VideoPlayer internal constructor(
         controller.switchTo { it.copy(versionId = versionId, audioTrackId = null, subtitleTrackId = null) }
 
     /** Stops the play and releases the engine, keeping the download rate it measured away from home; the player is done. */
-    fun dispose() {
-        close()
+    fun close() {
+        tearDown()
         controller.dispose()
     }
 
     /**
-     * Stops the play as [dispose] does, but leaves its media in the engine,
+     * Stops the play as [close] does, but leaves its media in the engine,
      * paused, for the next player on the engine, such as the next episode's,
      * to replace with its own: the picture never goes empty between them.
      */
     fun handOver() {
-        close()
+        tearDown()
         controller.handOver()
     }
 
-    private fun close() {
+    private fun tearDown() {
         val measured = engine.bandwidthBps?.takeIf { online && controller.current?.local == false }
         if (measured != null) core.scope.launch { quietly { core.bandwidth.remember(measured) } }
         job.cancel()

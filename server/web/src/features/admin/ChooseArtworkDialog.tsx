@@ -9,8 +9,8 @@ import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { ModalDialog } from "@/components/ModalDialog";
-import { languageName } from "@/components/trackLabels";
 import { describeProblem } from "@/i18n/problems";
+import { languageName } from "@/i18n/tracks";
 
 type Props = { work: WorkDetail; isOpen: boolean; onClose: () => void };
 

@@ -110,7 +110,7 @@ func (s *Downloads) Tasks() []tasks.Task {
 	return []tasks.Task{
 		{Name: TaskPrepareDownloads, Schedule: tasks.OnDemand, Unstoppable: true,
 			Work: tasks.Items{Pending: s.q.OpenDownloads, Do: s.prepare, Limit: s.preparingAtOnce}},
-		{Name: taskPruneDownloads, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.Prune)},
+		{Name: taskPruneDownloads, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.prune)},
 	}
 }
 
@@ -599,10 +599,10 @@ func (s *Downloads) Delete(ctx context.Context, p auth.Caller, download id.ID) e
 	return nil
 }
 
-// Prune deletes downloads that became ready or failed more than
+// prune deletes downloads that became ready or failed more than
 // keepDownload ago, with their conversions. It also deletes any conversion
 // that has no download. It's the nightly "Clean downloads" task.
-func (s *Downloads) Prune(ctx context.Context) error {
+func (s *Downloads) prune(ctx context.Context) error {
 	before := time.Now().Add(-keepDownload).UnixMilli()
 	removed := 0
 	for {

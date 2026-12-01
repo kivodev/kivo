@@ -45,9 +45,9 @@ var (
 	// ErrQuota means OpenSubtitles' downloads for the day are used up. A
 	// *QuotaError says until when.
 	ErrQuota = fault.Coded(fault.Unavailable, "quotaUsed", "download quota used up")
-	// ErrNotFound means a subtitle language isn't valid, or a subtitle
-	// result ID wasn't given by SearchSubtitles or is no longer on
-	// OpenSubtitles.
+	// ErrNotFound means a font isn't stored or visible, a subtitle language
+	// isn't valid, or a subtitle result ID wasn't given by SearchSubtitles
+	// or is no longer on OpenSubtitles.
 	ErrNotFound = fault.New(fault.NotFound, "not found")
 	// errLoginRejected means OpenSubtitles refused the account's username or
 	// password.

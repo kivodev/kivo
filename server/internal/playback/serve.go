@@ -160,31 +160,31 @@ type manifest struct {
 
 // Preview returns a play's scrub-preview manifest (PreviewManifest) or one
 // of its sheets, once they're made. Only single-file versions have
-// previews. Previews that aren't made yet return ErrNotFound. found is
-// false for a name that's neither the manifest nor a sheet.
-func (s *Service) Preview(ctx context.Context, sid id.ID, name string) (m Media, found bool, err error) {
+// previews. Previews that aren't made yet, or a name that's neither the
+// manifest nor a sheet, return ErrNotFound.
+func (s *Service) Preview(ctx context.Context, sid id.ID, name string) (Media, error) {
 	pl, err := s.authorize(ctx, sid)
 	if err != nil {
-		return Media{}, false, err
+		return Media{}, err
 	}
 	if len(pl.files) != 1 {
-		return Media{}, false, fmt.Errorf("%w: preview %s", ErrNotFound, name)
+		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
 	}
 	p, dir, ok := s.deps.Previews.Previews(ctx, pl.files[0].ID)
 	if !ok {
-		return Media{}, false, fmt.Errorf("%w: preview %s", ErrNotFound, name)
+		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
 	}
 	if name == PreviewManifest {
 		b, err := json.Marshal(manifest{
 			Columns: p.Columns, Height: p.Height, IntervalMs: int(p.Interval.Milliseconds()), Rows: p.Rows, Sheets: p.SheetNames(), Width: p.Width,
 		})
 		if err != nil {
-			return Media{}, false, err
+			return Media{}, err
 		}
-		return Media{Data: b, Type: "application/json"}, true, nil
+		return Media{Data: b, Type: "application/json"}, nil
 	}
 	if !slices.Contains(p.SheetNames(), name) {
-		return Media{}, false, nil
+		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
 	}
-	return Media{Path: filepath.Join(dir, name), Type: "image/webp"}, true, nil
+	return Media{Path: filepath.Join(dir, name), Type: "image/webp"}, nil
 }

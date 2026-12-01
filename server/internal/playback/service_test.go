@@ -832,9 +832,57 @@ func TestRemoteCap(t *testing.T) {
 	}
 	// A lower quality the client picks caps the play, but isn't the
 	// server's cap.
-	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: over.Work, Caps: browser, ClientIP: remote, Quality: Quality{MaxBitrate: 2_000_000}})
+	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: over.Work, Caps: browser, ClientIP: remote, Quality: Quality{Mode: QualityLimit, MaxBitrate: 2_000_000}})
 	if err != nil || s.MaxBitrate != 2_000_000 || s.Cap.MaxBitrate != 10_000_000 {
 		t.Fatalf("a picked quality under the cap: %+v %v", s, err)
+	}
+}
+
+func TestQualityModeEnforcement(t *testing.T) {
+	cap := Limit{MaxBitrate: 10_000_000, Reason: ReasonRemoteQualityLimit}
+
+	// QualityLimit applies MaxBitrate (and ignores Bandwidth) and clears Bandwidth.
+	rLimit := StartRequest{Quality: Quality{Mode: QualityLimit, MaxBitrate: 6_000_000, Bandwidth: 2_000_000}}
+	if got := rLimit.qualityFor(true); got != (Quality{Mode: QualityLimit, MaxBitrate: 6_000_000}) {
+		t.Errorf("limit qualityFor = %+v, want Bandwidth cleared", got)
+	}
+	if got := limitFor(rLimit, cap, true); got != (Limit{MaxBitrate: 6_000_000, Reason: ReasonClientQualityLimit}) {
+		t.Errorf("limit limitFor = %+v, want 6 Mbps client quality limit", got)
+	}
+
+	// QualityAuto and zero mode apply Bandwidth*4/5 (and ignore MaxBitrate) and clear MaxBitrate.
+	for _, mode := range []QualityMode{QualityAuto, ""} {
+		rAuto := StartRequest{Quality: Quality{Mode: mode, MaxBitrate: 1_000_000, Bandwidth: 5_000_000}}
+		if got := rAuto.qualityFor(true); got != (Quality{Mode: QualityAuto, Bandwidth: 5_000_000}) {
+			t.Errorf("mode %q qualityFor = %+v, want MaxBitrate cleared", mode, got)
+		}
+		if got := limitFor(rAuto, cap, true); got != (Limit{MaxBitrate: 4_000_000, Reason: ReasonBandwidthLimit}) {
+			t.Errorf("mode %q limitFor = %+v, want 4 Mbps bandwidth limit", mode, got)
+		}
+	}
+
+	// QualityOriginal ignores both MaxBitrate and Bandwidth, applying only the server cap.
+	rOrig := StartRequest{Quality: Quality{Mode: QualityOriginal, MaxBitrate: 1_000_000, Bandwidth: 2_000_000}}
+	if got := rOrig.qualityFor(true); got != (Quality{Mode: QualityOriginal}) {
+		t.Errorf("original qualityFor = %+v, want MaxBitrate and Bandwidth cleared", got)
+	}
+	if got := limitFor(rOrig, cap, true); got != cap {
+		t.Errorf("original limitFor = %+v, want server cap %+v", got, cap)
+	}
+	if got := limitFor(rOrig, Limit{}, true); got != (Limit{}) {
+		t.Errorf("original limitFor without cap = %+v, want zero", got)
+	}
+
+	// RemoteQuality is also normalized on remote plays.
+	rRemote := StartRequest{
+		Quality:       Quality{Mode: QualityLimit, MaxBitrate: 20_000_000},
+		RemoteQuality: &Quality{Mode: QualityOriginal, MaxBitrate: 2_000_000, Bandwidth: 3_000_000},
+	}
+	if got := rRemote.qualityFor(false); got != (Quality{Mode: QualityOriginal}) {
+		t.Errorf("remote original qualityFor = %+v, want zeroed fields", got)
+	}
+	if got := limitFor(rRemote, cap, false); got != cap {
+		t.Errorf("remote original limitFor = %+v, want server cap %+v", got, cap)
 	}
 }
 
@@ -1178,7 +1226,7 @@ func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 	// A remote play capped at 4 Mbps gets 720p within the cap, the audio
 	// included.
 	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: browser, ClientIP: remote,
-		Quality: Quality{MaxBitrate: 20_000_000}, RemoteQuality: &Quality{MaxBitrate: 4_000_000}})
+		Quality: Quality{Mode: QualityLimit, MaxBitrate: 20_000_000}, RemoteQuality: &Quality{Mode: QualityLimit, MaxBitrate: 4_000_000}})
 	if v, _ := s.Decision.Selected("video"); err != nil || v.Video.Height != 720 || v.Video.Bitrate != 4_000_000-128_000 || v.Reason != ReasonVideoCodecUnsupported || s.MaxBitrate != 4_000_000 {
 		t.Fatalf("remote at 4 Mbps: %+v %v", v.Video, err)
 	}
@@ -1883,7 +1931,7 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	if _, err := f.svc.Subtitle(ctx, s.ID, srt.String()+".vtt"); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("before extraction: %v", err)
 	}
-	if _, _, err := f.svc.Preview(ctx, s.ID, PreviewManifest); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.Preview(ctx, s.ID, PreviewManifest); !errors.Is(err, ErrNotFound) {
 		t.Errorf("previews before they're made: %v", err)
 	}
 
@@ -1918,15 +1966,15 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	// Previews, once made, are in a new play's response.
 	previewDir := f.makePreviews(m.File)
 	s = f.mustStart(m.Work)
-	manifest, found, err := f.svc.Preview(ctx, s.ID, PreviewManifest)
-	if !s.Previews || err != nil || !found || !strings.Contains(string(manifest.Data), `"sheets":["sheet-0.webp","sheet-1.webp","sheet-2.webp"]`) {
+	manifest, err := f.svc.Preview(ctx, s.ID, PreviewManifest)
+	if !s.Previews || err != nil || !strings.Contains(string(manifest.Data), `"sheets":["sheet-0.webp","sheet-1.webp","sheet-2.webp"]`) {
 		t.Errorf("previews %v: %s %v", s.Previews, manifest.Data, err)
 	}
-	if sheet, found, err := f.svc.Preview(ctx, s.ID, "sheet-2.webp"); err != nil || !found || sheet.Path != filepath.Join(previewDir, "sheet-2.webp") {
-		t.Errorf("a sheet: %+v %v %v", sheet, found, err)
+	if sheet, err := f.svc.Preview(ctx, s.ID, "sheet-2.webp"); err != nil || sheet.Path != filepath.Join(previewDir, "sheet-2.webp") {
+		t.Errorf("a sheet: %+v %v", sheet, err)
 	}
-	if _, found, err := f.svc.Preview(ctx, s.ID, "sheet-3.webp"); err != nil || found {
-		t.Errorf("no such sheet: %v %v", found, err)
+	if _, err := f.svc.Preview(ctx, s.ID, "sheet-3.webp"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no such sheet: %v", err)
 	}
 }
 

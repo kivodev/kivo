@@ -6,8 +6,8 @@ import { Artwork } from "@/components/Artwork";
 import { CardGrid } from "@/components/CardGrid";
 import { LoadError } from "@/components/LoadError";
 import { GridSkeleton } from "@/components/Skeleton";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { WorkCard } from "@/features/browse/WorkCard";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { useTvEmptyScreen } from "@/tv/focus";
 import { HeroBackdrop } from "./DetailHeader";
 

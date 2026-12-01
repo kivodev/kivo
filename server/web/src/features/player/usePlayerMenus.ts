@@ -1,17 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { KeyDispatcher } from "./keyDispatcher";
 
-/** What the player has open over the video: Audio & Subtitles, Playback Settings or the stream info. */
-export type PlayerMenuName = "tracks" | "settings" | "info";
+/** What the player has open over the video: Audio & Subtitles, Playback Settings, stream info, or subtitle search. */
+export type PlayerMenuName = "tracks" | "settings" | "info" | "search";
 
 /**
- * usePlayerMenus tracks the menu open over the video and the subtitle
- * search. When a menu closes, focus goes back to whatever had it when the
- * menu opened.
+ * usePlayerMenus tracks the overlay open over the video. When an overlay
+ * closes, focus goes back to whatever had it when the overlay opened.
  */
 export function usePlayerMenus(keys: KeyDispatcher) {
   const [menu, setMenu] = useState<PlayerMenuName>();
-  const [searching, setSearching] = useState(false);
   const openerRef = useRef<Element>(null);
   useEffect(() => {
     if (menu) return;
@@ -21,7 +19,7 @@ export function usePlayerMenus(keys: KeyDispatcher) {
     });
     return () => cancelAnimationFrame(frame);
   }, [menu]);
-  /** Opens a menu, or closes it with undefined. */
+  /** Opens an overlay, or closes it with undefined. */
   const open = (opened: PlayerMenuName | undefined) => {
     if (opened) {
       // A menu takes focus, so the press that opened it stops there.
@@ -32,23 +30,21 @@ export function usePlayerMenus(keys: KeyDispatcher) {
   };
   return {
     menu,
-    searching,
-    setSearching,
+    isOpen: menu !== undefined,
     open,
     /**
-     * Handles a menu's own open state changing, as its button or Escape
-     * changes it. Closing a menu leaves alone a menu opened from it, such as
-     * Audio & Subtitles or the stream info opened from Playback Settings.
+     * Handles an overlay's own open state changing, as its button or Escape
+     * changes it. Closing an overlay leaves alone one opened from it, such as
+     * Audio & Subtitles, stream info, or subtitle search.
      */
     openChange: (name: PlayerMenuName) => (isOpen: boolean) => {
       if (isOpen) open(name);
       else setMenu((m) => (m === name ? undefined : m));
     },
-    /** Closes the submenu that has focus, or else the menu and the subtitle search. */
+    /** Closes the submenu that has focus, or else the open overlay. */
     close: () => {
       if (closeSubmenu()) return;
       setMenu(undefined);
-      setSearching(false);
     },
   };
 }

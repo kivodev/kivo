@@ -173,20 +173,20 @@ data class CastStatus(
     val message: String?,
 ) {
     /** Whether the receiver has a play. */
-    val playing: Boolean get() = versionId != null
+    val hasPlay: Boolean get() = versionId != null
 
     /** Whether the receiver can't reach the server, which it keeps trying. */
     val unreachable: Boolean get() = error == ERROR_UNREACHABLE
 
-    companion object {
-        internal const val ERROR_UNREACHABLE = "serverUnreachable"
+    internal companion object {
+        const val ERROR_UNREACHABLE = "serverUnreachable"
 
         /**
          * The receiver's status in [json]: a `kivo.status` message, a media
          * status' custom data (`{"status": {…}}`), or the status itself; null
          * when it holds none.
          */
-        internal fun parseOrNull(json: String): CastStatus? {
+        fun parseOrNull(json: String): CastStatus? {
             val element = runCatching { kivoJson.parseToJsonElement(json) }.getOrNull() as? JsonObject ?: return null
             val status: JsonElement = (element["status"] as? JsonObject) ?: element
             val wire = runCatching { kivoJson.decodeFromJsonElement(WireStatus.serializer(), status.jsonObject) }.getOrNull() ?: return null

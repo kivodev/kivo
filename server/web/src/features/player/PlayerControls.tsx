@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import type { PlayStarted, PlayTrack, QualityRequest, Version } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
 import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
-import { CastButton } from "./CastButton";
+import { CastButton } from "./cast/CastButton";
 import { PlaybackSettingsMenu } from "./PlaybackSettingsMenu";
 import { TopBar, WindowButtons } from "./PlayerOverlays";
 import { ScrubBar } from "./ScrubBar";

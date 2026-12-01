@@ -1,7 +1,7 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import { useLingui } from "@lingui/react/macro";
-import type { CSSProperties, KeyboardEvent, Ref } from "react";
+import type { CSSProperties, KeyboardEvent } from "react";
 import { Button, Menu, MenuSection, MenuTrigger, Popover } from "react-aria-components";
 import { subtitlesOff } from "@/api/playback";
 import type { DialogueBoost, PlayStarted, Version } from "@/api/schemas";
@@ -54,11 +54,10 @@ type Props = {
   subtitle: string;
   onAudio: (trackId: string) => void;
   onSubtitle: (trackId: string) => void;
-  onSearchSubtitles: () => void;
+  onSearchSubtitles?: () => void;
   onDialogueBoost: (on: boolean) => void;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  triggerRef?: Ref<HTMLButtonElement>;
   /** Whether choosing a track leaves the menu open, as on a TV. */
   keepOpen?: boolean;
 };
@@ -84,7 +83,6 @@ export function AudioSubtitlesMenu({
   onDialogueBoost,
   isOpen,
   onOpenChange,
-  triggerRef,
   keepOpen = false,
 }: Props) {
   const { t } = useLingui();
@@ -96,7 +94,7 @@ export function AudioSubtitlesMenu({
   const closeOnSelect = (id: string) => (keepOpen && id !== searchSubtitles ? false : undefined);
   return (
     <MenuTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button ref={triggerRef} aria-label={t`Audio & Subtitles`} data-tv-face="" className={playerButton.icon}>
+      <Button aria-label={t`Audio & Subtitles`} data-tv-face="" className={playerButton.icon}>
         <Icon name="captions" />
       </Button>
       <Popover
@@ -156,7 +154,7 @@ export function AudioSubtitlesMenu({
                     option={o}
                     track
                     closeOnSelect={closeOnSelect(o.id)}
-                    onAction={(id) => (id === searchSubtitles ? onSearchSubtitles() : onSubtitle(id))}
+                    onAction={(id) => (id === searchSubtitles ? onSearchSubtitles?.() : onSubtitle(id))}
                   />
                 ))}
               </MenuSection>

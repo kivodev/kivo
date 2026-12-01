@@ -84,14 +84,15 @@ class SessionsViewModel(private val session: KivoSession, private val signOutHer
     }
 }
 
-data class ChangePasswordUiState(
-    val changing: Boolean = false,
+sealed interface ChangePasswordState {
+    data object Idle : ChangePasswordState
+    data object Changing : ChangePasswordState
     /** The current password given isn't the user's. */
-    val wrongPassword: Boolean = false,
-    val failure: String? = null,
+    data object WrongPassword : ChangePasswordState
+    data class Failed(val message: String) : ChangePasswordState
     /** Changed: the page closes. */
-    val changed: Boolean = false,
-)
+    data object Changed : ChangePasswordState
+}
 
 /**
  * Change password: the current password and a new one of at least
@@ -99,26 +100,26 @@ data class ChangePasswordUiState(
  * browsers and apps. This app stays signed in.
  */
 class ChangePasswordViewModel(private val session: KivoSession) : ViewModel() {
-    private val mutableState = MutableStateFlow(ChangePasswordUiState())
-    val state: StateFlow<ChangePasswordUiState> = mutableState.asStateFlow()
+    private val mutableState = MutableStateFlow<ChangePasswordState>(ChangePasswordState.Idle)
+    val state: StateFlow<ChangePasswordState> = mutableState.asStateFlow()
 
     fun change(current: String, password: String, signOutOthers: Boolean) {
-        if (current.isEmpty() || password.length < SessionAccount.MIN_PASSWORD_LENGTH || state.value.changing) return
-        mutableState.value = ChangePasswordUiState(changing = true)
+        if (current.isEmpty() || password.length < SessionAccount.MIN_PASSWORD_LENGTH || state.value == ChangePasswordState.Changing) return
+        mutableState.value = ChangePasswordState.Changing
         viewModelScope.launch {
             mutableState.value = when (val done = session.account.changePassword(current, password, signOutOthers)) {
-                is Done.Ok -> ChangePasswordUiState(changed = true)
+                is Done.Ok -> ChangePasswordState.Changed
                 is Done.Failed -> if (done.problem.knownCode == ProblemCode.WrongPassword) {
-                    ChangePasswordUiState(wrongPassword = true)
+                    ChangePasswordState.WrongPassword
                 } else {
-                    ChangePasswordUiState(failure = sentence(done.problem))
+                    ChangePasswordState.Failed(sentence(done.problem))
                 }
             }
         }
     }
 
     /** The current password was changed, so it may be right now. */
-    fun edited() = mutableState.update { it.copy(wrongPassword = false) }
+    fun edited() = mutableState.update { if (it == ChangePasswordState.WrongPassword) ChangePasswordState.Idle else it }
 }
 
 data class HomeSettingsUiState(

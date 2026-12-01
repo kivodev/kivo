@@ -1,11 +1,11 @@
 import { useLingui } from "@lingui/react/macro";
-import { type KeyboardEvent, type Ref, useCallback, useId, useState } from "react";
+import { type KeyboardEvent, useCallback, useId, useState } from "react";
 import { Button, Menu, MenuSection, MenuTrigger, Popover, SubmenuTrigger } from "react-aria-components";
 import type { PlayStarted, QualityRequest, Version } from "@/api/schemas";
 import { useQualityLadder } from "@/api/server";
 import { Icon } from "@/components/Icon";
 import type { Option } from "@/components/Select";
-import { versionOption } from "@/components/trackLabels";
+import { versionOption } from "@/components/TrackPicker";
 import { formatBitrate, formatQuality, formatRung } from "@/i18n/format";
 import { qualityKey, qualityOf } from "@/lib/quality";
 import { isTv } from "@/tv/flag";
@@ -34,7 +34,6 @@ type Props = {
   onStreamInfo?: () => void;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  triggerRef?: Ref<HTMLButtonElement>;
 };
 
 /** A list a row of Playback Settings opens, and what choosing from it does. */
@@ -71,7 +70,6 @@ export function PlaybackSettingsMenu({
   onStreamInfo,
   isOpen,
   onOpenChange,
-  triggerRef,
 }: Props) {
   const { t } = useLingui();
   const qualities = useQualityOptions(play, version);
@@ -112,7 +110,7 @@ export function PlaybackSettingsMenu({
   }
   return (
     <MenuTrigger isOpen={isOpen} onOpenChange={onOpenChange}>
-      <Button ref={triggerRef} aria-label={t`Playback Settings`} data-tv-face="" className={playerButton.icon}>
+      <Button aria-label={t`Playback Settings`} data-tv-face="" className={playerButton.icon}>
         <Icon name="settings" />
       </Button>
       <Popover placement="top end" containerPadding={playerMenuPadding()} className={playerPanel}>

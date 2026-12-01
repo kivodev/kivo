@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { PlayStarted } from "@/api/schemas";
-import type { PlayerController } from "./controller";
+import type { PlayerController } from "./engine/controller";
 import { scrubStepMs } from "./keys";
 
 type Options = {

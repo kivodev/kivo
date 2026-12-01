@@ -34,12 +34,12 @@ internal class OfflinePlay internal constructor(
 ) {
     val plays: PlaySource = Plays(play)
 
-    /** Where the file playing came from, for the stream info's "Source" line. */
-    fun source(): DownloadSource {
-        if (plan.delivery != DownloadDelivery.Conversion) return DownloadSource(null)
+    /** What a converted download was converted from, for the stream info's "Source" line; null for the file as the server has it. */
+    fun convertedFrom(): String? {
+        if (plan.delivery != DownloadDelivery.Conversion) return null
         val video = plan.tracks.firstOrNull { it.type == TrackType.Video && it.selected == true }
         val from = work.versions.firstOrNull { it.id == plan.versionId }?.tracks?.firstOrNull { it.id == video?.trackId }
-        return DownloadSource(from?.fullName)
+        return from?.fullName
     }
 
     private inner class Plays(private val play: PlayStarted) : PlaySource {
@@ -80,13 +80,6 @@ internal class OfflinePlay internal constructor(
 
     }
 }
-
-/**
- * A downloaded file, as the stream info's "Source" line says it: for a
- * conversion the video it was [convertedFrom], "HEVC 1080p"; null for the
- * file as the server has it.
- */
-data class DownloadSource(val convertedFrom: String?)
 
 /**
  * A download's play as the player plays it offline: the server's [plan]

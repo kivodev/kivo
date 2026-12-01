@@ -26,7 +26,7 @@ import (
 // Settings are everything an admin can change at runtime. Defaults live in
 // code. The setting table holds a row only for a setting that differs from
 // its default. Each field's `setting` tag is its key. A new field needs a
-// default in Defaults and a check in Validate, and is then stored
+// default in defaults and a check in validate, and is then stored
 // automatically.
 type Settings struct {
 	ServerName           string  `setting:"server_name"`
@@ -84,8 +84,8 @@ const (
 	AcceleratorNone = "none"
 )
 
-// Defaults returns the settings of a fresh server.
-func Defaults() Settings {
+// defaults returns the settings of a fresh server.
+func defaults() Settings {
 	return Settings{
 		ServerName:           "Kivo",
 		MetadataLanguage:     "en",
@@ -132,8 +132,8 @@ func (s Settings) IsLocal(ip netip.Addr) bool {
 	return ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast()
 }
 
-// Validate checks every setting, returning a *ValidationError if any fails.
-func (s Settings) Validate() error {
+// validate checks every setting, returning a *ValidationError if any fails.
+func (s Settings) validate() error {
 	var errs []error
 	if s.ServerName == "" {
 		errs = append(errs, errors.New("server_name must not be empty"))
@@ -257,7 +257,7 @@ func Open(ctx context.Context, db *store.DB, opt Options) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read settings: %w", err)
 	}
-	cur := Defaults()
+	cur := defaults()
 	fields := fieldsByKey(&cur)
 	for _, r := range rows {
 		if r.Key == serverIDKey || r.Key == serverKeyKey {
@@ -277,21 +277,21 @@ func Open(ctx context.Context, db *store.DB, opt Options) (*Store, error) {
 		// valid, so any error comes from this value. Maintenance start and end
 		// depend on each other, so avoid a false collision against the other's
 		// default here and validate the combined window after the loop.
-		alone := Defaults()
+		alone := defaults()
 		fieldsByKey(&alone)[r.Key].Set(v.Elem())
 		if r.Key == "maintenance_start" && alone.MaintenanceStart == alone.MaintenanceEnd {
 			alone.MaintenanceEnd = (alone.MaintenanceEnd + 1) % 24
 		} else if r.Key == "maintenance_end" && alone.MaintenanceStart == alone.MaintenanceEnd {
 			alone.MaintenanceStart = (alone.MaintenanceStart + 1) % 24
 		}
-		if err := alone.Validate(); err != nil {
+		if err := alone.validate(); err != nil {
 			slog.WarnContext(ctx, "config: ignoring invalid setting", "key", r.Key, "err", err)
 			continue
 		}
 		f.Set(v.Elem())
 	}
 	if cur.MaintenanceStart == cur.MaintenanceEnd {
-		d := Defaults()
+		d := defaults()
 		slog.WarnContext(ctx, "config: ignoring invalid maintenance window", "start", cur.MaintenanceStart, "end", cur.MaintenanceEnd)
 		cur.MaintenanceStart, cur.MaintenanceEnd = d.MaintenanceStart, d.MaintenanceEnd
 	}
@@ -369,12 +369,12 @@ func (s *Store) Update(ctx context.Context, fn func(*Settings) error) error {
 	if err := fn(&next); err != nil {
 		return err
 	}
-	if err := next.Validate(); err != nil {
+	if err := next.validate(); err != nil {
 		return err
 	}
 
-	defaults := Defaults()
-	oldF, newF, defF := fieldsByKey(&old), fieldsByKey(&next), fieldsByKey(&defaults)
+	def := defaults()
+	oldF, newF, defF := fieldsByKey(&old), fieldsByKey(&next), fieldsByKey(&def)
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
 		for key, nf := range newF {

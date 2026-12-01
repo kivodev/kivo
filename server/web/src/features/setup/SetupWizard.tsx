@@ -12,10 +12,10 @@ import { Logo } from "@/components/Logo";
 import { Select } from "@/components/Select";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { LibrarySetup } from "@/features/libraries/LibrarySetup";
 import { contentRatingCountries, metadataLanguages, preferredMetadataDefaults } from "@/i18n/metadataLocales";
 import { browserName } from "@/lib/browser";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { TvExitOnBack } from "@/tv/ExitDialog";
 
 const setupRoute = getRouteApi("/setup");

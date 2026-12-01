@@ -5,7 +5,7 @@ import type { PersonRef, WorkDetail } from "@/api/schemas";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { useBookPlayer } from "@/features/player/useBookPlayer";
+import { useBookPlayer } from "@/features/player/book/useBookPlayer";
 import { formatClock, formatDate, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";

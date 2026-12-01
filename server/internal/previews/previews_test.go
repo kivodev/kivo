@@ -109,7 +109,7 @@ func newFixture(t *testing.T) *fixture {
 	}
 	f.settings = settings
 	f.s = New(f.b.DB, Deps{Catalog: f.b.Catalog, Media: f.m, Tasks: f.tk, CacheDir: f.cache})
-	f.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	f.s.results.Room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return f
 }
 
@@ -505,7 +505,7 @@ func TestPrune(t *testing.T) {
 
 func TestFullCacheDisk(t *testing.T) {
 	f := newFixture(t)
-	f.s.room.Free = func(string) (uint64, error) { return 10 << 20, nil }
+	f.s.results.Room.Free = func(string) (uint64, error) { return 10 << 20, nil }
 	err := f.run()
 	if !errors.Is(err, health.ErrDiskFull) || len(f.m.previews) != 0 || len(f.s.Health(ctx)) != 1 {
 		t.Fatalf("on a full disk: %v, %d runs, problems %+v", err, len(f.m.previews), f.s.Health(ctx))
@@ -513,7 +513,7 @@ func TestFullCacheDisk(t *testing.T) {
 	if p := f.pending(); !slices.Equal(p, []id.ID{f.file}) {
 		t.Fatalf("pending %v on a full disk", p)
 	}
-	f.s.room.Free = func(string) (uint64, error) { return 10 << 30, nil }
+	f.s.results.Room.Free = func(string) (uint64, error) { return 10 << 30, nil }
 	if err := f.run(); err != nil || len(f.s.Health(ctx)) != 0 {
 		t.Fatalf("with room again: %v %+v", err, f.s.Health(ctx))
 	}

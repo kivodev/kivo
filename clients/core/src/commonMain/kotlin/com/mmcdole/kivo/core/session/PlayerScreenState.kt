@@ -2,7 +2,6 @@ package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.downloads.DownloadSource
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.play.PlayerUi
 import com.mmcdole.kivo.core.settings.QualityOption
@@ -26,8 +25,8 @@ data class PlayerScreenState(
     val previews: ScrubPreviews? = null,
     /** Playing a download from its files, with no server. */
     val offline: Boolean = false,
-    /** Where a download playing came from, for the stream info's "Source" line. */
-    val downloadSource: DownloadSource? = null,
+    /** What a converted download was converted from, for the stream info's "Source" line; null for streams or original downloads. */
+    val convertedFrom: String? = null,
     /** Where the player goes now, for the app to take it there; null while it plays on. */
     val exit: PlayerExit? = null,
 )

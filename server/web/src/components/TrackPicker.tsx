@@ -1,8 +1,24 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
-import type { Track } from "@/api/schemas";
+import type { Track, Version } from "@/api/schemas";
+import { formatSize } from "@/i18n/format";
+import { codecName } from "@/i18n/tracks";
 import { type Option, Select } from "./Select";
-import { trackOptions } from "./trackLabels";
+
+/** The tracks of one kind as a picker lists them: each by its name, with its title under it. */
+function trackOptions(tracks: readonly Track[]): Option[] {
+  return tracks.map((t) => ({ id: t.id, label: t.name, detail: t.title?.trim() || undefined }));
+}
+
+/** A version as the picker lists it: "Final Cut · 4K HDR" over "HEVC · 58 GB". */
+export function versionOption(version: Version): Option {
+  const video = version.tracks.find((t) => t.type === "video");
+  const detail = [video ? codecName(video.codec) : undefined, formatSize(version.sizeBytes)]
+    .filter(Boolean)
+    .join(" · ");
+  const name = version.name;
+  return { id: version.id, label: version.available ? name : i18n._(msg`${name} (missing)`), detail };
+}
 
 /**
  * The choice that leaves the track to the server, which picks by the

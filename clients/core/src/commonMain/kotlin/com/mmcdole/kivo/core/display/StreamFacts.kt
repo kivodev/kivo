@@ -79,8 +79,6 @@ data class StreamFacts(
     val bitrateBps: Long?,
 ) {
     companion object {
-        private val STYLED_CODECS = setOf("ass", "ssa")
-
         /** Derives [StreamFacts] from a [PlayStarted]. */
         @DefaultArgumentInterop.Enabled
         fun of(

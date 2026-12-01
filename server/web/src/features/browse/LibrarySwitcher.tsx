@@ -8,7 +8,7 @@ import { buttonClass } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { LibraryKindIcon } from "@/components/LibraryKindIcon";
 import { Menu, MenuItem } from "@/components/Menu";
-import { usePhoneLayout } from "@/components/phoneLayout";
+import { usePhoneLayout } from "@/lib/phoneLayout";
 import { isTv } from "@/tv/flag";
 
 /** Lists' key in the menu, which no library ID can be. */

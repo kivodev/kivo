@@ -32,7 +32,7 @@ import okio.Path.Companion.toPath
  * each with the deliveries it shows it in, and [trackSelection] whether its
  * player plays any audio track of a file, for the capability report;
  * [transport] is the app's background `URLSession`, which reports to
- * [com.mmcdole.kivo.core.session.KivoClient.transferred].
+ * [com.mmcdole.kivo.core.session.KivoClient.transferChanged].
  */
 class AppleDevice(
     directory: String,

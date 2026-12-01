@@ -22,7 +22,6 @@ import (
 type run struct {
 	s       *Scanner
 	folder  catalog.Folder
-	lib     catalog.Library
 	files   files // the names the library's kind catalogues
 	fsys    fs.FS
 	dir     string // where the run starts, or "." for the whole folder
@@ -60,7 +59,7 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 			walk = dirs[f.ID]
 		}
 		for _, d := range walk {
-			err := s.scanFolder(ctx, f.ID, d)
+			err := s.scanFolder(ctx, f.ID, l.Kind, d)
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -80,7 +79,7 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 // below that directory. New and changed files are committed as each
 // directory is listed. Gone files and directory mtimes are committed only
 // at the end, so a crash never marks anything missing.
-func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string) error {
+func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, kind catalog.LibraryKind, dir string) error {
 	folder, err := s.deps.Catalog.Folder(ctx, folderID)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return nil // the folder was removed from its library
@@ -88,7 +87,11 @@ func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string) er
 	if err != nil {
 		return err
 	}
-	r, err := s.newRun(ctx, folder, dir)
+	return s.runFolder(ctx, folder, kind, dir)
+}
+
+func (s *Scanner) runFolder(ctx context.Context, folder catalog.Folder, kind catalog.LibraryKind, dir string) error {
+	r, err := s.newRun(ctx, folder, kind, dir)
 	if err != nil {
 		return err
 	}
@@ -125,17 +128,13 @@ func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string) er
 
 // newRun starts a run over dir in folder, from what the last runs
 // recorded.
-func (s *Scanner) newRun(ctx context.Context, folder catalog.Folder, dir string) (*run, error) {
-	lib, err := s.deps.Catalog.Library(ctx, folder.Library)
-	if err != nil {
-		return nil, err
-	}
+func (s *Scanner) newRun(ctx context.Context, folder catalog.Folder, kind catalog.LibraryKind, dir string) (*run, error) {
 	dirs, err := s.q.ListDirs(ctx, folder.ID)
 	if err != nil {
 		return nil, err
 	}
 	r := &run{
-		s: s, folder: folder, lib: lib, files: filesOf(lib.Kind), dir: dir, now: time.Now(),
+		s: s, folder: folder, files: filesOf(kind), dir: dir, now: time.Now(),
 		known: make(map[string]dbq.ListDirsRow, len(dirs)), kids: map[string][]string{},
 		listed: map[string]dirState{}, seen: map[string]bool{}, visits: map[dirKey]bool{},
 	}

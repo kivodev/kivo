@@ -1,13 +1,38 @@
 import { i18n } from "@lingui/core";
 import { msg } from "@lingui/core/macro";
 import aliases from "@shared/display/languages/aliases.json";
-import type { PlayTrack, Track, Version } from "@/api/schemas";
-import { display, lookup, media } from "@/i18n/display";
-import { formatSize } from "@/i18n/format";
-import { methodLabel, subtitleLabel, subtitleSource, trackMethod } from "@/i18n/playback";
-import type { Option } from "./Select";
+import { display, lookup, media } from "./display";
+import { methodLabel, subtitleLabel, subtitleSource, trackMethod } from "./playback";
 
 const separator = " · ";
+
+/** What these formatters need of a media track (`Track`). */
+type SourceTrack = {
+  codec: string;
+  language?: string;
+  fullName?: string;
+  original?: boolean;
+  hearingImpaired?: boolean;
+  forced?: boolean;
+  commentary?: boolean;
+  video?: { resolution?: string; hdr?: string };
+  audio?: { channels: number; layout?: string; profile?: string };
+  subtitle?: { source: string };
+};
+
+/** What these formatters need of a play's track (`PlayTrack`). */
+type PlayedTrack = {
+  type: string;
+  delivery?: string;
+  codec?: string;
+  transcode?: {
+    width?: number;
+    height?: number;
+    bitrateBps?: number;
+    channels?: number;
+    encoder?: string;
+  };
+};
 
 /** A codec as people know it: "TrueHD", "SRT". */
 export function codecName(codec: string): string {
@@ -59,7 +84,7 @@ function channelsName(layout: string | undefined, count: number): string {
 }
 
 /** A lossless or premium audio format, which a track's name always shows: "TrueHD Atmos", "DTS-HD MA", "FLAC". */
-function premiumAudio(t: Track): string | undefined {
+function premiumAudio(t: SourceTrack): string | undefined {
   if (!t.audio) return undefined;
   return (
     (t.audio.profile && lookup(media.premiumAudio, `${t.codec} ${t.audio.profile}`)) ??
@@ -78,7 +103,7 @@ export function hdrName(hdr: string): string {
 }
 
 /** The language, marked as the original beside a dub, and the flags that matter: "English", "Japanese [Original]", "English · SDH". */
-function baseName(t: Track): string[] {
+function baseName(t: SourceTrack): string[] {
   const flags = display.tracks.flags;
   const language = languageName(t.language);
   const parts = [t.original ? `${language} [${flags.original}]` : language];
@@ -128,7 +153,7 @@ function resolutionOf(width: number): string {
 }
 
 /** What a play's transcoded track becomes, or undefined for a track sent as it is. */
-export function transcodeOutput(track: PlayTrack): TrackOutput | undefined {
+export function transcodeOutput(track: PlayedTrack): TrackOutput | undefined {
   const t = track.transcode;
   if (!t) return undefined;
   return { ...t, codec: track.codec ?? "", resolution: t.width ? resolutionOf(t.width) : undefined };
@@ -139,7 +164,7 @@ export function transcodeOutput(track: PlayTrack): TrackOutput | undefined {
  * "H.264 1080p · Intel Quick Sync (QSV)". Audio with fewer channels than
  * its source says it's mixed down: "AAC 5.1 (downmix)".
  */
-function outputLabel(track: PlayTrack, source: Track | undefined): string | undefined {
+function outputLabel(track: PlayedTrack, source: SourceTrack | undefined): string | undefined {
   const out = transcodeOutput(track);
   if (!out) return undefined;
   const label = output(out);
@@ -149,7 +174,7 @@ function outputLabel(track: PlayTrack, source: Track | undefined): string | unde
 }
 
 /** A video or audio track's method with its source and output: "Transcode · English · TrueHD 7.1 → AAC 5.1 (downmix)". */
-export function trackLine(track: PlayTrack, source: Track | undefined): string {
+export function trackLine(track: PlayedTrack, source: SourceTrack | undefined): string {
   const method = methodLabel(trackMethod(track));
   const what = [source?.fullName, outputLabel(track, source)].filter(Boolean).join(" → ");
   return what ? `${method} · ${what}` : method;
@@ -158,7 +183,7 @@ export function trackLine(track: PlayTrack, source: Track | undefined): string {
 const styledCodecs = ["ass", "ssa"];
 
 /** Whether a styled source shows as plain text, which names it "Plain" without its codec. */
-function shownPlain(shown: Pick<PlayTrack, "delivery" | "codec">, source: Track | undefined): boolean {
+function shownPlain(shown: Pick<PlayedTrack, "delivery" | "codec">, source: SourceTrack | undefined): boolean {
   return !!source && styledCodecs.includes(source.codec) && shown.delivery !== "burn" && shown.codec !== "ass";
 }
 
@@ -168,7 +193,7 @@ function shownPlain(shown: Pick<PlayTrack, "delivery" | "codec">, source: Track 
  * unless a styled track shows as plain, because "Plain (ASS)" would read
  * as styled.
  */
-export function subtitleLine(shown: Pick<PlayTrack, "delivery" | "codec">, track: Track | undefined): string {
+export function subtitleLine(shown: Pick<PlayedTrack, "delivery" | "codec">, track: SourceTrack | undefined): string {
   const kind = subtitleLabel(shown, track && !shownPlain(shown, track) ? codecName(track.codec) : undefined);
   return [...(track ? baseName(track) : []), kind, track?.subtitle && subtitleSource(track.subtitle.source)]
     .filter(Boolean)
@@ -181,7 +206,7 @@ export function subtitleLine(shown: Pick<PlayTrack, "delivery" | "codec">, track
  *  - Audio: codec or premium format, and channels ("AC-3 5.1").
  *  - Subtitle: language and codec, then flags ("English SRT", "French ASS · Forced").
  */
-export function trackBrief(track: Track): string {
+export function trackBrief(track: SourceTrack): string {
   const video = track.video;
   if (video) {
     return [
@@ -205,25 +230,10 @@ export function trackBrief(track: Track): string {
  * or a styled subtitle shown plain ("Plain"). It is undefined for a track
  * sent as it is.
  */
-export function trackChange(track: PlayTrack, source: Track | undefined): string | undefined {
+export function trackChange(track: PlayedTrack, source: SourceTrack | undefined): string | undefined {
   if (track.type === "subtitle") {
     return track.delivery === "burn" || shownPlain(track, source) ? subtitleLabel(track) : undefined;
   }
   const out = transcodeOutput(track);
   return out && output(out);
-}
-
-/** The tracks of one kind as a picker lists them: each by its name, with its title under it. */
-export function trackOptions(tracks: readonly Track[]): Option[] {
-  return tracks.map((t) => ({ id: t.id, label: t.name, detail: t.title?.trim() || undefined }));
-}
-
-/** A version as the picker lists it: "Final Cut · 4K HDR" over "HEVC · 58 GB". */
-export function versionOption(version: Version): Option {
-  const video = version.tracks.find((t) => t.type === "video");
-  const detail = [video ? codecName(video.codec) : undefined, formatSize(version.sizeBytes)]
-    .filter(Boolean)
-    .join(" · ");
-  const name = version.name;
-  return { id: version.id, label: version.available ? name : i18n._(msg`${name} (missing)`), detail };
 }

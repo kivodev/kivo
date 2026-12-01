@@ -63,10 +63,6 @@ class SessionDownloads internal constructor(private val downloads: Downloads) {
     @Throws(CancellationException::class)
     suspend fun resume(id: String): Done<Unit> = done { downloads.resume(id) }
 
-    /** Brings the downloads up to date with the server: on returning to the foreground, and once the server is reached. */
-    @Throws(Exception::class)
-    suspend fun sync() = downloads.sync()
-
     /**
      * Starts the downloads the server has finished preparing, for the
      * platform's background refresh. Returns whether any is still in line

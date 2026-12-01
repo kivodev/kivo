@@ -74,7 +74,7 @@ func newShowFixture(t *testing.T) *showFixture {
 		t.Fatal(err)
 	}
 	f.a = New(f.b.DB, Deps{Catalog: f.b.Catalog, Media: f.m, Tasks: f.tasks, Settings: f.settings, CacheDir: t.TempDir()})
-	f.a.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	f.a.results.Room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return f
 }
 

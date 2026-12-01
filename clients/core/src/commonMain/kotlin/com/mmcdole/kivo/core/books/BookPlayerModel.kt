@@ -94,7 +94,7 @@ class BookPlayerModel internal constructor(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                mutableState.update { it.copy(player = it.player.copy(status = PlayerStatus.Error), failure = failureOf(e)) }
+                mutableState.update { it.copy(player = it.player.copy(status = PlayerStatus.Error, failure = failureOf(e))) }
                 return@launch
             }
             val version = source.work.versions.firstOrNull()
@@ -256,7 +256,7 @@ class BookPlayerModel internal constructor(
             } else {
                 s.chapters
             }
-            s.copy(player = player, chapters = chapters, progress = chapters?.progress(player.positionMs), failure = player.failure)
+            s.copy(player = player, chapters = chapters, progress = chapters?.progress(player.positionMs))
         }
     }
 
@@ -328,10 +328,11 @@ data class BookPlayerState(
     /** The user's speed for books. */
     val speed: Double = 1.0,
     val sleep: SleepState = SleepState.Off,
-    /** Why it isn't playing: the play's failure, or the book couldn't be opened. */
-    val failure: PlayerFailure? = null,
 ) {
     val playing: Boolean get() = !player.paused
+
+    /** Why it isn't playing: the play's failure, or the book couldn't be opened. */
+    val failure: PlayerFailure? get() = player.failure
 }
 
 /**

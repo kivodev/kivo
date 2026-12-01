@@ -295,7 +295,7 @@ func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 
 	// A play's expiry doesn't affect the download.
 	f.svc.endExpired(ctx)
-	if err := f.dl.Prune(ctx); err != nil {
+	if err := f.dl.prune(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(fa.Path); err != nil {
@@ -317,7 +317,7 @@ func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 	if err := os.Mkdir(stray, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.dl.Prune(ctx); err != nil {
+	if err := f.dl.prune(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.dl.Status(ctx, f.p, b.ID); !errors.Is(err, ErrNotFound) {

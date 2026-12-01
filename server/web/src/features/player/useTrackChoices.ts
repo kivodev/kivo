@@ -1,8 +1,8 @@
 import { type RefObject, useEffect, useState } from "react";
 import { subtitlesOff } from "@/api/playback";
 import type { PlayStarted, PlayTrack, Version } from "@/api/schemas";
-import type { PlayerController } from "./controller";
-import { isMediaTrack } from "./engineTypes";
+import type { PlayerController } from "./engine/controller";
+import { isMediaTrack } from "./engine/engineTypes";
 
 /** A choice made during one play: a track's ID, or `subtitlesOff`. */
 type Choice = { play: PlayStarted; trackId: string };

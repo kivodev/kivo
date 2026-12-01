@@ -98,8 +98,8 @@ const (
 	failWindow    = 24 * time.Hour
 )
 
-// TaskPrune is the nightly cleanup of events older than 90 days.
-const TaskPrune = "prune-activity"
+// taskPrune is the nightly cleanup of events older than 90 days.
+const taskPrune = "prune-activity"
 
 // Service records and lists activity.
 type Service struct {
@@ -116,7 +116,7 @@ func New(db *store.DB, bus *events.Bus) *Service {
 
 // Tasks returns the service's only task, the nightly cleanup.
 func (s *Service) Tasks() []tasks.Task {
-	return []tasks.Task{{Name: TaskPrune, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.prune)}}
+	return []tasks.Task{{Name: taskPrune, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.prune)}}
 }
 
 func (s *Service) prune(ctx context.Context) error {

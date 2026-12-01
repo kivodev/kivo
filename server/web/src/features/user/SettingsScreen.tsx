@@ -1,8 +1,8 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Fragment, type ReactNode, Suspense, useState } from "react";
 import { SettingsLayout } from "@/components/SettingsLayout";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { type DeviceSettings, deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { useTvBack } from "@/tv/back";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup, useTvFocusable } from "@/tv/focus";

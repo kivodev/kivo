@@ -252,7 +252,7 @@ final class CastModel: PlayerChoices, Scrubbable {
 extension CastModel {
     /// Why the cast stopped or couldn't start, in words: an admin's own when they stopped the play.
     static func words(_ problem: CastProblem) -> String {
-        switch onEnum(of: problem.kind()) {
+        switch onEnum(of: problem) {
         case .unreachable: return String(localized: "Can't reach the server.")
         case .signedOut: return String(localized: "Signed out on the TV.")
         case .playEnded: return String(localized: "Playback was stopped.")

@@ -5,7 +5,7 @@ import { bookQueries, useRenameSeries } from "@/api/books";
 import type { BookSeries } from "@/api/schemas";
 import { LoadError } from "@/components/LoadError";
 import { GridSkeleton } from "@/components/Skeleton";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { useTvEmptyScreen } from "@/tv/focus";
 import { BookShelf } from "./BookShelf";
 import { RenameAction } from "./RenameDialog";

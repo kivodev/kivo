@@ -6,7 +6,7 @@ import { settingsQueries } from "@/api/settings";
 import { Banner } from "@/components/Banner";
 import { Select } from "@/components/Select";
 import { SettingsCard, SettingsLayout, SettingsRow, SettingsSection } from "@/components/SettingsLayout";
-import { codecName } from "@/components/trackLabels";
+import { codecName } from "@/i18n/tracks";
 import { useDraft } from "@/lib/draft";
 import { AdminPage } from "./AdminPage";
 import { limitKey, limitOf, useLimitOptions } from "./limitOptions";

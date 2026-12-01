@@ -77,7 +77,7 @@ function SubtitleCanvas({
     layer.append(canvas);
     let stop: (() => void) | undefined;
     let stopped = false;
-    void import("./renderers").then(({ drawAss, drawPgs }) => {
+    void import("./engine/renderers").then(({ drawAss, drawPgs }) => {
       if (stopped) return;
       stop =
         kind === "ass"

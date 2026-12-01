@@ -169,7 +169,6 @@ final class ServerModel {
         player.close()
         book.close()
         cast.close()
-        session.close()
     }
 
     func signOut() async {

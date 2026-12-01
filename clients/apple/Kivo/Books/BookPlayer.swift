@@ -123,7 +123,7 @@ final class BookPlayer {
         update(\.loaded, next.workId != nil)
         update(\.work, next.work)
         update(\.playing, next.playing)
-        update(\.loading, next.player.status == .loading && next.failure == nil)
+        update(\.loading, next.player.status == .loading)
         update(\.chapterIndex, next.progress?.chapterIndex)
         update(\.miniLine, next.failure.map { Display.shared.failure(failure: $0) } ?? next.progress.map(BookWords.miniLine))
         update(\.fraction, ((next.progress?.fraction ?? 0) * 1000).rounded() / 1000)

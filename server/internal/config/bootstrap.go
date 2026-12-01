@@ -97,7 +97,7 @@ func loadBootstrap(path string, env func(string) (string, bool)) (Bootstrap, err
 		return b, err
 	}
 	b.normalize()
-	return b, b.Validate()
+	return b, b.validate()
 }
 
 func describeTOMLError(err error) string {
@@ -163,8 +163,8 @@ func (b *Bootstrap) normalize() {
 // logLevels are the values log_level accepts, which are slog's level names.
 var logLevels = []string{"debug", "info", "warn", "error"}
 
-// Validate checks every key, returning a *ValidationError if any fails.
-func (b Bootstrap) Validate() error {
+// validate checks every key, returning a *ValidationError if any fails.
+func (b Bootstrap) validate() error {
 	var errs []error
 	if len(b.Listen) == 0 {
 		errs = append(errs, errors.New("listen: at least one address is needed"))
@@ -195,7 +195,7 @@ func (b Bootstrap) Validate() error {
 }
 
 // TrustedPrefixes returns TrustedProxies as prefixes. A single address
-// becomes a prefix of its full length. Entries that Validate rejects are
+// becomes a prefix of its full length. Entries that validate rejects are
 // left out.
 func (b Bootstrap) TrustedPrefixes() []netip.Prefix {
 	var out []netip.Prefix

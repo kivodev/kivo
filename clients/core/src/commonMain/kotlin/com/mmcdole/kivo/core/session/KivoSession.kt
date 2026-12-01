@@ -42,7 +42,7 @@ import kotlin.time.Duration.Companion.seconds
  * One server and this app's session on it, from opening it to signing out
  * or leaving it for another ([close]); every app has one at a time, made by
  * [KivoClient]. It holds where the server is reached and whether it answers
- * ([unreachable]), and what the app does with it, by area: the reads of its
+ * ([state]), and what the app does with it, by area: the reads of its
  * libraries ([library]), the user's account ([account]), playing here
  * ([playback]), casting ([cast]), Link a device ([link]) and this server's
  * [downloads]. Its reads are Flows of [Load] that read again as the live

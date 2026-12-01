@@ -20,6 +20,22 @@ import { PlayCards } from "./PlayCards";
 import { ScanLine } from "./ScanLine";
 import { useAdminLabels } from "./useAdminLabels";
 
+/**
+ * The admin home, in one column. It shows a newer release when one is out,
+ * then what's playing, what's working, and the latest activity.
+ */
+export function OverviewScreen() {
+  const { t } = useLingui();
+  return (
+    <AdminPage page="overview" title={t`Overview`}>
+      <NewRelease />
+      <NowPlaying />
+      <WorkingNow />
+      <LatestActivity />
+    </AdminPage>
+  );
+}
+
 const actionLink = "shrink-0 text-sm font-semibold text-accent hover:underline";
 
 // The release whose notice this browser dismissed.
@@ -59,25 +75,6 @@ function NewRelease() {
   );
 }
 
-/**
- * The number of plays, how many are transcoded, and the bitrate they send,
- * such as "2 playing · 1 transcoding · 12 Mb/s".
- */
-function usePlaysSummary(plays: Play[]): string {
-  const { t } = useLingui();
-  const playing = formatCount(plays.length);
-  const transcoding = plays.filter((p) => playMethod(p.tracks) === "transcode").length;
-  const sending = plays.reduce((sum, p) => sum + (p.bitrateBps ?? 0), 0);
-  const count = formatCount(transcoding);
-  return [
-    t`${playing} playing`,
-    transcoding > 0 ? t`${count} transcoding` : undefined,
-    sending > 0 ? formatBitrate(sending) : undefined,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-}
-
 /** The plays as cards, which open their details, with how many and what they send beside the title. */
 function NowPlaying() {
   const plays = useQuery(playQueries.active()).data?.items;
@@ -109,6 +106,25 @@ function NowPlaying() {
       )}
     </Section>
   );
+}
+
+/**
+ * The number of plays, how many are transcoded, and the bitrate they send,
+ * such as "2 playing · 1 transcoding · 12 Mb/s".
+ */
+function usePlaysSummary(plays: Play[]): string {
+  const { t } = useLingui();
+  const playing = formatCount(plays.length);
+  const transcoding = plays.filter((p) => playMethod(p.tracks) === "transcode").length;
+  const sending = plays.reduce((sum, p) => sum + (p.bitrateBps ?? 0), 0);
+  const count = formatCount(transcoding);
+  return [
+    t`${playing} playing`,
+    transcoding > 0 ? t`${count} transcoding` : undefined,
+    sending > 0 ? formatBitrate(sending) : undefined,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 /**
@@ -172,21 +188,5 @@ function LatestActivity() {
     >
       <ActivityList events={events} dated />
     </Section>
-  );
-}
-
-/**
- * The admin home, in one column. It shows a newer release when one is out,
- * then what's playing, what's working, and the latest activity.
- */
-export function OverviewScreen() {
-  const { t } = useLingui();
-  return (
-    <AdminPage page="overview" title={t`Overview`}>
-      <NewRelease />
-      <NowPlaying />
-      <WorkingNow />
-      <LatestActivity />
-    </AdminPage>
   );
 }

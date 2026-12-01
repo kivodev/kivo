@@ -14,6 +14,7 @@ import (
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
+	"github.com/mmcdole/kivo/internal/scan"
 	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/users"
 )
@@ -76,6 +77,9 @@ func problemFor(err error) (problem, bool) {
 	}
 	if errors.Is(err, users.ErrOwnUser) {
 		return errOwnUser, true
+	}
+	if errors.Is(err, scan.ErrNotFound) {
+		return errNotFound, true
 	}
 	f, ok := fault.Of(err)
 	if !ok && errors.Is(err, context.DeadlineExceeded) {

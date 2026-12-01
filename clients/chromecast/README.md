@@ -27,7 +27,8 @@ device's `Kivo-OS-Version` and `Kivo-Device-Model` from its user agent.
 - `index.html`, `receiver.css`, `lockup.svg`: the page, its screens and the
   logo they show.
 - `src/main.js`: starts the framework, with the debug log when asked.
-- `src/receiver.js`: loads, plays, heartbeats, track changes, up next, errors.
+- `src/receiver.js`: loads, plays, track changes, up next, errors.
+- `src/recovery.js`: heartbeats, server reachability, and media-error fallback recovery.
 - `src/media.js`, `src/subtitles.js`, `src/art.js`: Cast media requests,
   subtitle track matching, and artwork caching.
 - `src/api.js`, `src/capabilities.js`, `src/identity.js`, `src/upnext.js`,

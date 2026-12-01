@@ -8,8 +8,8 @@ import { stopTv } from "@/tv/start";
 import { forgetLastSearch } from "./SearchScreen";
 
 const { keyboardProps } = vi.hoisted(() => ({ keyboardProps: vi.fn() }));
-vi.mock("@/tv/keyboard/GridKeyboard", async (original) => {
-  const { GridKeyboard } = await original<typeof import("@/tv/keyboard/GridKeyboard")>();
+vi.mock("@/tv/GridKeyboard", async (original) => {
+  const { GridKeyboard } = await original<typeof import("@/tv/GridKeyboard")>();
   return {
     GridKeyboard: (props: Parameters<typeof GridKeyboard>[0]) => {
       keyboardProps(props);

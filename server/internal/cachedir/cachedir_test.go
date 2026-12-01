@@ -170,16 +170,26 @@ func TestOpenCleansTemp(t *testing.T) {
 	if err := os.MkdirAll(stale, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	res, room := Open(cacheDir, "previews", "Preview thumbnails are paused.", 3, nil)
-	if res.Dir != filepath.Join(cacheDir, "previews") || res.Version != 3 || res.Room != room {
+	res := Open(cacheDir, "previews", "Preview thumbnails are paused.", 3, nil)
+	if res.Dir != filepath.Join(cacheDir, "previews") || res.Version != 3 || res.Room == nil {
 		t.Fatalf("Open returned unexpected results: %+v", res)
 	}
-	if room.Problem.Component != "previews" || room.Problem.Code != "cacheFull" ||
-		room.Problem.Message != "The cache disk is almost full. Preview thumbnails are paused." {
-		t.Fatalf("unexpected room problem: %+v", room.Problem)
+	if res.Room.Problem.Component != "previews" || res.Room.Problem.Code != "cacheFull" ||
+		res.Room.Problem.Message != "The cache disk is almost full. Preview thumbnails are paused." {
+		t.Fatalf("unexpected room problem: %+v", res.Room.Problem)
 	}
 	if _, err := os.Stat(filepath.Join(res.Dir, Temp)); !os.IsNotExist(err) {
 		t.Fatal("Open did not remove leftover Temp dir")
+	}
+}
+
+func TestPlaceWithNilRoom(t *testing.T) {
+	file := id.New()
+	f := &files{gens: map[id.ID]int64{file: 1}}
+	r := Results{Dir: filepath.Join(t.TempDir(), "results"), Generations: f.generations}
+	made, err := r.Place(context.Background(), build(t, r, "made"), file, 1)
+	if err != nil || !made || !r.Has(file, 1) {
+		t.Fatalf("Place with nil Room = %v, %v", made, err)
 	}
 }
 

@@ -8,8 +8,8 @@ import { mismatchLabel, trackLabel } from "@/i18n/playback";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { focusTv } from "@/tv/spatial";
+import { failureText, type PlayerFailure } from "./engine/reducer";
 import { playerButton } from "./PlayerMenu";
-import { failureText, type PlayerFailure } from "./reducer";
 
 type Props = {
   failure: PlayerFailure;

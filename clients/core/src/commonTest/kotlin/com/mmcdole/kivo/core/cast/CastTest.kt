@@ -150,7 +150,7 @@ class CastTest {
         assertEquals(SUBTITLES_OFF, status.subtitleTrackId)
         assertEquals(true, status.local)
         assertEquals(UpNext(UpNextPhase.CountingDown, 7), status.upNext)
-        assertTrue(status.playing)
+        assertTrue(status.hasPlay)
         assertNull(status.error)
     }
 
@@ -175,7 +175,7 @@ class CastTest {
     fun anIdleReceiverHasNoPlayAndNoSubtitle() {
         val status = CastStatus.parseOrNull("""{"type":"kivo.status","error":"signedOut","message":null}""")!!
 
-        assertFalse(status.playing)
+        assertFalse(status.hasPlay)
         assertNull(status.subtitleTrackId)
         assertEquals("signedOut", status.error)
         assertEquals(UpNext(), status.upNext)

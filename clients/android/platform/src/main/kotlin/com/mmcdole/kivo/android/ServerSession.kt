@@ -86,15 +86,11 @@ class ServerSession(val graph: AppGraph, val session: KivoSession) {
     }
 
     /** Signs out as [signOut] does, leaving for the sign-in screens to choose a server rather than for this one's sign-in code. */
-    fun signOutAndChangeServer() {
-        graph.changeServer()
-        signOut()
-    }
+    fun signOutAndChangeServer() = graph.core.signOutAndChangeServer()
 
     fun close() {
         if (bookPlayback.isInitialized()) books.close()
         scope.cancel()
         images.shutdown()
-        session.close()
     }
 }

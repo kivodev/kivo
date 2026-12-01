@@ -111,3 +111,13 @@ func (s *Service) WorkMarkers(ctx context.Context, work id.ID) (map[id.ID][]Mark
 	}
 	return out, nil
 }
+
+// workKind returns a work's kind. It returns "" when the work can't be
+// read, which gives its plays no markers.
+func (s *Service) workKind(ctx context.Context, work id.ID) catalog.WorkKind {
+	w, err := s.deps.Catalog.Work(ctx, work)
+	if err != nil {
+		return ""
+	}
+	return w.Kind
+}

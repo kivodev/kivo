@@ -189,7 +189,7 @@ func TestCrashMidRunMarksNothingGone(t *testing.T) {
 			crash()
 		}
 	}
-	err := h.s.scanFolder(runCtx, folder, ".")
+	err := h.scanFolder(runCtx, folder, ".")
 	fsys.onList = nil
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err %v", err)

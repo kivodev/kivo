@@ -7,7 +7,7 @@ import { FormError } from "@/components/FormError";
 import { Logo } from "@/components/Logo";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { useTvBack } from "@/tv/back";
 import { TvExitOnBack } from "@/tv/ExitDialog";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";

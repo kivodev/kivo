@@ -15,7 +15,7 @@ val Track.pickerName: TrackName get() = TrackName(name, title?.trim()?.takeIf { 
  * transcoded, a video's resolution, classed by its width as the server
  * classes versions ("H.264 1080p"), or audio's channels ("AAC 5.1").
  */
-fun Display.delivered(track: PlayTrack): String {
+internal fun Display.delivered(track: PlayTrack): String {
     val to = track.transcode
     val size = to?.width?.let { width ->
         resolution(

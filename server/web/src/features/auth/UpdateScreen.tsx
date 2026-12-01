@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { probeCompatibility, serverQueries, useProbeServer } from "@/api/server";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { TvExitOnBack } from "@/tv/ExitDialog";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { packagedServer } from "@/tv/packaged";

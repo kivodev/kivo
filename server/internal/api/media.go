@@ -60,13 +60,9 @@ func fontURL(hash string) string { return "fonts/" + hash }
 // declares.
 func (s *Server) serveFont(w http.ResponseWriter, r *http.Request) {
 	hash := r.PathValue("sha256")
-	f, found, err := s.deps.Subtitles.Font(r.Context(), callerOf(r.Context()).viewer, hash)
+	f, err := s.deps.Subtitles.Font(r.Context(), callerOf(r.Context()).viewer, hash)
 	if err != nil {
 		s.writeError(w, r, err)
-		return
-	}
-	if !found {
-		s.writeProblem(w, r, errNotFound)
 		return
 	}
 	h := w.Header()

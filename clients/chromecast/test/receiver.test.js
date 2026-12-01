@@ -34,10 +34,7 @@ function setup(t, routes = {}, { logLines, answer = () => ({}), castProtocol = 3
   const userAgent = 'Mozilla/5.0 (X11; Linux armv7l) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0 Safari/537.36 CrKey/1.56.500000 DeviceType/Chromecast';
   const r = new Receiver({ cf: fw.cf, ui, log, fetch: srv.fetch, userAgent });
   r.start({});
-  t.after(() => {
-    clearInterval(r.heartbeat);
-    for (const k of ['idleTimer', 'pausedTimer']) clearTimeout(r[k]);
-  });
+  t.after(() => r.dispose());
   return { r, fw, srv, ui, plays, player: fw.player, context: fw.context };
 }
 
@@ -504,4 +501,21 @@ test('a new token from a reconnecting sender is used from then on', async (t) =>
   await r.onMessage({ type: 'kivo.token', token: 'FRESH' });
   await r.beat();
   assert.equal(srv.requests.at(-1).auth, 'Bearer FRESH');
+});
+
+test('nested switching guards stay active across loadStarted and stopPlayer', async (t) => {
+  const { r, player, srv } = setup(t);
+  await player.senderLoad(senderLoad());
+  player.state = 'PLAYING';
+  let switchingAfterInner = false;
+  await r.withSwitching(async () => {
+    r.stopPlayer();
+    switchingAfterInner = r.switching;
+    await r.onFinished('STOPPED');
+    await r.onMediaError({ detailedErrorCode: 103 });
+  });
+  assert.equal(switchingAfterInner, true);
+  assert.equal(r.switching, false);
+  assert.equal(srv.requests.filter((q) => q.path.endsWith('/stop')).length, 0);
+  assert.equal(srv.requests.filter((q) => q.path.endsWith('/fallback')).length, 0);
 });

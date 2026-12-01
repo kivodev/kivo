@@ -2,8 +2,8 @@ import { useEffect, useEffectEvent, useReducer, useRef } from "react";
 import { deviceSettings } from "@/lib/deviceSettings";
 import { isTv } from "@/tv/flag";
 import { keepScreenOn } from "@/tv/tizen";
-import { PlayerController } from "./controller";
-import { initialPlayerState, isLive, playerReducer } from "./reducer";
+import { PlayerController } from "./engine/controller";
+import { initialPlayerState, isLive, playerReducer } from "./engine/reducer";
 import type { WatchSearch } from "./watchSearch";
 
 /**

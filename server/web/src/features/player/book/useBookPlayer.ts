@@ -1,7 +1,7 @@
 import { createContext, use } from "react";
 import type { WorkDetail } from "@/api/schemas";
-import type { PlayerController } from "./controller";
-import type { PlayerState } from "./reducer";
+import type { PlayerController } from "@/features/player/engine/controller";
+import type { PlayerState } from "@/features/player/engine/reducer";
 
 export type BookPlayer = {
   book: WorkDetail | undefined;

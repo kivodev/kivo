@@ -1,5 +1,6 @@
 import formats from "@shared/display/vectors/formats.json";
 import problems from "@shared/display/vectors/problems.json";
+import tracks from "@shared/display/vectors/tracks.json";
 import { describe, expect, it } from "vitest";
 import {
   formatBitrate,
@@ -13,6 +14,7 @@ import {
 } from "./format";
 import { describeReason } from "./playback";
 import { describePlayFailure, describePlayStopped, describeProblem, describeSubtitleFailure } from "./problems";
+import { languageName, output, type TrackOutput } from "./tracks";
 
 // The shared conformance vectors, which the core's tests also read. Each
 // case is an input and the words it should come out as.
@@ -65,4 +67,12 @@ describe("problems", () => {
     (f, out) =>
       expect(f.ended ? describePlayStopped(f.message) : describePlayFailure({ code: f.code ?? "", ...f })).toBe(out),
   );
+});
+
+describe("track vectors", () => {
+  it.each(tracks.languages as [string, string][])("language %j is %j", (tag, out) =>
+    expect(languageName(tag)).toBe(out),
+  );
+
+  it.each(tracks.outputs as [TrackOutput, string][])("output %j is %j", (o, out) => expect(output(o)).toBe(out));
 });

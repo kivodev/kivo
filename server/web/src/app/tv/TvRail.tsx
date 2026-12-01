@@ -28,173 +28,6 @@ export type RailLinkTarget =
   | { to: "/libraries/$libraryId"; params: { libraryId: string } };
 
 /**
- * Goes to a rail destination in place of the app's first history entry:
- * back to that entry, then replacing it once there. History then holds the
- * destination and the pages opened from it, however many times a person
- * goes from a page to the rail. Replacing only the page it's chosen from
- * would leave one entry more each time. The entry's index is the router's
- * own count of this app's entries, as its canGoBack uses.
- */
-export function useGoToDestination(): (link: RailLinkTarget) => void {
-  const router = useRouter();
-  return (link) => {
-    const index = router.history.location.state.__TSR_index ?? 0;
-    if (index <= 0) {
-      void router.navigate({ ...link, replace: true });
-      return;
-    }
-    const arrived = router.history.subscribe(() => {
-      arrived();
-      void router.navigate({ ...link, replace: true });
-    });
-    router.history.go(-index);
-  };
-}
-
-// Leaves the rail for the screen, if the screen has anything to focus.
-function leaveRail() {
-  if (firstTvFocusIn(TV_CONTENT) !== undefined) focusTv(TV_CONTENT);
-}
-
-// Right leaves the rail for the screen. The open rail covers the screen's
-// left edge, so the nearest item to the right isn't the one to go back to.
-function railArrow(direction: string) {
-  if (direction !== "right") return true;
-  leaveRail();
-  return false;
-}
-
-// A rail entry's part in the rail as it opens and closes: whether the rail
-// is open, and `onArrow` for the entry's arrows, which show a rail closed
-// on a choice again.
-type RailState = { open: boolean; onArrow: (direction: string) => boolean };
-
-// An entry's icon stays where it is as the rail opens, with its name beside
-// it. Closed, the rail recedes behind the screen: its icons are dimmed but
-// for the current screen's, which keeps the accent so the rail says where
-// the screen is without competing with its artwork. The entry just chosen
-// keeps focus in the closed rail while its screen loads, and shows it in
-// the accent, as the screen's own entry does, rather than filled.
-function itemClass(current: boolean, open: boolean): string {
-  return [
-    "flex h-(--layout-tv-rail-item-size) shrink-0 items-center gap-6 rounded-md px-4 text-lg font-medium",
-    current ? "text-accent" : "text-text-muted",
-    open ? "w-full focus:bg-text focus:text-bg" : "w-(--layout-tv-rail-item-size) focus:text-accent focus:opacity-100",
-    !open && !current ? "opacity-40" : "",
-  ].join(" ");
-}
-
-type RailEntryProps = {
-  railKey: RailKey;
-  current: boolean;
-  rail: RailState;
-  icon: ReactNode;
-  label: ReactNode;
-};
-
-/** An entry's name, beside its icon in the open rail, and for screen readers in the closed one. */
-function RailLabel({ open, children }: { open: boolean; children: ReactNode }) {
-  return (
-    <span data-part={open ? "tv-rail-label" : undefined} className={open ? "truncate" : "sr-only"}>
-      {children}
-    </span>
-  );
-}
-
-function RailLink({
-  railKey,
-  current,
-  rail,
-  icon,
-  label,
-  link,
-  onChoose,
-}: RailEntryProps & { link: RailLinkTarget; onChoose: (key: RailKey) => void }) {
-  const { open } = rail;
-  const { ref, attributes } = useTvFocusable<HTMLAnchorElement>({ focusKey: railKey, onArrow: rail.onArrow });
-  const goTo = useGoToDestination();
-  return (
-    <Link
-      ref={ref}
-      {...attributes}
-      {...link}
-      // Choosing the screen that's showing goes back to it. Another
-      // destination takes the place of the app's first history entry.
-      onClick={(e) => {
-        e.preventDefault();
-        if (current) leaveRail();
-        else {
-          onChoose(railKey);
-          goTo(link);
-        }
-      }}
-      data-tv-focus="button"
-      data-tv-fill=""
-      data-part="tv-rail-entry"
-      aria-current={current ? "page" : undefined}
-      className={itemClass(current, open)}
-    >
-      {icon}
-      <RailLabel open={open}>{label}</RailLabel>
-    </Link>
-  );
-}
-
-function MoreLibraries({
-  current,
-  rail,
-  expanded,
-  onExpand,
-}: Omit<RailEntryProps, "railKey" | "icon" | "label"> & { expanded: boolean; onExpand: () => void }) {
-  const { t } = useLingui();
-  const { open } = rail;
-  const { ref, attributes } = useTvFocusable<HTMLButtonElement>({ focusKey: railKeys.more, onArrow: rail.onArrow });
-  return (
-    <AriaButton
-      ref={ref}
-      {...attributes}
-      onPress={onExpand}
-      aria-expanded={expanded}
-      aria-current={current ? "page" : undefined}
-      aria-label={t`More libraries`}
-      data-tv-focus="button"
-      data-tv-fill=""
-      data-part="more-libraries"
-      className={itemClass(current, open)}
-    >
-      <Icon name="more" className="size-8 shrink-0" />
-      <RailLabel open={open}>
-        <Trans>More libraries</Trans>
-      </RailLabel>
-    </AriaButton>
-  );
-}
-
-function LibraryEntry({
-  library,
-  current,
-  rail,
-  onChoose,
-}: {
-  library: Library;
-  current: boolean;
-  rail: RailState;
-  onChoose: (key: RailKey) => void;
-}) {
-  return (
-    <RailLink
-      railKey={railKeys.library(library.id)}
-      link={{ to: "/libraries/$libraryId", params: { libraryId: library.id } }}
-      current={current}
-      rail={rail}
-      onChoose={onChoose}
-      icon={<LibraryKindIcon kind={library.kind} className="size-8 shrink-0" />}
-      label={library.name}
-    />
-  );
-}
-
-/**
  * The TV's left rail: Search, Home, Lists, a line, the pinned
  * libraries, More libraries, then Settings. It is a quiet column of icons at
  * the screen's left edge until focus moves onto it, then a panel with their
@@ -350,4 +183,171 @@ export function TvRail({ marked }: { marked: RailKey }) {
       </TvFocusGroup>
     </>
   );
+}
+
+/**
+ * Goes to a rail destination in place of the app's first history entry:
+ * back to that entry, then replacing it once there. History then holds the
+ * destination and the pages opened from it, however many times a person
+ * goes from a page to the rail. Replacing only the page it's chosen from
+ * would leave one entry more each time. The entry's index is the router's
+ * own count of this app's entries, as its canGoBack uses.
+ */
+export function useGoToDestination(): (link: RailLinkTarget) => void {
+  const router = useRouter();
+  return (link) => {
+    const index = router.history.location.state.__TSR_index ?? 0;
+    if (index <= 0) {
+      void router.navigate({ ...link, replace: true });
+      return;
+    }
+    const arrived = router.history.subscribe(() => {
+      arrived();
+      void router.navigate({ ...link, replace: true });
+    });
+    router.history.go(-index);
+  };
+}
+
+// A rail entry's part in the rail as it opens and closes: whether the rail
+// is open, and `onArrow` for the entry's arrows, which show a rail closed
+// on a choice again.
+type RailState = { open: boolean; onArrow: (direction: string) => boolean };
+
+type RailEntryProps = {
+  railKey: RailKey;
+  current: boolean;
+  rail: RailState;
+  icon: ReactNode;
+  label: ReactNode;
+};
+
+function RailLink({
+  railKey,
+  current,
+  rail,
+  icon,
+  label,
+  link,
+  onChoose,
+}: RailEntryProps & { link: RailLinkTarget; onChoose: (key: RailKey) => void }) {
+  const { open } = rail;
+  const { ref, attributes } = useTvFocusable<HTMLAnchorElement>({ focusKey: railKey, onArrow: rail.onArrow });
+  const goTo = useGoToDestination();
+  return (
+    <Link
+      ref={ref}
+      {...attributes}
+      {...link}
+      // Choosing the screen that's showing goes back to it. Another
+      // destination takes the place of the app's first history entry.
+      onClick={(e) => {
+        e.preventDefault();
+        if (current) leaveRail();
+        else {
+          onChoose(railKey);
+          goTo(link);
+        }
+      }}
+      data-tv-focus="button"
+      data-tv-fill=""
+      data-part="tv-rail-entry"
+      aria-current={current ? "page" : undefined}
+      className={itemClass(current, open)}
+    >
+      {icon}
+      <RailLabel open={open}>{label}</RailLabel>
+    </Link>
+  );
+}
+
+function LibraryEntry({
+  library,
+  current,
+  rail,
+  onChoose,
+}: {
+  library: Library;
+  current: boolean;
+  rail: RailState;
+  onChoose: (key: RailKey) => void;
+}) {
+  return (
+    <RailLink
+      railKey={railKeys.library(library.id)}
+      link={{ to: "/libraries/$libraryId", params: { libraryId: library.id } }}
+      current={current}
+      rail={rail}
+      onChoose={onChoose}
+      icon={<LibraryKindIcon kind={library.kind} className="size-8 shrink-0" />}
+      label={library.name}
+    />
+  );
+}
+
+function MoreLibraries({
+  current,
+  rail,
+  expanded,
+  onExpand,
+}: Omit<RailEntryProps, "railKey" | "icon" | "label"> & { expanded: boolean; onExpand: () => void }) {
+  const { t } = useLingui();
+  const { open } = rail;
+  const { ref, attributes } = useTvFocusable<HTMLButtonElement>({ focusKey: railKeys.more, onArrow: rail.onArrow });
+  return (
+    <AriaButton
+      ref={ref}
+      {...attributes}
+      onPress={onExpand}
+      aria-expanded={expanded}
+      aria-current={current ? "page" : undefined}
+      aria-label={t`More libraries`}
+      data-tv-focus="button"
+      data-tv-fill=""
+      data-part="more-libraries"
+      className={itemClass(current, open)}
+    >
+      <Icon name="more" className="size-8 shrink-0" />
+      <RailLabel open={open}>
+        <Trans>More libraries</Trans>
+      </RailLabel>
+    </AriaButton>
+  );
+}
+
+/** An entry's name, beside its icon in the open rail, and for screen readers in the closed one. */
+function RailLabel({ open, children }: { open: boolean; children: ReactNode }) {
+  return (
+    <span data-part={open ? "tv-rail-label" : undefined} className={open ? "truncate" : "sr-only"}>
+      {children}
+    </span>
+  );
+}
+
+// An entry's icon stays where it is as the rail opens, with its name beside
+// it. Closed, the rail recedes behind the screen: its icons are dimmed but
+// for the current screen's, which keeps the accent so the rail says where
+// the screen is without competing with its artwork. The entry just chosen
+// keeps focus in the closed rail while its screen loads, and shows it in
+// the accent, as the screen's own entry does, rather than filled.
+function itemClass(current: boolean, open: boolean): string {
+  return [
+    "flex h-(--layout-tv-rail-item-size) shrink-0 items-center gap-6 rounded-md px-4 text-lg font-medium",
+    current ? "text-accent" : "text-text-muted",
+    open ? "w-full focus:bg-text focus:text-bg" : "w-(--layout-tv-rail-item-size) focus:text-accent focus:opacity-100",
+    !open && !current ? "opacity-40" : "",
+  ].join(" ");
+}
+
+// Leaves the rail for the screen, if the screen has anything to focus.
+function leaveRail() {
+  if (firstTvFocusIn(TV_CONTENT) !== undefined) focusTv(TV_CONTENT);
+}
+
+// Right leaves the rail for the screen. The open rail covers the screen's
+// left edge, so the nearest item to the right isn't the one to go back to.
+function railArrow(direction: string) {
+  if (direction !== "right") return true;
+  leaveRail();
+  return false;
 }

@@ -230,13 +230,9 @@ func (h *handlers) ListDirectories(_ context.Context, req gen.ListDirectoriesReq
 	if path := deref(req.Params.Path); path == "" {
 		dirs = scan.PickerStarts()
 	} else {
-		var found bool
 		var err error
-		if dirs, found, err = scan.Directories(path); err != nil {
+		if dirs, err = scan.Directories(path); err != nil {
 			return nil, err
-		}
-		if !found {
-			return nil, errNotFound
 		}
 	}
 	items := make([]gen.Directory, len(dirs))

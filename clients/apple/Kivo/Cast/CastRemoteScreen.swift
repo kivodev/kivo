@@ -172,7 +172,7 @@ struct CastRemoteScreen: View {
         .font(.system(size: 21, weight: .medium))
         .buttonStyle(RemoteButtonStyle())
         .foregroundStyle(palette.onPlayer)
-        .disabled(cast.status?.playing != true)
+        .disabled(cast.status?.hasPlay != true)
     }
 }
 

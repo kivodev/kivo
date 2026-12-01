@@ -13,7 +13,7 @@ type Props = {
   /** Whether the media is playing or paused, so the skips and play work. */
   live: boolean;
   paused: boolean;
-  playRef: RefObject<HTMLButtonElement | null>;
+  playRef?: RefObject<HTMLButtonElement | null>;
   onPrevious: () => void;
   onSkip: (deltaMs: number) => void;
   onTogglePlay: () => void;

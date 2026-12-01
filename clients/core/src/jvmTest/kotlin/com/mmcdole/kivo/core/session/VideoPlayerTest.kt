@@ -156,10 +156,10 @@ class VideoPlayerTest {
         assertEquals("plays/p1/media", engine.loads.single().url)
         val screen = player.screen.value
         assertFalse(screen.offline)
-        assertNull(screen.downloadSource)
+        assertNull(screen.convertedFrom)
         assertEquals("m1", screen.work?.id)
         assertEquals("v1", screen.version?.id)
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -176,8 +176,8 @@ class VideoPlayerTest {
         val screen = player.screen.value
         assertTrue(screen.offline)
         assertEquals("e1", screen.work?.id, "the work as it was downloaded")
-        assertNull(screen.downloadSource?.convertedFrom, "a download of the file as it is")
-        player.dispose()
+        assertNull(screen.convertedFrom, "a download of the file as it is")
+        player.close()
     }
 
     @Test
@@ -189,7 +189,7 @@ class VideoPlayerTest {
         assertEquals(PlayerExit.Back, player.screen.first { it.exit != null }.exit)
         assertTrue(engine.loads.isEmpty())
         assertEquals(emptyList(), p.starts)
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -200,7 +200,7 @@ class VideoPlayerTest {
 
         assertNull(player.screen.value.next)
         assertEquals(PlayerExit.Back, player.end(engine))
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -211,7 +211,7 @@ class VideoPlayerTest {
 
         assertEquals("e2", player.screen.first { it.next != null }.next?.id)
         assertEquals(PlayerExit.Next(PlayChoice("e2"), downloadId = null), player.end(engine))
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -224,7 +224,7 @@ class VideoPlayerTest {
         player.screen.first { it.next != null }
         player.playNext()
         assertEquals(PlayerExit.Next(PlayChoice("e2"), downloadId = "d2"), player.screen.first { it.exit != null }.exit, "Play now, from the download")
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -235,7 +235,7 @@ class VideoPlayerTest {
 
         assertNull(player.screen.value.next)
         assertEquals(PlayerExit.Series("s1"), player.end(engine))
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -246,7 +246,7 @@ class VideoPlayerTest {
         val player = p.session().playback.videoPlayer(engine, PlayChoice("e2"), hideControlsAfterMs = 3_000, downloadId = "d2").playing(engine)
 
         assertEquals(PlayerExit.Back, player.end(engine), "not its series' page, even with the server there")
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -260,14 +260,14 @@ class VideoPlayerTest {
 
         assertNull(alone.screen.value.next, "its next isn't downloaded, and the server doesn't answer")
         assertEquals(PlayerExit.Back, alone.end(engine), "so it ends as the last one does: back, as its series needs the server")
-        alone.dispose()
+        alone.close()
 
         p.downloaded("d2", last)
         val engine2 = FakeEngine()
         val player = session.playback.videoPlayer(engine2, PlayChoice("e1"), hideControlsAfterMs = 3_000, downloadId = "d1").playing(engine2)
         assertEquals("e2", player.screen.first { it.next != null }.next?.id, "as it was downloaded")
         assertEquals(PlayerExit.Next(PlayChoice("e2"), downloadId = "d2"), player.end(engine2))
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -278,7 +278,7 @@ class VideoPlayerTest {
 
         val qualities = player.screen.first { it.qualities.size > 2 }.qualities
         assertEquals(listOf(Quality.Auto, Quality.Original, Quality.Limit(8_000_000)), qualities.map(QualityOption::quality))
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -297,7 +297,7 @@ class VideoPlayerTest {
         player.chooseQuality(Quality.Original)
         player.playing(engine, "p3")
         assertEquals(listOf("b"), player.screen.first { it.previews?.manifest?.sheets == listOf("b") }.previews?.manifest?.sheets)
-        player.dispose()
+        player.close()
     }
 
     @Test
@@ -324,6 +324,6 @@ class VideoPlayerTest {
         advanceTimeBy(60_000)
         runCurrent()
         assertTrue(player.screen.value.ui.controlsShown, "and so does a pause")
-        player.dispose()
+        player.close()
     }
 }

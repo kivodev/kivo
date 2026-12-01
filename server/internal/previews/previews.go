@@ -62,19 +62,18 @@ type Service struct {
 	// results holds each file's previews at a generation, in
 	// cache/previews/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    *health.Room
 }
 
 // New returns the service. It removes anything an interrupted run left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	results, room := cachedir.Open(d.CacheDir, "previews", "Preview thumbnails are paused.", 0, d.Catalog.Generations)
-	return &Service{db: db, q: dbq.New(db.Reader()), deps: d, results: results, room: room}
+	results := cachedir.Open(d.CacheDir, "previews", "Preview thumbnails are paused.", 0, d.Catalog.Generations)
+	return &Service{db: db, q: dbq.New(db.Reader()), deps: d, results: results}
 }
 
 // Health implements health.Reporter. It reports a full cache disk.
 func (s *Service) Health(ctx context.Context) []health.Problem {
-	return s.room.Health(ctx)
+	return s.results.Room.Health(ctx)
 }
 
 // Tasks returns the package's tasks for cmd/kivo to add. Previews are made
@@ -136,12 +135,12 @@ func (s *Service) make(ctx context.Context, file id.ID) error {
 	case s.results.Has(f.ID, f.Generation):
 		return s.settle(ctx, f, nil) // the previews were made before they were recorded
 	}
-	if err := s.room.Check(); err != nil {
+	if err := s.results.Room.Check(); err != nil {
 		return err
 	}
 	tmp, err := cachedir.MakeTemp(s.results.Dir)
 	if err != nil {
-		return s.room.Err(err)
+		return s.results.Room.Err(err)
 	}
 	defer os.RemoveAll(tmp)
 	start := time.Now()
@@ -155,11 +154,11 @@ func (s *Service) make(ctx context.Context, file id.ID) error {
 	case errors.Is(err, media.ErrSourceCorrupt), errors.Is(err, media.ErrUnsupported):
 		return s.settle(ctx, f, err) // an unreadable file, an ffmpeg without tone mapping, or a picture of unknown size
 	case err != nil:
-		return s.room.Err(err)
+		return s.results.Room.Err(err)
 	}
 	b, _ := json.Marshal(p)
 	if err := os.WriteFile(filepath.Join(tmp, manifestFile), b, 0o644); err != nil {
-		return s.room.Err(err)
+		return s.results.Room.Err(err)
 	}
 	if made, err := s.results.Place(ctx, tmp, f.ID, f.Generation); !made || err != nil {
 		return err

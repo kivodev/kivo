@@ -6,18 +6,18 @@ import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
+import { failureText } from "@/features/player/engine/reducer";
+import { KeyDispatcher } from "@/features/player/keyDispatcher";
+import { backMs, forwardMs, type KeyCommand, mediaKeyCommand } from "@/features/player/keys";
+import { SkipControls } from "@/features/player/SkipControls";
+import { useMediaSession } from "@/features/player/useMediaSession";
+import { usePlayerKeys } from "@/features/player/usePlayerKeys";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { TV_DOCK } from "@/tv/spatial";
-import { KeyDispatcher } from "./keyDispatcher";
-import { backMs, forwardMs, type KeyCommand, mediaKeyCommand } from "./keys";
 import { NowPlaying } from "./NowPlaying";
-import { failureText } from "./reducer";
-import { SkipControls } from "./SkipControls";
 import { useBookPlayer } from "./useBookPlayer";
 import { useListening } from "./useListening";
-import { useMediaSession } from "./useMediaSession";
-import { usePlayerKeys } from "./usePlayerKeys";
 
 /**
  * MiniPlayer is the docked mini player. It sits above the bottom bar on

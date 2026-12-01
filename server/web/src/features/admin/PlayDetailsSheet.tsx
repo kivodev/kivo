@@ -4,12 +4,118 @@ import type { ClientDevice, Play, PlayTrack, Track } from "@/api/schemas";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { ModalDialog } from "@/components/ModalDialog";
-import { codecName, hdrName, trackBrief, trackChange } from "@/components/trackLabels";
 import { episodeCode } from "@/features/browse/WorkCard";
 import { usePlatformName } from "@/i18n/display";
 import { formatBitrate, formatClock, formatTimeOfDay, formatTimes } from "@/i18n/format";
 import { describeReason, mismatchLabel, playMethod } from "@/i18n/playback";
+import { codecName, hdrName, trackBrief, trackChange } from "@/i18n/tracks";
 import { aheadOf, methodBadge, PlayArt, PlayProgress, StopDialog, selectedOf, sourceOf, titleOf } from "./playSummary";
+
+/** Side sheet showing an active play's full details and stop action. */
+export function PlayDetailsSheet({ play, onClose }: { play: Play | undefined; onClose: () => void }) {
+  return (
+    <ModalDialog
+      isOpen={play !== undefined}
+      onClose={onClose}
+      title={play ? titleOf(play).title : ""}
+      image={play && <PlayThumb play={play} />}
+      subtitle={play && aboutOf(play)}
+      width="form"
+      placement="side"
+      part="play-details"
+    >
+      {play && <PlayDetails play={play} onStopped={onClose} />}
+    </ModalDialog>
+  );
+}
+
+/**
+ * A play's details. They show who is playing, on what device and where.
+ * Then come the progress with how far a transcode has encoded ahead, the
+ * method, each track from source to what's sent with the reason, the
+ * transcoder and the bandwidth, the diagnostics, and Stop stream.
+ */
+function PlayDetails({ play, onStopped }: { play: Play; onStopped: () => void }) {
+  const { t } = useLingui();
+  const [diagnostics, setDiagnostics] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const duration = play.durationMs ?? play.work?.durationMs;
+  const method = playMethod(play.tracks);
+  const repackaged = method === "directStream" && selectedOf(play).some((t) => t.reason === "containerUnsupported");
+  const stats = usePlayStats(play);
+  const device = useDeviceLine(play.device);
+  const transcode = play.transcode;
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-2">
+        <p className="flex justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate">{[play.username, play.clientName].filter(Boolean).join(" · ")}</span>
+          <span className="shrink-0 text-text-muted">
+            {[play.local ? t`Local` : t`Remote`, play.address].filter(Boolean).join(" · ")}
+          </span>
+        </p>
+        {device && (
+          <p data-part="play-device" className="truncate text-xs text-text-muted">
+            {device}
+          </p>
+        )}
+        <PlayProgress play={play} on="panel" />
+        <p className="flex justify-between gap-3 text-xs text-text-muted tabular-nums">
+          <span>
+            {formatClock(play.positionMs)}
+            {duration ? ` / ${formatClock(duration)}` : ""}
+          </span>
+          <span>{t`Started ${formatTimeOfDay(play.startedAt)}`}</span>
+        </p>
+      </div>
+      <section className="flex flex-col gap-1.5">
+        <p className="flex items-center gap-2 font-semibold">
+          <span
+            aria-hidden="true"
+            className={`size-2 rounded-full ${method === "directPlay" ? "bg-success" : "bg-warning"}`}
+          />
+          {methodBadge(play)}
+        </p>
+        {repackaged && (
+          <p className="text-sm text-text-muted">
+            <Trans>Repackaged for this device</Trans>
+          </p>
+        )}
+      </section>
+      <PlayTracks play={play} />
+      {(stats.length > 0 || transcode?.command) && (
+        <section className="flex flex-col gap-3 border-t border-border pt-5">
+          {stats.length > 0 && <Stats stats={stats} />}
+          {transcode?.command && (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="-ml-3 self-start"
+                onPress={() => setDiagnostics((open) => !open)}
+              >
+                {diagnostics ? <Trans>Hide diagnostics</Trans> : <Trans>Show diagnostics</Trans>}
+              </Button>
+              {diagnostics && (
+                <div className="text-sm text-text-muted">
+                  <TranscodeDiagnostics transcode={transcode} />
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      <footer className="mt-1 flex flex-col gap-2.5">
+        <Button onPress={() => setStopping(true)}>
+          <span className="text-danger">
+            <Trans>Stop stream…</Trans>
+          </span>
+        </Button>
+        <StopDialog play={play} isOpen={stopping} onClose={() => setStopping(false)} onStopped={onStopped} />
+      </footer>
+    </div>
+  );
+}
 
 /** The details' thumbnail: the card's artwork, or a book's square cover. */
 function PlayThumb({ play }: { play: Play }) {
@@ -36,37 +142,6 @@ function PlayThumb({ play }: { play: Play }) {
 function aboutOf(play: Play): string | undefined {
   const work = play.work;
   return work?.episode ? [episodeCode(work), work.title].join(" · ") : titleOf(play).detail;
-}
-
-/** Reasons that a subtitle gives, which a video converted to carry it shares. */
-const subtitleReasons = ["subtitleCodecUnsupported", "burnSubtitlesEnabled", "subtitlePreparing"];
-
-/**
- * Why a track isn't sent as it is. Names the specific codec or HDR format
- * when the source has one, marks video converted for burned-in subtitles,
- * and falls back to the shared reason description.
- */
-function useBriefReason() {
-  const { t } = useLingui();
-  return (code: string, track: PlayTrack, source: Track | undefined, burned: boolean): string => {
-    const codec = source && codecName(source.codec);
-    const hdr = source?.video?.hdr && hdrName(source.video.hdr);
-    // Video converted to burn in subtitles says so. The subtitles' row says why.
-    if (track.type !== "subtitle" && burned && subtitleReasons.includes(code)) return t`Burned-in subtitles`;
-    switch (code) {
-      case "videoCodecUnsupported":
-      case "audioCodecUnsupported":
-        return codec ? t`Can't play ${codec}` : describeReason(code);
-      case "streamCodecUnsupported":
-        return codec ? t`Can't stream ${codec}` : describeReason(code);
-      case "subtitleCodecUnsupported":
-        return codec ? t`Can't show ${codec}` : describeReason(code);
-      case "videoHdrUnsupported":
-        return hdr ? t`Can't show ${hdr}` : describeReason(code);
-      default:
-        return describeReason(code);
-    }
-  };
 }
 
 /**
@@ -123,6 +198,37 @@ function PlayTracks({ play }: { play: Play }) {
       </tbody>
     </table>
   );
+}
+
+/** Reasons that a subtitle gives, which a video converted to carry it shares. */
+const subtitleReasons = ["subtitleCodecUnsupported", "burnSubtitlesEnabled", "subtitlePreparing"];
+
+/**
+ * Why a track isn't sent as it is. Names the specific codec or HDR format
+ * when the source has one, marks video converted for burned-in subtitles,
+ * and falls back to the shared reason description.
+ */
+function useBriefReason() {
+  const { t } = useLingui();
+  return (code: string, track: PlayTrack, source: Track | undefined, burned: boolean): string => {
+    const codec = source && codecName(source.codec);
+    const hdr = source?.video?.hdr && hdrName(source.video.hdr);
+    // Video converted to burn in subtitles says so. The subtitles' row says why.
+    if (track.type !== "subtitle" && burned && subtitleReasons.includes(code)) return t`Burned-in subtitles`;
+    switch (code) {
+      case "videoCodecUnsupported":
+      case "audioCodecUnsupported":
+        return codec ? t`Can't play ${codec}` : describeReason(code);
+      case "streamCodecUnsupported":
+        return codec ? t`Can't stream ${codec}` : describeReason(code);
+      case "subtitleCodecUnsupported":
+        return codec ? t`Can't show ${codec}` : describeReason(code);
+      case "videoHdrUnsupported":
+        return hdr ? t`Can't show ${hdr}` : describeReason(code);
+      default:
+        return describeReason(code);
+    }
+  };
 }
 
 /**
@@ -220,111 +326,5 @@ function TranscodeDiagnostics({ transcode }: { transcode: NonNullable<Play["tran
         </div>
       )}
     </dl>
-  );
-}
-
-/**
- * A play's details. They show who is playing, on what device and where.
- * Then come the progress with how far a transcode has encoded ahead, the
- * method, each track from source to what's sent with the reason, the
- * transcoder and the bandwidth, the diagnostics, and Stop stream.
- */
-function PlayDetails({ play, onStopped }: { play: Play; onStopped: () => void }) {
-  const { t } = useLingui();
-  const [diagnostics, setDiagnostics] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const duration = play.durationMs ?? play.work?.durationMs;
-  const method = playMethod(play.tracks);
-  const repackaged = method === "directStream" && selectedOf(play).some((t) => t.reason === "containerUnsupported");
-  const stats = usePlayStats(play);
-  const device = useDeviceLine(play.device);
-  const transcode = play.transcode;
-  return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-2">
-        <p className="flex justify-between gap-3 text-sm">
-          <span className="min-w-0 truncate">{[play.username, play.clientName].filter(Boolean).join(" · ")}</span>
-          <span className="shrink-0 text-text-muted">
-            {[play.local ? t`Local` : t`Remote`, play.address].filter(Boolean).join(" · ")}
-          </span>
-        </p>
-        {device && (
-          <p data-part="play-device" className="truncate text-xs text-text-muted">
-            {device}
-          </p>
-        )}
-        <PlayProgress play={play} on="panel" />
-        <p className="flex justify-between gap-3 text-xs text-text-muted tabular-nums">
-          <span>
-            {formatClock(play.positionMs)}
-            {duration ? ` / ${formatClock(duration)}` : ""}
-          </span>
-          <span>{t`Started ${formatTimeOfDay(play.startedAt)}`}</span>
-        </p>
-      </div>
-      <section className="flex flex-col gap-1.5">
-        <p className="flex items-center gap-2 font-semibold">
-          <span
-            aria-hidden="true"
-            className={`size-2 rounded-full ${method === "directPlay" ? "bg-success" : "bg-warning"}`}
-          />
-          {methodBadge(play)}
-        </p>
-        {repackaged && (
-          <p className="text-sm text-text-muted">
-            <Trans>Repackaged for this device</Trans>
-          </p>
-        )}
-      </section>
-      <PlayTracks play={play} />
-      {(stats.length > 0 || transcode?.command) && (
-        <section className="flex flex-col gap-3 border-t border-border pt-5">
-          {stats.length > 0 && <Stats stats={stats} />}
-          {transcode?.command && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="-ml-3 self-start"
-                onPress={() => setDiagnostics((open) => !open)}
-              >
-                {diagnostics ? <Trans>Hide diagnostics</Trans> : <Trans>Show diagnostics</Trans>}
-              </Button>
-              {diagnostics && (
-                <div className="text-sm text-text-muted">
-                  <TranscodeDiagnostics transcode={transcode} />
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
-      <footer className="mt-1 flex flex-col gap-2.5">
-        <Button onPress={() => setStopping(true)}>
-          <span className="text-danger">
-            <Trans>Stop stream…</Trans>
-          </span>
-        </Button>
-        <StopDialog play={play} isOpen={stopping} onClose={() => setStopping(false)} onStopped={onStopped} />
-      </footer>
-    </div>
-  );
-}
-
-/** Side sheet showing an active play's full details and stop action. */
-export function PlayDetailsSheet({ play, onClose }: { play: Play | undefined; onClose: () => void }) {
-  return (
-    <ModalDialog
-      isOpen={play !== undefined}
-      onClose={onClose}
-      title={play ? titleOf(play).title : ""}
-      image={play && <PlayThumb play={play} />}
-      subtitle={play && aboutOf(play)}
-      width="form"
-      placement="side"
-      part="play-details"
-    >
-      {play && <PlayDetails play={play} onStopped={onClose} />}
-    </ModalDialog>
   );
 }

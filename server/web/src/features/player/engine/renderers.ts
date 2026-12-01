@@ -4,9 +4,9 @@ import modernWasmUrl from "jassub/dist/wasm/jassub-worker-modern.wasm?url";
 import jassubWorkerUrl from "jassub/dist/worker/worker.js?worker&url";
 import { PgsRenderer } from "libpgs";
 import pgsWorkerUrl from "libpgs/dist/libpgs.worker.js?url";
-import fallbackCjkUrl from "./fonts/kivo-fallback-cjk.woff2?url";
-import fallbackLatinUrl from "./fonts/kivo-fallback-latin-400.woff2?url";
-import fallbackLatinBoldUrl from "./fonts/kivo-fallback-latin-700.woff2?url";
+import fallbackCjkUrl from "@/features/player/fonts/kivo-fallback-cjk.woff2?url";
+import fallbackLatinUrl from "@/features/player/fonts/kivo-fallback-latin-400.woff2?url";
+import fallbackLatinBoldUrl from "@/features/player/fonts/kivo-fallback-latin-700.woff2?url";
 
 // Safari's own HLS player never calls requestVideoFrameCallback, which
 // JASSUB draws on, so a renderer there would never draw. frameClock stands

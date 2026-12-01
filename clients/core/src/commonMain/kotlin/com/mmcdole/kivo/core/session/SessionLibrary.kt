@@ -304,12 +304,12 @@ class SessionLibrary internal constructor(
         connection.works.searchWorks(query, limit).result().also(seen::read)
 
     @Throws(CancellationException::class)
-    suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> =
+    internal suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> =
         done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result() }
 
     /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
     @Throws(CancellationException::class)
-    suspend fun removeFromContinue(workId: String): Done<Unit> = done { connection.works.removeFromContinue(workId).check() }
+    internal suspend fun removeFromContinue(workId: String): Done<Unit> = done { connection.works.removeFromContinue(workId).check() }
 
     /** The marks a card's or a page's actions make, outliving the screen, and the failures among them to show. */
     val marks = WorkMarks(this, scope)

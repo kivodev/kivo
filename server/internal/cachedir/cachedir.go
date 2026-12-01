@@ -76,22 +76,21 @@ type Results struct {
 // monitor, and removes anything an interrupted run left in its Temp folder.
 // paused names what stops when the cache disk fills, as in "Preview thumbnails
 // are paused."
-func Open(cacheDir, component, paused string, version int, generations func(ctx context.Context, files []id.ID) (map[id.ID]int64, error)) (Results, *health.Room) {
-	room := &health.Room{
-		Dir: cacheDir,
-		Problem: health.Problem{
-			Component: component, Code: "cacheFull",
-			Message: "The cache disk is almost full. " + paused,
-		},
-	}
+func Open(cacheDir, component, paused string, version int, generations func(ctx context.Context, files []id.ID) (map[id.ID]int64, error)) Results {
 	res := Results{
 		Dir:         filepath.Join(cacheDir, component),
 		Version:     version,
 		Generations: generations,
-		Room:        room,
+		Room: &health.Room{
+			Dir: cacheDir,
+			Problem: health.Problem{
+				Component: component, Code: "cacheFull",
+				Message: "The cache disk is almost full. " + paused,
+			},
+		},
 	}
 	_ = os.RemoveAll(filepath.Join(res.Dir, Temp))
-	return res, room
+	return res
 }
 
 // PruneMissing lists the items recorded as made, keeps those for which present
@@ -147,7 +146,11 @@ func (r Results) Place(ctx context.Context, tmp string, file id.ID, gen int64) (
 		slog.DebugContext(ctx, filepath.Base(r.Dir)+": stale result dropped", "file", file)
 		return false, nil
 	}
-	return true, r.Room.Err(atomicfile.RenameDir(tmp, r.Path(file, gen)))
+	err = atomicfile.RenameDir(tmp, r.Path(file, gen))
+	if r.Room != nil {
+		err = r.Room.Err(err)
+	}
+	return true, err
 }
 
 // pruneStep is how many files Prune looks at between progress reports

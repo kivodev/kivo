@@ -11,11 +11,11 @@ import { Logo } from "@/components/Logo";
 import { ServerAddress, serverAddress } from "@/components/ServerAddress";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
-import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { usePlatformName } from "@/i18n/display";
 import { formatTimeAgo } from "@/i18n/format";
 import { describeProblem } from "@/i18n/problems";
 import { currentBrowser } from "@/lib/browser";
+import { useDocumentTitle } from "@/lib/useDocumentTitle";
 import { TvExitOnBack } from "@/tv/ExitDialog";
 
 const linkRoute = getRouteApi("/link");
