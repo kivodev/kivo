@@ -295,8 +295,9 @@ func TestEnqueuedItemsRunNowWithoutTheBacklog(t *testing.T) {
 		synctest.Wait()
 		h.r.Enqueue("markers", ids[0], ids[4])
 		synctest.Wait()
-		if s := h.status("markers"); !s.Running || len(s.Items) != 1 || s.Items[0].ID != ids[3] {
-			t.Fatalf("%+v: want the first enqueued in flight, alone", s.Items)
+		items := h.r.Items("markers")
+		if s := h.status("markers"); !s.Running || len(items) != 1 || items[0].ID != ids[3] {
+			t.Fatalf("%+v: want the first enqueued in flight, alone", items)
 		}
 		if asked := h.r.Asked("markers"); !slices.Equal(asked, []id.ID{ids[4], ids[0]}) {
 			t.Fatalf("asked %v, want the rest in the order enqueued", asked)
@@ -605,7 +606,7 @@ func TestOnDemandDoesWhatItFindsAtStartup(t *testing.T) {
 		h := newHarness(t, Task{Name: "downloads", Schedule: OnDemand, Unstoppable: true, Work: w})
 		h.window(6, 2)
 		h.start()
-		if s := h.status("downloads"); !s.Running || len(s.Items) != 1 || s.Total != 0 {
+		if s := h.status("downloads"); !s.Running || len(h.r.Items("downloads")) != 1 || s.Total != 0 {
 			t.Fatalf("%+v, want one found at startup in flight, with no count", s)
 		}
 		sleep(3 * time.Minute)
@@ -718,7 +719,7 @@ func TestRunNowOnAFuncTask(t *testing.T) {
 		}
 		synctest.Wait()
 		s := h.status("prune-previews")
-		if !s.Running || s.Done != 1 || s.Total != 4 || len(s.Items) != 0 || h.r.Busy()["prune-previews"] != 1 {
+		if !s.Running || s.Done != 1 || s.Total != 4 || len(h.r.Items("prune-previews")) != 0 || h.r.Busy()["prune-previews"] != 1 {
 			t.Fatalf("in flight: %+v, busy %v, want running at 1 of 4 with no items", s, h.r.Busy())
 		}
 		sleep(time.Hour)

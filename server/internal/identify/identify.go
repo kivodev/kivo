@@ -231,12 +231,12 @@ func (i *Identifier) identify(ctx context.Context, lib catalog.Library, f catalo
 		return err
 	}
 	defer unlock()
-	p, units, err := i.classifyFolder(ctx, lib, f)
+	units, err := i.classifyFolder(ctx, lib, f)
 	if err != nil {
 		return err
 	}
 	for _, u := range units {
-		s, err := i.unitSnapshot(lib, p, u)
+		s, err := i.unitSnapshot(lib, u)
 		if err != nil {
 			return err
 		}

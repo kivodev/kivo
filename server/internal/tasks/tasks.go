@@ -180,8 +180,7 @@ type Status struct {
 	// PendingCount is how many items are left for the next run, while no
 	// run is working.
 	PendingCount int
-	Failures     int    // items that failed for good
-	Items        []Item // items in flight, as Runner.Items lists them
+	Failures     int // items that failed for good
 }
 
 // Outcome is how a run ended.

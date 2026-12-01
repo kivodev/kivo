@@ -22,7 +22,6 @@ import (
 type run struct {
 	s       *Scanner
 	folder  catalog.Folder
-	lib     catalog.Library
 	files   files // the names the library's kind catalogues
 	fsys    fs.FS
 	dir     string // where the run starts, or "." for the whole folder
@@ -135,7 +134,7 @@ func (s *Scanner) newRun(ctx context.Context, folder catalog.Folder, dir string)
 		return nil, err
 	}
 	r := &run{
-		s: s, folder: folder, lib: lib, files: filesOf(lib.Kind), dir: dir, now: time.Now(),
+		s: s, folder: folder, files: filesOf(lib.Kind), dir: dir, now: time.Now(),
 		known: make(map[string]dbq.ListDirsRow, len(dirs)), kids: map[string][]string{},
 		listed: map[string]dirState{}, seen: map[string]bool{}, visits: map[dirKey]bool{},
 	}
