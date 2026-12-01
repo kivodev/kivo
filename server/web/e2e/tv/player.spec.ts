@@ -450,12 +450,9 @@ test("Back from a play started on an episode's card returns to that card", async
   await press(page, "Enter");
   await expect(page).toHaveURL(/\/watch\//);
   await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(1);
-  // The first Back shows the controls if they've hidden; with them up it leaves.
-  await expect
-    .poll(async () => {
-      await back(page);
-      return new URL(page.url()).pathname.startsWith("/works/");
-    })
-    .toBe(true);
+  // Back hides the controls while they show, and leaves once they've hidden.
+  await waitHidden(page);
+  await back(page);
+  await expect(page).toHaveURL(/\/works\//);
   await expectFocus(page, { key: card ?? "" });
 });
