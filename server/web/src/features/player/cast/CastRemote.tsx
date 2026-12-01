@@ -96,6 +96,9 @@ export function CastRemote() {
   const subtitle = status?.subtitleTrackId ?? "off";
   const problem = failure ?? (status?.error === "serverUnreachable" ? t`Can't reach the server.` : undefined);
   const [menu, setMenu] = useState<"tracks" | "settings">();
+  // Closing a menu leaves alone a menu opened from it, as Audio & Subtitles from Playback Settings.
+  const openChange = (name: "tracks" | "settings") => (open: boolean) =>
+    setMenu((current) => (open ? name : current === name ? undefined : current));
   const tracksRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const next = status?.nextWorkId;
@@ -220,7 +223,7 @@ export function CastRemote() {
                   castLink.send(castMessages.setDialogueBoost(on));
                 }}
                 isOpen={menu === "tracks"}
-                onOpenChange={(open) => setMenu(open ? "tracks" : undefined)}
+                onOpenChange={openChange("tracks")}
                 triggerRef={tracksRef}
               />
             )}
@@ -236,7 +239,7 @@ export function CastRemote() {
               onVersion={(versionId) => castLink.send(castMessages.setVersion(versionId))}
               onSpeed={(rate) => castLink.setRate(rate)}
               isOpen={menu === "settings"}
-              onOpenChange={(open) => setMenu(open ? "settings" : undefined)}
+              onOpenChange={openChange("settings")}
               triggerRef={tracks ? undefined : tracksRef}
             />
           </div>

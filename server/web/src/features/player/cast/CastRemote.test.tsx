@@ -1,4 +1,4 @@
-import { act } from "@testing-library/react";
+import { act, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { locationOf, renderApp, screen } from "@/test/render";
 import { mockIds, serveMockApi } from "@/test/server";
@@ -52,9 +52,10 @@ const tv = vi.hoisted(() => {
   };
   return {
     sdk,
-    /** Sends the receiver's media status, playing the work. */
-    plays(workId: string) {
+    /** Sends the receiver's media status, playing the work, with the receiver's status when given. */
+    plays(workId: string, status?: Record<string, unknown>) {
       media = {
+        customData: status && { status },
         media: { contentId: workId, duration: 3600 },
         playerState: "PLAYING",
         idleReason: null,
@@ -82,5 +83,18 @@ describe("CastRemote", () => {
     // A bounce back would navigate right after the next episode shows.
     await new Promise((r) => setTimeout(r, 50));
     expect(locationOf(router)).toBe(`/watch/${nextId}`);
+  });
+
+  it("opens Audio & Subtitles from Playback Settings", async () => {
+    const api = serveMockApi();
+    const versionId = api.works[mockIds.dunePartTwo]?.versions[0]?.id;
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await screen.findByText("Casting to Living Room TV");
+    act(() => tv.plays(mockIds.dunePartTwo, { workId: mockIds.dunePartTwo, versionId }));
+
+    await user.click(await screen.findByRole("button", { name: "Playback Settings" }));
+    const settings = await screen.findByRole("menu", { name: "Playback Settings" });
+    await user.click(within(settings).getByRole("menuitem", { name: "Audio & Subtitles" }));
+    expect(await screen.findByRole("menu", { name: "Audio & Subtitles" })).toBeInTheDocument();
   });
 });
