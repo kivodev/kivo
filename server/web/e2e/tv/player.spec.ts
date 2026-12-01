@@ -336,7 +336,10 @@ test("Playback Settings: Down moves along its rows, Right opens a list on its ch
   await expectFocus(page, { name: /^Auto/ });
   await press(page, "ArrowLeft");
   await expectFocus(page, { name: /^Quality/ });
-  await press(page, "Enter", "ArrowUp");
+  // The list moves focus to its choice a frame after it opens.
+  await press(page, "Enter");
+  await expectFocus(page, { name: /^Auto/ });
+  await press(page, "ArrowUp");
   await expectFocus(page, { name: /^Quality$/ });
   await press(page, "Enter");
   await expectFocus(page, { name: /^Quality/ });
