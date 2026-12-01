@@ -19,10 +19,8 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,16 +59,10 @@ import com.mmcdole.kivo.core.display.pickerName
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.play.PlayerStatus
-import com.mmcdole.kivo.core.player.SKIP_BACK_MS
-import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.session.PlayerExit
 import com.mmcdole.kivo.core.settings.Quality
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
-import kotlinx.coroutines.delay
-
-/** A double tap's skips on one side add up while each comes within this long of the last. */
-private const val BURST_MS = 900L
 
 /**
  * The video player, full screen and landscape: the video and its
@@ -146,27 +138,13 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
         Video(state.surface, screen)
         if (state.pictureInPicture) return@Box
 
-        var burst by remember { mutableStateOf<Burst?>(null) }
-        LaunchedEffect(burst) {
-            if (burst != null) {
-                delay(BURST_MS)
-                burst = null
-            }
-        }
         VideoGestures(
             onTap = model::toggleControls,
-            onSkip = { forward ->
-                if (live) {
-                    val last = burst
-                    burst = if (last != null && last.forward == forward) last.copy(count = last.count + 1) else Burst(forward, 1)
-                    model.nudge(forward)
-                }
-            },
+            onSkip = { forward -> if (live) model.nudge(forward) },
             onClose = nav::back,
         )
-        burst?.let { b ->
-            val seconds = b.count * ((if (b.forward) SKIP_FORWARD_MS else SKIP_BACK_MS) / 1000).toInt()
-            SkipBurstLabel(b.forward, seconds, Modifier.align(if (b.forward) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = space(16)))
+        state.screen.ui.skipBurst?.let { b ->
+            SkipBurstLabel(b.forward, b.seconds, Modifier.align(if (b.forward) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = space(16)))
         }
 
         if (playback.status == PlayerStatus.Loading || playback.status == PlayerStatus.Buffering || playback.status == PlayerStatus.Seeking) {
@@ -227,9 +205,6 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
 /** The popups' widths, each kept as its lists replace its rows. */
 private val TracksWidth = 280.dp
 private val SettingsWidth = 260.dp
-
-/** A run of double-tap skips on one side, which the label totals. */
-private data class Burst(val forward: Boolean, val count: Int)
 
 /** The taps, double taps and swipe down on the video itself. */
 @Composable

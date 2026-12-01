@@ -496,4 +496,40 @@ class PlayerUiTest {
         hiding.advance(10_000)
         assertTrue(hiding.ui.controlsShown, "and so did the controls'")
     }
+
+    @Test
+    fun skipBurstAddsUpOnOneSideStartsAgainOnTheOtherAndEndsAfterAPause() = runTest {
+        val h = UiHarness(this)
+        h.at(600_000)
+        assertNull(h.ui.skipBurst)
+
+        h.rules.nudge(30_000)
+        assertEquals(SkipBurst(forward = true, seconds = 30), h.ui.skipBurst)
+        h.advance(500)
+        h.rules.nudge(30_000)
+        assertEquals(SkipBurst(forward = true, seconds = 60), h.ui.skipBurst, "the same side adds up")
+
+        h.advance(500)
+        h.rules.nudge(-10_000)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst, "the other side starts again")
+
+        h.advance(899)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst)
+        h.advance(1)
+        assertNull(h.ui.skipBurst, "it ends 900 ms after the last skip")
+    }
+
+    @Test
+    fun skipBurstWaitsForALivePlayAndStopsWithThePlayer() = runTest {
+        val h = UiHarness(this)
+        h.rules.nudge(30_000)
+        assertNull(h.ui.skipBurst, "nothing before the play is live")
+
+        h.at(600_000)
+        h.rules.nudge(-10_000)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst)
+        h.rules.dispose()
+        h.advance(5_000)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst, "its wait stopped with the player")
+    }
 }

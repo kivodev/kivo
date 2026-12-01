@@ -201,6 +201,12 @@ class VideoPlayer internal constructor(
     /** Any input: someone is watching, so up next may play on again, and the controls wait again to hide. */
     fun userActivity() = rules.input()
 
+    /** A double tap's skip by [deltaMs], back when negative: it adds to the run of skips [PlayerUi.skipBurst] totals, and leaves the controls as they are. */
+    fun nudge(deltaMs: Long) {
+        rules.nudge(deltaMs)
+        controller.skip(deltaMs)
+    }
+
     /** Input that shows the controls, such as a tap, a mouse move or a key. */
     fun showControls() = rules.showControls()
 

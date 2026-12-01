@@ -110,11 +110,8 @@ class PlayerViewModel(
         video.skip(deltaMs)
     }
 
-    /** A double tap's skip on one side of the video: someone is watching, and the controls stay as they are. */
-    fun nudge(forward: Boolean) {
-        video.userActivity()
-        video.skip(if (forward) SKIP_FORWARD_MS else -SKIP_BACK_MS)
-    }
+    /** A double tap's skip on one side of the video, adding to the run of skips the label totals; the controls stay as they are. */
+    fun nudge(forward: Boolean) = video.nudge(if (forward) SKIP_FORWARD_MS else -SKIP_BACK_MS)
 
     /** A tap on the video: the controls hide while playing, and show otherwise. */
     fun toggleControls() = video.toggleControls()

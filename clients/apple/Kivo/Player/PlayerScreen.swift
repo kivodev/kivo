@@ -11,7 +11,6 @@ struct PlayerScreen: View {
     @Environment(\.kivoPalette) private var palette
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
-    @State private var burst: SkipBurst?
     /// The window's size, safe areas and all, which picks the layout.
     @State private var size = CGSize.zero
     /// Whether an unfolded phone is half open, as on a table.
@@ -150,11 +149,11 @@ struct PlayerScreen: View {
             if let externalSubtitle = model.externalSubtitle {
                 SubtitleOverlay(externalSubtitle: externalSubtitle, model: model)
             }
-            VideoGestures(model: model, burst: $burst)
+            VideoGestures(model: model)
                 .onContinuousHover { phase in
                     if case .active = phase { model.input() }
                 }
-            if let burst {
+            if let burst = model.skipBurst {
                 SkipRipple(burst: burst)
                     .allowsHitTesting(false)
             }
@@ -301,26 +300,9 @@ private extension View {
     }
 }
 
-/// A run of double-tap skips on one side, which the ripple totals.
-struct SkipBurst: Equatable {
-    enum Side {
-        case back
-        case forward
-    }
-
-    let side: Side
-    var count: Int
-    var at: Date
-
-    var seconds: Int {
-        count * Int((side == .back ? SKIP_BACK_MS : SKIP_FORWARD_MS) / 1000)
-    }
-}
-
 /// The taps, double taps and pinches on the video itself.
 private struct VideoGestures: View {
     let model: PlayerModel
-    @Binding var burst: SkipBurst?
 
     var body: some View {
         GeometryReader { geometry in
@@ -340,48 +322,36 @@ private struct VideoGestures: View {
                 )
                 .accessibilityHidden(true)
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: burst?.count) { _, new in new != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: model.skipBurst?.seconds) { _, new in new != nil }
         .sensoryFeedback(.selection, trigger: model.fill)
     }
 
-    private func side(at x: CGFloat, width: CGFloat) -> SkipBurst.Side? {
-        if x < width / 3 { return .back }
-        if x > width * 2 / 3 { return .forward }
+    /// Whether `x` is on the forward third (true), the back third (false), or neither.
+    private func forward(at x: CGFloat, width: CGFloat) -> Bool? {
+        if x < width / 3 { return false }
+        if x > width * 2 / 3 { return true }
         return nil
     }
 
     /// A tap shows or hides the controls; during a run of skips, a tap on the same side adds one.
     private func tap(at x: CGFloat, width: CGFloat) {
-        if let burst, Date().timeIntervalSince(burst.at) < 1, side(at: x, width: width) == burst.side {
-            skip(burst.side)
+        if let burst = model.skipBurst, forward(at: x, width: width) == burst.forward {
+            skip(forward: burst.forward)
         } else {
             model.toggleControls()
         }
     }
 
     private func doubleTap(at x: CGFloat, width: CGFloat) {
-        guard let side = side(at: x, width: width) else {
+        guard let forward = forward(at: x, width: width) else {
             model.toggleControls()
             return
         }
-        skip(side)
+        skip(forward: forward)
     }
 
-    private func skip(_ side: SkipBurst.Side) {
-        let now = Date()
-        if var current = burst, current.side == side, now.timeIntervalSince(current.at) < 1 {
-            current.count += 1
-            current.at = now
-            burst = current
-        } else {
-            burst = SkipBurst(side: side, count: 1, at: now)
-        }
-        model.nudge(by: side == .back ? -SKIP_BACK_MS : SKIP_FORWARD_MS)
-        let shown = burst
-        Task {
-            try? await Task.sleep(for: .milliseconds(900))
-            if burst == shown { burst = nil }
-        }
+    private func skip(forward: Bool) {
+        model.nudge(by: forward ? SKIP_FORWARD_MS : -SKIP_BACK_MS)
     }
 }
 
@@ -392,7 +362,7 @@ private struct SkipRipple: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let back = burst.side == .back
+            let back = !burst.forward
             ZStack {
                 Ellipse()
                     .fill(.white.opacity(0.12))
@@ -412,7 +382,7 @@ private struct SkipRipple: View {
             .clipped()
         }
         .transition(.opacity)
-        .animation(.easeOut(duration: 0.2), value: burst.count)
+        .animation(.easeOut(duration: 0.2), value: burst.seconds)
     }
 }
 

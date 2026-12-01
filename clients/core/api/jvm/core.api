@@ -1900,17 +1900,32 @@ public final class com/mmcdole/kivo/core/play/PlayerStatus : java/lang/Enum {
 
 public final class com/mmcdole/kivo/core/play/PlayerUi {
 	public fun <init> ()V
-	public fun <init> (ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;)V
-	public synthetic fun <init> (ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;Lcom/mmcdole/kivo/core/play/SkipBurst;)V
+	public synthetic fun <init> (ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;Lcom/mmcdole/kivo/core/play/SkipBurst;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Z
 	public final fun component2 ()Lcom/mmcdole/kivo/core/player/SkipMarker;
 	public final fun component3 ()Lcom/mmcdole/kivo/core/player/UpNext;
-	public final fun copy (ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;)Lcom/mmcdole/kivo/core/play/PlayerUi;
-	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/play/PlayerUi;ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/play/PlayerUi;
+	public final fun component4 ()Lcom/mmcdole/kivo/core/play/SkipBurst;
+	public final fun copy (ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;Lcom/mmcdole/kivo/core/play/SkipBurst;)Lcom/mmcdole/kivo/core/play/PlayerUi;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/play/PlayerUi;ZLcom/mmcdole/kivo/core/player/SkipMarker;Lcom/mmcdole/kivo/core/player/UpNext;Lcom/mmcdole/kivo/core/play/SkipBurst;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/play/PlayerUi;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getControlsShown ()Z
+	public final fun getSkipBurst ()Lcom/mmcdole/kivo/core/play/SkipBurst;
 	public final fun getSkipMarker ()Lcom/mmcdole/kivo/core/player/SkipMarker;
 	public final fun getUpNext ()Lcom/mmcdole/kivo/core/player/UpNext;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class com/mmcdole/kivo/core/play/SkipBurst {
+	public fun <init> (ZI)V
+	public final fun component1 ()Z
+	public final fun component2 ()I
+	public final fun copy (ZI)Lcom/mmcdole/kivo/core/play/SkipBurst;
+	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/play/SkipBurst;ZIILjava/lang/Object;)Lcom/mmcdole/kivo/core/play/SkipBurst;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getForward ()Z
+	public final fun getSeconds ()I
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

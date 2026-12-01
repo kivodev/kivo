@@ -37,6 +37,8 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var marker: SkipMarker? { ui?.skipMarker }
     /// Up next's card, for an episode with a next one; it counts down while playing with no sheet open.
     var upNext: UpNext { ui?.upNext ?? UpNext() }
+    /// The run of double-tap skips under way, which the ripple totals.
+    var skipBurst: SkipBurst? { ui?.skipBurst }
     private(set) var pictureInPictureActive = false
     /// Whether the controls show. They hide 3 seconds after the last input
     /// while playing, but never while paused, scrubbing or with a sheet open.
@@ -250,10 +252,9 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         player?.skip(deltaMs: deltaMs)
     }
 
-    /// A double tap's skip: it counts as someone watching, and leaves the controls as they are.
+    /// A double tap's skip: it adds to the run of skips the ripple totals, and leaves the controls as they are.
     func nudge(by deltaMs: Int64) {
-        player?.userActivity()
-        player?.skip(deltaMs: deltaMs)
+        player?.nudge(deltaMs: deltaMs)
     }
 
     func seek(to positionMs: Int64) {

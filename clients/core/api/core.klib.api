@@ -2118,10 +2118,12 @@ final class com.mmcdole.kivo.core.play/PlayerState { // com.mmcdole.kivo.core.pl
 }
 
 final class com.mmcdole.kivo.core.play/PlayerUi { // com.mmcdole.kivo.core.play/PlayerUi|null[0]
-    constructor <init>(kotlin/Boolean = ..., com.mmcdole.kivo.core.player/SkipMarker? = ..., com.mmcdole.kivo.core.player/UpNext = ...) // com.mmcdole.kivo.core.play/PlayerUi.<init>|<init>(kotlin.Boolean;com.mmcdole.kivo.core.player.SkipMarker?;com.mmcdole.kivo.core.player.UpNext){}[0]
+    constructor <init>(kotlin/Boolean = ..., com.mmcdole.kivo.core.player/SkipMarker? = ..., com.mmcdole.kivo.core.player/UpNext = ..., com.mmcdole.kivo.core.play/SkipBurst? = ...) // com.mmcdole.kivo.core.play/PlayerUi.<init>|<init>(kotlin.Boolean;com.mmcdole.kivo.core.player.SkipMarker?;com.mmcdole.kivo.core.player.UpNext;com.mmcdole.kivo.core.play.SkipBurst?){}[0]
 
     final val controlsShown // com.mmcdole.kivo.core.play/PlayerUi.controlsShown|{}controlsShown[0]
         final fun <get-controlsShown>(): kotlin/Boolean // com.mmcdole.kivo.core.play/PlayerUi.controlsShown.<get-controlsShown>|<get-controlsShown>(){}[0]
+    final val skipBurst // com.mmcdole.kivo.core.play/PlayerUi.skipBurst|{}skipBurst[0]
+        final fun <get-skipBurst>(): com.mmcdole.kivo.core.play/SkipBurst? // com.mmcdole.kivo.core.play/PlayerUi.skipBurst.<get-skipBurst>|<get-skipBurst>(){}[0]
     final val skipMarker // com.mmcdole.kivo.core.play/PlayerUi.skipMarker|{}skipMarker[0]
         final fun <get-skipMarker>(): com.mmcdole.kivo.core.player/SkipMarker? // com.mmcdole.kivo.core.play/PlayerUi.skipMarker.<get-skipMarker>|<get-skipMarker>(){}[0]
     final val upNext // com.mmcdole.kivo.core.play/PlayerUi.upNext|{}upNext[0]
@@ -2130,10 +2132,27 @@ final class com.mmcdole.kivo.core.play/PlayerUi { // com.mmcdole.kivo.core.play/
     final fun component1(): kotlin/Boolean // com.mmcdole.kivo.core.play/PlayerUi.component1|component1(){}[0]
     final fun component2(): com.mmcdole.kivo.core.player/SkipMarker? // com.mmcdole.kivo.core.play/PlayerUi.component2|component2(){}[0]
     final fun component3(): com.mmcdole.kivo.core.player/UpNext // com.mmcdole.kivo.core.play/PlayerUi.component3|component3(){}[0]
-    final fun copy(kotlin/Boolean = ..., com.mmcdole.kivo.core.player/SkipMarker? = ..., com.mmcdole.kivo.core.player/UpNext = ...): com.mmcdole.kivo.core.play/PlayerUi // com.mmcdole.kivo.core.play/PlayerUi.copy|copy(kotlin.Boolean;com.mmcdole.kivo.core.player.SkipMarker?;com.mmcdole.kivo.core.player.UpNext){}[0]
+    final fun component4(): com.mmcdole.kivo.core.play/SkipBurst? // com.mmcdole.kivo.core.play/PlayerUi.component4|component4(){}[0]
+    final fun copy(kotlin/Boolean = ..., com.mmcdole.kivo.core.player/SkipMarker? = ..., com.mmcdole.kivo.core.player/UpNext = ..., com.mmcdole.kivo.core.play/SkipBurst? = ...): com.mmcdole.kivo.core.play/PlayerUi // com.mmcdole.kivo.core.play/PlayerUi.copy|copy(kotlin.Boolean;com.mmcdole.kivo.core.player.SkipMarker?;com.mmcdole.kivo.core.player.UpNext;com.mmcdole.kivo.core.play.SkipBurst?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.play/PlayerUi.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.play/PlayerUi.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.play/PlayerUi.toString|toString(){}[0]
+}
+
+final class com.mmcdole.kivo.core.play/SkipBurst { // com.mmcdole.kivo.core.play/SkipBurst|null[0]
+    constructor <init>(kotlin/Boolean, kotlin/Int) // com.mmcdole.kivo.core.play/SkipBurst.<init>|<init>(kotlin.Boolean;kotlin.Int){}[0]
+
+    final val forward // com.mmcdole.kivo.core.play/SkipBurst.forward|{}forward[0]
+        final fun <get-forward>(): kotlin/Boolean // com.mmcdole.kivo.core.play/SkipBurst.forward.<get-forward>|<get-forward>(){}[0]
+    final val seconds // com.mmcdole.kivo.core.play/SkipBurst.seconds|{}seconds[0]
+        final fun <get-seconds>(): kotlin/Int // com.mmcdole.kivo.core.play/SkipBurst.seconds.<get-seconds>|<get-seconds>(){}[0]
+
+    final fun component1(): kotlin/Boolean // com.mmcdole.kivo.core.play/SkipBurst.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // com.mmcdole.kivo.core.play/SkipBurst.component2|component2(){}[0]
+    final fun copy(kotlin/Boolean = ..., kotlin/Int = ...): com.mmcdole.kivo.core.play/SkipBurst // com.mmcdole.kivo.core.play/SkipBurst.copy|copy(kotlin.Boolean;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.play/SkipBurst.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.play/SkipBurst.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.mmcdole.kivo.core.play/SkipBurst.toString|toString(){}[0]
 }
 
 final class com.mmcdole.kivo.core.player/PartPosition { // com.mmcdole.kivo.core.player/PartPosition|null[0]
