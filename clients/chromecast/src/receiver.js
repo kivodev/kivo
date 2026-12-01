@@ -69,7 +69,7 @@ export class Receiver {
         playerState: this.playerState(),
         subtitleTrackId: this.shownSubtitle,
         switching: this.switching,
-        unreachable: this.error === 'serverUnreachable',
+        unreachable: Boolean(this.started) && this.error === 'serverUnreachable',
       }),
       onUnreachable: () => this.showUnreachable(),
       onReachable: (restart) => this.onServerReachable(restart),

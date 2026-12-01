@@ -54,6 +54,7 @@ export class PlayRecovery {
     if (subtitleTrackId) body.subtitleTrackId = subtitleTrackId;
     try {
       await server.heartbeat(play.id, body);
+      if (this.host.snapshot().play !== play) return;
       this.contacted();
     } catch (e) {
       if (this.host.snapshot().play !== play) return;
@@ -111,8 +112,10 @@ export class PlayRecovery {
     this.host.logError('media error', { detailedErrorCode: e.detailedErrorCode, reason: e.reason });
     try {
       await server.request('GET', 'server', undefined, { timeoutMs: 4000 });
+      if (this.host.snapshot().play !== play) return;
       this.contacted();
     } catch {
+      if (this.host.snapshot().play !== play) return;
       this.restartWhenReachable = true;
       this.lastContact = Math.min(this.lastContact, this.host.now() - UNREACHABLE_MS);
       this.checkReachable();
@@ -125,8 +128,13 @@ export class PlayRecovery {
       const started = await server.fallback(play.id, {
         positionMs, code: failureCode(e.detailedErrorCode, e.error), detail: String(e.detailedErrorCode || ''),
       });
+      if (this.host.snapshot().play !== play) {
+        server.stop(started.id, { positionMs: started.startMs || 0 }).catch(() => {});
+        return;
+      }
       await this.host.onFallback(started);
     } catch (err) {
+      if (this.host.snapshot().play !== play) return;
       this.host.failWith(err);
     }
   }
