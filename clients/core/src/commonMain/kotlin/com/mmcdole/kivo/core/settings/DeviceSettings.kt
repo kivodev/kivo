@@ -8,7 +8,6 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mmcdole.kivo.api.models.ClientPlatform
-import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.core.caps.AudioSettings
 import com.mmcdole.kivo.core.caps.PassthroughMode
 import kotlinx.coroutines.flow.Flow
@@ -35,8 +34,8 @@ data class DeviceSettings(
     val cellularDownloads: Boolean = false,
 ) {
     /** These settings with both qualities as the server offers them ([Quality.onLadder]). */
-    fun onLadder(rungs: List<QualityRung>): DeviceSettings =
-        copy(localQuality = localQuality.onLadder(rungs), remoteQuality = remoteQuality.onLadder(rungs))
+    fun onLadder(options: List<QualityOption>): DeviceSettings =
+        copy(localQuality = localQuality.onLadder(options), remoteQuality = remoteQuality.onLadder(options))
 }
 
 /**

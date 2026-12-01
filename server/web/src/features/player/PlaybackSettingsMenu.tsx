@@ -4,12 +4,12 @@ import { Button, Menu, MenuSection, MenuTrigger, Popover, SubmenuTrigger } from 
 import type { PlayStarted, QualityRequest, Version } from "@/api/schemas";
 import { useQualityLadder } from "@/api/server";
 import { Icon } from "@/components/Icon";
-import { BackItem, OptionItem, playerButton, playerMenuPadding, playerPanel, RowItem } from "@/components/PlayerMenu";
 import type { Option } from "@/components/Select";
 import { versionOption } from "@/components/trackLabels";
 import { formatBitrate, formatQuality, formatRung } from "@/i18n/format";
 import { qualityKey, qualityOf } from "@/lib/quality";
 import { isTv } from "@/tv/flag";
+import { BackItem, OptionItem, playerButton, playerMenuPadding, playerPanel, RowItem } from "./PlayerMenu";
 
 /** The speeds a video plays at, normal among them. */
 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;

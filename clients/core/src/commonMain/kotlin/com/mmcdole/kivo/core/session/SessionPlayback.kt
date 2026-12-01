@@ -13,11 +13,11 @@ import com.mmcdole.kivo.core.books.BookAudio
 import com.mmcdole.kivo.core.books.BookPlayerModel
 import com.mmcdole.kivo.core.books.openBook
 import com.mmcdole.kivo.core.data.SubtitleSearcher
-import com.mmcdole.kivo.core.display.QualityOption
-import com.mmcdole.kivo.core.display.qualityMenu
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.settings.DeviceSettings
+import com.mmcdole.kivo.core.settings.QualityOption
+import com.mmcdole.kivo.core.settings.qualityMenu
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.CancellationException
@@ -64,7 +64,7 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
 
     /** The server's quality ladder, highest first, read once while the session is open. */
     @Throws(Exception::class)
-    suspend fun qualityLadder(): List<QualityRung> = rungsLock.withLock {
+    internal suspend fun qualityLadder(): List<QualityRung> = rungsLock.withLock {
         rungs ?: session.serverInfo().qualityLadder.orEmpty().also { rungs = it }
     }
 
@@ -80,7 +80,7 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
     internal suspend fun playSettings(): DeviceSettings {
         val settings = core.settingsNow()
         return try {
-            settings.onLadder(qualityLadder())
+            settings.onLadder(qualityMenu())
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

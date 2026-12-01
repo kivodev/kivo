@@ -279,7 +279,7 @@ func (w *watcher) requestScan(q quietDir) {
 	if !ok {
 		return // the folder left its library in the meantime
 	}
-	err := w.s.RequestDir(w.ctx, folder, rel)
+	err := w.s.requestDir(w.ctx, folder, rel)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return // the folder is being removed, or its library deleted
 	}

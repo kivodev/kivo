@@ -152,21 +152,6 @@ func offline(ctx context.Context, q *dbq.Queries, p *position) error {
 	return nil
 }
 
-// SetRating sets a user's rating of a work. A nil rating clears it.
-func (s *Service) SetRating(ctx context.Context, user, work id.ID, rating *int) error {
-	r := sql.NullInt64{}
-	if rating != nil {
-		r = sql.NullInt64{Int64: int64(*rating), Valid: true}
-	}
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		return dbq.New(tx).SetRating(ctx, dbq.SetRatingParams{UserID: user, WorkID: work, Rating: r, At: time.Now().UnixMilli()})
-	})
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 // Resume returns where a user left off in a work, for a play of version,
 // on the version's timeline. It returns zero to start from the beginning.
 // That includes a position before the "Continue Watching" floor, which
@@ -281,13 +266,13 @@ func (s *Service) SetTrackChoice(ctx context.Context, user, series id.ID, c Trac
 //     counts twice.
 func (s *Service) MergeEpisode(ctx context.Context, tx *store.Tx, from, into id.ID) error {
 	q := dbq.New(tx)
-	if err := q.MergeEvents(ctx, dbq.MergeEventsParams{Into: into, From: from}); err != nil {
+	if err := q.MergeEvents(ctx, dbq.MergeEventsParams{Into: into, From: from, VersionID: id.ID{}}); err != nil {
 		return err
 	}
-	if err := q.DeleteCollidingEvents(ctx, dbq.DeleteCollidingEventsParams{From: from, Into: into}); err != nil {
+	if err := q.DeleteCollidingEvents(ctx, dbq.DeleteCollidingEventsParams{From: from, VersionID: id.ID{}, Into: into}); err != nil {
 		return err
 	}
-	if err := q.MoveEvents(ctx, dbq.MoveEventsParams{Into: into, From: from}); err != nil {
+	if _, err := q.MoveEvents(ctx, dbq.MoveEventsParams{Into: into, From: from, VersionID: id.ID{}}); err != nil {
 		return err
 	}
 	if err := q.MoveListWorks(ctx, dbq.MoveListWorksParams{Into: into, From: from}); err != nil {
@@ -370,7 +355,7 @@ func followMove(ctx context.Context, q *dbq.Queries, version, a, b id.ID) error 
 	if err != nil {
 		return err
 	}
-	moved, err := q.MoveVersionEvents(ctx, dbq.MoveVersionEventsParams{Into: b, From: a, VersionID: version})
+	moved, err := q.MoveEvents(ctx, dbq.MoveEventsParams{Into: b, From: a, VersionID: version})
 	if err != nil {
 		return err
 	}
@@ -418,10 +403,10 @@ func mergeVersionCollisions(ctx context.Context, q *dbq.Queries, version, a, b i
 		}
 		deltas[ev.UserID] = d
 	}
-	if err := q.MergeVersionEvents(ctx, dbq.MergeVersionEventsParams{Into: b, From: a, VersionID: version}); err != nil {
+	if err := q.MergeEvents(ctx, dbq.MergeEventsParams{Into: b, From: a, VersionID: version}); err != nil {
 		return nil, err
 	}
-	if err := q.DeleteCollidingVersionEvents(ctx, dbq.DeleteCollidingVersionEventsParams{From: a, VersionID: version, Into: b}); err != nil {
+	if err := q.DeleteCollidingEvents(ctx, dbq.DeleteCollidingEventsParams{From: a, VersionID: version, Into: b}); err != nil {
 		return nil, err
 	}
 	return deltas, nil

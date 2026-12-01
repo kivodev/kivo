@@ -204,14 +204,18 @@ final class CastModel: PlayerChoices, Scrubbable {
 
     var speed: Float { media?.speed ?? 1 }
 
-    var streamInfo: StreamInfo? {
+    var streamFacts: StreamFacts? {
         guard let status, !status.tracks.isEmpty else { return nil }
-        return StreamInfo(
+        return StreamFacts.companion.of(
             tracks: status.tracks,
             delivery: nil,
             local: status.local?.boolValue ?? true,
             bitrateBps: nil,
-            downloadSource: nil,
+            version: version,
+            quality: quality,
+            subtitleTrackId: subtitle,
+            offline: false,
+            convertedFrom: nil,
             client: device
         )
     }
@@ -248,24 +252,14 @@ final class CastModel: PlayerChoices, Scrubbable {
 extension CastModel {
     /// Why the cast stopped or couldn't start, in words: an admin's own when they stopped the play.
     static func words(_ problem: CastProblem) -> String {
-        switch onEnum(of: problem) {
-        case let .refused(refused): return refused.problem.sentence
+        switch onEnum(of: problem.kind()) {
         case .unreachable: return String(localized: "Can't reach the server.")
-        case let .receiver(receiver): return failure(receiver.code, message: receiver.message)
-        }
-    }
-
-    /// The receiver's error in words: an admin's own when they stopped the play.
-    static func failure(_ code: String, message: String?) -> String {
-        if let message, !message.isEmpty { return message }
-        switch ProblemCode.companion.of(value: code) {
         case .signedOut: return String(localized: "Signed out on the TV.")
         case .playEnded: return String(localized: "Playback was stopped.")
         case .serverOutdated: return String(localized: "Update the server to cast to this TV.")
         case .receiverOutdated: return String(localized: "The TV's receiver is older than the server.")
-        case .notPlayable, .noFallback, .playbackFailed: return String(localized: "This can't be played on this TV.")
-        case .invalidRequest: return Display.shared.problem(code: "")
-        default: return Display.shared.problem(code: code)
+        case .notPlayable: return String(localized: "This can't be played on this TV.")
+        case let .text(text): return text.sentence
         }
     }
 }

@@ -5,21 +5,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.settings.ScreenSettings
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.watchnext.WatchNext
 import com.mmcdole.kivo.api.models.SubtitleResult
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.session.PlayerScreenState
 import com.mmcdole.kivo.core.settings.Quality
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** The controls hide this long after the last key while playing. */
@@ -36,7 +31,7 @@ private const val CONTROLS_HIDE_MS = 5_000L
 class PlayerViewModel(
     private val session: ServerSession,
     private val args: Screen.Player,
-    engineOf: (onPlayer: (LoadedPlayer?) -> Unit) -> VideoEngine = { onPlayer -> media3Engine(session, onPlayer) },
+    engineOf: (onPlayer: (LoadedPlayer?) -> Unit) -> VideoEngine = { onPlayer -> media3Engine(session, onPlayer, matchFrameRate = true) },
 ) : ViewModel() {
     private val graph = session.graph
     private val server = session.session
@@ -72,18 +67,7 @@ class PlayerViewModel(
         viewModelScope.launch { screenSettings = graph.screenSettings.values.first() }
         viewModelScope.launch { video.screen.collect { screen = it } }
         // The media session's title and its Previous and Next, as the work says.
-        viewModelScope.launch {
-            video.screen.map { it.work }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.title == b?.title }.collect { w ->
-                w ?: return@collect
-                val e = w.episode
-                engine.metadata = MediaMetadata.Builder()
-                    .setTitle(w.title)
-                    .setArtist(e?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
-                    .build()
-                engine.playPrevious = ::playPrevious.takeIf { e?.previousId != null }
-                engine.playNext = video::playNext.takeIf { e?.nextId != null }
-            }
-        }
+        engine.bindWorkMetadata(viewModelScope, video.screen, onPrevious = { replacements.trySend(Screen.Player(it)) }, onNext = video::playNext)
     }
 
     /** A subtitle track, or off: shown as the play's tracks say, at once or by a new play at the position. */
@@ -130,16 +114,4 @@ class PlayerViewModel(
         engine.unload()
         WatchNext.refresh(graph.context)
     }
-}
-
-/** The device's engine for a play of [session]'s, with this device's audio and frame-rate settings. */
-private fun media3Engine(session: ServerSession, onPlayer: (LoadedPlayer?) -> Unit): VideoEngine {
-    val graph = session.graph
-    return Media3Engine(
-        context = graph.context,
-        session = session,
-        scope = graph.scope,
-        settings = { graph.core.settings.first().audio to graph.screenSettings.values.first().matchesFrameRate },
-        onPlayer = onPlayer,
-    )
 }

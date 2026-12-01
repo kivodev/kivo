@@ -62,22 +62,14 @@ type Service struct {
 	// results holds each file's previews at a generation, in
 	// cache/previews/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    health.Room
+	room    *health.Room
 }
 
 // New returns the service. It removes anything an interrupted run left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d,
-		room: health.Room{Dir: d.CacheDir, Problem: health.Problem{
-			Component: "previews", Code: "cacheFull",
-			Message: "The cache disk is almost full. Preview thumbnails are paused.",
-		}},
-	}
-	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "previews"), Generations: d.Catalog.Generations, Room: &s.room}
-	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
-	return s
+	results, room := cachedir.Open(d.CacheDir, "previews", "Preview thumbnails are paused.", 0, d.Catalog.Generations)
+	return &Service{db: db, q: dbq.New(db.Reader()), deps: d, results: results, room: room}
 }
 
 // Health implements health.Reporter. It reports a full cache disk.
@@ -137,7 +129,7 @@ func (s *Service) make(ctx context.Context, file id.ID) error {
 	if err != nil {
 		return err
 	}
-	video, ok := videoTrack(f)
+	video, ok := f.VideoTrack()
 	switch {
 	case lib.Previews == catalog.Never || !ok || f.Probe.Duration == 0:
 		return nil // nothing to show, or the file isn't probed yet
@@ -191,24 +183,15 @@ func (s *Service) settle(ctx context.Context, f catalog.File, failure error) err
 
 // failed lists the files whose previews failed at their generation.
 func (s *Service) failed(ctx context.Context) ([]tasks.Failure, error) {
-	rows, err := s.q.Failed(ctx)
-	out := make([]tasks.Failure, len(rows))
-	for i, r := range rows {
-		out[i] = tasks.Failure{Item: r.FileID, Reason: r.Reason.String, At: time.UnixMilli(r.UpdatedAt)}
-	}
-	return out, err
+	return tasks.FileFailures(s.q.Failed(ctx))
 }
 
 // retry forgets the failures of the given files, or of every failed file
 // when none are given. It returns the files to make previews for again.
 func (s *Service) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
-	var out []id.ID
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		var err error
-		out, err = dbq.New(tx).Forget(ctx, dbq.ForgetParams{Ids: id.Set(files...), All: len(files) == 0})
-		return err
-	})
-	return out, err
+	return tasks.RetryForget(ctx, s.db, func(ctx context.Context, tx *store.Tx, p dbq.ForgetParams) ([]id.ID, error) {
+		return dbq.New(tx).Forget(ctx, p)
+	}, files...)
 }
 
 // Probed asks for a file's previews, if its library makes previews as media
@@ -218,23 +201,4 @@ func (s *Service) Probed(tx *store.Tx, lib catalog.Library, file id.ID) {
 	if lib.Previews == catalog.NightlyAndAdded {
 		tx.AfterCommit(func() { s.deps.Tasks.Enqueue(TaskMakePreviews, file) })
 	}
-}
-
-// videoTrack returns a file's video track as probing described it. It is
-// the first video track that isn't cover art.
-func videoTrack(f catalog.File) (media.Track, bool) {
-	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) != media.Video {
-			continue
-		}
-		var mt media.Track
-		if err := json.Unmarshal(t.Info, &mt); err != nil {
-			mt = media.Track{Kind: media.Video, Codec: media.Codec(t.Codec)}
-		}
-		mt.Index = t.Index
-		if !mt.AttachedPicture {
-			return mt, true
-		}
-	}
-	return media.Track{}, false
 }

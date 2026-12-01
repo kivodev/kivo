@@ -75,10 +75,38 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /**
- * One choice among options, as radio buttons. On TV they are buttons
- * instead: a radio group takes the arrow keys for its own choice, which
- * would change the choice rather than move focus.
+ * On TV, filter choices are focusable toggle buttons rather than radio/checkbox
+ * groups: a radio group takes arrow keys for its own selection instead of
+ * moving spatial focus.
  */
+function TvChoices({
+  label,
+  options,
+  isSelected,
+  onPress,
+}: {
+  label: string;
+  options: readonly Choice[];
+  isSelected: (id: string) => boolean;
+  onPress: (id: string) => void;
+}) {
+  return (
+    <Group label={label}>
+      {options.map((o) => (
+        <TvOption
+          key={o.id}
+          focusKey={`filter:${label}:${o.id}`}
+          selected={isSelected(o.id)}
+          onPress={() => onPress(o.id)}
+        >
+          {o.label}
+        </TvOption>
+      ))}
+    </Group>
+  );
+}
+
+/** One choice among options, as radio buttons, or as buttons on TV. */
 function SingleChoice({
   label,
   value,
@@ -91,20 +119,7 @@ function SingleChoice({
   onChange: (value: string) => void;
 }) {
   if (isTv) {
-    return (
-      <Group label={label}>
-        {options.map((o) => (
-          <TvOption
-            key={o.id}
-            focusKey={`filter:${label}:${o.id}`}
-            selected={o.id === value}
-            onPress={() => onChange(o.id)}
-          >
-            {o.label}
-          </TvOption>
-        ))}
-      </Group>
-    );
+    return <TvChoices label={label} options={options} isSelected={(id) => id === value} onPress={onChange} />;
   }
   return (
     <RadioGroup aria-label={label} value={value} onChange={onChange}>
@@ -119,7 +134,7 @@ function SingleChoice({
   );
 }
 
-/** Any number of options, as checkboxes, or as buttons on TV, as SingleChoice is. */
+/** Any number of options, as checkboxes, or as buttons on TV. */
 function MultiChoice({
   label,
   value,
@@ -133,18 +148,12 @@ function MultiChoice({
 }) {
   if (isTv) {
     return (
-      <Group label={label}>
-        {options.map((o) => (
-          <TvOption
-            key={o.id}
-            focusKey={`filter:${label}:${o.id}`}
-            selected={value.includes(o.id)}
-            onPress={() => onChange(value.includes(o.id) ? value.filter((v) => v !== o.id) : [...value, o.id])}
-          >
-            {o.label}
-          </TvOption>
-        ))}
-      </Group>
+      <TvChoices
+        label={label}
+        options={options}
+        isSelected={(id) => value.includes(id)}
+        onPress={(id) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id])}
+      />
     );
   }
   return (
@@ -199,6 +208,8 @@ function set<K extends keyof BrowseSearch>(search: BrowseSearch, key: K, value: 
   return { ...search, [key]: Array.isArray(value) && value.length === 0 ? undefined : value };
 }
 
+type MultiKey = "genre" | "contentRating" | "resolution" | "dynamicRange";
+
 /**
  * The filter menu. Filters combine with AND and apply at once.
  * Genres, content ratings, decades, resolutions and dynamic ranges offer
@@ -219,6 +230,12 @@ export function FilterPanel({ values, labels, books }: Props) {
   const contentRatings = values.contentRating.map((v) => v.value);
   const offeredResolutions = resolutions.filter((r) => has("resolution", r));
   const offeredRanges = dynamicRangeValues.filter((h) => has("dynamicRange", h));
+  const setMulti =
+    <K extends MultiKey>(key: K, offered: readonly NonNullable<BrowseSearch[K]>[number][]) =>
+    (picked: string[]) => {
+      const next = offered.filter((item) => picked.includes(item));
+      setSearch(set(search, key, (next.length > 0 ? next : undefined) as BrowseSearch[K]));
+    };
 
   return (
     <DialogTrigger isOpen={open} onOpenChange={setOpen}>
@@ -267,15 +284,7 @@ export function FilterPanel({ values, labels, books }: Props) {
                 label={t`Genre`}
                 value={search.genre ?? []}
                 options={genres.map((g) => ({ id: g, label: g }))}
-                onChange={(v) =>
-                  setSearch(
-                    set(
-                      search,
-                      "genre",
-                      genres.filter((g) => v.includes(g)),
-                    ),
-                  )
-                }
+                onChange={setMulti("genre", genres)}
               />
             )}
             {books && values.narrator.length > 0 && (
@@ -291,15 +300,7 @@ export function FilterPanel({ values, labels, books }: Props) {
                 label={t`Content rating`}
                 value={search.contentRating ?? []}
                 options={contentRatings.map((r) => ({ id: r, label: r }))}
-                onChange={(v) =>
-                  setSearch(
-                    set(
-                      search,
-                      "contentRating",
-                      contentRatings.filter((r) => v.includes(r)),
-                    ),
-                  )
-                }
+                onChange={setMulti("contentRating", contentRatings)}
               />
             )}
             {!books && offeredResolutions.length > 0 && (
@@ -307,15 +308,7 @@ export function FilterPanel({ values, labels, books }: Props) {
                 label={t`Resolution`}
                 value={search.resolution ?? []}
                 options={offeredResolutions.map((r) => ({ id: r, label: labels.resolution[r] }))}
-                onChange={(v) =>
-                  setSearch(
-                    set(
-                      search,
-                      "resolution",
-                      offeredResolutions.filter((r) => v.includes(r)),
-                    ),
-                  )
-                }
+                onChange={setMulti("resolution", offeredResolutions)}
               />
             )}
             {!books && offeredRanges.length > 0 && (
@@ -323,15 +316,7 @@ export function FilterPanel({ values, labels, books }: Props) {
                 label={t`Dynamic range`}
                 value={search.dynamicRange ?? []}
                 options={offeredRanges.map((h) => ({ id: h, label: labels.dynamicRange[h] }))}
-                onChange={(v) =>
-                  setSearch(
-                    set(
-                      search,
-                      "dynamicRange",
-                      offeredRanges.filter((h) => v.includes(h)),
-                    ),
-                  )
-                }
+                onChange={setMulti("dynamicRange", offeredRanges)}
               />
             )}
             {isAdmin && !isTv && (

@@ -49,7 +49,7 @@ class DetailViewModel(
     val marks = session.library.marks
 
     /** The server's name, for a page that can't reach it. */
-    val serverName: String = session.savedServer.value.name
+    val serverName: String = session.state.value.server.name
 
     /** The work's download: a movie's, episode's, video's or book's, with the version and tracks chosen here. */
     val downloads: WorkDownloads? = session.downloads?.let { downloads ->

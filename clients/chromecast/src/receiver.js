@@ -10,16 +10,12 @@ import { capabilities } from './capabilities.js';
 import { NAMESPACE, PROTOCOL } from './config.js';
 import { clock, heading, nextLine } from './format.js';
 import { identityHeaders } from './identity.js';
-import { applyPlay, failureCode, loadError, preparedLoadRequest, settingsOf, workOf } from './media.js';
+import { applyPlay, loadError, preparedLoadRequest, settingsOf, workOf } from './media.js';
+import { PlayRecovery } from './recovery.js';
 import { receiverStatus, sanitizeMedia, sanitizeMediaStatus, selected, takeToken } from './status.js';
 import { matchStreamRenditions, selectedTextTrack, showSubtitleTrack } from './subtitles.js';
 import * as upnext from './upnext.js';
 
-export { failureCode, settingsOf, workOf };
-
-const HEARTBEAT_MS = 10000;
-/** How long the server may go unanswered before the TV says it can't be reached. */
-const UNREACHABLE_MS = 30000;
 /** Idle this long, the receiver closes. */
 const IDLE_CLOSE_MS = 5 * 60000;
 /** Paused this long, the play stops. */
@@ -27,8 +23,6 @@ const PAUSED_STOP_MS = 20 * 60000;
 /** Resuming after a pause this long goes back a few seconds. */
 const LONG_PAUSE_MS = 5 * 60000;
 const RESUME_REWIND_S = 5;
-/** How many times a play falls back: direct play to a transcode on an accelerator, then to one on the CPU. */
-const MAX_FALLBACKS = 2;
 
 /** What the TV says for an error, by the status's error code. */
 const errorLines = {
@@ -65,6 +59,7 @@ export class Receiver {
     this.now = now;
     this.userAgent = userAgent;
     this.art = new ArtCache();
+    this.recovery = new PlayRecovery(this);
 
     this.server = undefined; // the Server, with the cast token
     this.choices = undefined; // what the play was asked for: the work, version, tracks, boost and settings
@@ -79,19 +74,17 @@ export class Receiver {
     this.durationMs = 0;
     this.error = undefined;
     this.errorMessage = '';
-    this.fallbacks = 0; // since the work's play started
-    this.lastContact = 0;
-    this.unreachable = false;
-    this.restartWhenReachable = false;
     this.pausedAt = 0;
     this.prepared = undefined; // a play started here, which the next LOAD plays
-    this.failing = undefined; // the play whose media error is being handled
     this.switching = false; // a new play replacing the current one is loading
-    this.heartbeat = undefined;
     this.idleTimer = undefined;
     this.pausedTimer = undefined;
     this.generation = 0; // counts sender LOADs, so a slow idle screen doesn't cover a newer cast
     if (log.enabled) ui.onShow = (screen) => log.info('screen', { screen });
+  }
+
+  get heartbeat() {
+    return this.recovery.heartbeat;
   }
 
   /** Wires the framework's messages and events, then starts the receiver. */
@@ -149,14 +142,14 @@ export class Receiver {
     await this.endPlay('replaced');
     this.clearError();
     this.clearTimer('idleTimer');
-    this.fallbacks = 0;
+    this.recovery.resetFallbacks();
     this.autoplayRun = Number.isInteger(custom.autoplayCount) ? custom.autoplayCount : 0;
     this.ui.loading({ title: req.media?.metadata?.title || '', sub: '', image: undefined });
     try {
       const protocols = { oldest: PROTOCOL, newest: PROTOCOL };
       const { base } = await chooseServer(custom.urls, custom.serverId, protocols, this.fetch);
       this.server = new Server(base, token, this.fetch, identityHeaders(this.userAgent));
-      this.contacted();
+      this.recovery.contacted();
       this.choices = {
         workId,
         versionId: custom.versionId,
@@ -199,7 +192,7 @@ export class Receiver {
     if (Object.keys(settings).length > 0) body.settings = settings;
     const workP = this.work?.id === choices.workId ? Promise.resolve(this.work) : this.server.work(choices.workId);
     const started = await this.server.start(body);
-    this.contacted();
+    this.recovery.contacted();
     if (started.delivery === 'file' && started.parts.length > 1 && !oneStream) {
       await this.server.stop(started.id, {}).catch(() => {});
       return this.startPlay(choices, true, current);
@@ -220,7 +213,7 @@ export class Receiver {
     this.positionMs = started.startMs;
     this.shownSubtitle = undefined;
     if (!sameWork) {
-      this.fallbacks = 0;
+      this.recovery.resetFallbacks();
       this.upNext = upnext.hidden;
       this.next = undefined;
       this.loadNext();
@@ -229,7 +222,7 @@ export class Receiver {
     this.art.backdropFor(this.server, work).then((url) => {
       if (url && this.started === started && !this.playingNow()) this.ui.loading({ ...heading(work, { long: true }), image: url });
     });
-    this.startHeartbeat();
+    this.recovery.startHeartbeat();
   }
 
   /** Reads the next episode, for the up-next card. */
@@ -259,6 +252,20 @@ export class Receiver {
     }
   }
 
+  /** Ends the current play when `why` is given, starts the replacement and loads it, guarding `switching`. */
+  async replacePlay(why, positionMs, start) {
+    this.switching = true;
+    try {
+      if (why) await this.endPlay(why, positionMs);
+      const started = await start();
+      await this.loadStarted(started);
+    } catch (e) {
+      this.failWith(e);
+    } finally {
+      this.switching = false;
+    }
+  }
+
   /**
    * A new play at the position with changed choices: another audio track, a
    * subtitle the play can't switch to by itself, the dialogue boost, the
@@ -268,16 +275,7 @@ export class Receiver {
     if (!this.started || !this.server) return;
     const positionMs = this.currentMs();
     this.choices = { ...this.choices, ...changes };
-    this.switching = true;
-    try {
-      await this.endPlay('switched', positionMs);
-      const started = await this.startPlay({ ...this.choices, positionMs });
-      await this.loadStarted(started);
-    } catch (e) {
-      this.failWith(e);
-    } finally {
-      this.switching = false;
-    }
+    return this.replacePlay('switched', positionMs, () => this.startPlay({ ...this.choices, positionMs }));
   }
 
   /** The next episode, on its own when this one ended or by a sender's Play now. */
@@ -286,17 +284,10 @@ export class Receiver {
     if (!nextId || !this.server) return;
     this.autoplayRun = automatic ? this.autoplayRun + 1 : 0;
     const positionMs = this.currentMs();
-    this.switching = true;
-    try {
-      await this.endPlay('next', positionMs);
+    return this.replacePlay('next', positionMs, () => {
       this.choices = { ...this.choices, workId: nextId, versionId: undefined, audioTrackId: undefined, subtitleTrackId: undefined };
-      const started = await this.startPlay(this.choices);
-      await this.loadStarted(started);
-    } catch (e) {
-      this.failWith(e);
-    } finally {
-      this.switching = false;
-    }
+      return this.startPlay(this.choices);
+    });
   }
 
   /** Starts the play again at its position: the server lost it, as on a restart. */
@@ -304,12 +295,7 @@ export class Receiver {
     if (!this.choices || !this.server) return;
     const positionMs = this.currentMs();
     this.started = undefined;
-    try {
-      const started = await this.startPlay({ ...this.choices, positionMs });
-      await this.loadStarted(started);
-    } catch (e) {
-      this.failWith(e);
-    }
+    return this.replacePlay(undefined, positionMs, () => this.startPlay({ ...this.choices, positionMs }));
   }
 
   // ---- Playback events -------------------------------------------------------
@@ -319,7 +305,7 @@ export class Receiver {
     this.clearTimer('pausedTimer');
     this.clearTimer('idleTimer');
     this.pausedAt = 0;
-    if (!this.unreachable && !this.error) this.ui.playing();
+    if (!this.recovery.unreachable && !this.error) this.ui.playing();
     this.renderUpNext();
     this.beat('playing');
   }
@@ -334,7 +320,7 @@ export class Receiver {
   }
 
   onBuffering(buffering) {
-    if (!this.started || this.unreachable || this.error) return;
+    if (!this.started || this.recovery.unreachable || this.error) return;
     if (buffering) {
       if (this.playingNow() || this.ui.pausedShowing) this.showPaused(true);
       return;
@@ -391,108 +377,17 @@ export class Receiver {
 
   // ---- Heartbeats and errors ---------------------------------------------
 
-  startHeartbeat() {
-    this.clearInterval('heartbeat');
-    this.heartbeat = setInterval(() => this.beat(), HEARTBEAT_MS);
+  beat(state) {
+    return this.recovery.beat(state);
   }
 
-  /** Reports the position and keeps the play alive. */
-  async beat(state) {
-    const play = this.started;
-    if (!play || !this.server) return;
-    const body = { positionMs: Math.max(0, Math.round(this.currentMs())), state: state || this.heartbeatState() };
-    if (this.shownSubtitle) body.subtitleTrackId = this.shownSubtitle;
-    try {
-      await this.server.heartbeat(play.id, body);
-      this.contacted();
-    } catch (e) {
-      if (this.started !== play) return;
-      this.onPlayProblem(e);
-    }
+  onMediaError(e) {
+    return this.recovery.onMediaError(e);
   }
 
-  heartbeatState() {
-    switch (this.playerState()) {
-      case 'PAUSED': return 'paused';
-      case 'BUFFERING': return 'buffering';
-      default: return 'playing';
-    }
-  }
-
-  /** A heartbeat's or a request's failure while playing. */
-  onPlayProblem(e) {
-    if (e instanceof ApiError && e.status === 401) return this.fail('signedOut');
-    if (e instanceof ApiError && e.code === 'playEnded') return this.fail('playEnded', e.problemMessage);
-    if (e instanceof ApiError && e.status === 404) return this.restart();
-    if (e instanceof NetworkError) return this.checkReachable();
-    this.log.error('request failed', { status: e.status, code: e.code });
-  }
-
-  /** The server answered: an error saying it couldn't be reached clears. */
-  contacted() {
-    this.lastContact = this.now();
-    if (!this.unreachable) return;
-    this.unreachable = false;
-    this.setError(undefined);
-    if (this.restartWhenReachable) {
-      this.restartWhenReachable = false;
-      this.restart();
-      return;
-    }
-    if (this.playerState() === 'PAUSED') this.showPaused(false);
-    else this.ui.playing();
-  }
-
-  /** After 30 seconds without an answer, the TV says the server can't be reached. */
-  checkReachable() {
-    if (this.unreachable || this.now() - this.lastContact < UNREACHABLE_MS) return;
-    this.unreachable = true;
+  showUnreachable() {
     this.setError('serverUnreachable');
     this.ui.error({ line: errorLines.serverUnreachable, sub: this.errorSub(), image: undefined });
-  }
-
-  /**
-   * The player failed. With the server reachable, the play falls back to a
-   * transcode at the position, first on an accelerator and then on the CPU,
-   * until the server has nothing left to try or it has fallen back
-   * MAX_FALLBACKS times; after that, it can't play here.
-   */
-  async onMediaError(e) {
-    const play = this.started;
-    // The framework reports one failure more than once, and the first
-    // report claims it before anything is awaited: a second one handled
-    // alongside would end the cast while the first falls back.
-    if (!play || this.switching || this.failing === play) return;
-    this.failing = play;
-    try {
-      await this.recover(play, e);
-    } finally {
-      if (this.failing === play) this.failing = undefined;
-    }
-  }
-
-  async recover(play, e) {
-    this.log.error('media error', { detailedErrorCode: e.detailedErrorCode, reason: e.reason });
-    try {
-      await this.server.request('GET', 'server', undefined, { timeoutMs: 4000 });
-      this.contacted();
-    } catch {
-      this.restartWhenReachable = true;
-      this.lastContact = Math.min(this.lastContact, this.now() - UNREACHABLE_MS);
-      this.checkReachable();
-      return;
-    }
-    if (this.fallbacks >= MAX_FALLBACKS) return this.fail('playbackFailed');
-    this.fallbacks++;
-    try {
-      const started = await this.server.fallback(play.id, {
-        positionMs: Math.round(this.currentMs()), code: failureCode(e.detailedErrorCode, e.error), detail: String(e.detailedErrorCode || ''),
-      });
-      this.adopt(started, this.work);
-      await this.loadStarted(started);
-    } catch (err) {
-      this.failWith(err);
-    }
   }
 
   /** Shows an error that ends the cast: the play is gone or can't go on. */
@@ -500,13 +395,9 @@ export class Receiver {
     const sub = this.errorSub();
     const image = this.ui.images?.[0];
     this.started = undefined;
-    this.clearInterval('heartbeat');
+    this.recovery.stopHeartbeat();
     this.setError(code, message);
-    if (this.playerState() !== 'IDLE') {
-      this.switching = true;
-      try { this.player.stop(); } catch { /* nothing playing */ }
-      this.switching = false;
-    }
+    if (this.playerState() !== 'IDLE') this.stopPlayer();
     this.ui.error({ line: message || errorLines[code] || 'Something went wrong.', sub, image });
     this.idleSoon();
   }
@@ -536,17 +427,23 @@ export class Receiver {
   }
 
   clearError() {
-    this.unreachable = false;
-    this.restartWhenReachable = false;
+    this.recovery.clearReachability();
     this.setError(undefined);
   }
 
   // ---- Ending ----------------------------------------------------------------
 
+  /** Stops the Cast player without treating its MEDIA_FINISHED as a sender's Stop. */
+  stopPlayer() {
+    this.switching = true;
+    try { this.player.stop(); } catch { /* nothing playing */ }
+    this.switching = false;
+  }
+
   /** Stops the current play on the server, saving the position. */
   async endPlay(why, positionMs = this.currentMs()) {
     const play = this.started;
-    this.clearInterval('heartbeat');
+    this.recovery.stopHeartbeat();
     this.clearTimer('pausedTimer');
     if (!play || !this.server) return;
     this.started = undefined;
@@ -560,9 +457,7 @@ export class Receiver {
 
   async stopFromPause() {
     await this.endPlay('paused', this.currentMs());
-    this.switching = true;
-    try { this.player.stop(); } catch { /* nothing playing */ }
-    this.switching = false;
+    this.stopPlayer();
     this.goIdle();
   }
 
@@ -692,7 +587,7 @@ export class Receiver {
   // ---- Screens -------------------------------------------------------------
 
   showPaused(buffering) {
-    if (this.unreachable || this.error) return;
+    if (this.recovery.unreachable || this.error) return;
     this.ui.paused({ ...heading(this.work), positionMs: this.currentMs(), durationMs: this.durationMs, buffering });
   }
 
@@ -741,11 +636,6 @@ export class Receiver {
 
   clearTimer(name) {
     clearTimeout(this[name]);
-    this[name] = undefined;
-  }
-
-  clearInterval(name) {
-    clearInterval(this[name]);
     this[name] = undefined;
   }
 }

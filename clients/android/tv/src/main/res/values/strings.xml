@@ -152,7 +152,6 @@
     <string name="play">Play</string>
     <string name="resume">Resume</string>
     <string name="resume_at">Resume %1$s</string>
-    <string name="ends_at">Ends at %1$s</string>
     <string name="play_from_beginning">Play from beginning</string>
     <string name="file_missing">This file is missing</string>
     <string name="remove_from_continue_watching">Remove from Continue Watching</string>

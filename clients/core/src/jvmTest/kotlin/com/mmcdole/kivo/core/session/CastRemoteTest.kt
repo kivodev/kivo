@@ -338,4 +338,19 @@ class CastRemoteTest {
         assertEquals(false, link.ended)
         assertFalse(remote.state.value.connected)
     }
+
+    @Test
+    fun castProblemKindClassifiesReceiverAndServerFailures() {
+        assertEquals(CastProblemKind.Unreachable, CastProblem.Unreachable.kind())
+        assertEquals(CastProblemKind.SignedOut, CastProblem.Receiver("signedOut", null).kind())
+        assertEquals(CastProblemKind.PlayEnded, CastProblem.Receiver("playEnded", null).kind())
+        assertEquals(CastProblemKind.ServerOutdated, CastProblem.Receiver("serverOutdated", null).kind())
+        assertEquals(CastProblemKind.ReceiverOutdated, CastProblem.Receiver("receiverOutdated", null).kind())
+        assertEquals(CastProblemKind.NotPlayable, CastProblem.Receiver("notPlayable", null).kind())
+        assertEquals(CastProblemKind.NotPlayable, CastProblem.Receiver("noFallback", null).kind())
+        assertEquals(CastProblemKind.NotPlayable, CastProblem.Receiver("playbackFailed", null).kind())
+        assertEquals(CastProblemKind.Text("Stopped by admin"), CastProblem.Receiver("playEnded", "Stopped by admin").kind())
+        assertIs<CastProblemKind.Text>(CastProblem.Receiver("invalidRequest", null).kind())
+        assertIs<CastProblemKind.Text>(CastProblem.Refused(RequestProblem.Unreachable).kind())
+    }
 }

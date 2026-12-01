@@ -158,7 +158,7 @@ fun MainScaffold(session: ServerSession) {
     // Opened without the server, for what the device keeps of it: its downloads.
     var landed by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        if (!landed && session.session.unreachable.value) nav.select(Tab.Downloads)
+        if (!landed && session.session.state.value.unreachable) nav.select(Tab.Downloads)
         landed = true
     }
     // A mark a card or page made that failed says so once, over whatever screen is showing.
@@ -176,7 +176,8 @@ fun MainScaffold(session: ServerSession) {
         (destination.hasRoute(PlayerRoute::class) || destination.hasRoute(NowPlayingRoute::class) || destination.hasRoute(CastRemoteRoute::class) ||
             destination.hasRoute(SmartListBuilderRoute::class))
     val suite = NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
-    val compatibility by session.session.compatibility.collectAsStateWithLifecycle()
+    val sessionState by session.session.state.collectAsStateWithLifecycle()
+    val compatibility = sessionState.compatibility
     val downloads by session.downloads.collectAsStateWithLifecycle()
     val incompatible = compatibility != Compatibility.Compatible
     val blocked = incompatible && (downloads.isEmpty() || current != Tab.Downloads)
@@ -200,7 +201,7 @@ fun MainScaffold(session: ServerSession) {
         }
         CompositionLocalProvider(LocalCast provides cast,LocalWide provides (suite == NavigationSuiteType.NavigationRail)) {
             if (blocked) {
-                Incompatible(compatibility, session.session.savedServer.collectAsStateWithLifecycle().value.name, session::checkCompatibility, session.graph::changeServer)
+                Incompatible(compatibility, sessionState.server.name, session::checkCompatibility, session.graph::changeServer)
             } else Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
                     NavHost(controller, startDestination = HomeTab, modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(suiteInsets)) {

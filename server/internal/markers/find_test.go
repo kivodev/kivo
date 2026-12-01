@@ -50,7 +50,7 @@ func TestMarkerSeasonsOrder(t *testing.T) {
 func TestAudioTrackSkipsCommentary(t *testing.T) {
 	audio := func(index int, lang string, mt media.Track) catalog.Track {
 		info, _ := json.Marshal(mt)
-		return catalog.Track{Index: index, Type: string(media.Audio), Language: lang, Info: info}
+		return catalog.Track{Index: index, Type: string(media.Audio), Language: lang, Title: mt.Title, Info: info}
 	}
 	f := catalog.File{Tracks: []catalog.Track{
 		audio(1, "eng", media.Track{Title: "Director's Commentary"}),
@@ -307,7 +307,7 @@ func TestDecideStores(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := f.markers(1)
-	if len(rows) != 1 || rows[0].Kind != detect.Intro || rows[0].Source != fromFingerprint || !near1s(time.Duration(rows[0].StartMs)*time.Millisecond, pts(400)) {
+	if len(rows) != 1 || rows[0].Kind != detect.Intro || rows[0].Source != string(FingerprintSource) || !near1s(time.Duration(rows[0].StartMs)*time.Millisecond, pts(400)) {
 		t.Fatalf("stored %+v", rows)
 	}
 	if gen, rules, state := f.decided(1); gen != 1 || rules != detect.RulesVersion || state != decidedDone {

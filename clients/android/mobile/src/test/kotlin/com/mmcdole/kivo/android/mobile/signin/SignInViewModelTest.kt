@@ -5,7 +5,6 @@ import com.mmcdole.kivo.android.mobile.SERVER
 import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.api.models.ServerInfo
 import com.mmcdole.kivo.core.Compatibility
-import com.mmcdole.kivo.core.MIN_SERVER_VERSION
 import com.mmcdole.kivo.core.discovery.FoundServer
 import com.mmcdole.kivo.core.session.KivoSession
 import com.mmcdole.kivo.core.session.LinkProgress
@@ -72,7 +71,10 @@ class SignInViewModelTest : CoreTest() {
         model.setAddress(SERVER)
         model.connect()
         val step = awaitValue(model.state) { it.step is SignInStep.Incompatible }.step as SignInStep.Incompatible
-        assertEquals(Compatibility.ServerTooOld(serverVersion = "0.2.0", minServerVersion = MIN_SERVER_VERSION, appVersion = "0.5.0"), step.problem)
+        val problem = step.problem as Compatibility.ServerTooOld
+        assertEquals("0.2.0", problem.serverVersion)
+        assertEquals("0.5.0", problem.appVersion)
+        assertTrue(problem.minServerVersion.isNotEmpty())
         assertEquals("Den", step.server.info.name)
 
         // Change server goes back to choosing one.

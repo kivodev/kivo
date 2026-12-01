@@ -74,14 +74,14 @@ final class CompatibilityTests: XCTestCase {
         Self.serverIs(version: "0.0.1", minAppVersion: nil)
         let session = try await core.restore(server: SavedServer(id: "compat-test", name: "Den", addresses: [address]))
         defer { session.close() }
-        XCTAssertEqual(Incompatibility(session.compatibility.value, server: "Den")?.title, "This server needs an update")
+        XCTAssertEqual(Incompatibility(session.state.value.compatibility, server: "Den")?.title, "This server needs an update")
 
         Self.serverIs(version: "99.0.0", minAppVersion: "99.0.0")
         _ = try await session.serverInfo()
-        XCTAssertEqual(Incompatibility(session.compatibility.value, server: "Den")?.title, "Update Kivo")
+        XCTAssertEqual(Incompatibility(session.state.value.compatibility, server: "Den")?.title, "Update Kivo")
 
         Self.serverIs(version: "99.0.0", minAppVersion: appVersion)
         _ = try await session.serverInfo()
-        XCTAssertNil(Incompatibility(session.compatibility.value, server: "Den"))
+        XCTAssertNil(Incompatibility(session.state.value.compatibility, server: "Den"))
     }
 }

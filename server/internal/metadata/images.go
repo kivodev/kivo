@@ -26,6 +26,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // Image kinds: a work's artwork, and a person's photo.
@@ -124,6 +125,7 @@ func (s *Service) encodeLocal(ctx context.Context, kind string, f localFile) (db
 	if err != nil {
 		return p, fmt.Errorf("encode %s: %w", f.origin(), err)
 	}
+	p.Source, p.Origin, p.OriginMtime = sourceLocal, f.origin(), sql.NullInt64{Int64: f.mtime.UnixMilli(), Valid: true}
 	return p, nil
 }
 
@@ -136,6 +138,7 @@ func (s *Service) encodeRemote(ctx context.Context, kind string, r remoteImage) 
 	if err != nil {
 		return p, fmt.Errorf("encode %s: %w", r.url, err)
 	}
+	p.Source, p.Origin, p.FetchedAt = sourceProvider, r.url, time.Now().UnixMilli()
 	return p, nil
 }
 
@@ -154,6 +157,7 @@ func (s *Service) encodeCover(ctx context.Context, c embeddedCover) (dbq.InsertI
 		return p, fmt.Errorf("encode the cover of %s: %w", c.file.origin(), err)
 	}
 	p.Width, p.Height = int64(c.width), int64(c.height)
+	p.Source, p.Origin, p.OriginMtime = sourceLocal, c.file.origin(), sql.NullInt64{Int64: c.file.mtime.UnixMilli(), Valid: true}
 	return p, nil
 }
 
@@ -292,6 +296,19 @@ func webpSize(b []byte) (w, h int, err error) {
 		return int(bits&0x3fff) + 1, int(bits>>14&0x3fff) + 1, nil
 	}
 	return 0, 0, bad
+}
+
+// deleteImagesAfterCommit removes the cached files (and upload originals) of
+// rows once tx commits.
+func (s *Service) deleteImagesAfterCommit(tx *store.Tx, rows []dbq.Image) {
+	if len(rows) == 0 {
+		return
+	}
+	tx.AfterCommit(func() {
+		for _, r := range rows {
+			s.deleteImage(r)
+		}
+	})
 }
 
 // deleteImage removes a deleted image's files, and the original of an

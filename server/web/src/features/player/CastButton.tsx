@@ -12,9 +12,9 @@ import {
   SliderTrack,
 } from "react-aria-components";
 import { Icon } from "@/components/Icon";
-import { playerButton, playerPanel } from "@/components/PlayerMenu";
 import type { CastRequest } from "./castProtocol";
 import { type CastConnection, castLink, unavailableCast } from "./castSession";
+import { playerButton, playerPanel } from "./PlayerMenu";
 
 /**
  * The page's Cast session. It loads Google's sender library on first use.

@@ -4,14 +4,14 @@ import KivoCore
 public extension WorkDetail {
     /// The title with its edition, "Blade Runner · Final Cut", for a movie whose cut is named.
     var labelledTitle: String {
-        movie?.edition.map { "\(title) · \($0)" } ?? title
+        WorkCards.shared.labelledTitle(title: title, movie: movie)
     }
 }
 
 public extension WorkSummary {
     /// The title with its edition, "Blade Runner · Final Cut", for a movie whose cut is named.
     var labelledTitle: String {
-        movie?.edition.map { "\(title) · \($0)" } ?? title
+        WorkCards.shared.labelledTitle(title: title, movie: movie)
     }
 
     /// The community rating as the details line shows it: "★ 8.2", absent without votes.
@@ -22,17 +22,12 @@ public extension WorkSummary {
 
     /// Where the user is in it; nil unless it's in progress.
     var resumeMs: Int64? {
-        guard let position = userState?.positionMs?.int64Value, position > 0, userState?.played != true else { return nil }
-        return position
+        WorkCards.shared.resumeMs(work: self)?.int64Value
     }
 
     /// How far through it the user is, 0 to 1; nil when it isn't in progress.
     var progress: Double? {
-        guard let position = userState?.positionMs?.intValue, position > 0,
-              let duration = durationMs?.intValue, duration > 0,
-              userState?.played != true
-        else { return nil }
-        return min(1, Double(position) / Double(duration))
+        WorkCards.shared.progress(work: self)?.doubleValue
     }
 
     /// The second line of a card other than an episode's: a season's episode count, a movie's year.

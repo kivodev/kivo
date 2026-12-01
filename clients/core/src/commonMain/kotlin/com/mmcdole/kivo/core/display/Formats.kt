@@ -4,6 +4,7 @@ import com.mmcdole.kivo.api.models.EpisodeInfo
 import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.QualityOption
 import kotlin.math.floor
 
 // Numbers the API sends as integers (bitrates in bits per second, sizes in

@@ -4,7 +4,7 @@
 # Functions nothing reachable from cmd/kivo calls (deadcode).
 DEADCODE_MAX     := 0
 # Groups of Go clones of 50 tokens or more (dupl -t 50).
-DUPL_MAX         := 29
+DUPL_MAX         := 26
 # Go functions with a cognitive complexity over 20 (gocognit).
 GOCOGNIT_MAX     := 54
 # api handlers, the operations' and the media routes', with a cognitive
@@ -12,7 +12,7 @@ GOCOGNIT_MAX     := 54
 API_HANDLERS_MAX := 0
 # Lines in clones of 50 tokens or more (jscpd): the SQL queries and the web client.
 JSCPD_SQL_MAX    := 10
-JSCPD_WEB_MAX    := 89
+JSCPD_WEB_MAX    := 5
 # The web client's unused files, dependencies, exports and types (knip).
 KNIP_MAX         := 0
 # Import cycles in the web client (madge).
@@ -28,6 +28,6 @@ UNANSWERED_MAX    := 0
 # Swift's references to Kotlin file classes (XxxKt.), which a file rename breaks.
 SWIFT_KT_MAX      := 0
 # Waits in the apps' video players; the core's VideoPlayer runs the timed rules.
-APP_PLAYER_TIMERS_MAX := 5
+APP_PLAYER_TIMERS_MAX := 3
 # Numbers the apps format themselves rather than through the core's Display.
 APP_FORMATS_MAX       := 0

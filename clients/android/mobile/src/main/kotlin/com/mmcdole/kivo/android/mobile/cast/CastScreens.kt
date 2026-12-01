@@ -74,12 +74,10 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
 import com.mmcdole.kivo.android.mobile.ui.CardCorners
 import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.cast.CastLinkState
-import com.mmcdole.kivo.core.display.problem
 import com.mmcdole.kivo.core.session.CastProblem
+import com.mmcdole.kivo.core.session.CastProblemKind
 import com.mmcdole.kivo.core.session.CastRemote
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
@@ -136,18 +134,14 @@ class CastControllerFragment : MediaRouteControllerDialogFragment() {
 
 /** "Can't reach the server.", or why the cast stopped, in words: an admin's own when they stopped the play. */
 @Composable
-private fun CastProblem.words(): String = when (this) {
-    is CastProblem.Refused -> sentence(problem)
-    CastProblem.Unreachable -> stringResource(R.string.mobile_cast_unreachable)
-    is CastProblem.Receiver -> message?.takeIf { it.isNotEmpty() } ?: when (ProblemCode.of(code)) {
-        ProblemCode.SignedOut -> stringResource(R.string.mobile_cast_signed_out)
-        ProblemCode.PlayEnded -> stringResource(R.string.mobile_playback_stopped)
-        ProblemCode.ServerOutdated -> stringResource(R.string.mobile_cast_server_outdated)
-        ProblemCode.ReceiverOutdated -> stringResource(R.string.mobile_cast_receiver_outdated)
-        ProblemCode.NotPlayable, ProblemCode.NoFallback, ProblemCode.PlaybackFailed -> stringResource(R.string.mobile_cast_not_playable)
-        ProblemCode.InvalidRequest -> Display.problem("")
-        else -> Display.problem(code)
-    }
+private fun CastProblem.words(): String = when (val kind = kind()) {
+    CastProblemKind.Unreachable -> stringResource(R.string.mobile_cast_unreachable)
+    CastProblemKind.SignedOut -> stringResource(R.string.mobile_cast_signed_out)
+    CastProblemKind.PlayEnded -> stringResource(R.string.mobile_playback_stopped)
+    CastProblemKind.ServerOutdated -> stringResource(R.string.mobile_cast_server_outdated)
+    CastProblemKind.ReceiverOutdated -> stringResource(R.string.mobile_cast_receiver_outdated)
+    CastProblemKind.NotPlayable -> stringResource(R.string.mobile_cast_not_playable)
+    is CastProblemKind.Text -> kind.sentence
 }
 
 /** The movie, or the episode's series. */

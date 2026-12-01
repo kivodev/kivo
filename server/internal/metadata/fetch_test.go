@@ -154,7 +154,7 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 
 	// Once the rest is over, a success clears the problem.
 	e.fx.set(searchPath, 0)
-	e.s.fetcher.provider("tmdb").Failed(time.Now().Add(-time.Hour), 0) // a rest that's over
+	_ = e.s.fetcher.provider("tmdb").Fail(time.Now().Add(-time.Hour), 0, nil) // a rest that's over
 	if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune"}); err != nil {
 		t.Fatal(err)
 	}

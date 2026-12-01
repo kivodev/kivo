@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -199,11 +198,7 @@ func userState(st query.Userstate) gen.UserState {
 // catalogTrack is a file's probed track on the wire, with the basics that
 // catalog records.
 func catalogTrack(t catalog.Track) gen.Track {
-	var m media.Track
-	_ = json.Unmarshal(t.Info, &m) // a track whose details don't parse still has its basics
-	m.Kind, m.Codec, m.Language, m.Title = media.TrackKind(t.Type), media.Codec(t.Codec), t.Language, t.Title
-	m.Default, m.Forced, m.HearingImpaired = t.Default, t.Forced, t.HearingImpaired
-	return track(t.ID, m, catalog.SourceEmbedded)
+	return track(t.ID, t.Media(), catalog.SourceEmbedded)
 }
 
 // track is a track on the wire. It has m's basics, probed facts and ID.

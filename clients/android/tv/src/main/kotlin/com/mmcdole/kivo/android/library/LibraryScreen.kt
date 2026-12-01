@@ -82,8 +82,6 @@ import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.api.models.Library
 import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.api.models.Resolution
-import com.mmcdole.kivo.core.data.DynamicRange
 import com.mmcdole.kivo.core.data.GridItem
 import com.mmcdole.kivo.core.data.GridPager
 import com.mmcdole.kivo.core.data.GridPages
@@ -92,6 +90,7 @@ import com.mmcdole.kivo.core.data.GridFilter
 import com.mmcdole.kivo.core.data.GridSort
 import com.mmcdole.kivo.core.data.LibraryTab
 import com.mmcdole.kivo.core.data.WorkPlayState
+import com.mmcdole.kivo.core.data.dynamicRange
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.count
 import com.mmcdole.kivo.core.session.GridCardShape
@@ -207,14 +206,6 @@ private fun emptyFiltered(shown: Shown, library: Library?): String {
         stringResource(R.string.empty_filters, noun)
     }
 }
-
-private fun resolutionLabel(r: Resolution) = when (r) {
-    Resolution.FourK -> "4K"
-    Resolution.Sd -> "SD"
-    else -> r.value
-}
-
-private fun dynamicRangeLabel(range: DynamicRange) = if (range == DynamicRange.DolbyVision) "Dolby Vision" else "HDR"
 
 /** Where the library's title starts. */
 private val TitleTop = 39.5.dp
@@ -560,8 +551,8 @@ private fun filterLabel(filter: GridFilter): String = when (filter) {
     is GridFilter.Decade -> stringResource(R.string.decade_label, filter.year)
     is GridFilter.Genre -> filter.name
     is GridFilter.ContentRating -> filter.name
-    is GridFilter.Resolution -> resolutionLabel(filter.resolution)
-    is GridFilter.DynamicRange -> dynamicRangeLabel(filter.range)
+    is GridFilter.Resolution -> Display.resolution(filter.resolution)
+    is GridFilter.DynamicRange -> Display.dynamicRange(filter.range)
     is GridFilter.Narrator -> filter.name.orEmpty()
 }
 

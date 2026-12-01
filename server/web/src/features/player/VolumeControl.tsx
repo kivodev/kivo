@@ -2,8 +2,8 @@ import { useLingui } from "@lingui/react/macro";
 import { type CSSProperties, type RefObject, useEffect, useState } from "react";
 import { Button, Slider, SliderThumb, SliderTrack } from "react-aria-components";
 import { Icon } from "@/components/Icon";
-import { playerButton } from "@/components/PlayerMenu";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
+import { playerButton } from "./PlayerMenu";
 
 // The volume is kept per browser, between videos.
 const storageKey = "kivo.volume";

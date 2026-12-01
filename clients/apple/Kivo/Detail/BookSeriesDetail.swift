@@ -27,7 +27,7 @@ struct BookSeriesDetail: View {
                         } else {
                             LazyVGrid(columns: Self.columns, spacing: Self.rowSpacing) {
                                 if let series {
-                                    let namesAuthors = series.namesAuthors
+                                    let namesAuthors = BookSeriesLayout.shared.namesAuthors(series: series)
                                     ForEach(series.items, id: \.id) { book in
                                         WorkLink(work: book) {
                                             WorkCard(
@@ -35,7 +35,7 @@ struct BookSeriesDetail: View {
                                                 style: .square,
                                                 width: Self.cardWidth,
                                                 overline: series.overline(of: book),
-                                                secondLine: series.authorLine(of: book),
+                                                secondLine: BookSeriesLayout.shared.byCommonAuthor(series: series, book: book) ? "" : nil,
                                                 showsSecondLine: namesAuthors
                                             )
                                         }

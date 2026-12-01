@@ -255,10 +255,10 @@ func (s *Scanner) ScanLibraryFullWalk(ctx context.Context, lib id.ID) error {
 	return nil
 }
 
-// RequestDir asks for a partial scan of one directory of a folder. dir is
+// requestDir asks for a partial scan of one directory of a folder. dir is
 // relative to the folder. The scan lists the directory itself, and below
 // it only what changed. A dir of "." asks for a scan of the whole folder.
-func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) error {
+func (s *Scanner) requestDir(ctx context.Context, folder id.ID, dir string) error {
 	r, err := s.deps.Catalog.Folder(ctx, folder)
 	if err != nil {
 		return err

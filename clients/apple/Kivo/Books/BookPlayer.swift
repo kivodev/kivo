@@ -19,7 +19,7 @@ import UIKit
 @Observable
 final class BookPlayer {
     let model: BookPlayerModel
-    private(set) var state: BookPlayerState
+    var state: BookPlayerState { observed.value }
     /// Now Playing shows over everything while this is set.
     var expanded = false
     /// A book is loaded: the mini player shows.
@@ -42,6 +42,7 @@ final class BookPlayer {
 
     @ObservationIgnored private let engine: AVPlayerEngine
     @ObservationIgnored private let audio: BookAudioOutput
+    @ObservationIgnored private lazy var observed = Observed(model.state) { [weak self] in self?.changed($0) }
     /// Artwork at the server's address in use.
     @ObservationIgnored private let artwork: () -> ArtworkSource
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
@@ -63,14 +64,9 @@ final class BookPlayer {
         audio = BookAudioOutput(player: engine.player)
         nowPlaying = MPNowPlayingSession(players: [engine.player])
         model = session.playback.bookPlayer(engine: engine, audio: audio)
-        state = model.state.value
-        tasks.append(Task { [weak self, model] in
-            for await state in model.state {
-                self?.changed(state)
-            }
-        })
         setUpCommands()
         observeAudioSession()
+        _ = observed
     }
 
     var progress: BookProgress? { state.progress }
@@ -124,7 +120,6 @@ final class BookPlayer {
 
     private func changed(_ next: BookPlayerState) {
         let wasLoaded = loaded
-        state = next
         update(\.loaded, next.workId != nil)
         update(\.work, next.work)
         update(\.playing, next.playing)

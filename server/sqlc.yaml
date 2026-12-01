@@ -87,7 +87,6 @@ sql:
       - internal/catalog/queries/version.sql
       - internal/catalog/queries/work.sql
       - internal/catalog/queries/book.sql
-      - internal/catalog/queries/invariants.sql
     gen:
       go:
         package: dbq

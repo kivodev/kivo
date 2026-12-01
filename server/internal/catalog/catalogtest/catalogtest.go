@@ -37,7 +37,7 @@ func New(t testing.TB) *Builder {
 	t.Cleanup(bus.Close)
 	b := &Builder{t: t, DB: db, Bus: bus, Catalog: catalog.New(db, bus)}
 	t.Cleanup(func() {
-		if err := b.Catalog.CheckInvariants(context.Background()); err != nil {
+		if err := CheckInvariants(context.Background(), b.DB); err != nil {
 			t.Errorf("catalog invariants: %v", err)
 		}
 	})

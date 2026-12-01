@@ -187,7 +187,7 @@ struct QualitySettingsView: View {
 
     /// The stored quality, or Auto when the server's ladder doesn't have it.
     private func shown(_ quality: Quality) -> Quality {
-        quality.onLadder(rungs: qualities.compactMap(\.rung))
+        quality.onLadder(options: qualities)
     }
 
     private func load() async {

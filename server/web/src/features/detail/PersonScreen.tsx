@@ -1,22 +1,18 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { useState } from "react";
 import { bookQueries, useRenamePerson } from "@/api/books";
 import type { Person, WorkSummary } from "@/api/schemas";
-import { useIsAdmin } from "@/api/users";
 import { Artwork } from "@/components/Artwork";
-import { Button } from "@/components/Button";
 import { LoadError } from "@/components/LoadError";
 import { Row } from "@/components/Row";
 import { RowsSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { WorkCard } from "@/features/browse/WorkCard";
-import { isTv } from "@/tv/flag";
 import { TvFocusable, useTvEmptyScreen } from "@/tv/focus";
 import { BookShelf } from "./BookShelf";
 import { Overview } from "./Overview";
-import { RenameDialog } from "./RenameDialog";
+import { RenameAction } from "./RenameDialog";
 
 const personRoute = getRouteApi("/authed/people/$personId");
 
@@ -47,10 +43,8 @@ export function PersonScreen() {
 function PersonPage({ person }: { person: Person }) {
   const { t } = useLingui();
   const { personId } = personRoute.useParams();
-  const isAdmin = useIsAdmin();
   const navigate = personRoute.useNavigate();
   const rename = useRenamePerson();
-  const [renaming, setRenaming] = useState(false);
   const name = person.name;
   useDocumentTitle(name);
   const books = person.bookSeries.length + person.standalone.length + person.narrated.length > 0;
@@ -82,11 +76,14 @@ function PersonPage({ person }: { person: Person }) {
             ) : person.works.length > 0 ? (
               <Plural value={person.works.length} one="# title" other="# titles" />
             ) : null}
-            {isAdmin && books && !isTv && (
-              <Button size="sm" variant="ghost" className="-ml-2" onPress={() => setRenaming(true)}>
-                <Trans>Rename</Trans>
-              </Button>
-            )}
+            <RenameAction
+              id={personId}
+              name={name}
+              enabled={books}
+              className="-ml-2"
+              mutation={rename}
+              onMerged={(id) => void navigate({ to: "/people/$personId", params: { personId: id }, replace: true })}
+            />
           </div>
           {person.overview && <Overview text={person.overview} />}
         </div>
@@ -135,28 +132,6 @@ function PersonPage({ person }: { person: Person }) {
           <BookShelf books={person.narrated} focusKey="narrated" />
         </section>
       )}
-      <RenameDialog
-        isOpen={renaming}
-        name={name}
-        isPending={rename.isPending}
-        error={rename.error}
-        onClose={() => setRenaming(false)}
-        onRename={(next) =>
-          rename.mutate(
-            { params: { path: { id: personId } }, body: { name: next } },
-            {
-              onSuccess: (p) => {
-                setRenaming(false);
-                // Merged into someone else, so show that person's page in
-                // this one's place.
-                if (p.id !== personId) {
-                  void navigate({ to: "/people/$personId", params: { personId: p.id }, replace: true });
-                }
-              },
-            },
-          )
-        }
-      />
     </div>
   );
 }

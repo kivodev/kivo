@@ -11,11 +11,9 @@ import com.mmcdole.kivo.api.models.DownloadEstimate
 import com.mmcdole.kivo.api.models.DownloadEstimateItem
 import com.mmcdole.kivo.api.models.DownloadEstimateRequest
 import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Backoff
 import com.mmcdole.kivo.core.auth.ServerConnection
-import com.mmcdole.kivo.core.auth.imagePath
 import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
 import com.mmcdole.kivo.core.kivoJson
 import com.mmcdole.kivo.core.live.Invalidation
@@ -44,11 +42,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.concurrent.Volatile
-import kotlinx.serialization.SerializationException
 import okio.FileSystem
-import okio.Path.Companion.toPath
 import okio.SYSTEM
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Clock
@@ -56,8 +51,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import com.mmcdole.kivo.api.models.Download as ServerDownload
-import com.mmcdole.kivo.api.models.DownloadDelivery
-import com.mmcdole.kivo.api.models.TrackDelivery
 import com.mmcdole.kivo.core.downloads.db.Download as Row
 import com.mmcdole.kivo.core.downloads.db.Download_file as FileRow
 
@@ -66,8 +59,8 @@ import com.mmcdole.kivo.core.downloads.db.Download_file as FileRow
  * server's queue to a checked file here, with deletion, over the platform's
  * [transport] and [disk]. Its parts are the files coming here
  * ([Transfers]), the progress outbox ([ProgressOutbox]), the availability
- * check and catching up ([Availability]), and storage accounting
- * ([Storage]).
+ * check and catching up ([Availability]), offline playback
+ * ([OfflineDownloads]), and storage accounting ([Storage]).
  *
  * A download is asked of the server, which says where it is: `queued`
  * ([DownloadStatus.Queued]), `preparing` ([DownloadStatus.Converting]),
@@ -130,6 +123,7 @@ internal class Downloads(
     )
     private val outbox = ProgressOutbox(q, now)
     private val availability = Availability(q, lock, server, outbox, scope, now, ::readablePlan, ::delete)
+    private val offlinePlay = OfflineDownloads(this, q, server, outbox, availability, scope, background)
     private val room = Storage(q, disk, server, transfers::received)
 
     /** The attached server's downloads, newest first. */
@@ -140,14 +134,14 @@ internal class Downloads(
             combine(
                 // Each row's stored JSON is read as the rows change, not on every progress tick.
                 q.downloads(s.connection.serverId).asFlow().mapToList(background)
-                    .map { rows -> rows.map { Stored(it, readablePlan(it), authorsOf(it)) } }.flowOn(background),
+                    .map { rows -> rows.map { StoredDownload(it, readablePlan(it), authorsOf(it)) } }.flowOn(background),
                 q.everyFile().asFlow().mapToList(background),
                 transfers.live,
                 transfers.conditions,
                 transfers.slots,
             ) { rows, files, live, conditions, slots ->
                 val byDownload = files.groupBy { it.download_id }
-                rows.map { item(it, byDownload[it.row.id].orEmpty(), live[it.row.id], conditions, it.row.id in slots) }
+                rows.map { buildItem(it, byDownload[it.row.id].orEmpty(), live[it.row.id], conditions, it.row.id in slots) }
             }
         }
     }
@@ -486,78 +480,22 @@ internal class Downloads(
     }
 
     /** Records where offline play of a download is, in the outbox and on the download. */
-    fun record(id: String, positionMs: Long) {
-        val row = row(id) ?: return
-        outbox.record(row, plan(row).versionId, positionMs)
-    }
+    fun record(id: String, positionMs: Long) = offlinePlay.record(id, positionMs)
 
     /** Sends the outbox ([ProgressOutbox]). */
-    suspend fun sendOutbox() {
-        server.value?.let { outbox.send(it) }
-    }
+    suspend fun sendOutbox() = offlinePlay.sendOutbox()
 
-    /**
-     * A download ready to play with no server: its play as the player
-     * plays it, from its files here, starting where the user last left
-     * the work, as stored here.
-     *
-     * Catching up with the server goes on beside it: the outbox is sent,
-     * the server's position is read and kept on the download, and the
-     * availability check runs when it's due. While the server is answering
-     * the app's reads, play waits up to [CATCH_UP_WAIT] for that, so a work
-     * continued on another device resumes from there; past it, or while the
-     * server doesn't answer, play starts at once and the position the server
-     * gives later is the next play's.
-     */
-    suspend fun offline(id: String): OfflinePlay {
-        var row = row(id) ?: throw NoSuchElementException("no download $id")
-        check(row.state == READY) { "download $id isn't ready" }
-        val s = server.value?.takeIf { it.connection.serverId == row.server_id }
-        if (s != null) {
-            val catchUp = availability.catchUp(s, row)
-            if (!s.unreachable.value) withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
-            // The availability check catching up may have deleted it.
-            row = row(id) ?: throw NoSuchElementException("download $id is no longer available")
-        }
-        val work = kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work))
-        val position = row.position_ms ?: work.userState?.positionMs?.toLong() ?: 0
-        val plan = plan(row)
-        return OfflinePlay(this, id, startedOffline(row, plan, work, position), work, plan)
-    }
+    /** A download ready to play with no server. */
+    suspend fun offline(id: String): OfflinePlay = offlinePlay.offline(id)
 
     /** [workId] as it was downloaded, when the attached server's download of it is ready; null otherwise. */
-    suspend fun storedWork(workId: String): WorkDetail? {
-        val s = server.value ?: return null
-        val row = withContext(background) { q.downloads(s.connection.serverId).executeAsList() }
-            .firstOrNull { it.work_id == workId && it.state == READY } ?: return null
-        return kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work))
-    }
+    suspend fun storedWork(workId: String): WorkDetail? = offlinePlay.storedWork(workId)
 
-
-    /**
-     * A work's download, to play rather than stream, when one of the
-     * attached server's is ready; null otherwise, as for one the
-     * availability check deleted as play began.
-     */
-    suspend fun playable(workId: String): OfflinePlay? {
-        val s = server.value ?: return null
-        val row = q.downloads(s.connection.serverId).executeAsList()
-            .firstOrNull { it.work_id == workId && it.state == READY && readablePlan(it) != null } ?: return null
-        return try {
-            offline(row.id)
-        } catch (_: NoSuchElementException) {
-            null
-        }
-    }
+    /** A work's download, to play rather than stream, when one of the attached server's is ready; null otherwise. */
+    suspend fun playable(workId: String): OfflinePlay? = offlinePlay.playable(workId)
 
     /** Offline play of a download ended: where it got to goes to the server. */
-    internal fun played() {
-        val s = server.value ?: return
-        scope.launch {
-            s.reached()
-            quietly { outbox.send(s) }
-        }
-    }
+    internal fun played() = offlinePlay.played()
 
     /** Tells the server to forget its copies of the downloads every file of which is here. */
     private suspend fun forgetFetched() {
@@ -656,75 +594,11 @@ internal class Downloads(
         row.remote_id?.let { apply(id, attached().connection.downloads.getDownload(it).result()) }
     }
 
-    /** A download's row with its stored plan and a book's authors read. */
-    private class Stored(val row: Row, val plan: ServerDownload?, val authors: String?)
-
-    private fun item(stored: Stored, files: List<FileRow>, l: Transfers.Live?, c: Transfers.Conditions, slotted: Boolean): DownloadItem {
-        val row = stored.row
-        val plan = stored.plan
-        val received = files.filter { it.role == PART }.sumOf { if (it.state == DONE) it.size_bytes ?: 0 else l?.received?.get(it.name) ?: 0 }
-        val status = when {
-            plan == null -> DownloadStatus.Failed(row.reason ?: PLAN_UNREADABLE)
-            row.state == QUEUED -> DownloadStatus.Queued
-            row.state == CONVERTING -> DownloadStatus.Converting(row.progress ?: 0.0, row.remaining_ms)
-            row.state == DOWNLOADING -> Transfers.waitingFor(files, l, c, slotted)?.let { DownloadStatus.Waiting(it, received, row.size_bytes) }
-                ?: DownloadStatus.Downloading(received, row.size_bytes, l?.bytesPerSecond ?: 0)
-            row.state == PAUSED -> DownloadStatus.Paused(received, row.size_bytes)
-            row.state == READY -> DownloadStatus.Ready
-            else -> DownloadStatus.Failed(row.reason ?: "unknown")
-        }
-        fun artwork(name: String) = files.firstOrNull { it.role == ARTWORK && it.name == name && it.state == DONE }?.let { path(it).toString() }
-        return DownloadItem(
-            id = row.id, workId = row.work_id, versionId = plan?.versionId ?: row.asked_version.orEmpty(), title = row.title, kind = WorkKind.of(row.kind),
-            seriesId = row.series_id, seriesTitle = row.series_title, season = row.season?.toInt(), episode = row.episode?.toInt(),
-            authors = stored.authors, quality = DownloadQuality.parseOrNull(row.quality),
-            durationMs = plan?.durationMs?.toLong(),
-            sizeBytes = row.size_bytes, sizeExact = status == DownloadStatus.Ready || plan?.sizeExact == true,
-            prepared = plan?.delivery == DownloadDelivery.Conversion, status = status,
-            artworkPath = artwork(ARTWORK_NAME), posterPath = artwork(POSTER_NAME),
-            createdAtMs = row.created_at,
-        )
-    }
-
-    /** A book's authors, from its work as downloaded; null for one stored in a shape this app no longer reads. */
-    private fun authorsOf(row: Row): String? = if (row.kind != WorkKind.Book.value) {
-        null
-    } else {
-        try {
-            kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work)).book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
-        } catch (_: SerializationException) {
-            null
-        }
-    }
-
-    /** The files of a download the server has ready: its parts, its subtitle files, their fonts. */
-    private fun filesOf(id: String, d: ServerDownload): List<FileRow> = buildList {
-        d.parts.forEachIndexed { i, p ->
-            add(FileRow(id, "part-$i.${extension(p.contentType)}", PART, p.url, p.sizeBytes, p.etag, p.sha256, WAITING, 0, 0))
-        }
-        for (sub in d.tracks.filter { it.delivery == TrackDelivery.External }) {
-            val url = sub.url ?: continue
-            add(FileRow(id, subtitleName(sub.trackId, sub.codec.orEmpty()), SUBTITLE, url, null, null, null, WAITING, 0, 0))
-            for (font in sub.fonts.orEmpty()) add(FileRow(id, fontName(font), FONT, font, null, null, null, WAITING, 0, 0))
-        }
-    }.distinctBy { it.name }
-
-    private fun fileRow(id: String, role: String, name: String, url: String) = FileRow(id, name, role, url, null, null, null, WAITING, 0, 0)
-
     private fun row(id: String): Row? = q.download(id).executeAsOneOrNull()
 
     private fun attached(): DownloadServer = server.value ?: throw IllegalStateException("no server attached")
 
-    internal fun plan(row: Row): ServerDownload =
-        // Migration (downloads): remove after every client has updated past this release.
-        kivoJson.decodeFromString(ServerDownload.serializer(), withSizeExact(row.plan))
-
-    /** [plan], or null for one stored in a shape this app no longer reads. */
-    private fun readablePlan(row: Row): ServerDownload? = try {
-        plan(row)
-    } catch (_: SerializationException) {
-        null
-    }
+    internal fun plan(row: Row): ServerDownload = decodePlan(row)
 
     /**
      * Asks afresh for a download whose plan this app no longer reads, as
@@ -737,8 +611,6 @@ internal class Downloads(
         if (remote != null) quietly { attached().connection.downloads.deleteDownload(remote).check() }
         reask(row)
     }
-
-    private fun planJson(d: ServerDownload) = kivoJson.encodeToString(ServerDownload.serializer(), d)
 
     internal fun dir(id: String) = disk.dir(id)
 
@@ -769,31 +641,8 @@ internal class Downloads(
         /** The server's reason for a download whose plan can't be read. */
         const val PLAN_UNREADABLE = "planUnreadable"
 
-        /**
-         * Downloads in the order they come here: as they were asked for,
-         * and a show's episodes asked for together, each within [TOGETHER]
-         * of the one before, in season and episode order.
-         */
-        fun inOrder(rows: List<Row>): List<Row> {
-            val asked = rows.sortedBy { it.created_at }
-            val batch = mutableMapOf<String, Long>()
-            // Each series' latest batch: when it began, and when its last episode was asked for.
-            val latest = mutableMapOf<String, Pair<Long, Long>>()
-            for (row in asked) {
-                val series = row.series_id
-                if (series == null) {
-                    batch[row.id] = row.created_at
-                    continue
-                }
-                val last = latest[series]
-                val began = if (last != null && row.created_at - last.second <= TOGETHER.inWholeMilliseconds) last.first else row.created_at
-                latest[series] = began to row.created_at
-                batch[row.id] = began
-            }
-            return asked.sortedWith(
-                compareBy<Row>({ batch[it.id] }, { it.series_id.orEmpty() }, { it.season ?: 0 }, { it.episode ?: 0 }, { it.created_at }),
-            )
-        }
+        /** Downloads in the order they come here. */
+        fun inOrder(rows: List<Row>): List<Row> = orderDownloads(rows)
 
         /** The wait before a failed transfer starts again: 15 s, doubling to 5 minutes. */
         fun backoff(attempt: Int): Duration = TRANSFER_BACKOFF.wait(attempt)
@@ -829,14 +678,10 @@ internal class Downloads(
         const val POSTER_NAME = "poster"
 
         /** The work's artwork as its row shows it: an episode's still, else its poster, still or backdrop. */
-        fun artwork(work: WorkDetail): String? {
-            val images = work.images
-            val first = if (work.episode != null) images.still ?: images.poster else images.poster ?: images.still
-            return (first ?: images.backdrop)?.let { imagePath(it.id, 480) }
-        }
+        fun artwork(work: WorkDetail): String? = artworkUrl(work)
 
         /** An episode's series poster, as its show's row shows it; null for anything else. */
-        fun poster(work: WorkDetail): String? = work.episode?.let { work.images.poster }?.let { imagePath(it.id, 480) }
+        fun poster(work: WorkDetail): String? = posterUrl(work)
     }
 }
 
@@ -880,12 +725,3 @@ private fun randomId(): String {
     val bytes = kotlin.random.Random.nextBytes(16)
     return bytes.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
 }
-
-/** A download's folder in [DownloadDisk.folder]. */
-internal fun DownloadDisk.dir(id: String) = folder.toPath() / id
-
-/** Where a download's file goes. */
-internal fun DownloadDisk.path(f: FileRow) = dir(f.download_id) / f.name
-
-/** A file's transfer, as the transport knows it: its download and name. */
-internal val FileRow.transferId: String get() = "${download_id}/${name}"

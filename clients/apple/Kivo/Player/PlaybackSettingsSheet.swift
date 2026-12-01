@@ -10,7 +10,7 @@ struct PlaybackSettingsSheet: View {
     let model: any PlayerChoices
     @Environment(\.dismiss) private var dismiss
 
-    static let speeds: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+    static let speeds: [Float] = KivoCore.VideoPlayer.companion.SPEEDS.map(\.floatValue)
 
     var body: some View {
         NavigationStack {
@@ -59,7 +59,7 @@ struct PlaybackSettingsSheet: View {
                         LabeledContent(String(localized: "Speed"), value: Self.speedLabel(model.speed))
                     }
                 }
-                if model.streamInfo != nil {
+                if model.streamFacts != nil {
                     Section {
                         NavigationLink(String(localized: "Stream info")) { StreamInfoView(model: model) }
                     }
@@ -77,14 +77,12 @@ struct PlaybackSettingsSheet: View {
 
     /// "1×", "1.25×"; normal speed says so.
     static func speedLabel(_ speed: Float) -> String {
-        speed == 1 ? String(localized: "Normal") : "\(speed.formatted())×"
+        speed == 1 ? String(localized: "Normal") : Display.shared.speed(value: Double(speed))
     }
 
     /// Whether the server's cap on this play allows [option]: Auto always, Original only without a cap.
     private func underCap(_ option: QualityOption) -> Bool {
-        guard let cap = model.limitBps else { return true }
-        if let rung = option.rung { return rung.bitrateBps <= cap }
-        return !(option.quality is Quality.Original)
+        option.allowedUnder(capBps: model.limitBps.map { KotlinLong(value: $0) })
     }
 
     /// A quality as the menu lists it, Original with the file's bitrate: "Original · 20 Mb/s".

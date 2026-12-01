@@ -12,4 +12,6 @@
     <!-- The server's name, the oldest app it supports and the app's version. -->
     <string name="app_too_old_title">Update Kivo</string>
     <string name="app_too_old_sentence">%1$s needs Kivo %2$s or newer. You have %3$s.</string>
+    <!-- When the current play will end on the device's clock. -->
+    <string name="ends_at">Ends at %1$s</string>
 </resources>

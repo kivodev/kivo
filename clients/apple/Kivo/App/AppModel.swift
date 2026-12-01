@@ -120,7 +120,7 @@ final class AppModel {
     func open(_ url: URL) async {
         guard url.scheme == "kivo", url.host() == "link" else { return }
         let other = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "server" }?.value
-        if let other, let current = server, current.session.savedServer.value.id != other {
+        if let other, let current = server, current.session.serverId != other {
             let saved = try? await core.savedServers().first { $0.id == other }
             if let saved, let session = try? await core.restore(server: saved), session.isSignedIn {
                 core.signedIn(session: session)

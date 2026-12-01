@@ -67,19 +67,18 @@ class HomeViewModel(private val session: KivoSession) : ViewModel() {
     val state: StateFlow<HomeUiState> = combine(
         home,
         session.library.libraries(),
-        session.savedServer,
-        session.user,
+        session.state,
         refreshing,
-    ) { home, libraries, server, user, refreshing ->
+    ) { home, libraries, sessionState, refreshing ->
         HomeUiState(
-            serverName = server.name,
-            initial = user?.initial.orEmpty(),
+            serverName = sessionState.server.name,
+            initial = sessionState.user?.initial.orEmpty(),
             rows = home.getOrNull()?.let { shownRows(it.rows, libraries.getOrNull().orEmpty()) },
             allHidden = home.getOrNull()?.allHidden == true,
             problem = home.problemOrNull(),
             refreshing = refreshing,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(session.savedServer.value.name))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState(session.state.value.server.name))
 
     fun refresh() {
         refreshing.value = true

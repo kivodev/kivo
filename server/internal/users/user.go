@@ -186,34 +186,51 @@ func (s *Service) Update(ctx context.Context, by, user id.ID, c Change) error {
 	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		if _, err := q.GetUser(ctx, user); errors.Is(err, sql.ErrNoRows) {
+		cur, err := q.GetUser(ctx, user)
+		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("%w: %s", ErrNotFound, user)
-		} else if err != nil {
+		}
+		if err != nil {
 			return err
 		}
 		if c.Username != nil {
-			_, err := q.SetUsername(ctx, dbq.SetUsernameParams{Username: *c.Username, ID: user})
-			if store.IsUnique(err) {
-				return fmt.Errorf("%w: %q", ErrNameTaken, *c.Username)
-			}
-			if err != nil {
-				return err
-			}
+			cur.Username = *c.Username
 		}
 		if c.Admin != nil {
-			if _, err := q.SetAdmin(ctx, dbq.SetAdminParams{Admin: *c.Admin, ID: user}); err != nil {
-				return err
-			}
+			cur.Admin = *c.Admin
 		}
 		if c.Disabled != nil {
-			if _, err := q.SetDisabled(ctx, dbq.SetDisabledParams{Disabled: *c.Disabled, ID: user}); err != nil {
-				return err
-			}
+			cur.Disabled = *c.Disabled
 		}
 		if a := c.Grants; a != nil {
-			if _, err := q.SetAllLibraries(ctx, dbq.SetAllLibrariesParams{AllLibraries: a.All, ID: user}); err != nil {
-				return err
-			}
+			cur.AllLibraries = a.All
+		}
+		if l := c.Limits; l != nil {
+			cur.StreamLimit = nullLimit(int64(l.StreamLimit))
+			cur.RemoteQualityCap = nullLimit(l.RemoteQualityCap)
+		}
+		if p := c.Parental; p != nil {
+			cur.RatingCeiling = ceiling(p.Ceiling)
+			cur.BlockUnrated = p.BlockUnrated
+		}
+		err = q.UpdateUser(ctx, dbq.UpdateUserParams{
+			ID:               user,
+			Username:         cur.Username,
+			Admin:            cur.Admin,
+			Disabled:         cur.Disabled,
+			AllLibraries:     cur.AllLibraries,
+			StreamLimit:      cur.StreamLimit,
+			RemoteQualityCap: cur.RemoteQualityCap,
+			RatingCeiling:    cur.RatingCeiling,
+			BlockUnrated:     cur.BlockUnrated,
+		})
+		if store.IsUnique(err) {
+			return fmt.Errorf("%w: %q", ErrNameTaken, cur.Username)
+		}
+		if err != nil {
+			return err
+		}
+		if a := c.Grants; a != nil {
 			if err := q.DeleteGrants(ctx, user); err != nil {
 				return err
 			}
@@ -224,22 +241,6 @@ func (s *Service) Update(ctx context.Context, by, user id.ID, c Change) error {
 				if err := q.DeleteUngrantedLibraries(ctx, user); err != nil {
 					return err
 				}
-			}
-		}
-		if l := c.Limits; l != nil {
-			_, err := q.SetLimits(ctx, dbq.SetLimitsParams{
-				StreamLimit: nullLimit(int64(l.StreamLimit)), RemoteQualityCap: nullLimit(l.RemoteQualityCap), ID: user,
-			})
-			if err != nil {
-				return err
-			}
-		}
-		if p := c.Parental; p != nil {
-			_, err := q.SetParental(ctx, dbq.SetParentalParams{
-				RatingCeiling: ceiling(p.Ceiling), BlockUnrated: p.BlockUnrated, ID: user,
-			})
-			if err != nil {
-				return err
 			}
 		}
 		if c.Admin == nil && c.Disabled == nil {

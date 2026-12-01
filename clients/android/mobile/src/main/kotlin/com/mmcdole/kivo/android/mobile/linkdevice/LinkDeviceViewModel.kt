@@ -69,8 +69,8 @@ class LinkDeviceViewModel(private val session: KivoSession, private val servers:
     private val mutableState = MutableStateFlow(
         LinkUiState(
             step = if (camera) LinkStep.Scan else LinkStep.Enter,
-            username = session.user.value?.username.orEmpty(),
-            serverName = session.savedServer.value.name,
+            username = session.state.value.user?.username.orEmpty(),
+            serverName = session.state.value.server.name,
         ),
     )
     val state: StateFlow<LinkUiState> = mutableState.asStateFlow()
@@ -88,7 +88,7 @@ class LinkDeviceViewModel(private val session: KivoSession, private val servers:
             return
         }
         run {
-            val other = link.server?.takeIf { it != session.savedServer.value.id }
+            val other = link.server?.takeIf { it != session.serverId }
             if (other != null) {
                 val name = servers.first().firstOrNull { it.id == other }?.name
                 mutableState.update { it.copy(step = LinkStep.OtherServer(name), message = null) }

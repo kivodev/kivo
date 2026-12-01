@@ -102,34 +102,18 @@ func (q *Queries) CountLists(ctx context.Context, userID id.ID) (int64, error) {
 
 const deleteCollidingEvents = `-- name: DeleteCollidingEvents :exec
 DELETE FROM play_event
-WHERE play_event.work_id = ?1
-  AND play_event.play_id IN (SELECT g.play_id FROM play_event AS g WHERE g.work_id = ?2)
-`
-
-type DeleteCollidingEventsParams struct {
-	From id.ID
-	Into id.ID
-}
-
-func (q *Queries) DeleteCollidingEvents(ctx context.Context, arg DeleteCollidingEventsParams) error {
-	_, err := q.db.ExecContext(ctx, deleteCollidingEvents, arg.From, arg.Into)
-	return err
-}
-
-const deleteCollidingVersionEvents = `-- name: DeleteCollidingVersionEvents :exec
-DELETE FROM play_event
-WHERE play_event.work_id = ?1 AND play_event.version_id = ?2
+WHERE play_event.work_id = ?1 AND (play_event.version_id = ?2 OR ?2 IS NULL)
   AND play_event.play_id IN (SELECT g.play_id FROM play_event AS g WHERE g.work_id = ?3)
 `
 
-type DeleteCollidingVersionEventsParams struct {
+type DeleteCollidingEventsParams struct {
 	From      id.ID
 	VersionID id.ID
 	Into      id.ID
 }
 
-func (q *Queries) DeleteCollidingVersionEvents(ctx context.Context, arg DeleteCollidingVersionEventsParams) error {
-	_, err := q.db.ExecContext(ctx, deleteCollidingVersionEvents, arg.From, arg.VersionID, arg.Into)
+func (q *Queries) DeleteCollidingEvents(ctx context.Context, arg DeleteCollidingEventsParams) error {
+	_, err := q.db.ExecContext(ctx, deleteCollidingEvents, arg.From, arg.VersionID, arg.Into)
 	return err
 }
 
@@ -377,7 +361,7 @@ const mergeEvents = `-- name: MergeEvents :exec
 INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed)
 SELECT randomblob(16), f.user_id, t.work_id, f.version_id, f.play_id, f.started_at, f.ended_at, f.position_ms, f.completed
 FROM play_event AS f JOIN play_event AS t ON t.play_id = f.play_id AND t.work_id = ?1
-WHERE f.work_id = ?2
+WHERE f.work_id = ?2 AND (f.version_id = ?3 OR ?3 IS NULL)
 ON CONFLICT (play_id, work_id) DO UPDATE SET
   ended_at = max(ended_at, excluded.ended_at),
   position_ms = CASE WHEN excluded.ended_at > ended_at THEN excluded.position_ms ELSE position_ms END,
@@ -385,53 +369,59 @@ ON CONFLICT (play_id, work_id) DO UPDATE SET
 `
 
 type MergeEventsParams struct {
-	Into id.ID
-	From id.ID
-}
-
-// Each play the two works share keeps the later end and its position, and
-// counts as completed if either did. Every row selected is a play already
-// on into, so it updates that event and its new id is never stored.
-func (q *Queries) MergeEvents(ctx context.Context, arg MergeEventsParams) error {
-	_, err := q.db.ExecContext(ctx, mergeEvents, arg.Into, arg.From)
-	return err
-}
-
-const mergeVersionEvents = `-- name: MergeVersionEvents :exec
-INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed)
-SELECT randomblob(16), f.user_id, t.work_id, f.version_id, f.play_id, f.started_at, f.ended_at, f.position_ms, f.completed
-FROM play_event AS f JOIN play_event AS t ON t.play_id = f.play_id AND t.work_id = ?1
-WHERE f.work_id = ?2 AND f.version_id = ?3
-ON CONFLICT (play_id, work_id) DO UPDATE SET
-  ended_at = max(ended_at, excluded.ended_at),
-  position_ms = CASE WHEN excluded.ended_at > ended_at THEN excluded.position_ms ELSE position_ms END,
-  completed = completed OR excluded.completed
-`
-
-type MergeVersionEventsParams struct {
 	Into      id.ID
 	From      id.ID
 	VersionID id.ID
 }
 
-// As MergeEvents, for the plays of one version.
-func (q *Queries) MergeVersionEvents(ctx context.Context, arg MergeVersionEventsParams) error {
-	_, err := q.db.ExecContext(ctx, mergeVersionEvents, arg.Into, arg.From, arg.VersionID)
+// Each play the two works share keeps the later end and its position, and
+// counts as completed if either did. Every row selected is a play already
+// on into, so it updates that event and its new id is never stored.
+// When @version_id is set, only that version's plays are merged.
+func (q *Queries) MergeEvents(ctx context.Context, arg MergeEventsParams) error {
+	_, err := q.db.ExecContext(ctx, mergeEvents, arg.Into, arg.From, arg.VersionID)
 	return err
 }
 
-const moveEvents = `-- name: MoveEvents :exec
-UPDATE play_event SET work_id = ?1 WHERE work_id = ?2
+const moveEvents = `-- name: MoveEvents :many
+UPDATE play_event SET work_id = ?1 WHERE work_id = ?2 AND (version_id = ?3 OR ?3 IS NULL)
+RETURNING user_id, completed
 `
 
 type MoveEventsParams struct {
-	Into id.ID
-	From id.ID
+	Into      id.ID
+	From      id.ID
+	VersionID id.ID
 }
 
-func (q *Queries) MoveEvents(ctx context.Context, arg MoveEventsParams) error {
-	_, err := q.db.ExecContext(ctx, moveEvents, arg.Into, arg.From)
-	return err
+type MoveEventsRow struct {
+	UserID    id.ID
+	Completed bool
+}
+
+// Moves plays from @from to @into; when @version_id is set, only that
+// version's plays move.
+func (q *Queries) MoveEvents(ctx context.Context, arg MoveEventsParams) ([]MoveEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, moveEvents, arg.Into, arg.From, arg.VersionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MoveEventsRow
+	for rows.Next() {
+		var i MoveEventsRow
+		if err := rows.Scan(&i.UserID, &i.Completed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const moveListWorks = `-- name: MoveListWorks :exec
@@ -464,46 +454,6 @@ type MovePersonInListQueriesParams struct {
 func (q *Queries) MovePersonInListQueries(ctx context.Context, arg MovePersonInListQueriesParams) error {
 	_, err := q.db.ExecContext(ctx, movePersonInListQueries, arg.From, arg.Into)
 	return err
-}
-
-const moveVersionEvents = `-- name: MoveVersionEvents :many
-UPDATE play_event SET work_id = ?1 WHERE work_id = ?2 AND version_id = ?3
-RETURNING user_id, completed
-`
-
-type MoveVersionEventsParams struct {
-	Into      id.ID
-	From      id.ID
-	VersionID id.ID
-}
-
-type MoveVersionEventsRow struct {
-	UserID    id.ID
-	Completed bool
-}
-
-// A version's own plays follow it to the episode it now covers.
-func (q *Queries) MoveVersionEvents(ctx context.Context, arg MoveVersionEventsParams) ([]MoveVersionEventsRow, error) {
-	rows, err := q.db.QueryContext(ctx, moveVersionEvents, arg.Into, arg.From, arg.VersionID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []MoveVersionEventsRow
-	for rows.Next() {
-		var i MoveVersionEventsRow
-		if err := rows.Scan(&i.UserID, &i.Completed); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const playEvent = `-- name: PlayEvent :one
@@ -772,28 +722,6 @@ func (q *Queries) SetPlayed(ctx context.Context, arg SetPlayedParams) error {
 		arg.UserID,
 		arg.WorkID,
 		arg.Played,
-		arg.At,
-	)
-	return err
-}
-
-const setRating = `-- name: SetRating :exec
-INSERT INTO user_state (user_id, work_id, rating, updated_at) VALUES (?1, ?2, ?3, ?4)
-ON CONFLICT (user_id, work_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at
-`
-
-type SetRatingParams struct {
-	UserID id.ID
-	WorkID id.ID
-	Rating sql.NullInt64
-	At     int64
-}
-
-func (q *Queries) SetRating(ctx context.Context, arg SetRatingParams) error {
-	_, err := q.db.ExecContext(ctx, setRating,
-		arg.UserID,
-		arg.WorkID,
-		arg.Rating,
 		arg.At,
 	)
 	return err

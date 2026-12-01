@@ -1,13 +1,12 @@
-package com.mmcdole.kivo.android.ui
+package com.mmcdole.kivo.android
 
+import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
-import com.mmcdole.kivo.android.tv.R
+import com.mmcdole.kivo.android.platform.R
 import kotlinx.coroutines.delay
 import java.util.Date
 
@@ -16,8 +15,7 @@ import java.util.Date
  * its 12- or 24-hour clock, following the clock while it shows.
  */
 @Composable
-fun endsAt(remainingMs: Long): String {
-    val context = LocalContext.current
+fun endsAt(context: Context, remainingMs: Long): String {
     val format = remember(context) { DateFormat.getTimeFormat(context) }
     val now by produceState(System.currentTimeMillis()) {
         while (true) {
@@ -25,5 +23,5 @@ fun endsAt(remainingMs: Long): String {
             value = System.currentTimeMillis()
         }
     }
-    return stringResource(R.string.ends_at, format.format(Date(now + remainingMs.coerceAtLeast(0))))
+    return context.getString(R.string.ends_at, format.format(Date(now + remainingMs.coerceAtLeast(0))))
 }

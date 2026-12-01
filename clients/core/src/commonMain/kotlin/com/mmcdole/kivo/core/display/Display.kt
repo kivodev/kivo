@@ -194,5 +194,5 @@ object Display {
     fun resolution(resolution: Resolution): String = media.resolutions[resolution.value] ?: resolution.value
 
     /** A language tag in words, "English", "Chinese (Traditional)"; "Unknown language" for none. */
-    fun language(tag: String?): String = languages.name(tag, table.tracks.unknownLanguage)
+    internal fun language(tag: String?): String = languages.name(tag, table.tracks.unknownLanguage)
 }

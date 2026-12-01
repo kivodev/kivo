@@ -13,7 +13,6 @@ import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.display.QualityOption
 import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
@@ -22,6 +21,7 @@ import com.mmcdole.kivo.core.play.FakeEngine
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.play.PlayerStatus
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.QualityOption
 import com.mmcdole.kivo.api.models.PlayCreate
 import io.ktor.client.request.HttpRequestData
 import io.ktor.http.HttpStatusCode

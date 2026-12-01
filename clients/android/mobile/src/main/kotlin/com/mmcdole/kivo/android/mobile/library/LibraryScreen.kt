@@ -112,6 +112,7 @@ import com.mmcdole.kivo.api.models.LibraryKind
 import com.mmcdole.kivo.api.models.Resolution
 import com.mmcdole.kivo.api.models.WorkQuery
 import com.mmcdole.kivo.core.data.DynamicRange
+import com.mmcdole.kivo.core.data.dynamicRange
 import com.mmcdole.kivo.core.data.FilterGroupKind
 import com.mmcdole.kivo.core.data.GridFilter
 import com.mmcdole.kivo.core.data.GridItem
@@ -737,5 +738,4 @@ private fun sortShort(sort: GridSort?) = stringResource(
 
 private fun resolutionName(r: Resolution) = Display.resolution(r)
 
-@Composable
-private fun dynamicRangeName(range: DynamicRange) = stringResource(if (range == DynamicRange.DolbyVision) R.string.mobile_dolby_vision else R.string.mobile_hdr)
+private fun dynamicRangeName(range: DynamicRange) = Display.dynamicRange(range)

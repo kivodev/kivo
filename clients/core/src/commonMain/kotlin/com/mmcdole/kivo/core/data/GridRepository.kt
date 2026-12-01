@@ -10,6 +10,7 @@ import com.mmcdole.kivo.api.models.WorkQueryRequest
 import com.mmcdole.kivo.api.models.WorkSummaryPage
 import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.auth.ServerConnection
+import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.live.Invalidation
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -97,7 +98,7 @@ internal data class LibraryFilters(
 )
 
 /** A library's works grid's sort and filters. */
-data class GridQuery(
+internal data class GridQuery(
     val libraryId: String,
     /** Null for [GridSort.Title]. */
     val sort: GridSort? = null,
@@ -174,3 +175,7 @@ enum class DynamicRange(val value: String) {
         fun of(value: String?): DynamicRange? = entries.firstOrNull { it.value == value }
     }
 }
+
+/** A dynamic range in words: "HDR" or "Dolby Vision". */
+fun Display.dynamicRange(range: DynamicRange): String =
+    if (range == DynamicRange.DolbyVision) "Dolby Vision" else "HDR"

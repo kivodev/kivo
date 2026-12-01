@@ -44,12 +44,11 @@ fun TvRoot(graph: AppGraph, onExit: () -> Unit) {
                 is AppState.SignedIn -> when (val signedIn = session?.takeIf { it.session === s.session }) {
                     null -> Loading()
                     else -> {
-                        val compatibility by s.session.compatibility.collectAsStateWithLifecycle()
-                        if (compatibility == Compatibility.Compatible) {
+                        val sessionState by s.session.state.collectAsStateWithLifecycle()
+                        if (sessionState.compatibility == Compatibility.Compatible) {
                             CompositionLocalProvider(LocalSession provides signedIn) { MainScreen(signedIn, onExit = onExit) }
                         } else {
-                            val server by s.session.savedServer.collectAsStateWithLifecycle()
-                            Incompatible(compatibility, server.name, signedIn::checkCompatibility, graph::changeServer)
+                            Incompatible(sessionState.compatibility, sessionState.server.name, signedIn::checkCompatibility, graph::changeServer)
                         }
                     }
                 }

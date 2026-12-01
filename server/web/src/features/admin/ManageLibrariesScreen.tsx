@@ -1,4 +1,4 @@
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +17,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
 import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
-import { LibraryKindIcon } from "@/components/LibraryKindIcon";
+import { LibraryItemCount, LibraryKindIcon } from "@/components/LibraryKindIcon";
 import { Menu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { ModalDialog } from "@/components/ModalDialog";
 import { AddLibraryButton } from "@/features/libraries/AddLibraryButton";
@@ -91,23 +91,6 @@ function lastScanOf(library: Library): string | undefined {
   return times.sort().at(-1);
 }
 
-/** "237 movies", by the library's kind. */
-function ItemCount({ library }: { library: Library }) {
-  const n = library.workCount;
-  switch (library.kind) {
-    case "movies":
-      return <Plural value={n} one="# movie" other="# movies" />;
-    case "shows":
-      return <Plural value={n} one="# show" other="# shows" />;
-    case "videos":
-      return <Plural value={n} one="# video" other="# videos" />;
-    case "audiobooks":
-      return <Plural value={n} one="# book" other="# books" />;
-    default:
-      return <Plural value={n} one="# item" other="# items" />;
-  }
-}
-
 /** "Scanned 2 hours ago", with the full time on hover. */
 function LastScan({ library }: { library: Library }) {
   const [now] = useState(Date.now);
@@ -162,7 +145,7 @@ function LibraryRow({
           {/* On a phone the line breaks between its parts rather than within them. */}
           <p className="text-text-muted">
             <span className="whitespace-nowrap">
-              <ItemCount library={library} />
+              <LibraryItemCount count={library.workCount} kind={library.kind} />
             </span>
             {" · "}
             <span className="whitespace-nowrap">

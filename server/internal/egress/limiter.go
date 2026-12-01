@@ -31,7 +31,10 @@ const (
 // the rest is the trial. Callers send nothing to a resting service, and
 // report its problems. A Limiter is safe for concurrent use.
 type Limiter struct {
-	Every time.Duration
+	Every     time.Duration
+	Component string
+	Provider  string
+	Sentinel  error
 
 	mu     sync.Mutex
 	next   time.Time
@@ -86,11 +89,11 @@ func (l *Limiter) Outage() Outage {
 	return l.outage
 }
 
-// Failed records a failure at now, with the Retry-After the service asked
+// failed records a failure at now, with the Retry-After the service asked
 // for, or zero for none. It returns the outage. The service rests for the
 // backoff of its failures in a row, or for the Retry-After when that is
 // longer.
-func (l *Limiter) Failed(now time.Time, retryAfter time.Duration) Outage {
+func (l *Limiter) failed(now time.Time, retryAfter time.Duration) Outage {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.outage.Failures++
@@ -106,9 +109,9 @@ func (l *Limiter) Failed(now time.Time, retryAfter time.Duration) Outage {
 	return l.outage
 }
 
-// Rejected records at now that the service refused our key, and returns the
+// rejected records at now that the service refused our key, and returns the
 // outage. The service rests until the key is tried again.
-func (l *Limiter) Rejected(now time.Time) Outage {
+func (l *Limiter) rejected(now time.Time) Outage {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.outage.Rejected = true
@@ -142,9 +145,9 @@ func (e *OutageError) Error() string {
 
 func (e *OutageError) Unwrap() error { return e.Sentinel }
 
-// Down returns an *OutageError wrapping sentinel while the service is resting.
-// Once the rest is over, the next request serves as the trial.
-func (l *Limiter) Down(now time.Time, sentinel error, name string) error {
+// Down returns an *OutageError wrapping l.Sentinel while the service is
+// resting. Once the rest is over, the next request serves as the trial.
+func (l *Limiter) Down(now time.Time) error {
 	o := l.Outage()
 	if !now.Before(o.Until) {
 		return nil
@@ -153,37 +156,39 @@ func (l *Limiter) Down(now time.Time, sentinel error, name string) error {
 	if o.Rejected {
 		cause = errors.New("the API key was rejected")
 	}
-	return &OutageError{Sentinel: sentinel, Provider: name, Until: o.Until, Cause: cause}
+	return &OutageError{Sentinel: l.Sentinel, Provider: l.Provider, Until: o.Until, Cause: cause}
 }
 
 // Fail records a failure, logs it, and returns an *OutageError wrapping
-// sentinel.
-func (l *Limiter) Fail(now time.Time, after time.Duration, sentinel error, component, name string, cause error) error {
-	o := l.Failed(now, after)
-	slog.Warn(component+": provider unavailable", "provider", name, "until", o.Until, "err", cause)
-	return &OutageError{Sentinel: sentinel, Provider: name, Until: o.Until, Cause: cause}
+// l.Sentinel.
+func (l *Limiter) Fail(now time.Time, after time.Duration, cause error) error {
+	o := l.failed(now, after)
+	slog.Warn(l.Component+": provider unavailable", "provider", l.Provider, "until", o.Until, "err", cause)
+	return &OutageError{Sentinel: l.Sentinel, Provider: l.Provider, Until: o.Until, Cause: cause}
 }
 
 // Reject records a refused API key, logs it, and returns an *OutageError
-// wrapping sentinel.
-func (l *Limiter) Reject(now time.Time, sentinel error, component, name string) error {
-	o := l.Rejected(now)
-	slog.Error(component+": API key rejected", "provider", name)
-	return &OutageError{Sentinel: sentinel, Provider: name, Until: o.Until, Cause: errors.New("the API key was rejected")}
+// wrapping l.Sentinel.
+func (l *Limiter) Reject(now time.Time) error {
+	o := l.rejected(now)
+	slog.Error(l.Component+": API key rejected", "provider", l.Provider)
+	return &OutageError{Sentinel: l.Sentinel, Provider: l.Provider, Until: o.Until, Cause: errors.New("the API key was rejected")}
 }
 
 // Problem returns the health problem for the limiter's current outage, if any.
-func (l *Limiter) Problem(component, codePrefix, keyMessage, downMessage string) (health.Problem, bool) {
+// displayName names the provider in user-facing messages, and pausedWork names
+// what stops during the outage, as in "Subtitle search and downloads".
+func (l *Limiter) Problem(codePrefix, displayName, pausedWork string) (health.Problem, bool) {
 	switch o := l.Outage(); {
 	case o.Rejected:
 		return health.Problem{
-			Component: component, Code: codePrefix + "KeyRejected", Severity: health.Error, RaisedAt: o.Since,
-			Message: keyMessage,
+			Component: l.Component, Code: codePrefix + "KeyRejected", Severity: health.Error, RaisedAt: o.Since,
+			Message: displayName + " rejected the API key. " + pausedWork + " are paused.",
 		}, true
 	case o.Failures > 0:
 		return health.Problem{
-			Component: component, Code: codePrefix + "Unavailable", Severity: health.Warning, RaisedAt: o.Since,
-			Message: downMessage,
+			Component: l.Component, Code: codePrefix + "Unavailable", Severity: health.Warning, RaisedAt: o.Since,
+			Message: displayName + " isn't responding. " + pausedWork + " are paused.",
 		}, true
 	}
 	return health.Problem{}, false

@@ -2,14 +2,12 @@ package com.mmcdole.kivo.android.mobile.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.app.PlayerRoute
-import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.android.player.LoadedPlayer
-import com.mmcdole.kivo.android.player.Media3Engine
 import com.mmcdole.kivo.android.player.VideoEngine
-import com.mmcdole.kivo.core.display.episodeCode
+import com.mmcdole.kivo.android.player.bindWorkMetadata
+import com.mmcdole.kivo.android.player.media3Engine
 import com.mmcdole.kivo.core.play.PlayerState
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
@@ -20,9 +18,6 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -69,18 +64,7 @@ class PlayerViewModel(
         viewModelScope.launch { video.playback.collect { s -> mutableState.update { it.copy(playback = s) } } }
         viewModelScope.launch { video.screen.collect { s -> mutableState.update { it.copy(screen = s) } } }
         // The media session's title and its Previous and Next, as the work says.
-        viewModelScope.launch {
-            video.screen.map { it.work }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.title == b?.title }.collect { work ->
-                work ?: return@collect
-                val episode = work.episode
-                engine.metadata = MediaMetadata.Builder()
-                    .setTitle(work.title)
-                    .setArtist(episode?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
-                    .build()
-                engine.playPrevious = episode?.previousId?.let { id -> { previous.trySend(id).let {} } }
-                engine.playNext = video::playNext.takeIf { episode?.nextId != null }
-            }
-        }
+        engine.bindWorkMetadata(viewModelScope, video.screen, onPrevious = { previous.trySend(it) }, onNext = video::playNext)
     }
 
     /**
@@ -162,15 +146,7 @@ class PlayerViewModel(
     companion object {
         /** The phone's engine for [session]: Media3 with this device's audio settings, its player offered to the app's media session. */
         fun engineFor(session: ServerSession): (onPlayer: (LoadedPlayer?) -> Unit) -> VideoEngine = { onPlayer ->
-            val graph = session.graph
-            Media3Engine(
-                context = graph.context,
-                session = session,
-                scope = graph.scope,
-                settings = { graph.core.settings.first().audio to false },
-                onPlayer = onPlayer,
-                sessions = graph.sessionPlayers,
-            )
+            media3Engine(session, onPlayer, sessions = session.graph.sessionPlayers)
         }
     }
 }

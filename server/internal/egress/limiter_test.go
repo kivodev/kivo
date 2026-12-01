@@ -7,6 +7,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/mmcdole/kivo/internal/health"
 )
 
 func TestLimiterSpacesRequests(t *testing.T) {
@@ -51,7 +53,7 @@ func TestLimiterOutage(t *testing.T) {
 	var rests []time.Duration
 	for i := range 8 {
 		now := start.Add(time.Duration(i) * time.Minute)
-		rests = append(rests, l.Failed(now, 0).Until.Sub(now))
+		rests = append(rests, l.failed(now, 0).Until.Sub(now))
 	}
 	want := []time.Duration{30 * time.Second, time.Minute, 2 * time.Minute, 4 * time.Minute, 8 * time.Minute, 16 * time.Minute, 30 * time.Minute, 30 * time.Minute}
 	if !slices.Equal(rests, want) {
@@ -71,15 +73,51 @@ func TestLimiterOutage(t *testing.T) {
 		{3 * time.Hour, time.Hour}, // capped
 	} {
 		l.Recovered()
-		if got := l.Failed(start, c.after).Until.Sub(start); got != c.rest {
+		if got := l.failed(start, c.after).Until.Sub(start); got != c.rest {
 			t.Errorf("Retry-After %v rested %v, want %v", c.after, got, c.rest)
 		}
 	}
 
 	l.Recovered()
-	l.Failed(start, 0)
-	o := l.Rejected(start.Add(time.Minute))
+	l.failed(start, 0)
+	o := l.rejected(start.Add(time.Minute))
 	if !o.Rejected || !o.Until.Equal(start.Add(time.Minute+time.Hour)) || !o.Since.Equal(start) {
 		t.Fatalf("a refused key: %+v", o)
+	}
+}
+
+func TestLimiterErrorsAndProblem(t *testing.T) {
+	sentinel := errors.New("unavailable")
+	l := Limiter{Component: "subtitles", Provider: "OpenSubtitles", Sentinel: sentinel}
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	if err := l.Down(now); err != nil {
+		t.Fatalf("fresh limiter Down = %v", err)
+	}
+	if _, ok := l.Problem("openSubtitles", "OpenSubtitles", "Subtitle search and downloads"); ok {
+		t.Fatal("fresh limiter reported a problem")
+	}
+
+	err := l.Fail(now, 0, errors.New("status 503"))
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("Fail error %v does not wrap sentinel", err)
+	}
+	if err := l.Down(now.Add(10 * time.Second)); !errors.Is(err, sentinel) {
+		t.Fatalf("Down while resting = %v, want sentinel", err)
+	}
+	if prob, ok := l.Problem("openSubtitles", "OpenSubtitles", "Subtitle search and downloads"); !ok ||
+		prob.Component != "subtitles" || prob.Code != "openSubtitlesUnavailable" || prob.Severity != health.Warning ||
+		prob.Message != "OpenSubtitles isn't responding. Subtitle search and downloads are paused." {
+		t.Fatalf("unexpected warning problem: %+v (%v)", prob, ok)
+	}
+
+	err = l.Reject(now.Add(time.Minute))
+	if !errors.Is(err, sentinel) {
+		t.Fatalf("Reject error %v does not wrap sentinel", err)
+	}
+	if prob, ok := l.Problem("openSubtitles", "OpenSubtitles", "Subtitle search and downloads"); !ok ||
+		prob.Component != "subtitles" || prob.Code != "openSubtitlesKeyRejected" || prob.Severity != health.Error ||
+		prob.Message != "OpenSubtitles rejected the API key. Subtitle search and downloads are paused." {
+		t.Fatalf("unexpected error problem: %+v (%v)", prob, ok)
 	}
 }

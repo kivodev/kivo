@@ -40,10 +40,6 @@ ON CONFLICT (user_id, work_id) DO UPDATE SET
 INSERT INTO user_state (user_id, work_id, continue_removed_at, updated_at) VALUES (@user_id, @work_id, CAST(@at AS INTEGER), @at)
 ON CONFLICT (user_id, work_id) DO UPDATE SET continue_removed_at = excluded.continue_removed_at;
 
--- name: SetRating :exec
-INSERT INTO user_state (user_id, work_id, rating, updated_at) VALUES (@user_id, @work_id, @rating, @at)
-ON CONFLICT (user_id, work_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at;
-
 -- name: PutState :exec
 -- Write a whole row, for merging works.
 INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, rating, last_played_at, updated_at)
@@ -81,10 +77,11 @@ SELECT ended_at, completed FROM play_event WHERE play_id = @play_id AND work_id 
 -- Each play the two works share keeps the later end and its position, and
 -- counts as completed if either did. Every row selected is a play already
 -- on into, so it updates that event and its new id is never stored.
+-- When @version_id is set, only that version's plays are merged.
 INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed)
 SELECT randomblob(16), f.user_id, t.work_id, f.version_id, f.play_id, f.started_at, f.ended_at, f.position_ms, f.completed
 FROM play_event AS f JOIN play_event AS t ON t.play_id = f.play_id AND t.work_id = @into
-WHERE f.work_id = @from
+WHERE f.work_id = @from AND (f.version_id = @version_id OR @version_id IS NULL)
 ON CONFLICT (play_id, work_id) DO UPDATE SET
   ended_at = max(ended_at, excluded.ended_at),
   position_ms = CASE WHEN excluded.ended_at > ended_at THEN excluded.position_ms ELSE position_ms END,
@@ -92,38 +89,20 @@ ON CONFLICT (play_id, work_id) DO UPDATE SET
 
 -- name: DeleteCollidingEvents :exec
 DELETE FROM play_event
-WHERE play_event.work_id = @from
+WHERE play_event.work_id = @from AND (play_event.version_id = @version_id OR @version_id IS NULL)
   AND play_event.play_id IN (SELECT g.play_id FROM play_event AS g WHERE g.work_id = @into);
 
--- name: MoveEvents :exec
-UPDATE play_event SET work_id = @into WHERE work_id = @from;
+-- name: MoveEvents :many
+-- Moves plays from @from to @into; when @version_id is set, only that
+-- version's plays move.
+UPDATE play_event SET work_id = @into WHERE work_id = @from AND (version_id = @version_id OR @version_id IS NULL)
+RETURNING user_id, completed;
 
 -- name: CollidingVersionEvents :many
 SELECT f.user_id, f.completed AS from_completed, t.completed AS into_completed
 FROM play_event f
 JOIN play_event t ON t.play_id = f.play_id AND t.work_id = @into
 WHERE f.work_id = @from AND f.version_id = @version_id;
-
--- name: MergeVersionEvents :exec
--- As MergeEvents, for the plays of one version.
-INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed)
-SELECT randomblob(16), f.user_id, t.work_id, f.version_id, f.play_id, f.started_at, f.ended_at, f.position_ms, f.completed
-FROM play_event AS f JOIN play_event AS t ON t.play_id = f.play_id AND t.work_id = @into
-WHERE f.work_id = @from AND f.version_id = @version_id
-ON CONFLICT (play_id, work_id) DO UPDATE SET
-  ended_at = max(ended_at, excluded.ended_at),
-  position_ms = CASE WHEN excluded.ended_at > ended_at THEN excluded.position_ms ELSE position_ms END,
-  completed = completed OR excluded.completed;
-
--- name: DeleteCollidingVersionEvents :exec
-DELETE FROM play_event
-WHERE play_event.work_id = @from AND play_event.version_id = @version_id
-  AND play_event.play_id IN (SELECT g.play_id FROM play_event AS g WHERE g.work_id = @into);
-
--- name: MoveVersionEvents :many
--- A version's own plays follow it to the episode it now covers.
-UPDATE play_event SET work_id = @into WHERE work_id = @from AND version_id = @version_id
-RETURNING user_id, completed;
 
 -- name: CompletedPlays :one
 SELECT count(*) FROM play_event WHERE user_id = @user_id AND work_id = @work_id AND completed;

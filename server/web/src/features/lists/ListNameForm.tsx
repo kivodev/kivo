@@ -7,20 +7,38 @@ import { TextField } from "@/components/TextField";
 
 type Props = {
   initialName?: string;
+  /** Controlled name value. When omitted, the form keeps its own state starting from `initialName`. */
+  value?: string;
+  onChange?: (name: string) => void;
   submitLabel: ReactNode;
   isPending: boolean;
+  isSubmitDisabled?: boolean;
   error: unknown;
   onSubmit: (name: string) => void;
   onCancel: () => void;
+  children?: ReactNode;
 };
 
 /**
  * A list's name, for making or renaming a list. A name in use says so under
  * the field until it's changed, since a field marked invalid can't submit.
  */
-export function ListNameForm({ initialName = "", submitLabel, isPending, error, onSubmit, onCancel }: Props) {
+export function ListNameForm({
+  initialName = "",
+  value,
+  onChange,
+  submitLabel,
+  isPending,
+  isSubmitDisabled = false,
+  error,
+  onSubmit,
+  onCancel,
+  children,
+}: Props) {
   const { t } = useLingui();
-  const [name, setName] = useState(initialName);
+  const [uncontrolled, setUncontrolled] = useState(initialName);
+  const name = value ?? uncontrolled;
+  const setName = onChange ?? setUncontrolled;
   const [sent, setSent] = useState<string>();
   const code = errorCode(error);
   const trimmed = name.trim();
@@ -34,7 +52,7 @@ export function ListNameForm({ initialName = "", submitLabel, isPending, error, 
       }}
       submitLabel={submitLabel}
       isPending={isPending}
-      isSubmitDisabled={trimmed === ""}
+      isSubmitDisabled={trimmed === "" || isSubmitDisabled}
       onCancel={onCancel}
       error={code !== "nameTaken" ? error : null}
     >
@@ -48,6 +66,7 @@ export function ListNameForm({ initialName = "", submitLabel, isPending, error, 
         autoFocus
         errorMessage={taken && trimmed === sent ? t`You already have a list with that name.` : undefined}
       />
+      {children}
     </SubmitForm>
   );
 }

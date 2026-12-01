@@ -132,7 +132,8 @@ class HomeViewModel(session: ServerSession) : ViewModel() {
 fun HomeScreen(session: ServerSession, navigator: Navigator) {
     val model = viewModel { HomeViewModel(session) }
     val state by model.home.state.collectAsStateWithLifecycle()
-    val user by session.session.user.collectAsStateWithLifecycle()
+    val sessionState by session.session.state.collectAsStateWithLifecycle()
+    val user = sessionState.user
 
     when (val s = state) {
         is Load.Failed -> Failed(s.problem, session.session.baseUrl, model.home::retry, session.graph::changeServer)

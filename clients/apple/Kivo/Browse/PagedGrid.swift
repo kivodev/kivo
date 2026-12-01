@@ -121,7 +121,7 @@ final class PagedGrid {
 
     /// The letter a card at [index] files under.
     func letter(at index: Int) -> String? {
-        letters.last { Int($0.offset) <= index }?.letter
+        grid.state.value.letterAt(index: Int32(index))
     }
 
     /// Shows [state]; set only where changed, so a read that finds nothing

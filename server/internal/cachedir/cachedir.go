@@ -72,6 +72,51 @@ type Results struct {
 	Room *health.Room
 }
 
+// Open sets up a cache folder under cacheDir/component with its disk-space
+// monitor, and removes anything an interrupted run left in its Temp folder.
+// paused names what stops when the cache disk fills, as in "Preview thumbnails
+// are paused."
+func Open(cacheDir, component, paused string, version int, generations func(ctx context.Context, files []id.ID) (map[id.ID]int64, error)) (Results, *health.Room) {
+	room := &health.Room{
+		Dir: cacheDir,
+		Problem: health.Problem{
+			Component: component, Code: "cacheFull",
+			Message: "The cache disk is almost full. " + paused,
+		},
+	}
+	res := Results{
+		Dir:         filepath.Join(cacheDir, component),
+		Version:     version,
+		Generations: generations,
+		Room:        room,
+	}
+	_ = os.RemoveAll(filepath.Join(res.Dir, Temp))
+	return res, room
+}
+
+// PruneMissing lists the items recorded as made, keeps those for which present
+// reports false, and forgets them via unmake when any are missing.
+func PruneMissing[T any](ctx context.Context, made func(context.Context) ([]T, error), present func(T) (bool, error), unmake func(context.Context, []T) error) error {
+	items, err := made(ctx)
+	if err != nil {
+		return err
+	}
+	var lost []T
+	for _, item := range items {
+		ok, err := present(item)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			lost = append(lost, item)
+		}
+	}
+	if len(lost) == 0 {
+		return nil
+	}
+	return unmake(ctx, lost)
+}
+
 // Path returns the folder of a file's result at a generation.
 func (r Results) Path(file id.ID, gen int64) string {
 	return Path(r.Dir, file, file.String(), leaf(gen, r.Version))

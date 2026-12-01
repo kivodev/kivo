@@ -57,6 +57,7 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import com.mmcdole.kivo.android.endsAt
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
@@ -70,7 +71,6 @@ import com.mmcdole.kivo.android.ui.LocalSession
 import com.mmcdole.kivo.android.ui.OkKeys
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SafeTop
-import com.mmcdole.kivo.android.ui.endsAt
 import com.mmcdole.kivo.android.ui.focusRing
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.api.models.PlayStarted
@@ -145,7 +145,7 @@ internal fun Controls(
                 positionMs = state.positionMs,
                 target = scrubTarget,
                 durationMs = duration,
-                endsAt = if (duration > 0) endsAt(((duration - state.positionMs) / speed).toLong()) else null,
+                endsAt = if (duration > 0) endsAt(LocalContext.current, ((duration - state.positionMs) / speed).toLong()) else null,
                 chapters = play?.chapters.orEmpty(),
                 live = live,
                 preview = preview,

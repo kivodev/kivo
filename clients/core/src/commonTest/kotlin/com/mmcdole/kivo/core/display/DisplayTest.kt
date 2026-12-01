@@ -9,6 +9,7 @@ import com.mmcdole.kivo.api.models.TrackDelivery
 import com.mmcdole.kivo.api.models.TrackTranscode
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.qualityMenu
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

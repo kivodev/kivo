@@ -163,3 +163,46 @@ func TestPruneKeepsOnlyCurrentResults(t *testing.T) {
 		}
 	}
 }
+
+func TestOpenCleansTemp(t *testing.T) {
+	cacheDir := t.TempDir()
+	stale := filepath.Join(cacheDir, "previews", Temp, "leftover")
+	if err := os.MkdirAll(stale, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	res, room := Open(cacheDir, "previews", "Preview thumbnails are paused.", 3, nil)
+	if res.Dir != filepath.Join(cacheDir, "previews") || res.Version != 3 || res.Room != room {
+		t.Fatalf("Open returned unexpected results: %+v", res)
+	}
+	if room.Problem.Component != "previews" || room.Problem.Code != "cacheFull" ||
+		room.Problem.Message != "The cache disk is almost full. Preview thumbnails are paused." {
+		t.Fatalf("unexpected room problem: %+v", room.Problem)
+	}
+	if _, err := os.Stat(filepath.Join(res.Dir, Temp)); !os.IsNotExist(err) {
+		t.Fatal("Open did not remove leftover Temp dir")
+	}
+}
+
+func TestPruneMissing(t *testing.T) {
+	var unmade []int
+	err := PruneMissing(context.Background(),
+		func(context.Context) ([]int, error) { return []int{1, 2, 3, 4}, nil },
+		func(x int) (bool, error) { return x%2 == 0, nil },
+		func(_ context.Context, lost []int) error { unmade = lost; return nil },
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(unmade) != 2 || unmade[0] != 1 || unmade[1] != 3 {
+		t.Fatalf("unmade = %v, want [1 3]", unmade)
+	}
+	called := false
+	err = PruneMissing(context.Background(),
+		func(context.Context) ([]int, error) { return []int{2, 4}, nil },
+		func(int) (bool, error) { return true, nil },
+		func(context.Context, []int) error { called = true; return nil },
+	)
+	if err != nil || called {
+		t.Fatalf("expected no unmake call when nothing missing; err=%v called=%v", err, called)
+	}
+}

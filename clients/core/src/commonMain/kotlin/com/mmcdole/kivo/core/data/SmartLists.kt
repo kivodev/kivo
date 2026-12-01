@@ -107,6 +107,12 @@ data class SmartListDraft(
 
     fun showing(kinds: List<WorkKind>): SmartListDraft = copy(kinds = kinds)
 
+    /** Turns [kind] on or off, keeping [offered]'s catalog order. */
+    fun toggleKind(kind: WorkKind, offered: List<WorkKind>): SmartListDraft {
+        val others = if (kind in kinds) kinds - kind else kinds + kind
+        return showing(offered.filter { it in others })
+    }
+
     fun inLibraries(libraries: Set<String>): SmartListDraft = copy(libraries = libraries)
 
     fun sorted(sort: List<SortKey>): SmartListDraft = copy(sort = sort)
@@ -137,6 +143,14 @@ data class SmartListDraft(
     fun withGroupMatch(id: String, match: RuleGroupMatch): SmartListDraft = copy(groups = groups.map { if (it.id == id) it.copy(match = match) else it })
 }
 
+/** One sort choice in the smart list builder: its tag, field and direction (null for Random), and the keys it saves. */
+data class SmartListSortOption(
+    val tag: String,
+    val field: WorkField?,
+    val direction: SortDirection?,
+    val keys: List<SortKey>,
+)
+
 /** Building and reading the smart list builder's rules. */
 object SmartLists {
     /** The sort key that isn't a field. */
@@ -144,6 +158,52 @@ object SmartLists {
 
     /** The field the Libraries row saves its choice under. */
     const val LIBRARY_FIELD = "library"
+
+    /** The fields of types this app can edit, leaving out any unknown type added by a newer server. */
+    fun editableFields(fields: List<WorkField>): List<WorkField> = fields.filter { it.type != WorkFieldType.Unknown }
+
+    /** The kinds the catalog offers, in its order, leaving out any unknown kind. */
+    fun offeredKinds(fields: List<WorkField>): List<WorkKind> = fields.flatMap { it.kinds }.distinct().filter { it != WorkKind.Unknown }
+
+    /** The fields a rule can use for the [kinds] showing, plus [kept] if a rule already uses it; `library` is never offered. */
+    fun offeredFields(fields: List<WorkField>, kinds: List<WorkKind>, kept: String?): List<WorkField> = fields.filter { field ->
+        field.field == kept || (field.field != LIBRARY_FIELD && field.kinds.any { it in kinds })
+    }
+
+    /** The tag identifying [current]'s sort choice, defaulting to `"title:asc"`. */
+    fun sortTag(current: SortKey?, fields: List<WorkField>): String {
+        if (current == null) return "title:asc"
+        if (current.field == RANDOM_SORT) return RANDOM_SORT
+        val dir = current.direction ?: fields.firstOrNull { it.field == current.field }?.defaultDirection ?: SortDirection.Asc
+        return "${current.field}:${dir.value}"
+    }
+
+    /**
+     * The sorts the builder offers for [kinds]: each sortable field in both
+     * directions (its default first), the [current] saved sort when it isn't
+     * already among them, and Random last.
+     */
+    fun sortOptions(fields: List<WorkField>, kinds: List<WorkKind>, current: List<SortKey>): List<SmartListSortOption> {
+        val first = current.firstOrNull()
+        val keptField = first?.field ?: "title"
+        val options = mutableListOf<SmartListSortOption>()
+        for (field in offeredFields(fields, kinds, keptField).filter { it.sortable }) {
+            val way = field.defaultDirection ?: SortDirection.Asc
+            val other = if (way == SortDirection.Asc) SortDirection.Desc else SortDirection.Asc
+            options += SmartListSortOption("${field.field}:${way.value}", field, way, listOf(SortKey(field.field)))
+            options += SmartListSortOption("${field.field}:${other.value}", field, other, listOf(SortKey(field.field, other)))
+        }
+        if (first != null && first.field != RANDOM_SORT) {
+            val currentTag = sortTag(first, fields)
+            val saved = fields.firstOrNull { it.field == first.field }
+            if (saved != null && options.none { it.tag == currentTag }) {
+                val dir = first.direction ?: saved.defaultDirection ?: SortDirection.Asc
+                options.add(0, SmartListSortOption(currentTag, saved, dir, current))
+            }
+        }
+        options += SmartListSortOption(RANDOM_SORT, null, null, listOf(SortKey(RANDOM_SORT)))
+        return options
+    }
 
     /** A draft of [query] named [name], or of a new list when null. */
     fun draft(name: String, query: WorkQuery?, fields: List<WorkField>): SmartListDraft {
@@ -192,7 +252,7 @@ object SmartLists {
     fun blankGroup(field: WorkField): GroupDraft = GroupDraft(RuleGroupMatch.Any, listOfNotNull(blankRule(field)))
 
     /** The query for [grid], a library of [libraryKind]: the kinds it lists, its library, its filters and sort, for Save as Smart List. */
-    fun fromGrid(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
+    internal fun fromGrid(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
         val query = gridQuery(grid, libraryKind)
         val library = Rule(LIBRARY_FIELD, ANY_OF, listOf(grid.libraryId))
         return query.copy(where = RuleGroup(RuleGroupMatch.All, listOf(library) + query.where?.rules.orEmpty()))

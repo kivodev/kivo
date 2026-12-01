@@ -49,7 +49,7 @@ class ServerSession(val graph: AppGraph, val session: KivoSession) {
         .components { add(KtorNetworkFetcherFactory(httpClient = { session.http })) }
         .diskCache {
             DiskCache.Builder()
-                .directory(File(graph.context.cacheDir, "images/${session.savedServer.value.id}").toOkioPath())
+                .directory(File(graph.context.cacheDir, "images/${session.serverId}").toOkioPath())
                 .maxSizeBytes(256L * 1024 * 1024)
                 .build()
         }

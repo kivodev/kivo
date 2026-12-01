@@ -13,13 +13,13 @@ import {
 } from "@/api/session";
 import { Button, buttonClass } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { usePlatformName } from "@/components/deviceCode";
 import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { ModalDialog } from "@/components/ModalDialog";
 import { SettingsCard, SettingsRow, settingsCardClass } from "@/components/SettingsLayout";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
+import { usePlatformName } from "@/i18n/display";
 import { formatTimeAgo } from "@/i18n/format";
 import { describeProblem } from "@/i18n/problems";
 import { isTv } from "@/tv/flag";

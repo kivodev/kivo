@@ -2,9 +2,6 @@ package markers
 
 import (
 	"context"
-	"encoding/json"
-	"os"
-	"path/filepath"
 
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -56,25 +53,14 @@ type Service struct {
 	// names the fingerprint version, a fingerprint of an older version
 	// counts as not made, and it is pruned like an older generation's.
 	results cachedir.Results
-	room    health.Room
+	room    *health.Room
 }
 
 // New returns the service. It removes whatever an interrupted read left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d,
-		room: health.Room{Dir: d.CacheDir, Problem: health.Problem{
-			Component: "markers", Code: "cacheFull",
-			Message: "The cache disk is almost full. Finding intro and credits is paused.",
-		}},
-	}
-	s.results = cachedir.Results{
-		Dir: filepath.Join(d.CacheDir, "markers"), Version: detect.FingerprintVersion,
-		Generations: d.Catalog.Generations, Room: &s.room,
-	}
-	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
-	return s
+	results, room := cachedir.Open(d.CacheDir, "markers", "Finding intro and credits is paused.", detect.FingerprintVersion, d.Catalog.Generations)
+	return &Service{db: db, q: dbq.New(db.Reader()), deps: d, results: results, room: room}
 }
 
 // Tasks returns the package's tasks, for cmd/kivo to add. Files are
@@ -92,23 +78,4 @@ func (s *Service) Tasks() []tasks.Task {
 // Health implements health.Reporter. It reports a full cache disk.
 func (s *Service) Health(ctx context.Context) []health.Problem {
 	return s.room.Health(ctx)
-}
-
-// videoTrack returns a file's video track as probing described it. It is
-// the first video track that isn't cover art.
-func videoTrack(f catalog.File) (media.Track, bool) {
-	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) != media.Video {
-			continue
-		}
-		var mt media.Track
-		if err := json.Unmarshal(t.Info, &mt); err != nil {
-			mt = media.Track{Kind: media.Video, Codec: media.Codec(t.Codec)}
-		}
-		mt.Index = t.Index
-		if !mt.AttachedPicture {
-			return mt, true
-		}
-	}
-	return media.Track{}, false
 }

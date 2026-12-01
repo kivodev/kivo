@@ -67,8 +67,6 @@ import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.api.models.RuleGroupMatch
-import com.mmcdole.kivo.api.models.SortDirection
-import com.mmcdole.kivo.api.models.SortKey
 import com.mmcdole.kivo.api.models.WorkField
 import com.mmcdole.kivo.api.models.WorkFieldType
 import com.mmcdole.kivo.api.models.WorkFieldValue
@@ -106,11 +104,11 @@ fun SmartListBuilderScreen(session: ServerSession, route: SmartListBuilderRoute,
     val refusal = state.refusal
     BackHandler(page != BuilderPage.Form) { model.show(BuilderPage.Form) }
     when {
-        page == BuilderPage.Kinds && draft != null && fields != null -> KindsPage(draft, offeredKinds(fields), model)
+        page == BuilderPage.Kinds && draft != null && fields != null -> KindsPage(draft, SmartLists.offeredKinds(fields), model)
         page == BuilderPage.Libraries && draft != null -> LibrariesPage(draft, state, model)
-        page is BuilderPage.NewRule && draft != null && fields != null -> FieldsPage(offeredFields(fields, draft.kinds, null), model) { model.addRule(it, page.groupId) }
-        page == BuilderPage.NewGroup && draft != null && fields != null -> FieldsPage(offeredFields(fields, draft.kinds, null), model, model::addGroup)
-        rule != null && fields != null && draft != null -> RulePage(rule, offeredFields(fields, draft.kinds, rule.field), state.names, model)
+        page is BuilderPage.NewRule && draft != null && fields != null -> FieldsPage(SmartLists.offeredFields(fields, draft.kinds, null), model) { model.addRule(it, page.groupId) }
+        page == BuilderPage.NewGroup && draft != null && fields != null -> FieldsPage(SmartLists.offeredFields(fields, draft.kinds, null), model, model::addGroup)
+        rule != null && fields != null && draft != null -> RulePage(rule, SmartLists.offeredFields(fields, draft.kinds, rule.field), state.names, model)
         else -> Scaffold(
             topBar = {
                 TopAppBar(
@@ -276,22 +274,15 @@ private fun GroupHeader(match: RuleGroupMatch, onMatch: (RuleGroupMatch) -> Unit
 /** The sorts the kinds allow: each sortable field in both directions, its own first, the saved one if it isn't among them, and Random. */
 @Composable
 private fun SortRow(draft: SmartListDraft, fields: List<WorkField>, model: SmartListBuilderViewModel) {
-    fun direction(key: SortKey) = key.direction ?: fields.firstOrNull { it.field == key.field }?.defaultDirection ?: SortDirection.Asc
-    val current = draft.sort.firstOrNull()
-    val currentTag = current?.let { key -> if (key.field == SmartLists.RANDOM_SORT) key.field else "${key.field}:${direction(key).value}" } ?: "title:asc"
-    val choices = buildList {
-        for (field in offeredFields(fields, draft.kinds, current?.field).filter { it.sortable }) {
-            val way = field.defaultDirection ?: SortDirection.Asc
-            val other = if (way == SortDirection.Asc) SortDirection.Desc else SortDirection.Asc
-            add(Triple("${field.field}:${way.value}", sortName(field, way), listOf(SortKey(field.field))))
-            add(Triple("${field.field}:${other.value}", sortName(field, other), listOf(SortKey(field.field, other))))
-        }
-        val saved = current?.let { key -> fields.firstOrNull { it.field == key.field } }
-        if (current != null && saved != null && none { it.first == currentTag }) add(0, Triple(currentTag, sortName(saved, direction(current)), draft.sort))
-        add(Triple(SmartLists.RANDOM_SORT, stringResource(R.string.mobile_smart_random), listOf(SortKey(SmartLists.RANDOM_SORT))))
+    val currentTag = SmartLists.sortTag(draft.sort.firstOrNull(), fields)
+    val options = SmartLists.sortOptions(fields, draft.kinds, draft.sort)
+    val randomLabel = stringResource(R.string.mobile_smart_random)
+    val choices = options.map { option ->
+        val label = if (option.field != null && option.direction != null) sortName(option.field!!, option.direction!!) else randomLabel
+        Choice(option.tag, label)
     }
-    ChoiceRow(stringResource(R.string.mobile_smart_sort), choices.map { Choice(it.first, it.second) }, currentTag, "smartListSort") { tag ->
-        model.setSort(choices.firstOrNull { it.first == tag }?.third.orEmpty())
+    ChoiceRow(stringResource(R.string.mobile_smart_sort), choices, currentTag, "smartListSort") { tag ->
+        model.setSort(options.firstOrNull { it.tag == tag }?.keys.orEmpty())
     }
 }
 

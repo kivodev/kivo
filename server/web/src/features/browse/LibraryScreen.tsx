@@ -1,13 +1,13 @@
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { getRouteApi, Link, useLocation } from "@tanstack/react-router";
+import { getRouteApi, useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Button as AriaButton, Checkbox } from "react-aria-components";
+import { Button as AriaButton } from "react-aria-components";
 import { useLibrary } from "@/api/libraries";
-import type { LetterStart, Library, WorkSummary } from "@/api/schemas";
+import type { LetterStart, Library } from "@/api/schemas";
 import { useIsAdmin } from "@/api/users";
 import { type GridPageQuery, workQueries } from "@/api/works";
-import { Artwork, type ArtworkShape, cardDensity } from "@/components/Artwork";
+import type { ArtworkShape } from "@/components/Artwork";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Chip } from "@/components/Chip";
@@ -18,7 +18,6 @@ import { LoadError } from "@/components/LoadError";
 import { CountSkeleton, GridSkeleton, LibrarySkeleton, NumberSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { SmartListDialog } from "@/features/lists/SmartListDialog";
-import { formatCommunityRating, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { BatchEditDialog } from "./BatchEditDialog";
@@ -39,6 +38,7 @@ import { CountNoun, SortMenu, useEmptyTitle, useSortWords } from "./CountLine";
 import { FilterPanel, useFilterValues } from "./FilterPanel";
 import { filterChips } from "./filterChips";
 import { AuthorCard, BookSeriesCard, CollectionCard } from "./GroupCard";
+import { ListRow, SelectableCard, SelectionBar } from "./LibraryRows";
 import { LibrarySwitcher } from "./LibrarySwitcher";
 import { useBrowseLabels } from "./useBrowseLabels";
 import { type GridHandle, usePagedGrid, VirtualGrid } from "./VirtualGrid";
@@ -155,6 +155,53 @@ function LibraryView({ library }: { library: Library }) {
     else next.delete(id);
     setSelected(next);
   };
+
+  const source: GridSource | undefined = !ready
+    ? undefined
+    : tab === "library" && worksRead.data
+      ? gridSource({
+          first: worksRead.data,
+          page: (i) => workQueries.browsePage(request, i),
+          letterSort: sort === "title",
+          oneFilter: chips.length === 1,
+          renderCard: (work, width) =>
+            selecting ? (
+              <SelectableCard
+                work={work}
+                width={width}
+                isSelected={selected?.has(work.id) ?? false}
+                onChange={(on) => toggle(work.id, on)}
+              />
+            ) : (
+              <WorkCard work={work} shape={shape} width={width} inLibrary />
+            ),
+          renderListRow: (work) => <ListRow work={work} />,
+        })
+      : tab === "collections" && collectionsRead.data
+        ? gridSource({
+            first: collectionsRead.data,
+            page: (i) => workQueries.collectionsPage(library.id, i),
+            letterSort: true,
+            oneFilter: false,
+            renderCard: (c, width) => <CollectionCard collection={c} shape={shape} width={width} />,
+          })
+        : tab === "authors" && authorsRead.data
+          ? gridSource({
+              first: authorsRead.data,
+              page: (i) => workQueries.authorsPage(library.id, i),
+              letterSort: true,
+              oneFilter: false,
+              renderCard: (a, width) => <AuthorCard author={a} width={width} />,
+            })
+          : tab === "series" && seriesRead.data
+            ? gridSource({
+                first: seriesRead.data,
+                page: (i) => workQueries.bookSeriesPage(library.id, i),
+                letterSort: true,
+                oneFilter: false,
+                renderCard: (s, width) => <BookSeriesCard series={s} width={width} />,
+              })
+            : undefined;
 
   return (
     // On TV the page runs right to the overscan, where the Filter button and
@@ -286,62 +333,8 @@ function LibraryView({ library }: { library: Library }) {
       </TvFocusGroup>
       {firstRead.isError ? (
         <LoadError error={firstRead.error} onRetry={() => void firstRead.refetch()} />
-      ) : ready && tab === "library" && worksRead.data ? (
-        <LibraryGrid
-          library={library}
-          first={worksRead.data}
-          page={(i) => workQueries.browsePage(request, i)}
-          view={view}
-          shape={shape}
-          letterSort={sort === "title"}
-          oneFilter={chips.length === 1}
-          renderCard={(work, width) =>
-            selecting ? (
-              <SelectableCard
-                work={work}
-                width={width}
-                isSelected={selected?.has(work.id) ?? false}
-                onChange={(on) => toggle(work.id, on)}
-              />
-            ) : (
-              <WorkCard work={work} shape={shape} width={width} inLibrary />
-            )
-          }
-          renderListRow={(work) => <ListRow work={work} />}
-        />
-      ) : ready && tab === "collections" && collectionsRead.data ? (
-        <LibraryGrid
-          library={library}
-          first={collectionsRead.data}
-          page={(i) => workQueries.collectionsPage(library.id, i)}
-          view="grid"
-          shape={shape}
-          letterSort
-          oneFilter={false}
-          renderCard={(c, width) => <CollectionCard collection={c} shape={shape} width={width} />}
-        />
-      ) : ready && tab === "authors" && authorsRead.data ? (
-        <LibraryGrid
-          library={library}
-          first={authorsRead.data}
-          page={(i) => workQueries.authorsPage(library.id, i)}
-          view="grid"
-          shape={shape}
-          letterSort
-          oneFilter={false}
-          renderCard={(a, width) => <AuthorCard author={a} width={width} />}
-        />
-      ) : ready && tab === "series" && seriesRead.data ? (
-        <LibraryGrid
-          library={library}
-          first={seriesRead.data}
-          page={(i) => workQueries.bookSeriesPage(library.id, i)}
-          view="grid"
-          shape={shape}
-          letterSort
-          oneFilter={false}
-          renderCard={(s, width) => <BookSeriesCard series={s} width={width} />}
-        />
+      ) : source ? (
+        <LibraryGrid key={tab} library={library} view={view} shape={shape} {...source} />
       ) : (
         <GridSkeleton rail shape={shape} />
       )}
@@ -371,14 +364,12 @@ type GridPage = { items: { id: string }[]; total?: number; letters?: LetterStart
 /** How many items a grid has, which its first page says. */
 const totalOf = (first: GridPage) => first.total ?? first.items.length;
 
-type GridProps<P extends GridPage> = {
-  library: Library;
+/** The active tab's data and item renderers for LibraryGrid. */
+type GridSource<P extends GridPage = GridPage> = {
   /** The result's first page, which holds its total and letters. */
   first: P;
   /** Page `index` of the result. */
   page: (index: number) => GridPageQuery<P>;
-  view: "grid" | "list";
-  shape: ArtworkShape;
   /** Whether the result is in letter order, which the letter rail jumps through. */
   letterSort: boolean;
   /** Whether a single filter narrows the result, for the empty state's title. */
@@ -386,6 +377,15 @@ type GridProps<P extends GridPage> = {
   renderCard: (item: P["items"][number], width: number) => ReactNode;
   /** The list view's row. A grid without one has no list view. */
   renderListRow?: (item: P["items"][number]) => ReactNode;
+};
+
+/** Narrows a typed tab source to the common GridPage contract for LibraryGrid. */
+const gridSource = <P extends GridPage>(source: GridSource<P>): GridSource => source as unknown as GridSource;
+
+type GridProps<P extends GridPage> = GridSource<P> & {
+  library: Library;
+  view: "grid" | "list";
+  shape: ArtworkShape;
 };
 
 /**
@@ -487,110 +487,5 @@ function HeaderFocusable({
     <TvFocusable focusKey={focusKey} face={face} className={className}>
       {children}
     </TvFocusable>
-  );
-}
-
-/** Select, then Edit for the books chosen, or Cancel. */
-function SelectionBar({
-  selected,
-  onStart,
-  onEdit,
-  onCancel,
-}: {
-  selected: Set<string> | undefined;
-  onStart: () => void;
-  onEdit: () => void;
-  onCancel: () => void;
-}) {
-  if (selected === undefined) {
-    return (
-      <Button size="sm" onPress={onStart}>
-        <Trans>Select</Trans>
-      </Button>
-    );
-  }
-  const count = selected.size;
-  return (
-    <>
-      <Button size="sm" variant="primary" isDisabled={count === 0} onPress={onEdit}>
-        <Plural value={count} one="Edit # book" other="Edit # books" />
-      </Button>
-      <Button size="sm" variant="ghost" onPress={onCancel}>
-        <Trans>Cancel</Trans>
-      </Button>
-    </>
-  );
-}
-
-/** A book's card while selecting. Its cover and title toggle the selection. */
-function SelectableCard({
-  work,
-  width,
-  isSelected,
-  onChange,
-}: {
-  work: WorkSummary;
-  width: number;
-  isSelected: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <Checkbox
-      isSelected={isSelected}
-      onChange={onChange}
-      data-part="card"
-      data-kind={work.kind}
-      className="group relative flex min-w-0 cursor-pointer flex-col gap-2 rounded-md"
-    >
-      <div className="relative">
-        <Artwork
-          image={work.images.poster}
-          title={work.title}
-          shape="square"
-          width={width}
-          density={cardDensity}
-          part="cover"
-          className="shadow-card group-data-selected:outline-4 group-data-selected:outline-accent"
-        />
-        <span className="absolute top-2 left-2 flex size-6 items-center justify-center rounded-full border-2 border-on-badge bg-scrim text-on-accent group-data-selected:border-accent group-data-selected:bg-accent">
-          <Icon name="check" className="size-4 opacity-0 group-data-selected:opacity-100" />
-        </span>
-      </div>
-      <div className="min-w-0 px-0.5">
-        <div className="truncate text-sm font-semibold text-text">{work.title}</div>
-        <div className="truncate text-sm text-text-muted">{work.book?.authors[0]?.name}</div>
-      </div>
-    </Checkbox>
-  );
-}
-
-/**
- * The list view's row. Its columns are year, runtime, content rating,
- * rating, added date and played state. On a narrow screen it shows only
- * the title, year and played state.
- */
-function ListRow({ work }: { work: WorkSummary }) {
-  const { i18n } = useLingui();
-  return (
-    <Link
-      to="/works/$workId"
-      params={{ workId: work.id }}
-      data-part="list-row"
-      className="grid h-(--layout-list-row-height) grid-cols-5 items-center gap-4 border-b border-border px-2 text-sm hover:bg-surface-hover md:grid-cols-8"
-    >
-      <span className="col-span-3 truncate font-semibold md:col-span-2">{work.title}</span>
-      <span className="text-text-muted">{work.year}</span>
-      <span className="text-text-muted max-md:hidden">{work.durationMs ? formatRuntime(work.durationMs) : ""}</span>
-      <span className="text-text-muted max-md:hidden">{work.contentRating}</span>
-      <span className="text-text-muted max-md:hidden">
-        {work.communityRating !== undefined ? `★ ${formatCommunityRating(work.communityRating)}` : ""}
-      </span>
-      <span className="truncate text-text-muted max-md:hidden">
-        {work.addedAt ? i18n.date(work.addedAt, { dateStyle: "medium" }) : ""}
-      </span>
-      <span className="text-right text-text-muted">
-        {work.userState?.played ? <Icon name="check" className="ml-auto size-4 text-accent" /> : null}
-      </span>
-    </Link>
   );
 }

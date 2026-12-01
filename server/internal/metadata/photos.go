@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"log/slog"
-	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
@@ -19,8 +18,8 @@ type photoPlan struct {
 	person   catalog.ExternalID
 	describe bool // write bio as the person's biography; set for authors
 	bio      string
-	photo    *dbq.InsertPersonImageParams // already encoded; nil keeps the current photo
-	remove   bool                         // the person has a photo the provider no longer gives
+	photo    *dbq.InsertImageParams // already encoded; nil keeps the current photo
+	remove   bool                   // the person has a photo the provider no longer gives
 }
 
 // planPhotos encodes the authors' photos that changed, before the refresh's
@@ -52,10 +51,7 @@ func (s *Service) planPhotos(ctx context.Context, authors []*Author) ([]photoPla
 				slog.WarnContext(ctx, "metadata: author photo skipped", "author", a.ID, "err", err)
 				break
 			}
-			p.photo = &dbq.InsertPersonImageParams{
-				ID: img.ID, Kind: personPhoto, Source: sourceProvider, Origin: *a.Image,
-				Width: img.Width, Height: img.Height, Blurhash: img.Blurhash, FetchedAt: time.Now().UnixMilli(),
-			}
+			p.photo = &img
 		}
 		plans = append(plans, p)
 	}
@@ -87,10 +83,7 @@ func (s *Service) planCastPhotos(ctx context.Context, photos []remotePhoto) ([]p
 			slog.WarnContext(ctx, "metadata: person photo skipped", "provider", ph.person.Provider, "person", ph.person.ID, "err", err)
 			continue
 		}
-		plans = append(plans, photoPlan{person: ph.person, photo: &dbq.InsertPersonImageParams{
-			ID: img.ID, Kind: personPhoto, Source: sourceProvider, Origin: ph.image.url,
-			Width: img.Width, Height: img.Height, Blurhash: img.Blurhash, FetchedAt: time.Now().UnixMilli(),
-		}})
+		plans = append(plans, photoPlan{person: ph.person, photo: &img})
 	}
 	return plans, nil
 }
@@ -127,14 +120,10 @@ func (s *Service) recordPhotos(ctx context.Context, tx *store.Tx, plans []photoP
 		if err != nil {
 			return err
 		}
-		tx.AfterCommit(func() {
-			for _, r := range old {
-				s.deleteImage(r)
-			}
-		})
+		s.deleteImagesAfterCommit(tx, old)
 		if p.photo != nil {
 			p.photo.PersonID = person
-			if err := q.InsertPersonImage(ctx, *p.photo); err != nil {
+			if err := q.InsertImage(ctx, *p.photo); err != nil {
 				return err
 			}
 		}

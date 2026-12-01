@@ -29,6 +29,28 @@ function RowIcon({ row }: { row: HomeRowInfo }) {
   );
 }
 
+/** Switch toggling whether a Home row is shown. */
+function ShownSwitch({
+  row,
+  name,
+  rows,
+  onChange,
+}: {
+  row: HomeRowInfo;
+  name: string;
+  rows: HomeRowInfo[];
+  onChange: (rows: HomeRowInfo[]) => void;
+}) {
+  const { t } = useLingui();
+  return (
+    <Switch
+      aria-label={t`Shown: ${name}`}
+      isSelected={row.shown}
+      onChange={(shown) => onChange(rows.map((r) => (r.id === row.id ? { ...r, shown } : r)))}
+    />
+  );
+}
+
 /**
  * Home's rows in order, as a settings card, each with a switch to show it.
  * Drag a row by its handle to reorder them; dragging works from the keyboard
@@ -53,11 +75,7 @@ export function HomeRowOrder({ rows, onChange }: Props) {
             <span className={`truncate font-medium ${row.shown ? "text-text" : "text-text-muted"}`}>{name}</span>
             {row.broken && <span className="text-xs text-danger">{t`These rules no longer work`}</span>}
           </span>
-          <Switch
-            aria-label={t`Shown: ${name}`}
-            isSelected={row.shown}
-            onChange={(shown) => onChange(rows.map((r) => (r.id === row.id ? { ...r, shown } : r)))}
-          />
+          <ShownSwitch row={row} name={name} rows={rows} onChange={onChange} />
         </>
       )}
     </ReorderList>
@@ -111,11 +129,7 @@ export function HomeRowsTv({ rows, onChange }: Props) {
                   <Icon name="chevronDown" className="size-4" />
                 </Button>
               </TvFocusable>
-              <Switch
-                aria-label={t`Shown: ${name}`}
-                isSelected={row.shown}
-                onChange={(shown) => onChange(rows.map((r) => (r.id === row.id ? { ...r, shown } : r)))}
-              />
+              <ShownSwitch row={row} name={name} rows={rows} onChange={onChange} />
             </span>
           </SettingsRow>
         );

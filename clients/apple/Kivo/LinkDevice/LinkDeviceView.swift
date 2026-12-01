@@ -145,7 +145,7 @@ struct LinkDeviceView: View {
             message = String(localized: "That isn't a code. Codes are six letters and digits.")
             return
         }
-        if let other = link.server, other != server.session.savedServer.value.id {
+        if let other = link.server, other != server.session.serverId {
             let name = try? await app.core.savedServers().first { $0.id == other }?.name
             message = nil
             step = .otherServer(name: name)

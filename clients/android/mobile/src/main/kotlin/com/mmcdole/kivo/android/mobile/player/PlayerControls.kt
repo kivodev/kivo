@@ -83,6 +83,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import com.mmcdole.kivo.android.endsAt
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.cast.CastButton
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
@@ -90,7 +91,6 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
 import com.mmcdole.kivo.android.mobile.ui.LocalSession
 import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.android.mobile.ui.endsAt
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.ProblemCode
@@ -191,7 +191,7 @@ fun PlayerBottomBar(
         Box(Modifier.fillMaxWidth()) {
             if (duration > 0) {
                 Text(
-                    endsAt(((duration - playback.positionMs) / state.speed).toLong()),
+                    endsAt(LocalContext.current, ((duration - playback.positionMs) / state.speed).toLong()),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onPlayerMuted,
                     modifier = Modifier.align(Alignment.CenterStart),

@@ -8,7 +8,6 @@ import com.mmcdole.kivo.core.auth.AddressChange
 import com.mmcdole.kivo.core.auth.LinkDevice
 import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.auth.ServerConnection
-import com.mmcdole.kivo.core.auth.SignedInUser
 import com.mmcdole.kivo.core.downloads.DownloadServer
 import com.mmcdole.kivo.core.live.Invalidation
 import com.mmcdole.kivo.core.live.LiveEvents
@@ -26,7 +25,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
@@ -35,7 +33,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
@@ -62,45 +60,28 @@ class KivoSession internal constructor(
     internal val core: KivoClient,
     opened: ServerInfo? = null,
 ) {
-    private val mutableServer = MutableStateFlow(saved)
-    private val mutableCompatibility = MutableStateFlow(opened?.let(core::compatibility) ?: Compatibility.Compatible)
-
-    /**
-     * Whether this app and the server work together, by what the server
-     * last said of itself ([serverInfo]): as the session opened, as the app
-     * comes to the foreground, as the live events reconnect, which they do
-     * when the server restarts on another version, and as the server
-     * answers after it didn't. Compatible until the server first answers.
-     * An app shows an incompatible server as needing an update, or itself,
-     * in place of the server's screens, and reads [serverInfo] again as the
-     * person tries again.
-     */
-    val compatibility: StateFlow<Compatibility> = mutableCompatibility.asStateFlow()
-
-    /**
-     * The server, as saved: its ID, name and addresses. Its name follows the
-     * server's each time the server says what it is ([serverInfo]), as it
-     * does when the app comes to the foreground ([runLiveEvents]) and when
-     * it answers after it didn't, and the saved server follows it.
-     */
-    val savedServer: StateFlow<SavedServer> = mutableServer.asStateFlow()
-
     /** What the session runs while it's open: what it hears of the server, for itself and its players. */
     internal val scope = CoroutineScope(core.scope.coroutineContext + SupervisorJob(core.scope.coroutineContext[Job]))
+
+    private val mutableState = MutableStateFlow(
+        SessionState(
+            saved,
+            connection.user.value,
+            connection.reachability.unreachable.value,
+            opened?.let(core::compatibility) ?: Compatibility.Compatible,
+            connection.address.current.value,
+        ),
+    )
 
     /**
      * The session as its screens show it, in one value: the saved server,
      * the user, whether the server answers, whether the app works with it,
-     * and where it's reached. It follows [savedServer], [user],
-     * [unreachable], [compatibility] and [address] while the session is open.
+     * and where it's reached.
      */
-    val state: StateFlow<SessionState> =
-        combine(mutableServer, connection.user, connection.reachability.unreachable, mutableCompatibility, connection.address.current, ::SessionState)
-            .stateIn(
-                scope,
-                SharingStarted.Eagerly,
-                SessionState(saved, connection.user.value, connection.reachability.unreachable.value, mutableCompatibility.value, connection.address.current.value),
-            )
+    val state: StateFlow<SessionState> = mutableState.asStateFlow()
+
+    /** This server's ID. */
+    val serverId: String get() = state.value.server.id
 
     private val live = LiveEvents(connection)
     private val invalidations: Flow<Invalidation> = live.invalidations
@@ -134,7 +115,7 @@ class KivoSession internal constructor(
      * session closed as it signs out still deletes them.
      */
     private val forgetOnSignOut: Job? = core.downloads?.takeIf { connection.signedIn.value }?.let { downloads ->
-        downloads.attach(DownloadServer(connection, { core.report.report() }, unreachable, { awaitReachable() }))
+        downloads.attach(DownloadServer(connection, { core.report.report() }, reachability.unreachable, { awaitReachable() }))
         core.scope.launch {
             connection.signedIn.first { !it }
             downloads.forget(saved.id)
@@ -144,6 +125,11 @@ class KivoSession internal constructor(
     // The device's network changing picks the server's address again.
     // The server answering after it didn't, as when it didn't as the session opened, reads its name again.
     init {
+        scope.launch {
+            combine(connection.user, reachability.unreachable, connection.address.current, ::Triple).collect { (user, unreachable, address) ->
+                mutableState.update { it.copy(user = user, unreachable = unreachable, address = address) }
+            }
+        }
         scope.launch {
             reachability.unreachable.filter { it }.collect {
                 reachability.unreachable.first { !it }
@@ -160,22 +146,6 @@ class KivoSession internal constructor(
         }
     }
 
-    /**
-     * The base URL this app reaches the server at, as it moves between the
-     * server's addresses: a local one when one answers, else a public one,
-     * picked again as the device's network changes, as a request gets no
-     * answer, and as the app comes to the foreground. Requests and the live
-     * events follow it, and media as a play starts, staying where the play
-     * started for as long as it lasts; [baseUrl] is where it is now.
-     *
-     * The session's token goes only to an address that has proven, on the
-     * device's network as it is now, that it's the server: an HTTPS one, or
-     * a plain-HTTP one whose answer to a probe proves it. On a new network
-     * a plain-HTTP address is left at once for the server's HTTPS one, when
-     * it has one, until a probe proves it again.
-     */
-    val address: StateFlow<String> get() = connection.address.current
-
     /** The base URL this app reaches the server at now, which media and image URLs are made at. */
     val baseUrl: String get() = connection.baseUrl
 
@@ -190,17 +160,6 @@ class KivoSession internal constructor(
     val http: HttpClient get() = connection.http
 
     val isSignedIn: Boolean get() = connection.signedIn.value
-
-    /**
-     * Who this app is signed in as, kept on the device so it shows without
-     * the server. Each answer naming the user updates it
-     * ([SessionAccount.currentUser], [awaitReachable], the settings), as does
-     * each reconnect of the live events; null once signed out.
-     */
-    val user: StateFlow<SignedInUser?> get() = connection.user
-
-    /** Whether the last read got no answer from the server; false once one is answered. */
-    val unreachable: StateFlow<Boolean> get() = reachability.unreachable
 
     /** Asks again now, for the reads waiting to. */
     fun retryNow() = reachability.retryNow()
@@ -265,8 +224,9 @@ class KivoSession internal constructor(
     /** Ends this app's session on the server where it can, forgets the token, and deletes this server's downloads. */
     @Throws(Exception::class)
     suspend fun signOut() {
-        core.downloads?.forget(savedServer.value.id)
+        core.downloads?.forget(serverId)
         connection.endSession()
+        mutableState.update { it.copy(user = connection.user.value) }
     }
 
     /** Leaves the server, signed in or not, as the app signs out or opens another: what the session runs stops. */
@@ -280,13 +240,12 @@ class KivoSession internal constructor(
 
     /**
      * The server's name, version and addresses, as it says now; a new name
-     * is saved ([savedServer]), and whether the app works with it follows
-     * ([compatibility]).
+     * is saved, and whether the app works with it follows in [state].
      */
     @Throws(Exception::class)
-    suspend fun serverInfo(): ServerInfo = connection.setup.getServer().result().also {
-        mutableCompatibility.value = core.compatibility(it)
-        renamed(it.name)
+    suspend fun serverInfo(): ServerInfo = connection.setup.getServer().result().also { info ->
+        mutableState.update { it.copy(compatibility = core.compatibility(info)) }
+        renamed(info.name)
     }
 
     /** Reads what the server says of itself; one that doesn't answer stays as it last said. */
@@ -302,9 +261,9 @@ class KivoSession internal constructor(
 
     /** Saves the server's [name] when it has changed, while this app is signed in to it. */
     private suspend fun renamed(name: String) {
-        val now = savedServer.value.copy(name = name)
-        if (now == savedServer.value || !connection.signedIn.value) return
-        mutableServer.value = now
+        val now = mutableState.value.server.copy(name = name)
+        if (now == mutableState.value.server || !connection.signedIn.value) return
+        mutableState.update { it.copy(server = now) }
         try {
             core.resave(now)
         } catch (e: CancellationException) {

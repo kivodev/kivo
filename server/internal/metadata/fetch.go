@@ -112,7 +112,7 @@ func (f *fetcher) answer(ctx context.Context, r request) ([]byte, error) {
 			stale = &c
 		}
 	}
-	if err := f.provider(r.provider).Down(time.Now(), ErrUnavailable, r.provider); err != nil {
+	if err := f.provider(r.provider).Down(time.Now()); err != nil {
 		if stale != nil {
 			return cachedResult(*stale) // an expired answer beats none while the provider is down
 		}
@@ -210,7 +210,7 @@ func (f *fetcher) remote(ctx context.Context, r request) ([]byte, error) {
 	case errors.Is(err, egress.ErrRefused) || errors.Is(err, egress.ErrTooLarge):
 		return nil, err // this response is the problem, not the provider
 	case err != nil:
-		return nil, p.Fail(time.Now(), 0, ErrUnavailable, "metadata", r.provider, err)
+		return nil, p.Fail(time.Now(), 0, err)
 	}
 
 	switch {
@@ -227,9 +227,9 @@ func (f *fetcher) remote(ctx context.Context, r request) ([]byte, error) {
 		}
 		return nil, ErrNotFound
 	case resp.Status == http.StatusUnauthorized:
-		return nil, p.Reject(time.Now(), ErrUnavailable, "metadata", r.provider)
+		return nil, p.Reject(time.Now())
 	case resp.Status == http.StatusTooManyRequests || resp.Status >= 500:
-		return nil, p.Fail(time.Now(), resp.RetryAfter(), ErrUnavailable, "metadata", r.provider, fmt.Errorf("status %d", resp.Status))
+		return nil, p.Fail(time.Now(), resp.RetryAfter(), fmt.Errorf("status %d", resp.Status))
 	}
 	return nil, fmt.Errorf("answered %d", resp.Status)
 }
@@ -258,7 +258,7 @@ func (f *fetcher) provider(name string) *egress.Limiter {
 		if !ok {
 			every = 100 * time.Millisecond
 		}
-		p = &egress.Limiter{Every: every}
+		p = &egress.Limiter{Every: every, Component: "metadata", Provider: name, Sentinel: ErrUnavailable}
 		f.providers[name] = p
 	}
 	return p
@@ -277,11 +277,7 @@ func (f *fetcher) health() []health.Problem {
 	var out []health.Problem
 	for prov, p := range f.providers {
 		name := displayNames[prov]
-		if prob, ok := p.Problem(
-			"metadata", prov,
-			name+" rejected the API key. Metadata and artwork updates from "+name+" are paused.",
-			name+" isn't responding. Metadata updates from "+name+" are paused.",
-		); ok {
+		if prob, ok := p.Problem(prov, name, "Metadata updates from "+name); ok {
 			out = append(out, prob)
 		}
 	}

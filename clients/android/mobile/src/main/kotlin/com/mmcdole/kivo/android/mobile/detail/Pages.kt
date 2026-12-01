@@ -43,6 +43,7 @@ import com.mmcdole.kivo.android.mobile.ui.CardShape
 import com.mmcdole.kivo.android.mobile.ui.Failed
 import com.mmcdole.kivo.android.mobile.ui.Loading
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
+import com.mmcdole.kivo.core.data.BookSeriesLayout
 import com.mmcdole.kivo.android.mobile.ui.WorkCard
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
@@ -79,16 +80,16 @@ fun BookSeriesScreen(session: ServerSession, id: String, nav: MobileNav) {
     val state by model.state.collectAsStateWithLifecycle()
     val series = state.value
     PageFrame(state, model, nav) { openMenu ->
-        val positions = series?.hasPositions() == true
-        val namesAuthors = series?.namesAuthors() == true
+        val positions = series?.let(BookSeriesLayout::hasPositions) == true
+        val namesAuthors = series?.let(BookSeriesLayout::namesAuthors) == true
         val bookPosition = stringResource(R.string.mobile_book_position)
         WorksGrid(
             series?.items.orEmpty(),
             nav,
             openMenu,
             captionLines = if (namesAuthors) 2 else 1,
-            overline = { book -> series?.takeIf { positions }?.let { s -> book.book?.positionIn(s.id)?.let { bookPosition.format(it) }.orEmpty() } },
-            detail = { book -> "".takeIf { namesAuthors && series?.byCommonAuthor(book) == true } },
+            overline = { book -> series?.takeIf { positions }?.let { s -> book.book?.let { BookSeriesLayout.positionIn(it, s.id) }?.let { bookPosition.format(it) }.orEmpty() } },
+            detail = { book -> "".takeIf { namesAuthors && series?.let { BookSeriesLayout.byCommonAuthor(it, book) } == true } },
         ) {
             Heading(series?.name ?: state.name, series?.items?.firstOrNull()?.images?.poster ?: state.image, round = false) {
                 series?.items?.size?.let { pluralStringResource(R.plurals.mobile_count_books, it, it) }

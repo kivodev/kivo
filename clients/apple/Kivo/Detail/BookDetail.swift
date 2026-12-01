@@ -46,7 +46,7 @@ struct BookDetail: View {
 
     /// "The First Law · Book 2" over the title, opening the series' page.
     private var eyebrow: (label: String, open: () -> Void)? {
-        (work.book ?? page.work?.book)?.primarySeries.map { series in
+        (work.book ?? page.work?.book).flatMap { BookSeriesLayout.shared.primarySeries(book: $0) }.map { series in
             (label: series.eyebrow, open: { openWork(WorkRoute(id: series.id, page: .bookSeries)) })
         }
     }

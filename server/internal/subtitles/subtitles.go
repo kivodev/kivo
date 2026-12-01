@@ -77,7 +77,7 @@ type Service struct {
 	// results holds each file's extracted subtitles at a generation, in
 	// cache/subtitles/<xx>/<file>/<generation>/.
 	results  cachedir.Results
-	room     health.Room
+	room     *health.Room
 	replaced func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error // Options.Replaced
 
 	// fonts is held while an extraction adds fonts to the store and puts
@@ -94,16 +94,11 @@ func New(db *store.DB, d Deps, opt Options) *Service {
 	if opt.Replaced == nil {
 		opt.Replaced = func(context.Context, *store.Tx, []id.ID, id.ID) error { return nil }
 	}
-	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(), replaced: opt.Replaced,
-		room: health.Room{Dir: d.CacheDir, Problem: health.Problem{
-			Component: "subtitles", Code: "cacheFull",
-			Message: "The cache disk is almost full. Subtitle preparation is paused.",
-		}},
+	results, room := cachedir.Open(d.CacheDir, "subtitles", "Subtitle preparation is paused.", 0, d.Catalog.Generations)
+	return &Service{
+		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(),
+		results: results, room: room, replaced: opt.Replaced,
 	}
-	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "subtitles"), Generations: d.Catalog.Generations, Room: &s.room}
-	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
-	return s
 }
 
 // Tasks returns the subtitles package's tasks, for cmd/kivo to add.
@@ -155,24 +150,15 @@ func (s *Service) settle(ctx context.Context, f catalog.File, failure error) err
 
 // failed lists the files whose extraction failed at their generation.
 func (s *Service) failed(ctx context.Context) ([]tasks.Failure, error) {
-	rows, err := s.q.Failed(ctx)
-	out := make([]tasks.Failure, len(rows))
-	for i, r := range rows {
-		out[i] = tasks.Failure{Item: r.FileID, Reason: r.Reason.String, At: time.UnixMilli(r.UpdatedAt)}
-	}
-	return out, err
+	return tasks.FileFailures(s.q.Failed(ctx))
 }
 
 // retry forgets the failures of the given files, or of every file when
 // none are given, and returns the files to extract again.
 func (s *Service) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
-	var out []id.ID
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		var err error
-		out, err = dbq.New(tx).Forget(ctx, dbq.ForgetParams{Ids: id.Set(files...), All: len(files) == 0})
-		return err
-	})
-	return out, err
+	return tasks.RetryForget(ctx, s.db, func(ctx context.Context, tx *store.Tx, p dbq.ForgetParams) ([]id.ID, error) {
+		return dbq.New(tx).Forget(ctx, p)
+	}, files...)
 }
 
 // complete reports whether a file's subtitles are extracted at a

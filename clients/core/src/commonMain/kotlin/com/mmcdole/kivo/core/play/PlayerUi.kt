@@ -20,14 +20,21 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
+/** How long a run of double-tap skips stays active and visible after the last skip. */
+internal val SKIP_BURST_CLEAR = 900.milliseconds
+
+/** A run of double-tap skips on one side, totaled while nudges come within [SKIP_BURST_CLEAR]. */
+data class SkipBurst(val forward: Boolean, val seconds: Int)
 
 /**
  * What a video player shows over the video by the timed rules every player
  * keeps, for the app to draw: the controls, the Skip Intro, Recap or Credits
- * button, and up next's card.
+ * button, up next's card, and any active double-tap skip burst.
  */
 data class PlayerUi(
     /** Whether the controls show. */
@@ -36,6 +43,8 @@ data class PlayerUi(
     val skipMarker: SkipMarker? = null,
     /** Up next's card, which shows while [UpNext.shows]. */
     val upNext: UpNext = UpNext(),
+    /** Active run of double-tap skips on one side; null once idle for 900 ms. */
+    val skipBurst: SkipBurst? = null,
 )
 
 /** Where a video player goes when it's done. */
@@ -102,6 +111,8 @@ internal class PlayerUiRules(
     private var going = false
     private var skipShowing: Job? = null
     private var countdown: Job? = null
+    private var burst: SkipBurst? = null
+    private var burstClearing: Job? = null
 
     /** The controls' wait to hide, while it runs. */
     private var hiding: Job? = null
@@ -121,6 +132,28 @@ internal class PlayerUiRules(
         autoplay.reset()
         update()
         waitToHide(again = true)
+    }
+
+    /** A double-tap skip of [deltaMs]: adds to the active burst on the same side and clears after [SKIP_BURST_CLEAR]. */
+    fun nudge(deltaMs: Long) {
+        val seconds = (abs(deltaMs) / 1000L).toInt()
+        if (seconds > 0 && state.value.live) {
+            val forward = deltaMs > 0
+            val current = burst
+            burst = if (current != null && current.forward == forward) {
+                current.copy(seconds = current.seconds + seconds)
+            } else {
+                SkipBurst(forward, seconds)
+            }
+            burstClearing?.cancel()
+            burstClearing = timers.launch {
+                delay(SKIP_BURST_CLEAR)
+                burstClearing = null
+                burst = null
+                update()
+            }
+        }
+        input()
     }
 
     /** Input that shows the controls. */
@@ -233,7 +266,7 @@ internal class PlayerUiRules(
             }
         }
 
-        val now = PlayerUi(controlsShown = controls, skipMarker = marker, upNext = card)
+        val now = PlayerUi(controlsShown = controls, skipMarker = marker, upNext = card, skipBurst = burst)
         if (now != ui) {
             ui = now
             changed(now)

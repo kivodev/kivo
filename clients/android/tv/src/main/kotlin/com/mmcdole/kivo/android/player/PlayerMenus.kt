@@ -63,7 +63,9 @@ import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.display.size
+import com.mmcdole.kivo.core.display.speed
 import com.mmcdole.kivo.core.play.PlayerState
+import com.mmcdole.kivo.core.session.VideoPlayer
 import com.mmcdole.kivo.core.settings.Quality
 
 /**
@@ -72,9 +74,6 @@ import com.mmcdole.kivo.core.settings.Quality
  * or the panels of the subtitle search and Stream info.
  */
 internal enum class PlayerMenu { Tracks, SubtitleSearch, Settings, Quality, Version, Speed, Info }
-
-/** The speeds a video plays at, normal among them. */
-private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 /** Whether Audio & Subtitles has something for [play]: a track to choose, or the dialogue boost. */
 internal fun tracksPanelShows(model: PlayerViewModel, state: PlayerState, play: PlayStarted): Boolean =
@@ -132,7 +131,7 @@ internal fun Menus(
             val boost = play.dialogueBoost?.enabled
             val quality = qualityChoices(model, play)
             val versions = versionChoices(model)
-            val speeds = Speeds.map { Choice(it.toString(), speedLabel(it)) }
+            val speeds = VideoPlayer.SPEEDS.map { Choice(it.toString(), speedLabel(it)) }
             val settings = settingsRows(model, state, play, quality)
             // Playback Settings keeps one width through its lists; Audio & Subtitles is as wide as its columns.
             val settingsWidth = menuWidth(
@@ -258,16 +257,18 @@ private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityCh
     val selected = Quality.of(play.quality).key
     val autoDetail = stringResource(R.string.auto_detail)
     val choices = model.screen.qualities.map { option ->
-        when (val q = option.quality) {
-            Quality.Auto -> Choice(q.key, Display.quality(option, null), autoDetail)
-            Quality.Original -> Choice(q.key, Display.quality(option, sourceBps), limited, enabled = cap == null)
-            is Quality.Limit -> Choice(
-                q.key,
-                Display.quality(option, null),
-                if (cap != null && q.maxBitrateBps > cap) limited else null,
-                enabled = cap == null || q.maxBitrateBps <= cap,
-            )
-        }
+        val q = option.quality
+        val allowed = option.allowedUnder(cap)
+        Choice(
+            q.key,
+            Display.quality(option, if (q == Quality.Original) sourceBps else null),
+            when {
+                q == Quality.Auto -> autoDetail
+                !allowed -> limited
+                else -> null
+            },
+            enabled = allowed,
+        )
     }
     return QualityChoices(choices, selected)
 }
@@ -290,7 +291,7 @@ private fun versionChoices(model: PlayerViewModel): List<Choice> {
 /** "Normal" for 1, else the rate: "0.5×", "1.25×", "2×". */
 @Composable
 private fun speedLabel(speed: Float): String =
-    if (speed == 1f) stringResource(R.string.speed_normal) else stringResource(R.string.speed_rate, if (speed % 1f == 0f) speed.toInt().toString() else speed.toString())
+    if (speed == 1f) stringResource(R.string.speed_normal) else Display.speed(speed.toDouble())
 
 /** A capability the file failed, in words: "maxLevel 5.1; this device: 4.1". */
 @Composable

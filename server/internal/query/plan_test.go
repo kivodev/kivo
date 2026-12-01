@@ -31,12 +31,10 @@ var largeTables = []string{
 // wholeLibrary lists the statements allowed to scan a large table, keyed by
 // package/file or by statement key, with the reason. They are the nightly
 // and whole-library tasks, which visit every row anyway, counts over a
-// partial index that holds only the rows counted, the rule builder's reads
-// of a field's values, and the test suite's
-// invariants.
+// partial index that holds only the rows counted, and the rule builder's reads
+// of a field's values.
 var wholeLibrary = map[string]string{
 	"userstate/userstate.sql.SavedListQueries": "once at startup, to log smart lists that no longer compile",
-	"catalog/invariants.sql":                   "CheckInvariants, run after every test",
 	"previews/previews.sql.Pending":            "what the previews task has left, or Make preview thumbnails on a library",
 	"subtitles/subtitles.sql.Pending":          "media_track_extracted holds only ASS, SSA and PGS tracks",
 	"markers/markers.sql.CountPending":         "how many files the markers task has left, for Tasks",

@@ -5,29 +5,23 @@ import type { QualityRequest, WorkDetail } from "@/api/schemas";
 import { currentUserQueries } from "@/api/users";
 import { workQueries } from "@/api/works";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
-import { useEndsAt } from "@/components/useEndsAt";
 import { labelledTitle } from "@/features/browse/WorkCard";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
 import { focusHandles } from "@/lib/keys";
 import { isTv } from "@/tv/flag";
 import { setTvPlayerActive } from "@/tv/playerState";
-import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
-import { CastButton } from "./CastButton";
 import { castLink, type LocalPlay } from "./castSession";
 import type { PlayerController } from "./controller";
 import { playsAtSpeed } from "./engine";
 import { KeyDispatcher, type KeyInput } from "./keyDispatcher";
 import { backMs, forwardMs, type KeyCommand, keyCommand } from "./keys";
 import { type SkipMarker, useSkipMarker } from "./markers";
-import { PlaybackSettingsMenu } from "./PlaybackSettingsMenu";
+import { PlayerControls } from "./PlayerControls";
 import { PlayerError } from "./PlayerError";
-import { LoadingSpinner, PictureButtons, TopBar, WindowButtons } from "./PlayerOverlays";
+import { LoadingSpinner, PictureButtons } from "./PlayerOverlays";
 import { PlayerVideo } from "./PlayerVideo";
 import { isLive } from "./reducer";
-import { ScrubBar } from "./ScrubBar";
-import { StreamInfo } from "./StreamInfo";
 import { SubtitleSearch } from "./SubtitleSearch";
-import { Transport } from "./Transport";
 import { useUpNext } from "./upNext";
 import { useControlsVisibility } from "./useControlsVisibility";
 import { useEndedElsewhere } from "./useEndedElsewhere";
@@ -40,7 +34,6 @@ import { useRemoteFocus } from "./useRemoteFocus";
 import { useScrubTarget } from "./useScrubTarget";
 import { useSurfacePointer } from "./useSurfacePointer";
 import { useAudioChoice, useSubtitleChoice } from "./useTrackChoices";
-import { VolumeControl } from "./VolumeControl";
 import { useWatchNavigation } from "./watchSearch";
 
 const watchRoute = getRouteApi("/authed/watch/$workId");
@@ -297,14 +290,6 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // AVPlay plays only at normal speed, so its play offers no other.
   const atSpeed = play === undefined || playsAtSpeed(play.delivery);
   const speed = atSpeed ? chosenSpeed : 1;
-  const endsAt = useEndsAt(play && play.durationMs - state.positionMs, speed, 1000);
-  const tracks =
-    play &&
-    audioSubtitles(play, version, {
-      canSearch: version?.parts[0] !== undefined,
-    });
-  // The stream info opens over the menus' buttons, from the gear or from the Info key.
-  const menusRef = useRef<HTMLDivElement>(null);
   const boostDialogue = (on: boolean) => {
     saveDeviceSettings({ ...deviceSettings(), dialogueBoost: on });
     control((c) => void c.boostDialogue(on));
@@ -326,23 +311,6 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     if (import.meta.env.VITE_KIVO_TV === "1") return;
     castLink.setLocal(() => local.current);
     return () => castLink.setLocal(undefined);
-  }, []);
-
-  // On TV the browser draws text subtitles at the foot of the picture,
-  // under the controls. While they show, the subtitles lift clear of them
-  // (index.css) by this much: from the screen's foot to the top of the scrub
-  // bar, below the controls' gradient.
-  const controlsRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const controls = controlsRef.current;
-    const player = controls?.closest<HTMLElement>('[data-part="player"]');
-    if (!isTv || !controls || !player) return;
-    const observer = new ResizeObserver(() => {
-      const top = controls.getBoundingClientRect().top + Number.parseFloat(getComputedStyle(controls).paddingTop);
-      player.style.setProperty("--player-cue-lift", `${Math.max(0, player.getBoundingClientRect().bottom - top)}px`);
-    });
-    observer.observe(controls);
-    return () => observer.disconnect();
   }, []);
 
   const otherVersion = work.versions.find((v) => v.available && v.id !== (play?.versionId ?? search.version));
@@ -395,118 +363,59 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
 
       {(state.status === "loading" || state.status === "buffering" || state.status === "seeking") && <LoadingSpinner />}
 
-      <div
-        inert={!visible}
-        data-surface
-        className={`absolute inset-0 flex flex-col justify-between pr-(--layout-safe-area-right) pb-(--layout-safe-area-bottom) pl-(--layout-safe-area-left) transition-opacity tv:px-(--layout-tv-overscan-x) tv:py-(--layout-tv-overscan-y) ${visible ? "opacity-100" : "opacity-0"}`}
-      >
-        <TopBar remote={remote} title={title} onExit={exit} />
-
-        <div
-          ref={controlsRef}
-          data-part="player-controls"
-          className="flex flex-col gap-2 bg-linear-to-t from-player-scrim to-transparent px-4 pt-16 pb-4"
-        >
-          {/* Until the play arrives, an empty row holds the scrub bar's height. */}
-          {play ? (
-            <ScrubBar
-              play={play}
-              positionMs={state.positionMs}
-              target={scrubbing.target}
-              thumbRef={thumbRef}
-              endsAt={endsAt}
-              onSeek={(ms) => control((c) => c.seek(ms))}
-            />
-          ) : (
-            <div aria-hidden="true" className="h-6" />
-          )}
-          {/*
-            The transport in the middle: the volume to its left, the track
-            menus and the window's buttons to its right. On a phone the
-            transport has a row of its own.
-          */}
-          <div ref={transportRef} className="flex flex-wrap items-center gap-y-2">
-            <div className="flex flex-1 basis-0 items-center">{!remote && <VolumeControl videoRef={videoRef} />}</div>
-            <Transport
-              episode={episode !== undefined}
-              hasPrevious={previousId !== undefined}
-              hasNext={nextId !== undefined}
-              live={live}
-              paused={state.paused}
-              playRef={playRef}
-              onPrevious={() => previousId && playWork(previousId)}
-              onSkip={scrubbing.skipBy}
-              onTogglePlay={togglePlay}
-              onNext={upNext.playNow}
-            />
-            <div className="flex flex-1 basis-0 items-center justify-end gap-1">
-              {play && (
-                <div ref={menusRef} data-part="track-menus" className="flex items-center gap-1">
-                  {tracks && (
-                    <AudioSubtitlesMenu
-                      choices={tracks}
-                      audioTrackId={audioTrackId}
-                      subtitle={subtitle}
-                      keepOpen={remote}
-                      onAudio={(trackId) => {
-                        reveal();
-                        chooseAudio(trackId);
-                      }}
-                      onSubtitle={chooseSubtitle}
-                      onSearchSubtitles={() => menus.setSearching(true)}
-                      onDialogueBoost={boostDialogue}
-                      isOpen={menu === "tracks"}
-                      onOpenChange={menus.openChange("tracks")}
-                    />
-                  )}
-                  <PlaybackSettingsMenu
-                    play={play}
-                    version={version}
-                    versions={work.versions}
-                    quality={quality}
-                    speed={speed}
-                    hasTracks={tracks !== undefined}
-                    onTracks={() => menus.open("tracks")}
-                    onQuality={(q) => {
-                      setPicked({ quality: q });
-                      // The pick lasts for this video, at home or away.
-                      control((c) => void c.switchTo({ localQuality: q, remoteQuality: q, subtitleTrackId: subtitle }));
-                    }}
-                    onVersion={(versionId) => {
-                      // A version has its own tracks, so the server picks them again.
-                      control(
-                        (c) => void c.switchTo({ versionId, audioTrackId: undefined, subtitleTrackId: undefined }),
-                      );
-                    }}
-                    onSpeed={atSpeed ? setSpeed : undefined}
-                    onStreamInfo={() => menus.open("info")}
-                    isOpen={menu === "settings"}
-                    onOpenChange={menus.openChange("settings")}
-                  />
-                  <StreamInfo
-                    play={play}
-                    version={version}
-                    quality={quality}
-                    subtitle={shown}
-                    isOpen={menu === "info"}
-                    onOpenChange={menus.openChange("info")}
-                    anchorRef={menusRef}
-                  />
-                </div>
-              )}
-              {!remote && <CastButton />}
-              {!remote && (
-                <WindowButtons
-                  fullscreen={fullscreen}
-                  live={live}
-                  onFullscreen={toggleFullscreen}
-                  onPictureInPicture={() => togglePictureInPicture(videoRef)}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      <PlayerControls
+        visible={visible}
+        remote={remote}
+        title={title}
+        play={play}
+        version={version}
+        versions={work.versions}
+        episode={episode !== undefined}
+        hasPrevious={previousId !== undefined}
+        hasNext={nextId !== undefined}
+        live={live}
+        paused={state.paused}
+        positionMs={state.positionMs}
+        scrubTarget={scrubbing.target}
+        audioTrackId={audioTrackId}
+        subtitle={subtitle}
+        shownSubtitle={shown}
+        quality={quality}
+        speed={speed}
+        fullscreen={fullscreen}
+        menu={menu}
+        videoRef={videoRef}
+        thumbRef={thumbRef}
+        playRef={playRef}
+        transportRef={transportRef}
+        onExit={exit}
+        onSeek={(ms) => control((c) => c.seek(ms))}
+        onPrevious={() => previousId && playWork(previousId)}
+        onSkip={scrubbing.skipBy}
+        onTogglePlay={togglePlay}
+        onNext={upNext.playNow}
+        onAudio={(trackId) => {
+          reveal();
+          chooseAudio(trackId);
+        }}
+        onSubtitle={chooseSubtitle}
+        onSearchSubtitles={() => menus.setSearching(true)}
+        onDialogueBoost={boostDialogue}
+        onQuality={(q) => {
+          setPicked({ quality: q });
+          // The pick lasts for this video, at home or away.
+          control((c) => void c.switchTo({ localQuality: q, remoteQuality: q, subtitleTrackId: subtitle }));
+        }}
+        onVersion={(versionId) => {
+          // A version has its own tracks, so the server picks them again.
+          control((c) => void c.switchTo({ versionId, audioTrackId: undefined, subtitleTrackId: undefined }));
+        }}
+        onSpeed={atSpeed ? setSpeed : undefined}
+        onOpenMenu={menus.open}
+        onMenuOpenChange={menus.openChange}
+        onFullscreen={toggleFullscreen}
+        onPictureInPicture={() => togglePictureInPicture(videoRef)}
+      />
 
       <PictureButtons
         overlayRef={overlayRef}

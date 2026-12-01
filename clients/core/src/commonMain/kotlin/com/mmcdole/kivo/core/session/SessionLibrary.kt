@@ -3,6 +3,7 @@ package com.mmcdole.kivo.core.session
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import com.mmcdole.kivo.api.check
 import com.mmcdole.kivo.api.models.BookSeries
 import com.mmcdole.kivo.api.models.Collection
 import com.mmcdole.kivo.api.models.CollectionSummary
@@ -14,15 +15,16 @@ import com.mmcdole.kivo.api.models.Library
 import com.mmcdole.kivo.api.models.ListSort
 import com.mmcdole.kivo.api.models.Person
 import com.mmcdole.kivo.api.models.SearchResults
+import com.mmcdole.kivo.api.models.UserState
+import com.mmcdole.kivo.api.models.UserStateUpdate
+import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkField
 import com.mmcdole.kivo.api.models.WorkFieldValue
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkList
 import com.mmcdole.kivo.api.models.WorkQuery
-import com.mmcdole.kivo.api.models.UserState
-import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.api.models.WorkSummaryPage
+import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.RequestProblem
@@ -44,8 +46,6 @@ import com.mmcdole.kivo.core.data.LibraryTab
 import com.mmcdole.kivo.core.data.ListsRepository
 import com.mmcdole.kivo.core.data.SavedGrids
 import com.mmcdole.kivo.core.data.SeasonRef
-import com.mmcdole.kivo.core.data.SearchRepository
-import com.mmcdole.kivo.core.data.UserStateRepository
 import com.mmcdole.kivo.core.data.WorkRepository
 import com.mmcdole.kivo.core.live.Invalidation
 import kotlinx.coroutines.CancellationException
@@ -82,7 +82,6 @@ class SessionLibrary internal constructor(
     private val works = WorkRepository(connection, invalidations)
     private val listWorks = ListsRepository(connection, invalidations)
     private val grid = GridRepository(connection, invalidations)
-    private val userState = UserStateRepository(connection)
 
     /** Asks for the user's libraries again, beside the live events. */
     private val libraryRereads = MutableSharedFlow<Invalidation>(extraBufferCapacity = 1)
@@ -257,11 +256,6 @@ class SessionLibrary internal constructor(
         scope,
     )
 
-    /** [limit] works of a library's grid from [offset], such as one long to ask whether a filter finds any. */
-    @Throws(Exception::class)
-    suspend fun gridPage(query: GridQuery, offset: Int, limit: Int): WorkSummaryPage =
-        grid.page(query, libraryList.kind(query.libraryId), offset, limit).also { seen.read(it.items) }
-
     /**
      * [libraryId]'s grid as this device last left it: its tab, sort and
      * filters, kept as they change; or with [oneOffSort], as from Recently
@@ -307,14 +301,15 @@ class SessionLibrary internal constructor(
     /** The works, people and collections matching [query], each best first, [limit] of each or the server's number. */
     @Throws(Exception::class)
     suspend fun search(query: String, limit: Int?): SearchResults =
-        SearchRepository(connection).search(query, limit).also(seen::read)
+        connection.works.searchWorks(query, limit).result().also(seen::read)
 
     @Throws(CancellationException::class)
-    suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> = done { userState.setPlayed(workId, played) }
+    suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> =
+        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result() }
 
     /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
     @Throws(CancellationException::class)
-    suspend fun removeFromContinue(workId: String): Done<Unit> = done { userState.removeFromContinue(workId) }
+    suspend fun removeFromContinue(workId: String): Done<Unit> = done { connection.works.removeFromContinue(workId).check() }
 
     /** The marks a card's or a page's actions make, outliving the screen, and the failures among them to show. */
     val marks = WorkMarks(this, scope)

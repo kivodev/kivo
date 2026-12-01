@@ -713,7 +713,7 @@ func TestPruneAfterThirtyDays(t *testing.T) {
 			t.Errorf("the %s left with nothing wasn't deleted: %v", name, err)
 		}
 	}
-	if err := h.b.Catalog.CheckInvariants(ctx); err != nil {
+	if err := catalogtest.CheckInvariants(ctx, h.b.DB); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1230,7 +1230,7 @@ func TestDirAskedDuringWholeLibraryScan(t *testing.T) {
 	folder, fsys := l.Folders[0].ID, h.folders["/m"]
 	fsys.write("A/a.mkv", "a", old)
 	fsys.write("B/b.mkv", "b", old)
-	if err := h.s.RequestDir(ctx, folder, "A"); err != nil {
+	if err := h.s.requestDir(ctx, folder, "A"); err != nil {
 		t.Fatal(err)
 	}
 	h.scanLibrary(l.ID)
@@ -1460,7 +1460,7 @@ func TestRequestDirScansOnlyThatDirectory(t *testing.T) {
 	h.folders["/m"].write("A/new.mkv", "new a", time.Now())
 	h.folders["/m"].write("B/new.mkv", "new b", time.Now())
 	h.folders["/n"].write("C/new.mkv", "new c", time.Now())
-	if err := h.s.RequestDir(ctx, m, "A"); err != nil {
+	if err := h.s.requestDir(ctx, m, "A"); err != nil {
 		t.Fatal(err)
 	}
 	if got := h.tasks.of(TaskScanLibraries); !slices.Equal(got, []id.ID{l.ID}) {
@@ -1485,7 +1485,7 @@ func TestRequestDirScansOnlyThatDirectory(t *testing.T) {
 	if !h.files(m)["B/new.mkv"].Present || !h.files(n)["C/new.mkv"].Present {
 		t.Fatalf("after a scan of the library: %v %v", h.files(m), h.files(n))
 	}
-	if err := h.s.RequestDir(ctx, id.New(), "A"); !errors.Is(err, catalog.ErrNotFound) {
+	if err := h.s.requestDir(ctx, id.New(), "A"); !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("a directory of no folder: %v", err)
 	}
 }

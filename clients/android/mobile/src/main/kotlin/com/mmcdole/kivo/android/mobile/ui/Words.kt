@@ -1,9 +1,6 @@
 package com.mmcdole.kivo.android.mobile.ui
 
-import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.api.models.MovieInfo
@@ -12,9 +9,9 @@ import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.data.CreditRole
 import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.display.WorkCards
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.problem
-import java.util.Date
 
 /** A problem in a sentence, as the core words it. */
 fun sentence(problem: RequestProblem): String = Display.problem(problem)
@@ -33,7 +30,7 @@ fun shapeOf(work: WorkSummary): CardShape = when (work.kind) {
 fun listShapeOf(work: WorkSummary): CardShape = if (work.kind == WorkKind.Episode) CardShape.Poster else shapeOf(work)
 
 /** A movie's title with its edition, "Blade Runner · Final Cut", when its cut is named. */
-fun labelledTitle(title: String, movie: MovieInfo?): String = movie?.edition?.let { "$title · $it" } ?: title
+fun labelledTitle(title: String, movie: MovieInfo?): String = WorkCards.labelledTitle(title, movie)
 
 /** A card's first line: an episode's series, else the title with its edition. */
 fun cardTitle(work: WorkSummary): String = when (work.kind) {
@@ -53,12 +50,7 @@ fun cardCaption(work: WorkSummary): String? = when {
 fun playable(work: WorkSummary): Boolean = work.available && work.kind in setOf(WorkKind.Movie, WorkKind.Episode, WorkKind.Video, WorkKind.Extra, WorkKind.Book)
 
 /** Played progress, 0 to 1, while in progress; null otherwise. */
-fun progressOf(work: WorkSummary): Float? {
-    val position = work.userState?.positionMs ?: return null
-    val duration = work.durationMs ?: return null
-    if (duration <= 0 || work.userState?.played == true) return null
-    return (position.toFloat() / duration).coerceIn(0f, 1f)
-}
+fun progressOf(work: WorkSummary): Float? = WorkCards.progress(work)
 
 /** "Mark as watched", or "Mark as finished" for a book. */
 @Composable
@@ -80,12 +72,4 @@ fun roleName(role: String): String = when (CreditRole.of(role)) {
     CreditRole.Author -> stringResource(R.string.mobile_role_author)
     CreditRole.Narrator -> stringResource(R.string.mobile_role_narrator)
     else -> role.replaceFirstChar { it.uppercase() }
-}
-
-/** "Ends at 9:42 PM": now plus [remainingMs], on the device's 12- or 24-hour clock. */
-@Composable
-fun endsAt(remainingMs: Long): String {
-    val context = LocalContext.current
-    val format = remember(context) { DateFormat.getTimeFormat(context) }
-    return stringResource(R.string.mobile_ends_at, format.format(Date(System.currentTimeMillis() + remainingMs.coerceAtLeast(0))))
 }

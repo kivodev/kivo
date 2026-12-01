@@ -157,7 +157,7 @@ func (s *planner) burnIn(ctx context.Context, c *choice, t TrackDecision) (*medi
 	if !formatOf(src.Codec).Text() {
 		ref := &media.SubtitleRef{Track: t.Index}
 		if st, ok := embeddedSubtitle(f, t.Track); ok {
-			mt := probed(st)
+			mt := st.Media()
 			ref.Width, ref.Height = mt.Width, mt.Height
 		}
 		return ref, nil, nil

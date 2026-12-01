@@ -49,8 +49,8 @@ class SettingsViewModel(
         }
     }
 
-    val state: StateFlow<SettingsUiState> = combine(session.user, session.savedServer, serverVersion) { user, server, version ->
-        SettingsUiState(user?.username.orEmpty(), server.name, appVersion, version)
+    val state: StateFlow<SettingsUiState> = combine(session.state, serverVersion) { sessionState, version ->
+        SettingsUiState(sessionState.user?.username.orEmpty(), sessionState.server.name, appVersion, version)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SettingsUiState(appVersion = appVersion))
 
     fun signOut() = onSignOut()

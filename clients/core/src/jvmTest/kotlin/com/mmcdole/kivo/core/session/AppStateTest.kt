@@ -123,8 +123,8 @@ class AppStateTest {
         val session = h.core.session()
 
         assertTrue(session.isSignedIn)
-        assertEquals("server-1", session.savedServer.value.id)
-        assertEquals("anna", session.user.first { it != null }?.username)
+        assertEquals("server-1", session.serverId)
+        assertEquals("anna", session.state.first { it.user != null }.user?.username)
         assertTrue("home.test GET /api/v1/users/me" in h.servers.seen)
     }
 
@@ -157,7 +157,7 @@ class AppStateTest {
 
         h.servers.server("home.test", info("server-1", "Basement"))
         h.core.retry()
-        assertFalse(h.core.session().unreachable.value)
+        assertFalse(h.core.session().state.value.unreachable)
     }
 
     @Test
@@ -170,7 +170,7 @@ class AppStateTest {
         h.core.setForeground(true)
 
         assertEquals(AppState.Starting, h.core.state.value, "the app never shows the stale result")
-        assertFalse(h.core.session().unreachable.value)
+        assertFalse(h.core.session().state.value.unreachable)
     }
 
     @Test
@@ -189,7 +189,7 @@ class AppStateTest {
         testScheduler.runCurrent()
 
         assertEquals(AppState.Starting, h.core.state.value, "it tries again once the network has settled")
-        assertFalse(h.core.session().unreachable.value)
+        assertFalse(h.core.session().state.value.unreachable)
     }
 
     @Test
@@ -211,7 +211,7 @@ class AppStateTest {
 
         h.core.start()
 
-        assertFalse(h.core.session().unreachable.value)
+        assertFalse(h.core.session().state.value.unreachable)
     }
 
     @Test
@@ -327,13 +327,12 @@ class AppStateTest {
 
         assertTrue(currentTime < 1500, "it opens at once, without trying again first")
         assertTrue(session.isSignedIn)
-        assertTrue(session.unreachable.value)
-        assertTrue(session.state.first { it.unreachable }.unreachable)
+        assertTrue(session.state.value.unreachable)
 
         // Its reads ask until the server answers.
         h.servers.server("home.test", info("server-1", "Basement"))
-        assertFalse(session.unreachable.first { !it })
-        assertEquals("anna", session.user.first { it != null }?.username)
+        assertFalse(session.state.first { !it.unreachable }.unreachable)
+        assertEquals("anna", session.state.first { it.user != null }.user?.username)
     }
 
     @Test
@@ -366,7 +365,7 @@ class AppStateTest {
 
         h.core.setForeground(true)
 
-        assertEquals("Den", session.savedServer.first { it.name == "Den" }.name)
+        assertEquals("Den", session.state.first { it.server.name == "Den" }.server.name)
         assertEquals(opened + 1, h.syncs(), "the downloads sync as the app comes to the foreground")
 
         h.core.setForeground(false)
@@ -433,7 +432,6 @@ class AppStateTest {
         h.core.start()
         val session = h.core.session()
 
-        assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), session.compatibility.value)
         assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), session.state.value.compatibility)
     }
 
@@ -441,14 +439,14 @@ class AppStateTest {
     fun aServerTooOldForTheAppOpensSignedInAndSaysSo() = appTest(release("0.2.0"), appVersion = "0.5.0") { h ->
         h.core.start()
 
-        assertEquals(Compatibility.ServerTooOld("0.2.0", MIN_SERVER_VERSION, "0.5.0"), h.core.session().compatibility.value)
+        assertEquals(Compatibility.ServerTooOld("0.2.0", MIN_SERVER_VERSION, "0.5.0"), h.core.session().state.value.compatibility)
     }
 
     @Test
     fun comingToTheForegroundChecksTheServerAgainstTheAppAgain() = appTest(release("0.5.0"), appVersion = "0.5.0") { h ->
         h.core.start()
         val session = h.core.session()
-        assertEquals(Compatibility.Compatible, session.compatibility.value)
+        assertEquals(Compatibility.Compatible, session.state.value.compatibility)
         h.servers.server("home.test", release("0.9.0", minAppVersion = "0.6.0"))
 
         h.core.setForeground(true)
@@ -463,7 +461,7 @@ class AppStateTest {
 
         val state = session.state.first { it.user != null }
 
-        assertEquals(SessionState(home, session.user.value, unreachable = false, Compatibility.Compatible, "http://home.test"), state)
+        assertEquals(SessionState(home, session.state.value.user, unreachable = false, Compatibility.Compatible, "http://home.test"), state)
         session.reachability.unanswered()
         assertTrue(session.state.first { it.unreachable }.unreachable)
     }

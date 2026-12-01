@@ -5,7 +5,6 @@ import type { KeyboardEvent } from "react-aria-components";
 import { errorCode, isProblem } from "@/api/problem";
 import { packagedSession, useBrowserLink, useSignIn } from "@/api/session";
 import { Button } from "@/components/Button";
-import { groupedCode } from "@/components/deviceCode";
 import { FormError } from "@/components/FormError";
 import { Logo } from "@/components/Logo";
 import { QrCode } from "@/components/QrCode";
@@ -249,7 +248,7 @@ function CodePanel({ header, onPassword }: { header: ReactNode; onPassword: () =
   );
   const code = link && (
     <p data-part="code" className="font-mono text-3xl font-semibold tracking-widest text-text">
-      {groupedCode(link.code)}
+      {`${link.code.slice(0, 3)}-${link.code.slice(3)}`}
     </p>
   );
   // On TV the actions are buttons at rest too, as a remote has no hover to

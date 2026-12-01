@@ -802,7 +802,7 @@ func TestRefreshWorkWaitsOutAnOutage(t *testing.T) {
 	down := func(d time.Duration) { // records a first failure (a 30-second rest), dated so the rest ends d from now
 		p := e.s.fetcher.provider(provTMDb)
 		p.Recovered()
-		p.Failed(time.Now().Add(d-30*time.Second), 0)
+		_ = p.Fail(time.Now().Add(d-30*time.Second), 0, nil)
 	}
 
 	// An outage longer than the task's time limit is waited out until the

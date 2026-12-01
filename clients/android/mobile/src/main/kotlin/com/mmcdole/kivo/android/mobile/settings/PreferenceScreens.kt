@@ -212,9 +212,8 @@ fun QualitySettingsScreen(session: ServerSession, nav: MobileNav) {
         when {
             qualities.isNotEmpty() -> {
                 val choices = qualities.map { Choice(it.quality, qualityName(it)) }
-                val rungs = qualities.mapNotNull { it.rung }
-                item { ChoiceRow(local, choices, settings.localQuality.onLadder(rungs), "localQuality") { model.setLocalQuality(it) } }
-                item { ChoiceRow(remote, choices, settings.remoteQuality.onLadder(rungs), "remoteQuality") { model.setRemoteQuality(it) } }
+                item { ChoiceRow(local, choices, settings.localQuality.onLadder(qualities), "localQuality") { model.setLocalQuality(it) } }
+                item { ChoiceRow(remote, choices, settings.remoteQuality.onLadder(qualities), "remoteQuality") { model.setRemoteQuality(it) } }
                 state.user.getOrNull()?.limits?.remoteQualityCapBps?.let { cap ->
                     item { RemoteCap(cap) }
                 }

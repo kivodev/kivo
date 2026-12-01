@@ -5,6 +5,7 @@ import com.mmcdole.kivo.api.models.WorkFieldOp
 import com.mmcdole.kivo.api.models.WorkFieldType
 import com.mmcdole.kivo.api.models.WorkFieldValueSource
 import com.mmcdole.kivo.api.models.WorkKind
+import com.mmcdole.kivo.core.data.SmartLists
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,16 +28,16 @@ class OfferedFieldsTest {
     fun libraryIsNeverOfferedAndAKeptFieldAlwaysIs() {
         val series = field("bookSeries").copy(kinds = listOf(WorkKind.Book))
         val all = fields + series
-        assertFalse(offeredFields(all, listOf(WorkKind.Movie), null).any { it.field == "library" })
-        assertFalse(offeredFields(all, listOf(WorkKind.Movie), null).any { it.field == "bookSeries" })
-        assertTrue(offeredFields(all, listOf(WorkKind.Movie), "bookSeries").any { it.field == "bookSeries" })
+        assertFalse(SmartLists.offeredFields(all, listOf(WorkKind.Movie), null).any { it.field == "library" })
+        assertFalse(SmartLists.offeredFields(all, listOf(WorkKind.Movie), null).any { it.field == "bookSeries" })
+        assertTrue(SmartLists.offeredFields(all, listOf(WorkKind.Movie), "bookSeries").any { it.field == "bookSeries" })
     }
 
     @Test
     fun theSortsAreTheKindsOwnAndTheOneAlreadyChosen() {
         val rating = field("rating", WorkFieldType.Number, null).copy(sortable = true)
         val pages = field("pages", WorkFieldType.Number, null).copy(kinds = listOf(WorkKind.Book), sortable = true)
-        val sorts = { kept: String? -> offeredFields(listOf(rating, pages), listOf(WorkKind.Movie), kept).filter { it.sortable }.map { it.field } }
+        val sorts = { kept: String? -> SmartLists.offeredFields(listOf(rating, pages), listOf(WorkKind.Movie), kept).filter { it.sortable }.map { it.field } }
         assertEquals(listOf("rating"), sorts(null))
         assertEquals(listOf("rating", "pages"), sorts("pages"))
     }

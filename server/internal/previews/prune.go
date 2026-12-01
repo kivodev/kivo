@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/mmcdole/kivo/internal/store"
-
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/previews/dbq"
+	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
@@ -20,24 +20,20 @@ func (s *Service) prune(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	made, err := s.q.Made(ctx)
-	if err != nil {
-		return err
-	}
-	var lost []dbq.MadeRow
-	for _, m := range made {
-		if !s.results.Has(m.FileID, m.Generation) {
-			lost = append(lost, m)
-		}
-	}
-	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		for _, m := range lost {
-			if err := dbq.New(tx).Unmake(ctx, dbq.UnmakeParams(m)); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
+	err = cachedir.PruneMissing(ctx, s.q.Made,
+		func(m dbq.MadeRow) (bool, error) { return s.results.Has(m.FileID, m.Generation), nil },
+		func(ctx context.Context, lost []dbq.MadeRow) error {
+			return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+				q := dbq.New(tx)
+				for _, m := range lost {
+					if err := q.Unmake(ctx, dbq.UnmakeParams(m)); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
+		},
+	)
 	if err != nil {
 		return err
 	}

@@ -64,9 +64,9 @@ class ListsViewModel(private val session: KivoSession) : ViewModel() {
             lists = lists.getOrNull(),
             problem = lists.problemOrNull(),
             refreshing = refreshing,
-            serverName = session.savedServer.value.name,
+            serverName = session.state.value.server.name,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListsUiState(serverName = session.savedServer.value.name))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ListsUiState(serverName = session.state.value.server.name))
 
     fun refresh() {
         refreshing.value = true

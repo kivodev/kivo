@@ -14,6 +14,7 @@ import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.auth.ServerList
 import com.mmcdole.kivo.core.auth.SignIn
 import com.mmcdole.kivo.core.caps.CapabilityReport
+import com.mmcdole.kivo.core.caps.PassthroughMode
 import com.mmcdole.kivo.core.data.SavedGrids
 import com.mmcdole.kivo.core.discovery.Discovery
 import com.mmcdole.kivo.core.discovery.FoundAddress
@@ -267,7 +268,7 @@ class KivoClient internal constructor(
             // The network may still be waking as the app starts, so it's only unreachable once it's stayed so,
             // which is waited for only when that's where it would end.
             repeat(if (kept) 0 else REACH_RETRIES) {
-                if (session.unreachable.value) {
+                if (session.state.value.unreachable) {
                     session.close()
                     delay(REACH_RETRY)
                     session = restore(server)
@@ -285,7 +286,7 @@ class KivoClient internal constructor(
                 session.close()
                 mutableState.value = AppState.SignedOut(server)
             }
-            session.unreachable.value && !kept -> {
+            session.state.value.unreachable && !kept -> {
                 session.close()
                 mutableState.value = AppState.Unreachable(server)
             }
@@ -301,7 +302,7 @@ class KivoClient internal constructor(
         session.scope.launch { quietly { session.awaitReachable() } }
         session.scope.launch {
             session.awaitSignOut()
-            mutableState.value = AppState.SignedOut(session.savedServer.value)
+            mutableState.value = AppState.SignedOut(session.state.value.server)
             session.close()
         }
     }
@@ -348,9 +349,8 @@ class KivoClient internal constructor(
         val found = connection.reach()?.let { (at, info) -> FoundServer(at, info) }
         val saved = if (found != null && connection.signedIn.value) save(connection, found.info) else server
         savedGrids.load()
-        val session = KivoSession(saved, connection, this, found?.info)
         if (found == null) connection.reachability.unanswered()
-        return session
+        return KivoSession(saved, connection, this, found?.info)
     }
 
     /**
@@ -436,7 +436,7 @@ class KivoClient internal constructor(
 
     /** Saves [transform] of this device's settings; downloads under way go on under the new ones at once. */
     @Throws(Exception::class)
-    suspend fun updateSettings(transform: (DeviceSettings) -> DeviceSettings) {
+    internal suspend fun updateSettings(transform: (DeviceSettings) -> DeviceSettings) {
         deviceSettings.update(transform)
         downloads?.settingsChanged()
     }
@@ -446,6 +446,9 @@ class KivoClient internal constructor(
 
     @Throws(Exception::class)
     suspend fun setRemoteQuality(quality: Quality) = updateSettings { it.copy(remoteQuality = quality) }
+
+    @Throws(Exception::class)
+    suspend fun setPassthrough(mode: PassthroughMode) = updateSettings { it.copy(audio = it.audio.copy(passthrough = mode)) }
 
     /** Maximum audio channels: 2, 6 or 8, or 0 for Auto. */
     @Throws(Exception::class)

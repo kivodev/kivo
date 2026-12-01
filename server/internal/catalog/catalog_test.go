@@ -845,8 +845,7 @@ func TestSubjects(t *testing.T) {
 
 func TestCheckInvariantsCatchesDrift(t *testing.T) {
 	db := storetest.New(t)
-	c := catalog.New(db, events.NewBus())
-	if err := c.CheckInvariants(ctx); err != nil {
+	if err := catalogtest.CheckInvariants(ctx, db); err != nil {
 		t.Fatalf("empty catalog: %v", err)
 	}
 	err := db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
@@ -856,7 +855,7 @@ func TestCheckInvariantsCatchesDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := c.CheckInvariants(ctx); err == nil {
+	if err := catalogtest.CheckInvariants(ctx, db); err == nil {
 		t.Fatal("a version with no parts or works passed")
 	}
 }
@@ -874,7 +873,7 @@ func TestCheckInvariantsCatchesMissingNumbers(t *testing.T) {
 			b := catalogtest.New(t)
 			_, folder := b.Library(catalog.Shows)
 			b.Episode(folder, b.Series("Severance"), 1, 1)
-			if err := b.Catalog.CheckInvariants(ctx); err != nil {
+			if err := catalogtest.CheckInvariants(ctx, b.DB); err != nil {
 				t.Fatalf("before: %v", err)
 			}
 			if err := write(t, b, func(ctx context.Context, tx *store.Tx) error {
@@ -883,7 +882,7 @@ func TestCheckInvariantsCatchesMissingNumbers(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if err := b.Catalog.CheckInvariants(ctx); err == nil {
+			if err := catalogtest.CheckInvariants(ctx, b.DB); err == nil {
 				t.Fatal("passed")
 			}
 			// Put it back for the check after the test.
@@ -943,7 +942,7 @@ func TestALibraryHoldsItsOwnKind(t *testing.T) {
 			}
 		}
 	}
-	if err := b.Catalog.CheckInvariants(ctx); err != nil {
+	if err := catalogtest.CheckInvariants(ctx, b.DB); err != nil {
 		t.Fatalf("before: %v", err)
 	}
 	misplace := func(lib id.ID) {
@@ -953,7 +952,7 @@ func TestALibraryHoldsItsOwnKind(t *testing.T) {
 		})
 	}
 	misplace(libs[catalog.Movies])
-	if err := b.Catalog.CheckInvariants(ctx); err == nil || !bytes.Contains([]byte(err.Error()), []byte("root work of another kind than its library holds")) {
+	if err := catalogtest.CheckInvariants(ctx, b.DB); err == nil || !bytes.Contains([]byte(err.Error()), []byte("root work of another kind than its library holds")) {
 		t.Errorf("a video in a movies library: %v", err)
 	}
 	misplace(libs[catalog.Videos]) // back, for the check after the test

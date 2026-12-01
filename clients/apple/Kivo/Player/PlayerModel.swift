@@ -36,6 +36,8 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var marker: SkipMarker? { ui?.skipMarker }
     /// Up next's card, for an episode with a next one; it counts down while playing with no sheet open.
     var upNext: UpNext { ui?.upNext ?? UpNext() }
+    /// Active run of double-tap skips on one side, cleared by the core after 900 ms.
+    var skipBurst: SkipBurst? { ui?.skipBurst }
     private(set) var pictureInPictureActive = false
     /// Whether the controls show. They hide 3 seconds after the last input
     /// while playing, but never while paused, scrubbing or with a sheet open.
@@ -159,15 +161,15 @@ final class PlayerModel: PlayerChoices, Scrubbable {
 
     var dialogueBoost: DialogueBoost? { play?.dialogueBoost }
 
-    var streamInfo: StreamInfo? {
+    var streamFacts: StreamFacts? {
         play.map {
-            StreamInfo(
-                tracks: $0.tracks,
-                delivery: $0.delivery,
-                local: $0.local,
-                bitrateBps: $0.bitrateBps?.int64Value,
-                downloadSource: downloadSource,
-                client: nil
+            StreamFacts.companion.of(
+                play: $0,
+                version: version,
+                subtitleTrackId: subtitle,
+                quality: quality,
+                offline: offline,
+                convertedFrom: downloadSource?.convertedFrom
             )
         }
     }

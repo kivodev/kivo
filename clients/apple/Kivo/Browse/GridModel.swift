@@ -46,6 +46,10 @@ final class GridModel {
     @ObservationIgnored private var running = false
     @ObservationIgnored private var hasRun = false
     @ObservationIgnored private let grid: LibraryGrid
+    @ObservationIgnored private lazy var observed = Observed(grid.state) { [weak self] _ in
+        guard let self else { return }
+        self.take(self.grid.state.value)
+    }
 
     /// Opens [library] with the tab, sort and filters this device last used
     /// in it, or with its works in [sort] alone for once, and its first page
@@ -58,6 +62,7 @@ final class GridModel {
         self.state = state
         paged = Self.paged(state)
         holdFirstPage()
+        _ = observed
     }
 
     deinit {
@@ -150,17 +155,22 @@ final class GridModel {
             hasRun = true
             await ready()
         }
-        for await _ in grid.state {
-            take(grid.state.value)
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self)
+        await withTaskCancellationHandler {
+            for await _ in stream {}
+        } onCancel: {
+            continuation.finish()
         }
     }
 
     /// Returns once the grid has something to show: its first page, from
     /// the cache or the server, or why it couldn't be read.
     func ready() async {
-        for await _ in grid.state {
-            take(grid.state.value)
-            if state.tabsKnown { break }
+        if !state.tabsKnown {
+            for await _ in grid.state {
+                take(grid.state.value)
+                if state.tabsKnown { break }
+            }
         }
         await paged.ready()
     }
@@ -245,8 +255,8 @@ final class GridModel {
         case .decade(let filter): String(localized: "\(String(filter.year))s")
         case .genre(let filter): filter.name
         case .contentRating(let filter): filter.name
-        case .resolution(let filter): Self.label(filter.resolution)
-        case .dynamicRange(let filter): Self.label(filter.range)
+        case .resolution(let filter): Display.shared.resolution(resolution: filter.resolution)
+        case .dynamicRange(let filter): Display.shared.dynamicRange(range: filter.range)
         case .narrator(let filter): filter.name ?? ""
         }
     }
@@ -284,25 +294,6 @@ final class GridModel {
             case .audiobooks: return one ? String(localized: "1 book") : String(localized: "\(n) books")
             case .videos, .unknown: return one ? String(localized: "1 video") : String(localized: "\(n) videos")
             }
-        }
-    }
-
-    /// A resolution as its chip and menu name it.
-    static func label(_ resolution: Resolution) -> String {
-        switch resolution {
-        case .fourK: "4K"
-        case .p1080: "1080p"
-        case .p720: "720p"
-        case .sd: "SD"
-        case .unknown: resolution.value
-        }
-    }
-
-    /// An HDR format as its chip and menu name it.
-    static func label(_ format: DynamicRange) -> String {
-        switch format {
-        case .hdr: "HDR"
-        case .dolbyVision: "Dolby Vision"
         }
     }
 }

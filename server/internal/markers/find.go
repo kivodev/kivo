@@ -17,9 +17,6 @@ import (
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
-// fromFingerprint is the source of a marker that detection found.
-const fromFingerprint = "fingerprint"
-
 // What detection decided for a file, as its marker_file row records it.
 const (
 	decidedDone = "done" // it found markers
@@ -92,24 +89,15 @@ func (s *Service) pendingCount(ctx context.Context) (int, error) {
 
 // failed lists the files whose fingerprint failed at their generation.
 func (s *Service) failed(ctx context.Context) ([]tasks.Failure, error) {
-	rows, err := s.q.Failed(ctx)
-	out := make([]tasks.Failure, len(rows))
-	for i, r := range rows {
-		out[i] = tasks.Failure{Item: r.FileID, Reason: r.Reason.String, At: time.UnixMilli(r.UpdatedAt)}
-	}
-	return out, err
+	return tasks.FileFailures(s.q.Failed(ctx))
 }
 
 // retry forgets the failures of the given files, or of every file when
 // none are given. It returns the files to fingerprint again.
 func (s *Service) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
-	var out []id.ID
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		var err error
-		out, err = dbq.New(tx).Forget(ctx, dbq.ForgetParams{Ids: id.Set(files...), All: len(files) == 0})
-		return err
-	})
-	return out, err
+	return tasks.RetryForget(ctx, s.db, func(ctx context.Context, tx *store.Tx, p dbq.ForgetParams) ([]id.ID, error) {
+		return dbq.New(tx).Forget(ctx, p)
+	}, files...)
 }
 
 // markerSeason is a season the nightly task looks at.
@@ -186,7 +174,7 @@ func storeFile(ctx context.Context, q *dbq.Queries, f seasonFile, found []detect
 	}
 	for _, m := range found {
 		err := q.InsertMarker(ctx, dbq.InsertMarkerParams{
-			FileID: f.ID, Generation: f.Generation, Kind: m.Kind, Source: fromFingerprint,
+			FileID: f.ID, Generation: f.Generation, Kind: m.Kind, Source: string(FingerprintSource),
 			StartMs: m.Start.Milliseconds(), EndMs: sql.NullInt64{Int64: m.End.Milliseconds(), Valid: true},
 			Final: m.Final, Reason: m.Reason,
 		})

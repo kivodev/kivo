@@ -6,7 +6,6 @@ import com.mmcdole.kivo.api.models.Library
 import com.mmcdole.kivo.api.models.RuleGroupMatch
 import com.mmcdole.kivo.api.models.SortKey
 import com.mmcdole.kivo.api.models.WorkField
-import com.mmcdole.kivo.api.models.WorkFieldType
 import com.mmcdole.kivo.api.models.WorkFieldValue
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkList
@@ -32,9 +31,6 @@ import kotlinx.coroutines.launch
 
 /** How long the rules or a value search rest before they're read. */
 internal const val READ_DELAY_MS = 350L
-
-/** The field types this app can edit. */
-private val FieldTypes = setOf(WorkFieldType.Choice, WorkFieldType.Set, WorkFieldType.Person, WorkFieldType.Number, WorkFieldType.Date, WorkFieldType.Text)
 
 /** Where the builder is: its form, or a page the form opened. */
 sealed interface BuilderPage {
@@ -116,7 +112,7 @@ class SmartListBuilderViewModel(
     fun load() {
         viewModelScope.launch {
             try {
-                val catalog = session.library.workFields().filter { it.type in FieldTypes }
+                val catalog = SmartLists.editableFields(session.library.workFields())
                 val refusal = query?.let { SmartLists.refusal(it, catalog) }
                 mutable.update {
                     it.copy(fields = catalog, failure = null, refusal = refusal, draft = if (refusal != null) null else SmartLists.draft(name, query, catalog))
@@ -138,10 +134,7 @@ class SmartListBuilderViewModel(
     fun setName(name: String) = changeDraft { it.named(name) }
 
     /** Turns [kind] on or off, keeping the catalog's order [offered]. */
-    fun toggleKind(kind: WorkKind, offered: List<WorkKind>) = changeDraft { draft ->
-        val others = if (kind in draft.kinds) draft.kinds - kind else draft.kinds + kind
-        draft.showing(offered.filter { it in others })
-    }
+    fun toggleKind(kind: WorkKind, offered: List<WorkKind>) = changeDraft { it.toggleKind(kind, offered) }
 
     fun clearLibraries() = changeDraft { it.inLibraries(emptySet()) }
 
@@ -155,7 +148,7 @@ class SmartListBuilderViewModel(
     fun chooseField(page: BuilderPage) {
         val state = mutable.value
         val draft = state.draft ?: return
-        if (offeredFields(state.fields ?: return, draft.kinds, null).isNotEmpty()) show(page)
+        if (SmartLists.offeredFields(state.fields ?: return, draft.kinds, null).isNotEmpty()) show(page)
     }
 
     /** A new rule on [field], opened at once; in [groupId], or the root's. */
@@ -207,12 +200,4 @@ class SmartListBuilderViewModel(
             }
         }
     }
-}
-
-/** The kinds the catalog offers, in its order, leaving out one this version doesn't know. */
-fun offeredKinds(fields: List<WorkField>): List<WorkKind> = fields.flatMap { it.kinds }.distinct() - WorkKind.Unknown
-
-/** The fields a rule can use for the [kinds] showing, and the one a rule already has, [kept]; `library` is never offered. */
-fun offeredFields(fields: List<WorkField>, kinds: List<WorkKind>, kept: String?): List<WorkField> = fields.filter { field ->
-    field.field == kept || (field.field != SmartLists.LIBRARY_FIELD && field.kinds.any { it in kinds })
 }

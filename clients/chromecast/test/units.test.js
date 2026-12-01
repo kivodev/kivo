@@ -8,7 +8,7 @@ import { VERSION } from '../src/config.js';
 import { clock, heading, nextLine, remaining, runtime } from '../src/format.js';
 import { deviceOf, identityHeaders } from '../src/identity.js';
 import { Log, debugEnabled, redact } from '../src/log.js';
-import { failureCode, settingsOf, workOf } from '../src/receiver.js';
+import { failureCode, settingsOf, workOf } from '../src/media.js';
 import { receiverStatus, sanitizeMediaStatus, takeToken } from '../src/status.js';
 import * as upnext from '../src/upnext.js';
 import { SERVER_ID, fakeServer } from './fakes.js';

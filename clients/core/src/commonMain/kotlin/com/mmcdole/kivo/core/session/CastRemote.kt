@@ -4,6 +4,7 @@ import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.Load
+import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.answer
 import com.mmcdole.kivo.core.cast.CastLink
@@ -12,10 +13,12 @@ import com.mmcdole.kivo.core.cast.CastMedia
 import com.mmcdole.kivo.core.cast.CastMessages
 import com.mmcdole.kivo.core.cast.CastStatus
 import com.mmcdole.kivo.core.data.withTrack
-import com.mmcdole.kivo.core.display.QualityOption
+import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.display.problem
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.QualityOption
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -30,8 +33,38 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+/** Localized-copy classification for a [CastProblem], or [Text] when the server or display tables already have the exact sentence. */
+sealed class CastProblemKind {
+    data object Unreachable : CastProblemKind()
+    data object SignedOut : CastProblemKind()
+    data object PlayEnded : CastProblemKind()
+    data object ServerOutdated : CastProblemKind()
+    data object ReceiverOutdated : CastProblemKind()
+    data object NotPlayable : CastProblemKind()
+    /** Ready sentence from an admin message, a server refusal, or the shared problem table. */
+    data class Text(val sentence: String) : CastProblemKind()
+}
+
 /** Why a cast stopped or couldn't start. */
 sealed interface CastProblem {
+    /** Classifies this problem for localized presentation in the apps. */
+    fun kind(): CastProblemKind = when (this) {
+        is Refused -> CastProblemKind.Text(Display.problem(problem))
+        Unreachable -> CastProblemKind.Unreachable
+        is Receiver -> when {
+            !message.isNullOrEmpty() -> CastProblemKind.Text(message)
+            else -> when (ProblemCode.of(code)) {
+                ProblemCode.SignedOut -> CastProblemKind.SignedOut
+                ProblemCode.PlayEnded -> CastProblemKind.PlayEnded
+                ProblemCode.ServerOutdated -> CastProblemKind.ServerOutdated
+                ProblemCode.ReceiverOutdated -> CastProblemKind.ReceiverOutdated
+                ProblemCode.NotPlayable, ProblemCode.NoFallback, ProblemCode.PlaybackFailed -> CastProblemKind.NotPlayable
+                ProblemCode.InvalidRequest -> CastProblemKind.Text(Display.problem(""))
+                else -> CastProblemKind.Text(Display.problem(code))
+            }
+        }
+    }
+
     /** The receiver stopped with [code], such as `signedOut`; [message] is an admin's words when they stopped the play. */
     data class Receiver(val code: String, val message: String?) : CastProblem
 

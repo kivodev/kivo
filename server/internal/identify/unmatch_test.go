@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/metadata"
 )
@@ -158,7 +159,7 @@ func TestUnmatchLeavesAPendingMoveToItsIdentify(t *testing.T) {
 	series := e.workOf(files[0])[0].Root
 
 	e.move(other, files[1], "Firefly/Season 1/Firefly - S01E02.mkv")
-	if err := e.b.Catalog.CheckInvariants(ctx); err != nil {
+	if err := catalogtest.CheckInvariants(ctx, e.b.DB); err != nil {
 		t.Fatalf("with a move pending: %v", err)
 	}
 	if _, err := e.id.Unmatch(ctx, e.viewer(), series); err != nil {

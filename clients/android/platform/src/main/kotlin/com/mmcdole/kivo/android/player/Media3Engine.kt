@@ -31,12 +31,15 @@ import com.mmcdole.kivo.api.models.PlayTrack
 import com.mmcdole.kivo.api.models.TrackDelivery
 import com.mmcdole.kivo.core.caps.AudioSettings
 import com.mmcdole.kivo.core.caps.PassthroughMode
+import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
 import com.mmcdole.kivo.core.player.PartTimeline
 import com.mmcdole.kivo.core.player.PlayerError
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.player.TrackShow
+import com.mmcdole.kivo.core.session.PlayerScreenState
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.factory.AssRenderersFactory
 import io.github.peerless2012.ass.media.kt.withAssMkvSupport
@@ -46,11 +49,63 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** The loaded play's player, for the screen's surface: Media3's and its libass handler. */
 data class LoadedPlayer(val player: ExoPlayer, val ass: AssHandler)
+
+/**
+ * Builds a [Media3Engine] for [session] with the device's saved audio
+ * settings, optionally following the TV's frame-rate matching preference
+ * and offering its player to the app's shared [sessions].
+ */
+fun media3Engine(
+    session: ServerSession,
+    onPlayer: (LoadedPlayer?) -> Unit,
+    matchFrameRate: Boolean = false,
+    sessions: SessionPlayers? = null,
+): VideoEngine {
+    val graph = session.graph
+    return Media3Engine(
+        context = graph.context,
+        session = session,
+        scope = graph.scope,
+        settings = {
+            graph.core.settings.first().audio to (matchFrameRate && graph.screenSettings.values.first().matchesFrameRate)
+        },
+        onPlayer = onPlayer,
+        sessions = sessions,
+    )
+}
+
+/**
+ * Keeps this engine's media session metadata and Previous/Next callbacks
+ * in sync with the work shown on [screen].
+ */
+fun VideoEngine.bindWorkMetadata(
+    scope: CoroutineScope,
+    screen: StateFlow<PlayerScreenState>,
+    onPrevious: (String) -> Unit,
+    onNext: () -> Unit,
+) {
+    scope.launch {
+        screen.map { it.work }.distinctUntilChanged { a, b -> a?.id == b?.id && a?.title == b?.title }.collect { work ->
+            work ?: return@collect
+            val episode = work.episode
+            metadata = MediaMetadata.Builder()
+                .setTitle(work.title)
+                .setArtist(episode?.let { "${it.seriesTitle} · ${Display.episodeCode(it)}" })
+                .build()
+            playPrevious = episode?.previousId?.let { id -> { onPrevious(id) } }
+            playNext = onNext.takeIf { episode?.nextId != null }
+        }
+    }
+}
 
 /**
  * The Android [VideoEngine]: Media3's ExoPlayer, built

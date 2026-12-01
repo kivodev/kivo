@@ -46,8 +46,9 @@ import com.mmcdole.kivo.api.models.HomeRowInfo
 import com.mmcdole.kivo.api.models.Library
 import com.mmcdole.kivo.api.models.LibraryChoice
 import com.mmcdole.kivo.api.models.PlaybackPreferences
-import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
+import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.caps.PassthroughMode
+import com.mmcdole.kivo.core.session.SessionAccount
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -76,9 +77,9 @@ class PlaybackViewModel(private val session: ServerSession) : ViewModel() {
         }
     }
 
-    /** Sends [update], made on [row]; the row shows the saved value until the server takes it. */
-    fun update(row: String, update: PlaybackPreferencesUpdate) = saves.save(row) {
-        session.session.account.updatePlayback(update).also { done -> done.getOrNull()?.let { user = Load.Loaded(it) } }
+    /** Runs [change] on [SessionAccount] for [row]; the row shows the saved value until the server takes it. */
+    fun save(row: String, change: suspend SessionAccount.() -> Done<CurrentUser>) = saves.save(row) {
+        session.session.account.change().also { done -> done.getOrNull()?.let { user = Load.Loaded(it) } }
     }
 }
 
@@ -97,7 +98,7 @@ internal fun PlaybackPage(session: ServerSession) {
                         stringResource(R.string.autoplay_next),
                         playback.autoplayNext,
                         Modifier.focusKey(memory, "autoplay"),
-                    ) { model.update("autoplay", PlaybackPreferencesUpdate(autoplayNext = it)) }
+                    ) { model.save("autoplay") { setAutoplayNext(it) } }
                     SaveFailed(model.saves.on("autoplay"))
                 }
             }
@@ -107,7 +108,7 @@ internal fun PlaybackPage(session: ServerSession) {
                         stringResource(R.string.remember_tracks),
                         playback.rememberTracks,
                         Modifier.focusKey(memory, "remember"),
-                    ) { model.update("remember", PlaybackPreferencesUpdate(rememberTracks = it)) }
+                    ) { model.save("remember") { setRememberTracks(it) } }
                     SaveFailed(model.saves.on("remember"))
                 }
             }
@@ -139,7 +140,7 @@ internal fun AudioPage(session: ServerSession) {
                 Column {
                     SettingRow(title, playback.audioLanguage?.let { languageName(it, locale) } ?: original, {
                         pick(Picking(title, listOf(Choice("", original)) + languages, playback.audioLanguage.orEmpty()) {
-                            model.update("audioLanguage", PlaybackPreferencesUpdate(audioLanguage = it))
+                            model.save("audioLanguage") { setAudioLanguage(it.ifEmpty { null }) }
                         })
                     }, Modifier.focusKey(memory, "audioLanguage"))
                     SaveFailed(model.saves.on("audioLanguage"))
@@ -156,7 +157,7 @@ internal fun AudioPage(session: ServerSession) {
             )
             SettingRow(title, choices.first { it.id == current.audio.passthrough.name }.label, {
                 pick(Picking(title, choices, current.audio.passthrough.name) { id ->
-                    device.update { it.copy(audio = it.audio.copy(passthrough = PassthroughMode.valueOf(id))) }
+                    device.setPassthrough(PassthroughMode.valueOf(id))
                 })
             }, Modifier.focusKey(memory, "passthrough"), supporting = stringResource(R.string.passthrough_help))
         }
@@ -170,12 +171,12 @@ internal fun AudioPage(session: ServerSession) {
             )
             val selected = current.audio.maxChannels?.toString() ?: ""
             SettingRow(title, choices.first { it.id == selected }.label, {
-                pick(Picking(title, choices, selected) { id -> device.update { it.copy(audio = it.audio.copy(maxChannels = id.toIntOrNull())) } })
+                pick(Picking(title, choices, selected) { id -> device.setMaxAudioChannels(id.toIntOrNull() ?: 0) })
             }, Modifier.focusKey(memory, "maxChannels"))
         }
         item {
             Toggle(stringResource(R.string.dialogue_boost), current.dialogueBoost, Modifier.focusKey(memory, "dialogueBoost"), supporting = stringResource(R.string.dialogue_boost_help)) { on ->
-                device.update { it.copy(dialogueBoost = on) }
+                device.setDialogueBoost(on)
             }
         }
     }
@@ -212,7 +213,7 @@ internal fun SubtitlesPage(session: ServerSession) {
                 Column {
                     SettingRow(title, modes.firstOrNull { it.id == playback.subtitleMode.value }?.label.orEmpty(), {
                         pick(Picking(title, modes, playback.subtitleMode.value) { id ->
-                            model.update("subtitleMode", PlaybackPreferencesUpdate(subtitleMode = SubtitleMode.entries.first { it.value == id }))
+                            model.save("subtitleMode") { setSubtitleMode(SubtitleMode.entries.first { it.value == id }) }
                         })
                     }, Modifier.focusKey(memory, "subtitleMode"))
                     SaveFailed(model.saves.on("subtitleMode"))
@@ -224,7 +225,7 @@ internal fun SubtitlesPage(session: ServerSession) {
                 Column {
                     SettingRow(title, playback.subtitleLanguage?.let { languageName(it, locale) } ?: serverDefault, {
                         pick(Picking(title, listOf(Choice("", serverDefault)) + languages, playback.subtitleLanguage.orEmpty()) {
-                            model.update("subtitleLanguage", PlaybackPreferencesUpdate(subtitleLanguage = it))
+                            model.save("subtitleLanguage") { setSubtitleLanguage(it.ifEmpty { null }) }
                         })
                     }, Modifier.focusKey(memory, "subtitleLanguage"), enabled = playback.subtitleMode != SubtitleMode.None)
                     SaveFailed(model.saves.on("subtitleLanguage"))

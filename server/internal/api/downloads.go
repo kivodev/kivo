@@ -9,7 +9,6 @@ import (
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/playback"
-	"github.com/mmcdole/kivo/internal/users"
 )
 
 // maxDownloadCheck is the most downloads one check or one estimate may ask
@@ -127,36 +126,15 @@ func (h *handlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsReq
 // serveDownloadFile serves a part of a download. It sends the part's
 // strong ETag so a transfer can resume by range with If-Range.
 func (s *Server) serveDownloadFile(w http.ResponseWriter, r *http.Request) {
-	part, err := strconv.Atoi(r.PathValue("part"))
-	if err != nil || part < 0 {
-		s.writeProblem(w, r, errNotFound)
-		return
-	}
-	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (playback.Media, error) {
-		return s.deps.Downloads.File(ctx, v, download, part)
+	s.servePartFile(w, r, noStore, func(ctx context.Context, download id.ID, part int) (playback.Media, error) {
+		return s.deps.Downloads.File(ctx, callerOf(ctx).viewer, download, part)
 	})
 }
 
 func (s *Server) serveDownloadSubtitle(w http.ResponseWriter, r *http.Request) {
-	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (playback.Media, error) {
-		return s.deps.Downloads.Subtitle(ctx, v, download, r.PathValue("name"))
+	s.serveMediaByID(w, r, noStore, func(ctx context.Context, download id.ID) (playback.Media, error) {
+		return s.deps.Downloads.Subtitle(ctx, callerOf(ctx).viewer, download, r.PathValue("name"))
 	})
-}
-
-// serveDownloadMedia serves the media that get returns for the caller's
-// download that the path names.
-func (s *Server) serveDownloadMedia(w http.ResponseWriter, r *http.Request, get func(context.Context, users.Viewer, id.ID) (playback.Media, error)) {
-	download, err := id.Parse(r.PathValue("id"))
-	if err != nil {
-		s.writeProblem(w, r, errNotFound)
-		return
-	}
-	m, err := get(r.Context(), callerOf(r.Context()).viewer, download)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	s.serveMedia(w, r, m, noStore)
 }
 
 func download(d playback.DownloadStatus) gen.Download {

@@ -249,3 +249,18 @@ func TestRatingCeilingAndUnratedRule(t *testing.T) {
 		t.Errorf("admin can't see an unrated movie: %v", err)
 	}
 }
+
+func TestTitles(t *testing.T) {
+	h := newHousehold(t)
+	empty, err := h.q.Titles(ctx, h.friend, nil)
+	if err != nil || len(empty) != 0 {
+		t.Fatalf("Titles(nil) = %v, %v; want empty map", empty, err)
+	}
+	got, err := h.q.Titles(ctx, h.friend, []id.ID{h.dune.Work, h.toyStory.Work, h.secret.Work, id.New()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[h.dune.Work] != "Dune" || got[h.toyStory.Work] != "Toy Story" {
+		t.Fatalf("Titles = %v; want Dune and Toy Story only", got)
+	}
+}

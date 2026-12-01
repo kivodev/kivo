@@ -34,7 +34,7 @@ enum SmartListWords {
 
     static func field(_ field: WorkField) -> String {
         switch field.field {
-        case "library": String(localized: "Library")
+        case SmartLists.shared.LIBRARY_FIELD: String(localized: "Library")
         case "contentRating": String(localized: "Content rating")
         case "playState": String(localized: "Play state")
         case "genre": String(localized: "Genre")
@@ -109,8 +109,8 @@ enum SmartListWords {
 
     /// A value in milliseconds as minutes.
     static func minutes(_ value: String) -> String {
-        guard let ms = Double(value) else { return value }
-        return (ms / 60000).formatted(.number.grouping(.never))
+        guard let ms = Int64(value) ?? Double(value).map(Int64.init) else { return value }
+        return Display.shared.minutes(ms: ms)
     }
 
     /// A rule's values to read: names where the values are chosen, joined by
@@ -135,7 +135,7 @@ enum SmartListWords {
     }
 
     private static func phrases(of group: RuleGroup, fields: [WorkField], names: [String: String]) -> [String] {
-        let rules = (group.rules ?? []).filter { $0.field != "library" }.compactMap { rule -> String? in
+        let rules = (group.rules ?? []).filter { $0.field != SmartLists.shared.LIBRARY_FIELD }.compactMap { rule -> String? in
             fields.first { $0.field == rule.field }.map { phrase(rule, of: $0, names: names) }
         }
         let groups = (group.groups ?? []).map { group -> String in

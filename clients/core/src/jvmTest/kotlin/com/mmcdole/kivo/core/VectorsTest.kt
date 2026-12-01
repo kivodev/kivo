@@ -10,7 +10,6 @@ import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.core.data.SubtitleSearchProblem
 import com.mmcdole.kivo.core.data.problem
 import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.QualityOption
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
@@ -28,6 +27,7 @@ import com.mmcdole.kivo.core.player.markersOf
 import com.mmcdole.kivo.core.player.upNextCredits
 import com.mmcdole.kivo.core.player.upNextAtMs
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.QualityOption
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement

@@ -97,7 +97,7 @@ func TestRealMarkers(t *testing.T) {
 			t.Fatal(err)
 		}
 		at := time.Duration(5+5*i) * time.Second
-		if len(rows) != 1 || rows[0].Kind != detect.Intro || rows[0].Source != fromFingerprint ||
+		if len(rows) != 1 || rows[0].Kind != detect.Intro || rows[0].Source != string(FingerprintSource) ||
 			(time.Duration(rows[0].StartMs)*time.Millisecond-at).Abs() > 2500*time.Millisecond ||
 			(time.Duration(rows[0].EndMs.Int64)*time.Millisecond-at-40*time.Second).Abs() > 4*time.Second {
 			t.Errorf("episode %d: %+v, want an intro from %v to %v", i+1, rows, at, at+40*time.Second)

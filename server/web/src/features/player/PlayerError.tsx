@@ -4,11 +4,11 @@ import { Button as AriaButton } from "react-aria-components";
 import type { PlayStarted } from "@/api/schemas";
 import { useIsAdmin } from "@/api/users";
 import { Button } from "@/components/Button";
-import { playerButton } from "@/components/PlayerMenu";
 import { mismatchLabel, trackLabel } from "@/i18n/playback";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { focusTv } from "@/tv/spatial";
+import { playerButton } from "./PlayerMenu";
 import { failureText, type PlayerFailure } from "./reducer";
 
 type Props = {

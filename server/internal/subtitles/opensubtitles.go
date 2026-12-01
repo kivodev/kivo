@@ -118,7 +118,11 @@ type account struct {
 }
 
 func newOpenSubtitles() *openSubtitles {
-	return &openSubtitles{get: egress.New(), limit: &egress.Limiter{Every: spacing}, searches: map[string]cachedSearch{}}
+	return &openSubtitles{
+		get:      egress.New(),
+		limit:    &egress.Limiter{Every: spacing, Component: "subtitles", Provider: "OpenSubtitles", Sentinel: ErrUnavailable},
+		searches: map[string]cachedSearch{},
+	}
 }
 
 // account returns the account for the credentials in st, or nil if there's
@@ -198,7 +202,7 @@ func (o *openSubtitles) download(ctx context.Context, a *account, file int) (nam
 	case http.StatusNotFound, http.StatusGone:
 		return "", nil, fmt.Errorf("%w: subtitle file %d", ErrNotFound, file)
 	case http.StatusForbidden:
-		return "", nil, o.limit.Reject(time.Now(), ErrUnavailable, "subtitles", "OpenSubtitles")
+		return "", nil, o.limit.Reject(time.Now())
 	case http.StatusUnauthorized:
 		a.mu.Lock()
 		a.token = "" // sign in again next time, in case the token expired
@@ -259,7 +263,7 @@ func (o *openSubtitles) login(ctx context.Context, a *account) (string, error) {
 		return "", err
 	}
 	if resp.Status == http.StatusForbidden {
-		return "", o.limit.Reject(time.Now(), ErrUnavailable, "subtitles", "OpenSubtitles")
+		return "", o.limit.Reject(time.Now())
 	}
 	if resp.Status == http.StatusUnauthorized || resp.Status == http.StatusBadRequest {
 		a.mu.Lock()
@@ -315,7 +319,7 @@ func (o *openSubtitles) check(ctx context.Context, key, user, password string) e
 
 // post sends one POST through OpenSubtitles' spacing and outage rules.
 func (o *openSubtitles) post(ctx context.Context, u string, h http.Header, body []byte) (egress.Response, error) {
-	if err := o.limit.Down(time.Now(), ErrUnavailable, "OpenSubtitles"); err != nil {
+	if err := o.limit.Down(time.Now()); err != nil {
 		return egress.Response{}, err
 	}
 	if err := o.limit.Wait(ctx); err != nil {
@@ -326,9 +330,9 @@ func (o *openSubtitles) post(ctx context.Context, u string, h http.Header, body 
 	case ctx.Err() != nil:
 		return egress.Response{}, ctx.Err()
 	case err != nil:
-		return egress.Response{}, o.limit.Fail(time.Now(), 0, ErrUnavailable, "subtitles", "OpenSubtitles", err)
+		return egress.Response{}, o.limit.Fail(time.Now(), 0, err)
 	case resp.Status == http.StatusTooManyRequests || resp.Status >= 500:
-		return egress.Response{}, o.limit.Fail(time.Now(), resp.RetryAfter(), ErrUnavailable, "subtitles", "OpenSubtitles", fmt.Errorf("status %d", resp.Status))
+		return egress.Response{}, o.limit.Fail(time.Now(), resp.RetryAfter(), fmt.Errorf("status %d", resp.Status))
 	}
 	o.limit.Recovered()
 	return resp, nil
@@ -361,11 +365,7 @@ func (o *openSubtitles) health(st config.Settings) []health.Problem {
 			})
 		}
 	}
-	if prob, ok := o.limit.Problem(
-		"subtitles", "openSubtitles",
-		"OpenSubtitles rejected the API key. Subtitle search and downloads are paused.",
-		"OpenSubtitles isn't responding. Subtitle search and downloads are paused.",
-	); ok {
+	if prob, ok := o.limit.Problem("openSubtitles", "OpenSubtitles", "Subtitle search and downloads"); ok {
 		out = append(out, prob)
 	}
 	return out

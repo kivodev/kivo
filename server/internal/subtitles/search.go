@@ -181,7 +181,7 @@ func (o *openSubtitles) search(ctx context.Context, a *account, params url.Value
 // searchRemote asks OpenSubtitles for a search, and returns its results
 // and how long to cache them.
 func (o *openSubtitles) searchRemote(ctx context.Context, a *account, q string) ([]SubtitleResult, time.Duration, error) {
-	if err := o.limit.Down(time.Now(), ErrUnavailable, "OpenSubtitles"); err != nil {
+	if err := o.limit.Down(time.Now()); err != nil {
 		return nil, 0, err
 	}
 	if err := o.limit.Wait(ctx); err != nil {
@@ -194,7 +194,7 @@ func (o *openSubtitles) searchRemote(ctx context.Context, a *account, q string) 
 	case errors.Is(err, egress.ErrRefused) || errors.Is(err, egress.ErrTooLarge):
 		return nil, 0, err // the problem is this response, not OpenSubtitles as a whole
 	case err != nil:
-		return nil, 0, o.limit.Fail(time.Now(), 0, ErrUnavailable, "subtitles", "OpenSubtitles", err)
+		return nil, 0, o.limit.Fail(time.Now(), 0, err)
 	}
 	switch {
 	case resp.Status == http.StatusOK:
@@ -204,9 +204,9 @@ func (o *openSubtitles) searchRemote(ctx context.Context, a *account, q string) 
 		o.limit.Recovered()
 		return nil, ttlNotFound, nil
 	case resp.Status == http.StatusForbidden:
-		return nil, 0, o.limit.Reject(time.Now(), ErrUnavailable, "subtitles", "OpenSubtitles")
+		return nil, 0, o.limit.Reject(time.Now())
 	case resp.Status == http.StatusTooManyRequests || resp.Status >= 500:
-		return nil, 0, o.limit.Fail(time.Now(), resp.RetryAfter(), ErrUnavailable, "subtitles", "OpenSubtitles", fmt.Errorf("status %d", resp.Status))
+		return nil, 0, o.limit.Fail(time.Now(), resp.RetryAfter(), fmt.Errorf("status %d", resp.Status))
 	}
 	return nil, 0, fmt.Errorf("the OpenSubtitles search answered %d", resp.Status)
 }

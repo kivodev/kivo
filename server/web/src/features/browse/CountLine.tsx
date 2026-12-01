@@ -1,4 +1,5 @@
 import { Plural, useLingui } from "@lingui/react/macro";
+import { LibraryItemCount } from "@/components/LibraryKindIcon";
 import { Select } from "@/components/Select";
 import type { BrowseSearch, GridSort } from "./browseSearch";
 
@@ -14,16 +15,7 @@ export function CountNoun({ count, kind, tab }: { count: number; kind: string; t
     case "series":
       return <Plural value={count} one="# series" other="# series" />;
   }
-  switch (kind) {
-    case "movies":
-      return <Plural value={count} one="# movie" other="# movies" />;
-    case "shows":
-      return <Plural value={count} one="# show" other="# shows" />;
-    case "audiobooks":
-      return <Plural value={count} one="# book" other="# books" />;
-    default:
-      return <Plural value={count} one="# video" other="# videos" />;
-  }
+  return <LibraryItemCount count={count} kind={kind} />;
 }
 
 /**

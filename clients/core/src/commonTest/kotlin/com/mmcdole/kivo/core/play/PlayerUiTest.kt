@@ -496,4 +496,40 @@ class PlayerUiTest {
         hiding.advance(10_000)
         assertTrue(hiding.ui.controlsShown, "and so did the controls'")
     }
+
+    @Test
+    fun skipBurstAccumulatesSameSideResetsOnOppositeAndClearsAfterIdle() = runTest {
+        val h = UiHarness(this)
+        h.at(600_000)
+        assertNull(h.ui.skipBurst)
+
+        h.rules.nudge(30_000)
+        assertEquals(SkipBurst(forward = true, seconds = 30), h.ui.skipBurst)
+        h.advance(500)
+        h.rules.nudge(30_000)
+        assertEquals(SkipBurst(forward = true, seconds = 60), h.ui.skipBurst, "same side adds within 900ms")
+
+        h.advance(500)
+        h.rules.nudge(-10_000)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst, "opposite side starts fresh")
+
+        h.advance(899)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst)
+        h.advance(1)
+        assertNull(h.ui.skipBurst, "clears 900ms after the last nudge")
+    }
+
+    @Test
+    fun skipBurstIgnoresNudgesWhenNotLiveAndStopsOnDispose() = runTest {
+        val h = UiHarness(this)
+        h.rules.nudge(30_000)
+        assertNull(h.ui.skipBurst, "ignored before playback is live")
+
+        h.at(600_000)
+        h.rules.nudge(-10_000)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst)
+        h.rules.dispose()
+        h.advance(5_000)
+        assertEquals(SkipBurst(forward = false, seconds = 10), h.ui.skipBurst, "timer stopped with the player")
+    }
 }

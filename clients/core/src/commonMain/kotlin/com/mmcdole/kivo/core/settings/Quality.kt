@@ -34,9 +34,9 @@ sealed class Quality {
         is Limit -> QualityRequest("limit", maxBitrateBps = maxBitrateBps)
     }
 
-    /** This quality as the server offers it: a rung its ladder ([rungs]) doesn't have is Auto. */
-    fun onLadder(rungs: List<QualityRung>): Quality =
-        if (this is Limit && rungs.none { it.bitrateBps == maxBitrateBps }) Auto else this
+    /** This quality as the server offers it: a rung its [options] don't have is Auto. */
+    fun onLadder(options: List<QualityOption>): Quality =
+        if (this is Limit && options.none { it.quality == this }) Auto else this
 
     companion object {
         /** The quality by its [key]; Auto for none or one this version doesn't know. */
@@ -53,3 +53,23 @@ sealed class Quality {
         }
     }
 }
+
+/** One choice of the quality menu; [rung] is null for Auto and Original. `Display.quality` words it. */
+data class QualityOption(val quality: Quality, val rung: QualityRung?) {
+    /** Whether the server's [capBps] limit allows this option: Auto always, Original only without a cap, a rung up to [capBps]. */
+    fun allowedUnder(capBps: Long?): Boolean = capBps == null || when (quality) {
+        Quality.Auto -> true
+        Quality.Original -> false
+        is Quality.Limit -> quality.maxBitrateBps <= capBps
+    }
+}
+
+/**
+ * The quality menu: Auto, Original, and the server's fixed ladder below
+ * them ([rungs], highest first), each rung with the height a transcode at
+ * it is sent at. The ladder comes from `GET /api/v1/server`, so every client
+ * offers the same one.
+ */
+fun qualityMenu(rungs: List<QualityRung>): List<QualityOption> =
+    listOf(QualityOption(Quality.Auto, null), QualityOption(Quality.Original, null)) +
+        rungs.map { QualityOption(Quality.Limit(it.bitrateBps), it) }

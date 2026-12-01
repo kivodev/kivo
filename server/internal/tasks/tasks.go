@@ -2,11 +2,13 @@ package tasks
 
 import (
 	"context"
+	"database/sql"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 var (
@@ -160,6 +162,44 @@ type Failure struct {
 	Item   id.ID
 	Reason string
 	At     time.Time
+}
+
+// FileFailureRow is the shape of a sqlc FailedRow for a per-file task table.
+type FileFailureRow = struct {
+	FileID    id.ID
+	Reason    sql.NullString
+	UpdatedAt int64
+}
+
+// FileFailures converts per-file failure rows into task failures.
+func FileFailures[R ~FileFailureRow](rows []R, err error) ([]Failure, error) {
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Failure, len(rows))
+	for i, r := range rows {
+		f := FileFailureRow(r)
+		out[i] = Failure{Item: f.FileID, Reason: f.Reason.String, At: time.UnixMilli(f.UpdatedAt)}
+	}
+	return out, nil
+}
+
+// ForgetParams is the shape of a sqlc ForgetParams for a per-file task table.
+type ForgetParams = struct {
+	All bool
+	Ids string
+}
+
+// RetryForget runs a per-file Forget query in a write transaction, forgetting
+// the given files or every failed file when none are given.
+func RetryForget[P ~ForgetParams](ctx context.Context, db *store.DB, forget func(context.Context, *store.Tx, P) ([]id.ID, error), files ...id.ID) ([]id.ID, error) {
+	var out []id.ID
+	err := db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		var err error
+		out, err = forget(ctx, tx, P(ForgetParams{Ids: id.Set(files...), All: len(files) == 0}))
+		return err
+	})
+	return out, err
 }
 
 // Status is a task as the Tasks page shows it.

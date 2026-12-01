@@ -98,7 +98,8 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     val model = viewModel { PlayerViewModel(session, args) }
     val video = model.video
     val state by video.playback.collectAsStateWithLifecycle()
-    val user by session.session.user.collectAsStateWithLifecycle()
+    val sessionState by session.session.state.collectAsStateWithLifecycle()
+    val user = sessionState.user
     val current = state.play
     val work = model.screen.work
     val version = work?.versions?.firstOrNull { it.id == current?.versionId }

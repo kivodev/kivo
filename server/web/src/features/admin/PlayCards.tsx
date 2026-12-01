@@ -7,17 +7,8 @@ import { Icon } from "@/components/Icon";
 import { output, transcodeOutput } from "@/components/trackLabels";
 import { formatBitrate, formatClock } from "@/i18n/format";
 import { describeReason, methodLabel, playMethod } from "@/i18n/playback";
-import {
-  aheadOf,
-  methodBadge,
-  PlayArt,
-  PlayDetailsSheet,
-  PlayProgress,
-  StopDialog,
-  selectedOf,
-  sourceOf,
-  titleOf,
-} from "./PlayDetailsSheet";
+import { PlayDetailsSheet } from "./PlayDetailsSheet";
+import { aheadOf, methodBadge, PlayArt, PlayProgress, StopDialog, selectedOf, sourceOf, titleOf } from "./playSummary";
 
 // The Overview's play cards. Each shows the artwork with the play state,
 // the method and the progress over it, then what is playing, who is

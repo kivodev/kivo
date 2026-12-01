@@ -43,7 +43,7 @@ class SearchViewModel(private val session: KivoSession, initial: String = "") : 
     val marks = session.library.marks
 
     /** The server's name, for a search that can't reach it. */
-    val serverName: String = session.savedServer.value.name
+    val serverName: String = session.state.value.server.name
 
     /** Each search's start (null answer) and its answer, for the trimmed query once typing settles. */
     private val searches: Flow<Pair<String, SearchAnswer?>> = combine(query.debounce(SEARCH_DELAY_MS).map { it.trim() }, retries) { q, retry -> q to retry }

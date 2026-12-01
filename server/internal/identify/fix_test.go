@@ -86,10 +86,9 @@ func TestFixMatchRedescribesInPlace(t *testing.T) {
 	anna := e.newUser("anna")
 	v := e.versionOf(f)
 	e.play(anna, v, f, 95*time.Minute)
-	five := 5
-	if err := e.state.SetRating(ctx, anna, wrong.ID, &five); err != nil {
-		t.Fatal(err)
-	}
+	e.exec(`INSERT INTO user_state (user_id, work_id, rating, updated_at) VALUES (?, ?, 5, ?)
+		ON CONFLICT (user_id, work_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at`,
+		anna, wrong.ID, time.Now().UnixMilli())
 	e.refreshedAt(wrong.ID)
 	e.poster(wrong.ID)
 	e.takeRefreshes()

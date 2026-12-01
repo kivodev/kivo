@@ -9,7 +9,6 @@ import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.answer
 import com.mmcdole.kivo.core.data.withTrack
-import com.mmcdole.kivo.core.display.qualityMenu
 import com.mmcdole.kivo.core.downloads.DownloadStatus
 import com.mmcdole.kivo.core.downloads.OfflinePlay
 import com.mmcdole.kivo.core.play.PlayChoice
@@ -24,6 +23,7 @@ import com.mmcdole.kivo.core.play.ServerPlays
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.qualityMenu
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -258,9 +258,9 @@ class VideoPlayer internal constructor(
         controller.skip(deltaMs)
     }
 
-    /** Skips by [deltaMs] without showing the controls (e.g. a double-tap or remote command); counts as user activity. */
+    /** Skips by [deltaMs] without showing the controls (e.g. a double-tap or remote command); updates the skip burst and counts as user activity. */
     fun nudge(deltaMs: Long) {
-        rules.input()
+        rules.nudge(deltaMs)
         controller.skip(deltaMs)
     }
 
@@ -356,6 +356,11 @@ class VideoPlayer internal constructor(
         job.cancel()
         if (online) session.connection.address.streaming(this, false)
         rules.dispose()
+    }
+
+    companion object {
+        /** The playback speeds a video player offers, normal among them. */
+        val SPEEDS: List<Float> = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
     }
 }
 

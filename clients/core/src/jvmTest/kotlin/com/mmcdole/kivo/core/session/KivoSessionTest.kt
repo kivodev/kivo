@@ -38,7 +38,6 @@ import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.caps.AudioSink
 import com.mmcdole.kivo.core.caps.CapabilityProbe
 import com.mmcdole.kivo.core.caps.Measured
-import com.mmcdole.kivo.core.data.GridQuery
 import com.mmcdole.kivo.core.discovery.FoundServer
 import com.mmcdole.kivo.core.downloads.DownloadDisk
 import com.mmcdole.kivo.core.downloads.DownloadTransport
@@ -216,7 +215,7 @@ class KivoSessionTest {
         val session = h.core.restore(saved)
 
         assertTrue(session.isSignedIn)
-        assertFalse(session.unreachable.value)
+        assertFalse(session.state.value.unreachable)
         assertEquals("http://home.test", session.baseUrl)
         assertEquals(listOf(SavedServer("server-1", "Basement", listOf("http://home.test"))), h.core.servers.first())
     }
@@ -227,14 +226,14 @@ class KivoSessionTest {
         h.servers.server("home.test", info("server-1", "Kivo"))
         h.device.signedInTo("server-1")
         val session = h.core.restore(SavedServer("server-1", "Kivo", listOf("http://home.test")))
-        assertEquals("Kivo", session.savedServer.value.name)
+        assertEquals("Kivo", session.state.value.server.name)
 
         // The owner renames it while the app is open.
         h.servers.server("home.test", info("server-1", "Den"))
         session.serverInfo()
 
-        assertEquals(SavedServer("server-1", "Den", listOf("http://home.test")), session.savedServer.value)
-        assertEquals("Den", session.savedServer.value.name)
+        assertEquals(SavedServer("server-1", "Den", listOf("http://home.test")), session.state.value.server)
+        assertEquals("Den", session.state.value.server.name)
         assertEquals(listOf(SavedServer("server-1", "Den", listOf("http://home.test"))), h.core.servers.first())
     }
 
@@ -246,8 +245,7 @@ class KivoSessionTest {
 
         val session = h.core.restore(SavedServer("server-1", "Kivo", listOf("http://home.test")))
 
-        assertEquals("Den", session.savedServer.value.name)
-        assertEquals("Den", session.savedServer.value.name)
+        assertEquals("Den", session.state.value.server.name)
         assertEquals(listOf(SavedServer("server-1", "Den", listOf("http://home.test"))), h.core.servers.first())
     }
 
@@ -258,14 +256,14 @@ class KivoSessionTest {
         h.servers.on("home.test", "GET", "/api/v1/server") { throw IOException("no route to host") }
         h.device.signedInTo("server-1")
         val session = h.core.restore(SavedServer("server-1", "Kivo", listOf("http://home.test")))
-        assertTrue(session.unreachable.value)
-        assertEquals("Kivo", session.savedServer.value.name)
+        assertTrue(session.state.value.unreachable)
+        assertEquals("Kivo", session.state.value.server.name)
 
         // Then it answers, as Home reads it.
         h.servers.server("home.test", info("server-1", "Den"))
         session.awaitReachable()
 
-        val renamed = withContext(Dispatchers.Default) { withTimeoutOrNull(5.seconds) { session.savedServer.first { it.name != "Kivo" } } }
+        val renamed = withContext(Dispatchers.Default) { withTimeoutOrNull(5.seconds) { session.state.first { it.server.name != "Kivo" }.server } }
         assertEquals("Den", renamed?.name)
         assertEquals(listOf(SavedServer("server-1", "Den", listOf("http://home.test"))), h.core.servers.first())
     }
@@ -280,7 +278,7 @@ class KivoSessionTest {
 
         val foreground = backgroundScope.launch { session.runLiveEvents() }
 
-        assertEquals("Den", session.savedServer.first { it.name != "Kivo" }.name)
+        assertEquals("Den", session.state.first { it.server.name != "Kivo" }.server.name)
         assertEquals("Den", h.core.servers.first { all -> all.single().name != "Kivo" }.single().name)
         foreground.cancel()
     }
@@ -311,18 +309,18 @@ class KivoSessionTest {
         val session = h.core.restore(home)
 
         // Too old, and still signed in: nothing of the session is given up.
-        assertEquals(Compatibility.ServerTooOld("0.2.0", MIN_SERVER_VERSION, "0.5.0"), session.compatibility.value)
+        assertEquals(Compatibility.ServerTooOld("0.2.0", MIN_SERVER_VERSION, "0.5.0"), session.state.value.compatibility)
         assertTrue(session.isSignedIn)
 
         // Its owner updates it, to a release that no longer supports this app.
         h.servers.server("home.test", release("0.9.0", minAppVersion = "0.6.0"))
         session.serverInfo()
-        assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), session.compatibility.value)
+        assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), session.state.value.compatibility)
 
         // Tried again against one that does, the app goes on.
         h.servers.server("home.test", release("0.9.0", minAppVersion = "0.5.0"))
         session.serverInfo()
-        assertEquals(Compatibility.Compatible, session.compatibility.value)
+        assertEquals(Compatibility.Compatible, session.state.value.compatibility)
     }
 
     @Test
@@ -331,14 +329,14 @@ class KivoSessionTest {
         h.servers.on("home.test", "GET", "/api/v1/server") { throw IOException("no route to host") }
         h.device.signedInTo("server-1")
         val session = h.core.restore(home)
-        assertTrue(session.unreachable.value)
-        assertEquals(Compatibility.Compatible, session.compatibility.value)
+        assertTrue(session.state.value.unreachable)
+        assertEquals(Compatibility.Compatible, session.state.value.compatibility)
 
         // It answers again, on a release this app is too old for.
         h.servers.server("home.test", release("0.9.0", minAppVersion = "0.6.0"))
         session.awaitReachable()
 
-        val found = withContext(Dispatchers.Default) { withTimeoutOrNull(5.seconds) { session.compatibility.first { it != Compatibility.Compatible } } }
+        val found = withContext(Dispatchers.Default) { withTimeoutOrNull(5.seconds) { session.state.first { it.compatibility != Compatibility.Compatible }.compatibility } }
         assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), found)
     }
 
@@ -348,12 +346,12 @@ class KivoSessionTest {
         h.servers.server("home.test", release("0.5.0"))
         h.device.signedInTo("server-1")
         val session = h.core.restore(home)
-        assertEquals(Compatibility.Compatible, session.compatibility.value)
+        assertEquals(Compatibility.Compatible, session.state.value.compatibility)
         h.servers.server("home.test", release("0.9.0", minAppVersion = "0.6.0"))
 
         val foreground = backgroundScope.launch { session.runLiveEvents() }
 
-        assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), session.compatibility.first { it != Compatibility.Compatible })
+        assertEquals(Compatibility.AppTooOld("0.5.0", "0.6.0"), session.state.first { it.compatibility != Compatibility.Compatible }.compatibility)
         foreground.cancel()
     }
 
@@ -390,17 +388,17 @@ class KivoSessionTest {
             val url = "http://127.0.0.1:${server.engine.resolvedConnectors().first().port}"
             val session = core.restore(SavedServer("server-1", "Basement", listOf(url)))
             assertTrue(session.isSignedIn)
-            assertEquals(Compatibility.Compatible, session.compatibility.value)
+            assertEquals(Compatibility.Compatible, session.state.value.compatibility)
 
             val foreground = scope.launch { session.runLiveEvents() }
             withTimeout(10.seconds) { opened.await() }
             // The read as the app came to the foreground is over; only the reconnect reads again.
             delay(500)
-            assertEquals(Compatibility.Compatible, session.compatibility.value)
+            assertEquals(Compatibility.Compatible, session.state.value.compatibility)
             version.set("0.2.0")
             restart.complete(Unit)
 
-            val found = withTimeout(20.seconds) { session.compatibility.first { it != Compatibility.Compatible } }
+            val found = withTimeout(20.seconds) { session.state.first { it.compatibility != Compatibility.Compatible }.compatibility }
             assertEquals(Compatibility.ServerTooOld("0.2.0", MIN_SERVER_VERSION, "0.5.0"), found)
             assertEquals(2, sockets.get())
             foreground.cancel()
@@ -418,7 +416,7 @@ class KivoSessionTest {
 
         session.serverInfo()
 
-        assertEquals("Kivo", session.savedServer.value.name)
+        assertEquals("Kivo", session.state.value.server.name)
         assertEquals(emptyList(), h.core.servers.first())
     }
 
@@ -431,7 +429,7 @@ class KivoSessionTest {
         val session = h.core.restore(saved)
 
         assertTrue(session.isSignedIn)
-        assertTrue(session.unreachable.value)
+        assertTrue(session.state.value.unreachable)
         assertEquals("http://gone.test", session.baseUrl)
         assertEquals(emptyList(), h.core.servers.first(), "a server that didn't answer isn't saved again")
     }
@@ -452,7 +450,7 @@ class KivoSessionTest {
         testScheduler.runCurrent()
         h.core.networkChanged(online = true, expensive = true)
 
-        assertEquals("https://kivo.example.com", session.address.first { it != "http://192.168.1.20:8484" })
+        assertEquals("https://kivo.example.com", session.state.first { it.address != "http://192.168.1.20:8484" }.address)
         assertEquals("https://kivo.example.com/api/v1/images/i1?width=480", session.imageUrl("i1", 480))
         session.account.currentUser()
         assertTrue("kivo.example.com GET /api/v1/users/me" in h.servers.seen)
@@ -510,7 +508,7 @@ class KivoSessionTest {
         val session = h.core.signIn(FoundServer("http://home.test", info("server-1", "Basement")), "anna", "secret", "Living Room")
 
         assertTrue(session.isSignedIn)
-        assertEquals("anna", session.user.value?.username)
+        assertEquals("anna", session.state.value.user?.username)
         assertEquals(listOf("http://192.168.1.2:8484", "http://home.test"), h.core.servers.first().single().addresses)
         assertEquals("server-1", h.core.lastSignedIn()?.id)
         val signIn = h.servers.clients[h.servers.seen.indexOf("home.test POST /api/v1/sessions")]
@@ -531,7 +529,7 @@ class KivoSessionTest {
         session.awaitSignOut()
 
         assertFalse(session.isSignedIn)
-        assertNull(session.user.value)
+        assertNull(session.state.value.user)
         assertNull(h.core.lastSignedIn())
         assertTrue("home.test DELETE /api/v1/sessions/current" in h.servers.seen)
         assertEquals(emptyList(), session.downloads!!.items.first())
@@ -747,7 +745,9 @@ class KivoSessionTest {
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         assertNull(session.library.known("w1"))
 
-        session.library.gridPage(GridQuery("l1"), 0, 50)
+        val grid = session.library.libraryGrid("l1")
+        grid.state.value.pager.state.first { it.item(0) != null }
+        grid.close()
         assertEquals(summary, session.library.known("w1"))
         assertEquals(Load.Loaded(work), session.library.work("w1").first())
 

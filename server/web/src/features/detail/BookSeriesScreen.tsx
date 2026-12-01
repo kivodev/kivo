@@ -1,18 +1,14 @@
-import { Plural, Trans } from "@lingui/react/macro";
+import { Plural } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { useState } from "react";
 import { bookQueries, useRenameSeries } from "@/api/books";
 import type { BookSeries } from "@/api/schemas";
-import { useIsAdmin } from "@/api/users";
-import { Button } from "@/components/Button";
 import { LoadError } from "@/components/LoadError";
 import { GridSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
-import { isTv } from "@/tv/flag";
 import { useTvEmptyScreen } from "@/tv/focus";
 import { BookShelf } from "./BookShelf";
-import { RenameDialog } from "./RenameDialog";
+import { RenameAction } from "./RenameDialog";
 
 const bookSeriesRoute = getRouteApi("/authed/book-series/$seriesId");
 
@@ -35,10 +31,8 @@ export function BookSeriesScreen() {
 
 function BookSeriesPage({ series }: { series: BookSeries }) {
   const { seriesId } = bookSeriesRoute.useParams();
-  const isAdmin = useIsAdmin();
   const navigate = bookSeriesRoute.useNavigate();
   const rename = useRenameSeries();
-  const [renaming, setRenaming] = useState(false);
   const name = series.name;
   useDocumentTitle(name);
   useTvEmptyScreen(series.items.length === 0);
@@ -50,35 +44,14 @@ function BookSeriesPage({ series }: { series: BookSeries }) {
         <span className="text-sm text-text-muted">
           <Plural value={series.items.length} one="# book" other="# books" />
         </span>
-        {isAdmin && !isTv && (
-          <Button size="sm" variant="ghost" onPress={() => setRenaming(true)}>
-            <Trans>Rename</Trans>
-          </Button>
-        )}
+        <RenameAction
+          id={seriesId}
+          name={name}
+          mutation={rename}
+          onMerged={(id) => void navigate({ to: "/book-series/$seriesId", params: { seriesId: id }, replace: true })}
+        />
       </header>
       <BookShelf books={series.items} seriesId={series.id} autoFocus />
-      <RenameDialog
-        isOpen={renaming}
-        name={name}
-        isPending={rename.isPending}
-        error={rename.error}
-        onClose={() => setRenaming(false)}
-        onRename={(next) =>
-          rename.mutate(
-            { params: { path: { id: seriesId } }, body: { name: next } },
-            {
-              onSuccess: (s) => {
-                setRenaming(false);
-                // Merged into another series, so show that series' page in
-                // this one's place.
-                if (s.id !== seriesId) {
-                  void navigate({ to: "/book-series/$seriesId", params: { seriesId: s.id }, replace: true });
-                }
-              },
-            },
-          )
-        }
-      />
     </div>
   );
 }

@@ -61,14 +61,14 @@ final class ServerModel {
         state = Observed(session.state)
         book = BookPlayer(session: session, artwork: { Self.artwork(session) })
         cast = CastModel(session: session)
-        navigation = Navigation(serverId: session.savedServer.value.id)
+        navigation = Navigation(serverId: session.serverId)
         if let downloads = session.downloads {
             onDevice = (Observed([], downloads.items), Observed([], downloads.asking), Observed(0, downloads.deleted.map { $0.int32Value }))
         } else {
             onDevice = nil
         }
         // Opened without the server, for what the device keeps of it: its downloads.
-        if session.unreachable.value.boolValue { navigation.tab = .downloads }
+        if session.state.value.unreachable { navigation.tab = .downloads }
         // Casting hands over to and from the player from the start.
         _ = player
         librariesTask = Task { [weak self, session] in
@@ -137,7 +137,7 @@ final class ServerModel {
         ArtworkSource(
             imageUrl: { [session] in session.imageUrl(id: $0, width: $1) },
             authorization: { [session] in session.authorization(url: $0) },
-            serverId: session.savedServer.value.id
+            serverId: session.serverId
         )
     }
 

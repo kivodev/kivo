@@ -32,13 +32,14 @@ import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.QualityRung
 import com.mmcdole.kivo.api.models.ServerInfo
+import com.mmcdole.kivo.core.caps.PassthroughMode
 import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.quality
-import com.mmcdole.kivo.core.display.qualityMenu
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.Quality
+import com.mmcdole.kivo.core.settings.QualityOption
+import com.mmcdole.kivo.core.settings.qualityMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -53,8 +54,24 @@ class ThisDeviceViewModel(private val session: ServerSession) : ViewModel() {
     val screen: StateFlow<ScreenSettings?> =
         session.graph.screenSettings.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun update(transform: (DeviceSettings) -> DeviceSettings) {
-        viewModelScope.launch { session.graph.core.updateSettings(transform) }
+    fun setLocalQuality(quality: Quality) {
+        viewModelScope.launch { session.graph.core.setLocalQuality(quality) }
+    }
+
+    fun setRemoteQuality(quality: Quality) {
+        viewModelScope.launch { session.graph.core.setRemoteQuality(quality) }
+    }
+
+    fun setPassthrough(mode: PassthroughMode) {
+        viewModelScope.launch { session.graph.core.setPassthrough(mode) }
+    }
+
+    fun setMaxAudioChannels(channels: Int) {
+        viewModelScope.launch { session.graph.core.setMaxAudioChannels(channels) }
+    }
+
+    fun setDialogueBoost(on: Boolean) {
+        viewModelScope.launch { session.graph.core.setDialogueBoost(on) }
     }
 
     fun updateScreen(change: suspend ScreenSettingsStore.() -> Unit) {
@@ -63,13 +80,13 @@ class ThisDeviceViewModel(private val session: ServerSession) : ViewModel() {
 }
 
 /**
- * What the server tells Quality: its quality ladder and the user's remote
+ * What the server tells Quality: its quality menu and the user's remote
  * streaming limit, each read quietly, the page offering Auto and Original
  * without the ladder.
  */
 class QualityViewModel(private val session: ServerSession) : ViewModel() {
-    /** The server's ladder; null until read, and if it can't be. */
-    var rungs by mutableStateOf<List<QualityRung>?>(null)
+    /** Auto, Original and the server's ladder; null until read, and if it can't be. */
+    var qualities by mutableStateOf<List<QualityOption>?>(null)
         private set
 
     /** The most the user's remote streams may use, when the server limits them. */
@@ -77,7 +94,7 @@ class QualityViewModel(private val session: ServerSession) : ViewModel() {
         private set
 
     init {
-        viewModelScope.launch { quietly { rungs = session.session.playback.qualityLadder() } }
+        viewModelScope.launch { quietly { qualities = session.session.playback.qualityMenu() } }
         viewModelScope.launch { quietly { remoteCapBps = session.session.account.currentUser().limits.remoteQualityCapBps } }
     }
 }
@@ -94,25 +111,24 @@ internal fun QualityPage(session: ServerSession) {
     val memory = rememberFocusMemory()
     var picking by remember { mutableStateOf<Picking?>(null) }
     val pick: (Picking) -> Unit = { picking = it }
+    val qualities = server.qualities
+    val choices = qualityChoices(qualities ?: qualityMenu(emptyList()))
 
     SettingsPage(SettingsGroup.Quality, memory, initial = "localQuality".takeIf { settings != null }) {
         val device = settings ?: return@SettingsPage
-        val rungs = server.rungs
-        val shown = rungs?.let { device.onLadder(it) } ?: device
+        val shown = qualities?.let { device.onLadder(it) } ?: device
         item { ThisTvHeading() }
         item {
             val title = stringResource(R.string.home_quality)
-            val choices = qualityChoices(rungs.orEmpty())
             SettingRow(title, choices.label(shown.localQuality), {
-                pick(Picking(title, choices, shown.localQuality.key) { id -> model.update { it.copy(localQuality = Quality.of(id)) } })
+                pick(Picking(title, choices, shown.localQuality.key) { id -> model.setLocalQuality(Quality.of(id)) })
             }, Modifier.focusKey(memory, "localQuality"))
         }
         item {
             val title = stringResource(R.string.remote_quality)
-            val choices = qualityChoices(rungs.orEmpty())
             val cap = server.remoteCapBps?.let { stringResource(R.string.limited_by_server, Display.bitrate(it)) }
             SettingRow(title, choices.label(shown.remoteQuality), {
-                pick(Picking(title, choices, shown.remoteQuality.key) { id -> model.update { it.copy(remoteQuality = Quality.of(id)) } })
+                pick(Picking(title, choices, shown.remoteQuality.key) { id -> model.setRemoteQuality(Quality.of(id)) })
             }, Modifier.focusKey(memory, "remoteQuality"), supporting = cap)
         }
     }
@@ -139,9 +155,9 @@ internal fun DisplayPage(session: ServerSession) {
 
 /** Auto, Original, then each rung of the ladder. */
 @Composable
-private fun qualityChoices(rungs: List<QualityRung>): List<Choice> {
+private fun qualityChoices(options: List<QualityOption>): List<Choice> {
     val autoDetail = stringResource(R.string.auto_detail)
-    return qualityMenu(rungs).map { option ->
+    return options.map { option ->
         Choice(option.quality.key, Display.quality(option, null), autoDetail.takeIf { option.quality == Quality.Auto })
     }
 }

@@ -205,7 +205,6 @@
     <!-- Detail -->
     <string name="mobile_rating">★ %1$.1f</string>
     <string name="mobile_years_range">%1$d to %2$d</string>
-    <string name="mobile_ends_at">Ends at %1$s</string>
     <string name="mobile_file_missing">This file is missing</string>
     <string name="mobile_download">Download</string>
     <string name="mobile_my_list">Watchlist</string>

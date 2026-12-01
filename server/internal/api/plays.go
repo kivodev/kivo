@@ -7,10 +7,8 @@ import (
 	"io"
 	"math/rand/v2"
 	"net/http"
-	"os"
 	"slices"
 	"strconv"
-	"time"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/auth"
@@ -185,30 +183,23 @@ func mediaURL(owner string, id id.ID, kind, name string) string {
 // it takes the play's ID in the path as the credential. Playback checks
 // the ID and its user's current access on every request.
 func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
-	s.servePlayMedia(w, r, "no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.serveMediaByID(w, r, "no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
 		return s.deps.Playback.HLS(ctx, play, r.PathValue("name"))
 	})
 }
 
 func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
-	part, err := strconv.Atoi(r.PathValue("part"))
-	if err != nil || part < 0 {
-		s.writeProblem(w, r, errNotFound)
-		return
-	}
-	s.servePlayMedia(w, r, "", func(ctx context.Context, play id.ID) (playback.Media, error) {
-		return s.deps.Playback.File(ctx, play, part)
-	})
+	s.servePartFile(w, r, "", s.deps.Playback.File)
 }
 
 func (s *Server) serveSubtitle(w http.ResponseWriter, r *http.Request) {
-	s.servePlayMedia(w, r, noStore, func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.serveMediaByID(w, r, noStore, func(ctx context.Context, play id.ID) (playback.Media, error) {
 		return s.deps.Playback.Subtitle(ctx, play, r.PathValue("name"))
 	})
 }
 
 func (s *Server) servePreview(w http.ResponseWriter, r *http.Request) {
-	s.servePlayMedia(w, r, "private, no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.serveMediaByID(w, r, "private, no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
 		m, found, err := s.deps.Playback.Preview(ctx, play, r.PathValue("name"))
 		if err == nil && !found {
 			return playback.Media{}, errNotFound
@@ -216,102 +207,6 @@ func (s *Server) servePreview(w http.ResponseWriter, r *http.Request) {
 		return m, err
 	})
 }
-
-// servePlayMedia serves the media that get returns for the play the path
-// names. Bytes made for the request are cached as cache says.
-func (s *Server) servePlayMedia(w http.ResponseWriter, r *http.Request, cache string, get func(context.Context, id.ID) (playback.Media, error)) {
-	play, err := id.Parse(r.PathValue("id"))
-	if err != nil {
-		s.writeProblem(w, r, errNotFound)
-		return
-	}
-	m, err := get(r.Context(), play)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	s.serveMedia(w, r, m, cache)
-}
-
-// noStore keeps play and download media out of the browser cache. They're
-// never fetched again, and caching them would evict fonts and artwork.
-const noStore = "private, no-store, no-transform"
-
-// serveMedia serves either a file or bytes made for the request. A file
-// is served with range requests and never cached. Made bytes are cached as
-// cache says.
-func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, m playback.Media, cache string) {
-	if m.Path == "" {
-		w.Header().Set("Content-Type", m.Type)
-		w.Header().Set("Cache-Control", cache)
-		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(m.Data))
-		return
-	}
-	f, modified, err := openServed(m.Path)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	defer f.Close()
-	if m.ETag != "" {
-		w.Header().Set("ETag", m.ETag)
-	}
-	w.Header().Set("Content-Type", m.Type)
-	w.Header().Set("Cache-Control", noStore)
-	rec := &rangeWriter{ResponseWriter: w}
-	http.ServeContent(rec, r, "", modified, f)
-	if rec.status == http.StatusRequestedRangeNotSatisfiable && !rec.wrote {
-		s.writeProblem(w, r, problem{status: http.StatusRequestedRangeNotSatisfiable, code: codeRangeNotSatisfiable})
-	}
-}
-
-// openServed opens a file to serve, with its modification time.
-func openServed(path string) (*os.File, time.Time, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, time.Time{}, err
-	}
-	info, err := f.Stat()
-	if err != nil {
-		f.Close()
-		return nil, time.Time{}, err
-	}
-	return f, info.ModTime(), nil
-}
-
-// rangeWriter turns http.ServeContent's plain-text 416 into a problem
-// document. It holds that one response back for the caller to write.
-type rangeWriter struct {
-	http.ResponseWriter
-	status int
-	wrote  bool
-}
-
-func (w *rangeWriter) WriteHeader(code int) {
-	w.status = code
-	if code != http.StatusRequestedRangeNotSatisfiable {
-		w.wrote = true
-		w.ResponseWriter.WriteHeader(code)
-	}
-}
-
-func (w *rangeWriter) Write(b []byte) (int, error) {
-	if w.status == http.StatusRequestedRangeNotSatisfiable && !w.wrote {
-		return len(b), nil
-	}
-	w.wrote = true
-	return w.ResponseWriter.Write(b)
-}
-
-func (w *rangeWriter) ReadFrom(r io.Reader) (int64, error) {
-	if w.status == http.StatusRequestedRangeNotSatisfiable && !w.wrote {
-		return io.Copy(io.Discard, r)
-	}
-	w.wrote = true
-	return io.Copy(w.ResponseWriter, r)
-}
-
-func (w *rangeWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // parseStartRequest is a request to play a work, from the client that
 // sent req.

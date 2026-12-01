@@ -21,15 +21,15 @@ data class LibrariesUiState(
 
 /** The user's libraries: the pinned ones in their order, then the rest, read again as they change. */
 class LibrariesViewModel(private val session: KivoSession) : ViewModel() {
-    val state: StateFlow<LibrariesUiState> = combine(session.library.libraries(), session.savedServer) { load, server ->
+    val state: StateFlow<LibrariesUiState> = combine(session.library.libraries(), session.state) { load, sessionState ->
         val libraries = load.getOrNull()
         LibrariesUiState(
             pinned = libraries?.filter { it.pinned },
             more = libraries?.filterNot { it.pinned }.orEmpty(),
             problem = load.problemOrNull(),
-            serverName = server.name,
+            serverName = sessionState.server.name,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibrariesUiState(serverName = session.savedServer.value.name))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), LibrariesUiState(serverName = session.state.value.server.name))
 
     /** Asks the server again now, rather than at the next retry. */
     fun retry() = session.retryNow()

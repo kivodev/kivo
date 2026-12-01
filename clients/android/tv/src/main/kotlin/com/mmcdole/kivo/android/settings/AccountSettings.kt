@@ -19,7 +19,6 @@ import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import kotlinx.coroutines.flow.map
 
 /** What the Account page asks before doing: each signs this TV out. */
 private enum class AccountAction(@param:StringRes val title: Int, @param:StringRes val action: Int, @param:StringRes val help: Int?) {
@@ -35,10 +34,9 @@ private enum class AccountAction(@param:StringRes val title: Int, @param:StringR
  */
 @Composable
 internal fun AccountPage(session: ServerSession) {
-    val user by session.session.user.collectAsStateWithLifecycle()
-    val serverName by remember(session) {
-        session.graph.core.servers.map { all -> all.firstOrNull { it.id == session.session.savedServer.value.id }?.name }
-    }.collectAsStateWithLifecycle(null)
+    val sessionState by session.session.state.collectAsStateWithLifecycle()
+    val user = sessionState.user
+    val serverName = sessionState.server.name.takeIf { it.isNotEmpty() }
     val memory = rememberFocusMemory()
     var confirming by remember { mutableStateOf<AccountAction?>(null) }
     var linking by remember { mutableStateOf(false) }

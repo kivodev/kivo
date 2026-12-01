@@ -253,7 +253,7 @@ func preferredTracks(f catalog.File, p trackPrefs) Tracks {
 	var ids []id.ID
 	for _, t := range f.Tracks {
 		if media.TrackKind(t.Type) == media.Audio {
-			audio, ids = append(audio, probed(t)), append(ids, t.ID)
+			audio, ids = append(audio, t.Media()), append(ids, t.ID)
 		}
 	}
 	var out Tracks

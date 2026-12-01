@@ -307,6 +307,32 @@ class SmartListsTest {
     }
 
     @Test
+    fun editableOfferedAndSortOptionsFollowCatalogAndKinds() {
+        val unknown = WorkField("future", "Future", WorkFieldType.Unknown, emptyList(), listOf(WorkKind.Movie), false)
+        val bookOnly = WorkField("pages", "Pages", WorkFieldType.Number, listOf(WorkFieldOp("gte", 1)), listOf(WorkKind.Book), true, defaultDirection = SortDirection.Desc)
+        val rating = WorkField("rating", "Rating", WorkFieldType.Number, listOf(WorkFieldOp("gte", 1)), listOf(WorkKind.Movie, WorkKind.Series), true, defaultDirection = SortDirection.Desc)
+        val catalog = fields + listOf(unknown, bookOnly, rating)
+
+        val editable = SmartLists.editableFields(catalog)
+        assertEquals(catalog.size - 1, editable.size)
+        assertEquals(listOf(WorkKind.Movie, WorkKind.Series, WorkKind.Book), SmartLists.offeredKinds(editable))
+        assertEquals(listOf("genre", "year", "addedAt", "playState", "resolution", "dynamicRange", "rating"), SmartLists.offeredFields(editable, listOf(WorkKind.Movie), null).map { it.field })
+        assertEquals(true, SmartLists.offeredFields(editable, listOf(WorkKind.Movie), "pages").any { it.field == "pages" })
+
+        val toggled = SmartLists.draft("Test", null, editable)
+            .toggleKind(WorkKind.Book, listOf(WorkKind.Movie, WorkKind.Series, WorkKind.Book))
+            .toggleKind(WorkKind.Series, listOf(WorkKind.Movie, WorkKind.Series, WorkKind.Book))
+        assertEquals(listOf(WorkKind.Movie, WorkKind.Series, WorkKind.Book), toggled.kinds)
+        assertEquals(listOf(WorkKind.Movie, WorkKind.Book), toggled.toggleKind(WorkKind.Series, listOf(WorkKind.Movie, WorkKind.Series, WorkKind.Book)).kinds)
+
+        val sorts = SmartLists.sortOptions(editable, listOf(WorkKind.Movie), listOf(SortKey("pages")))
+        assertEquals(listOf("addedAt:asc", "addedAt:desc", "pages:desc", "pages:asc", "rating:desc", "rating:asc", "random"), sorts.map { it.tag })
+        assertEquals("pages:desc", SmartLists.sortTag(SortKey("pages"), editable))
+        assertEquals("random", SmartLists.sortTag(SortKey("random"), editable))
+        assertEquals("title:asc", SmartLists.sortTag(null, editable))
+    }
+
+    @Test
     fun aDraftOnlyEverChangesThroughACopy() {
         val rule = SmartLists.blankRule(field("genre"))!!
         val group = SmartLists.blankGroup(field("year", WorkFieldType.Number, null))

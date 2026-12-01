@@ -21,11 +21,11 @@ import com.mmcdole.kivo.api.models.AudioTrackInfo
 import com.mmcdole.kivo.api.models.SubtitleTrackInfo
 import com.mmcdole.kivo.api.models.Track
 import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.util.Locale
 import kotlin.test.assertEquals
 
 // Audio & Subtitles on the TV with a film's many tracks, in the player's
@@ -46,7 +46,7 @@ class TracksPanelTest {
         Track(id, TrackType.Audio, codec, id == "a1", name, name, language = "eng", title = title, commentary = commentary.takeIf { it }, audio = AudioTrackInfo(channels, layout))
 
     private fun subtitle(id: String, language: String, title: String? = null) =
-        Display.language(language).let { name ->
+        Locale.forLanguageTag(language).getDisplayLanguage(Locale.ENGLISH).let { name ->
             Track(id, TrackType.Subtitle, "hdmv_pgs_subtitle", false, name, name, language = language, title = title, subtitle = SubtitleTrackInfo("embedded"))
         }
 
