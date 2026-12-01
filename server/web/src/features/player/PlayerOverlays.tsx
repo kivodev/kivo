@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { playerButton } from "@/components/PlayerMenu";
+import { playerButton } from "@/features/player/PlayerMenu";
 import type { SkipMarker } from "./markers";
 import { UpNextCard } from "./UpNextCard";
 import type { UpNextShown } from "./upNext";

@@ -4,10 +4,9 @@ import modernWasmUrl from "jassub/dist/wasm/jassub-worker-modern.wasm?url";
 import jassubWorkerUrl from "jassub/dist/worker/worker.js?worker&url";
 import { PgsRenderer } from "libpgs";
 import pgsWorkerUrl from "libpgs/dist/libpgs.worker.js?url";
-import fallbackCjkUrl from "./fonts/kivo-fallback-cjk.woff2?url";
-import fallbackLatinUrl from "./fonts/kivo-fallback-latin-400.woff2?url";
-import fallbackLatinBoldUrl from "./fonts/kivo-fallback-latin-700.woff2?url";
-import { frameClock } from "./frameClock";
+import fallbackCjkUrl from "@/features/player/fonts/kivo-fallback-cjk.woff2?url";
+import fallbackLatinUrl from "@/features/player/fonts/kivo-fallback-latin-400.woff2?url";
+import fallbackLatinBoldUrl from "@/features/player/fonts/kivo-fallback-latin-700.woff2?url";
 
 // The subtitle renderers for files the browser can't show as text tracks.
 // JASSUB (libass in WebAssembly, in a worker) draws styled ASS with the
@@ -78,4 +77,45 @@ export function drawAss(
 export function drawPgs(video: HTMLVideoElement, canvas: HTMLCanvasElement, url: string): StopRenderer {
   const renderer = new PgsRenderer({ video, canvas, subUrl: url, workerUrl: pgsWorkerUrl, aspectRatio: "contain" });
   return () => renderer.dispose();
+}
+
+// Safari's own HLS player never calls requestVideoFrameCallback, which
+// JASSUB draws on, so a renderer there would never draw. frameClock stands
+// in. While no frame callback has come for a while, it hands the renderer
+// the video's current time and size on each animation frame.
+
+/** What a renderer needs to draw the frame on screen. */
+export type Frame = { mediaTime: number; expectedDisplayTime: number; width: number; height: number };
+
+/** How long without a frame callback before the clock takes over. */
+const quietMs = 250;
+
+/** Calls draw for each frame the browser doesn't report itself. It returns a function that stops it. */
+export function frameClock(video: HTMLVideoElement, draw: (frame: Frame) => void): () => void {
+  let lastFrame = 0;
+  let stopped = false;
+  let raf = 0;
+  const onFrame = () => {
+    if (stopped) return;
+    lastFrame = performance.now();
+    video.requestVideoFrameCallback(onFrame);
+  };
+  if ("requestVideoFrameCallback" in video) video.requestVideoFrameCallback(onFrame);
+  const tick = (now: number) => {
+    if (stopped) return;
+    if (now - lastFrame > quietMs && video.videoWidth > 0) {
+      draw({
+        mediaTime: video.currentTime,
+        expectedDisplayTime: now,
+        width: video.videoWidth,
+        height: video.videoHeight,
+      });
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  return () => {
+    stopped = true;
+    cancelAnimationFrame(raf);
+  };
 }

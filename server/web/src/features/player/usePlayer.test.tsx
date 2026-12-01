@@ -1,11 +1,11 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { PlayerAction } from "./reducer";
+import type { PlayerAction } from "./engine/reducer";
 import { usePlayer } from "./usePlayer";
 
 // The controller drives the player's state through dispatch, which the test does in its place.
 let dispatch: ((action: PlayerAction) => void) | undefined;
-vi.mock("./controller", () => ({
+vi.mock("./engine/controller", () => ({
   PlayerController: class {
     constructor(_media: unknown, d: (action: PlayerAction) => void) {
       dispatch = d;

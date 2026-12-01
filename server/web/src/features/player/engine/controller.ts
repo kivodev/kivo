@@ -3,8 +3,8 @@ import { isProblem } from "@/api/problem";
 import type { PlayCreate, PlayStarted, PlayTrack, PlayUpdate, QualityRequest } from "@/api/schemas";
 import { lastBandwidth, measureBandwidth, rememberBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
-import { attachEngine, type Engine, type EngineFailure } from "./engine";
-import { pictureInPictureNeedsNewPlay } from "./pictureInPicture";
+import { attachEngine } from "./engine";
+import type { Engine, EngineFailure } from "./engineTypes";
 import type { PlayerAction, PlayerFailure } from "./reducer";
 
 // PlayerController runs the play behind the player. It starts plays and
@@ -507,4 +507,22 @@ export class PlayerController {
       }
     });
   }
+}
+
+/**
+ * Whether the play needs replacing, at the same position, for its subtitle
+ * to show as picture-in-picture starts or ends. Nothing drawn over the
+ * video shows in picture-in-picture, so a play started there asks for no
+ * external subtitles. Entering it replaces a play whose subtitle showing is
+ * delivered external. Leaving it replaces a play started there whose subtitle is
+ * burned in, which an external file could show again. Any other subtitle shows the
+ * same either way.
+ */
+export function pictureInPictureNeedsNewPlay(
+  inPictureInPicture: boolean,
+  playInPictureInPicture: boolean,
+  subtitle: Pick<PlayTrack, "delivery"> | undefined,
+): boolean {
+  if (inPictureInPicture === playInPictureInPicture) return false;
+  return subtitle?.delivery === (inPictureInPicture ? "external" : "burn");
 }

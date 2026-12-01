@@ -6,8 +6,8 @@ import { Button, Menu, MenuSection, MenuTrigger, Popover } from "react-aria-comp
 import { subtitlesOff } from "@/api/playback";
 import type { DialogueBoost, PlayStarted, Version } from "@/api/schemas";
 import { Icon } from "@/components/Icon";
-import { MenuHeading, OptionItem, playerButton, playerMenuPadding, SwitchItem } from "@/components/PlayerMenu";
 import { type TrackChoices, trackChoices } from "@/components/TrackPicker";
+import { MenuHeading, OptionItem, playerButton, playerMenuPadding, SwitchItem } from "@/features/player/PlayerMenu";
 
 /** The Subtitles section's last item. */
 const searchSubtitles = "search";

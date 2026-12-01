@@ -2,8 +2,8 @@ import { useLingui } from "@lingui/react/macro";
 import type { RefObject } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { Icon } from "@/components/Icon";
-import { playerButton } from "@/components/PlayerMenu";
-import { backMs, forwardMs } from "./skips";
+import { playerButton } from "@/features/player/PlayerMenu";
+import { backMs, forwardMs } from "./keys";
 
 type Props = {
   /** Whether this is an episode, which has Previous and Next episode on either side. */

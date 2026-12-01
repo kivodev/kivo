@@ -108,7 +108,7 @@ msgstr "years"
 msgid "Converting"
 msgstr "Converting"
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Disconnect"
 msgstr "Disconnect"
 
@@ -159,7 +159,7 @@ msgstr "Removing"
 msgid "Can't show {hdr}"
 msgstr "Can't show {hdr}"
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Next chapter"
 msgstr "Next chapter"
 
@@ -242,7 +242,7 @@ msgstr "Stream limit reached"
 msgid "Sign {name} out everywhere?"
 msgstr "Sign {name} out everywhere?"
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Close Now Playing"
 msgstr "Close Now Playing"
 
@@ -422,7 +422,7 @@ msgstr "Use this folder"
 msgid "movies"
 msgstr "movies"
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Cast, connecting"
 msgstr "Cast, connecting"
 
@@ -1025,7 +1025,7 @@ msgstr "OpenSubtitles refused this key."
 msgid "Your Home is empty"
 msgstr "Your Home is empty"
 
-#: src/features/player/castProtocol.ts
+#: src/features/player/cast/castProtocol.ts
 msgid "The TV's receiver is older than the server."
 msgstr "The TV's receiver is older than the server."
 
@@ -1068,7 +1068,7 @@ msgid "By <0/>"
 msgstr "By <0/>"
 
 #: src/features/detail/BookDetail.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Chapters"
 msgstr "Chapters"
 
@@ -1131,7 +1131,7 @@ msgstr "Info"
 msgid "Opens in YouTube"
 msgstr "Opens in YouTube"
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "TV volume"
 msgstr "TV volume"
 
@@ -1235,7 +1235,7 @@ msgstr "{count, plural, one {# series} other {# series}}"
 msgid "Main"
 msgstr "Main"
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 #: src/features/player/PlaybackSettingsMenu.tsx
 msgid "{s}×"
 msgstr "{s}×"
@@ -1566,7 +1566,7 @@ msgstr "about {left} left"
 msgid "Titles you add to this list appear here."
 msgstr "Titles you add to this list appear here."
 
-#: src/features/player/castProtocol.ts
+#: src/features/player/cast/castProtocol.ts
 msgid "Update the server to cast to this TV."
 msgstr "Update the server to cast to this TV."
 
@@ -1808,7 +1808,7 @@ msgid "OpenSubtitles refuses this username or password."
 msgstr "OpenSubtitles refuses this username or password."
 
 #. placeholder {0}: book.title
-#: src/features/player/MiniPlayer.tsx
+#: src/features/player/book/MiniPlayer.tsx
 msgid "Now Playing: {0}"
 msgstr "Now Playing: {0}"
 
@@ -1869,7 +1869,7 @@ msgstr "Read the full description"
 
 #. placeholder {0}: index + 1
 #. placeholder {1}: chapters.length
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Chapter {0} of {1}"
 msgstr "Chapter {0} of {1}"
 
@@ -2098,14 +2098,14 @@ msgstr "Logo"
 msgid "{count, plural, one {# movie} other {# movies}}"
 msgstr "{count, plural, one {# movie} other {# movies}}"
 
-#: src/features/player/CastButton.tsx
-#: src/features/player/MiniPlayer.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/MiniPlayer.tsx
+#: src/features/player/book/NowPlaying.tsx
+#: src/features/player/cast/CastButton.tsx
 #: src/features/player/Transport.tsx
 msgid "Pause"
 msgstr "Pause"
 
-#: src/features/player/CastRemote.tsx
+#: src/features/player/cast/CastRemote.tsx
 #: src/features/player/PlayerError.tsx
 #: src/features/player/PlayerOverlays.tsx
 #: src/features/setup/SetupWizard.tsx
@@ -2183,8 +2183,8 @@ msgstr "New List"
 msgid "Every 60 days"
 msgstr "Every 60 days"
 
-#: src/features/player/castProtocol.ts
-#: src/features/player/CastRemote.tsx
+#: src/features/player/cast/castProtocol.ts
+#: src/features/player/cast/CastRemote.tsx
 msgid "Can't reach the server."
 msgstr "Can't reach the server."
 
@@ -2347,7 +2347,7 @@ msgstr "Certification country"
 
 #: src/components/LoadError.tsx
 #: src/features/auth/UpdateScreen.tsx
-#: src/features/player/CastRemote.tsx
+#: src/features/player/cast/CastRemote.tsx
 #: src/features/player/PlayerError.tsx
 msgid "Try again"
 msgstr "Try again"
@@ -2360,7 +2360,7 @@ msgstr "{minutes, plural, one {minute} other {# minutes}}"
 msgid "CPU only"
 msgstr "CPU only"
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Seek in the chapter"
 msgstr "Seek in the chapter"
 
@@ -2477,7 +2477,7 @@ msgstr "On demand"
 msgid "Libraries can override these."
 msgstr "Libraries can override these."
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 #: src/features/player/PlaybackSettingsMenu.tsx
 msgid "Speed"
 msgstr "Speed"
@@ -2594,7 +2594,7 @@ msgstr "Preview thumbnails at once"
 msgid "Can't play {codec}"
 msgstr "Can't play {codec}"
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Stop casting"
 msgstr "Stop casting"
 
@@ -2770,7 +2770,7 @@ msgstr "Raise fs.inotify.max_user_watches on the host to watch every folder."
 msgid "{name} finished"
 msgstr "{name} finished"
 
-#: src/components/useEndsAt.ts
+#: src/features/player/useEndsAt.ts
 msgid "Ends at {time}"
 msgstr "Ends at {time}"
 
@@ -2787,7 +2787,7 @@ msgstr "Director"
 msgid "Delete library"
 msgstr "Delete library"
 
-#: src/features/player/castProtocol.ts
+#: src/features/player/cast/castProtocol.ts
 msgid "This can't be played on this TV."
 msgstr "This can't be played on this TV."
 
@@ -3034,7 +3034,7 @@ msgstr "Revoke {name}"
 msgid "Remove from Continue Watching"
 msgstr "Remove from Continue Watching"
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Now Playing"
 msgstr "Now Playing"
 
@@ -3336,8 +3336,8 @@ msgid "Transcoding by {jellyfinFfmpeg} (GPL)"
 msgstr "Transcoding by {jellyfinFfmpeg} (GPL)"
 
 #. placeholder {0}: cast.device ?? ""
-#: src/features/player/CastButton.tsx
-#: src/features/player/CastRemote.tsx
+#: src/features/player/cast/CastButton.tsx
+#: src/features/player/cast/CastRemote.tsx
 msgid "Casting to {0}"
 msgstr "Casting to {0}"
 
@@ -3453,7 +3453,7 @@ msgstr "Forget {path}"
 msgid "Retry {title}"
 msgstr "Retry {title}"
 
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Previous chapter"
 msgstr "Previous chapter"
 
@@ -3544,7 +3544,7 @@ msgid "Pending invites"
 msgstr "Pending invites"
 
 #: src/features/admin/FixMatchDialog.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "By {authors}"
 msgstr "By {authors}"
 
@@ -3580,9 +3580,9 @@ msgstr "Allow {name} to sign in as {username}?"
 #: src/features/browse/WorkCard.tsx
 #: src/features/detail/BookDetail.tsx
 #: src/features/detail/PlaybackControls.tsx
-#: src/features/player/CastButton.tsx
-#: src/features/player/MiniPlayer.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/MiniPlayer.tsx
+#: src/features/player/book/NowPlaying.tsx
+#: src/features/player/cast/CastButton.tsx
 #: src/features/player/PlayerError.tsx
 #: src/features/player/Transport.tsx
 msgid "Play"
@@ -3601,7 +3601,7 @@ msgid "Studios"
 msgstr "Studios"
 
 #: src/features/admin/PlayCards.tsx
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Playing"
 msgstr "Playing"
 
@@ -3682,7 +3682,7 @@ msgstr "{label} (locked)"
 msgid "Top rated"
 msgstr "Top rated"
 
-#: src/features/player/castProtocol.ts
+#: src/features/player/cast/castProtocol.ts
 #: src/features/player/PlayerError.tsx
 msgid "Playback was stopped."
 msgstr "Playback was stopped."
@@ -3720,7 +3720,7 @@ msgid "Pinned: {0}"
 msgstr "Pinned: {0}"
 
 #. placeholder {0}: formatRuntime(Math.max(0, durationMs - positionMs))
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "{0} left in the book"
 msgstr "{0} left in the book"
 
@@ -3813,7 +3813,7 @@ msgstr "Errors"
 msgid "OpenSubtitles refused this username or password."
 msgstr "OpenSubtitles refused this username or password."
 
-#: src/features/player/castProtocol.ts
+#: src/features/player/cast/castProtocol.ts
 msgid "Signed out on the TV."
 msgstr "Signed out on the TV."
 
@@ -3866,7 +3866,7 @@ msgstr "Trailers"
 
 #: src/components/TranscodeDiagnostics.tsx
 #: src/features/admin/PlayCards.tsx
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Paused"
 msgstr "Paused"
 
@@ -4097,7 +4097,7 @@ msgstr "Skip Credits"
 msgid "Source"
 msgstr "Source"
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Continue on this computer"
 msgstr "Continue on this computer"
 
@@ -4117,7 +4117,7 @@ msgstr "Setting a password signs {name} out everywhere."
 
 #. placeholder {0}: i + 1
 #: src/features/detail/BookDetail.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Chapter {0}"
 msgstr "Chapter {0}"
 
@@ -4204,7 +4204,7 @@ msgstr "Season"
 msgid "Metadata language"
 msgstr "Metadata language"
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Cast"
 msgstr "Cast"
 
@@ -4216,13 +4216,13 @@ msgstr "Edit Smart List"
 msgid "Transcoder"
 msgstr "Transcoder"
 
-#: src/features/player/MiniPlayer.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/MiniPlayer.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Stop listening"
 msgstr "Stop listening"
 
 #: src/features/admin/FixMatchDialog.tsx
-#: src/features/player/NowPlaying.tsx
+#: src/features/player/book/NowPlaying.tsx
 msgid "Narrated by {narrators}"
 msgstr "Narrated by {narrators}"
 
@@ -4343,7 +4343,7 @@ msgstr "Expires after"
 msgid "Anyone with this link can create one account. It won't be shown again."
 msgstr "Anyone with this link can create one account. It won't be shown again."
 
-#: src/features/player/CastButton.tsx
+#: src/features/player/cast/CastButton.tsx
 msgid "Keep playing on the TV"
 msgstr "Keep playing on the TV"
 
@@ -4367,8 +4367,8 @@ msgstr "Mark {cascadeCount} episodes as watched?"
 msgid "{written, plural, one {# book} other {# books}}"
 msgstr "{written, plural, one {# book} other {# books}}"
 
-#: src/features/player/CastButton.tsx
-#: src/features/player/CastRemote.tsx
+#: src/features/player/cast/CastButton.tsx
+#: src/features/player/cast/CastRemote.tsx
 #: src/features/player/PlayerOverlays.tsx
 msgid "Loading"
 msgstr "Loading"

@@ -2,10 +2,10 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { lazy, type ReactNode, Suspense, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
 import type { WorkDetail } from "@/api/schemas";
 import { currentUserQueries, useUpdateCurrentUser } from "@/api/users";
-import type { PlayerController } from "./controller";
-import { initialPlayerState, playerReducer } from "./reducer";
+import type { PlayerController } from "@/features/player/engine/controller";
+import { initialPlayerState, playerReducer } from "@/features/player/engine/reducer";
+import { useEndedElsewhere } from "@/features/player/useEndedElsewhere";
 import { type BookPlayer, BookPlayerContext, useBookPlayer } from "./useBookPlayer";
-import { useEndedElsewhere } from "./useEndedElsewhere";
 
 // The audio player for books is one audio element owned by the app shell,
 // so a book keeps playing while you browse. It runs the same play machinery
@@ -38,7 +38,7 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
     if (!audio) return undefined;
     if (!controllerRef.current) {
       const opened = closes.current;
-      const { PlayerController } = await import("./controller");
+      const { PlayerController } = await import("@/features/player/engine/controller");
       if (closes.current !== opened) return undefined;
       controllerRef.current ??= new PlayerController(audio, dispatch, () => {}, { fallBack: false });
     }

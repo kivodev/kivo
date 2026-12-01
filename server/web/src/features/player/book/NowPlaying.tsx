@@ -8,10 +8,10 @@ import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Select } from "@/components/Select";
+import { percent } from "@/features/player/ScrubBar";
+import { SkipControls } from "@/features/player/SkipControls";
+import { useFailureText } from "@/features/player/useFailureText";
 import { formatClock, formatRuntime } from "@/i18n/format";
-import { percent } from "./ScrubBar";
-import { SkipControls } from "./SkipControls";
-import { useFailureText } from "./useFailureText";
 import { useListening } from "./useListening";
 
 /** The speeds offered, from 0.5x to 3x. */

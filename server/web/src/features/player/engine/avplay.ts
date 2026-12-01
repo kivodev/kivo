@@ -1,7 +1,7 @@
 import { mediaUrl } from "@/api/playback";
 import type { PlayStarted } from "@/api/schemas";
 import type { Avplay, AvplayListener } from "@/tv/tizen";
-import { type Engine, type EngineEvents, type EngineFailure, isMediaTrack } from "./engine";
+import { type Engine, type EngineEvents, type EngineFailure, isMediaTrack } from "./engineTypes";
 
 // Direct play on a Samsung TV through Samsung's own player (webapis.avplay)
 // rather than the video element. It demuxes and decodes the original file

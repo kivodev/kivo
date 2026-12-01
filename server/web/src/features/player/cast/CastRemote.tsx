@@ -9,19 +9,19 @@ import { workQueries } from "@/api/works";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { playerButton } from "@/components/PlayerMenu";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { AudioSubtitlesMenu, audioSubtitles } from "@/features/player/AudioSubtitlesMenu";
+import { PlaybackSettingsMenu } from "@/features/player/PlaybackSettingsMenu";
+import { playerButton } from "@/features/player/PlayerMenu";
+import { ScrubBar } from "@/features/player/ScrubBar";
+import { Transport } from "@/features/player/Transport";
+import { UpNextCard } from "@/features/player/UpNextCard";
+import { upNextShows } from "@/features/player/upNext";
+import { useWatchNavigation } from "@/features/player/watchSearch";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
-import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
 import { CastButton, CastGlyph, useCast } from "./CastButton";
 import { type CastRequest, castMessages } from "./castProtocol";
 import { castLink } from "./castSession";
-import { PlaybackSettingsMenu } from "./PlaybackSettingsMenu";
-import { ScrubBar } from "./ScrubBar";
-import { Transport } from "./Transport";
-import { UpNextCard } from "./UpNextCard";
-import { upNextShows } from "./upNext";
-import { useWatchNavigation } from "./watchSearch";
 
 const watchRoute = getRouteApi("/authed/watch/$workId");
 

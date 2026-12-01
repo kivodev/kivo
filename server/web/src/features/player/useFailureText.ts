@@ -1,5 +1,5 @@
 import { describePlayFailure, describePlayStopped } from "@/i18n/problems";
-import type { PlayerFailure } from "./reducer";
+import type { PlayerFailure } from "./engine/reducer";
 
 /** What stopped the play, in a sentence. */
 export function useFailureText(failure: PlayerFailure): string;

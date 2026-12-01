@@ -1,15 +1,17 @@
 import { getRouteApi, lazyRouteComponent } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { isTv } from "@/tv/flag";
-import { useCast } from "./CastButton";
-import { useBookPlayer } from "./useBookPlayer";
+import { useBookPlayer } from "./book/useBookPlayer";
+import { useCast } from "./cast/CastButton";
 
 // The player is its own chunk, with hls.js loaded only when a play needs it.
 const PlayerScreen = lazyRouteComponent(() => import("./PlayerScreen"), "PlayerScreen");
 // The Cast remote isn't in the TV build; the flag is read directly, as in
 // CastButton, so the bundler drops the import.
 const CastRemote =
-  import.meta.env.VITE_KIVO_TV === "1" ? undefined : lazyRouteComponent(() => import("./CastRemote"), "CastRemote");
+  import.meta.env.VITE_KIVO_TV === "1"
+    ? undefined
+    : lazyRouteComponent(() => import("./cast/CastRemote"), "CastRemote");
 
 const watchRoute = getRouteApi("/authed/watch/$workId");
 

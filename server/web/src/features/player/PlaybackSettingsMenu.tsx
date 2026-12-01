@@ -4,9 +4,16 @@ import { Button, Menu, MenuSection, MenuTrigger, Popover, SubmenuTrigger } from 
 import type { PlayStarted, QualityRequest, Version } from "@/api/schemas";
 import { useQualityLadder } from "@/api/server";
 import { Icon } from "@/components/Icon";
-import { BackItem, OptionItem, playerButton, playerMenuPadding, playerPanel, RowItem } from "@/components/PlayerMenu";
 import type { Option } from "@/components/Select";
 import { versionOption } from "@/components/trackLabels";
+import {
+  BackItem,
+  OptionItem,
+  playerButton,
+  playerMenuPadding,
+  playerPanel,
+  RowItem,
+} from "@/features/player/PlayerMenu";
 import { formatBitrate, formatQuality, formatRung } from "@/i18n/format";
 import { qualityKey, qualityOf } from "@/lib/quality";
 import { isTv } from "@/tv/flag";

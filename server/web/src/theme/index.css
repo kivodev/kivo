@@ -655,7 +655,7 @@
 
 @layer kivo.utilities {
   /*
-   * Samsung's native player (features/player/avplay.ts) draws the picture
+   * Samsung's native player (features/player/engine/avplay.ts) draws the picture
    * on a plane beneath the page, which shows only where the page is
    * transparent. While it plays, the page and the player are, and the app
    * but the player is hidden. Menus and dialogs, which open beside the app

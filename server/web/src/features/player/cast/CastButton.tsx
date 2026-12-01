@@ -12,7 +12,7 @@ import {
   SliderTrack,
 } from "react-aria-components";
 import { Icon } from "@/components/Icon";
-import { playerButton, playerPanel } from "@/components/PlayerMenu";
+import { playerButton, playerPanel } from "@/features/player/PlayerMenu";
 import type { CastRequest } from "./castProtocol";
 import { type CastConnection, castLink, unavailableCast } from "./castSession";
 

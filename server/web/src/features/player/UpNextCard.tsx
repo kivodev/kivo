@@ -4,7 +4,7 @@ import { Button as AriaButton } from "react-aria-components";
 import { workQueries } from "@/api/works";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
-import { playerButton } from "@/components/PlayerMenu";
+import { playerButton } from "@/features/player/PlayerMenu";
 import type { UpNextShown } from "./upNext";
 
 type Props = {

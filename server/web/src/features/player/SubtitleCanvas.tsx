@@ -2,7 +2,7 @@ import { type RefObject, useEffect, useRef } from "react";
 import { mediaUrl } from "@/api/playback";
 import type { PlayTrack } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
-import { canvasRenderer } from "./useSubtitleChoice";
+import { canvasRenderer } from "./useTrackChoices";
 
 type Props = {
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -38,7 +38,7 @@ export function SubtitleCanvas({ videoRef, shown }: Props) {
     layer.append(canvas);
     let stop: (() => void) | undefined;
     let stopped = false;
-    void import("./renderers").then(({ drawAss, drawPgs }) => {
+    void import("./engine/renderers").then(({ drawAss, drawPgs }) => {
       if (stopped) return;
       stop =
         kind === "ass"

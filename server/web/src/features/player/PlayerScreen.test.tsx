@@ -11,7 +11,7 @@ import { locationOf, renderApp, screen } from "@/test/render";
 import { http, mockIds, onRequest, problem, scenarios, sent, serveMockApi, server } from "@/test/server";
 
 // The ASS and PGS renderers need workers, which jsdom lacks.
-vi.mock("./renderers", () => ({ drawAss: () => () => {}, drawPgs: () => () => {} }));
+vi.mock("./engine/renderers", () => ({ drawAss: () => () => {}, drawPgs: () => () => {} }));
 
 /** Puts the video in picture-in-picture, or takes it out, as the browser says and tells it. */
 function pictureInPicture(on: boolean) {

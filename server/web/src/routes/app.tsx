@@ -19,7 +19,7 @@ import { LibrarySwitcher } from "@/features/browse/LibrarySwitcher";
 import { DetailSkeleton, useSummary } from "@/features/detail/DetailSkeleton";
 import { detailSearchSchema } from "@/features/detail/detailSearch";
 import { HomeScreen } from "@/features/home/HomeScreen";
-import { BookPlayerProvider } from "@/features/player/BookPlayer";
+import { BookPlayerProvider } from "@/features/player/book/BookPlayer";
 import { watchSearchSchema } from "@/features/player/watchSearch";
 import { requireSignIn } from "./auth";
 import { rootRoute } from "./root";
@@ -44,7 +44,7 @@ function AuthedLayout() {
   // What this browser can play is measured once it's idle after sign-in,
   // so Play doesn't wait for it.
   useEffect(() => {
-    void import("@/features/player/capabilities").then((m) => m.reportWhenIdle());
+    void import("@/features/player/engine/capabilities").then((m) => m.reportWhenIdle());
   }, []);
   return (
     <BookPlayerProvider>

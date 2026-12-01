@@ -93,7 +93,7 @@ const packagedPolicy = [
   "media-src https: http: blob: data:",
   "style-src 'self'",
   // The <object type="application/avplayer"> that Samsung's native player
-  // draws through (features/player/avplay.ts). It loads nothing.
+  // draws through (features/player/engine/avplay.ts). It loads nothing.
   "object-src 'self'",
   "base-uri 'none'",
 ].join("; ");

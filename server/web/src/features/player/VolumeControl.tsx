@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import { type CSSProperties, type RefObject, useEffect, useState } from "react";
 import { Button, Slider, SliderThumb, SliderTrack } from "react-aria-components";
 import { Icon } from "@/components/Icon";
-import { playerButton } from "@/components/PlayerMenu";
+import { playerButton } from "@/features/player/PlayerMenu";
 import { readStoredJson, writeStoredJson } from "@/lib/storage";
 
 // The volume is kept per browser, between videos.
