@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import { DropIndicator, GridList, GridListItem, Button as RacButton, useDragAndDrop } from "react-aria-components";
 import type { HomeRowInfo } from "@/api/schemas";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
+import { DragHandle, ReorderList } from "@/components/ReorderList";
 import { SettingsRow, settingsCardClass } from "@/components/SettingsLayout";
 import { Switch } from "@/components/Switch";
 import { useHomeRowTitle } from "@/features/home/useHomeRowTitle";
@@ -37,59 +37,31 @@ function RowIcon({ row }: { row: HomeRowInfo }) {
 export function HomeRowOrder({ rows, onChange }: Props) {
   const { t } = useLingui();
   const title = useHomeRowTitle();
-  const { dragAndDropHooks } = useDragAndDrop({
-    getItems: (keys) => [...keys].map((key) => ({ "text/plain": String(key) })),
-    onReorder: ({ keys, target }) => {
-      const moving = rows.filter((r) => keys.has(r.id));
-      const rest = rows.filter((r) => !keys.has(r.id));
-      const at = rest.findIndex((r) => r.id === target.key) + (target.dropPosition === "after" ? 1 : 0);
-      rest.splice(at, 0, ...moving);
-      onChange(rest);
-    },
-    renderDropIndicator: (target) => (
-      <DropIndicator
-        target={target}
-        className={({ isDropTarget }) => (isDropTarget ? "h-0.5 rounded-full bg-accent" : "")}
-      />
-    ),
-  });
   return (
-    <GridList
-      data-part="home-row-order"
+    <ReorderList
+      part="home-row-order"
       aria-label={t`Home rows`}
       items={rows}
-      dependencies={[rows]}
-      dragAndDropHooks={dragAndDropHooks}
-      className={settingsCardClass}
+      textValue={title}
+      onReorder={({ next }) => onChange(next)}
+      itemClassName="flex items-center gap-3 px-2 py-1.5 outline-none data-dragging:opacity-50 data-focus-visible:bg-surface-hover"
     >
-      {(row) => {
-        const name = title(row);
-        return (
-          <GridListItem
-            id={row.id}
-            textValue={name}
-            className="flex items-center gap-3 px-2 py-1.5 outline-none data-dragging:opacity-50 data-focus-visible:bg-surface-hover"
-          >
-            <RacButton
-              slot="drag"
-              className="flex size-8 shrink-0 cursor-grab items-center justify-center rounded-md text-text-muted hover:bg-surface-hover hover:text-text"
-            >
-              <Icon name="grip" className="size-4" />
-            </RacButton>
-            <RowIcon row={row} />
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className={`truncate font-medium ${row.shown ? "text-text" : "text-text-muted"}`}>{name}</span>
-              {row.broken && <span className="text-xs text-danger">{t`These rules no longer work`}</span>}
-            </span>
-            <Switch
-              aria-label={t`Shown: ${name}`}
-              isSelected={row.shown}
-              onChange={(shown) => onChange(rows.map((r) => (r.id === row.id ? { ...r, shown } : r)))}
-            />
-          </GridListItem>
-        );
-      }}
-    </GridList>
+      {(row, name) => (
+        <>
+          <DragHandle />
+          <RowIcon row={row} />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className={`truncate font-medium ${row.shown ? "text-text" : "text-text-muted"}`}>{name}</span>
+            {row.broken && <span className="text-xs text-danger">{t`These rules no longer work`}</span>}
+          </span>
+          <Switch
+            aria-label={t`Shown: ${name}`}
+            isSelected={row.shown}
+            onChange={(shown) => onChange(rows.map((r) => (r.id === row.id ? { ...r, shown } : r)))}
+          />
+        </>
+      )}
+    </ReorderList>
   );
 }
 

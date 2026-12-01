@@ -12,7 +12,7 @@ GOCOGNIT_MAX     := 52
 API_HANDLERS_MAX := 0
 # Lines in clones of 50 tokens or more (jscpd): the SQL queries and the web client.
 JSCPD_SQL_MAX    := 10
-JSCPD_WEB_MAX    := 110
+JSCPD_WEB_MAX    := 97
 # The web client's unused files, dependencies, exports and types (knip).
 KNIP_MAX         := 0
 # Import cycles in the web client (madge). The player's engine and avplay.ts
