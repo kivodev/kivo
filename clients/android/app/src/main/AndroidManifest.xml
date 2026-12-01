@@ -13,9 +13,6 @@
     <!-- Reaching a server on the home network and finding it by DNS-SD:
          asked for at sign-in from Android 17, granted with INTERNET before. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
-    <!-- Hearing the network change, to reach the server at the address that
-         answers on the new one. -->
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- The phone's playback service: a book, or a video in picture in picture, playing on with the
          screen off or the app in the background, with its media notification. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
