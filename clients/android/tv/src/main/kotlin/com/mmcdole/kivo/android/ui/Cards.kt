@@ -1,18 +1,12 @@
 package com.mmcdole.kivo.android.ui
 
-import android.view.KeyEvent as AndroidKeyEvent
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,38 +15,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.draw.innerShadow
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.shadow.Shadow
-import androidx.compose.ui.graphics.painter.ColorPainter
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.nativeKeyCode
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
@@ -63,13 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.allowHardware
-import coil3.request.crossfade
 import com.mmcdole.kivo.android.tv.R
-import com.mmcdole.kivo.android.Blurhash
-import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
@@ -84,26 +49,6 @@ import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.data.CreditRole
 import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.timeLeft
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.launch
-
-/** The signed-in server, for artwork and media URLs. */
-val LocalSession = staticCompositionLocalOf<ServerSession> { error("no server session") }
-
-/** Whether artwork may load: until it may, it shows its average colour, as for cards a list is scrolling past. */
-val LocalArtworkShown = staticCompositionLocalOf<State<Boolean>> { mutableStateOf(true) }
-
-/**
- * How much of a focused card's light shows, from 0 to 1. A screen whose
- * focus a held key moves turns it off until focus rests, then fades it
- * back: a Chromecast with Google TV can't draw a card's blurs at a held
- * key's pace, and a layer with no alpha isn't drawn at all.
- */
-val LocalCardLight = staticCompositionLocalOf<State<Float>> { mutableFloatStateOf(1f) }
 
 /**
  * Whether [WorkCard]s show their captions and played badges yet, for a list whose rows or lines are built as it
@@ -111,36 +56,6 @@ val LocalCardLight = staticCompositionLocalOf<State<Float>> { mutableFloatStateO
  * it, with the captions' room kept. Null shows them at once, in only the room they need.
  */
 val LocalCaptionsShown = staticCompositionLocalOf<State<Boolean>?> { null }
-
-/** How long focus stays on a card before it counts as resting. */
-private const val FOCUS_REST_MS = 300L
-
-/**
- * A [LocalCardLight] for a list of cards, whose [focused] card it follows: it goes out at once as focus moves on
- * before resting, as with a held key, and fades in as focus rests. Read only to place the light, so it recomposes
- * nothing as it moves.
- */
-@Composable
-fun rememberCardLight(focused: () -> Any?): State<Float> {
-    val follow = rememberUpdatedState(focused)
-    val browsing = remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        var resting = true
-        // The first card to take focus isn't a move.
-        snapshotFlow { follow.value() }.filterNotNull().drop(1).collectLatest {
-            if (!resting) browsing.value = true
-            resting = false
-            delay(FOCUS_REST_MS)
-            browsing.value = false
-            resting = true
-        }
-    }
-    val light = remember { Animatable(1f) }
-    LaunchedEffect(Unit) {
-        snapshotFlow { browsing.value }.collectLatest { if (it) light.snapTo(0f) else light.animateTo(1f, fadeSpec()) }
-    }
-    return remember { light.asState() }
-}
 
 /** A card's shape: poster for movies, series and collections, and episodes in lists; landscape for episodes and videos; square for books. */
 enum class CardShape(val aspect: Float) {
@@ -154,79 +69,6 @@ fun cardShapeOf(work: WorkSummary): CardShape = when (work.kind) {
     WorkKind.Video, WorkKind.Extra -> CardShape.Landscape
     WorkKind.Book -> CardShape.Square
     else -> CardShape.Poster
-}
-
-/**
- * Artwork at the size it's shown, its average colour first; without artwork, a
- * titled tile in the placeholder colour, never a broken image.
- */
-@Composable
-fun Artwork(
-    image: ImageRef?,
-    title: String,
-    aspect: Float,
-    width: Dp,
-    modifier: Modifier = Modifier,
-    corners: Dp = KivoTokens.Radius.md,
-) {
-    Box(
-        modifier
-            .aspectRatio(aspect)
-            .clip(RoundedCornerShape(corners))
-            .background(Kivo.colors.placeholder),
-        contentAlignment = Alignment.Center,
-    ) {
-        ArtworkImage(image, title, width)
-    }
-}
-
-/** The widest artwork decoded to an ordinary bitmap: cards and stills, not backdrops. */
-private val CardArtworkMaxWidth = 400.dp
-
-/** What [Artwork] shows in its frame: the image over its average colour, or without one the title. */
-@Composable
-internal fun ArtworkImage(image: ImageRef?, title: String, width: Dp) {
-    if (image == null) {
-        Text(
-            title,
-            style = TvType.smallStrong,
-            color = Kivo.colors.onPlaceholder,
-            textAlign = TextAlign.Center,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(Kivo.space(3)),
-        )
-        return
-    }
-    val session = LocalSession.current
-    val pixels = with(LocalDensity.current) { width.roundToPx() }
-    val placeholder = remember(image.blurhash) { image.blurhash?.let(Blurhash::averageColor)?.let { ColorPainter(Color(it)) } }
-    val context = LocalContext.current
-    // Over its average colour as it arrives; at once when it's already in memory.
-    val request = remember(image.id, pixels) {
-        ImageRequest.Builder(context)
-            .data(session.session.imageUrl(image.id, pixels))
-            // Cached by the image, not its URL, which moves with the server's address.
-            .memoryCacheKey("${image.id}/$pixels")
-            .diskCacheKey("${image.id}/$pixels")
-            .crossfade(KivoTokens.Duration.fadeMs)
-            // A screenful of cards draws faster from ordinary bitmaps; a backdrop
-            // is one large image, kept in GPU memory rather than the app's heap.
-            .allowHardware(width > CardArtworkMaxWidth)
-            .build()
-    }
-    // Once it may load it keeps loading, whatever the list does next.
-    val load = remember(request) { mutableStateOf(false) }
-    if (LocalArtworkShown.current.value) load.value = true
-    AsyncImage(
-        model = if (load.value) request else null,
-        contentDescription = null,
-        imageLoader = session.images,
-        placeholder = placeholder,
-        error = placeholder,
-        contentScale = ContentScale.Crop,
-        modifier = Modifier.fillMaxSize(),
-    )
 }
 
 /** The card's picture: a still or backdrop on landscape cards, else the poster. */
@@ -401,156 +243,6 @@ fun SeeAllCard(detail: String?, shape: CardShape, width: Dp, onClick: () -> Unit
         }
     }
 }
-
-/** A card's corners. */
-private val CardCorners = RoundedCornerShape(KivoTokens.Radius.md)
-
-/**
- * A card's focus, which its face and its caption share: how far its light
- * has come on, from 0 to 1, which the glow, the sheen and the caption's
- * shift follow, and its scale, which an OK press dips. Both ease as the
- * web TV's do and are read only as the card is drawn, so focus moving
- * recomposes nothing.
- */
-@Stable
-class CardFocus internal constructor(private val scope: CoroutineScope, private val rests: () -> Boolean = { false }) {
-    internal val light = Animatable(0f)
-    internal val scale = Animatable(1f)
-    private var focused = false
-
-    /** Whether OK held on the card long-clicked, so its release doesn't click as well. */
-    internal var longPressed = false
-
-    internal fun focus(on: Boolean) {
-        if (on == focused) return
-        focused = on
-        settle()
-    }
-
-    /** Eases to how the card looks now: lit and grown with focus, unless it [rests] with focus on a stop of its own. */
-    internal fun settle() {
-        val lit = focused && !rests()
-        ease(light, if (lit) 1f else 0f)
-        scaleTo(if (lit) KivoTokens.Tv.cardFocusScale else 1f)
-    }
-
-    /** Back up from an OK press's dip, to the size it has with focus. */
-    internal fun scaleUp() = scaleTo(if (rests()) 1f else KivoTokens.Tv.cardFocusScale)
-
-    internal fun scaleTo(target: Float, millis: Int = KivoTokens.Duration.fadeMs) = ease(scale, target, millis)
-
-    private fun ease(value: Animatable<Float, AnimationVector1D>, target: Float, millis: Int = KivoTokens.Duration.fadeMs) {
-        scope.launch { value.animateTo(target, tween(millis, easing = KivoTokens.Ease.out)) }
-    }
-}
-
-@Composable
-fun rememberCardFocus(): CardFocus {
-    val scope = rememberCoroutineScope()
-    return remember { CardFocus(scope) }
-}
-
-/** A card's focus for a card with a second stop: while [rests], focus leaves its face as it is without focus. */
-@Composable
-internal fun rememberCardFocus(rests: () -> Boolean): CardFocus {
-    val scope = rememberCoroutineScope()
-    return remember { CardFocus(scope, rests) }
-}
-
-/** A card's caption, which moves down clear of the focused card's grown artwork, at its own size so it stays sharp. */
-fun Modifier.cardCaption(focus: CardFocus): Modifier = graphicsLayer {
-    translationY = KivoTokens.Tv.cardCaptionShift.toPx() * focus.light.value
-}
-
-/**
- * A card's face, as the web TV's cards behave: focus grows it, lit by a
- * glow around it over a deep shadow and a sheen across its top; OK clicks
- * it as it comes up, and holding OK long-clicks it instead. Its content is
- * clipped to [shape], over the placeholder colour. Give the card's whole
- * column [raisedOnFocus], so the glow lies over its neighbours, and its
- * caption [cardCaption] with the same [focus].
- */
-@Composable
-internal fun CardSurface(
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    shape: Shape = CardCorners,
-    focus: CardFocus = rememberCardFocus(),
-    content: @Composable BoxScope.() -> Unit,
-) {
-    val colors = Kivo.colors
-    Box(
-        modifier
-            .onFocusChanged { focus.focus(it.isFocused) }
-            .onKeyEvent { event ->
-                if (event.key.nativeKeyCode !in OkKeys) return@onKeyEvent false
-                val key = event.nativeKeyEvent
-                when {
-                    key.action == AndroidKeyEvent.ACTION_DOWN && key.repeatCount == 0 -> {
-                        // A long press's release goes to the menu it opened, so each press starts afresh.
-                        focus.longPressed = false
-                        focus.scaleTo(1f, PressMs)
-                    }
-                    key.action == AndroidKeyEvent.ACTION_DOWN && key.repeatCount == 1 && onLongClick != null -> {
-                        focus.longPressed = true
-                        focus.scaleUp()
-                        onLongClick()
-                    }
-                    key.action == AndroidKeyEvent.ACTION_UP -> {
-                        if (!focus.longPressed) {
-                            focus.scaleUp()
-                            onClick()
-                        }
-                        focus.longPressed = false
-                    }
-                }
-                true
-            }
-            .semantics(mergeDescendants = true) {
-                role = Role.Button
-                onClick { onClick(); true }
-                if (onLongClick != null) onLongClick { onLongClick(); true }
-            }
-            .focusable()
-            .graphicsLayer {
-                scaleX = focus.scale.value
-                scaleY = focus.scale.value
-            },
-    ) {
-        // The light is drawn once, each blur rendered to a bitmap Compose keeps for the card's size and shape, and
-        // fades on its layer's alpha alone, so it costs the GPU a few bitmap draws and the main thread nothing.
-        val light = LocalCardLight.current
-        Box(Modifier.matchParentSize().cardLight(focus, light).dropShadows(shape, CardGlow))
-        Box(Modifier.fillMaxSize().clip(shape).background(colors.placeholder), contentAlignment = Alignment.Center, content = content)
-        Box(Modifier.matchParentSize().cardLight(focus, light).innerShadows(shape, KivoTokens.Tv.CardFocus.sheen))
-    }
-}
-
-/** The web TV's glow and deep shadow behind a focused card, the glow's alpha 0.38 to its 0.32. */
-private val CardGlow = KivoTokens.Tv.CardFocus.glow.let { (glow, shadow) ->
-    listOf(Shadow(radius = glow.radius, color = glow.color.copy(alpha = 0.38f), spread = glow.spread, offset = glow.offset), shadow)
-}
-
-/** How long an OK press takes to dip a card. */
-private const val PressMs = 120
-
-/**
- * A layer of a card's light, as on as the card's focus and as the screen's [light] allows. Its alpha falls on each
- * shadow drawn, not on a buffer of them all.
- */
-private fun Modifier.cardLight(focus: CardFocus, light: State<Float>): Modifier = graphicsLayer {
-    alpha = focus.light.value * light.value
-    compositingStrategy = CompositingStrategy.ModulateAlpha
-}
-
-/** [shadows] behind this, the first on top. */
-private fun Modifier.dropShadows(shape: Shape, shadows: List<Shadow>): Modifier =
-    shadows.asReversed().fold(this) { modifier, shadow -> modifier.dropShadow(shape, shadow) }
-
-/** [shadows] inside this, the first on top. */
-private fun Modifier.innerShadows(shape: Shape, shadows: List<Shadow>): Modifier =
-    shadows.asReversed().fold(this) { modifier, shadow -> modifier.innerShadow(shape, shadow) }
 
 @Composable
 internal fun BoxScope.CardOverlays(work: WorkSummary, shape: CardShape, showCode: Boolean = true) {
