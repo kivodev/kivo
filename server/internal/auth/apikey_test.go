@@ -36,8 +36,8 @@ func TestAPIKeys(t *testing.T) {
 	if err != nil || c != (Caller{User: admin.User, APIKey: k.ID, Name: "Home Assistant"}) {
 		t.Fatalf("Authenticate = %+v, %v", c, err)
 	}
-	if got, err := f.auth.APIKey(ctx, k.ID); err != nil || got.LastUsed.IsZero() {
-		t.Fatalf("APIKey after use = %+v, %v", got, err)
+	if got, err := f.auth.APIKeys(ctx); err != nil || len(got) != 1 || got[0].ID != k.ID || got[0].LastUsed.IsZero() {
+		t.Fatalf("APIKeys after use = %+v, %v", got, err)
 	}
 	if alive, err := f.auth.Alive(ctx, c); err != nil || !alive {
 		t.Fatalf("Alive = %v, %v", alive, err)

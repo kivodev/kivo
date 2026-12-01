@@ -142,11 +142,14 @@ func (s *Service) SignOutOthers(ctx context.Context, c Caller) error {
 // revoke ends a session.
 func (s *Service) revoke(ctx context.Context, session id.ID) error {
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		_, err := dbq.New(tx).DeleteSession(ctx, session)
-		if errors.Is(err, sql.ErrNoRows) {
+		n, err := dbq.New(tx).DeleteSession(ctx, session)
+		if err != nil {
+			return err
+		}
+		if n == 0 {
 			return fmt.Errorf("%w: session %s", ErrNotFound, session)
 		}
-		return err
+		return nil
 	})
 }
 
@@ -168,16 +171,16 @@ func (s *Service) Sessions(ctx context.Context, by Caller, user id.ID) ([]Sessio
 		if expired(kind, time.UnixMilli(r.LastUsedAt), now) {
 			continue
 		}
-		out = append(out, s.session(dbq.SessionRow(r)))
+		out = append(out, sessionOf(dbq.SessionRow(r)))
 	}
 	slices.SortFunc(out, func(a, b Session) int { return b.LastUsed.Compare(a.LastUsed) })
 	return out, nil
 }
 
-// Session returns one session. by may read its own user's sessions, and an
+// session returns one session. by may read its own user's sessions, and an
 // admin may read any. Anyone else's session, or an expired one, returns
 // ErrNotFound.
-func (s *Service) Session(ctx context.Context, by Caller, session id.ID) (Session, error) {
+func (s *Service) session(ctx context.Context, by Caller, session id.ID) (Session, error) {
 	r, err := s.q.Session(ctx, session)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && expired(SessionKind(r.Kind), time.UnixMilli(r.LastUsedAt), time.Now()) {
 		return Session{}, fmt.Errorf("%w: session %s", ErrNotFound, session)
@@ -188,10 +191,10 @@ func (s *Service) Session(ctx context.Context, by Caller, session id.ID) (Sessio
 	if err := s.mayManage(ctx, by, r.UserID); err != nil {
 		return Session{}, err
 	}
-	return s.session(r), nil
+	return sessionOf(r), nil
 }
 
-func (s *Service) session(r dbq.SessionRow) Session {
+func sessionOf(r dbq.SessionRow) Session {
 	return Session{
 		ID: r.ID, User: r.UserID, Kind: SessionKind(r.Kind), Name: r.Name,
 		Device:  Device{App: r.App, AppVersion: r.AppVersion, Platform: Platform(r.Platform), OSVersion: r.OsVersion, Model: r.DeviceModel},
@@ -208,7 +211,7 @@ func (s *Service) RenameSession(ctx context.Context, by Caller, session id.ID, n
 	if err != nil {
 		return Session{}, err
 	}
-	out, err := s.Session(ctx, by, session)
+	out, err := s.session(ctx, by, session)
 	if err != nil {
 		return Session{}, err
 	}

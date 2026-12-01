@@ -63,8 +63,12 @@ func TestSetupAndSessions(t *testing.T) {
 	if w.Code != http.StatusCreated || token == "" || len(w.Result().Cookies()) != 0 || s["kind"] != "app" || s["name"] != "TV" || s["current"] != true {
 		t.Fatalf("app sign-in: %d %v", w.Code, s)
 	}
-	cur := decode[map[string]any](t, e.do("GET", "/api/v1/sessions/current", token, nil))
-	if cur["id"] != s["id"] || cur["name"] != "TV" || cur["current"] != true || cur["lastUsedAt"] == nil || cur["token"] != nil {
+	sessions := decode[list](t, e.do("GET", "/api/v1/sessions", token, nil)).Items
+	i := slices.IndexFunc(sessions, func(x map[string]any) bool { return x["id"] == s["id"] })
+	if i < 0 {
+		t.Fatalf("new session %v not in %v", s["id"], sessions)
+	}
+	if cur := sessions[i]; cur["name"] != "TV" || cur["current"] != true || cur["lastUsedAt"] == nil || cur["token"] != nil {
 		t.Errorf("current session %v", cur)
 	}
 	if me := decode[map[string]any](t, e.do("GET", "/api/v1/users/me", token, nil)); me["username"] != "admin" || me["admin"] != true {
@@ -73,7 +77,7 @@ func TestSetupAndSessions(t *testing.T) {
 	if w := e.do("DELETE", "/api/v1/sessions/current", token, nil); w.Code != http.StatusNoContent {
 		t.Errorf("sign out: %d", w.Code)
 	}
-	if w := e.do("GET", "/api/v1/sessions/current", token, nil); w.Code != http.StatusUnauthorized {
+	if w := e.do("GET", "/api/v1/users/me", token, nil); w.Code != http.StatusUnauthorized {
 		t.Errorf("after signing out: %d", w.Code)
 	}
 }
@@ -707,23 +711,25 @@ func TestUnmatch(t *testing.T) {
 	if xs, _ := w["externalIds"].([]any); len(xs) != 0 {
 		t.Errorf("external IDs left: %v", xs)
 	}
-	// The Unmatched list has it, with its file, for admins only.
-	un := decode[list](t, e.do("GET", "/api/v1/unmatched-works", e.adminToken, nil))
-	if len(un.Items) != 1 || un.Items[0]["id"] != e.heat.Work.String() || un.Total != nil ||
+	// Unmatched work queries return it with its file, for admins only.
+	un := decode[list](t, e.do("POST", "/api/v1/works/query", e.adminToken, map[string]any{
+		"query":     map[string]any{"kinds": []string{"movie", "series", "video", "book"}},
+		"unmatched": true,
+	}))
+	if len(un.Items) != 1 || un.Items[0]["id"] != e.heat.Work.String() || un.Total == nil || *un.Total != 1 ||
 		!strings.HasSuffix(fmt.Sprint(un.Items[0]["path"]), ".mkv") || un.Items[0]["libraryId"] != e.lib.String() {
-		t.Errorf("unmatched list %+v", un)
+		t.Errorf("unmatched query %+v", un)
 	}
-	if un := decode[list](t, e.do("GET", "/api/v1/unmatched-works?libraryId="+id.New().String(), e.adminToken, nil)); len(un.Items) != 0 {
-		t.Errorf("another library's unmatched list %+v", un)
+	if r := e.do("POST", "/api/v1/works/query", e.adminToken, map[string]any{
+		"query":     map[string]any{"kinds": []string{"movie", "series", "video", "book"}},
+		"library":   id.New(),
+		"unmatched": true,
+	}); r.Code != http.StatusNotFound {
+		t.Errorf("unknown library unmatched query: %d %s", r.Code, r.Body.String())
 	}
-	if r := e.do("GET", "/api/v1/unmatched-works", e.nobodyToken, nil); r.Code != http.StatusForbidden || problemCode(r) != codeForbidden {
-		t.Errorf("a viewer's unmatched list: %d %s", r.Code, r.Body.String())
-	}
-	if r := e.do("GET", "/api/v1/unmatched-works?after=bogus", e.adminToken, nil); r.Code != http.StatusBadRequest {
-		t.Errorf("a bogus cursor: %d", r.Code)
-	}
-	// The library grid's match filter has it too, for admins only.
-	if g := decode[list](t, e.grid(e.adminToken, e.lib, "movie", map[string]any{"unmatched": true})); len(g.Items) != 1 || g.Items[0]["id"] != e.heat.Work.String() {
+	// The library grid's match filter has it too, with its path, for admins only.
+	if g := decode[list](t, e.grid(e.adminToken, e.lib, "movie", map[string]any{"unmatched": true})); len(g.Items) != 1 ||
+		g.Items[0]["id"] != e.heat.Work.String() || !strings.HasSuffix(fmt.Sprint(g.Items[0]["path"]), ".mkv") {
 		t.Errorf("the unmatched filter %+v", g)
 	}
 	// Refresh metadata on an unmatched work sends its folder back to be

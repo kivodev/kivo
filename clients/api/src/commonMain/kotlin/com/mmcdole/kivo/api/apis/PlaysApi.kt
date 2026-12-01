@@ -23,7 +23,6 @@
 
 package com.mmcdole.kivo.api.apis
 
-import com.mmcdole.kivo.api.models.Play
 import com.mmcdole.kivo.api.models.PlayCreate
 import com.mmcdole.kivo.api.models.PlayFallback
 import com.mmcdole.kivo.api.models.PlayList
@@ -116,39 +115,6 @@ open class PlaysApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/v1/bandwidth-test",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Get play
-     * Backs the player&#39;s diagnostics. The play as Now playing lists it, with its decision and transcode diagnostics. An unknown or ended play is &#x60;404&#x60;. 
-     * @param id 
-     * @return Play
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getPlay(id: kotlin.String): HttpResponse<Play> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/plays/{id}".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

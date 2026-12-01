@@ -228,7 +228,6 @@ src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkListSmart.kt
 src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkQuery.kt
 src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkQueryRequest.kt
 src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkSummary.kt
-src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkSummaryFeed.kt
 src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkSummaryList.kt
 src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkSummaryPage.kt
 src/commonMain/kotlin/com/mmcdole/kivo/api/models/WorkUpdate.kt

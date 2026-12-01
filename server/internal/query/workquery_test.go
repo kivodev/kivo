@@ -3,6 +3,7 @@ package query_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
@@ -346,6 +348,82 @@ func TestQueryIncludesProvisionalWorks(t *testing.T) {
 	for _, c := range home[i].Items {
 		if c.ID == h.unmatched.Work && c.MatchState != query.Unmatched {
 			t.Errorf("the unmatched film on Home is %s", c.MatchState)
+		}
+	}
+}
+
+// TestQueryUnmatched checks that QueryWorks with Unmatched: true returns
+// unmatched root works with their parsed Path, both across every library and
+// in one library, paged by offset and filtered by the Viewer.
+func TestQueryUnmatched(t *testing.T) {
+	h := newHousehold(t)
+	roots := query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindVideo, catalog.KindBook}}
+
+	p, err := h.q.QueryWorks(ctx, h.admin, roots, query.Scope{Unmatched: true}, query.GridOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []id.ID{h.unmatched.Work, h.unmatchedShow}
+	if !slices.Equal(ids(p.Items), want) || p.Total != len(want) {
+		t.Fatalf("QueryWorks(unmatched) = %v (total %d), want %v", ids(p.Items), p.Total, want)
+	}
+	paths := []string{catalogtest.Abs("/media/Movies/some.film.2023.mkv"), catalogtest.Abs(fmt.Sprintf("/media/Shows/Show %v", h.unmatchedShow))}
+	for i, c := range p.Items {
+		if c.Path != paths[i] || c.MatchState != query.Unmatched || c.Library.IsZero() {
+			t.Errorf("%s: path %q, match %s, library %v; want path %q", h.names[c.ID], c.Path, c.MatchState, c.Library, paths[i])
+		}
+	}
+
+	// One library's unmatched query holds its own works only, with Path set.
+	if p, err = h.q.QueryWorks(ctx, h.admin, roots, query.Scope{Library: h.shows, Unmatched: true}, query.GridOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(p.Items); !slices.Equal(got, want[1:]) || p.Total != 1 || p.Items[0].Path != paths[1] {
+		t.Errorf("unmatched of Shows = %v (total %d, path %q), want %v (%q)", got, p.Total, p.Items[0].Path, want[1:], paths[1])
+	}
+
+	// Without Unmatched, Path is not populated.
+	for _, c := range h.runQuery(h.admin, roots).Items {
+		if c.Path != "" {
+			t.Errorf("%s: unexpected Path %q when Unmatched is false", h.names[c.ID], c.Path)
+		}
+	}
+
+	// Offset paging returns each item with its Path.
+	var got []id.ID
+	var gotPaths []string
+	for offset := 0; offset < len(want); offset++ {
+		p, err := h.q.QueryWorks(ctx, h.admin, roots, query.Scope{Unmatched: true}, query.GridOptions{Offset: offset, Limit: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if offset == 0 && p.Total != len(want) || offset > 0 && p.Total != 0 {
+			t.Errorf("offset %d: total %d", offset, p.Total)
+		}
+		for _, c := range p.Items {
+			got = append(got, c.ID)
+			gotPaths = append(gotPaths, c.Path)
+		}
+	}
+	if !slices.Equal(got, want) || !slices.Equal(gotPaths, paths) {
+		t.Errorf("paged one at a time = %v (%v), want %v (%v)", got, gotPaths, want, paths)
+	}
+
+	for _, c := range []struct {
+		name string
+		v    users.Viewer
+		want []id.ID
+	}{
+		{"friend", h.friend, want},
+		{"kid", h.kid, nil}, // blocks unrated works, as unmatched ones are
+		{"nobody", h.nobody, nil},
+	} {
+		p, err := h.q.QueryWorks(ctx, c.v, roots, query.Scope{Unmatched: true}, query.GridOptions{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := ids(p.Items); !slices.Equal(got, c.want) {
+			t.Errorf("%s: QueryWorks(unmatched) = %v, want %v", c.name, got, c.want)
 		}
 	}
 }

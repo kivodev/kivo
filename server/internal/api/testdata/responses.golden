@@ -235,24 +235,6 @@ GET /api/v1/collections/<id12>
 }
 
 
-GET /api/v1/unmatched-works
-200
-{
-  "items": []
-}
-
-
-GET /api/v1/unmatched-works
-403
-{
-  "code": "forbidden",
-  "requestId": "<request>",
-  "status": 403,
-  "title": "Forbidden",
-  "type": "about:blank"
-}
-
-
 GET /api/v1/lists
 200
 {
@@ -3103,120 +3085,6 @@ GET /api/v1/plays
 }
 
 
-GET /api/v1/plays/<id41>
-200
-{
-  "address": "192.0.2.1",
-  "bandwidthBps": 9000000,
-  "bitrateBps": 8000000,
-  "clientName": "test",
-  "delivery": "file",
-  "durationMs": 7200000,
-  "id": "<id41>",
-  "local": false,
-  "positionMs": 60000,
-  "seekToFirstFrameMs": [
-    250
-  ],
-  "sourceTracks": [
-    {
-      "codec": "h264",
-      "default": false,
-      "fullName": "H.264 High 1080p",
-      "id": "<id17>",
-      "name": "H.264 1080p",
-      "type": "video",
-      "video": {
-        "height": 1080,
-        "profile": "High",
-        "resolution": "1080p",
-        "width": 1920
-      }
-    },
-    {
-      "audio": {
-        "channels": 2
-      },
-      "codec": "aac",
-      "default": true,
-      "fullName": "Unknown language · AAC Stereo · Default",
-      "id": "<id14>",
-      "name": "Unknown language · Stereo",
-      "type": "audio"
-    }
-  ],
-  "startedAt": "<time>",
-  "state": "paused",
-  "title": "Heat",
-  "tracks": [
-    {
-      "codec": "h264",
-      "delivery": "file",
-      "index": 0,
-      "selected": true,
-      "trackId": "<id17>",
-      "type": "video"
-    },
-    {
-      "codec": "aac",
-      "delivery": "file",
-      "index": 1,
-      "selected": true,
-      "trackId": "<id14>",
-      "type": "audio"
-    },
-    {
-      "delivery": "none",
-      "selected": true,
-      "trackId": "off",
-      "type": "subtitle"
-    }
-  ],
-  "userId": "<id43>",
-  "username": "friend",
-  "versionId": "<id15>",
-  "work": {
-    "addedAt": "<time>",
-    "available": true,
-    "durationMs": 7200000,
-    "id": "<id1>",
-    "images": {},
-    "kind": "movie",
-    "libraryId": "<id2>",
-    "matchState": "matched",
-    "title": "Heat",
-    "userState": {
-      "played": true
-    },
-    "year": 1996
-  },
-  "workId": "<id1>"
-}
-
-
-GET /api/v1/plays/<id41>
-403
-{
-  "code": "forbidden",
-  "requestId": "<request>",
-  "status": 403,
-  "title": "Forbidden",
-  "type": "about:blank"
-}
-
-
-GET /api/v1/plays/<id45>
-404
-{
-  "code": "notFound",
-  "detail": "no such play",
-  "requestId": "<request>",
-  "status": 404,
-  "title": "Not Found",
-  "type": "about:blank"
-}
-
-
 POST /api/v1/plays/<id41>/stop
 400
 {
@@ -3393,7 +3261,7 @@ POST /api/v1/plays
     "enabled": false
   },
   "durationMs": 7200000,
-  "id": "<id46>",
+  "id": "<id45>",
   "local": false,
   "markers": [
     {
@@ -3407,7 +3275,7 @@ POST /api/v1/plays
   "parts": [
     {
       "durationMs": 7200000,
-      "url": "plays/<id46>/files/0"
+      "url": "plays/<id45>/files/0"
     }
   ],
   "previews": {
@@ -3438,13 +3306,13 @@ POST /api/v1/plays
       "type": "subtitle"
     }
   ],
-  "url": "plays/<id46>/files/0",
+  "url": "plays/<id45>/files/0",
   "versionId": "<id15>",
   "workId": "<id1>"
 }
 
 
-POST /api/v1/plays/<id46>/stop
+POST /api/v1/plays/<id45>/stop
 204
 
 
@@ -3778,10 +3646,10 @@ GET /api/v1/home/rows
       "shown": true
     },
     {
-      "id": "list:<id47>",
+      "id": "list:<id46>",
       "kind": "list",
       "list": {
-        "id": "<id47>",
+        "id": "<id46>",
         "kind": "manual",
         "name": "Watchlist"
       },
@@ -3836,10 +3704,10 @@ PATCH /api/v1/home/rows
       "shown": false
     },
     {
-      "id": "list:<id47>",
+      "id": "list:<id46>",
       "kind": "list",
       "list": {
-        "id": "<id47>",
+        "id": "<id46>",
         "kind": "manual",
         "name": "Watchlist"
       },
@@ -3894,10 +3762,10 @@ POST /api/v1/home/rows/reset
       "shown": true
     },
     {
-      "id": "list:<id47>",
+      "id": "list:<id46>",
       "kind": "list",
       "list": {
-        "id": "<id47>",
+        "id": "<id46>",
         "kind": "manual",
         "name": "Watchlist"
       },
@@ -3947,6 +3815,31 @@ GET /api/v1/activity?show=plays&limit=1
 {
   "items": [
     {
+      "id": "<id47>",
+      "kind": "playStarted",
+      "occurredAt": "<time>",
+      "play": {
+        "clientName": "Test",
+        "local": false,
+        "userId": "<id44>",
+        "username": "admin",
+        "work": {
+          "kind": "movie",
+          "title": "Heat",
+          "workId": "<id1>"
+        }
+      }
+    }
+  ],
+  "next": "<ms>.<id47>"
+}
+
+
+GET /api/v1/activity?show=plays&limit=1&after=<ms>.<id47>
+200
+{
+  "items": [
+    {
       "id": "<id48>",
       "kind": "playStarted",
       "occurredAt": "<time>",
@@ -3967,12 +3860,12 @@ GET /api/v1/activity?show=plays&limit=1
 }
 
 
-GET /api/v1/activity?show=plays&limit=1&after=<ms>.<id48>
+GET /api/v1/activity?show=nope
 200
 {
   "items": [
     {
-      "id": "<id49>",
+      "id": "<id47>",
       "kind": "playStarted",
       "occurredAt": "<time>",
       "play": {
@@ -3986,16 +3879,7 @@ GET /api/v1/activity?show=plays&limit=1&after=<ms>.<id48>
           "workId": "<id1>"
         }
       }
-    }
-  ],
-  "next": "<ms>.<id49>"
-}
-
-
-GET /api/v1/activity?show=nope
-200
-{
-  "items": [
+    },
     {
       "id": "<id48>",
       "kind": "playStarted",
@@ -4014,22 +3898,6 @@ GET /api/v1/activity?show=nope
     },
     {
       "id": "<id49>",
-      "kind": "playStarted",
-      "occurredAt": "<time>",
-      "play": {
-        "clientName": "Test",
-        "local": false,
-        "userId": "<id44>",
-        "username": "admin",
-        "work": {
-          "kind": "movie",
-          "title": "Heat",
-          "workId": "<id1>"
-        }
-      }
-    },
-    {
-      "id": "<id50>",
       "kind": "playStarted",
       "occurredAt": "<time>",
       "play": {

@@ -71,13 +71,9 @@ type WorkSummary struct {
 	// Library is the library the work is in, if the Viewer sees it. It is
 	// zero otherwise.
 	Library id.ID
-	// Path is set only in the Unmatched list. It is the folder a series or
-	// book was parsed from, or the file for other kinds.
+	// Path is set only when querying unmatched works. It is the folder a series
+	// or book was parsed from, or the file for other kinds.
 	Path string
-
-	// library is the library the summary is listed under. The Unmatched
-	// list keys on it.
-	library id.ID
 }
 
 // MatchState is how far identification has got with a work.

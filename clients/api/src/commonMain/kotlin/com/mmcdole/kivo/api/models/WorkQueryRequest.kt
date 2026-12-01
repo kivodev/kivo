@@ -34,7 +34,7 @@ import kotlinx.serialization.encoding.*
  *
  * @param query 
  * @param library Read the query in this library alone; every library when absent.
- * @param unmatched Admins only (ignored for others). Only unmatched items. Default false.
+ * @param unmatched Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false.
  * @param offset 
  * @param limit 
  */
@@ -47,7 +47,7 @@ data class WorkQueryRequest (
     /* Read the query in this library alone; every library when absent. */
     @SerialName(value = "library") val library: kotlin.String? = null,
 
-    /* Admins only (ignored for others). Only unmatched items. Default false. */
+    /* Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false. */
     @SerialName(value = "unmatched") val unmatched: kotlin.Boolean? = null,
 
     @SerialName(value = "offset") val offset: kotlin.Int? = null,

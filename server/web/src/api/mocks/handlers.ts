@@ -397,9 +397,11 @@ export function createHandlers(api: MockApi) {
       const grid = library === undefined ? undefined : api.browse[library];
       if (library !== undefined && !grid) return notFound();
       const onlyUnmatched = unmatched && api.currentUser.admin;
-      const matched = grid
-        ? grid.filter((w) => !onlyUnmatched || w.matchState === "unmatched")
-        : worksMatching(api, query).map(summaryOf);
+      const matched = onlyUnmatched
+        ? api.unmatched.filter((w) => library === undefined || w.libraryId === library)
+        : grid
+          ? grid
+          : worksMatching(api, query).map(summaryOf);
       const { start, end } = pageOf(
         offset === undefined ? null : String(offset),
         limit === undefined ? null : String(limit),
@@ -488,17 +490,6 @@ export function createHandlers(api: MockApi) {
     http.get("/api/v1/collections/{id}", ({ params, response }) => {
       const collection = api.collectionPages[params.id];
       return collection ? response(200).json(collection) : notFound();
-    }),
-    // The Unmatched list. The mock's cursor is an index.
-    http.get("/api/v1/unmatched-works", ({ query, response }) => {
-      const libraryId = query.get("libraryId");
-      const items = api.unmatched.filter((w) => !libraryId || w.libraryId === libraryId);
-      const start = Number(query.get("after") ?? 0);
-      const end = start + Number(query.get("limit") ?? items.length);
-      return response(200).json({
-        items: items.slice(start, end),
-        next: end < items.length ? String(end) : undefined,
-      });
     }),
     http.get("/api/v1/works/{id}", ({ params, response }) => {
       const work = api.works[params.id];

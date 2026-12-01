@@ -12,29 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-const aPIKey = `-- name: APIKey :one
-SELECT id, name, created_at, last_used_at FROM api_key WHERE id = ?1
-`
-
-type APIKeyRow struct {
-	ID         id.ID
-	Name       string
-	CreatedAt  int64
-	LastUsedAt sql.NullInt64
-}
-
-func (q *Queries) APIKey(ctx context.Context, argID id.ID) (APIKeyRow, error) {
-	row := q.db.QueryRowContext(ctx, aPIKey, argID)
-	var i APIKeyRow
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.CreatedAt,
-		&i.LastUsedAt,
-	)
-	return i, err
-}
-
 const aPIKeyAlive = `-- name: APIKeyAlive :one
 SELECT EXISTS (
   SELECT 1 FROM api_key k JOIN user u ON u.id = k.created_by
@@ -192,15 +169,16 @@ func (q *Queries) CastTokenAlive(ctx context.Context, argID id.ID) (CastTokenAli
 	return i, err
 }
 
-const deleteAPIKey = `-- name: DeleteAPIKey :one
-DELETE FROM api_key WHERE id = ?1 RETURNING created_by
+const deleteAPIKey = `-- name: DeleteAPIKey :execrows
+DELETE FROM api_key WHERE id = ?1
 `
 
-func (q *Queries) DeleteAPIKey(ctx context.Context, argID id.ID) (id.ID, error) {
-	row := q.db.QueryRowContext(ctx, deleteAPIKey, argID)
-	var created_by id.ID
-	err := row.Scan(&created_by)
-	return created_by, err
+func (q *Queries) DeleteAPIKey(ctx context.Context, argID id.ID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAPIKey, argID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const deleteCastToken = `-- name: DeleteCastToken :execrows
@@ -298,15 +276,16 @@ func (q *Queries) DeleteOtherSessions(ctx context.Context, arg DeleteOtherSessio
 	return err
 }
 
-const deleteSession = `-- name: DeleteSession :one
-DELETE FROM session WHERE id = ?1 RETURNING user_id
+const deleteSession = `-- name: DeleteSession :execrows
+DELETE FROM session WHERE id = ?1
 `
 
-func (q *Queries) DeleteSession(ctx context.Context, argID id.ID) (id.ID, error) {
-	row := q.db.QueryRowContext(ctx, deleteSession, argID)
-	var user_id id.ID
-	err := row.Scan(&user_id)
-	return user_id, err
+func (q *Queries) DeleteSession(ctx context.Context, argID id.ID) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteSession, argID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const insertAPIKey = `-- name: InsertAPIKey :exec

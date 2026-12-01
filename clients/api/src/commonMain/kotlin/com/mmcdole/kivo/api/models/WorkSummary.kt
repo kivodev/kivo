@@ -59,7 +59,7 @@ import kotlinx.serialization.encoding.*
  * @param extra 
  * @param book 
  * @param libraryId The library this work is in. Absent when the user doesn't see it. 
- * @param path In the unmatched list only: the folder a series or book was parsed from, else the file, as found in its library. Absent when it has no file there. 
+ * @param path In an unmatched work query only: the folder a series or book was parsed from, else the file, as found in its library. Absent when it has no file there. 
  */
 @Serializable
 
@@ -112,7 +112,7 @@ data class WorkSummary (
     /* The library this work is in. Absent when the user doesn't see it.  */
     @SerialName(value = "libraryId") val libraryId: kotlin.String? = null,
 
-    /* In the unmatched list only: the folder a series or book was parsed from, else the file, as found in its library. Absent when it has no file there.  */
+    /* In an unmatched work query only: the folder a series or book was parsed from, else the file, as found in its library. Absent when it has no file there.  */
     @SerialName(value = "path") val path: kotlin.String? = null
 
 ) {

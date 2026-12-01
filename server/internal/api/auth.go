@@ -65,20 +65,6 @@ func (s signInResponse) VisitCompleteSetupResponse(w http.ResponseWriter) error 
 func (s signInResponse) VisitAcceptInviteLinkResponse(w http.ResponseWriter) error { return s.write(w) }
 func (s signInResponse) VisitPollDeviceCodeResponse(w http.ResponseWriter) error   { return s.write(w) }
 
-// GetCurrentSession returns the caller's session. A caller using an API key
-// has none.
-func (h *handlers) GetCurrentSession(ctx context.Context, _ gen.GetCurrentSessionRequestObject) (gen.GetCurrentSessionResponseObject, error) {
-	c := callerOf(ctx)
-	if c.Session.IsZero() {
-		return nil, auth.ErrNotFound
-	}
-	s, err := h.deps.Auth.Session(ctx, c.Caller, c.Session)
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetCurrentSession200JSONResponse(session(s, c.Session)), nil
-}
-
 func (h *handlers) DeleteCurrentSession(ctx context.Context, _ gen.DeleteCurrentSessionRequestObject) (gen.DeleteCurrentSessionResponseObject, error) {
 	c := callerOf(ctx)
 	if err := h.deps.Auth.SignOut(ctx, c.Caller); err != nil {
@@ -119,15 +105,6 @@ func (h *handlers) DeleteOtherSessions(ctx context.Context, req gen.DeleteOtherS
 		return nil, err
 	}
 	return gen.DeleteOtherSessions204Response{}, nil
-}
-
-func (h *handlers) GetSession(ctx context.Context, req gen.GetSessionRequestObject) (gen.GetSessionResponseObject, error) {
-	c := callerOf(ctx)
-	s, err := h.deps.Auth.Session(ctx, c.Caller, req.ID)
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetSession200JSONResponse(session(s, c.Session)), nil
 }
 
 // UpdateSession renames a browser or app.
@@ -176,14 +153,6 @@ func (h *handlers) CreateAPIKey(ctx context.Context, req gen.CreateAPIKeyRequest
 	out := apiKey(issued.Key)
 	out.Token = &issued.Token
 	return gen.CreateAPIKey201JSONResponse(out), nil
-}
-
-func (h *handlers) GetAPIKey(ctx context.Context, req gen.GetAPIKeyRequestObject) (gen.GetAPIKeyResponseObject, error) {
-	k, err := h.deps.Auth.APIKey(ctx, req.ID)
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetAPIKey200JSONResponse(apiKey(k)), nil
 }
 
 // DeleteAPIKey revokes an API key. Its next request fails, and its

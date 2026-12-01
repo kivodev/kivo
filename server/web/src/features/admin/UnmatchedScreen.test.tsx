@@ -83,6 +83,15 @@ describe("Unmatched", () => {
     expect(await screen.findByText("untitled.149")).toBeInTheDocument();
     expect(document.querySelectorAll('[data-part="unmatched-title"]')).toHaveLength(150);
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
-    expect(sent("GET", "/unmatched-works").map((r) => r.url.searchParams.get("after"))).toEqual([null, "100"]);
+    expect(sent("POST", "/works/query").map((r) => r.body)).toEqual([
+      { query: { kinds: ["movie", "series", "video", "book"] }, library: mockIds.movies, unmatched: true, limit: 100 },
+      {
+        query: { kinds: ["movie", "series", "video", "book"] },
+        library: mockIds.movies,
+        unmatched: true,
+        limit: 100,
+        offset: 100,
+      },
+    ]);
   });
 });

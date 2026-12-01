@@ -74,8 +74,8 @@ SELECT EXISTS (
   SELECT 1 FROM api_key k JOIN user u ON u.id = k.created_by
   WHERE k.id = @id AND u.disabled = 0);
 
--- name: DeleteSession :one
-DELETE FROM session WHERE id = @id RETURNING user_id;
+-- name: DeleteSession :execrows
+DELETE FROM session WHERE id = @id;
 
 -- name: DeleteOtherSessions :exec
 -- A user's sessions but @keep; every one when @keep is NULL.
@@ -134,11 +134,8 @@ VALUES (@id, @token_hash, @name, @created_by, @created_at);
 -- Every API key, newest first.
 SELECT id, name, created_at, last_used_at FROM api_key ORDER BY created_at DESC;
 
--- name: APIKey :one
-SELECT id, name, created_at, last_used_at FROM api_key WHERE id = @id;
-
--- name: DeleteAPIKey :one
-DELETE FROM api_key WHERE id = @id RETURNING created_by;
+-- name: DeleteAPIKey :execrows
+DELETE FROM api_key WHERE id = @id;
 
 -- name: InsertCastToken :exec
 INSERT INTO cast_token (id, token_hash, session_id, name, receiver, created_at, last_used_at)
