@@ -551,12 +551,16 @@ export class Receiver {
     }
   }
 
+  /** Falls back from the play's failure; a play that replaced it meanwhile, such as a newer cast, is left alone. */
   async recover(play, e) {
     this.log.error('media error', { detailedErrorCode: e.detailedErrorCode, reason: e.reason });
+    const server = this.server;
     try {
-      await this.server.request('GET', 'server', undefined, { timeoutMs: 4000 });
+      await server.request('GET', 'server', undefined, { timeoutMs: 4000 });
+      if (this.started !== play) return;
       this.contacted();
     } catch {
+      if (this.started !== play) return;
       this.restartWhenReachable = true;
       this.lastContact = Math.min(this.lastContact, this.now() - UNREACHABLE_MS);
       this.checkReachable();
@@ -564,10 +568,20 @@ export class Receiver {
     }
     if (this.fallbacks >= MAX_FALLBACKS) return this.fail('playbackFailed');
     this.fallbacks++;
+    let started;
     try {
-      const started = await this.server.fallback(play.id, {
+      started = await server.fallback(play.id, {
         positionMs: Math.round(this.currentMs()), code: failureCode(e.detailedErrorCode, e.error), detail: String(e.detailedErrorCode || ''),
       });
+    } catch (err) {
+      if (this.started === play) this.failWith(err);
+      return;
+    }
+    if (this.started !== play) {
+      server.stop(started.id, {}).catch(() => {});
+      return;
+    }
+    try {
       this.adopt(started, this.work);
       await this.loadStarted(started);
     } catch (err) {

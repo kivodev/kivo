@@ -484,6 +484,52 @@ test('a failure the framework reports twice falls back once and plays the fallba
   assert.equal(r.error, undefined);
 });
 
+test('a fallback that a newer cast overtakes is stopped, and the newer cast plays', async (t) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { r, player, srv, ui } = setup(t, {
+    'POST plays/[^/]+/fallback': async () => {
+      await held;
+      return [201, started({ id: 'fb', url: 'plays/fb/hls/index.m3u8' })];
+    },
+  });
+  await player.senderLoad(senderLoad());
+  const recovering = r.onMediaError({ detailedErrorCode: 103 });
+  await settle();
+  await player.senderLoad(senderLoad());
+  release();
+  await recovering;
+  await settle();
+  assert.equal(r.started.id, 'play-2');
+  assert.equal(player.loads.at(-1).media.contentUrl, 'http://192.0.2.10:8484/api/v1/plays/play-2/hls/index.m3u8');
+  assert.ok(srv.requests.some((q) => q.method === 'POST' && q.path === 'plays/fb/stop'));
+  assert.notEqual(ui.screen, 'error');
+});
+
+test('a fallback failing after a newer cast leaves the newer cast playing', async (t) => {
+  let release;
+  const held = new Promise((resolve) => {
+    release = resolve;
+  });
+  const { r, player, ui } = setup(t, {
+    'POST plays/[^/]+/fallback': async () => {
+      await held;
+      return [410, { code: 'playEnded' }];
+    },
+  });
+  await player.senderLoad(senderLoad());
+  const recovering = r.onMediaError({ detailedErrorCode: 103 });
+  await settle();
+  await player.senderLoad(senderLoad());
+  release();
+  await recovering;
+  assert.equal(r.started.id, 'play-2');
+  assert.equal(r.error, undefined);
+  assert.notEqual(ui.screen, 'error');
+});
+
 test('a status sent while a load is under way leaves the media it loads from alone', async (t) => {
   const { r, player } = setup(t, {
     'POST plays/[^/]+/fallback': ({ path }) => [201, started({ id: `fb-${path}`, url: 'plays/fb/hls/index.m3u8' })],
