@@ -173,9 +173,10 @@ type manifest struct {
 	Width      int      `json:"width"`
 }
 
-// Preview returns a play's scrub-preview manifest (PreviewManifest) or one
-// of its sheets, once they're made. Only single-file versions have
-// previews. Missing previews or unknown names return ErrNotFound.
+// Preview returns a play's scrub-preview manifest (PreviewManifest), one
+// of its sheets, or all its frames as a BIF file (PreviewBIF), once
+// they're made. Only single-file versions have previews. Missing previews
+// or unknown names return ErrNotFound.
 func (s *Service) Preview(ctx context.Context, sid id.ID, name string) (Media, error) {
 	pl, err := s.authorize(ctx, sid)
 	if err != nil {
@@ -196,6 +197,13 @@ func (s *Service) Preview(ctx context.Context, sid id.ID, name string) (Media, e
 			return Media{}, err
 		}
 		return Media{Data: b, Type: "application/json"}, nil
+	}
+	if name == PreviewBIF {
+		b, err := bif(p, dir, pl.files[0].Probe.Duration)
+		if err != nil {
+			return Media{}, err
+		}
+		return Media{Data: b, Type: "application/octet-stream"}, nil
 	}
 	if !slices.Contains(p.SheetNames(), name) {
 		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
