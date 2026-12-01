@@ -173,17 +173,17 @@ func (s *Service) Search(ctx context.Context, v users.Viewer, q string, limit in
 			return err
 		}
 		colls, err := rowsOf(ctx, tx, searchCollections, args, scanCollection)
+		if err != nil {
+			return err
+		}
 		if colls != nil {
 			out.Collections = colls
 		}
-		return err
+		if err := decorate(ctx, tx, vw, out.Works); err != nil {
+			return err
+		}
+		return withCollectionImages(ctx, tx, vw, out.Collections)
 	})
-	if err == nil {
-		err = s.decorate(ctx, vw, out.Works)
-	}
-	if err == nil {
-		err = s.withCollectionImages(ctx, vw, out.Collections)
-	}
 	<-done
 	if err := cmp.Or(err, peopleErr); err != nil {
 		return Results{}, err

@@ -46,7 +46,7 @@ func (im *Images) fill(above *Images) {
 
 // withImages attaches artwork to summaries, using one statement for all of
 // them. The statement carries the same Viewer predicate as every other read.
-func (s *Service) withImages(ctx context.Context, vw viewer, lists ...[]WorkSummary) error {
+func withImages(ctx context.Context, q querier, vw viewer, lists ...[]WorkSummary) error {
 	var works []id.ID
 	seen := map[id.ID]bool{}
 	add := func(w id.ID) {
@@ -65,7 +65,7 @@ func (s *Service) withImages(ctx context.Context, vw viewer, lists ...[]WorkSumm
 		return nil
 	}
 	byWork := map[id.ID]*Images{}
-	err := each(ctx, s.db.Reader(), imagesOf, vw.args(sql.Named("works", id.Set(works...))), func(r scanner) error {
+	err := each(ctx, q, imagesOf, vw.args(sql.Named("works", id.Set(works...))), func(r scanner) error {
 		return scanImage(r, byWork)
 	})
 	if err != nil {
@@ -136,7 +136,7 @@ WHERE c.id IN (SELECT unhex(value) FROM json_each(@collections))
 // withCollectionImages attaches artwork to collections, using one statement
 // for all of them. The statement carries the same Viewer predicate as every
 // other read.
-func (s *Service) withCollectionImages(ctx context.Context, vw viewer, colls []Collection) error {
+func withCollectionImages(ctx context.Context, q querier, vw viewer, colls []Collection) error {
 	if len(colls) == 0 {
 		return nil
 	}
@@ -145,7 +145,7 @@ func (s *Service) withCollectionImages(ctx context.Context, vw viewer, colls []C
 		ids[i] = c.ID
 	}
 	byColl := map[id.ID]*Images{}
-	err := each(ctx, s.db.Reader(), collectionImagesOf, vw.args(sql.Named("collections", id.Set(ids...))), func(r scanner) error {
+	err := each(ctx, q, collectionImagesOf, vw.args(sql.Named("collections", id.Set(ids...))), func(r scanner) error {
 		return scanImage(r, byColl)
 	})
 	if err != nil {

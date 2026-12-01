@@ -247,17 +247,17 @@ func (s *Service) Summaries(ctx context.Context, v users.Viewer, works []id.ID) 
 	var out []WorkSummary
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
 		byWork, err := summariesByID(ctx, tx, vw, works)
+		if err != nil {
+			return err
+		}
 		for _, w := range works {
 			if c, ok := byWork[w]; ok {
 				out = append(out, c)
 			}
 		}
-		return err
+		return decorate(ctx, tx, vw, out)
 	})
 	if err != nil {
-		return nil, err
-	}
-	if err := s.decorate(ctx, vw, out); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -265,14 +265,14 @@ func (s *Service) Summaries(ctx context.Context, v users.Viewer, works []id.ID) 
 
 // decorate attaches what every summary carries besides its own row: its
 // artwork, its library, and a book's authors, narrators and series.
-func (s *Service) decorate(ctx context.Context, vw viewer, lists ...[]WorkSummary) error {
-	if err := s.withImages(ctx, vw, lists...); err != nil {
+func decorate(ctx context.Context, q querier, vw viewer, lists ...[]WorkSummary) error {
+	if err := withImages(ctx, q, vw, lists...); err != nil {
 		return err
 	}
-	if err := s.withLibrary(ctx, vw, lists...); err != nil {
+	if err := withLibrary(ctx, q, vw, lists...); err != nil {
 		return err
 	}
-	return s.withBooks(ctx, vw, lists...)
+	return withBooks(ctx, q, vw, lists...)
 }
 
 // librariesOf lists, for each of a set of works, the library the work is in
@@ -288,7 +288,7 @@ WHERE wl.work_id IN (SELECT unhex(value) FROM json_each(@works))
 
 // withLibrary attaches to each summary the library its work is in, if the
 // Viewer sees it, using one statement for all of the summaries.
-func (s *Service) withLibrary(ctx context.Context, vw viewer, lists ...[]WorkSummary) error {
+func withLibrary(ctx context.Context, q querier, vw viewer, lists ...[]WorkSummary) error {
 	var works []id.ID
 	byWork := map[id.ID]id.ID{}
 	for _, l := range lists {
@@ -303,7 +303,7 @@ func (s *Service) withLibrary(ctx context.Context, vw viewer, lists ...[]WorkSum
 		return nil
 	}
 	type row struct{ work, library id.ID }
-	rows, err := rowsOf(ctx, s.db.Reader(), librariesOf, vw.args(sql.Named("works", id.Set(works...))), func(r scanner, x *row) error {
+	rows, err := rowsOf(ctx, q, librariesOf, vw.args(sql.Named("works", id.Set(works...))), func(r scanner, x *row) error {
 		return r.Scan(&x.work, &x.library)
 	})
 	if err != nil {

@@ -281,25 +281,29 @@ func (s *Service) runQuery(ctx context.Context, vw viewer, q WorkQuery, seed str
 	if err != nil {
 		return GridPage[WorkSummary]{}, err
 	}
-	var items []WorkSummary
-	var letters []Letter
-	total := 0
+	var out GridPage[WorkSummary]
 	err = s.db.Read(ctx, func(tx *sql.Tx) error {
 		if !rd.library.IsZero() {
 			if err := library(ctx, tx, vw, rd.library); err != nil {
 				return notFound(err)
 			}
 		}
-		items, total, letters, err = readQuery(ctx, tx, vw, q, seed, only, rd, o.Offset, limit, now)
-		if err != nil || !rd.unmatched {
+		items, total, letters, err := readQuery(ctx, tx, vw, q, seed, only, rd, o.Offset, limit, now)
+		if err != nil {
 			return err
 		}
-		return withPath(ctx, tx, vw, rd.library, items)
+		if rd.unmatched {
+			if err := withPath(ctx, tx, vw, rd.library, items); err != nil {
+				return err
+			}
+		}
+		out, err = summaryPage(ctx, tx, vw, items, total, letters)
+		return err
 	})
 	if err != nil {
 		return GridPage[WorkSummary]{}, err
 	}
-	return s.summaryPage(ctx, vw, items, total, letters)
+	return out, nil
 }
 
 // readQuery reads the page of a valid query's works at offset. The first

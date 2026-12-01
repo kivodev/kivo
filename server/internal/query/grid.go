@@ -50,8 +50,8 @@ func gridPage[T any](items []T, total int, letters []Letter) GridPage[T] {
 }
 
 // summaryPage decorates a grid's summaries and returns them as its page.
-func (s *Service) summaryPage(ctx context.Context, vw viewer, items []WorkSummary, total int, letters []Letter) (GridPage[WorkSummary], error) {
-	if err := s.decorate(ctx, vw, items); err != nil {
+func summaryPage(ctx context.Context, q querier, vw viewer, items []WorkSummary, total int, letters []Letter) (GridPage[WorkSummary], error) {
+	if err := decorate(ctx, q, vw, items); err != nil {
 		return GridPage[WorkSummary]{}, err
 	}
 	return gridPage(items, total, letters), nil
@@ -96,9 +96,10 @@ func rail(ctx context.Context, q querier, counts statement, args []any, o GridOp
 
 // nameList reads a page of one of a library's lists by name, from one
 // snapshot: it checks that the Viewer sees the library, reads the letters
-// and total from counts, and reads the page from list with scan.
+// and total from counts, reads the page from list with scan, and runs
+// after, if set, on the page's items.
 func nameList[T any](ctx context.Context, s *Service, vw viewer, lib id.ID, o GridOptions,
-	counts, list statement, scan func(scanner, *T) error) (GridPage[T], error) {
+	counts, list statement, scan func(scanner, *T) error, after func(*sql.Tx, []T) error) (GridPage[T], error) {
 	limit, err := o.limit()
 	if err != nil {
 		return GridPage[T]{}, err
@@ -117,7 +118,10 @@ func nameList[T any](ctx context.Context, s *Service, vw viewer, lib id.ID, o Gr
 		}
 		items, err = rowsOf(ctx, tx, list, vw.args(sql.Named("library", lib),
 			sql.Named("offset", o.Offset), sql.Named("limit", limit)), scan)
-		return err
+		if err != nil || after == nil {
+			return err
+		}
+		return after(tx, items)
 	})
 	if err != nil {
 		return GridPage[T]{}, err

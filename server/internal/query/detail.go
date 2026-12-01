@@ -352,12 +352,20 @@ func (s *Service) Detail(ctx context.Context, v users.Viewer, work id.ID) (WorkD
 			return err
 		}
 
-		d.Collections, err = rowsOf(ctx, tx, workCollections, args, scanCollection)
-		return err
+		if d.Collections, err = rowsOf(ctx, tx, workCollections, args, scanCollection); err != nil {
+			return err
+		}
+		return decorateDetail(ctx, tx, vw, &d)
 	})
 	if err != nil {
 		return WorkDetail{}, err
 	}
+	return d, nil
+}
+
+// decorateDetail decorates the summaries on a work's page and gives its
+// collections their artwork.
+func decorateDetail(ctx context.Context, q querier, vw viewer, d *WorkDetail) error {
 	head := []WorkSummary{d.Summary}
 	lists := [][]WorkSummary{head, d.Extras, d.Similar}
 	var next []WorkSummary
@@ -365,17 +373,14 @@ func (s *Service) Detail(ctx context.Context, v users.Viewer, work id.ID) (WorkD
 		next = []WorkSummary{*d.NextUp}
 		lists = append(lists, next)
 	}
-	if err := s.decorate(ctx, vw, lists...); err != nil {
-		return WorkDetail{}, err
-	}
-	if err := s.withCollectionImages(ctx, vw, d.Collections); err != nil {
-		return WorkDetail{}, err
+	if err := decorate(ctx, q, vw, lists...); err != nil {
+		return err
 	}
 	d.Summary = head[0]
 	if next != nil {
 		*d.NextUp = next[0]
 	}
-	return d, nil
+	return withCollectionImages(ctx, q, vw, d.Collections)
 }
 
 // byKind reads the fields only some kinds' pages have: the child count of

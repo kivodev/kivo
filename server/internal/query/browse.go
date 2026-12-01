@@ -75,16 +75,17 @@ WHERE w.root_id = @series AND w.kind = 'episode'
   AND `+visible+`
 GROUP BY w.parent_id`)
 
-// episodeOverviews is a season's episodes' synopses, for its list.
-var episodeOverviews = stmt("EpisodeOverviews", `
-SELECT w.id, w.overview
+// workKind reads a work's kind if the Viewer sees it.
+var workKind = stmt("WorkKind", `
+SELECT w.kind
 FROM work w
-WHERE w.parent_id = @season AND w.kind = 'episode' AND coalesce(w.overview, '') <> ''
+WHERE w.id = @work
   AND `+visible)
 
-// children is a series' seasons or a season's episodes, specials last.
+// children is a series' seasons or a season's episodes, specials last,
+// each with its synopsis.
 var children = stmt("Children", `
-SELECT `+summaryColumns+`
+SELECT `+summaryColumns+`, coalesce(w.overview, '')
 FROM work w
 LEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id
 WHERE w.parent_id = @parent AND w.kind IN ('season', 'episode')
@@ -101,58 +102,52 @@ func (s *Service) Children(ctx context.Context, v users.Viewer, parent id.ID) ([
 	vw := viewerOf(v)
 	var items []WorkSummary
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
-		p, err := summary(ctx, tx, vw, parent)
-		if err != nil {
+		var kind catalog.WorkKind
+		if err := rowOf(ctx, tx, workKind, vw.args(sql.Named("work", parent)), &kind); err != nil {
 			return notFound(err)
 		}
-		if items, err = summaries(ctx, tx, children, vw.args(sql.Named("parent", parent))); err != nil {
-			return err
-		}
-		if p.Kind == catalog.KindSeason {
-			return addOverviews(ctx, tx, vw, parent, items)
-		}
-		if p.Kind != catalog.KindSeries {
+		// A season's episodes carry their synopses.
+		items = []WorkSummary{}
+		err := each(ctx, tx, children, vw.args(sql.Named("parent", parent)), func(r scanner) error {
+			var overview string
+			c, err := scanSummary(r, &overview)
+			if err != nil {
+				return err
+			}
+			if kind == catalog.KindSeason {
+				c.Overview = overview
+			}
+			items = append(items, c)
 			return nil
-		}
-		// A series' seasons carry how many episodes each lists.
-		type count struct {
-			season id.ID
-			n      int
-		}
-		counts, err := rowsOf(ctx, tx, seasonEpisodeCounts, vw.args(sql.Named("series", parent)), func(r scanner, c *count) error {
-			return r.Scan(&c.season, &c.n)
 		})
 		if err != nil {
 			return err
 		}
-		for _, c := range counts {
-			if i := slices.IndexFunc(items, func(s WorkSummary) bool { return s.ID == c.season }); i >= 0 {
-				items[i].Episodes = c.n
+		if kind == catalog.KindSeries {
+			if err := withEpisodeCounts(ctx, tx, vw, parent, items); err != nil {
+				return err
 			}
 		}
-		return nil
+		return decorate(ctx, tx, vw, items)
 	})
 	if err != nil {
-		return nil, err
-	}
-	if err := s.decorate(ctx, vw, items); err != nil {
 		return nil, err
 	}
 	return items, nil
 }
 
-// addOverviews gives a season's episode summaries their synopses.
-func addOverviews(ctx context.Context, tx *sql.Tx, vw viewer, season id.ID, items []WorkSummary) error {
-	type overview struct {
-		episode id.ID
-		text    string
+// withEpisodeCounts gives a series' seasons how many episodes each lists.
+func withEpisodeCounts(ctx context.Context, tx *sql.Tx, vw viewer, series id.ID, seasons []WorkSummary) error {
+	type count struct {
+		season id.ID
+		n      int
 	}
-	overviews, err := rowsOf(ctx, tx, episodeOverviews, vw.args(sql.Named("season", season)), func(r scanner, o *overview) error {
-		return r.Scan(&o.episode, &o.text)
+	counts, err := rowsOf(ctx, tx, seasonEpisodeCounts, vw.args(sql.Named("series", series)), func(r scanner, c *count) error {
+		return r.Scan(&c.season, &c.n)
 	})
-	for _, o := range overviews {
-		if i := slices.IndexFunc(items, func(e WorkSummary) bool { return e.ID == o.episode }); i >= 0 {
-			items[i].Overview = o.text
+	for _, c := range counts {
+		if i := slices.IndexFunc(seasons, func(s WorkSummary) bool { return s.ID == c.season }); i >= 0 {
+			seasons[i].Episodes = c.n
 		}
 	}
 	return err
@@ -241,14 +236,9 @@ ORDER BY coalesce(w.year, 0), w.sort_title, w.id`)
 // the Viewer sees, by name.
 func (s *Service) Collections(ctx context.Context, v users.Viewer, lib id.ID, o GridOptions) (GridPage[Collection], error) {
 	vw := viewerOf(v)
-	g, err := nameList(ctx, s, vw, lib, o, collectionLetters, collections, scanCollection)
-	if err != nil {
-		return GridPage[Collection]{}, err
-	}
-	if err := s.withCollectionImages(ctx, vw, g.Items); err != nil {
-		return GridPage[Collection]{}, err
-	}
-	return g, nil
+	return nameList(ctx, s, vw, lib, o, collectionLetters, collections, scanCollection, func(tx *sql.Tx, items []Collection) error {
+		return withCollectionImages(ctx, tx, vw, items)
+	})
 }
 
 // Collection returns a collection's page, read from one snapshot. The page
@@ -266,19 +256,19 @@ func (s *Service) Collection(ctx context.Context, v users.Viewer, coll id.ID) (C
 			return ErrNotFound
 		}
 		var err error
-		p.Items, err = summaries(ctx, tx, collectionItems, args)
+		if p.Items, err = summaries(ctx, tx, collectionItems, args); err != nil {
+			return err
+		}
+		if err := decorate(ctx, tx, vw, p.Items); err != nil {
+			return err
+		}
+		one := []Collection{p.Collection}
+		err = withCollectionImages(ctx, tx, vw, one)
+		p.Collection = one[0]
 		return err
 	})
 	if err != nil {
 		return CollectionPage{}, err
 	}
-	if err := s.decorate(ctx, vw, p.Items); err != nil {
-		return CollectionPage{}, err
-	}
-	one := []Collection{p.Collection}
-	if err := s.withCollectionImages(ctx, vw, one); err != nil {
-		return CollectionPage{}, err
-	}
-	p.Collection = one[0]
 	return p, nil
 }
