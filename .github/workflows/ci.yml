@@ -190,6 +190,9 @@ jobs:
         run: npx playwright install --with-deps chromium
       - working-directory: server/web
         run: npx playwright test -c playwright.packaged-file.config.ts --reporter=list,html
+      # The TV build against the mock, driven by a remote's arrows, OK and Back.
+      - working-directory: server/web
+        run: npx playwright test -c playwright.tv.config.ts --reporter=list,html
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
