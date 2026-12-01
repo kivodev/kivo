@@ -3,6 +3,7 @@ package com.mmcdole.kivo.android.mobile.signin
 import com.mmcdole.kivo.android.mobile.CoreTest
 import com.mmcdole.kivo.android.mobile.SERVER
 import com.mmcdole.kivo.android.mobile.awaitValue
+import com.mmcdole.kivo.android.mobile.reply
 import com.mmcdole.kivo.api.models.ServerInfo
 import com.mmcdole.kivo.core.Compatibility
 import com.mmcdole.kivo.core.MIN_SERVER_VERSION
@@ -29,7 +30,7 @@ class SignInViewModelTest : CoreTest() {
         server.get("/api/v1/server", ServerInfo.serializer()) { ServerInfo("s1", "Den", version, minAppVersion = minAppVersion) }
 
     private fun model(found: List<FoundServer> = emptyList()) =
-        SignInViewModel(client, { if (found.isEmpty()) emptyFlow() else flowOf(*found.toTypedArray()) }, "Phone", null) { opened.complete(it) }
+        held { SignInViewModel(client, { if (found.isEmpty()) emptyFlow() else flowOf(*found.toTypedArray()) }, "Phone", null) { opened.complete(it) } }
 
     @Test
     fun aTypedAddressGoesToItsPasswordAndSignsIn() {
@@ -88,8 +89,16 @@ class SignInViewModelTest : CoreTest() {
         val step = awaitValue(model.state) { it.step is SignInStep.Incompatible }.step as SignInStep.Incompatible
         assertEquals(Compatibility.AppTooOld(appVersion = "0.5.0", minAppVersion = "0.6.0"), step.problem)
 
-        // Still unsupported, Try again stays.
+        // Still unsupported, Try again stays. The answer waits until the
+        // model shows it's asking, so its end isn't the state from before.
+        val answer = CompletableDeferred<Unit>()
+        server.on("GET", "/api/v1/server") {
+            answer.await()
+            reply(ServerInfo.serializer(), ServerInfo("s1", "Den", "0.9.0", minAppVersion = "0.6.0"))
+        }
         model.retryCompatibility()
+        awaitValue(model.state) { it.busy }
+        answer.complete(Unit)
         assertTrue(awaitValue(model.state) { !it.busy }.step is SignInStep.Incompatible)
 
         serverIs("0.9.0", "0.5.0")

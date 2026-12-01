@@ -36,7 +36,7 @@ class HomeViewModelTest : CoreTest() {
 
     @Test
     fun showsTheRowsItKnowsInTheServersOrderWithTheirLibraries() {
-        val model = HomeViewModel(signIn())
+        val model = held { HomeViewModel(signIn()) }
         val state = awaitValue(model.state) { it.rows != null && it.rows!!.first().library == null && it.rows!!.last().library != null }
         assertEquals(listOf("continueWatching", "recentlyAdded:lib1"), state.rows!!.map { it.id })
         assertEquals(movies, state.rows!!.last().library)
@@ -47,7 +47,7 @@ class HomeViewModelTest : CoreTest() {
 
     @Test
     fun aPullReadsHomeAgainAndSaysWhenItsDone() {
-        val model = HomeViewModel(signIn())
+        val model = held { HomeViewModel(signIn()) }
         awaitValue(model.state) { it.rows?.size == 2 }
         rows = rows.filter { it.kind != HomeRowKind.ContinueWatching }
         model.refresh()
@@ -58,7 +58,7 @@ class HomeViewModelTest : CoreTest() {
     @Test
     fun aRefusalIsTheProblemWhileThereIsNothingToShow() {
         server.on("GET", "/api/v1/home") { refuse(HttpStatusCode.Forbidden, "forbidden") }
-        val model = HomeViewModel(signIn())
+        val model = held { HomeViewModel(signIn()) }
         val state = awaitValue(model.state) { it.problem != null }
         assertEquals("forbidden", (state.problem as RequestProblem.Refused).code)
         assertNull(state.rows)

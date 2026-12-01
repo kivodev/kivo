@@ -176,11 +176,19 @@ open class CoreTest {
     private val sessions = mutableListOf<KivoSession>()
     private val viewModels = ViewModelStore()
 
-    /** [make]'s view model, cleared as the test ends, as a screen's is as it goes: for one whose work outlives a test otherwise, such as a play. */
+    /**
+     * [make]'s view model, cleared as the test ends, as a screen's is as it
+     * goes: its work stops on the main thread before the next test sets
+     * another. Each is one of its own, even two of a class.
+     */
     inline fun <reified T : ViewModel> held(noinline make: () -> T): T =
-        ViewModelProvider.create(heldStore(), viewModelFactory { initializer { make() } })[T::class]
+        ViewModelProvider.create(heldStore(), viewModelFactory { initializer { make() } })[heldKey(), T::class]
 
     fun heldStore(): ViewModelStore = viewModels
+
+    private var heldCount = 0
+
+    fun heldKey(): String = "held${heldCount++}"
 
     /** [block]'s value, run on the main thread, as a screen calls the core: for what the core only takes from there. */
     fun <T> onMain(block: () -> T): T = runBlocking(Dispatchers.Main) { block() }

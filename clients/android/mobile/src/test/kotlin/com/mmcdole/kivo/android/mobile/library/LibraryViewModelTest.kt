@@ -106,7 +106,7 @@ class LibraryViewModelTest : CoreTest() {
         val session = signIn()
         // On the main thread, as the grid's reads of the library change it there.
         val model = onMain {
-            LibraryViewModel(session, "lib2").apply {
+            held { LibraryViewModel(session, "lib2") }.apply {
                 val first = state.value.pager
                 grid.choose(GridSort.AddedAt)
                 grid.choose(state.value.filters.toggling(GridFilter.Genre("Drama")), settle = true)
@@ -116,13 +116,13 @@ class LibraryViewModelTest : CoreTest() {
         }
         awaitValue(model.state) { it.offerRead == OfferRead.Read }
 
-        val reopened = onMain { LibraryViewModel(session, "lib2").state.value }
+        val reopened = onMain { held { LibraryViewModel(session, "lib2") }.state.value }
         assertEquals(LibraryTab.BookSeries, reopened.tab)
         assertEquals(GridSort.AddedAt, reopened.sort)
         assertEquals(listOf(GridFilter.Genre("Drama")), reopened.filters.chosen)
         assertEquals(CardShape.Square, reopened.cardShape.card)
 
-        val once = onMain { LibraryViewModel(session, "lib2", oneOffSort = GridSort.ReleaseDate).state.value }
+        val once = onMain { held { LibraryViewModel(session, "lib2", oneOffSort = GridSort.ReleaseDate) }.state.value }
         assertEquals(LibraryTab.Titles, once.tab)
         assertEquals(GridSort.ReleaseDate, once.sort)
         assertTrue(once.filters.isEmpty)

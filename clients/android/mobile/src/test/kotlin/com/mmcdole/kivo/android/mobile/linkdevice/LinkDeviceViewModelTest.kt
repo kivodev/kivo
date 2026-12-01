@@ -33,7 +33,7 @@ class LinkDeviceViewModelTest : CoreTest() {
         server.on("GET", "/api/v1/device-codes/AAAAAA") { refuse(HttpStatusCode.NotFound, "notFound") }
     }
 
-    private fun model(initial: String? = null, servers: List<SavedServer> = emptyList()) = LinkDeviceViewModel(signIn(), flowOf(servers), initial)
+    private fun model(initial: String? = null, servers: List<SavedServer> = emptyList()) = held { LinkDeviceViewModel(signIn(), flowOf(servers), initial) }
 
     @Test
     fun aTypedCodeAsksAboutTheDeviceAndAllowSignsItIn() {
@@ -75,7 +75,7 @@ class LinkDeviceViewModelTest : CoreTest() {
 
     @Test
     fun withACameraItOpensOnTheScannerAndEnterCodeInsteadSwitchesToTyping() {
-        val model = LinkDeviceViewModel(signIn(), flowOf(emptyList()), null, camera = true)
+        val model = held { LinkDeviceViewModel(signIn(), flowOf(emptyList()), null, camera = true) }
         assertEquals(LinkStep.Scan, model.state.value.step)
         model.show(LinkStep.Enter)
         assertEquals(LinkStep.Enter, model.state.value.step)

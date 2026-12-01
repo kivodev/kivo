@@ -15,7 +15,7 @@ class SearchViewModelTest : CoreTest() {
 
     @Test
     fun searchesOnceTypingSettlesForTheTrimmedQuery() {
-        val model = SearchViewModel(signIn())
+        val model = held { SearchViewModel(signIn()) }
         model.setQuery("ch")
         model.setQuery("cha ")
         val state = awaitValue(model.state) { it.answer?.results != null && !it.searching }
@@ -26,7 +26,7 @@ class SearchViewModelTest : CoreTest() {
 
     @Test
     fun clearingTheFieldClearsTheResults() {
-        val model = SearchViewModel(signIn(), initial = "cha")
+        val model = held { SearchViewModel(signIn(), initial = "cha") }
         awaitValue(model.state) { it.answer != null }
         model.setQuery("")
         assertNull(awaitValue(model.state) { it.query.isEmpty() && it.answer == null }.answer)

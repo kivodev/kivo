@@ -65,7 +65,7 @@ class ListsViewModelsTest : CoreTest() {
     fun theTabShelvesEveryListInItsOrderWithItsFirstWorks() {
         val smart = WorkList("x", "Later", ListKind.Smart, builtIn = false, workCount = 9)
         lists = listOf(myList.copy(items = listOf(work("m1"), work("m2"))), dateNight, smart, WorkList("y", "Other", ListKind.Unknown, builtIn = false, workCount = 1))
-        val model = ListsViewModel(signIn())
+        val model = held { ListsViewModel(signIn()) }
         val state = awaitValue(model.state) { it.lists != null }
         assertEquals(listOf("my", "d", "x"), state.shelves.map { it.id })
         assertEquals(listOf("m1", "m2"), state.shelves.first().items?.map { it.id })
@@ -75,14 +75,14 @@ class ListsViewModelsTest : CoreTest() {
     @Test
     fun anEmptyMyListIsLeftOut() {
         lists = listOf(myList.copy(workCount = 0), dateNight.copy(workCount = 0))
-        val model = ListsViewModel(signIn())
+        val model = held { ListsViewModel(signIn()) }
         val state = awaitValue(model.state) { it.lists != null }
         assertEquals(listOf(dateNight.copy(workCount = 0)), state.shelves)
     }
 
     @Test
     fun theChooserTicksTheListsHoldingTheWorkAndAddsOrRemovesAsTapped() {
-        val model = AddToListViewModel(signIn(), "m1")
+        val model = held { AddToListViewModel(signIn(), "m1") }
         val choices = awaitValue(model.choices) { it != null }!!
         assertEquals(listOf("my" to true, "d" to false), choices.map { it.list.id to it.holding })
         model.toggle(choices.first { it.list.id == "my" })
@@ -99,7 +99,7 @@ class ListsViewModelsTest : CoreTest() {
             answer.await()
             refuse(HttpStatusCode.Conflict, "nameTaken")
         }
-        val model = AddToListViewModel(signIn(), "m1")
+        val model = held { AddToListViewModel(signIn(), "m1") }
         val choices = awaitValue(model.choices) { it != null }!!
         model.toggle(choices.first { it.list.id == "d" })
         awaitValue(model.choices) { shown -> shown!!.first { it.list.id == "d" }.holding }
@@ -114,7 +114,7 @@ class ListsViewModelsTest : CoreTest() {
     fun aNewRuleWaitsForItsFieldAndOpensOnIt() {
         val genre = WorkField("genre", "Genre", WorkFieldType.Choice, listOf(WorkFieldOp("anyOf", -1)), listOf(WorkKind.Movie), sortable = false, valueSource = WorkFieldValueSource.Inline)
         server.get("/api/v1/work-fields", WorkFieldList.serializer()) { WorkFieldList(listOf(genre)) }
-        val model = SmartListBuilderViewModel(signIn(), null, "", null)
+        val model = held { SmartListBuilderViewModel(signIn(), null, "", null) }
         awaitValue(model.state) { it.draft != null }
         model.chooseField(BuilderPage.NewRule(null))
         assertEquals(BuilderPage.NewRule(null), model.state.value.page)
@@ -131,7 +131,7 @@ class ListsViewModelsTest : CoreTest() {
     fun aNewGroupWaitsForItsFieldThenMatchesAnyWithOneBlankRuleOpen() {
         val genre = WorkField("genre", "Genre", WorkFieldType.Choice, listOf(WorkFieldOp("anyOf", -1)), listOf(WorkKind.Movie), sortable = false, valueSource = WorkFieldValueSource.Inline)
         server.get("/api/v1/work-fields", WorkFieldList.serializer()) { WorkFieldList(listOf(genre)) }
-        val model = SmartListBuilderViewModel(signIn(), null, "", null)
+        val model = held { SmartListBuilderViewModel(signIn(), null, "", null) }
         awaitValue(model.state) { it.draft != null }
         model.chooseField(BuilderPage.NewGroup)
         assertEquals(BuilderPage.NewGroup, model.state.value.page)
@@ -156,7 +156,7 @@ class ListsViewModelsTest : CoreTest() {
 
     @Test
     fun newListMakesTheListWithTheWorkOnIt() {
-        val model = AddToListViewModel(signIn(), "m1")
+        val model = held { AddToListViewModel(signIn(), "m1") }
         assertNull(runBlocking { model.create("Road Trip") })
         assertTrue("POST /api/v1/lists" in server.seen)
         assertTrue("POST /api/v1/lists/n/works" in server.seen)
@@ -235,7 +235,7 @@ class ListsViewModelsTest : CoreTest() {
 
     @Test
     fun aNameInUseIsSaidSo() {
-        val model = ListViewModel(signIn(), "d")
+        val model = held { ListViewModel(signIn(), "d") }
         assertEquals("nameTaken", runBlocking { model.rename("Date Night") }?.code)
     }
 }

@@ -76,7 +76,7 @@ class SettingsViewModelsTest : CoreTest() {
 
     @Test
     fun preferencesReadTheAccountAndTheLadderAndEachChangeApplies() {
-        val model = PreferencesViewModel(signIn(), client, screen)
+        val model = held { PreferencesViewModel(signIn(), client, screen) }
         val state = awaitValue(model.state) { it.user is Load.Loaded && it.qualities.isNotEmpty() && it.device != null }
         assertEquals(listOf(Quality.Auto, Quality.Original, Quality.Limit(8_000_000), Quality.Limit(3_000_000)), state.qualities.map { it.quality })
         assertEquals(DownloadQuality.Standard, state.device?.downloadQuality, "a phone downloads Standard until it's set")
@@ -95,7 +95,7 @@ class SettingsViewModelsTest : CoreTest() {
     @Test
     fun signedInDevicesListAndSignAnotherOut() {
         var signedOutHere = false
-        val model = SessionsViewModel(signIn()) { signedOutHere = true }
+        val model = held { SessionsViewModel(signIn()) { signedOutHere = true } }
         val sessions = assertNotNull(awaitValue(model.state) { it.sessions is Load.Loaded }.sessions.getOrNull())
         assertEquals(listOf("Phone", "Living Room"), sessions.map { it.name })
         model.signOut(sessions[1])
@@ -106,7 +106,7 @@ class SettingsViewModelsTest : CoreTest() {
 
     @Test
     fun aWrongCurrentPasswordSaysSoAndARightOneChangesIt() {
-        val model = ChangePasswordViewModel(signIn())
+        val model = held { ChangePasswordViewModel(signIn()) }
         model.change("wrong", "longenough", signOutOthers = true)
         assertTrue(awaitValue(model.state) { !it.changing && it.wrongPassword }.wrongPassword)
         model.change("right", "short", signOutOthers = true)
@@ -117,9 +117,11 @@ class SettingsViewModelsTest : CoreTest() {
 
     @Test
     fun librariesPinAndMoveAndSendTheWholeOrder() {
-        val model = LibrariesSettingsViewModel(signIn())
+        val model = held { LibrariesSettingsViewModel(signIn()) }
         awaitValue(model.state) { it.libraries.size == 2 }
+        // One change sent before the next, as a person makes them.
         model.move("l2", -1)
+        waitFor { sent.size == 1 }
         model.pin("l2", true)
         waitFor { sent.size == 2 }
         val state = model.state.value

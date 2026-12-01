@@ -148,7 +148,7 @@ class DownloadsViewModelTest : CoreTest() {
     fun theButtonWaitsWhileTheServerIsAskedThenTheDownloadComesAtTheChosenQuality() {
         val gate = CompletableDeferred<Unit>().also { this.gate = it }
         val session = signIn()
-        val model = DetailViewModel(session, "m1", setting = flowOf(DownloadQuality.Standard))
+        val model = held { DetailViewModel(session, "m1", setting = flowOf(DownloadQuality.Standard)) }
         val ready = awaitValue(model.state) { it.download?.estimate != null }
         assertEquals(listOf("original", "high", "standard"), ready.download?.estimate?.options?.map { it.quality })
         assertEquals(DownloadQuality.Standard, ready.download?.setting)
@@ -173,14 +173,14 @@ class DownloadsViewModelTest : CoreTest() {
             downloads.download(PlayChoice("e1"))
             downloads.download(PlayChoice("e2"))
         }
-        val model = DownloadsViewModel(downloads)
+        val model = held { DownloadsViewModel(downloads) }
         val state = awaitValue(model.state) { s -> s.movies.size == 1 && s.shows.singleOrNull()?.episodes?.all { it.status == DownloadStatus.Ready } == true }
         assertEquals("Charade", state.movies.single().title)
         assertEquals("Show", state.shows.single().title)
         assertEquals(null, showProgress(state.shows.single().episodes), "every episode is here")
         assertTrue(awaitValue(model.state) { it.storage != null }.storage!!.usedBytes >= movie.size * 3L)
 
-        val show = DownloadsViewModel(downloads, "show")
+        val show = held { DownloadsViewModel(downloads, "show") }
         assertEquals(listOf(1, 2), awaitValue(show.state) { it.seasons.isNotEmpty() }.seasons.single().episodes.map { it.episode })
 
         model.delete(state.shows.single().episodes.map { it.id })
@@ -193,7 +193,7 @@ class DownloadsViewModelTest : CoreTest() {
     fun aFileThatKeepsFailingItsCheckFailsTheDownloadUntilRetry() {
         transport.bytes = { "something else entirely".encodeToByteArray() }
         val session = signIn()
-        val model = DownloadsViewModel(session.downloads!!)
+        val model = held { DownloadsViewModel(session.downloads!!) }
         runBlocking { session.downloads!!.download(PlayChoice("m1")) }
         val failed = awaitValue(model.state) { it.movies.singleOrNull()?.status is DownloadStatus.Failed }.movies.single()
         assertEquals(DownloadStatus.CHECK_FAILED, (failed.status as DownloadStatus.Failed).reason)
@@ -208,7 +208,7 @@ class DownloadsViewModelTest : CoreTest() {
     fun aReadyDownloadPlaysFromItsFileAndAnUnknownOneClosesThePlayer() {
         val session = signIn()
         val id = (runBlocking { session.downloads!!.download(PlayChoice("m1")) } as DownloadStart.Started).id
-        val downloads = DownloadsViewModel(session.downloads!!)
+        val downloads = held { DownloadsViewModel(session.downloads!!) }
         awaitValue(downloads.state) { it.movies.singleOrNull()?.status == DownloadStatus.Ready }
 
         val engine = FakeEngine()
@@ -221,7 +221,7 @@ class DownloadsViewModelTest : CoreTest() {
         assertEquals("Charade", playing.screen.work?.title)
 
         // Made alone: held would hand back the player above, its kind's one.
-        val gone = PlayerViewModel(session, PlayerRoute("m1", downloadId = "nothing")) { FakeEngine() }
+        val gone = held { PlayerViewModel(session, PlayerRoute("m1", downloadId = "nothing")) { FakeEngine() } }
         assertEquals(PlayerExit.Back, awaitValue(gone.state) { it.screen.exit != null }.screen.exit)
     }
 }
