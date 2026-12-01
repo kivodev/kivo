@@ -2693,6 +2693,7 @@ final class com.mmcdole.kivo.core.settings/QualityOption { // com.mmcdole.kivo.c
     final val rung // com.mmcdole.kivo.core.settings/QualityOption.rung|{}rung[0]
         final fun <get-rung>(): com.mmcdole.kivo.api.models/QualityRung? // com.mmcdole.kivo.core.settings/QualityOption.rung.<get-rung>|<get-rung>(){}[0]
 
+    final fun allowedUnder(kotlin/Long?): kotlin/Boolean // com.mmcdole.kivo.core.settings/QualityOption.allowedUnder|allowedUnder(kotlin.Long?){}[0]
     final fun component1(): com.mmcdole.kivo.core.settings/Quality // com.mmcdole.kivo.core.settings/QualityOption.component1|component1(){}[0]
     final fun component2(): com.mmcdole.kivo.api.models/QualityRung? // com.mmcdole.kivo.core.settings/QualityOption.component2|component2(){}[0]
     final fun copy(com.mmcdole.kivo.core.settings/Quality = ..., com.mmcdole.kivo.api.models/QualityRung? = ...): com.mmcdole.kivo.core.settings/QualityOption // com.mmcdole.kivo.core.settings/QualityOption.copy|copy(com.mmcdole.kivo.core.settings.Quality;com.mmcdole.kivo.api.models.QualityRung?){}[0]

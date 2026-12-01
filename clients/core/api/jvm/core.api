@@ -2733,6 +2733,7 @@ public final class com/mmcdole/kivo/core/settings/QualityKt {
 
 public final class com/mmcdole/kivo/core/settings/QualityOption {
 	public fun <init> (Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;)V
+	public final fun allowedUnder (Ljava/lang/Long;)Z
 	public final fun component1 ()Lcom/mmcdole/kivo/core/settings/Quality;
 	public final fun component2 ()Lcom/mmcdole/kivo/api/models/QualityRung;
 	public final fun copy (Lcom/mmcdole/kivo/core/settings/Quality;Lcom/mmcdole/kivo/api/models/QualityRung;)Lcom/mmcdole/kivo/core/settings/QualityOption;

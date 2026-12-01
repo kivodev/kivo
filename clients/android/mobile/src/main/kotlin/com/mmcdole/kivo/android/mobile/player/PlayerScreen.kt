@@ -350,11 +350,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
             q.key,
             display.quality(option, if (q == Quality.Original) sourceBps else null),
             ticked = q.key == selectedQuality,
-            enabled = when (q) {
-                Quality.Auto -> true
-                Quality.Original -> cap == null
-                is Quality.Limit -> cap == null || q.maxBitrateBps <= cap
-            },
+            enabled = option.allowedUnder(cap),
         )
     }
     val missing = stringResource(R.string.mobile_version_missing)

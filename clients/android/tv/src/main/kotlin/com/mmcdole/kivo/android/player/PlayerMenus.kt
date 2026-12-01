@@ -262,16 +262,18 @@ private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityCh
     val selected = Quality.of(play.quality).key
     val autoDetail = stringResource(R.string.auto_detail)
     val choices = model.screen.qualities.map { option ->
-        when (val q = option.quality) {
-            Quality.Auto -> Choice(q.key, display.quality(option, null), autoDetail)
-            Quality.Original -> Choice(q.key, display.quality(option, sourceBps), limited, enabled = cap == null)
-            is Quality.Limit -> Choice(
-                q.key,
-                display.quality(option, null),
-                if (cap != null && q.maxBitrateBps > cap) limited else null,
-                enabled = cap == null || q.maxBitrateBps <= cap,
-            )
-        }
+        val q = option.quality
+        val allowed = option.allowedUnder(cap)
+        Choice(
+            q.key,
+            display.quality(option, if (q == Quality.Original) sourceBps else null),
+            when {
+                q == Quality.Auto -> autoDetail
+                !allowed -> limited
+                else -> null
+            },
+            enabled = allowed,
+        )
     }
     return QualityChoices(choices, selected)
 }

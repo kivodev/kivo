@@ -55,7 +55,14 @@ sealed class Quality {
 }
 
 /** One choice of the quality menu; [rung] is null for Auto and Original. [Display.quality] words it. */
-data class QualityOption(val quality: Quality, val rung: QualityRung?)
+data class QualityOption(val quality: Quality, val rung: QualityRung?) {
+    /** Whether a play the server caps at [capBps] allows this choice: Auto always, Original only with no cap, a rung up to the cap. */
+    fun allowedUnder(capBps: Long?): Boolean = capBps == null || when (quality) {
+        Quality.Auto -> true
+        Quality.Original -> false
+        is Quality.Limit -> quality.maxBitrateBps <= capBps
+    }
+}
 
 /**
  * The quality menu: Auto, Original, and the server's fixed ladder below
