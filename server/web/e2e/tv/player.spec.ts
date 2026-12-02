@@ -336,7 +336,10 @@ test("Playback Settings: Down moves along its rows, Right opens a list on its ch
   await expectFocus(page, { name: /^Auto/ });
   await press(page, "ArrowLeft");
   await expectFocus(page, { name: /^Quality/ });
-  await press(page, "Enter", "ArrowUp");
+  // The list moves focus to its choice a frame after it opens.
+  await press(page, "Enter");
+  await expectFocus(page, { name: /^Auto/ });
+  await press(page, "ArrowUp");
   await expectFocus(page, { name: /^Quality$/ });
   await press(page, "Enter");
   await expectFocus(page, { name: /^Quality/ });
@@ -450,12 +453,9 @@ test("Back from a play started on an episode's card returns to that card", async
   await press(page, "Enter");
   await expect(page).toHaveURL(/\/watch\//);
   await expect.poll(() => video(page).evaluate((v: HTMLVideoElement) => v.currentTime)).toBeGreaterThan(1);
-  // The first Back shows the controls if they've hidden; with them up it leaves.
-  await expect
-    .poll(async () => {
-      await back(page);
-      return new URL(page.url()).pathname.startsWith("/works/");
-    })
-    .toBe(true);
+  // Back hides the controls while they show, and leaves once they've hidden.
+  await waitHidden(page);
+  await back(page);
+  await expect(page).toHaveURL(/\/works\//);
   await expectFocus(page, { key: card ?? "" });
 });
