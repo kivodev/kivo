@@ -30,16 +30,21 @@ async function toLongRow(page: Page) {
   expect((await focusedRow(page)).cards).toBeGreaterThanOrEqual(8);
 }
 
+type Sample = { t: number; x: number; scroll: number; y: number; held: boolean; taps: number };
+
 /**
  * Presses `key` (or runs `act`) and reads, each frame for `ms`, the focused
- * row's cards' sideways offset, the row's own scroll and the page's.
+ * row's cards' sideways offset, the row's own scroll and the page's, with
+ * the frame's time and how many keys had gone down by then.
  */
 async function sample(page: Page, act: () => Promise<void>, ms = 450) {
   await page.evaluate((ms) => {
-    const w = window as unknown as { __samples: { x: number; scroll: number; y: number }[] };
+    const w = window as unknown as { __samples: Sample[]; __taps?: number };
+    if (w.__taps === undefined) addEventListener("keydown", () => (w.__taps = (w.__taps ?? 0) + 1), true);
     w.__samples = [];
+    w.__taps = 0;
     const start = performance.now();
-    const read = () => {
+    const read = (t: number) => {
       const row = document.activeElement?.closest('[data-part="row"]');
       const cards = row?.querySelector<HTMLElement>("ul");
       const x = cards ? new DOMMatrixReadOnly(getComputedStyle(cards).transform).m41 : 0;
@@ -48,16 +53,17 @@ async function sample(page: Page, act: () => Promise<void>, ms = 450) {
       // Where the page shows: it scrolls at once, and its content eases there on a transform.
       const moved = document.querySelector<HTMLElement>('#main [style*="translateY"]');
       const offset = moved ? new DOMMatrixReadOnly(getComputedStyle(moved).transform).m42 : 0;
-      w.__samples.push({ x, scroll, y: window.scrollY - offset });
+      // A glide the compositor hasn't started yet reads as held at its start
+      // until the compositor reports it running, a frame late on a slow one.
+      const held = moved?.getAnimations().some((a) => a.pending) ?? false;
+      w.__samples.push({ t, x, scroll, y: window.scrollY - offset, held, taps: w.__taps ?? 0 });
       if (performance.now() - start < ms) requestAnimationFrame(read);
     };
     requestAnimationFrame(read);
   }, ms);
   await act();
   await page.waitForTimeout(ms + 100);
-  return page.evaluate(
-    () => (window as unknown as { __samples: { x: number; scroll: number; y: number }[] }).__samples,
-  );
+  return page.evaluate(() => (window as unknown as { __samples: Sample[] }).__samples);
 }
 
 /** Whether some sample lies strictly between the first and the last, as a glide's frames do. */
@@ -157,21 +163,33 @@ test("taps in a library keep the page moving down, never easing to a stop betwee
     1100,
   );
   const ys = samples.map((s) => s.y);
-  const steps = ys.slice(1).map((y, i) => y - (ys[i] ?? 0));
-  const first = steps.findIndex((d) => d > 1);
-  expect(first, `frames of the scroll: ${ys.map(Math.round).join(", ")}`).toBeGreaterThanOrEqual(0);
-  // Once moving, the page never slows to under a fifth of its fastest and
-  // then speeds up again, as the browser's smooth scroll did, starting each
-  // tap's scroll over from rest. Slowing as it arrives is fine.
-  const fastest = Math.max(...steps);
-  const stalls = steps
-    .map((d, i) => ({ d, i }))
-    .filter(({ d, i }) => i > first && d < fastest / 5 && steps.slice(i + 1).some((n) => n > fastest * 0.4));
-  expect(stalls, `frames of the scroll: ${ys.map(Math.round).join(", ")}`).toEqual([]);
+  const frames = `frames of the scroll: ${samples.map((s) => `${Math.round(s.y)}${s.held ? "h" : ""}`).join(", ")}`;
+  expect(ys.at(-1), frames).toBeGreaterThan(ys[0] ?? 0);
   expect(
-    steps.every((d) => d >= -1),
-    "the page never moves back up",
+    ys.every((y, i) => y >= (ys[i - 1] ?? y) - 1),
+    `the page never moves back up: ${frames}`,
   ).toBe(true);
+  // The page's speed, in pixels a millisecond, from the i-th frame that shows
+  // where it is to the next.
+  const shown = samples.filter((s) => !s.held);
+  const speed = (i: number) => {
+    const a = shown[i];
+    const b = shown[i + 1];
+    return a && b ? (b.y - a.y) / (b.t - a.t) : Number.NaN;
+  };
+  // At each tap made while the page is moving, it moves at least as fast
+  // just after the tap as just before: the tap re-aims the glide rather than
+  // starting a scroll over from rest, as the browser's smooth scroll did.
+  // How fast the taps come is up to the machine, so a tap that lands after a
+  // glide has ended isn't judged.
+  const taps: { before: number; after: number }[] = [];
+  for (let n = 1; n <= 4; n++) {
+    const next = shown.findIndex((s) => s.taps >= n);
+    const before = speed(next - 2);
+    if (next >= 2 && before > 0.05) taps.push({ before, after: speed(next) });
+  }
+  expect(taps.length, `taps while the page moved: ${frames}`).toBeGreaterThanOrEqual(2);
+  for (const tap of taps) expect(tap.after, frames).toBeGreaterThanOrEqual(tap.before);
 });
 
 test("the rail glides open", async ({ page }) => {
