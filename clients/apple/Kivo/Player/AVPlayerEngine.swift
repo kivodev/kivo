@@ -153,12 +153,20 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     // MARK: Parts
 
+    /// How far ahead of the playhead the player reads, instead of
+    /// AVPlayer's own cautious choice, so a slow stretch on a remote
+    /// connection drains the buffer before it reaches the screen. The
+    /// server keeps packaging a stream 90 s past the furthest segment asked
+    /// for, so it stays ahead of this.
+    static let forwardBufferSeconds: TimeInterval = 60
+
     private func open(part index: Int, offsetMs: Int64, play: Bool) {
         clearItem()
         part = index
         pendingOffsetMs = offsetMs
         loadingPart = true
         let item = AVPlayerItem(url: parts[index])
+        item.preferredForwardBufferDuration = Self.forwardBufferSeconds
         item.textStyleRules = textStyleRules
         item.externalMetadata = metadata
         item.audioTimePitchAlgorithm = pitchAlgorithm
