@@ -2,8 +2,10 @@ name: pr-title
 
 # PRs are squash-merged, so a PR's title becomes its commit on main and
 # release-please reads it. This holds titles to Conventional Commits.
+# It only reads the title, so the plain pull_request trigger's read-only
+# token is enough, forks included.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
