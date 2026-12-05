@@ -16,6 +16,27 @@ import (
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
+// Service records and lists activity.
+type Service struct {
+	db  *store.DB
+	q   *dbq.Queries
+	bus *events.Bus
+}
+
+// New returns the service, which publishes activityChanged on bus once an
+// event's transaction commits.
+func New(db *store.DB, bus *events.Bus) *Service {
+	return &Service{db: db, q: dbq.New(db.Reader()), bus: bus}
+}
+
+// TaskPrune is the nightly cleanup of events older than 90 days.
+const TaskPrune = "prune-activity"
+
+// Tasks returns the service's only task, the nightly cleanup.
+func (s *Service) Tasks() []tasks.Task {
+	return []tasks.Task{{Name: TaskPrune, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.prune)}}
+}
+
 // Kind is what an event records.
 type Kind string
 
@@ -97,27 +118,6 @@ const (
 	failedSignIns = 5
 	failWindow    = 24 * time.Hour
 )
-
-// TaskPrune is the nightly cleanup of events older than 90 days.
-const TaskPrune = "prune-activity"
-
-// Service records and lists activity.
-type Service struct {
-	db  *store.DB
-	q   *dbq.Queries
-	bus *events.Bus
-}
-
-// New returns the service, which publishes activityChanged on bus once an
-// event's transaction commits.
-func New(db *store.DB, bus *events.Bus) *Service {
-	return &Service{db: db, q: dbq.New(db.Reader()), bus: bus}
-}
-
-// Tasks returns the service's only task, the nightly cleanup.
-func (s *Service) Tasks() []tasks.Task {
-	return []tasks.Task{{Name: TaskPrune, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.prune)}}
-}
 
 func (s *Service) prune(ctx context.Context) error {
 	var n int64

@@ -12,6 +12,90 @@ import (
 	"github.com/mmcdole/kivo/internal/media"
 )
 
+// Transcoder runs one ffmpeg job per play's stream, and runs download
+// conversions. It only knows about files and renditions. It never knows
+// about users, plays' owners, or which accelerator to use.
+type Transcoder struct {
+	deps Deps
+	st   storage // the streams' segments
+	dl   storage // the downloads' conversions
+}
+
+// Deps are a Transcoder's collaborators and folders.
+type Deps struct {
+	Media     Media
+	Keys      KeyframeSource
+	Dir       string // cache/transcode
+	Downloads string // cache/downloads
+}
+
+// Options configures a Transcoder.
+type Options struct {
+	// Free reads the free space on a path's disk. Nil reads the real disk.
+	Free func(path string) (uint64, error)
+}
+
+// Media is the part of the media package that this package uses.
+type Media interface {
+	Transcode(ctx context.Context, req media.TranscodeRequest) (media.Output, error)
+	Convert(ctx context.Context, req media.ConvertRequest) error
+}
+
+// New returns a transcoder, and clears whatever a crash left in d.Dir.
+// Download conversions in d.Downloads are kept across restarts.
+func New(d Deps, opt Options) (*Transcoder, error) {
+	t := &Transcoder{
+		deps: d,
+		st:   newStorage(d.Dir, opt.Free),
+		dl:   newStorage(d.Downloads, opt.Free),
+	}
+	if err := errors.Join(t.st.reset(), os.MkdirAll(t.dl.dir, 0o755)); err != nil {
+		return t, err
+	}
+	return t, nil
+}
+
+// Open plans a stream's playlist and starts its job at the segment
+// containing start, which is a position on the parts' joined timeline.
+// When the spec encodes video, Open waits for the job's first segment. An
+// accelerator that is busy or fails at the start is then reported here as
+// ErrAcceleratorFailed, and the playback package can open the stream again
+// in software.
+func (t *Transcoder) Open(ctx context.Context, s Spec, start time.Duration) (*Stream, error) {
+	plan, err := planSpec(s)
+	if err != nil {
+		return nil, err
+	}
+	dir, err := t.st.open()
+	if err != nil {
+		return nil, err
+	}
+	if s, err = s.withFonts(dir); err != nil {
+		os.RemoveAll(dir)
+		return nil, err
+	}
+	ss := &Stream{
+		t: t, spec: s, plan: plan, dir: dir, playlists: renderPlaylists(s, plan),
+		changed: make(chan struct{}), done: make([]bool, len(plan)), initDone: make([]bool, len(s.Parts)),
+	}
+	ss.fileCues = make([][]media.Cue, len(s.Text))
+	for k, t := range s.Text {
+		if t.Path != "" {
+			ss.fileCues[k] = fileCues(t, s.Parts[0].Start)
+		}
+	}
+	ss.mu.Lock()
+	j := ss.startLocked(segmentAt(plan, start))
+	ss.mu.Unlock()
+	if s.encoded() {
+		if err := ss.started(ctx, j); err != nil {
+			ss.Close()
+			return nil, err
+		}
+	}
+	return ss, nil
+}
+
 var (
 	// ErrStorageFull means the transcode disk is below its free-space
 	// floor. The playback package refuses the play with that reason.
@@ -34,12 +118,6 @@ var (
 	// ErrClosed means the stream has ended.
 	ErrClosed = errors.New("stream closed")
 )
-
-// Media is the part of the media package that this package uses.
-type Media interface {
-	Transcode(ctx context.Context, req media.TranscodeRequest) (media.Output, error)
-	Convert(ctx context.Context, req media.ConvertRequest) error
-}
 
 // FileRef is a file a stream plays, described by stored probe results, so
 // starting a job never runs ffprobe.
@@ -112,84 +190,6 @@ func (s Spec) encoded() bool { return s.Video.Codec != media.Copy }
 
 // accelerated reports whether the spec encodes video on an accelerator.
 func (s Spec) accelerated() bool { return s.encoded() && s.Accelerator != "" }
-
-// Deps are a Transcoder's collaborators and folders.
-type Deps struct {
-	Media     Media
-	Keys      KeyframeSource
-	Dir       string // cache/transcode
-	Downloads string // cache/downloads
-}
-
-// Options configures a Transcoder.
-type Options struct {
-	// Free reads the free space on a path's disk. Nil reads the real disk.
-	Free func(path string) (uint64, error)
-}
-
-// Transcoder runs one ffmpeg job per play's stream, and runs download
-// conversions. It only knows about files and renditions. It never knows
-// about users, plays' owners, or which accelerator to use.
-type Transcoder struct {
-	deps Deps
-	st   storage // the streams' segments
-	dl   storage // the downloads' conversions
-}
-
-// New returns a transcoder, and clears whatever a crash left in d.Dir.
-// Download conversions in d.Downloads are kept across restarts.
-func New(d Deps, opt Options) (*Transcoder, error) {
-	t := &Transcoder{
-		deps: d,
-		st:   newStorage(d.Dir, opt.Free),
-		dl:   newStorage(d.Downloads, opt.Free),
-	}
-	if err := errors.Join(t.st.reset(), os.MkdirAll(t.dl.dir, 0o755)); err != nil {
-		return t, err
-	}
-	return t, nil
-}
-
-// Open plans a stream's playlist and starts its job at the segment
-// containing start, which is a position on the parts' joined timeline.
-// When the spec encodes video, Open waits for the job's first segment. An
-// accelerator that is busy or fails at the start is then reported here as
-// ErrAcceleratorFailed, and the playback package can open the stream again
-// in software.
-func (t *Transcoder) Open(ctx context.Context, s Spec, start time.Duration) (*Stream, error) {
-	plan, err := planSpec(s)
-	if err != nil {
-		return nil, err
-	}
-	dir, err := t.st.open()
-	if err != nil {
-		return nil, err
-	}
-	if s, err = s.withFonts(dir); err != nil {
-		os.RemoveAll(dir)
-		return nil, err
-	}
-	ss := &Stream{
-		t: t, spec: s, plan: plan, dir: dir, playlists: renderPlaylists(s, plan),
-		changed: make(chan struct{}), done: make([]bool, len(plan)), initDone: make([]bool, len(s.Parts)),
-	}
-	ss.fileCues = make([][]media.Cue, len(s.Text))
-	for k, t := range s.Text {
-		if t.Path != "" {
-			ss.fileCues[k] = fileCues(t, s.Parts[0].Start)
-		}
-	}
-	ss.mu.Lock()
-	j := ss.startLocked(segmentAt(plan, start))
-	ss.mu.Unlock()
-	if s.encoded() {
-		if err := ss.started(ctx, j); err != nil {
-			ss.Close()
-			return nil, err
-		}
-	}
-	return ss, nil
-}
 
 // planSpec lays out a spec's playlist, one part after another. Encoded
 // video is cut on the fixed grid, and copied video at the source's

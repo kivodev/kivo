@@ -16,6 +16,63 @@ import (
 	"github.com/mmcdole/kivo/internal/users"
 )
 
+// Service verifies credentials and issues and checks sessions.
+type Service struct {
+	db        *store.DB
+	q         *dbq.Queries
+	deps      Deps
+	hasher    *hasher
+	throttle  *throttle
+	codes     *deviceCodes
+	touchedMu sync.Mutex
+	touched   map[id.ID]time.Time
+}
+
+// Deps are auth's collaborators.
+type Deps struct {
+	Users *users.Service
+	// Settings name the local networks, which decide whether a device code
+	// is nearby.
+	Settings *config.Store
+	// Activity records sign-ins, failed sign-ins, users joining, and
+	// password changes.
+	Activity *activity.Service
+	// OnUserCreated runs in the transaction that creates a user, after the
+	// user row is inserted.
+	OnUserCreated func(ctx context.Context, tx *store.Tx, userID id.ID, created time.Time) error
+}
+
+// New returns a Service. Call Run to drop expired sessions and cast tokens.
+func New(db *store.DB, d Deps) *Service {
+	return &Service{
+		db:       db,
+		q:        dbq.New(db.Reader()),
+		deps:     d,
+		hasher:   newHasher(defaultParams),
+		throttle: newThrottle(),
+		codes:    newDeviceCodes(),
+		touched:  map[id.ID]time.Time{},
+	}
+}
+
+// dropExpiredEvery is how often Run drops expired sessions and cast tokens.
+const dropExpiredEvery = 5 * time.Minute
+
+// Run drops browser sessions idle for 30 days and expired cast tokens every
+// 5 minutes, until ctx ends.
+func (s *Service) Run(ctx context.Context) error {
+	t := time.NewTicker(dropExpiredEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-t.C:
+			s.dropExpired(ctx)
+		}
+	}
+}
+
 var (
 	// ErrInvalidCredentials is returned for every sign-in failure. An
 	// unknown user, a wrong password and a disabled user look the same.
@@ -182,61 +239,4 @@ type client struct {
 	name   string
 	id     string // the client's own ID, or empty
 	device Device // its platform defaults to browser for a browser session
-}
-
-// Service verifies credentials and issues and checks sessions.
-type Service struct {
-	db        *store.DB
-	q         *dbq.Queries
-	deps      Deps
-	hasher    *hasher
-	throttle  *throttle
-	codes     *deviceCodes
-	touchedMu sync.Mutex
-	touched   map[id.ID]time.Time
-}
-
-// Deps are auth's collaborators.
-type Deps struct {
-	Users *users.Service
-	// Settings name the local networks, which decide whether a device code
-	// is nearby.
-	Settings *config.Store
-	// Activity records sign-ins, failed sign-ins, users joining, and
-	// password changes.
-	Activity *activity.Service
-	// OnUserCreated runs in the transaction that creates a user, after the
-	// user row is inserted.
-	OnUserCreated func(ctx context.Context, tx *store.Tx, userID id.ID, created time.Time) error
-}
-
-// New returns a Service. Call Run to drop expired sessions and cast tokens.
-func New(db *store.DB, d Deps) *Service {
-	return &Service{
-		db:       db,
-		q:        dbq.New(db.Reader()),
-		deps:     d,
-		hasher:   newHasher(defaultParams),
-		throttle: newThrottle(),
-		codes:    newDeviceCodes(),
-		touched:  map[id.ID]time.Time{},
-	}
-}
-
-// dropExpiredEvery is how often Run drops expired sessions and cast tokens.
-const dropExpiredEvery = 5 * time.Minute
-
-// Run drops browser sessions idle for 30 days and expired cast tokens every
-// 5 minutes, until ctx ends.
-func (s *Service) Run(ctx context.Context) error {
-	t := time.NewTicker(dropExpiredEvery)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		case <-t.C:
-			s.dropExpired(ctx)
-		}
-	}
 }
