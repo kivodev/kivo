@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/egress"
-	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/health"
 )
 
@@ -40,7 +39,7 @@ func TestV3KeyStaysOutOfTheLog(t *testing.T) {
 	tmdbErr := scrub(errors.New(`Get "https://api.themoviedb.org/3/movie/1?api_key=`+k+`": dial tcp: refused`), k)
 
 	var out bytes.Buffer
-	logs := health.NewLogs(10, events.NewBus())
+	logs := health.NewLogs(10, nil)
 	log := slog.New(logs.Handler(slog.NewTextHandler(&out, nil)))
 	log.Warn("metadata: provider unavailable", "provider", "tmdb", "err", fetchErr)
 	log.Warn("identify: match failed", "err", tmdbErr)

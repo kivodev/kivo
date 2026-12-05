@@ -13,7 +13,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 )
 
 // TestEndToEnd runs the real server with real ffmpeg. It covers setup, a
@@ -43,7 +42,7 @@ func TestEndToEnd(t *testing.T) {
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	bus := events.NewBus()
-	go func() { done <- run(ctx, boot, health.NewLogs(100, bus), bus) }()
+	go func() { done <- run(ctx, boot, newLogs(100, bus), bus) }()
 	defer func() {
 		stop()
 		select {

@@ -10,25 +10,22 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/mmcdole/kivo/internal/events"
 )
 
-// Logs keeps the newest log records in memory for admins to read. It
-// publishes logsChanged for each line kept at Info or above. It is safe for
-// concurrent use.
+// Logs keeps the newest log records in memory for admins to read. It calls
+// onLine for each line kept at Info or above. It is safe for concurrent use.
 type Logs struct {
-	bus   *events.Bus
-	mu    sync.Mutex
-	lines []LogLine // a ring once full, with the oldest line at start
-	start int
-	seq   int64
+	onLine func()
+	mu     sync.Mutex
+	lines  []LogLine // a ring once full, with the oldest line at start
+	start  int
+	seq    int64
 }
 
-// NewLogs returns a Logs that keeps up to capacity lines and publishes on
-// bus.
-func NewLogs(capacity int, bus *events.Bus) *Logs {
-	return &Logs{bus: bus, lines: make([]LogLine, 0, capacity)}
+// NewLogs returns a Logs that keeps up to capacity lines and calls onLine
+// whenever a line at Info or above is kept.
+func NewLogs(capacity int, onLine func()) *Logs {
+	return &Logs{onLine: onLine, lines: make([]LogLine, 0, capacity)}
 }
 
 // Handler wraps next so that a copy of each record it handles is kept.
@@ -132,8 +129,8 @@ func (l *Logs) add(line LogLine) {
 		l.start = (l.start + 1) % len(l.lines)
 	}
 	l.mu.Unlock()
-	if line.Level >= slog.LevelInfo {
-		l.bus.Publish(events.Event{Kind: events.LogsChanged, Scope: events.Scope{AdminOnly: true}})
+	if line.Level >= slog.LevelInfo && l.onLine != nil {
+		l.onLine()
 	}
 }
 

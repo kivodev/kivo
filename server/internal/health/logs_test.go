@@ -6,22 +6,20 @@ import (
 	"fmt"
 	"log/slog"
 	"sync"
+	"sync/atomic"
 	"testing"
-	"testing/synctest"
 	"time"
-
-	"github.com/mmcdole/kivo/internal/events"
 )
 
 // logger returns a logger that logs into a fresh Logs of the given
 // capacity, and into out as the server's text log at level.
 func logger(capacity int, level slog.Level, out *bytes.Buffer) (*slog.Logger, *Logs) {
-	return loggerOn(events.NewBus(), capacity, level, out)
+	return loggerOn(nil, capacity, level, out)
 }
 
-// loggerOn is like logger, but its Logs publishes on bus.
-func loggerOn(bus *events.Bus, capacity int, level slog.Level, out *bytes.Buffer) (*slog.Logger, *Logs) {
-	logs := NewLogs(capacity, bus)
+// loggerOn is like logger, calling onLine for each kept line at Info or above.
+func loggerOn(onLine func(), capacity int, level slog.Level, out *bytes.Buffer) (*slog.Logger, *Logs) {
+	logs := NewLogs(capacity, onLine)
 	return slog.New(logs.Handler(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))), logs
 }
 
@@ -84,42 +82,20 @@ func TestLogsFollowTheLevel(t *testing.T) {
 	}
 }
 
-// Lines at Info and above publish logsChanged, with a burst of them making
-// one event. Debug lines, which every request logs, publish nothing.
+// Lines at Info and above invoke onLine. Debug lines, which every request
+// logs, do not.
 func TestLogsPublish(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		bus := events.NewBus()
-		defer bus.Close()
-		sub := bus.Subscribe(func(events.Scope) bool { return true })
-		defer sub.Close()
-		heard := func() int {
-			n := 0
-			for {
-				select {
-				case e := <-sub.C():
-					if e.Kind == events.LogsChanged && e.Scope.AdminOnly {
-						n++
-					}
-				default:
-					return n
-				}
-			}
-		}
-		log, _ := loggerOn(bus, 10, slog.LevelDebug, &bytes.Buffer{})
-		log.Debug("api: request")
-		time.Sleep(2 * time.Second)
-		synctest.Wait()
-		if n := heard(); n != 0 {
-			t.Fatalf("a Debug line published %d events", n)
-		}
-		log.Info("scan: finished")
-		log.Warn("metadata: TMDb is slow")
-		time.Sleep(2 * time.Second)
-		synctest.Wait()
-		if n := heard(); n != 1 {
-			t.Errorf("two lines published %d events; want 1", n)
-		}
-	})
+	var calls atomic.Int32
+	log, _ := loggerOn(func() { calls.Add(1) }, 10, slog.LevelDebug, &bytes.Buffer{})
+	log.Debug("api: request")
+	if n := calls.Load(); n != 0 {
+		t.Fatalf("a Debug line triggered %d callbacks", n)
+	}
+	log.Info("scan: finished")
+	log.Warn("metadata: TMDb is slow")
+	if n := calls.Load(); n != 2 {
+		t.Errorf("two lines triggered %d callbacks; want 2", n)
+	}
 }
 
 // The download matches the text log byte for byte, including groups and

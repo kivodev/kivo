@@ -244,11 +244,11 @@ func newEnv(t *testing.T, o serving) *env {
 	e.d = Deps{
 		Catalog: e.b.Catalog, Users: users.New(db, bus), Query: query.New(db), Settings: settings,
 		Tasks: tasks.New(db, settings, events.NewBus(), tasks.Options{}), Events: bus,
-		Logs: health.NewLogs(1000, events.NewBus()),
+		Logs: health.NewLogs(1000, nil),
 	}
 	e.asks = &asks{r: e.d.Tasks, by: map[string][]id.ID{}}
 	e.d.Activity = activity.New(db, events.NewBus())
-	e.d.Auth = auth.New(db, auth.Deps{Users: e.d.Users, Settings: settings, Activity: e.d.Activity})
+	e.d.Auth = auth.New(db, auth.Deps{Users: e.d.Users, Settings: settings, Activity: e.d.Activity, OnUserCreated: userstate.CreateMyList})
 	e.d.Metadata = metadata.New(db, metadata.Deps{Catalog: e.b.Catalog, Imager: fakeImager{}, Settings: e.d.Settings, Events: e.d.Events, Tasks: e.asks, CacheDir: t.TempDir(), ImageDir: t.TempDir()}, metadata.Options{})
 	e.b.Catalog.OnPersonMerge(userstate.MovePersonInQueries)
 	e.d.Userstate = userstate.New(db, userstate.Deps{Catalog: e.b.Catalog, Settings: settings, Activity: e.d.Activity, Events: e.d.Events})

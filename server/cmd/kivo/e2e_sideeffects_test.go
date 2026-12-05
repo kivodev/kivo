@@ -11,7 +11,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/playback"
 )
@@ -44,7 +43,7 @@ func TestSideEffects(t *testing.T) {
 	defer func() { w.sub.Close() }()
 	ctx, stop := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, boot, health.NewLogs(100, bus), bus) }()
+	go func() { done <- run(ctx, boot, newLogs(100, bus), bus) }()
 	defer func() {
 		stop()
 		if err := <-done; err != nil {

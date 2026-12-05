@@ -12,7 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/auth/dbq"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
-	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 // CreateUser creates a user with a password, as when an admin adds someone
@@ -139,8 +138,10 @@ func (s *Service) createUser(ctx context.Context, tx *store.Tx, u users.NewUser,
 	if err != nil {
 		return users.User{}, err
 	}
-	if err := userstate.CreateMyList(ctx, tx, out.ID, out.Created); err != nil {
-		return users.User{}, err
+	if s.deps.OnUserCreated != nil {
+		if err := s.deps.OnUserCreated(ctx, tx, out.ID, out.Created); err != nil {
+			return users.User{}, err
+		}
 	}
 	err = dbq.New(tx).InsertPassword(ctx, dbq.InsertPasswordParams{
 		ID: id.New(), UserID: out.ID, Secret: phc, Now: time.Now().UnixMilli(),

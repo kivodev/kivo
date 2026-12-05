@@ -205,6 +205,9 @@ type Deps struct {
 	// Activity records sign-ins, failed sign-ins, users joining, and
 	// password changes.
 	Activity *activity.Service
+	// OnUserCreated runs in the transaction that creates a user, after the
+	// user row is inserted.
+	OnUserCreated func(ctx context.Context, tx *store.Tx, userID id.ID, created time.Time) error
 }
 
 // New returns a Service. Call Run to drop expired sessions and cast tokens.
