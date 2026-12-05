@@ -294,7 +294,7 @@ class BookPlayerModelTest {
 
     @Test
     fun aChapterChosenAfterEndOfChapterPausedRestartsTheTimerForThatChapter() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.model.setSpeed(1.0)
         h.at(100_000)

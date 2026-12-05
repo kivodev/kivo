@@ -1025,6 +1025,7 @@ final class watch.kivo.player.core.books/BookProgress { // watch.kivo.player.cor
     final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/String? = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Boolean = ...): watch.kivo.player.core.books/BookProgress // watch.kivo.player.core.books/BookProgress.copy|copy(kotlin.Int;kotlin.Int;kotlin.String?;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.books/BookProgress.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.books/BookProgress.hashCode|hashCode(){}[0]
+    final fun listeningMs(kotlin/Double): kotlin/Long // watch.kivo.player.core.books/BookProgress.listeningMs|listeningMs(kotlin.Double){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.books/BookProgress.toString|toString(){}[0]
 }
 
@@ -2069,6 +2070,7 @@ final class watch.kivo.player.core.session/BookPlayerModel { // watch.kivo.playe
     final val state // watch.kivo.player.core.session/BookPlayerModel.state|{}state[0]
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.session/BookPlayerState> // watch.kivo.player.core.session/BookPlayerModel.state.<get-state>|<get-state>(){}[0]
 
+    final fun load(kotlin/String) // watch.kivo.player.core.session/BookPlayerModel.load|load(kotlin.String){}[0]
     final fun nextChapter() // watch.kivo.player.core.session/BookPlayerModel.nextChapter|nextChapter(){}[0]
     final fun pause() // watch.kivo.player.core.session/BookPlayerModel.pause|pause(){}[0]
     final fun play(kotlin/String, kotlin/Long? = ...) // watch.kivo.player.core.session/BookPlayerModel.play|play(kotlin.String;kotlin.Long?){}[0]
@@ -2086,13 +2088,16 @@ final class watch.kivo.player.core.session/BookPlayerModel { // watch.kivo.playe
     final fun togglePlay() // watch.kivo.player.core.session/BookPlayerModel.togglePlay|togglePlay(){}[0]
 
     final object Companion { // watch.kivo.player.core.session/BookPlayerModel.Companion|null[0]
+        final const val SLEEP_RESTART_MS // watch.kivo.player.core.session/BookPlayerModel.Companion.SLEEP_RESTART_MS|{}SLEEP_RESTART_MS[0]
+            final fun <get-SLEEP_RESTART_MS>(): kotlin/Long // watch.kivo.player.core.session/BookPlayerModel.Companion.SLEEP_RESTART_MS.<get-SLEEP_RESTART_MS>|<get-SLEEP_RESTART_MS>(){}[0]
+
         final val SPEEDS // watch.kivo.player.core.session/BookPlayerModel.Companion.SPEEDS|{}SPEEDS[0]
             final fun <get-SPEEDS>(): kotlin.collections/List<kotlin/Double> // watch.kivo.player.core.session/BookPlayerModel.Companion.SPEEDS.<get-SPEEDS>|<get-SPEEDS>(){}[0]
     }
 }
 
 final class watch.kivo.player.core.session/BookPlayerState { // watch.kivo.player.core.session/BookPlayerState|null[0]
-    constructor <init>(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.player/PlayerFailure? = ...) // watch.kivo.player.core.session/BookPlayerState.<init>|<init>(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.player.PlayerFailure?){}[0]
+    constructor <init>(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.books/SleepChoice? = ..., watch.kivo.player.core.player/PlayerFailure? = ...) // watch.kivo.player.core.session/BookPlayerState.<init>|<init>(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.books.SleepChoice?;watch.kivo.player.core.player.PlayerFailure?){}[0]
 
     final val chapters // watch.kivo.player.core.session/BookPlayerState.chapters|{}chapters[0]
         final fun <get-chapters>(): watch.kivo.player.core.books/BookChapters? // watch.kivo.player.core.session/BookPlayerState.chapters.<get-chapters>|<get-chapters>(){}[0]
@@ -2108,6 +2113,8 @@ final class watch.kivo.player.core.session/BookPlayerState { // watch.kivo.playe
         final fun <get-progress>(): watch.kivo.player.core.books/BookProgress? // watch.kivo.player.core.session/BookPlayerState.progress.<get-progress>|<get-progress>(){}[0]
     final val sleep // watch.kivo.player.core.session/BookPlayerState.sleep|{}sleep[0]
         final fun <get-sleep>(): watch.kivo.player.core.books/SleepState // watch.kivo.player.core.session/BookPlayerState.sleep.<get-sleep>|<get-sleep>(){}[0]
+    final val sleepRestart // watch.kivo.player.core.session/BookPlayerState.sleepRestart|{}sleepRestart[0]
+        final fun <get-sleepRestart>(): watch.kivo.player.core.books/SleepChoice? // watch.kivo.player.core.session/BookPlayerState.sleepRestart.<get-sleepRestart>|<get-sleepRestart>(){}[0]
     final val speed // watch.kivo.player.core.session/BookPlayerState.speed|{}speed[0]
         final fun <get-speed>(): kotlin/Double // watch.kivo.player.core.session/BookPlayerState.speed.<get-speed>|<get-speed>(){}[0]
     final val work // watch.kivo.player.core.session/BookPlayerState.work|{}work[0]
@@ -2116,6 +2123,7 @@ final class watch.kivo.player.core.session/BookPlayerState { // watch.kivo.playe
         final fun <get-workId>(): kotlin/String? // watch.kivo.player.core.session/BookPlayerState.workId.<get-workId>|<get-workId>(){}[0]
 
     final fun component1(): kotlin/String? // watch.kivo.player.core.session/BookPlayerState.component1|component1(){}[0]
+    final fun component10(): watch.kivo.player.core.player/PlayerFailure? // watch.kivo.player.core.session/BookPlayerState.component10|component10(){}[0]
     final fun component2(): watch.kivo.player.api.models/WorkDetail? // watch.kivo.player.core.session/BookPlayerState.component2|component2(){}[0]
     final fun component3(): kotlin/Boolean // watch.kivo.player.core.session/BookPlayerState.component3|component3(){}[0]
     final fun component4(): watch.kivo.player.core.player/PlayerState // watch.kivo.player.core.session/BookPlayerState.component4|component4(){}[0]
@@ -2123,8 +2131,8 @@ final class watch.kivo.player.core.session/BookPlayerState { // watch.kivo.playe
     final fun component6(): watch.kivo.player.core.books/BookProgress? // watch.kivo.player.core.session/BookPlayerState.component6|component6(){}[0]
     final fun component7(): kotlin/Double // watch.kivo.player.core.session/BookPlayerState.component7|component7(){}[0]
     final fun component8(): watch.kivo.player.core.books/SleepState // watch.kivo.player.core.session/BookPlayerState.component8|component8(){}[0]
-    final fun component9(): watch.kivo.player.core.player/PlayerFailure? // watch.kivo.player.core.session/BookPlayerState.component9|component9(){}[0]
-    final fun copy(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.player/PlayerFailure? = ...): watch.kivo.player.core.session/BookPlayerState // watch.kivo.player.core.session/BookPlayerState.copy|copy(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.player.PlayerFailure?){}[0]
+    final fun component9(): watch.kivo.player.core.books/SleepChoice? // watch.kivo.player.core.session/BookPlayerState.component9|component9(){}[0]
+    final fun copy(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.books/SleepChoice? = ..., watch.kivo.player.core.player/PlayerFailure? = ...): watch.kivo.player.core.session/BookPlayerState // watch.kivo.player.core.session/BookPlayerState.copy|copy(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.books.SleepChoice?;watch.kivo.player.core.player.PlayerFailure?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/BookPlayerState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/BookPlayerState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.session/BookPlayerState.toString|toString(){}[0]
