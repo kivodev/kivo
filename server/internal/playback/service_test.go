@@ -279,7 +279,7 @@ type fixture struct {
 }
 
 // deps returns the fixture's services, with tasks to prepare downloads.
-func (f *fixture) deps(t Tasks) Deps {
+func (f *fixture) deps(t tasks.Enqueuer) Deps {
 	return Deps{
 		Catalog: f.b.Catalog, Users: f.users, Auth: f.auth, Userstate: f.state, Transcoder: f.tc, Settings: f.cfg, Markers: f.markers, Tasks: t,
 		Activity: f.activity, Subtitles: f.subtitles, Previews: f.previews, Accelerators: f.accel, Events: f.bus,

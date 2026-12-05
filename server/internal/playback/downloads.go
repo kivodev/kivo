@@ -16,12 +16,6 @@ import (
 	"github.com/mmcdole/kivo/internal/users"
 )
 
-// Tasks enqueues a task's items to be done now. tasks.Runner implements
-// it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // The tasks playback runs.
 const (
 	TaskPrepareDownloads = "prepare-downloads" // prepares each download's subtitle, then its conversion

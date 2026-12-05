@@ -94,6 +94,18 @@ func Every(interval func(config.Settings) time.Duration) Schedule {
 	return Schedule{every: &interval}
 }
 
+// Enqueuer schedules items of a task to run now. *Runner implements it.
+type Enqueuer interface {
+	Enqueue(task string, items ...id.ID)
+}
+
+// StepEnqueuer also schedules items of a step task on behalf of an owner item.
+// *Runner implements it.
+type StepEnqueuer interface {
+	Enqueuer
+	EnqueueFor(owner id.ID, task string, items ...id.ID)
+}
+
 // Work is what a task does. It is a Func or Items.
 type Work interface{ work() }
 

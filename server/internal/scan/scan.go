@@ -48,11 +48,6 @@ type Options struct {
 	OpenFolder func(path string) (fs.FS, func() error, error)
 }
 
-// Tasks enqueues items to be done now. tasks.Runner implements it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // Identifier identifies the folders of files that are probed but not yet
 // identified. Scanned asks for a library's to be identified now. Reidentify
 // marks files' folders, in the caller's transaction, to be identified
@@ -82,7 +77,7 @@ type Subtitles interface {
 // Deps are a Scanner's collaborators.
 type Deps struct {
 	Catalog *catalog.Catalog
-	Tasks   Tasks
+	Tasks   tasks.Enqueuer
 	Prober  Prober
 	// Settings turns file watching on and off. The watcher runs while the
 	// setting is on.

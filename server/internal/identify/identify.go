@@ -47,13 +47,6 @@ type Identifier struct {
 	folders keylock.Locks[string]
 }
 
-// Tasks enqueues items to be done now, or on behalf of an item of the task
-// a task is a step of. tasks.Runner implements it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-	EnqueueFor(owner id.ID, task string, items ...id.ID)
-}
-
 // Markers asks for markers for a library's episodes that got versions,
 // whether by a match or by an admin's fix. It is called in the transaction
 // that places the versions. *markers.Service implements it.
@@ -70,7 +63,7 @@ type Deps struct {
 	// Activity records the files a scan added.
 	Activity *activity.Service
 	// Tasks identifies the folders of the files enqueued.
-	Tasks Tasks
+	Tasks tasks.StepEnqueuer
 	// Markers finds markers for the episodes placed.
 	Markers Markers
 	// ScanStep is where the identify task shows: as the last step of a

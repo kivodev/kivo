@@ -17,6 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/previews"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
+	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
@@ -78,7 +79,7 @@ type Deps struct {
 	// Markers gives a play its chapters and markers.
 	Markers *markers.Service
 	// Tasks prepares downloads.
-	Tasks Tasks
+	Tasks tasks.Enqueuer
 	// Activity records each play's start.
 	Activity *activity.Service
 	// Subtitles gives the embedded subtitles the subtitles package

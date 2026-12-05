@@ -9,7 +9,6 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/health"
-	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/markers/detect"
 	"github.com/mmcdole/kivo/internal/media"
@@ -32,16 +31,11 @@ type Media interface {
 	Capabilities() media.Capabilities
 }
 
-// Tasks enqueues items to be done now. tasks.Runner implements it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // Deps are the service's collaborators and folders.
 type Deps struct {
 	Catalog *catalog.Catalog
 	Media   Media
-	Tasks   Tasks
+	Tasks   tasks.Enqueuer
 	// Settings holds the accelerator setting, which picks the device that
 	// may decode keyframes.
 	Settings *config.Store

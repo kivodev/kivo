@@ -40,18 +40,13 @@ type Imager interface {
 	Image(ctx context.Context, src string, outs []media.ImageOut) ([]byte, error)
 }
 
-// Tasks enqueues items to be done now. tasks.Runner implements it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // Deps are the service's collaborators and folders.
 type Deps struct {
 	Catalog  *catalog.Catalog
 	Imager   Imager
 	Settings *config.Store
 	Events   *events.Bus
-	Tasks    Tasks
+	Tasks    tasks.Enqueuer
 	CacheDir string // the server's cache directory; artwork goes in its images folder
 	ImageDir string // data/images, where uploaded artwork's originals are kept
 }

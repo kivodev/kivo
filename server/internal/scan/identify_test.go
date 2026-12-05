@@ -61,7 +61,7 @@ func (f *flow) wire(lost bool) {
 	f.settings = settings
 	f.r = tasks.New(db, settings, events.NewBus(), tasks.Options{})
 	f.asks = &fakeTasks{}
-	var ask identify.Tasks = asking{f.asks, f.r}
+	var ask tasks.StepEnqueuer = asking{f.asks, f.r}
 	if lost {
 		ask = f.asks
 	}

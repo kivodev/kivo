@@ -38,12 +38,6 @@ type Media interface {
 	Subtitles(ctx context.Context, req media.SubtitlesRequest) error
 }
 
-// Tasks enqueues a task's items to be done now. tasks.Runner implements
-// it.
-type Tasks interface {
-	Enqueue(task string, items ...id.ID)
-}
-
 // Deps are the service's collaborators and folders.
 type Deps struct {
 	Catalog *catalog.Catalog
@@ -54,7 +48,7 @@ type Deps struct {
 	// Settings hold the OpenSubtitles credentials.
 	Settings *config.Store
 	Media    Media
-	Tasks    Tasks
+	Tasks    tasks.Enqueuer
 	// CacheDir is cache/. Extracted subtitles go in its subtitles/ folder,
 	// and the fonts they use go in its fonts/ folder.
 	CacheDir string
