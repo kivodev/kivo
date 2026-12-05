@@ -2,272 +2,142 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Settings: who's signed in, opening Account; a page per topic, each
-/// holding the account's settings, kept on the server for every app the
-/// user signs in on, and this Apple TV's own; Home and Libraries; and
-/// About. Each change applies at once and says nothing unless it fails.
+/// A topic of Settings, in the order the list shows them.
+private enum SettingsTopic: CaseIterable, Identifiable {
+    case account, playback, audio, subtitles, quality, home, libraries, about
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .account: String(localized: "Account")
+        case .playback: String(localized: "Playback")
+        case .audio: String(localized: "Audio")
+        case .subtitles: String(localized: "Subtitles")
+        case .quality: String(localized: "Quality")
+        case .home: String(localized: "Home")
+        case .libraries: String(localized: "Libraries")
+        case .about: String(localized: "About")
+        }
+    }
+}
+
+/// Settings, as the Samsung and LG TVs lay theirs out: the topics in a list
+/// at the left, and the one focused there, at once, at the right: the
+/// account's settings, kept on the server for every app the user signs in
+/// on, and this Apple TV's own. Right or Select goes into a topic and Left
+/// or Menu comes back to the entry it left; Menu on the list is the
+/// app's. Each change applies at once and says nothing unless it fails.
 struct SettingsView: View {
     @Environment(ServerModel.self) private var server
-
-    var body: some View {
-        List {
-            Section {
-                NavigationLink { AccountSettingsView() } label: {
-                    VStack(alignment: .leading, spacing: KivoTokens.spacing) {
-                        Text(server.user?.username ?? "")
-                        Text(String(localized: "Signed in to \(server.serverName)"))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            Section {
-                NavigationLink(String(localized: "Playback")) { PlaybackSettingsView() }
-                NavigationLink(String(localized: "Audio")) { AudioSettingsView() }
-                NavigationLink(String(localized: "Subtitles")) { SubtitleSettingsView() }
-                NavigationLink(String(localized: "Quality")) { QualitySettingsView() }
-                NavigationLink(String(localized: "Home")) { HomeRowsSettingsView() }
-                NavigationLink(String(localized: "Libraries")) { LibrariesSettingsView() }
-            }
-            Section {
-                NavigationLink(String(localized: "About")) { AboutView() }
-            }
-        }
-        .frame(maxWidth: 1100)
-    }
-}
-
-/// Account: who's signed in, to which server, then Switch account and
-/// Change server, which sign this Apple TV out for a sign-in code or for
-/// choosing a server, Link a device, and Sign out. Each sign-out asks first.
-private struct AccountSettingsView: View {
-    private enum Action: Identifiable {
-        case switchAccount, changeServer, signOut
-        var id: Self { self }
-    }
-
-    @Environment(AppModel.self) private var app
-    @Environment(ServerModel.self) private var server
-    @State private var confirming: Action?
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 10) {
-            Text("\(server.user?.username ?? "") · \(server.serverName)")
-                .font(.headline)
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, KivoTokens.spacing * 4)
-            List {
-                Button(String(localized: "Switch account")) { confirming = .switchAccount }
-                Button(String(localized: "Change server")) { confirming = .changeServer }
-                NavigationLink(String(localized: "Link a device")) { LinkDeviceView() }
-                Button(String(localized: "Sign out")) { confirming = .signOut }
-            }
-        }
-        .frame(maxWidth: 1100)
-        .navigationTitle(String(localized: "Account"))
-        .confirmationDialog(title, isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }), titleVisibility: .visible, presenting: confirming) { action in
-            Button(label(action), role: .destructive) {
-                if action == .changeServer { app.core.changeServer() }
-                Task { await server.signOut() }
-            }
-            Button(String(localized: "Cancel"), role: .cancel) {}
-        } message: { action in
-            switch action {
-            case .switchAccount: Text("Signs out this Apple TV and shows a sign-in code.")
-            case .changeServer: Text("Signs out this Apple TV and looks for servers.")
-            case .signOut: EmptyView()
-            }
-        }
-    }
-
-    private var title: String {
-        switch confirming {
-        case .switchAccount: String(localized: "Switch account?")
-        case .changeServer: String(localized: "Change server?")
-        case .signOut, nil: ThisDevice.signOutQuestion
-        }
-    }
-
-    private func label(_ action: Action) -> String {
-        switch action {
-        case .switchAccount: String(localized: "Switch account")
-        case .changeServer: String(localized: "Change server")
-        case .signOut: String(localized: "Sign out")
-        }
-    }
-}
-
-/// [all] with the item [id] swapped with the next one up ([by] -1) or down
-/// (1) among those [listed], the others staying where they are; [all]
-/// itself when there's none.
-func moved<Item>(_ all: [Item], id: String, by: Int, of key: (Item) -> String, listed: (Item) -> Bool) -> [Item] {
-    let shown = all.filter(listed)
-    guard let from = shown.firstIndex(where: { key($0) == id }), shown.indices.contains(from + by),
-          let a = all.firstIndex(where: { key($0) == id }),
-          let b = all.firstIndex(where: { key($0) == key(shown[from + by]) })
-    else { return all }
-    var result = all
-    result.swapAt(a, b)
-    return result
-}
-
-/// A row of the Home or Libraries page: its switch, with Move up and Move down beside it.
-private struct OrderedRow<Title: View>: View {
-    let on: Binding<Bool>
-    let canMoveUp: Bool
-    let canMoveDown: Bool
-    let move: (Int) -> Void
-    @ViewBuilder let title: () -> Title
-
-    var body: some View {
-        HStack(spacing: KivoTokens.spacing * 6) {
-            Toggle(isOn: on, label: title)
-            Button { move(-1) } label: {
-                Image(systemName: "chevron.up").accessibilityLabel(Text("Move up"))
-            }
-            .disabled(!canMoveUp)
-            Button { move(1) } label: {
-                Image(systemName: "chevron.down").accessibilityLabel(Text("Move down"))
-            }
-            .disabled(!canMoveDown)
-        }
-    }
-}
-
-/// Home: the rows the TV shows in order, each shown or not and moved up or
-/// down, and Reset Home, kept on the server. Each change shows at once and
-/// goes back with why if the server refuses it.
-private struct HomeRowsSettingsView: View {
-    @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
-    /// Every row of Home, in order, though the TV lists only the rows it shows.
-    @State private var rows: [HomeRowInfo] = []
-    @State private var failure: SaveFailure?
-
-    /// The rows the TV lists: the kinds Home shows here, and no audiobooks library's.
-    private static func listed(_ row: HomeRowInfo) -> Bool {
-        ShownRow.kinds.contains(row.kind) && row.library?.kind != .audiobooks
-    }
+    @State private var store = SettingsStore()
+    /// The topic whose settings the right panel shows.
+    @State private var shown = SettingsTopic.account
+    /// Focus is in the right panel. While it is, only the shown entry of the list takes it,
+    /// so Left comes back to the entry it left, not whichever is nearest.
+    @State private var inPane = false
+    @FocusState private var entry: SettingsTopic?
+    /// The right panel's first stop, for Select on an entry to move focus to.
+    @FocusState private var paneFirst: Bool
 
     var body: some View {
-        let listed = rows.filter(Self.listed)
-        List {
-            Section {
-                ForEach(listed, id: \.id) { row in
-                    OrderedRow(
-                        on: Binding(get: { row.shown }, set: { shown in
-                            change { $0.map { $0.id == row.id ? HomeRowInfo(id: $0.id, kind: $0.kind, shown: shown, library: $0.library, list: $0.list, broken: $0.broken) : $0 } }
-                        }),
-                        canMoveUp: row.id != listed.first?.id,
-                        canMoveDown: row.id != listed.last?.id,
-                        move: { by in change { moved($0, id: row.id, by: by, of: \.id, listed: Self.listed) } }
-                    ) {
-                        Text(homeRowTitle(kind: row.kind, libraryName: row.library?.name, listName: row.list?.name))
-                    }
+        HStack(alignment: .top, spacing: 0) {
+            list
+            Rectangle()
+                .fill(palette.border)
+                .frame(width: 1)
+                .frame(maxHeight: .infinity)
+                .padding(.horizontal, KivoTokens.spacing * 12)
+            pane
+        }
+        .padding(.horizontal, 80)
+        .padding(.top, 40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .environment(store)
+        .environment(\.settingsPaneFocused, $inPane)
+        .defaultFocus($entry, .account)
+        .onChange(of: entry) { _, now in
+            guard let now else { return }
+            shown = now
+            inPane = false
+        }
+        .task { await store.load(using: server) }
+    }
+
+    private var list: some View {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
+            // The sidebar's pill names the tab, so the heading only keeps its room: the entries line up with the section's cards.
+            Text("Settings")
+                .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
+                .padding(.bottom, KivoTokens.spacing * 6)
+                .hidden()
+                .accessibilityHidden(true)
+            ForEach(SettingsTopic.allCases) { topic in
+                Button { paneFirst = true } label: {
+                    Text(topic.title).kivoStyle(KivoTokens.TextSize.base, weight: KivoTokens.Weight.medium)
                 }
-            }
-            Section {
-                Button(String(localized: "Reset Home")) { reset() }
-            }
-            if let failure {
-                Section { FailureRow(message: String(localized: "Couldn't save. \(failure.message)"), retry: failure.retry) }
+                .buttonStyle(EntryStyle(shown: shown == topic))
+                .focusEffectDisabled()
+                .focused($entry, equals: topic)
+                .disabled(inPane && shown != topic)
             }
         }
-        .frame(maxWidth: 1300)
-        .navigationTitle(String(localized: "Home"))
-        .task {
-            for await load in server.session.library.homeRows() {
-                if let read = load.getOrNull() as? [HomeRowInfo] { rows = read }
-            }
+        .frame(width: 380, alignment: .leading)
+        // Right goes to the section's first row, as Select does, not to whichever row is level with the entry.
+        .onMoveCommand { direction in
+            if direction == .right { paneFirst = true }
         }
+        .focusSection()
     }
 
-    private func change(_ transform: ([HomeRowInfo]) -> [HomeRowInfo]) {
-        let before = rows
-        rows = transform(rows)
-        let after = rows
-        save { try await server.session.library.setHomeRows(rows: after.map { HomeRowChange(id: $0.id, shown: $0.shown) }) } undo: { rows = before }
-    }
-
-    private func reset() {
-        save {
-            let done = try await server.session.library.resetHomeRows()
-            if let reset = done.getOrNull() as? [HomeRowInfo] { rows = reset }
-            return done
-        } undo: {}
-    }
-
-    private func save<T: AnyObject>(_ send: @escaping () async throws -> Done<T>, undo: @escaping () -> Void) {
-        Task {
-            guard let done = try? await send() else { return }
-            if let problem = done.problemOrNull() {
-                undo()
-                failure = SaveFailure(message: problem.sentence) { save(send, undo: undo) }
-            } else {
-                failure = nil
+    private var pane: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: KivoTokens.spacing * 8) {
+                Text(shown.title)
+                    .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
+                    .foregroundStyle(palette.text)
+                content
             }
+            .frame(maxWidth: 1000, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, 60)
+        }
+        .id(shown)
+        .focusSection()
+        // Menu goes back to the list's entry, where Menu again is the app's.
+        .onExitCommand { entry = shown }
+    }
+
+    @ViewBuilder private var content: some View {
+        switch shown {
+        case .account: AccountSection(first: $paneFirst)
+        case .playback: PlaybackSection(first: $paneFirst)
+        case .audio: AudioSection(first: $paneFirst)
+        case .subtitles: SubtitlesSection(first: $paneFirst)
+        case .quality: QualitySection(first: $paneFirst)
+        case .home: HomeSection(first: $paneFirst)
+        case .libraries: LibrariesSection(first: $paneFirst)
+        case .about: AboutSection(first: $paneFirst)
         }
     }
 }
 
-/// Libraries: the libraries the TV shows in the user's order, each pinned
-/// to the tab bar or under More libraries, and moved up or down, kept on
-/// the server with the rest, audiobooks too, where they were.
-private struct LibrariesSettingsView: View {
-    @Environment(ServerModel.self) private var server
-    @State private var order: [Library] = []
-    @State private var pinned: Set<String> = []
-    @State private var failure: SaveFailure?
+/// A topic in the list: lit white with dark text while focused, on a
+/// quiet fill while its settings are the ones showing, and bare and muted otherwise.
+private struct EntryStyle: ButtonStyle {
+    let shown: Bool
+    @Environment(\.isFocused) private var focused
+    @Environment(\.kivoPalette) private var palette
 
-    private static func listed(_ library: Library) -> Bool {
-        library.kind != .audiobooks
-    }
-
-    var body: some View {
-        let listed = order.filter(Self.listed)
-        List {
-            Section {
-                ForEach(listed, id: \.id) { library in
-                    OrderedRow(
-                        on: Binding(get: { pinned.contains(library.id) }, set: { pin in
-                            if pin { pinned.insert(library.id) } else { pinned.remove(library.id) }
-                            save()
-                        }),
-                        canMoveUp: library.id != listed.first?.id,
-                        canMoveDown: library.id != listed.last?.id,
-                        move: { by in
-                            order = moved(order, id: library.id, by: by, of: \.id, listed: Self.listed)
-                            save()
-                        }
-                    ) {
-                        Label(library.name, systemImage: library.symbol)
-                    }
-                }
-            } footer: {
-                Text("Libraries turned off are listed under More libraries.")
-            }
-            if let failure {
-                Section { FailureRow(message: String(localized: "Couldn't save. \(failure.message)"), retry: failure.retry) }
-            }
-        }
-        .frame(maxWidth: 1300)
-        .navigationTitle(String(localized: "Libraries"))
-        .onAppear {
-            order = server.libraries
-            pinned = Set(server.libraries.filter(\.pinned).map(\.id))
-        }
-    }
-
-    private func save() {
-        let choices = order.map { LibraryChoice(id: $0.id, pinned: pinned.contains($0.id)) }
-        Task {
-            guard let done = try? await server.session.account.setLibraries(choices: choices) else { return }
-            if let problem = done.problemOrNull() {
-                failure = SaveFailure(message: problem.sentence, retry: save)
-            } else {
-                failure = nil
-                server.reloadLibraries()
-            }
-        }
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(focused ? palette.bg : shown ? palette.text : palette.textMuted)
+            .padding(.horizontal, KivoTokens.spacing * 7)
+            .padding(.vertical, KivoTokens.spacing * 4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(focused ? palette.text : shown ? palette.surfaceHover : Color.clear, in: RoundedRectangle(cornerRadius: 16))
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.easeOut(duration: 0.12), value: focused)
     }
 }

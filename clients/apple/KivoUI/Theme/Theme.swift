@@ -25,11 +25,17 @@ public extension View {
             .tint(palette.accent)
     }
 
-    /// The card shadow, or any of the palette's layered shadows.
-    func kivoShadow(_ layers: [KivoShadow]) -> some View {
+    /// The card shadow, or any of the palette's layered shadows. Not on the
+    /// Apple TV, where each is a blur drawn per card at rest, which a small
+    /// box feels in scrolling and the system's focus effect makes up for.
+    @ViewBuilder func kivoShadow(_ layers: [KivoShadow]) -> some View {
+        #if os(tvOS)
+        self
+        #else
         layers.reduce(AnyView(self)) { view, layer in
             AnyView(view.shadow(color: layer.color, radius: layer.radius, x: layer.x, y: layer.y))
         }
+        #endif
     }
 }
 

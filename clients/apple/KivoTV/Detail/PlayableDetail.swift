@@ -6,7 +6,8 @@ import SwiftUI
 /// Play or Resume, with Play from beginning beside Resume, My List,
 /// watched, the version, audio and subtitle choices, which carry into
 /// playback, and ⋯. An episode has its series above its title, which
-/// opens the series, and its season's episodes below, opening on it. Then
+/// opens the series, its overview running to seven lines, and its season's
+/// episodes below, opening on it and marking it as the one being viewed. Then
 /// more like this, trailers, cast, extras and collections.
 struct PlayableDetail: View {
     let work: WorkSummary
@@ -37,12 +38,12 @@ struct PlayableDetail: View {
                         .buttonStyle(.borderless)
                         .font(.headline)
                 }
-                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres), overview: page.work.map { $0.overview } ?? " ")
+                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres), overview: page.work.map { $0.overview } ?? " ", overviewLines: work.episode == nil ? 3 : 7)
                 actions
             }
         } rows: {
             if let episode = work.episode {
-                SeasonRow(title: String(localized: "Season \(episode.seasonNumber)"), episodes: page.episodes?.getOrNull() as? [WorkSummary], focus: work.id)
+                SeasonRow(title: String(localized: "Season \(episode.seasonNumber)"), episodes: page.episodes?.getOrNull() as? [WorkSummary], focus: work.id, viewing: work.id)
             }
             if let read = page.work {
                 DetailRows(work: read)

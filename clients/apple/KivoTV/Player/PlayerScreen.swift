@@ -43,7 +43,8 @@ struct PlayerScreen: View {
     }
 }
 
-/// The transport bar's menus as the play has them: Audio with the
+/// The transport bar's items as the play has them: Next Episode where
+/// there is one, then the menus: Audio with the
 /// dialogue boost, Subtitles with Off and, where it can, Search subtitles,
 /// Quality and, with several, Version. Each is left out with nothing to
 /// choose; a download plays only what it kept.
@@ -55,6 +56,8 @@ struct PlayerMenus: Equatable {
         let chosen: Bool
     }
 
+    /// Whether there is a next episode, which Next Episode plays.
+    var hasNext = false
     var audio: [Choice] = []
     /// Whether the dialogue boost is on, where the play offers it.
     var boost: Bool?
@@ -65,6 +68,7 @@ struct PlayerMenus: Equatable {
 
     @MainActor
     init(_ playback: VideoPlayback) {
+        hasNext = playback.next != nil
         guard let version = playback.version else { return }
         let audio = version.tracks.filter { $0.type == .audio && playback.offers($0) }
         if audio.count > 1 {
@@ -156,18 +160,24 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var ending: Task<Void, Never>?
         private var selection: NSObjectProtocol?
         private var presented = false
+        private var failure: PlayerFailureWords?
         private weak var alert: UIAlertController?
 
-        /// Presents the player from [presenter], once.
+        /// Presents the player from [presenter], once; a stopped play that
+        /// was said before it was up is said now.
         func present(from presenter: UIViewController) {
             guard !presented, let controller, presenter.view.window != nil else { return }
             presented = true
-            presenter.present(controller, animated: true)
+            presenter.present(controller, animated: true) { [weak self] in
+                guard let self else { return }
+                show(failure)
+            }
         }
 
         /// Says why the play stopped, over the player, with Try again,
         /// another version where there is one, and Back, which leaves it.
         func show(_ failure: PlayerFailureWords?) {
+            self.failure = failure
             guard let controller, let playback else { return }
             guard let failure else {
                 alert?.dismiss(animated: true)
@@ -283,10 +293,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         }
 
         /// Keeps when the play would end, "Ends at 9:41 PM", under the
-        /// title the system's player shows, as playing, pausing and
-        /// seeking move it.
+        /// title the system's player shows, as playing, pausing, seeking
+        /// and a new speed move it.
         private func followEnd() async {
             while !Task.isCancelled, let playback {
+                // The speed chosen in the system's player is the engine's default rate; the core's follows it.
+                let rate = playback.engine.player.defaultRate
+                if rate > 0, rate != playback.speed { playback.setSpeed(rate) }
                 playback.subtitleNote = playback.endsAt(from: .now)
                 try? await Task.sleep(for: .seconds(1))
             }
@@ -339,6 +352,9 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 }
             }
             var items: [UIMenuElement] = []
+            if menus.hasNext {
+                items.append(UIAction(title: String(localized: "Next Episode"), image: UIImage(systemName: "forward.end.fill")) { _ in playback.playNextNow() })
+            }
             if !menus.audio.isEmpty || menus.boost != nil {
                 var audio = choices(menus.audio) { playback.chooseAudio($0) }
                 if let boost = menus.boost {
@@ -396,7 +412,6 @@ private struct SystemPlayer: UIViewControllerRepresentable {
 /// starts, and up next's next episode while its card shows.
 private struct PlayerOverlay: View {
     let playback: VideoPlayback
-    @Environment(\.kivoPalette) private var palette
 
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
@@ -407,13 +422,15 @@ private struct PlayerOverlay: View {
             }
             if playback.upNext.shows, let next = playback.next {
                 UpNextCard(next: next, upNext: playback.upNext)
-                    // Above the contextual actions, at the screen's safe edge.
+                    // Above the contextual actions, at the screen's safe edge, and
+                    // above the transport bar too while it shows.
                     .padding(.trailing, 90)
-                    .padding(.bottom, 200)
+                    .padding(.bottom, playback.controlsVisible ? 420 : 200)
                     .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.3), value: playback.upNext.shows)
+        .animation(.easeInOut(duration: 0.3), value: playback.controlsVisible)
     }
 }
 

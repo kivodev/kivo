@@ -75,6 +75,13 @@ final class SignInAndPlayTests: XCTestCase {
         press(.select)
         sleep(4)
         keep("series")
+        // Down past the seasons to Next Up's card: its still, which plays, then its text, which opens its page.
+        press(.down)
+        press(.down, pause: 1.5)
+        keep("episode-still")
+        press(.down, pause: 1.5)
+        keep("episode-text")
+        press(.up, pause: 1)
 
         // Next Up, resumed under half a minute before its credits: its styled
         // subtitle over the video, then up next at the credits.
@@ -99,6 +106,18 @@ final class SignInAndPlayTests: XCTestCase {
         focusTab("Settings")
         sleep(2)
         keep("settings")
+        // Along the sections to Playback, into its rows, and a choice's menu.
+        press(.down, pause: 1)
+        press(.right, pause: 1)
+        keep("settings-playback")
+        press(.menu, pause: 1)
+        press(.down)
+        press(.down, pause: 1)
+        press(.select, pause: 1)
+        press(.down)
+        press(.select, pause: 1.5)
+        keep("settings-choice")
+        press(.menu, pause: 1)
     }
 
     // MARK: Steps
@@ -144,18 +163,25 @@ final class SignInAndPlayTests: XCTestCase {
         return (try? JSONSerialization.jsonObject(with: answer)) as? [String: Any] ?? [:]
     }
 
-    /// The sidebar's items, in its order, and the one showing; the sidebar is open as the app opens.
-    private let tabs = ["Search", "Home", "Lists", "Movies", "Shows", "Home Videos", "Settings"]
-    private var tab = "Home"
+    /// Whether the sidebar is open, as it is when the app opens.
     private var sidebarOpen = true
 
-    /// Opens the sidebar with Menu from a tab's first screen, goes along it to [label], and into its screen.
+    /// Opens the sidebar with Menu from a tab's first screen, goes along it to [label], whatever
+    /// order the server gives its libraries in, and into its screen.
     private func focusTab(_ label: String) {
-        guard let from = tabs.firstIndex(of: tab), let to = tabs.firstIndex(of: label) else { return XCTFail("no tab \(label)") }
         if !sidebarOpen { press(.menu, pause: 1.5) }
-        for _ in 0..<abs(to - from) { press(to > from ? .down : .up) }
+        func onTab() -> Bool {
+            guard let focused else { return false }
+            if focused.label == label { return true }
+            // tvOS 27's sidebar cell has no label of its own: its button has.
+            let button = focused.buttons.firstMatch
+            return button.exists && button.label == label
+        }
+        for direction in [XCUIRemote.Button.down, .up] {
+            for _ in 0..<10 where !onTab() { press(direction) }
+        }
+        guard onTab() else { return XCTFail("no tab \(label)") }
         press(.select, pause: 3)
-        tab = label
         sidebarOpen = false
     }
 

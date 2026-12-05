@@ -7,20 +7,24 @@ public struct SkeletonBlock: View {
     private let width: CGFloat?
     private let height: CGFloat?
     private let radius: CGFloat
+    private let pulses: Bool
     @Environment(\.kivoPalette) private var palette
 
-    /// A nil [width] or [height] fills what the block is given.
-    public init(width: CGFloat? = nil, height: CGFloat? = nil, radius: CGFloat = KivoTokens.Radius.md) {
+    /// A nil [width] or [height] fills what the block is given. A block
+    /// that doesn't [pulses] stays still, as a card's does on the Apple TV,
+    /// where a grid shows many at once.
+    public init(width: CGFloat? = nil, height: CGFloat? = nil, radius: CGFloat = KivoTokens.Radius.md, pulses: Bool = true) {
         self.width = width
         self.height = height
         self.radius = radius
+        self.pulses = pulses
     }
 
     public var body: some View {
         RoundedRectangle(cornerRadius: radius, style: .continuous)
             .fill(palette.placeholder)
             .frame(width: width, height: height)
-            .pulsing()
+            .pulsing(pulses)
             .accessibilityHidden(true)
     }
 }
@@ -42,6 +46,7 @@ private struct SkeletonShape<S: Shape>: ViewModifier {
 private struct SkeletonLine: ViewModifier {
     let width: CGFloat?
     let alignment: Alignment
+    let pulses: Bool
 
     func body(content: Content) -> some View {
         content
@@ -50,7 +55,7 @@ private struct SkeletonLine: ViewModifier {
             .frame(maxWidth: width == nil ? .infinity : nil, alignment: alignment)
             .overlay {
                 GeometryReader { geometry in
-                    SkeletonBlock(width: geometry.size.width, height: (geometry.size.height * 0.6).rounded(), radius: 4)
+                    SkeletonBlock(width: geometry.size.width, height: (geometry.size.height * 0.6).rounded(), radius: 4, pulses: pulses)
                         .frame(maxHeight: .infinity)
                 }
             }
@@ -67,9 +72,9 @@ public extension View {
 
     /// A line of text's place: lay out a blank line in the text's style and
     /// it takes the line's height, with a bar [width] wide, or as wide as
-    /// the line is given.
-    func skeletonLine(width: CGFloat? = nil, alignment: Alignment = .leading) -> some View {
-        modifier(SkeletonLine(width: width, alignment: alignment))
+    /// the line is given. It stays still unless it [pulses].
+    func skeletonLine(width: CGFloat? = nil, alignment: Alignment = .leading, pulses: Bool = true) -> some View {
+        modifier(SkeletonLine(width: width, alignment: alignment, pulses: pulses))
     }
 }
 
@@ -91,13 +96,25 @@ public struct SkeletonCard: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: KivoTokens.spacing) {
-            SkeletonBlock(width: width, height: width / style.aspect, radius: person ? width / 2 : KivoTokens.Radius.md)
+            SkeletonBlock(width: width, height: width / style.aspect, radius: person ? width / 2 : KivoTokens.Radius.md, pulses: pulses)
             #if os(tvOS)
+                // Lifts as a card's artwork does, where a grid lets focus pass over it.
+                .hoverEffect(.highlight)
                 // Where a card's caption sits under the room for its lift.
                 .padding(.bottom, cardLiftRoom)
             #endif
-            CaptionSkeleton(caption: caption, width: width)
+            CaptionSkeleton(caption: caption, width: width, pulses: pulses)
         }
+    }
+
+    /// A grid's cards on the Apple TV are many at once, and still, so that
+    /// scrolling fast past unloaded ones doesn't also animate them.
+    private var pulses: Bool {
+        #if os(tvOS)
+        false
+        #else
+        true
+        #endif
     }
 }
 
@@ -140,10 +157,11 @@ public struct SkeletonRow<Heading: View>: View {
 }
 
 private struct Pulse: ViewModifier {
+    let active: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        if reduceMotion {
+        if reduceMotion || !active {
             content
         } else {
             content.phaseAnimator([1.0, 0.55]) { view, opacity in
@@ -156,8 +174,8 @@ private struct Pulse: ViewModifier {
 }
 
 public extension View {
-    /// Fades in and out slowly, as a skeleton does while it waits.
-    func pulsing() -> some View {
-        modifier(Pulse())
+    /// Fades in and out slowly, as a skeleton does while it waits; not when [active] is false.
+    func pulsing(_ active: Bool = true) -> some View {
+        modifier(Pulse(active: active))
     }
 }

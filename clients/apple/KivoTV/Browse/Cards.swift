@@ -15,6 +15,8 @@ enum TVLayout {
     static let lineGap: CGFloat = 40
     /// An episode card's width in a season's row.
     static let episodeWidth: CGFloat = 362
+    /// The room a tab's first screen leaves under the closed sidebar's pill, over the system's own.
+    static let pillClearance: CGFloat = 36
     /// A person's card's width, their round photo's too.
     static let personWidth: CGFloat = 224
 

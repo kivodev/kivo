@@ -35,7 +35,7 @@ struct MainView: View {
                 }
             }
             Tab(String(localized: "Settings"), systemImage: "gearshape", value: AppTab.settings) {
-                NavigationStack { SettingsView() }
+                NavigationStack { SettingsView().safeAreaPadding(.top, TVLayout.pillClearance) }
             }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -74,6 +74,8 @@ struct BrowseStack<Root: View>: View {
     var body: some View {
         NavigationStack(path: path) {
             root()
+                // Clear of the sidebar's pill, which the system draws over a tab's first screen.
+                .safeAreaPadding(.top, TVLayout.pillClearance)
                 .navigationDestination(for: Route.self) { route in
                     Group {
                         switch route {

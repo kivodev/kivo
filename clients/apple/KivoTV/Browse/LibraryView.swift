@@ -8,7 +8,8 @@ import SwiftUI
 /// is on. Then posters, or landscape cards for other videos, focus coming
 /// in on the first, and at the right the letters of the title sort, which
 /// jump the grid. The grid's pages load where it rests (GridModel),
-/// a new section, sort or filter showing from the top at once.
+/// a new section, sort or filter showing from the top at once. The grid
+/// holds only the rows about where it is (GridWindow).
 struct LibraryView: View {
     let library: Library
     /// Whether it heads itself with its name: not in its own tab, which the sidebar names.
@@ -28,10 +29,13 @@ private struct LibraryGrid: View {
     @Environment(\.kivoPalette) private var palette
     @Environment(\.artworkSource) private var artworkSource
     @State private var prefetcher = CardPrefetcher()
-    @FocusState private var focus: GridPlace?
-    /// Whether a card has had focus since the grid showed; until one has,
-    /// focus coming to the header goes on to the first card.
-    @State private var entered = false
+    /// Where focus has been, kept off this view's own state: a move of
+    /// focus must not run the grid's body again, only the views it moves between.
+    @State private var entry = GridEntry()
+    /// The rows the grid holds, the rows over them being room alone.
+    @State private var window = GridWindow.first
+    /// How tall a row is, once one has been laid out; every row is as tall.
+    @State private var rowHeight: CGFloat = 0
 
     init(library: Library, titled: Bool, server: ServerModel) {
         self.titled = titled
@@ -53,7 +57,7 @@ private struct LibraryGrid: View {
             HStack(alignment: .top, spacing: TVLayout.cardGap) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: TVLayout.rowGap) {
-                        header
+                        LibraryHeader(model: model, titled: titled, entry: entry)
                         content
                     }
                     .id("top")
@@ -62,31 +66,139 @@ private struct LibraryGrid: View {
                 .onScrollTargetVisibilityChange(idType: Int.self) { shown($0) }
                 .onChange(of: model.generation) {
                     prefetcher.stop()
+                    window = GridWindow.first
+                    rowHeight = 0
                     scroller.scrollTo("top", anchor: .top)
                 }
                 if lettered {
                     LetterColumn(letters: model.paged.letters) { start in
-                        scroller.scrollTo(start.offset == 0 ? AnyHashable("top") : AnyHashable(Int(start.offset)), anchor: .top)
+                        guard start.offset > 0 else {
+                            window = GridWindow.first
+                            return scroller.scrollTo("top", anchor: .top)
+                        }
+                        // Its row comes into the grid first, and is scrolled to once it has.
+                        let row = Int(start.offset) / columns
+                        window = GridWindow.about(row...row)
+                        Task { scroller.scrollTo(row, anchor: .top) }
                     }
                 }
-            }
-        }
-        .onChange(of: focus) { _, place in
-            switch place {
-            case .card: entered = true
-            case .header where !entered && (model.paged.total ?? 0) > 0:
-                // Once this move of focus has settled.
-                Task { focus = .card(0) }
-            default: break
             }
         }
         .task { await model.run() }
         .environment(\.currentLibraryId, model.library.id)
     }
 
-    // MARK: Header
+    // MARK: Grid
 
-    private var header: some View {
+    @ViewBuilder private var content: some View {
+        let grid = Array(repeating: GridItem(.fixed(cardWidth), spacing: TVLayout.cardGap, alignment: .top), count: columns)
+        if let total = model.paged.total {
+            if total == 0 {
+                emptyMessage
+                    .frame(maxWidth: .infinity)
+            } else {
+                let rows = (total + columns - 1) / columns
+                let held = min(window.lowerBound, rows)..<min(window.upperBound, rows)
+                VStack(alignment: .leading, spacing: 0) {
+                    Color.clear
+                        .frame(height: CGFloat(held.lowerBound) * (rowHeight + TVLayout.lineGap))
+                    LazyVStack(alignment: .leading, spacing: TVLayout.lineGap) {
+                        ForEach(held, id: \.self) { row in
+                            HStack(alignment: .top, spacing: TVLayout.cardGap) {
+                                ForEach(row * columns..<min(total, (row + 1) * columns), id: \.self) { index in
+                                    GridCell(page: model.paged.page(containing: index), index: index, style: model.style, width: cardWidth, entry: entry)
+                                }
+                            }
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+                                if rowHeight == 0 { rowHeight = height }
+                            }
+                            .id(row)
+                        }
+                    }
+                    .scrollTargetLayout()
+                    // Down from anywhere in the header, Filter too, comes into the grid.
+                    .focusSection()
+                }
+                .id(model.generation)
+            }
+        } else if model.paged.failed?.isUnreachable == true {
+            UnreachableView()
+        } else if let failed = model.paged.failed {
+            MessageView(String(localized: "Couldn't load this library."), sentence: failed.sentence)
+                .frame(maxWidth: .infinity)
+        } else {
+            LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
+                ForEach(0..<columns * 2, id: \.self) { _ in
+                    SkeletonCard(style: model.style, width: cardWidth)
+                }
+            }
+        }
+    }
+
+    /// "No unwatched movies" with Clear filters, or nothing in the section at all.
+    @ViewBuilder private var emptyMessage: some View {
+        let clear: () -> Void = { model.clearFilters() }
+        let plural = model.noun(2).split(separator: " ").dropFirst().joined(separator: " ")
+        switch model.state.emptyCase {
+        case .watchStatus:
+            let played = model.state.filters.played.map { GridModel.emptyName(played: $0, books: false) } ?? ""
+            MessageView(String(localized: "No \(played) \(plural)"), action: (label: String(localized: "Clear filters"), run: clear))
+        case .filtered:
+            MessageView(String(localized: "No \(plural) match these filters"), action: (label: String(localized: "Clear filters"), run: clear))
+        case .unfiltered:
+            MessageView(String(localized: "Nothing in this library yet."))
+        }
+    }
+
+    /// The [rows] are on screen: the grid holds the rows about them, their
+    /// cards' pages load, and the artwork ahead is fetched.
+    private func shown(_ rows: [Int]) {
+        guard let top = rows.min(), let bottom = rows.max(), let total = model.paged.total else { return }
+        let first = top * columns
+        let last = min(total, (bottom + 1) * columns) - 1
+        guard first <= last else { return }
+        if GridWindow.isNearEdge(top...bottom, of: window) {
+            let about = GridWindow.about(top...bottom)
+            if about != window { window = about }
+        }
+        model.paged.show(first...last)
+        let cards = CardPrefetcher.Cards(pixelWidth: cardWidth, source: artworkSource)
+        let style = model.style
+        prefetcher.show(first...last, of: total, cards: cards) { model.paged.item(at: $0)?.artwork(style) }
+    }
+}
+
+/// The rows a library's grid holds: those on screen and some either side.
+/// Each card the grid holds but doesn't show is one more place the system
+/// weighs against every other each time a swipe moves focus, so a grid that
+/// held a whole library would stall under a fast one.
+private enum GridWindow {
+    /// The rows held either side of those on screen.
+    static let reach = 12
+    /// How near the rows on screen come to the window's end before it moves.
+    static let margin = 6
+    /// The window a grid opens with.
+    static let first = 0..<reach * 2
+
+    static func about(_ shown: ClosedRange<Int>) -> Range<Int> {
+        max(0, shown.lowerBound - reach)..<shown.upperBound + 1 + reach
+    }
+
+    static func isNearEdge(_ shown: ClosedRange<Int>, of window: Range<Int>) -> Bool {
+        (window.lowerBound > 0 && shown.lowerBound - window.lowerBound < margin) || window.upperBound - shown.upperBound <= margin
+    }
+}
+
+/// A library's header, which owns the focus state of its own controls so a
+/// move of focus in or out of it runs this view's body and no other's.
+private struct LibraryHeader: View {
+    let model: GridModel
+    let titled: Bool
+    let entry: GridEntry
+    @Environment(\.kivoPalette) private var palette
+    @FocusState private var focused: Bool
+
+    var body: some View {
         HStack(alignment: .center, spacing: KivoTokens.spacing * 6) {
             if titled {
                 Text(model.library.name)
@@ -99,20 +211,25 @@ private struct LibraryGrid: View {
                     ForEach(model.sections) { section in
                         Button(section.label) { model.choose(tab: section.tab) }
                             .buttonStyle(TabStyle(current: section.id == model.state.tab.value))
-                            .focused($focus, equals: .header)
+                            .focused($focused)
                     }
                 }
             }
             countLine
-                .focused($focus, equals: .header)
+                .focused($focused)
             Spacer(minLength: 0)
             // Once the grid is in, so that focus doesn't settle here before it can go to the first card.
             if model.state.tab == .titles, model.paged.total != nil {
                 LibraryFilterMenu(model: model)
-                    .focused($focus, equals: .header)
+                    .focused($focused)
             }
         }
         .focusSection()
+        .onChange(of: focused) { _, inHeader in
+            // Until a card has had focus, focus coming here goes on to the first
+            // card, once this move of focus has settled.
+            if inHeader, !entry.entered, (model.paged.total ?? 0) > 0 { entry.focusFirstCard() }
+        }
     }
 
     /// "237 movies · A–Z", which opens the sorts; a section with no sort just says how many.
@@ -147,98 +264,77 @@ private struct LibraryGrid: View {
             Text(verbatim: " ").kivoStyle(KivoTokens.TextSize.sm).skeletonLine(width: 240)
         }
     }
-
-    // MARK: Grid
-
-    @ViewBuilder private var content: some View {
-        let grid = Array(repeating: GridItem(.fixed(cardWidth), spacing: TVLayout.cardGap, alignment: .top), count: columns)
-        if let total = model.paged.total {
-            if total == 0 {
-                emptyMessage
-                    .frame(maxWidth: .infinity)
-            } else {
-                LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
-                    ForEach(0..<total, id: \.self) { index in
-                        GridCell(page: model.paged.page(containing: index), index: index, style: model.style, width: cardWidth, focus: $focus)
-                            .id(index)
-                    }
-                }
-                .scrollTargetLayout()
-                // Down from anywhere in the header, Filter too, comes into the grid.
-                .focusSection()
-                .id(model.generation)
-            }
-        } else if model.paged.failed?.isUnreachable == true {
-            UnreachableView()
-        } else if let failed = model.paged.failed {
-            MessageView(String(localized: "Couldn't load this library."), sentence: failed.sentence)
-                .frame(maxWidth: .infinity)
-        } else {
-            LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
-                ForEach(0..<columns * 2, id: \.self) { _ in
-                    SkeletonCard(style: model.style, width: cardWidth)
-                }
-            }
-        }
-    }
-
-    /// "No unwatched movies" with Clear filters, or nothing in the section at all.
-    @ViewBuilder private var emptyMessage: some View {
-        let clear: () -> Void = { model.clearFilters() }
-        let plural = model.noun(2).split(separator: " ").dropFirst().joined(separator: " ")
-        switch model.state.emptyCase {
-        case .watchStatus:
-            let played = model.state.filters.played.map { GridModel.emptyName(played: $0, books: false) } ?? ""
-            MessageView(String(localized: "No \(played) \(plural)"), action: (label: String(localized: "Clear filters"), run: clear))
-        case .filtered:
-            MessageView(String(localized: "No \(plural) match these filters"), action: (label: String(localized: "Clear filters"), run: clear))
-        case .unfiltered:
-            MessageView(String(localized: "Nothing in this library yet."))
-        }
-    }
-
-    /// The cards at [indices] are on screen: their pages load, and the artwork ahead is fetched.
-    private func shown(_ indices: [Int]) {
-        guard let first = indices.min(), let last = indices.max(), let total = model.paged.total else { return }
-        model.paged.show(first...last)
-        let cards = CardPrefetcher.Cards(pixelWidth: cardWidth, source: artworkSource)
-        let style = model.style
-        prefetcher.show(first...last, of: total, cards: cards) { model.paged.item(at: $0)?.artwork(style) }
-    }
 }
 
-/// Where focus is on a library's screen: its header, or a card by its place in the grid.
-private enum GridPlace: Hashable {
-    case header
-    case card(Int)
+/// Where focus has been in a library's screen, which its header and cards
+/// tell and ask of each other. Nothing here is observed but the request
+/// for the first card, which only that card reads.
+@MainActor
+@Observable
+private final class GridEntry {
+    /// Whether a card has had focus since the grid showed; until one has,
+    /// focus coming to the header goes on to the first card.
+    @ObservationIgnored var entered = false
+    /// Counts the header's asks for focus on the first card.
+    private(set) var firstCardAsks = 0
+
+    func focusFirstCard() { firstCardAsks += 1 }
 }
 
 /// A card of the grid, or its skeleton until its page arrives. It reads its
-/// own page alone, so a page arriving updates only that page's cards.
+/// own page alone, so a page arriving updates only that page's cards. It's
+/// one button either way: focus passes over a skeleton rather than stopping
+/// at it, as a fast swipe gets ahead of the pages, and stays where it is as
+/// the card arrives under it.
 private struct GridCell: View {
     let page: PagedGrid.Page
     let index: Int
     let style: CardStyle
     let width: CGFloat
-    let focus: FocusState<GridPlace?>.Binding
+    let entry: GridEntry
     @Environment(\.openWork) private var openWork
 
     var body: some View {
-        switch onEnum(of: page.item(at: index)) {
-        case .work(let item):
-            WorkLockup(work: item.work, style: style, width: width)
-                .focused(focus, equals: .card(index))
-        case .collection(let item):
-            Button {
-                openWork(WorkRoute(id: item.collection.id, page: .collection))
-            } label: {
-                GroupCard(item.collection, width: width)
+        let item = page.item(at: index).map { onEnum(of: $0) }
+        Button {
+            switch item {
+            case .work(let item): openWork(WorkRoute(item.work))
+            case .collection(let item): openWork(WorkRoute(id: item.collection.id, page: .collection))
+            case .author, .bookSeries, nil: break
             }
-            .buttonStyle(.borderless)
-            .focused(focus, equals: .card(index))
-        case .author, .bookSeries, nil:
-            SkeletonCard(style: style, width: width)
+        } label: {
+            switch item {
+            case .work(let item): WorkCard(item.work, style: style, width: width)
+            case .collection(let item): GroupCard(item.collection, width: width)
+            case .author, .bookSeries, nil: SkeletonCard(style: style, width: width)
+            }
         }
+        .buttonStyle(.borderless)
+        .contextMenu {
+            if case .work(let item) = item { WorkMenu(work: item.work) }
+        }
+        .modifier(CardFocus(index: index, entry: entry))
+    }
+}
+
+/// A card's focus, which it keeps for itself: a move of focus runs the body
+/// of the two cards it moves between and not the grid's. The first card also
+/// takes focus when the header asks for it.
+private struct CardFocus: ViewModifier {
+    let index: Int
+    let entry: GridEntry
+    @FocusState private var focused: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .focused($focused)
+            .onChange(of: focused) { _, now in
+                if now { entry.entered = true }
+            }
+            .onChange(of: index == 0 ? entry.firstCardAsks : 0) {
+                // Once the move of focus to the header has settled.
+                Task { focused = true }
+            }
     }
 }
 

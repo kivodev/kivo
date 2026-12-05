@@ -15,6 +15,23 @@ public extension View {
     }
 }
 
+public extension View {
+    /// The shape behind a card's artwork that its shadow is cast from, so
+    /// the shadow is the shape's and not worked out from the artwork. The
+    /// Apple TV draws none at rest, and so no shape.
+    @ViewBuilder func cardShadowShape(_ palette: KivoPalette) -> some View {
+        #if os(tvOS)
+        self
+        #else
+        background {
+            RoundedRectangle(cornerRadius: KivoTokens.Radius.md)
+                .fill(palette.placeholder)
+                .kivoShadow(palette.cardShadow)
+        }
+        #endif
+    }
+}
+
 #if os(tvOS)
 /// The room under a card's artwork for its lift, which with the card's own
 /// gap over its caption leaves the caption 32 points under the artwork.

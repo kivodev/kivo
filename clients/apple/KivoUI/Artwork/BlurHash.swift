@@ -7,13 +7,19 @@ import Foundation
 public enum BlurHash {
     nonisolated(unsafe) private static let cache = NSCache<NSString, CGImage>()
 
-    /// The hash decoded, from the cache, so a page's placeholder is decoded
-    /// once; decoded here and now when it isn't there yet.
-    static func cached(_ hash: String) -> CGImage? {
-        if let hit = cache.object(forKey: hash as NSString) { return hit }
-        guard let decoded = image(hash) else { return nil }
-        cache.setObject(decoded, forKey: hash as NSString)
-        return decoded
+    /// The hash decoded if it has been already, so a page's placeholder is decoded once.
+    static func cachedImage(_ hash: String) -> CGImage? {
+        cache.object(forKey: hash as NSString)
+    }
+
+    /// The hash decoded, from the cache or else off the calling thread.
+    static func decoded(_ hash: String) async -> CGImage? {
+        if let hit = cachedImage(hash) { return hit }
+        return await Task.detached(priority: .userInitiated) {
+            guard let decoded = image(hash) else { return nil }
+            cache.setObject(decoded, forKey: hash as NSString)
+            return decoded
+        }.value
     }
 
     /// The image's average colour, the hash's first component, read without

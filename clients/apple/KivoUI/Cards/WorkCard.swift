@@ -9,7 +9,7 @@ import SwiftUI
 /// its space); [secondLine] says the second line in place of the work's
 /// own ("" keeps it blank), and [showsSecondLine] false leaves it out.
 public struct WorkCard: View {
-    private let work: WorkSummary
+    private let facts: Facts
     private let style: CardStyle
     private let width: CGFloat
     private let caption: CardCaption
@@ -29,8 +29,9 @@ public struct WorkCard: View {
         secondLine: String? = nil,
         showsSecondLine: Bool = true
     ) {
-        self.work = work
-        self.style = style ?? CardStyle.of(work)
+        let style = style ?? CardStyle.of(work)
+        self.facts = Facts(work, style: style)
+        self.style = style
         self.width = width
         self.caption = caption
         self.mark = mark
@@ -42,18 +43,12 @@ public struct WorkCard: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: KivoTokens.spacing) {
             ZStack {
-                ArtworkImage(image, title: work.title, pointWidth: width)
+                ArtworkImage(facts.image, title: facts.title, pointWidth: width)
                 marks
             }
             .frame(width: width, height: width / style.aspect)
             .clipShape(RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
-            // The shadow is the shape's behind the artwork, which draws
-            // once, rather than one worked out from the artwork itself.
-            .background {
-                RoundedRectangle(cornerRadius: KivoTokens.Radius.md)
-                    .fill(palette.placeholder)
-                    .kivoShadow(palette.cardShadow)
-            }
+            .cardShadowShape(palette)
             .cardLift()
 
             switch caption {
@@ -91,27 +86,27 @@ public struct WorkCard: View {
     /// What VoiceOver reads: the title and the second line, and the marks on the artwork.
     private var accessibilityText: String {
         var parts = [overline, heading].compactMap { $0 }.filter { !$0.isEmpty }
-        if let line = caption == .oneLine ? work.gridDetail : (showsSecondLine ? shownSecondLine : nil), !line.isEmpty { parts.append(line) }
-        if let episode = work.episode { parts.append(Display.app.episodeCode(episode: episode)) }
+        if let line = caption == .oneLine ? facts.gridDetail : (showsSecondLine ? shownSecondLine : nil), !line.isEmpty { parts.append(line) }
+        if let code = facts.episodeCode { parts.append(code) }
         if let mark { parts.append(mark) }
-        if let badge = work.matchBadge { parts.append(badge) }
-        if let series = work.series {
-            parts.append(series.unplayedCount > 0 ? String(localized: "\(series.unplayedCount) unwatched") : String(localized: "Watched"))
-        } else if work.userState?.played == true {
+        if let badge = facts.matchBadge { parts.append(badge) }
+        if let unplayed = facts.seriesUnplayed {
+            parts.append(unplayed > 0 ? String(localized: "\(unplayed) unwatched") : String(localized: "Watched"))
+        } else if facts.played {
             parts.append(String(localized: "Watched"))
         }
-        if let progress = work.progress { parts.append(String(localized: "\(Int(progress * 100))% watched")) }
+        if let progress = facts.progress { parts.append(String(localized: "\(Int(progress * 100))% watched")) }
         return parts.joined(separator: ", ")
     }
 
     /// The title and, when it fits beside it, the year.
     private var oneLine: some View {
-        let title = Text(work.labelledTitle)
+        let title = Text(facts.labelledTitle)
             .kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.medium)
             .foregroundStyle(palette.text)
             .lineLimit(1)
         return ViewThatFits(in: .horizontal) {
-            if let detail = work.gridDetail {
+            if let detail = facts.gridDetail {
                 HStack(spacing: KivoTokens.spacing * 1.5) {
                     title.fixedSize()
                     Text(detail)
@@ -125,11 +120,9 @@ public struct WorkCard: View {
         }
     }
 
-    private var image: ImageRef? { style.artwork(of: work) }
-
     /// An episode's card is headed by its show, its code on the artwork.
     private var heading: String {
-        work.episode?.seriesTitle ?? work.labelledTitle
+        facts.seriesTitle ?? facts.labelledTitle
     }
 
     /// The second line as the card says it: the one it was given, else the work's own.
@@ -138,8 +131,8 @@ public struct WorkCard: View {
     }
 
     private var secondLine: String? {
-        guard work.episode != nil else { return work.caption }
-        return [work.title, work.timeLeft].compactMap { $0 }.joined(separator: " · ")
+        guard facts.episodeCode != nil else { return facts.caption }
+        return [facts.title, facts.timeLeft].compactMap { $0 }.joined(separator: " · ")
     }
 
     private var marks: some View {
@@ -152,18 +145,18 @@ public struct WorkCard: View {
                 Spacer()
                 HStack {
                     // The match badge moves right on a landscape card or beside an episode's code.
-                    let right = style == .landscape || work.episode != nil
-                    if let episode = work.episode {
-                        Badge(text: Display.app.episodeCode(episode: episode))
+                    let right = style == .landscape || facts.episodeCode != nil
+                    if let code = facts.episodeCode {
+                        Badge(text: code)
                     }
-                    if !right, let badge = work.matchBadge { Badge(text: badge) }
+                    if !right, let badge = facts.matchBadge { Badge(text: badge) }
                     Spacer()
-                    if right, let badge = work.matchBadge { Badge(text: badge) }
+                    if right, let badge = facts.matchBadge { Badge(text: badge) }
                     if let mark { Badge(text: mark) }
                 }
                 .padding(KivoTokens.spacing * 1.5)
             }
-            if let progress = work.progress {
+            if let progress = facts.progress {
                 VStack {
                     Spacer()
                     ProgressBar(value: progress)
@@ -172,16 +165,48 @@ public struct WorkCard: View {
         }
     }
 
-    /// Played shows a check; a series its unwatched count, a check once all are played.
+    /// Played shows a check; a series or season its unwatched count, a check once all are played.
     private var cornerMark: AnyView? {
-        if let series = work.series {
-            if series.unplayedCount > 0 { return AnyView(Badge(text: "\(series.unplayedCount)")) }
+        if let unplayed = facts.seriesUnplayed ?? facts.seasonUnplayed {
+            if unplayed > 0 { return AnyView(Badge(text: "\(unplayed)")) }
             return AnyView(PlayedCheck())
         }
-        if let season = work.season {
-            if season.unplayedCount > 0 { return AnyView(Badge(text: "\(season.unplayedCount)")) }
-            return AnyView(PlayedCheck())
-        }
-        return work.userState?.played == true ? AnyView(PlayedCheck()) : nil
+        return facts.played ? AnyView(PlayedCheck()) : nil
+    }
+}
+
+/// What a card reads of its work, read once when the card is made: each
+/// is a call across to the core, some of them several, and a card would
+/// otherwise make them again every time it draws.
+private struct Facts {
+    let title: String
+    let labelledTitle: String
+    let image: ImageRef?
+    let caption: String?
+    let gridDetail: String?
+    let timeLeft: String?
+    let matchBadge: String?
+    let progress: Double?
+    let played: Bool
+    let episodeCode: String?
+    let seriesTitle: String?
+    let seriesUnplayed: Int?
+    let seasonUnplayed: Int?
+
+    init(_ work: WorkSummary, style: CardStyle) {
+        title = work.title
+        labelledTitle = work.labelledTitle
+        image = style.artwork(of: work)
+        caption = work.caption
+        gridDetail = work.gridDetail
+        timeLeft = work.timeLeft
+        matchBadge = work.matchBadge
+        progress = work.progress
+        played = work.userState?.played == true
+        let episode = work.episode
+        episodeCode = episode.map { Display.app.episodeCode(episode: $0) }
+        seriesTitle = episode?.seriesTitle
+        seriesUnplayed = work.series.map { Int($0.unplayedCount) }
+        seasonUnplayed = work.season.map { Int($0.unplayedCount) }
     }
 }

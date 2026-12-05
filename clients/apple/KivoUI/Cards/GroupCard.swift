@@ -64,11 +64,7 @@ public struct GroupCard: View {
                 ArtworkImage(image, title: name, pointWidth: width)
                     .frame(width: width, height: width / style.aspect)
                     .clipShape(RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
-                    .background {
-                        RoundedRectangle(cornerRadius: KivoTokens.Radius.md)
-                            .fill(palette.placeholder)
-                            .kivoShadow(palette.cardShadow)
-                    }
+                    .cardShadowShape(palette)
                     .background(alignment: .top) {
                         if look == .stack { stack }
                     }

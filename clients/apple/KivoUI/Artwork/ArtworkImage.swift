@@ -45,8 +45,8 @@ public struct ArtworkImage: View {
     }
 
     @ViewBuilder private var placeholder: some View {
-        if blur, let hash = image?.blurhash, let blurred = BlurHash.cached(hash) {
-            Image(decorative: blurred, scale: 1).resizable().scaledToFill()
+        if blur, let hash = image?.blurhash, let color = BlurHash.averageColor(hash) {
+            BlurredPlaceholder(hash: hash, color: color)
         } else if let hash = image?.blurhash, let color = BlurHash.averageColor(hash) {
             Color(cgColor: color)
         } else {
@@ -60,6 +60,23 @@ public struct ArtworkImage: View {
                         .padding(KivoTokens.spacing * 2)
                 }
             }
+        }
+    }
+}
+
+/// A blurhash drawn whole, decoded off the main thread the first time it's
+/// seen, its average colour showing until then, as it does for a small card.
+private struct BlurredPlaceholder: View {
+    let hash: String
+    let color: CGColor
+    @State private var decoded: CGImage?
+
+    var body: some View {
+        if let blurred = decoded ?? BlurHash.cachedImage(hash) {
+            Image(decorative: blurred, scale: 1).resizable().scaledToFill()
+        } else {
+            Color(cgColor: color)
+                .task(id: hash) { decoded = await BlurHash.decoded(hash) }
         }
     }
 }

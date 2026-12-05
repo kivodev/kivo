@@ -1,5 +1,6 @@
 import KivoCore
 import KivoUI
+import Observation
 import SwiftUI
 
 /// A detail page, by what it's of: a work's, a person's or a collection's.
@@ -10,7 +11,7 @@ struct DetailView: View {
     var body: some View {
         switch route.page {
         case .work:
-            WorkPageView(model: WorkPageModel(route: route, session: server.session))
+            WorkPageView(route: route, session: server.session)
                 .id(route)
         case .person, .author:
             PersonView(id: route.id)
@@ -27,10 +28,30 @@ struct DetailView: View {
 /// work shows at once and the rest fills in as it's read; a failure shows
 /// under the hero, or in its place when nothing was known.
 private struct WorkPageView: View {
-    @State var model: WorkPageModel
+    let route: WorkRoute
+    let session: KivoSession
+    /// Holds the page's model, which is made once for the page's life.
+    @State private var holder = ModelHolder()
     @Environment(ServerModel.self) private var server
 
+    /// Makes the page's model the first time it's asked for and keeps it,
+    /// where one made in the view's init or body would be made again, with
+    /// its core page and observation, each time the view is rebuilt, and
+    /// thrown away. Nothing reads it for its own sake, so it's not observed.
+    @MainActor
+    private final class ModelHolder {
+        private var model: WorkPageModel?
+
+        func model(route: WorkRoute, session: KivoSession) -> WorkPageModel {
+            if let model { return model }
+            let made = WorkPageModel(route: route, session: session)
+            model = made
+            return made
+        }
+    }
+
     var body: some View {
+        let model = holder.model(route: route, session: session)
         let page = model.state
         Group {
             if let head = page.head {
@@ -64,15 +85,19 @@ struct DetailPage<Hero: View, Rows: View>: View {
     @ViewBuilder let hero: () -> Hero
     @ViewBuilder let rows: () -> Rows
     @Environment(\.kivoPalette) private var palette
-    /// How dark the backdrop is, from 0 at the top of the page to 1 once it has scrolled [dimmedAt], in twentieths.
-    @State private var dim: CGFloat = 0
+    @Environment(\.displayScale) private var displayScale
+    /// How dark the backdrop is. The page doesn't read it, only the
+    /// darkening over the backdrop does, so as the page scrolls the hero and
+    /// the rows aren't built again.
+    @State private var dimming = BackdropDimming()
 
     /// How far it scrolls before the backdrop is as dark as it gets.
     private static var dimmedAt: CGFloat { 400 }
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            ArtworkImage(art, title: "", pointWidth: 1920, blur: true)
+            // Asked for at 1920 pixels, the screen's width in points, whatever the scale.
+            ArtworkImage(art, title: "", pointWidth: 1920 / displayScale, blur: true)
                 .overlay {
                     LinearGradient(
                         stops: [
@@ -88,7 +113,7 @@ struct DetailPage<Hero: View, Rows: View>: View {
                     LinearGradient(colors: [palette.bg.opacity(0), palette.bg], startPoint: .center, endPoint: .bottom)
                 }
                 // Darkening as the rows come up over it, so they read on any artwork.
-                .overlay { palette.bg.opacity(dim * 0.85).animation(.linear(duration: 0.2), value: dim) }
+                .overlay { BackdropDarkening(dimming: dimming) }
                 .ignoresSafeArea()
             ScrollView {
                 VStack(alignment: .leading, spacing: TVLayout.rowGap) {
@@ -107,9 +132,28 @@ struct DetailPage<Hero: View, Rows: View>: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 (min(1, max(0, geometry.contentOffset.y + geometry.contentInsets.top) / Self.dimmedAt) * 20).rounded() / 20
             } action: { _, level in
-                dim = level
+                dimming.level = level
             }
         }
+    }
+}
+
+/// How dark a page's backdrop is, from 0 at the top of the page to 1 once
+/// it has scrolled as far as it darkens, in twentieths.
+@MainActor
+@Observable
+private final class BackdropDimming {
+    var level: CGFloat = 0
+}
+
+/// The darkening over a page's backdrop, which reads [dimming] on its own so
+/// that the page's views aren't built again as it changes.
+private struct BackdropDarkening: View {
+    let dimming: BackdropDimming
+    @Environment(\.kivoPalette) private var palette
+
+    var body: some View {
+        palette.bg.opacity(dimming.level * 0.85).animation(.linear(duration: 0.2), value: dimming.level)
     }
 }
 
@@ -119,6 +163,8 @@ struct HeroTitle: View {
     let work: WorkSummary
     let details: [String]
     let overview: String?
+    /// How many lines the overview runs to before it's cut.
+    var overviewLines = 3
     @Environment(\.kivoPalette) private var palette
 
     /// The work's logo: an episode is headed by its own title, and a movie
@@ -142,22 +188,22 @@ struct HeroTitle: View {
                     .foregroundStyle(palette.textMuted)
             }
             if let overview {
-                HeroOverview(title: work.labelledTitle, text: overview)
+                HeroOverview(title: work.labelledTitle, text: overview, lines: overviewLines)
             }
         }
     }
 }
 
-/// A hero's overview, its paragraphs run together, in three lines ended at
-/// a word with an ellipsis. When it's cut short, More follows the ellipsis,
+/// A hero's overview, its paragraphs run together, in three lines (an
+/// episode's, seven) ended at a word with an ellipsis. When it's cut short, More follows the ellipsis,
 /// it takes focus, and Select shows the whole of it.
 struct HeroOverview: View {
     let title: String
     let text: String
+    var lines = 3
     @Environment(\.kivoPalette) private var palette
     @State private var open = false
 
-    private static let lines = 3
     private static let width: CGFloat = 940
     private static var moreFont: UIFont {
         .systemFont(ofSize: KivoTokens.TextSize.xs.size, weight: .semibold)
@@ -165,14 +211,15 @@ struct HeroOverview: View {
 
     var body: some View {
         let whole = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let cut = Self.cut(whole)
+        let cut = Self.cut(whole, lines: lines)
         Button {
             open = true
         } label: {
             (cut.map { Text("\($0) \(Text("More").font(Font(Self.moreFont)).foregroundStyle(palette.text))") } ?? Text(whole))
                 .kivoStyle(KivoTokens.TextSize.sm)
                 .foregroundStyle(palette.text.opacity(0.85))
-                .lineLimit(Self.lines, reservesSpace: true)
+                // Three lines are held while the page is read; seven would leave a short one a gap.
+                .lineLimit(lines, reservesSpace: lines == 3)
                 .frame(width: Self.width, alignment: .leading)
         }
         .buttonStyle(OverviewStyle())
@@ -184,7 +231,7 @@ struct HeroOverview: View {
 
     /// [text] ended at the last word that leaves room for an ellipsis and More in
     /// the overview's lines, or nil when the whole of it fits.
-    static func cut(_ text: String) -> String? {
+    static func cut(_ text: String, lines: Int = 3) -> String? {
         let font = UIFont.systemFont(ofSize: KivoTokens.TextSize.sm.size)
         let room = font.lineHeight * (CGFloat(lines) + 0.5)
         func fits(_ text: String, more: Bool = false) -> Bool {

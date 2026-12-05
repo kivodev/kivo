@@ -24,11 +24,7 @@ public struct TrailerCard: View {
             }
             .frame(width: width, height: width / CardStyle.landscape.aspect)
             .clipShape(RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
-            .background {
-                RoundedRectangle(cornerRadius: KivoTokens.Radius.md)
-                    .fill(palette.placeholder)
-                    .kivoShadow(palette.cardShadow)
-            }
+            .cardShadowShape(palette)
             .cardLift()
 
             Text(trailer.title)

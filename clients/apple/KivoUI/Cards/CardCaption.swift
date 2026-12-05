@@ -14,18 +14,19 @@ public enum CardCaption: Sendable {
 struct CaptionSkeleton: View {
     let caption: CardCaption
     let width: CGFloat
+    var pulses = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             switch caption {
             case .twoLines:
                 Text(verbatim: " ").kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.medium)
-                    .skeletonLine(width: (width * 0.75).rounded())
+                    .skeletonLine(width: (width * 0.75).rounded(), pulses: pulses)
                 Text(verbatim: " ").kivoStyle(KivoTokens.TextSize.xs)
-                    .skeletonLine(width: (width * 0.45).rounded())
+                    .skeletonLine(width: (width * 0.45).rounded(), pulses: pulses)
             case .oneLine:
                 Text(verbatim: " ").kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.medium)
-                    .skeletonLine(width: (width * 0.75).rounded())
+                    .skeletonLine(width: (width * 0.75).rounded(), pulses: pulses)
             }
         }
         .frame(width: width, alignment: .leading)

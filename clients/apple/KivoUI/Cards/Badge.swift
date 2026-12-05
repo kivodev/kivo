@@ -13,6 +13,11 @@ public struct Badge: View {
         Text(text)
             .kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.semibold)
             .foregroundStyle(palette.onBadge)
+            #if os(tvOS)
+            // One line at its own width: a grid's narrower card would break "Unmatched" in two.
+            .lineLimit(1)
+            .fixedSize()
+            #endif
             .padding(.horizontal, KivoTokens.spacing * 1.5)
             .padding(.vertical, KivoTokens.spacing * 0.5)
             .background(palette.badge, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.sm))
