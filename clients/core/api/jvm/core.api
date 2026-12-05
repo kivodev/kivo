@@ -391,6 +391,7 @@ public final class com/mmcdole/kivo/core/books/BookProgress {
 	public final fun getPositionMs ()J
 	public final fun getRemainingMs ()J
 	public fun hashCode ()I
+	public final fun listeningMs (D)J
 	public fun toString ()Ljava/lang/String;
 }
 

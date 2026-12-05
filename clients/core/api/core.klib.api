@@ -1236,6 +1236,7 @@ final class com.mmcdole.kivo.core.books/BookProgress { // com.mmcdole.kivo.core.
     final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/String? = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Boolean = ...): com.mmcdole.kivo.core.books/BookProgress // com.mmcdole.kivo.core.books/BookProgress.copy|copy(kotlin.Int;kotlin.Int;kotlin.String?;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.books/BookProgress.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.books/BookProgress.hashCode|hashCode(){}[0]
+    final fun listeningMs(kotlin/Double): kotlin/Long // com.mmcdole.kivo.core.books/BookProgress.listeningMs|listeningMs(kotlin.Double){}[0]
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.books/BookProgress.toString|toString(){}[0]
 }
 

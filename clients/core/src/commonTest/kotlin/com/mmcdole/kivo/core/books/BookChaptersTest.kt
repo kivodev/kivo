@@ -46,6 +46,15 @@ class BookChaptersTest {
     }
 
     @Test
+    fun theTimeLeftToHearGoesByTheSpeed() {
+        val p = chapters.progress(90_000)
+        assertEquals(1_110_000, p.listeningMs(1.0))
+        assertEquals(555_000, p.listeningMs(2.0))
+        assertEquals(1_480_000, p.listeningMs(0.75))
+        assertEquals(1_110_000, p.listeningMs(0.0), "no speed, the book's own time")
+    }
+
+    @Test
     fun aBookWithoutChaptersIsOneChapter() {
         val one = BookChapters(emptyList(), listOf(3_600_000))
         assertEquals(listOf(Chapter(0, 3_600_000)), one.list)

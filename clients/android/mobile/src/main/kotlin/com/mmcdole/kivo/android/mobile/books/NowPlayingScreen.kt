@@ -145,7 +145,7 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
         }
         Spacer(Modifier.height(space(5)))
-        ChapterSeek(state.progress, state.chapters, model::seekInChapter)
+        ChapterSeek(state.progress, state.speed, state.chapters, model::seekInChapter)
         state.failure?.let { Text(Display.failure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(space(4)))
         Transport(state, model)
@@ -211,10 +211,11 @@ private fun credit(state: NowPlayingUiState): String? {
  * The chapter's title over its seek bar, which spans only the chapter
  * playing, with the time played and left in it either side; a finger on
  * it moves a target within the chapter, and it seeks there as it lifts.
- * Under it where the chapter is in the book, and the time left in the book.
+ * Under it where the chapter is in the book, and the time left in the book
+ * as long as it takes to hear: "7h 1m left at 2×" at another speed.
  */
 @Composable
-private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek: (index: Int, offsetMs: Long) -> Unit) {
+private fun ChapterSeek(progress: BookProgress?, speed: Double, chapters: List<Chapter>, onSeek: (index: Int, offsetMs: Long) -> Unit) {
     var target by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     val seek by rememberUpdatedState(onSeek)
     val index = target?.first ?: progress?.chapterIndex ?: 0
@@ -281,8 +282,13 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
         }
         if (progress != null) {
             Spacer(Modifier.height(space(2)))
+            val left = Display.runtime(progress.listeningMs(speed))
             Text(
-                stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, Display.runtime(progress.remainingMs)),
+                if (speed == 1.0) {
+                    stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, left)
+                } else {
+                    stringResource(R.string.mobile_book_line_at, index + 1, progress.chapterCount, left, speedLabel(speed))
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

@@ -16,13 +16,13 @@ enum BookWords {
 
     /// "Chapter 12 · 4 hr 21 min left", under the mini player's title.
     static func miniLine(_ progress: BookProgress, speed: Double) -> String {
-        "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.app.timeLeft(ms: listeningMs(progress.remainingMs, speed: speed)))"
+        "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.app.timeLeft(ms: progress.listeningMs(speed: speed)))"
     }
 
     /// "Chapter 12 of 56 · 14h 2m left in the book", or "7h 1m left at 2×" at another speed.
     static func bookLine(_ progress: BookProgress, speed: Double) -> String {
         let place = String(localized: "Chapter \(progress.chapterIndex + 1) of \(progress.chapterCount)")
-        let time = Display.app.runtime(ms: listeningMs(progress.remainingMs, speed: speed))
+        let time = Display.app.runtime(ms: progress.listeningMs(speed: speed))
         let left = speed == 1
             ? String(localized: "\(time) left in the book")
             : String(localized: "\(time) left at \(BookWords.speed(speed))")
@@ -32,11 +32,6 @@ enum BookWords {
     /// "15h 2m left of 19h 38m", on the page of a book in progress.
     static func leftOf(positionMs: Int64, durationMs: Int64) -> String {
         String(localized: "\(Display.app.runtime(ms: max(0, durationMs - positionMs))) left of \(Display.app.runtime(ms: durationMs))")
-    }
-
-    /// How long a stretch of the book takes to hear at a speed.
-    private static func listeningMs(_ ms: Int64, speed: Double) -> Int64 {
-        speed > 0 ? Int64(Double(ms) / speed) : ms
     }
 
     static func authors(_ work: WorkDetail) -> String? {

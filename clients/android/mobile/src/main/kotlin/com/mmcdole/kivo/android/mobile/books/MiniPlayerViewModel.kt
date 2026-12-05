@@ -19,7 +19,7 @@ data class MiniPlayerUiState(
     val cover: ImageRef? = null,
     /** The chapter playing, from 0; null until the book's chapters are known. */
     val chapterIndex: Int? = null,
-    /** The time left in the book. */
+    /** The time left in the book, as long as it takes to hear at the speed set. */
     val remainingMs: Long = 0,
     /** How far through the book, to a thousandth. */
     val fraction: Float = 0f,
@@ -56,7 +56,7 @@ internal fun miniOf(state: BookPlayerState): MiniPlayerUiState {
         title = state.work?.title.orEmpty(),
         cover = state.work?.images?.poster,
         chapterIndex = progress?.chapterIndex,
-        remainingMs = (progress?.remainingMs ?: 0) / 60_000 * 60_000,
+        remainingMs = (progress?.listeningMs(state.speed) ?: 0) / 60_000 * 60_000,
         fraction = ((progress?.fraction ?: 0.0) * 1000).toInt() / 1000f,
         playing = state.playing,
         loading = state.player.status == PlayerStatus.Loading,
