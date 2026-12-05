@@ -40,17 +40,55 @@ type layer struct {
 	Components []string
 }
 
-// layers are the architecture's layers, lowest first, as its layer diagram
-// draws them. A component may import any component in its own layer or a
-// lower one, but never one in a higher layer. cmd/kivo sits above them all
-// and may import any. A component may always import its own subpackages.
-// Every package under internal except archtest is in a layer.
+// layers are the server's architectural layers, lowest first, matching the
+// diagram in ARCHITECTURE.md. A component may import any component in its own
+// layer or a lower one, never one in a higher layer, and imports stay acyclic
+// across components. cmd/kivo sits above them all and wires the server
+// together. A component may always import its own subpackages. Every package
+// under internal except archtest belongs to exactly one layer.
 var layers = []layer{
-	{"helpers", []string{"fault", "id", "events", "health", "keylock", "atomicfile", "cachedir", "egress", "parse", "version"}},
-	{"domain", []string{"store", "config", "media", "discovery", "tasks", "users", "auth", "catalog", "activity",
-		"query", "metadata", "userstate"}},
-	{"features", []string{"scan", "identify", "previews", "subtitles", "markers", "transcode", "playback"}},
-	{"api", []string{"api"}},
+	// Leaves: shared primitives, pure parsers, media types, and outbound HTTP.
+	// No database, no settings, no domain services.
+	{"leaves", []string{
+		"fault", "id", "events", "health", "keylock", "atomicfile", "cachedir", "egress",
+		"media", "parse",
+	}},
+
+	// Runtime: SQLite access, typed settings, background task runner, and admin activity log.
+	{"runtime", []string{
+		"store", "config", "tasks", "activity",
+	}},
+
+	// Accounts: users, library grants, preferences, credentials, and sessions.
+	// Kept below the media catalog and watch state so auth never depends on them.
+	{"accounts", []string{
+		"users", "auth",
+	}},
+
+	// Domain: the media catalog and per-user watch state, play history, and lists.
+	{"domain", []string{
+		"catalog", "userstate",
+	}},
+
+	// Pipeline: filesystem scanning, metadata/artwork fetching, identification, and media prep.
+	{"pipeline", []string{
+		"scan", "metadata", "identify", "previews", "markers", "subtitles",
+	}},
+
+	// Delivery: transcoding jobs, live playback sessions, and offline downloads.
+	{"delivery", []string{
+		"transcode", "playback",
+	}},
+
+	// Surface: read-only UI projections and server-shell identity (LAN discovery, release check).
+	{"surface", []string{
+		"query", "discovery", "version",
+	}},
+
+	// API: HTTP and WebSocket transport, authentication/access checks, and wire conversion.
+	{"api", []string{
+		"api",
+	}},
 }
 
 // outbound are the names in net/http and net that send a request or dial.

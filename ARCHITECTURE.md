@@ -64,11 +64,14 @@ The server's packages live under `server/internal`, one component per package, a
 ```
  cmd/kivo   builds every component, wires them together, runs them
  api        HTTP, WebSocket, authentication, access, health pages
- features   scan  identify  previews  subtitles  markers  transcode  playback
- domain     store  config  media  discovery  tasks  users  auth  catalog
-            activity  query  metadata  userstate
- helpers    fault  id  events  health  keylock  atomicfile  cachedir  egress  parse
-            version
+ surface    query  discovery  version
+ delivery   transcode  playback
+ pipeline   scan  metadata  identify  previews  markers  subtitles
+ domain     catalog  userstate
+ accounts   users  auth
+ runtime    store  config  tasks  activity
+ leaves     fault  id  events  health  keylock  atomicfile  cachedir  egress
+            media  parse
 ```
 
 The main components:
