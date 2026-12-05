@@ -18,7 +18,7 @@ Pull requests are squash-merged, so the title becomes the commit on `main` and t
 
 ## Building and testing
 
-Each part's commands are in `server/Makefile`, `server/web/package.json`, the Gradle tasks in `clients/`, [clients/apple/FIRST-RUN.md](clients/apple/FIRST-RUN.md), [clients/tizen/README.md](clients/tizen/README.md) and `clients/chromecast/package.json`.
+Each part's commands are in `server/Makefile`, `server/web/package.json`, the Gradle builds in `clients/core/` and `clients/android/`, [clients/apple/FIRST-RUN.md](clients/apple/FIRST-RUN.md), [clients/tizen/README.md](clients/tizen/README.md) and `clients/chromecast/package.json`.
 
 The server image builds from the repository root:
 

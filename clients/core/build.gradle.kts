@@ -1,22 +1,26 @@
 import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
 
-// :core, the Kotlin Multiplatform core the native apps share: one package per
-// area over :api. The platforms implement its small interfaces (Device,
+// KivoCore, the Kotlin Multiplatform core the native apps share: one package
+// per area over :openapi. The platforms implement its small interfaces (Device,
 // PlayerEngine, CastLink, BookAudio, CapabilityProbe, SecureStore, DownloadTransport). The
 // download store is SQLDelight's, its schema in src/commonMain/sqldelight.
-// The Apple apps get it as KivoCore.xcframework, :api exported with it,
-// through SKIE (`./gradlew :core:assembleKivoCoreDebugXCFramework`, or
+// The Apple apps get it as KivoCore.xcframework, :openapi exported with it,
+// through SKIE (`./gradlew :assembleKivoCoreDebugXCFramework`, or
 // Release; clients/apple/scripts/build-core.sh runs it for Xcode).
 plugins {
-    kotlin("multiplatform")
-    kotlin("plugin.serialization")
-    id("com.android.kotlin.multiplatform.library")
-    id("co.touchlab.skie")
-    id("app.cash.sqldelight")
+    kotlin("multiplatform") version "2.4.0"
+    kotlin("plugin.serialization") version "2.4.0"
+    id("com.android.kotlin.multiplatform.library") version "9.4.1"
+    id("co.touchlab.skie") version "0.10.15"
+    id("app.cash.sqldelight") version "2.4.1"
     // The libraries the iPhone app links through KivoCore, with their licenses, for its Open source
     // licenses page: build/aboutlibraries/ios.json, which clients/apple/scripts/build-core.sh exports.
-    id("com.mikepenz.aboutlibraries.plugin")
+    id("com.mikepenz.aboutlibraries.plugin") version "15.3.0"
+}
+
+allprojects {
+    group = "watch.kivo.player"
 }
 
 aboutLibraries {
@@ -76,7 +80,7 @@ abstract class DisplayTables : DefaultTask() {
 }
 
 val displayTables = tasks.register<DisplayTables>("displayTables") {
-    tables.set(rootDir.resolve("../shared/display"))
+    tables.set(rootDir.resolve("../../shared/display"))
     output.set(layout.buildDirectory.dir("generated/display"))
 }
 
@@ -84,7 +88,7 @@ kotlin {
     jvmToolchain(21)
     // The public API the apps see, dumped to api/ (the JVM's and the
     // klibs', which is what reaches Swift) and checked by `check`:
-    // `./gradlew :core:updateKotlinAbi` rewrites the dump when a change to
+    // `./gradlew :updateKotlinAbi` rewrites the dump when a change to
     // the API is meant.
     @OptIn(ExperimentalAbiValidation::class)
     abiValidation()
@@ -100,7 +104,7 @@ kotlin {
             baseName = "KivoCore"
             // Linked into the app, so there's no framework to embed and sign.
             isStatic = true
-            export(project(":api"))
+            export(project(":openapi"))
             binaryOption("bundleId", "com.mmcdole.kivo.core")
             kivoCore.add(this)
         }
@@ -110,7 +114,7 @@ kotlin {
         commonMain {
             kotlin.srcDir(displayTables)
             dependencies {
-                api(project(":api"))
+                api(project(":openapi"))
                 api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
                 implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.11.0")
                 implementation("io.ktor:ktor-client-websockets:$ktorVersion")

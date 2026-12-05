@@ -1,5 +1,5 @@
-// :android:mobile, the Android app's phone screens: Material 3 over
-// :android:platform, with the phone's Google Cast sender and QR code scanner,
+// :mobile, the Android app's phone screens: Material 3 over
+// :platform, with the phone's Google Cast sender and QR code scanner,
 // both in Google Play services.
 plugins {
     id("com.android.library")
@@ -29,12 +29,12 @@ abstract class ComposeTokens : JavaExec() {
 }
 
 val tokensTool = configurations.create("tokensTool")
-dependencies { tokensTool(project(":tokens")) }
+dependencies { tokensTool("watch.kivo.player:tokens") }
 
 val composeTokens = tasks.register<ComposeTokens>("composeTokens") {
     classpath = tokensTool
     mainClass.set("com.mmcdole.kivo.tokens.MainKt")
-    tokens.set(rootDir.resolve("../shared/tokens.json"))
+    tokens.set(rootDir.resolve("../../shared/tokens.json"))
     output.set(layout.buildDirectory.dir("generated/tokens"))
 }
 
@@ -73,7 +73,7 @@ androidComponents {
 }
 
 dependencies {
-    implementation(project(":android:platform"))
+    implementation(project(":platform"))
 
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")

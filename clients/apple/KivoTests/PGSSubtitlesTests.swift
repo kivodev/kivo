@@ -3,7 +3,7 @@ import XCTest
 @testable import Kivo
 
 /// A PGS file's compositions, from Fixtures/pgs-sample.sup
-/// (clients/scripts/gen-pgs-sample.py): a line and its clear in one epoch,
+/// (shared/scripts/gen-pgs-sample.py): a line and its clear in one epoch,
 /// then in the next a line, a sign added above it, the line left alone from
 /// the epoch's objects, and the clear.
 final class PGSSubtitlesTests: XCTestCase {

@@ -58,10 +58,10 @@ jobs:
           echo full=false >> "$GITHUB_OUTPUT"
           # The Go server and what's generated from its spec: all of server/
           # but the web client, whose Go package and generated types count.
-          server() { has "$workflow|^shared/|^clients/api/|^server/web/[^/]*\.go$|^server/web/src/api/schema\.d\.ts$" || only '^server/' '^server/web/'; }
+          server() { has "$workflow|^shared/|^clients/core/openapi/|^server/web/[^/]*\.go$|^server/web/src/api/schema\.d\.ts$" || only '^server/' '^server/web/'; }
           web() { has "$workflow|$make|^server/web/|^shared/|^clients/tizen/"; }
-          # The Gradle build: everything in clients/ but the web-based apps.
-          clients() { has "$workflow|$make|^shared/" || only '^clients/' '^clients/(chromecast|tizen|webos)/'; }
+          # The native apps and their shared Kotlin core.
+          clients() { has "$workflow|$make|^shared/|^clients/(core|android|apple)/"; }
           chromecast() { has "$workflow|^clients/chromecast/"; }
           for job in server web clients chromecast; do out $job $job; done
           cat "$GITHUB_OUTPUT"
@@ -212,9 +212,6 @@ jobs:
     if: needs.changes.outputs.clients == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    defaults:
-      run:
-        working-directory: clients
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v5
@@ -222,18 +219,21 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v5
-      # :core:jvmTest holds the core's package rules (ArchTest).
-      - run: ./gradlew :api:jvmTest :core:jvmTest :tokens:test
-      # The core's public API against its dump in core/api, the JVM's and
-      # the Apple klibs': `./gradlew :core:updateKotlinAbi` when a change is
+      # :jvmTest holds the core's package rules (ArchTest).
+      - working-directory: clients/core
+        run: ./gradlew :openapi:jvmTest :jvmTest :tokens:test
+      # The core's public API against its dump in clients/core/api, the JVM's
+      # and the Apple klibs': `./gradlew :updateKotlinAbi` when a change is
       # meant.
-      - run: ./gradlew :core:checkKotlinAbi
+      - working-directory: clients/core
+        run: ./gradlew :checkKotlinAbi
       # The apps' boundary with the core, each count held at its ceiling in
       # server/ceilings.mk.
-      - run: make -C ../server ceilings-clients
+      - run: make -C server ceilings-clients
       # The core's Apple code compiles here too; only linking the
       # XCFramework needs a Mac.
-      - run: ./gradlew :core:compileKotlinIosArm64 :core:compileKotlinTvosArm64
+      - working-directory: clients/core
+        run: ./gradlew :compileKotlinIosArm64 :compileKotlinTvosArm64
       # The release build is signed with the debug key, so it installs over
       # the TVs' installs only when that key is the one they have: the
       # ANDROID_DEBUG_KEYSTORE secret, the build machine's
@@ -251,13 +251,15 @@ jobs:
             mkdir -p ~/.android
             printf '%s' "$KEYSTORE" | base64 -d > ~/.android/debug.keystore
           fi
-      - run: >-
-          ./gradlew :android:app:lintDebug
-          :android:app:testDebugUnitTest :android:tv:testDebugUnitTest :android:platform:testDebugUnitTest
-          :android:mobile:testDebugUnitTest
-          :android:tv:compileDebugAndroidTestKotlin :android:mobile:compileDebugAndroidTestKotlin
+      - working-directory: clients/android
+        run: >-
+          ./gradlew :app:lintDebug
+          :app:testDebugUnitTest :tv:testDebugUnitTest :platform:testDebugUnitTest
+          :mobile:testDebugUnitTest
+          :tv:compileDebugAndroidTestKotlin :mobile:compileDebugAndroidTestKotlin
       - if: needs.changes.outputs.full == 'true'
-        run: ./gradlew :android:app:assembleRelease
+        working-directory: clients/android
+        run: ./gradlew :app:assembleRelease
       - if: needs.changes.outputs.full == 'true'
         uses: actions/upload-artifact@v7
         with:

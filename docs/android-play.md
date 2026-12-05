@@ -15,7 +15,7 @@ Google Play signs the app people install with its own app signing key (Play App 
 
    Back up the keystore and its passwords. If the upload key is lost, Google can reset it, but that takes a support request.
 
-2. Tell Gradle where it is, in `~/.gradle/gradle.properties` (your own, not `clients/gradle.properties`):
+2. Tell Gradle where it is, in `~/.gradle/gradle.properties` (your own, not `clients/android/gradle.properties`):
 
    ```properties
    kivo.upload.storeFile=/home/you/keys/kivo-upload.jks
@@ -26,16 +26,16 @@ Google Play signs the app people install with its own app signing key (Play App 
 
    Or set `KIVO_UPLOAD_STORE_FILE`, `KIVO_UPLOAD_STORE_PASSWORD`, `KIVO_UPLOAD_KEY_ALIAS` and `KIVO_UPLOAD_KEY_PASSWORD` in the environment. Without them, the release build is signed with the debug key, as sideloaded builds are.
 
-3. Build the bundle from `clients/`, with a build number that's higher than any uploaded before for this version (the version code is version × 1000 + build number):
+3. Build the bundle from `clients/android/`, with a build number that's higher than any uploaded before for this version (the version code is version × 1000 + build number):
 
    ```sh
-   ./gradlew :android:app:bundleRelease -PbuildNumber=1
+   ./gradlew :app:bundleRelease -PbuildNumber=1
    ```
 
-   The bundle is `android/app/build/outputs/bundle/release/app-release.aab`. Check it's signed with the upload key:
+   The bundle is `app/build/outputs/bundle/release/app-release.aab`. Check it's signed with the upload key:
 
    ```sh
-   keytool -printcert -jarfile android/app/build/outputs/bundle/release/app-release.aab
+   keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab
    ```
 
 The app Play installs is signed with Play's key, so it can't install over a sideloaded build signed with the debug key, or the other way round. Moving a device from one to the other means uninstalling first, which signs it out and deletes its downloads.

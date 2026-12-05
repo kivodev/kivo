@@ -1,6 +1,6 @@
-// :android:app, the Android app: one APK for Android TV, Google TV, Fire TV
-// and phones. The application and its one activity, which shows :android:tv's
-// screens on a TV and :android:mobile's elsewhere; the version, signing,
+// :app, the Android app: one APK for Android TV, Google TV, Fire TV
+// and phones. The application and its one activity, which shows :tv's
+// screens on a TV and :mobile's elsewhere; the version, signing,
 // R8, the baseline profile and the open source licenses.
 plugins {
     id("com.android.application")
@@ -128,9 +128,9 @@ aboutLibraries {
 }
 
 dependencies {
-    implementation(project(":android:platform"))
-    implementation(project(":android:tv"))
-    implementation(project(":android:mobile"))
+    implementation(project(":platform"))
+    implementation(project(":tv"))
+    implementation(project(":mobile"))
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.13.0")

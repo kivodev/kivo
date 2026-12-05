@@ -29,8 +29,8 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 export JAVA_HOME
 
-cd "$clients"
-./gradlew --console=plain :tokens:swiftTokens ":core:assembleKivoCore${variant}XCFramework" :core:exportLibraryDefinitions
+cd "$clients/core"
+./gradlew --console=plain :tokens:swiftTokens ":assembleKivoCore${variant}XCFramework" :exportLibraryDefinitions
 
 lower="$(echo "$variant" | tr '[:upper:]' '[:lower:]')"
 framework="$apple/Frameworks/KivoCore.xcframework"

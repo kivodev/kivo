@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
 
 /**
  * A `.sup` file as the server serves it, side-loaded beside a video as the
- * engine does: pgs-sample.sup (clients/scripts/gen-pgs-sample.py), whose
+ * engine does: pgs-sample.sup (shared/scripts/gen-pgs-sample.py), whose
  * pictures show at 14.1 s (until 15.7 s), 25.2 s and 27.0 s.
  */
 @OptIn(UnstableApi::class)

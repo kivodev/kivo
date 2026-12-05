@@ -96,7 +96,7 @@ Several of these rules are enforced by tests in `internal/archtest` rather than 
 
 ### The API contract
 
-`server/internal/api/openapi.yaml` is the contract between the server and every client. The server generates its request and response types from it with oapi-codegen, and also embeds the spec at run time: each operation's access level is declared there (`x-kivo-access`), and the server refuses to start if an operation lacks one. The web client gets TypeScript types from it with openapi-typescript (`server/web/src/api/schema.d.ts`), and the native apps get a Kotlin client from openapi-generator (`clients/api`). Generated code is committed and checked in CI, so a change to the spec shows up as a change to every client.
+`server/internal/api/openapi.yaml` is the contract between the server and every client. The server generates its request and response types from it with oapi-codegen, and also embeds the spec at run time: each operation's access level is declared there (`x-kivo-access`), and the server refuses to start if an operation lacks one. The web client gets TypeScript types from it with openapi-typescript (`server/web/src/api/schema.d.ts`), and the native apps get a Kotlin client from openapi-generator (`clients/core/openapi`). Generated code is committed and checked in CI, so a change to the spec shows up as a change to every client.
 
 The contract is long-lived and grows by addition. Clients treat enum values as open strings and ignore fields they don't know, so an older app keeps working against a newer server. The values the native apps branch on, such as kinds, sorts, states, track types and deliveries, are Kotlin enums with an `Unknown` case for a value they don't know.
 
@@ -115,7 +115,7 @@ Apps reach the core through two objects in its `session` package: `KivoClient`, 
 
 A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
 
-The core talks to the server through the generated `:api` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
+The core talks to the server through the generated `:openapi` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
 
 ### The clients
 

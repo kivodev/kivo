@@ -5,7 +5,7 @@
 // - Show manifest properties: true
 // - Show declarations: true
 
-// Library unique name: <kivo:core>
+// Library unique name: <watch.kivo.player:core>
 final enum class com.mmcdole.kivo.core.caps/PassthroughFormat : kotlin/Enum<com.mmcdole.kivo.core.caps/PassthroughFormat> { // com.mmcdole.kivo.core.caps/PassthroughFormat|null[0]
     enum entry Ac3 // com.mmcdole.kivo.core.caps/PassthroughFormat.Ac3|null[0]
     enum entry Dts // com.mmcdole.kivo.core.caps/PassthroughFormat.Dts|null[0]

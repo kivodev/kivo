@@ -1,4 +1,4 @@
-// :android:platform, what the Android app's screens share and draw nothing
+// :platform, what the Android app's screens share and draw nothing
 // of: the core's Android implementations (the device, the Media3 engine with
 // libass, the capability probe, the downloads' transfers on WorkManager), the app's graph and signed-in session,
 // discovery, the saved grids and settings, and the credits. The Compose compiler runs here
@@ -26,7 +26,7 @@ abstract class CreditsAssets : DefaultTask() {
 }
 
 val creditsAssets = tasks.register<CreditsAssets>("creditsAssets") {
-    credits.set(rootDir.resolve("../shared/credits"))
+    credits.set(rootDir.resolve("../../shared/credits"))
     output.set(layout.buildDirectory.dir("generated/credits"))
 }
 
@@ -57,7 +57,7 @@ composeCompiler {
 }
 
 dependencies {
-    api(project(":core"))
+    api("watch.kivo.player:core")
 
     implementation(platform("androidx.compose:compose-bom:2026.09.00"))
     implementation("androidx.compose.runtime:runtime")
