@@ -5,7 +5,7 @@
 //
 // It runs from go generate in internal/api:
 //
-//	go run ./internal/routegen -spec openapi.yaml -out routes_gen.go
+//	go run ../../tools/routegen -spec openapi.yaml -out routes_gen.go
 package main
 
 import (

@@ -25,8 +25,8 @@ VERSION     ?=
 COMMIT      ?= $(shell git rev-parse --short=8 HEAD 2>/dev/null)
 # The Go code the checks cover, leaving out web/node_modules, which can hold
 # Go files of its own.
-GO_PKGS     := ./cmd/... ./internal/... ./web
-GO_FILES    := cmd internal $(wildcard web/*.go)
+GO_PKGS     := ./cmd/... ./internal/... ./tools/... ./web
+GO_FILES    := cmd internal tools $(wildcard web/*.go)
 
 include ceilings.mk
 

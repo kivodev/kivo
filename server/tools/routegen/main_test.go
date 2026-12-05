@@ -14,7 +14,7 @@ import (
 // then sets it to a value that is not a level. Either change makes
 // readRoutes fail with an error naming the operation and its path.
 func TestMissingAccessLevelStopsGeneration(t *testing.T) {
-	spec, err := os.ReadFile("../../openapi.yaml")
+	spec, err := os.ReadFile("../../internal/api/openapi.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
