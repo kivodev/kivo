@@ -398,7 +398,7 @@ internal class PlayController(
     private fun reconnect() {
         val play = current ?: return
         val positionMs = positionMs()
-        val paused = state.value.paused
+        val paused = state.value.live && state.value.paused
         val generation = ++generation
         release(keepMedia = true)
         reconnected = true

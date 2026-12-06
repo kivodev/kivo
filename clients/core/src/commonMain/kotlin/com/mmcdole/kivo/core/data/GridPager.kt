@@ -175,6 +175,7 @@ class GridPager internal constructor(
 
     /** Stops reading: the grid is gone. */
     fun close() {
+        firstAnswer.complete(Unit)
         scope.cancel()
     }
 
@@ -182,7 +183,7 @@ class GridPager internal constructor(
         generation++
         reading.values.forEach { it.cancel() }
         reading.clear()
-        firstAnswer = CompletableDeferred()
+        if (firstAnswer.isCompleted) firstAnswer = CompletableDeferred()
         pages.keys.retainAll { it == 0 || it in window }
         start(0)
         val count = total

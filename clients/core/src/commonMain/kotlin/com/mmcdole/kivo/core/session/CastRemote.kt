@@ -271,6 +271,12 @@ class CastRemote internal constructor(private val session: KivoSession, private 
     private fun linkChanged(now: CastLinkState) {
         val was = state.value.link
         if (now !is CastLinkState.Connected) {
+            casting?.cancel()
+            casting = null
+            reading?.second?.cancel()
+            reading = null
+            readingNext?.second?.cancel()
+            readingNext = null
             show { it.copy(link = now, media = null, status = null, loading = null, problem = null) }
             tick()
             return

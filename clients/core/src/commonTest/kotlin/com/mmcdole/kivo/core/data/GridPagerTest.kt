@@ -22,6 +22,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -299,6 +300,37 @@ class GridPagerTest {
         library.prefix = "U"
         paged.refresh()
         assertEquals("U0", paged.state.value.title(0))
+    }
+
+    @Test
+    fun refreshDoesNotHangOnConcurrentInvalidationOrClose() = runTest {
+        val library = library()
+        val paged = library.paged()
+        runCurrent()
+
+        val hold = CompletableDeferred<Unit>()
+        var held = false
+        library.answer = {
+            if (!held) {
+                held = true
+                hold.await()
+            }
+            null
+        }
+        val refreshing = launch { paged.refresh() }
+        runCurrent()
+        // A live event reloads while refresh() is awaiting page 0.
+        library.invalidations.emit(Invalidation.WorkChanged("w1"))
+        runCurrent()
+        assertTrue(refreshing.isCompleted, "refresh completes once the newer generation answers")
+
+        val gate = CompletableDeferred<Unit>()
+        library.answer = { gate.await(); null }
+        val closing = launch { paged.refresh() }
+        runCurrent()
+        paged.close()
+        runCurrent()
+        assertTrue(closing.isCompleted, "close unblocks an awaiting refresh")
     }
 
     @Test

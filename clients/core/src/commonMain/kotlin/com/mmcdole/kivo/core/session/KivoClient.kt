@@ -332,13 +332,18 @@ class KivoClient internal constructor(
     suspend fun restore(server: SavedServer): KivoSession {
         val addresses = server.addresses.filterNot(::isLinkLocal).ifEmpty { server.addresses }
         val connection = connection(server.id, addresses.first(), addresses)
-        connection.restore()
-        val found = connection.reach()?.let { (at, info) -> FoundServer(at, info) }
-        val saved = if (found != null && connection.signedIn.value) save(connection, found.info) else server
-        savedGrids.load()
-        val session = KivoSession(saved, connection, this, found?.info)
-        if (found == null) connection.reachability.unanswered()
-        return session
+        return try {
+            connection.restore()
+            val found = connection.reach()?.let { (at, info) -> FoundServer(at, info) }
+            val saved = if (found != null && connection.signedIn.value) save(connection, found.info) else server
+            savedGrids.load()
+            KivoSession(saved, connection, this, found?.info).also {
+                if (found == null) connection.reachability.unanswered()
+            }
+        } catch (t: Throwable) {
+            connection.close()
+            throw t
+        }
     }
 
     /**
@@ -348,8 +353,13 @@ class KivoClient internal constructor(
     @Throws(Exception::class)
     suspend fun signIn(found: FoundServer, username: String, password: String, name: String): KivoSession {
         val connection = connection(found.info.id, found.baseUrl)
-        SignIn(connection, name, clientId()).withPassword(username, password)
-        return session(found, connection)
+        return try {
+            SignIn(connection, name, clientId()).withPassword(username, password)
+            session(found, connection)
+        } catch (t: Throwable) {
+            connection.close()
+            throw t
+        }
     }
 
     /**
@@ -362,25 +372,34 @@ class KivoClient internal constructor(
      */
     fun signInByLink(found: FoundServer, name: String): Flow<LinkProgress> = flow {
         val connection = connection(found.info.id, found.baseUrl)
-        val signIn = SignIn(connection, name, clientId())
-        var declined = false
-        var again = true
-        while (again) {
-            again = false
-            signIn.link().collect { state ->
-                when (state) {
-                    is LinkState.Waiting -> emit(LinkProgress.Waiting(state.code, state.linkUrl, declined))
-                    is LinkState.SignedIn -> emit(LinkProgress.SignedIn(session(found, connection)))
-                    LinkState.Denied -> {
-                        declined = true
-                        again = true
-                    }
-                    LinkState.Expired -> {
-                        declined = false
-                        again = true
+        var handedOff = false
+        try {
+            val signIn = SignIn(connection, name, clientId())
+            var declined = false
+            var again = true
+            while (again) {
+                again = false
+                signIn.link().collect { state ->
+                    when (state) {
+                        is LinkState.Waiting -> emit(LinkProgress.Waiting(state.code, state.linkUrl, declined))
+                        is LinkState.SignedIn -> {
+                            val session = session(found, connection)
+                            handedOff = true
+                            emit(LinkProgress.SignedIn(session))
+                        }
+                        LinkState.Denied -> {
+                            declined = true
+                            again = true
+                        }
+                        LinkState.Expired -> {
+                            declined = false
+                            again = true
+                        }
                     }
                 }
             }
+        } finally {
+            if (!handedOff) connection.close()
         }
     }.catch { e ->
         if (e is CancellationException) throw e

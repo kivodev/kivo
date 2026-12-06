@@ -34,7 +34,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -181,11 +181,11 @@ internal class Downloads(
 
     init {
         scope.launch {
-            server.filterNotNull().flatMapLatest { it.connection.address.current.drop(1) }.collect { quietly { transfers.restartAll() } }
+            server.flatMapLatest { s -> s?.connection?.address?.current?.drop(1) ?: emptyFlow() }.collect { quietly { transfers.restartAll() } }
         }
         // Transfers from a plain-HTTP address stop when it's no longer trusted, as on a new network, and go on once it's proven again.
         scope.launch {
-            server.filterNotNull().flatMapLatest { it.connection.address.trusted.drop(1) }.collect { trusted ->
+            server.flatMapLatest { s -> s?.connection?.address?.trusted?.drop(1) ?: emptyFlow() }.collect { trusted ->
                 quietly { if (trusted) transfers.restartAll() else transfers.holdUntrusted() }
             }
         }

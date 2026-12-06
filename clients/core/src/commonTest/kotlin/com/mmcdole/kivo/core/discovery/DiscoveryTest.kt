@@ -2,6 +2,7 @@ package com.mmcdole.kivo.core.discovery
 
 import com.mmcdole.kivo.api.models.ServerInfo
 import com.mmcdole.kivo.core.FakeServer
+import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.auth.probeClient
 import com.mmcdole.kivo.core.json
@@ -111,6 +112,7 @@ class DiscoveryTest {
         val failure = assertFails { discovery.serverAt("kivo.example.com") }
 
         assertFalse(failure is CancellationException, "a caller would take it for its own cancellation")
+        assertEquals(RequestProblem.Unreachable, RequestProblem.of(failure))
     }
 
     @Test

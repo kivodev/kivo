@@ -16,6 +16,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.io.IOException
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 
@@ -76,7 +77,7 @@ internal class Discovery(
                     withTimeout(timeout) { Result.success(FoundServer(url, info(url))) }
                 } catch (_: TimeoutCancellationException) {
                     // Not a cancellation to whoever asked: the address just didn't answer.
-                    Result.failure(IllegalStateException("$url didn't answer within $timeout"))
+                    Result.failure(IOException("$url didn't answer within $timeout"))
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

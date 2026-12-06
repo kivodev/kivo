@@ -788,4 +788,20 @@ class PlayControllerTest {
         assertEquals(0, h.engine.unloads)
         assertTrue(h.server.to("POST", "$START/s1/fallback").isEmpty())
     }
+
+    @Test
+    fun mediaThatGetsNoAnswerWhileLoadingPlaysOnceItRecovers() = runTest {
+        val h = Harness(this)
+        h.answerStarts(play("s1"))
+        h.acceptBeats("s1")
+        h.controller.play(PlayRequest("w1"))
+        runCurrent()
+
+        h.engine.fail("networkError", "no answer")
+        runCurrent()
+        assertEquals(listOf("s1", "s1"), h.engine.loads.map { it.id })
+        h.engine.current.onReady()
+        assertEquals(false, h.engine.paused, "a play that never started paused plays once ready")
+        assertEquals(PlayerStatus.Playing, h.controller.state.value.status)
+    }
 }
