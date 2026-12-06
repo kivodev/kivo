@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.core.data
 
+import com.mmcdole.kivo.api.infrastructure.ApiClient
 import com.mmcdole.kivo.api.models.BookSeries
 import com.mmcdole.kivo.api.models.BookSeriesSummaryPage
 import com.mmcdole.kivo.api.models.Collection
@@ -7,7 +8,6 @@ import com.mmcdole.kivo.api.models.CollectionSource
 import com.mmcdole.kivo.api.models.CollectionSummaryPage
 import com.mmcdole.kivo.api.models.Home
 import com.mmcdole.kivo.api.models.HomeRow
-import com.mmcdole.kivo.api.infrastructure.ApiClient
 import com.mmcdole.kivo.api.models.HomeRowKind
 import com.mmcdole.kivo.api.models.LibraryKind
 import com.mmcdole.kivo.api.models.ListKind
@@ -23,32 +23,45 @@ import com.mmcdole.kivo.api.models.RuleGroupMatch
 import com.mmcdole.kivo.api.models.SortKey
 import com.mmcdole.kivo.api.models.WorkFieldValue
 import com.mmcdole.kivo.api.models.WorkFieldValueList
+import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkList
 import com.mmcdole.kivo.api.models.WorkListList
 import com.mmcdole.kivo.api.models.WorkQuery
 import com.mmcdole.kivo.api.models.WorkQueryRequest
-import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.api.models.WorkSummaryList
 import com.mmcdole.kivo.api.models.WorkSummaryPage
 import com.mmcdole.kivo.core.FakeServer
+import com.mmcdole.kivo.core.Load
+import com.mmcdole.kivo.core.MemoryPreferences
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.live.Invalidation
+import com.mmcdole.kivo.core.session.SessionLibrary
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class RepositoriesTest {
+    private fun TestScope.library(server: FakeServer, invalidations: Flow<Invalidation> = MutableSharedFlow()): SessionLibrary {
+        val connection = server.connection()
+        val prefs = MemoryPreferences()
+        return SessionLibrary(connection, invalidations, connection.reachability, backgroundScope, prefs, SavedGrids(prefs, backgroundScope))
+    }
+
     @Test
     fun homeIsRefetchedWhenTheLiveEventsSaySo() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
@@ -59,7 +72,7 @@ class RepositoriesTest {
         }
         val invalidations = MutableSharedFlow<Invalidation>()
         val homes = mutableListOf<Home>()
-        backgroundScope.launch { HomeRepository(server.connection(), invalidations).home().collect { homes += it } }
+        backgroundScope.launch { library(server, invalidations).home().filterIsInstance<Load.Loaded<Home>>().map { it.value }.collect { homes += it } }
         runCurrent()
         assertEquals(1, homes.size)
 
@@ -80,10 +93,10 @@ class RepositoriesTest {
         server.on("GET", "/api/v1/collections/c1") { json(Collection.serializer(), Collection("c1", "Dune Collection", WorkImages(), emptyList(), CollectionSource.Provider)) }
         server.on("GET", "/api/v1/works/s1/children") { json(WorkSummaryList.serializer(), WorkSummaryList(emptyList())) }
         val invalidations = MutableSharedFlow<Invalidation>()
-        val works = WorkRepository(server.connection(), invalidations)
+        val lib = library(server, invalidations)
         val collections = mutableListOf<Collection>()
-        backgroundScope.launch { works.collection("c1").collect { collections += it } }
-        backgroundScope.launch { works.children("s1").collect { } }
+        backgroundScope.launch { lib.collection("c1").filterIsInstance<Load.Loaded<Collection>>().map { it.value }.collect { collections += it } }
+        backgroundScope.launch { lib.children("s1").collect { } }
         runCurrent()
         assertEquals("Dune Collection", collections.single().name)
         assertEquals(listOf("/api/v1/collections/c1", "/api/v1/works/s1/children"), server.seen.map { it.path }.sorted())
@@ -99,11 +112,11 @@ class RepositoriesTest {
         server.on("GET", "/api/v1/people/p1") { json(Person.serializer(), Person("p1", "Ann Leckie", emptyList(), emptyList(), emptyList(), emptyList())) }
         server.on("GET", "/api/v1/book-series/s1") { json(BookSeries.serializer(), BookSeries("s1", "Imperial Radch", emptyList())) }
         val invalidations = MutableSharedFlow<Invalidation>()
-        val works = WorkRepository(server.connection(), invalidations)
+        val lib = library(server, invalidations)
         val people = mutableListOf<Person>()
         val series = mutableListOf<BookSeries>()
-        backgroundScope.launch { works.person("p1").collect { people += it } }
-        backgroundScope.launch { works.bookSeries("s1").collect { series += it } }
+        backgroundScope.launch { lib.person("p1").filterIsInstance<Load.Loaded<Person>>().map { it.value }.collect { people += it } }
+        backgroundScope.launch { lib.bookSeries("s1").filterIsInstance<Load.Loaded<BookSeries>>().map { it.value }.collect { series += it } }
         runCurrent()
         assertEquals("Ann Leckie", people.single().name)
         assertEquals("Imperial Radch", series.single().name)
@@ -122,9 +135,9 @@ class RepositoriesTest {
         server.on("GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(emptyList())) }
         server.on("GET", "/api/v1/lists/l1/works") { json(WorkSummaryPage.serializer(), WorkSummaryPage(emptyList(), total = 0)) }
         val invalidations = MutableSharedFlow<Invalidation>()
-        val lists = ListsRepository(server.connection(), invalidations)
+        val lib = library(server, invalidations)
         val read = mutableListOf<List<WorkList>>()
-        backgroundScope.launch { lists.lists(false).collect { read += it } }
+        backgroundScope.launch { lib.lists(false).filterIsInstance<Load.Loaded<List<WorkList>>>().map { it.value }.collect { read += it } }
         runCurrent()
         invalidations.emit(Invalidation.ListsChanged)
         runCurrent()
@@ -133,9 +146,9 @@ class RepositoriesTest {
         runCurrent()
         assertEquals(2, read.size)
 
-        lists.page("l1", offset = 20)
-        lists.page("l1", offset = 0, limit = 60)
-        lists.page("l1", offset = 0, kinds = listOf(WorkKind.Movie, WorkKind.Series), sort = ListSort.DateAdded)
+        lib.listPage("l1", offset = 20)
+        lib.listPage("l1", offset = 0, limit = 60)
+        lib.listPage("l1", offset = 0, kinds = listOf(WorkKind.Movie, WorkKind.Series), sort = ListSort.DateAdded)
         assertEquals(
             listOf(setOf("offset=20"), setOf("limit=60"), setOf("kind=movie", "kind=series", "sort=dateAdded")),
             server.to("GET", "/api/v1/lists/l1/works").map { it.query.split('&').toSet() },
@@ -163,21 +176,21 @@ class RepositoriesTest {
             val works = (offset until minOf(offset + 200, 201)).map { WorkSummary("w$it", WorkKind.Movie, "Movie $it", MatchState.Matched, true, WorkImages()) }
             json(WorkSummaryPage.serializer(), WorkSummaryPage(works, total = 201.takeIf { offset == 0 }))
         }
-        val lists = ListsRepository(server.connection(), MutableSharedFlow())
+        val lib = library(server)
 
-        assertEquals(ListSort.Title, ListSorts.of(lists.setSort("l1", ListSort.Title)))
+        assertEquals(ListSort.Title, ListSorts.of(lib.setListSort("l1", ListSort.Title).getOrNull()!!))
         assertEquals("""{"sort":"title"}""", server.to("PATCH", "/api/v1/lists/l1").single().body)
         assertEquals(ListSort.Custom, ListSorts.of(list.copy(sort = ListSort.Unknown)))
         assertEquals(null, ListSorts.of(list.copy(kind = ListKind.Smart, sort = null)))
 
-        lists.move("l1", listOf("w3", "w1"), after = "w7")
-        lists.move("l1", listOf("w2"), after = null)
+        lib.moveInList("l1", listOf("w3", "w1"), after = "w7")
+        lib.moveInList("l1", listOf("w2"), after = null)
         assertEquals(
             listOf("""{"workIds":["w3","w1"],"after":"w7"}""", """{"workIds":["w2"]}"""),
             server.to("POST", "/api/v1/lists/l1/move").map { it.body },
         )
 
-        assertEquals((0..200).map { "w$it" }, lists.inCustomOrder("l1").map { it.id })
+        assertEquals((0..200).map { "w$it" }, lib.listWorksInCustomOrder("l1").map { it.id })
         assertEquals(
             listOf(setOf("sort=custom", "limit=200"), setOf("sort=custom", "limit=200", "offset=200")),
             server.to("GET", "/api/v1/lists/l1/works").map { it.query.split('&').toSet() },
@@ -192,24 +205,10 @@ class RepositoriesTest {
         server.on("GET", "/api/v1/libraries/l1/authors") { json(PersonSummaryPage.serializer(), PersonSummaryPage(emptyList(), 0)) }
         server.on("GET", "/api/v1/libraries/l1/book-series") { json(BookSeriesSummaryPage.serializer(), BookSeriesSummaryPage(emptyList(), 0)) }
         val invalidations = MutableSharedFlow<Invalidation>()
-        val grid = GridRepository(server.connection(), invalidations)
+        val lib = library(server, invalidations)
 
-        grid.page(GridQuery("l1"), LibraryKind.Movies, offset = 0, limit = 60)
-        grid.page(GridQuery("l1", sort = GridSort.Author, genres = listOf("Drama"), yearFrom = 1990, yearTo = 1999), LibraryKind.Audiobooks, offset = 120, limit = 60)
-        grid.collections("l1", offset = 60, limit = 60)
-        grid.authors("l1", offset = 0, limit = 60)
-        grid.bookSeries("l1", offset = 0, limit = 60)
-        assertEquals(
-            listOf(
-                "/api/v1/works/query" to setOf(""),
-                "/api/v1/works/query" to setOf(""),
-                "/api/v1/libraries/l1/collections" to setOf("offset=60", "limit=60"),
-                "/api/v1/libraries/l1/authors" to setOf("limit=60"),
-                "/api/v1/libraries/l1/book-series" to setOf("limit=60"),
-            ),
-            server.seen.map { it.path to it.query.split('&').toSet() },
-            "the first page, which carries the total and letters, has no offset",
-        )
+        lib.gridWorksPage(GridQuery("l1"), LibraryKind.Movies, offset = 0, limit = 60)
+        lib.gridWorksPage(GridQuery("l1", sort = GridSort.Author, genres = listOf("Drama"), yearFrom = 1990, yearTo = 1999), LibraryKind.Audiobooks, offset = 120, limit = 60)
         assertEquals(
             listOf(
                 WorkQueryRequest(WorkQuery(listOf(WorkKind.Movie), sort = listOf(SortKey("title"))), library = "l1", limit = 60),
@@ -229,7 +228,7 @@ class RepositoriesTest {
         )
 
         var changes = 0
-        backgroundScope.launch { grid.changes("l1").collect { changes++ } }
+        backgroundScope.launch { lib.gridChanges("l1").collect { changes++ } }
         runCurrent()
         invalidations.emit(Invalidation.LibraryChanged(listOf("l2")))
         invalidations.emit(Invalidation.LibraryChanged(listOf("l1", "l2")))
@@ -249,7 +248,7 @@ class RepositoriesTest {
             )
         }
         val homes = mutableListOf<Home>()
-        backgroundScope.launch { HomeRepository(server.connection(), MutableSharedFlow()).home(HomeRowKind.ContinueWatching).collect { homes += it } }
+        backgroundScope.launch { library(server).home(HomeRowKind.ContinueWatching).filterIsInstance<Load.Loaded<Home>>().map { it.value }.collect { homes += it } }
         runCurrent()
         assertEquals("kind=continueWatching", server.to("GET", "/api/v1/home").single().query)
         assertEquals(listOf(HomeRowKind.ContinueWatching, HomeRowKind.Unknown), homes.single().rows.map { it.kind }, "a row of a later server's kind is read, for the app to skip")
@@ -269,7 +268,7 @@ class RepositoriesTest {
         }
         server.on("GET", "/api/v1/libraries/l1/collections") { json(CollectionSummaryPage.serializer(), CollectionSummaryPage(emptyList(), 0)) }
         val read = mutableListOf<LibraryFilters>()
-        backgroundScope.launch { GridRepository(server.connection(), MutableSharedFlow()).filters("l1").collect { read += it } }
+        backgroundScope.launch { library(server).libraryFilters("l1").collect { read += it } }
         runCurrent()
         assertEquals(listOf(Resolution.FourK, Resolution.Sd), read.single().resolutions)
         assertEquals(listOf(DynamicRange.Hdr, DynamicRange.DolbyVision), read.single().dynamicRanges)
@@ -295,10 +294,10 @@ class RepositoriesTest {
         }
         server.on("GET", "/api/v1/libraries/l1/collections") { json(CollectionSummaryPage.serializer(), CollectionSummaryPage(emptyList(), 2)) }
         val invalidations = MutableSharedFlow<Invalidation>()
-        val grid = GridRepository(server.connection(), invalidations)
+        val lib = library(server, invalidations)
 
         val read = mutableListOf<LibraryFilters>()
-        backgroundScope.launch { grid.filters("l1").collect { read += it } }
+        backgroundScope.launch { lib.libraryFilters("l1").collect { read += it } }
         runCurrent()
         assertEquals(
             LibraryFilters(

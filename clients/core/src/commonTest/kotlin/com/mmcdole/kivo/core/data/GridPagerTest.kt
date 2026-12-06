@@ -14,7 +14,9 @@ import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.Seen
 import com.mmcdole.kivo.core.json
+import com.mmcdole.kivo.core.MemoryPreferences
 import com.mmcdole.kivo.core.live.Invalidation
+import com.mmcdole.kivo.core.session.SessionLibrary
 import com.mmcdole.kivo.core.problem
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
@@ -77,20 +79,24 @@ class GridPagerTest {
             }
         }
 
-        fun paged(kept: Int = GridPager.KEPT_PAGES, settleMs: Long = 0) = GridPager(
-            read = { offset, limit ->
-                GridRepository(connection, invalidations).page(GridQuery("l1"), LibraryKind.Movies, offset, limit)
-                    .let { GridPage(it.items.map(GridItem::Work), it.total, it.letters) }
-            },
-            changes = GridRepository(connection, invalidations).changes("l1"),
-            reachability = connection.reachability,
-            known = known,
-            key = "works l1",
-            scope = scope.backgroundScope,
-            work = EmptyCoroutineContext,
-            kept = kept,
-            settleMs = settleMs,
-        )
+        fun paged(kept: Int = GridPager.KEPT_PAGES, settleMs: Long = 0): GridPager {
+            val prefs = MemoryPreferences()
+            val library = SessionLibrary(connection, invalidations, connection.reachability, scope.backgroundScope, prefs, SavedGrids(prefs, scope.backgroundScope))
+            return GridPager(
+                read = { offset, limit ->
+                    library.gridWorksPage(GridQuery("l1"), LibraryKind.Movies, offset, limit)
+                        .let { GridPage(it.items.map(GridItem::Work), it.total, it.letters) }
+                },
+                changes = library.gridChanges("l1"),
+                reachability = connection.reachability,
+                known = known,
+                key = "works l1",
+                scope = scope.backgroundScope,
+                work = EmptyCoroutineContext,
+                kept = kept,
+                settleMs = settleMs,
+            )
+        }
 
         /** The offsets of the pages asked for, in order. */
         fun asked() = server.to("POST", QUERY).map { asked(it).offset ?: 0 }

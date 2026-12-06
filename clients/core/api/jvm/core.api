@@ -1086,10 +1086,6 @@ public final class com/mmcdole/kivo/core/data/ListSorts {
 	public final fun of (Lcom/mmcdole/kivo/api/models/WorkList;)Lcom/mmcdole/kivo/api/models/ListSort;
 }
 
-public final class com/mmcdole/kivo/core/data/ListsRepositoryKt {
-	public static final fun getHasShelf (Lcom/mmcdole/kivo/api/models/WorkList;)Z
-}
-
 public final class com/mmcdole/kivo/core/data/RuleDraft {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;ILcom/mmcdole/kivo/api/models/WorkFieldType;Ljava/util/List;Ljava/lang/String;)V
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILcom/mmcdole/kivo/api/models/WorkFieldType;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -1195,6 +1191,10 @@ public final class com/mmcdole/kivo/core/data/SmartLists {
 	public final fun periodUnit (Ljava/lang/String;)Ljava/lang/String;
 	public final fun refusal (Lcom/mmcdole/kivo/api/models/WorkQuery;Ljava/util/List;)Lcom/mmcdole/kivo/core/data/SmartListRefusal;
 	public final fun ruleDraft (Lcom/mmcdole/kivo/api/models/Rule;Ljava/util/List;)Lcom/mmcdole/kivo/core/data/RuleDraft;
+}
+
+public final class com/mmcdole/kivo/core/data/SmartListsKt {
+	public static final fun getHasShelf (Lcom/mmcdole/kivo/api/models/WorkList;)Z
 }
 
 public final class com/mmcdole/kivo/core/data/SubtitleSearch {

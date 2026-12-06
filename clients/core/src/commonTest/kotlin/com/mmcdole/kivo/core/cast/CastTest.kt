@@ -6,9 +6,12 @@ import com.mmcdole.kivo.core.FakeServer
 import com.mmcdole.kivo.core.MemoryStore
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.display.Display
+import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.player.UpNext
 import com.mmcdole.kivo.core.player.UpNextPhase
+import com.mmcdole.kivo.core.session.SessionCast
+import com.mmcdole.kivo.core.settings.DeviceSettings
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
@@ -83,7 +86,8 @@ class CastTest {
         connection.restore()
         server.on("POST", "/api/v1/cast-tokens") { json(CastToken.serializer(), token, HttpStatusCode.Created) }
 
-        val load = CastSender(connection).load("Living Room TV", CastRequest(workId = "w1"))
+        val cast = SessionCast(connection, { DeviceSettings() }, { 0 }) { error("unused") }
+        val load = cast.load("Living Room TV", PlayChoice("w1"))
 
         val sent = server.to("POST", "/api/v1/cast-tokens").single()
         assertEquals("Bearer app-token", sent.authorization)
@@ -96,7 +100,8 @@ class CastTest {
         val server = FakeServer()
         server.on("POST", "/api/v1/cast-tokens") { json(CastToken.serializer(), token, HttpStatusCode.Created) }
 
-        CastSender(server.connection()).token("x".repeat(140))
+        val cast = SessionCast(server.connection(), { DeviceSettings() }, { 0 }) { error("unused") }
+        cast.token("x".repeat(140))
 
         val name = parse(server.to("POST", "/api/v1/cast-tokens").single().body)["receiverName"].toString().trim('"')
         assertEquals(100, name.length)
@@ -107,7 +112,8 @@ class CastTest {
         val server = FakeServer()
         server.on("POST", "/api/v1/cast-tokens") { json(CastToken.serializer(), token, HttpStatusCode.Created) }
 
-        val message = CastSender(server.connection()).tokenMessage("Living Room TV")
+        val cast = SessionCast(server.connection(), { DeviceSettings() }, { 0 }) { error("unused") }
+        val message = cast.tokenMessage("Living Room TV")
 
         assertEquals(parse("""{"type":"kivo.token","token":"cast-secret"}"""), parse(message))
     }

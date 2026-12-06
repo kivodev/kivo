@@ -1,6 +1,7 @@
 package com.mmcdole.kivo.core.session
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
+import com.mmcdole.kivo.api.models.FileSubtitleAdd
 import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.PreviewManifest
 import com.mmcdole.kivo.api.models.QualityRung
@@ -8,11 +9,12 @@ import com.mmcdole.kivo.api.models.SubtitleResult
 import com.mmcdole.kivo.api.models.Track
 import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
+import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.books.BookAudio
 import com.mmcdole.kivo.core.books.BookPlayerModel
 import com.mmcdole.kivo.core.books.openBook
-import com.mmcdole.kivo.core.data.SubtitleSearcher
+import com.mmcdole.kivo.core.data.subtitleSearchFile
 import com.mmcdole.kivo.core.settings.QualityOption
 import com.mmcdole.kivo.core.play.PlayChoice
 import com.mmcdole.kivo.core.player.PlayerEngine
@@ -39,7 +41,6 @@ import kotlin.time.Duration.Companion.milliseconds
 class SessionPlayback internal constructor(private val session: KivoSession) {
     private val connection = session.connection
     private val core = session.core
-    private val subtitles = SubtitleSearcher(connection)
 
     /**
      * A work for the player: as it was downloaded at once, when it's
@@ -53,11 +54,16 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
 
     /** The subtitle search's results for [version]'s file, best first; a failure's `SubtitleSearch.problem` says why. */
     @Throws(Exception::class)
-    suspend fun subtitleResults(version: Version): List<SubtitleResult> = subtitles.results(version)
+    suspend fun subtitleResults(version: Version): List<SubtitleResult> =
+        connection.files.listFileSubtitleResults(subtitleFileOf(version)).result().items
 
     /** Adds a subtitle result to [version]'s file on the server; the track it adds. */
     @Throws(Exception::class)
-    suspend fun addSubtitle(version: Version, resultId: String): Track = subtitles.add(version, resultId)
+    suspend fun addSubtitle(version: Version, resultId: String): Track =
+        connection.files.addFileSubtitle(subtitleFileOf(version), FileSubtitleAdd(resultId)).result()
+
+    private fun subtitleFileOf(version: Version): String =
+        requireNotNull(version.subtitleSearchFile) { "version ${version.id} has no file to search subtitles for" }
 
     private val rungsLock = Mutex()
     private var rungs: List<QualityRung>? = null

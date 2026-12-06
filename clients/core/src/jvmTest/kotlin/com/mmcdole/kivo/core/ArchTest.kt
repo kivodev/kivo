@@ -28,8 +28,8 @@ class ArchTest {
         "settings" to setOf("auth", "caps", "live"),
         "display" to setOf("", "settings"),
         "play" to setOf("", "auth", "display", "player"),
-        "cast" to setOf("", "auth", "player"),
-        "data" to setOf("", "auth", "display", "live"),
+        "cast" to setOf("", "player"),
+        "data" to setOf("", "display", "live"),
         "downloads" to setOf("", "auth", "display", "live", "play", "player", "settings"),
         "books" to setOf("auth", "downloads", "play", "player", "settings"),
         "session" to setOf(
@@ -43,7 +43,7 @@ class ArchTest {
      * Packages that hold rules and words over values the caller has, so they
      * reach no server: no HTTP client, generated API or server connection.
      */
-    private val offline = setOf("player", "caps", "display")
+    private val offline = setOf("player", "caps", "display", "cast")
 
     /** Imports that mean reaching the server. */
     private val network = listOf(
@@ -68,8 +68,8 @@ class ArchTest {
      */
     private val wiring = setOf(
         "ServerConnection", "SignIn", "LiveEvents", "Discovery", "ServerList", "ClientId", "DeviceSettingsStore",
-        "Bandwidth", "CapabilityReport", "Reachability", "UserSettings", "LinkDevice", "SubtitleSearcher", "ServerPlays",
-        "PlayController", "CastSender", "Downloads",
+        "Bandwidth", "CapabilityReport", "Reachability", "UserSettings", "ServerPlays",
+        "PlayController", "Downloads",
     )
 
     /** UI toolkits: the apps draw, the core doesn't. */

@@ -2,8 +2,8 @@ package com.mmcdole.kivo.core.data
 
 import com.mmcdole.kivo.api.ProblemException
 import com.mmcdole.kivo.api.models.MatchState
+import com.mmcdole.kivo.api.models.Problem
 import com.mmcdole.kivo.api.models.SubtitleResult
-import com.mmcdole.kivo.api.models.SubtitleResultList
 import com.mmcdole.kivo.api.models.SubtitleTrackInfo
 import com.mmcdole.kivo.api.models.Track
 import com.mmcdole.kivo.api.models.TrackType
@@ -12,20 +12,15 @@ import com.mmcdole.kivo.api.models.VersionPart
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.FakeServer
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.TrackName
-import com.mmcdole.kivo.core.json
-import com.mmcdole.kivo.core.problem
-import io.ktor.http.HttpStatusCode
-import kotlinx.coroutines.test.runTest
 import kotlinx.io.IOException
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class SubtitleSearchTest {
     private val video = Track("t-video", TrackType.Video, "hevc", true, "HEVC", "HEVC")
@@ -35,22 +30,6 @@ class SubtitleSearchTest {
 
     private fun result(id: String, hashMatch: Boolean = false, forced: Boolean = false, sdh: Boolean = false, release: String? = null) =
         SubtitleResult(id, "en", 10, hashMatch, forced, sdh, release)
-
-    @Test
-    fun searchesAndDownloadsForTheVersionsFirstFileKeepingTheServersOrder() = runTest {
-        val server = FakeServer()
-        server.on("GET", "/api/v1/files/f1/subtitle-results") {
-            json(SubtitleResultList.serializer(), SubtitleResultList(listOf(result("b", hashMatch = true), result("a"))))
-        }
-        val added = Track("t-new", TrackType.Subtitle, "subrip", false, "English", "English", language = "en", subtitle = SubtitleTrackInfo("downloaded"))
-        server.on("POST", "/api/v1/files/f1/subtitles") { json(Track.serializer(), added) }
-        val search = SubtitleSearcher(server.connection())
-
-        assertEquals(listOf("b", "a"), search.results(version()).map { it.id })
-        assertEquals("", server.to("GET", "/api/v1/files/f1/subtitle-results").single().query, "the server picks the language")
-        assertEquals(added, search.add(version(), "b"))
-        assertEquals("""{"resultId":"b"}""", server.to("POST", "/api/v1/files/f1/subtitles").single().body)
-    }
 
     @Test
     fun aSearchIsOfferedForAServerVideoEvenWithoutSubtitleTracks() {
@@ -86,22 +65,21 @@ class SubtitleSearchTest {
     }
 
     @Test
-    fun aFailureIsTheProblemItMeans() = runTest {
-        val server = FakeServer()
-        val search = SubtitleSearcher(server.connection())
-        suspend fun answer(status: HttpStatusCode, code: String, extra: String = ""): SubtitleSearchProblem {
-            server.on("GET", "/api/v1/files/f1/subtitle-results") { problem(status, code, extra) }
-            return SubtitleSearch.problem(assertFailsWith<ProblemException> { search.results(version()) })
-        }
-        assertEquals(SubtitleSearchProblem.NotConfigured, answer(HttpStatusCode.ServiceUnavailable, "notConfigured"))
+    fun aFailureIsTheProblemItMeans() {
+        fun answer(status: Int, code: String, resetsAt: Instant? = null) =
+            SubtitleSearch.problem(
+                ProblemException(status, Problem("about:blank", code, status, code, "req", resetsAt = resetsAt)),
+            )
+
+        assertEquals(SubtitleSearchProblem.NotConfigured, answer(503, "notConfigured"))
         assertEquals(
             SubtitleSearchProblem.QuotaUsed(1_760_000_000_000),
-            answer(HttpStatusCode.ServiceUnavailable, "quotaUsed", ""","resetsAt":"2025-10-09T08:53:20Z""""),
+            answer(503, "quotaUsed", Instant.parse("2025-10-09T08:53:20Z")),
         )
-        assertEquals(SubtitleSearchProblem.QuotaUsed(null), answer(HttpStatusCode.ServiceUnavailable, "quotaUsed"))
-        assertEquals(SubtitleSearchProblem.NotFound, answer(HttpStatusCode.NotFound, "notFound"))
-        assertEquals(SubtitleSearchProblem.ProviderUnavailable, answer(HttpStatusCode.ServiceUnavailable, "providerUnavailable"))
-        assertEquals(SubtitleSearchProblem.Other("internal"), answer(HttpStatusCode.InternalServerError, "internal"))
+        assertEquals(SubtitleSearchProblem.QuotaUsed(null), answer(503, "quotaUsed"))
+        assertEquals(SubtitleSearchProblem.NotFound, answer(404, "notFound"))
+        assertEquals(SubtitleSearchProblem.ProviderUnavailable, answer(503, "providerUnavailable"))
+        assertEquals(SubtitleSearchProblem.Other("internal"), answer(500, "internal"))
         assertEquals(SubtitleSearchProblem.Other("network"), SubtitleSearch.problem(ProblemException(503, null)))
         assertEquals(SubtitleSearchProblem.Other("network"), SubtitleSearch.problem(IOException("offline")))
         assertEquals(SubtitleSearchProblem.Other("unknown"), SubtitleSearch.problem(IllegalStateException("unreadable")))

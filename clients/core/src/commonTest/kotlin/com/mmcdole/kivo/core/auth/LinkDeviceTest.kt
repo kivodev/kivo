@@ -3,11 +3,13 @@ package com.mmcdole.kivo.core.auth
 import com.mmcdole.kivo.api.ProblemException
 import com.mmcdole.kivo.api.models.ClientPlatform
 import com.mmcdole.kivo.api.models.PendingDevice
+import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.FakeServer
 import com.mmcdole.kivo.core.MemoryStore
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.problem
+import com.mmcdole.kivo.core.session.SessionLink
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -26,10 +28,10 @@ class LinkDeviceTest {
         connection.restore()
         server.on("GET", "/api/v1/device-codes/K7Q2M9") { json(PendingDevice.serializer(), asking) }
         server.on("POST", "/api/v1/device-codes/K7Q2M9/approve") { empty() }
-        val link = LinkDevice(connection)
+        val link = SessionLink(connection)
 
         assertEquals(asking, link.pendingDevice("K7Q2M9"))
-        link.approve("K7Q2M9")
+        assertEquals(Done.Ok(Unit), link.approve("K7Q2M9"))
 
         assertEquals("Bearer tok", server.to("POST", "/api/v1/device-codes/K7Q2M9/approve").single().authorization)
     }
@@ -41,7 +43,7 @@ class LinkDeviceTest {
         connection.restore()
         server.on("POST", "/api/v1/device-codes/K7Q2M9/deny") { empty() }
 
-        LinkDevice(connection).deny("K7Q2M9")
+        assertEquals(Done.Ok(Unit), SessionLink(connection).deny("K7Q2M9"))
 
         assertEquals("Bearer tok", server.to("POST", "/api/v1/device-codes/K7Q2M9/deny").single().authorization)
     }
@@ -51,7 +53,7 @@ class LinkDeviceTest {
         val server = FakeServer()
         server.on("GET", "/api/v1/device-codes/AAAAAA") { problem(HttpStatusCode.NotFound, "notFound") }
 
-        val error = assertFailsWith<ProblemException> { LinkDevice(server.connection()).pendingDevice("AAAAAA") }
+        val error = assertFailsWith<ProblemException> { SessionLink(server.connection()).pendingDevice("AAAAAA") }
 
         assertEquals(404, error.status)
     }

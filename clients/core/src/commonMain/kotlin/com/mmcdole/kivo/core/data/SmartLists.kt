@@ -1,6 +1,8 @@
 package com.mmcdole.kivo.core.data
 
 import com.mmcdole.kivo.api.models.LibraryKind
+import com.mmcdole.kivo.api.models.ListKind
+import com.mmcdole.kivo.api.models.ListSort
 import com.mmcdole.kivo.api.models.Rule
 import com.mmcdole.kivo.api.models.RuleGroup
 import com.mmcdole.kivo.api.models.RuleGroupMatch
@@ -10,9 +12,19 @@ import com.mmcdole.kivo.api.models.WorkField
 import com.mmcdole.kivo.api.models.WorkFieldOp
 import com.mmcdole.kivo.api.models.WorkFieldType
 import com.mmcdole.kivo.api.models.WorkKind
+import com.mmcdole.kivo.api.models.WorkList
 import com.mmcdole.kivo.api.models.WorkQuery
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
+
+/** The orders a manual list is shown in. */
+object ListSorts {
+    /** A manual list's sort, [ListSort.Custom] for one this app doesn't know; null for a smart list, which has none. */
+    fun of(list: WorkList): ListSort? = list.sort?.let { if (it == ListSort.Unknown) ListSort.Custom else it }
+}
+
+/** Whether the Lists page gives the list a shelf: a kind this app knows, and the built-in list only with something in it. */
+val WorkList.hasShelf: Boolean get() = kind != ListKind.Unknown && (!builtIn || workCount > 0)
 
 /** Why a builder must leave a saved query alone. */
 enum class SmartListRefusal { NewerVersion, UnknownField }

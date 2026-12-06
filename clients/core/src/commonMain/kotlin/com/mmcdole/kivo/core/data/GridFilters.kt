@@ -1,6 +1,7 @@
 package com.mmcdole.kivo.core.data
 
 import com.mmcdole.kivo.api.models.LibraryKind
+import com.mmcdole.kivo.api.models.PersonRef
 import com.mmcdole.kivo.api.models.Resolution as VideoResolution
 import com.mmcdole.kivo.core.data.DynamicRange as VideoRange
 
@@ -192,3 +193,36 @@ internal fun sortsOf(kind: LibraryKind?): List<GridSort> = when (kind) {
     )
     else -> listOf(GridSort.Title, GridSort.AddedAt, GridSort.ReleaseDate, GridSort.Rating, GridSort.Runtime, GridSort.LastPlayedAt)
 }
+
+/** What a library's filters offer, of the values its works have, and whether it has collections. */
+internal data class LibraryFilters(
+    /** By name. */
+    val genres: List<String>,
+    /** Release years, oldest first. */
+    val years: List<Int>,
+    /** In the order to show them. */
+    val contentRatings: List<String>,
+    /** Largest first; one this version doesn't know is left out. */
+    val resolutions: List<VideoResolution>,
+    /** One this version doesn't know is left out. */
+    val dynamicRanges: List<VideoRange>,
+    /** An audiobooks library's narrators, by name. */
+    val narrators: List<PersonRef>,
+    val collections: Boolean,
+)
+
+/** A library's works grid's sort and filters. */
+data class GridQuery(
+    val libraryId: String,
+    /** Null for [GridSort.Title]. */
+    val sort: GridSort? = null,
+    val played: WorkPlayState? = null,
+    val genres: List<String>? = null,
+    val yearFrom: Int? = null,
+    val yearTo: Int? = null,
+    val contentRatings: List<String>? = null,
+    val resolutions: List<VideoResolution>? = null,
+    val dynamicRanges: List<VideoRange>? = null,
+    /** A narrator's person ID, of an audiobooks library. */
+    val narratorId: String? = null,
+)

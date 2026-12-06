@@ -5,7 +5,6 @@ import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Compatibility
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.auth.AddressChange
-import com.mmcdole.kivo.core.auth.LinkDevice
 import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.auth.SignedInUser
@@ -123,7 +122,7 @@ class KivoSession internal constructor(
     val cast = SessionCast(this)
 
     /** Link a device. */
-    val link = SessionLink(LinkDevice(connection))
+    val link = SessionLink(connection)
 
     /** This server's downloads on the device; null on a device that keeps none. */
     val downloads: SessionDownloads? = core.downloads?.let { SessionDownloads(it) }

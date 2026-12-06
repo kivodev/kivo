@@ -1,41 +1,16 @@
 package com.mmcdole.kivo.core.data
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
-import com.mmcdole.kivo.api.models.FileSubtitleAdd
 import com.mmcdole.kivo.api.models.SubtitleResult
 import com.mmcdole.kivo.api.models.Track
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.TrackName
 import com.mmcdole.kivo.core.display.fill
 import com.mmcdole.kivo.core.display.problem
-
-/**
- * Subtitle search, which every signed-in user has: OpenSubtitles' subtitles
- * for a version's file, through the server. Downloading one adds it to the
- * file's tracks for everyone, as a subtitle whose source is `downloaded`.
- */
-internal class SubtitleSearcher(private val connection: ServerConnection) {
-    /**
-     * The results for [version]'s file in the user's subtitle language, in
-     * the server's order, best first; a failure is a [SubtitleSearchProblem]
-     * ([SubtitleSearch.problem]).
-     */
-    suspend fun results(version: Version): List<SubtitleResult> =
-        connection.files.listFileSubtitleResults(fileOf(version)).result().items
-
-    /** Adds [resultId] to [version]'s file on the server; the track it adds. */
-    suspend fun add(version: Version, resultId: String): Track =
-        connection.files.addFileSubtitle(fileOf(version), FileSubtitleAdd(resultId)).result()
-
-    private fun fileOf(version: Version): String =
-        requireNotNull(version.subtitleSearchFile) { "version ${version.id} has no file to search subtitles for" }
-}
 
 object SubtitleSearch {
     /**
