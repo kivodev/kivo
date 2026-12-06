@@ -59,24 +59,6 @@ class DeviceSettingsStoreTest {
         assertEquals(DownloadQuality.Standard, DownloadQuality.defaultOn(ClientPlatform.AndroidPhone))
     }
 
-    // Migration (downloads): remove after every client has updated past this release.
-    @Test
-    fun anEarlierVersionsDownloadQualityReadsAsItsQualityNowAndIsSavedSo() = runTest {
-        val store = backgroundScope.tempDataStore()
-        val settings = DeviceSettingsStore(store, DownloadQuality.Standard)
-        val key = stringPreferencesKey("kivo.download.quality")
-        for ((stored, quality) in listOf(
-            "1080p-high" to DownloadQuality.High, "1080p" to DownloadQuality.High,
-            "720p" to DownloadQuality.Standard, "480p" to DownloadQuality.Standard,
-        )) {
-            store.edit { it[key] = stored }
-            assertEquals(quality, settings.values.first().downloadQuality, stored)
-        }
-        store.edit { it[key] = "1080p" }
-        settings.update { it.copy(dialogueBoost = true) }
-        assertEquals("high", store.data.first()[key])
-    }
-
     @Test
     fun aValueItDoesntKnowReadsAsTheDefault() = runTest {
         val store = backgroundScope.tempDataStore()

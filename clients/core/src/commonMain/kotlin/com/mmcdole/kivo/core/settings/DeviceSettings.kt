@@ -53,29 +53,13 @@ enum class DownloadQuality(val value: String, val height: Int?, val bitrateBps: 
 
     companion object {
         /** The quality by its name, or null for one this version doesn't know. */
-        fun parseOrNull(value: String?): DownloadQuality? {
-            // Migration (downloads): remove after every client has updated past this release.
-            val name = value?.let(LegacyDownloadQuality::current)
-            return entries.firstOrNull { it.value == name }
-        }
+        fun parseOrNull(value: String?): DownloadQuality? = entries.firstOrNull { it.value == value }
 
         /** The quality a device on [platform] downloads at until it's set: Standard on a phone, else High. */
         internal fun defaultOn(platform: ClientPlatform): DownloadQuality =
             if (platform == ClientPlatform.IPhone || platform == ClientPlatform.AndroidPhone) Standard else High
     }
 }
-
-// Migration (downloads): remove after every client has updated past this release.
-/** The download qualities an earlier version offered, each by the quality it is now. */
-internal object LegacyDownloadQuality {
-    // Migration (downloads): remove after every client has updated past this release.
-    private val qualities = mapOf("1080p-high" to "high", "1080p" to "high", "720p" to "standard", "480p" to "standard")
-
-    // Migration (downloads): remove after every client has updated past this release.
-    /** A quality's name as this version knows it: 1080p-high and 1080p are High, 720p and 480p Standard. */
-    fun current(name: String): String = qualities[name] ?: name
-}
-
 
 /**
  * This device's settings in the app's DataStore, defaults for anything

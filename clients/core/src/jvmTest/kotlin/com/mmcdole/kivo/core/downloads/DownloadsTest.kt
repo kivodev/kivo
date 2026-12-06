@@ -901,42 +901,6 @@ class DownloadsTest {
         assertNull(item?.authors)
     }
 
-    // Migration (downloads): remove after every client has updated past this release.
-    @Test
-    fun anEarlierVersionsDownloadPlaysOnAtItsQualityNow() = runTest {
-        val h = Harness(this)
-        h.connect()
-        val id = h.downloads.download(DownloadRequest("w1"))
-        advanceUntilIdle()
-        h.arriveAll()
-        h.driver.execute(
-            null,
-            "UPDATE download SET quality = '720p', plan = json_remove(replace(plan, '\"quality\":\"high\"', '\"quality\":\"720p\"'), '$.sizeExact') WHERE id = '$id'",
-            0,
-        )
-        val item = h.item()
-        assertEquals(DownloadStatus.Ready, item?.status)
-        assertEquals(DownloadQuality.Standard, item?.quality)
-        assertEquals(true, item?.sizeExact)
-        assertNotNull(h.downloads.playable("w1"), "it plays from its files")
-        assertEquals("""{"state":"queued","delivery":"conversion","sizeExact":false}""", withSizeExact("""{"state":"queued","delivery":"conversion"}"""))
-        assertEquals("""{"delivery":"file","sizeExact":true}""", withSizeExact("""{"delivery":"file"}"""))
-    }
-
-    @Test
-    fun aWorkStoredBeforeTracksWereNamedReadsWithPlainNames() {
-        val stored = """{"versions":[{"id":"v1","edition":"Final Cut","tracks":[{"id":"t1","type":"video","codec":"hevc"},
-            {"id":"t2","type":"audio","codec":"ac3","language":"eng"}]},{"id":"v2","resolution":"4k","tracks":[]}]}"""
-        assertEquals(
-            """{"versions":[{"id":"v1","edition":"Final Cut","tracks":[{"id":"t1","type":"video","codec":"hevc","name":"HEVC","fullName":"HEVC"},""" +
-                """{"id":"t2","type":"audio","codec":"ac3","language":"eng","name":"English","fullName":"English"}],"name":"Final Cut"},""" +
-                """{"id":"v2","resolution":"4k","tracks":[],"name":"4K"}]}""",
-            withTrackNames(stored),
-        )
-        val named = """{"versions":[{"id":"v1","name":"1080p","tracks":[]}]}"""
-        assertEquals(named, withTrackNames(named))
-    }
-
     @Test
     fun aReadyDownloadPlaysInPlaceOfStreaming() = runTest {
         val h = Harness(this)
@@ -985,29 +949,6 @@ class DownloadsTest {
         h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         assertEquals("download-$id", h.downloads.offline(id).plays.start(com.mmcdole.kivo.api.models.PlayCreate("w1", caps)).id)
         assertNotNull(h.downloads.playable("w1"))
-    }
-
-    @Test
-    fun aStoreFromBeforeLosesWhatItNoLongerKeepsAndKeepsItsDownloads() {
-        val driver = JdbcSqliteDriver("jdbc:sqlite:${File(createTempDirectory("kivo-store").toFile(), "downloads.db").path}")
-        DownloadDatabase.Schema.create(driver)
-        // As the first version kept a download, with when the server last said the user may have it, whether to remove it when
-        // finished, a conversion's time left in seconds, and its place in the server's line.
-        driver.execute(null, "ALTER TABLE download RENAME COLUMN remaining_ms TO remaining_seconds", 0)
-        driver.execute(null, "ALTER TABLE download ADD COLUMN queue_position INTEGER", 0)
-        driver.execute(null, "ALTER TABLE download ADD COLUMN remove_when_finished INTEGER NOT NULL DEFAULT 1", 0)
-        driver.execute(null, "ALTER TABLE download ADD COLUMN checked_at INTEGER NOT NULL DEFAULT 0", 0)
-        driver.execute(
-            null,
-            "INSERT INTO download (id, server_id, account_id, work_id, quality, state, queue_position, remaining_seconds, plan, work, title, kind, size_bytes, remove_when_finished, created_at, checked_at) " +
-                "VALUES ('d', 's', 'a', 'w1', '1080p', 'converting', 2, 90, '{}', '{}', 'Title', 'movie', 1, 1, 1, 1)",
-            0,
-        )
-        DownloadDatabase.Schema.migrate(driver, 1, DownloadDatabase.Schema.version)
-        val q = DownloadDatabase(driver).downloadsQueries
-        val row = q.download("d").executeAsOne()
-        assertEquals("Title", row.title)
-        assertEquals(90_000L, row.remaining_ms)
     }
 
     @Test
@@ -1466,14 +1407,6 @@ class DownloadsTest {
         assertEquals("High", en.downloadQuality(DownloadQuality.High))
         assertEquals("Standard", en.downloadQuality(DownloadQuality.Standard))
         assertEquals("Original", en.downloadQuality(DownloadQuality.Original))
-    }
-
-    // Migration (downloads): remove after every client has updated past this release.
-    @Test
-    fun anEarlierVersionsQualityIsNamedAsItsQualityNow() {
-        val en = Display
-        assertEquals("High", en.downloadQuality(DownloadQuality.parseOrNull("1080p-high")!!))
-        assertEquals("Standard", en.downloadQuality(DownloadQuality.parseOrNull("480p")!!))
     }
 }
 

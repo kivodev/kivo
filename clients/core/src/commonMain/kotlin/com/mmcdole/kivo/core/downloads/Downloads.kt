@@ -519,7 +519,7 @@ internal class Downloads(
             // The availability check catching up may have deleted it.
             row = row(id) ?: throw NoSuchElementException("download $id is no longer available")
         }
-        val work = kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work))
+        val work = kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
         val position = row.position_ms ?: work.userState?.positionMs?.toLong() ?: 0
         val plan = plan(row)
         return OfflinePlay(this, id, startedOffline(row, plan, work, position), work, plan)
@@ -530,7 +530,7 @@ internal class Downloads(
         val s = server.value ?: return null
         val row = withContext(background) { q.downloads(s.connection.serverId).executeAsList() }
             .firstOrNull { it.work_id == workId && it.state == READY } ?: return null
-        return kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work))
+        return kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
     }
 
 
@@ -691,7 +691,7 @@ internal class Downloads(
         null
     } else {
         try {
-            kivoJson.decodeFromString(WorkDetail.serializer(), withTrackNames(row.work)).book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
+            kivoJson.decodeFromString(WorkDetail.serializer(), row.work).book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
         } catch (_: SerializationException) {
             null
         }
@@ -716,8 +716,7 @@ internal class Downloads(
     private fun attached(): DownloadServer = server.value ?: throw IllegalStateException("no server attached")
 
     internal fun plan(row: Row): ServerDownload =
-        // Migration (downloads): remove after every client has updated past this release.
-        kivoJson.decodeFromString(ServerDownload.serializer(), withSizeExact(row.plan))
+        kivoJson.decodeFromString(ServerDownload.serializer(), row.plan)
 
     /** [plan], or null for one stored in a shape this app no longer reads. */
     private fun readablePlan(row: Row): ServerDownload? = try {
