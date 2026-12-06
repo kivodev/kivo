@@ -404,6 +404,23 @@ class SessionLibrary internal constructor(
         }
         .map { }
 
+    /** The works, people and collections matching [query], each best first, [limit] of each or the server's number. */
+    @Throws(Exception::class)
+    suspend fun search(query: String, limit: Int?): SearchResults =
+        connection.works.searchWorks(query, limit).result().also(seen::read)
+
+    @Throws(CancellationException::class)
+    suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> =
+        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result() }
+
+    /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
+    @Throws(CancellationException::class)
+    suspend fun removeFromContinue(workId: String): Done<Unit> =
+        done { connection.works.removeFromContinue(workId).check() }
+
+    /** The marks a card's or a page's actions make, outliving the screen, and the failures among them to show. */
+    val marks = WorkMarks(this, scope)
+
     private suspend fun fieldValues(field: String, libraryId: String): List<String> =
         connection.works.listWorkFieldValues(field, library = libraryId).result().items.map { it.value }
 
@@ -418,7 +435,8 @@ class SessionLibrary internal constructor(
     }
 
     private suspend fun libraryKind(libraryId: String): LibraryKind? {
-        val library = keptLibraries()?.firstOrNull { it.id == libraryId }
+        val library = lastLibraries.firstOrNull { it.id == libraryId }
+            ?: keptLibraries()?.firstOrNull { it.id == libraryId }
             ?: connection.libraries.listLibraries().result().items.firstOrNull { it.id == libraryId }
         return library?.kind
     }
@@ -436,23 +454,6 @@ class SessionLibrary internal constructor(
 
     private fun paged(key: String, changes: Flow<Unit>, settleMs: Long, read: suspend (Int, Int) -> GridPage) =
         GridPager(read, changes, reachability, seen, key, scope, Dispatchers.Default, settleMs)
-
-    /** The works, people and collections matching [query], each best first, [limit] of each or the server's number. */
-    @Throws(Exception::class)
-    suspend fun search(query: String, limit: Int?): SearchResults =
-        connection.works.searchWorks(query, limit).result().also(seen::read)
-
-    @Throws(CancellationException::class)
-    suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> =
-        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result() }
-
-    /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
-    @Throws(CancellationException::class)
-    suspend fun removeFromContinue(workId: String): Done<Unit> =
-        done { connection.works.removeFromContinue(workId).check() }
-
-    /** The marks a card's or a page's actions make, outliving the screen, and the failures among them to show. */
-    val marks = WorkMarks(this, scope)
 
     private fun listsMayChange(invalidation: Invalidation) =
         invalidation !is Invalidation.PlayEnded && invalidation != Invalidation.DownloadsChanged && invalidation != Invalidation.HomeChanged

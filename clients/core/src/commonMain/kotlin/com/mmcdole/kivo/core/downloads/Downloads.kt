@@ -530,7 +530,7 @@ internal class Downloads(
         val s = server.value ?: return null
         val row = withContext(background) { q.downloads(s.connection.serverId).executeAsList() }
             .firstOrNull { it.work_id == workId && it.state == READY } ?: return null
-        return kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
+        return readableWork(row)
     }
 
 
@@ -690,11 +690,14 @@ internal class Downloads(
     private fun authorsOf(row: Row): String? = if (row.kind != WorkKind.Book.value) {
         null
     } else {
-        try {
-            kivoJson.decodeFromString(WorkDetail.serializer(), row.work).book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
-        } catch (_: SerializationException) {
-            null
-        }
+        readableWork(row)?.book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
+    }
+
+    /** [row]'s stored work, or null for one stored in a shape this app no longer reads. */
+    private fun readableWork(row: Row): WorkDetail? = try {
+        kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
+    } catch (_: SerializationException) {
+        null
     }
 
     /** The files of a download the server has ready: its parts, its subtitle files, their fonts. */

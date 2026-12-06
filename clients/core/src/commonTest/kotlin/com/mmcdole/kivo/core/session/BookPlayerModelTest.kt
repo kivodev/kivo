@@ -9,6 +9,7 @@ import com.mmcdole.kivo.api.models.PlayDelivery
 import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.PlayPart
 import com.mmcdole.kivo.api.models.PlaybackPreferences
+import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
 import com.mmcdole.kivo.api.models.SubtitleMode
 import com.mmcdole.kivo.api.models.UserLimits
 import com.mmcdole.kivo.api.models.WorkDetail
@@ -20,6 +21,7 @@ import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
+import com.mmcdole.kivo.core.player.Autoplay
 import com.mmcdole.kivo.core.player.FakeEngine
 import com.mmcdole.kivo.core.player.PlayerStatus
 import io.ktor.http.HttpStatusCode
@@ -97,12 +99,14 @@ private class BookHarness(val scope: TestScope, startMs: Int = 0) {
 
     /** Whether opening the book fails, as when the server can't be reached. */
     var unopenable = false
+    val account = SessionAccount(connection, Autoplay(), {}, scope.backgroundScope)
     val model = BookPlayerModel(
         engine = engine,
         audio = audio,
         open = { check(!unopenable) { "unreachable" }; BookSource(book, ServerPlays(connection.plays, connection.reachability), downloaded = false) },
         capabilities = { capabilities },
-        userSettings = UserSettings(connection),
+        readSpeed = { account.currentUser().playback.bookSpeed },
+        saveSpeed = { account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
         scope = scope.backgroundScope,
         now = { scope.testScheduler.currentTime },
     )

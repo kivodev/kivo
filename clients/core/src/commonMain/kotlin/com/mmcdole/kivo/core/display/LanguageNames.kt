@@ -1,9 +1,9 @@
 package com.mmcdole.kivo.core.display
 
+import com.mmcdole.kivo.core.kivoJson
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
-import kotlinx.serialization.json.Json
 
 /**
  * CLDR's names for languages, scripts and regions, as
@@ -47,13 +47,11 @@ internal data class LanguageNames(
     }
 
     internal companion object {
-        private val json = Json { ignoreUnknownKeys = true }
-
         private val aliases: Map<String, String> by lazy {
-            json.decodeFromString(MapSerializer(String.serializer(), String.serializer()), DisplayJson.LANGUAGE_ALIASES)
+            kivoJson.decodeFromString(MapSerializer(String.serializer(), String.serializer()), DisplayJson.LANGUAGE_ALIASES)
         }
 
-        val table: LanguageNames by lazy { json.decodeFromString(serializer(), DisplayJson.LANGUAGES) }
+        val table: LanguageNames by lazy { kivoJson.decodeFromString(serializer(), DisplayJson.LANGUAGES) }
 
         /** A tag's language, script and region in their canonical case; null for anything else, such as a variant. */
         private fun split(tag: String): Triple<String, String, String>? {

@@ -103,7 +103,6 @@ class KivoSession internal constructor(
     private val live = LiveEvents(connection)
     private val invalidations: Flow<Invalidation> = live.invalidations
     internal val reachability get() = connection.reachability
-    internal val userSettings = UserSettings(connection)
 
     /** The user's plays that ended elsewhere: by an admin, another client or expiry. */
     internal val playsEnded: Flow<Invalidation.PlayEnded> = invalidations.filterIsInstance<Invalidation.PlayEnded>()
@@ -112,7 +111,7 @@ class KivoSession internal constructor(
     val library = SessionLibrary(connection, invalidations, reachability, scope, core.device.preferences, core.savedGrids)
 
     /** The signed-in user's account: their preferences, password and signed-in devices. */
-    val account = SessionAccount(userSettings, core.autoplay, library, scope)
+    val account = SessionAccount(connection, core.autoplay, library::rereadLibraries, scope)
 
     /** The video and book players, the quality ladder, scrub previews and subtitle search. */
     val playback = SessionPlayback(this)
@@ -210,7 +209,7 @@ class KivoSession internal constructor(
      */
     @Throws(Exception::class)
     suspend fun awaitReachable() {
-        reachability.untilAnswered { userSettings.current() }
+        reachability.untilAnswered { account.currentUser() }
     }
 
     /** Returns once this app is signed out: by the user, a `401`, or the live events closing with 4401. */
@@ -237,7 +236,7 @@ class KivoSession internal constructor(
                 invalidations.collect { d.invalidated(it) }
             }
         }
-        val user = launch { userSettings.refreshOn(invalidations) }
+        val user = launch { account.refreshOn(invalidations) }
         val info = launch {
             launch { readServerInfo() }
             invalidations.filterIsInstance<Invalidation.Everything>().collect { readServerInfo() }

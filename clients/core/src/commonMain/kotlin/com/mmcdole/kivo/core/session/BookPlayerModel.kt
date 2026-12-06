@@ -1,10 +1,10 @@
 package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.api.models.Capabilities
-import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.auth.ServerConnection
+import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.books.BookChapters
 import com.mmcdole.kivo.core.books.BookProgress
 import com.mmcdole.kivo.core.books.SleepChoice
@@ -52,7 +52,8 @@ class BookPlayerModel internal constructor(
     private val audio: BookAudio,
     private val open: suspend (workId: String) -> BookSource,
     private val capabilities: suspend () -> Capabilities,
-    private val userSettings: UserSettings,
+    private val readSpeed: suspend () -> Double,
+    private val saveSpeed: suspend (Double) -> Unit,
     private val scope: CoroutineScope,
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
 ) {
@@ -91,7 +92,7 @@ class BookPlayerModel internal constructor(
             player = PlayerState(status = PlayerStatus.Loading, positionMs = positionMs ?: 0),
             speed = state.value.speed,
         )
-        readSpeed()
+        loadSpeed()
         loading = scope.launch {
             val source = try {
                 open(workId)
@@ -181,15 +182,7 @@ class BookPlayerModel internal constructor(
         speedChosen = true
         mutableState.update { it.copy(speed = speed) }
         audio.setSpeed(speed)
-        scope.launch {
-            try {
-                userSettings.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = speed))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Offline: it plays at this speed here, and the user keeps its last.
-            }
-        }
+        scope.launch { quietly { saveSpeed(speed) } }
     }
 
     /** Starts the sleep timer afresh. */
@@ -294,20 +287,18 @@ class BookPlayerModel internal constructor(
     }
 
     /** The user's speed, read once, unless one is chosen here first. */
-    private fun readSpeed() {
+    private fun loadSpeed() {
         if (speedRead) return
         speedRead = true
         scope.launch {
-            try {
-                val speed = userSettings.current().playback.bookSpeed
-                if (!speedChosen) {
-                    mutableState.update { it.copy(speed = speed) }
-                    if (controller != null) audio.setSpeed(speed)
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
+            val speed = quietly { readSpeed() }
+            if (speed == null) {
                 speedRead = false
+                return@launch
+            }
+            if (!speedChosen) {
+                mutableState.update { it.copy(speed = speed) }
+                if (controller != null) audio.setSpeed(speed)
             }
         }
     }

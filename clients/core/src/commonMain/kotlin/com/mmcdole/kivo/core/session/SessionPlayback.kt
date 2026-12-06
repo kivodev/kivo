@@ -2,6 +2,7 @@ package com.mmcdole.kivo.core.session
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import com.mmcdole.kivo.api.models.FileSubtitleAdd
+import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
 import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.PreviewManifest
 import com.mmcdole.kivo.api.models.QualityRung
@@ -141,7 +142,8 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
             audio = audio,
             open = { openBook(it, connection, core.downloads) },
             capabilities = { core.report.report() },
-            userSettings = session.userSettings,
+            readSpeed = { session.account.currentUser().playback.bookSpeed },
+            saveSpeed = { session.account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
             scope = core.scope,
         )
         session.scope.launch { session.playsEnded.collect { model.playEnded(it.playId, it.message) } }

@@ -1,38 +1,51 @@
 package com.mmcdole.kivo.core.session
 
+import com.mmcdole.kivo.api.apis.SessionsApi
+import com.mmcdole.kivo.api.check
 import com.mmcdole.kivo.api.models.ClientPlatform
 import com.mmcdole.kivo.api.models.CurrentUser
+import com.mmcdole.kivo.api.models.CurrentUserPasswordChange
+import com.mmcdole.kivo.api.models.CurrentUserUpdate
 import com.mmcdole.kivo.api.models.LibraryChoice
 import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
 import com.mmcdole.kivo.api.models.SessionKind
 import com.mmcdole.kivo.api.models.SubtitleMode
+import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.RequestProblem
+import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.done
+import com.mmcdole.kivo.core.live.Invalidation
 import com.mmcdole.kivo.core.player.Autoplay
+import com.mmcdole.kivo.core.quietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 /**
  * The signed-in user's account on the server ([KivoSession.account]): who
  * they are, their playback preferences and libraries' order, their password,
- * and where they're signed in.
+ * and where they're signed in. Each answer naming the user updates who the
+ * connection keeps as signed in.
  */
 class SessionAccount internal constructor(
-    private val userSettings: UserSettings,
+    private val connection: ServerConnection,
     private val autoplay: Autoplay,
-    private val library: SessionLibrary,
+    private val rereadLibraries: () -> Unit,
     private val scope: CoroutineScope,
 ) {
     @Throws(Exception::class)
-    suspend fun currentUser(): CurrentUser = userSettings.current()
+    suspend fun currentUser(): CurrentUser = connection.users.getCurrentUser().result().also { connection.keep(it) }
 
     /** Changes the audio and subtitle preferences [update] gives, leaving the rest; up next in every player follows its autoplay. */
     @Throws(CancellationException::class)
-    suspend fun updatePlayback(update: PlaybackPreferencesUpdate): Done<CurrentUser> =
-        done { userSettings.updatePlayback(update).also(::follow) }
+    suspend fun updatePlayback(update: PlaybackPreferencesUpdate): Done<CurrentUser> = done {
+        connection.users.updateCurrentUser(CurrentUserUpdate(playback = update)).result()
+            .also { connection.keep(it) }
+            .also(::follow)
+    }
 
     /** The preferred audio language (BCP 47), or null for the original language. */
     @Throws(CancellationException::class)
@@ -64,21 +77,28 @@ class SessionAccount internal constructor(
 
     /** Reads the user again for up next, as its autoplay may have changed on another device; a failed read keeps the last. */
     internal fun readAutoplay() {
-        scope.launch {
-            try {
-                follow(currentUser())
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Up next keeps the preference last read.
-            }
+        scope.launch { quietly { follow(currentUser()) } }
+    }
+
+    /**
+     * Reads the user again each time [invalidations] say everything may have
+     * changed, as after a reconnect, until cancelled; a read that fails waits
+     * for the next.
+     */
+    internal suspend fun refreshOn(invalidations: Flow<Invalidation>) {
+        invalidations.collect {
+            if (it != Invalidation.Everything) return@collect
+            quietly { currentUser() }
         }
     }
 
     /** The libraries' order and which are pinned, every library the user sees; [SessionLibrary.libraries] reads them again. */
     @Throws(CancellationException::class)
-    suspend fun setLibraries(choices: List<LibraryChoice>): Done<CurrentUser> =
-        done { userSettings.updateLibraries(choices).also { library.rereadLibraries() } }
+    suspend fun setLibraries(choices: List<LibraryChoice>): Done<CurrentUser> = done {
+        connection.users.updateCurrentUser(CurrentUserUpdate(libraries = choices)).result()
+            .also { connection.keep(it) }
+            .also { rereadLibraries() }
+    }
 
     /**
      * Changes the user's password, keeping this app signed in; with
@@ -88,7 +108,7 @@ class SessionAccount internal constructor(
      */
     @Throws(CancellationException::class)
     suspend fun changePassword(current: String, password: String, signOutOthers: Boolean): Done<Unit> =
-        when (val done = done { userSettings.changePassword(current, password, signOutOthers) }) {
+        when (val done = done { connection.users.changeCurrentUserPassword(CurrentUserPasswordChange(current, password, signOutOthers)).check() }) {
             is Done.Ok -> done
             is Done.Failed -> {
                 val problem = done.problem
@@ -107,16 +127,18 @@ class SessionAccount internal constructor(
 
     /** Where the user is signed in, most recently used first. */
     @Throws(Exception::class)
-    suspend fun sessions(): List<SignedInDevice> = userSettings.sessions().map {
+    suspend fun sessions(): List<SignedInDevice> = connection.sessions.listSessions().result().items.map {
         SignedInDevice(it.id, it.name, it.kind, it.device?.platform, it.lastUsedAt.toEpochMilliseconds(), it.current)
     }
 
     @Throws(CancellationException::class)
-    suspend fun signOutSession(id: String): Done<Unit> = done { userSettings.signOut(id) }
+    suspend fun signOutSession(id: String): Done<Unit> = done { connection.sessions.deleteSession(id).check() }
 
     /** Signs every other session of the user out, keeping this app's. */
     @Throws(CancellationException::class)
-    suspend fun signOutEverywhereElse(): Done<Unit> = done { userSettings.signOutEverywhereElse() }
+    suspend fun signOutEverywhereElse(): Done<Unit> = done {
+        connection.sessions.deleteOtherSessions(SessionsApi.ExceptDeleteOtherSessions.current).check()
+    }
 
     companion object {
         /** The shortest new password the server takes. */

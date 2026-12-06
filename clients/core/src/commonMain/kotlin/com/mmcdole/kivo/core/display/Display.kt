@@ -3,15 +3,89 @@ package com.mmcdole.kivo.core.display
 import com.mmcdole.kivo.api.models.PlayTrack
 import com.mmcdole.kivo.api.models.Resolution
 import com.mmcdole.kivo.api.models.TrackDelivery
+import com.mmcdole.kivo.core.kivoJson
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+
+/**
+ * How playback is put in words, from the display tables the server and the
+ * web client share (`shared/display`), generated into the core: methods,
+ * subtitle kinds, reason texts, track words, language names, and codec,
+ * container, channel and resolution names. The server names tracks and
+ * versions; bitrates, sizes, runtimes, episode codes, quality choices and
+ * problems are put in words here ([bitrate], [problem]), so every app says
+ * them alike. Each screen's own words stay in its platform's resources.
+ */
+object Display {
+    internal val table: WordsTable get() = words
+
+    internal val tracks: TrackWords get() = table.tracks
+
+    /** "Direct Play", "Direct Stream" or "Transcode"; an unknown method as sent. */
+    internal fun method(method: String): String = table.methods[method] ?: method
+
+    /** How [track] of a play is delivered: Direct Play from the file, Transcode when it's encoded, else Direct Stream. */
+    internal fun method(track: PlayTrack): String = method(
+        when {
+            track.delivery == TrackDelivery.File -> "directPlay"
+            track.transcode != null -> "transcode"
+            else -> "directStream"
+        },
+    )
+
+    /** A sentence for a playback reason code; one this version doesn't know says so. */
+    fun reason(code: String): String = table.reasons[code] ?: table.unknownReason
+
+    /**
+     * "Burned in", "Styled", "Image" or "Plain", for a subtitle track of a
+     * play as it's delivered: burned in, ASS, a picture format, or any other
+     * text.
+     */
+    internal fun subtitleKind(track: PlayTrack): String {
+        val kinds = table.subtitleKinds
+        val kind = when {
+            track.delivery == TrackDelivery.Burn -> "burn"
+            track.codec in STYLED_CODECS -> "ass"
+            track.codec in IMAGE_CODECS -> "pgs"
+            else -> "vtt"
+        }
+        return kinds.getValue(kind)
+    }
+
+    /** Where a subtitle track lives: "Embedded", "External" or "Downloaded". */
+    internal fun subtitleSource(source: String): String? = table.tracks.sources[source]
+
+    /** A codec as people know it: "TrueHD", "SRT". */
+    fun codec(codec: String): String = media.codecs[codec] ?: codec.uppercase()
+
+    /** A container as people know it: "matroska,webm" is MKV. */
+    internal fun container(container: String): String {
+        val first = container.substringBefore(',')
+        return media.containers[first] ?: first.uppercase()
+    }
+
+    /** "Stereo", "5.1", "7.1", or the count in words, for a track that names no layout. */
+    fun channels(channels: Int): String =
+        media.channels[channels.toString()] ?: table.tracks.channels.replace("{channels}", channels.toString())
+
+    /** A resolution class in words: "4K", "1080p", "SD". */
+    fun resolution(resolution: Resolution): String = media.resolutions[resolution.value] ?: resolution.value
+
+    /** A language tag in words, "English", "Chinese (Traditional)"; "Unknown language" for none. */
+    fun language(tag: String?): String = LanguageNames.table.name(tag, table.tracks.unknownLanguage)
+}
+
+internal val media: MediaTable by lazy { kivoJson.decodeFromString(MediaTable.serializer(), DisplayJson.MEDIA) }
+
+private val words: WordsTable by lazy { kivoJson.decodeFromString(WordsTable.serializer(), DisplayJson.WORDS) }
+
+internal val STYLED_CODECS = setOf("ass", "ssa")
+private val IMAGE_CODECS = setOf("hdmv_pgs_subtitle", "pgs", "dvd_subtitle")
 
 /** The words for tracks, from the display table. */
 @Serializable
 internal data class TrackWords(
     val unknownLanguage: String,
-    val default: String,
-    /** The short words a track's name adds: "Forced", "SDH", "Commentary", "Original". */
+    /** The short words a track's name adds: "Forced", "SDH". */
     val flags: TrackFlags,
     /** With `{channels}` for the count, for layouts without a name. */
     val channels: String,
@@ -21,7 +95,7 @@ internal data class TrackWords(
 
 /** The words for a track's flags, as its short name says them. */
 @Serializable
-internal data class TrackFlags(val forced: String, val hearingImpaired: String, val commentary: String, val original: String)
+internal data class TrackFlags(val forced: String, val hearingImpaired: String)
 
 @Serializable
 internal data class WordsTable(
@@ -108,81 +182,3 @@ internal data class MediaTable(
     val channels: Map<String, String>,
     val resolutions: Map<String, String>,
 )
-
-private val json = Json { ignoreUnknownKeys = true }
-
-internal val media: MediaTable by lazy { json.decodeFromString(MediaTable.serializer(), DisplayJson.MEDIA) }
-
-private val words: WordsTable by lazy { json.decodeFromString(WordsTable.serializer(), DisplayJson.WORDS) }
-
-internal val STYLED_CODECS = setOf("ass", "ssa")
-private val IMAGE_CODECS = setOf("hdmv_pgs_subtitle", "pgs", "dvd_subtitle")
-
-/**
- * How playback is put in words, from the display tables the server and the
- * web client share (`shared/display`), generated into the core: methods,
- * subtitle kinds, reason texts, dialogue boost costs, track words, language
- * names, and codec, container, channel and resolution names. The server names tracks and versions; bitrates, sizes,
- * runtimes, episode codes, quality choices and problems are put in words
- * here ([bitrate], [problem]), so every app says them alike. Each screen's
- * own words stay in its platform's resources.
- */
-object Display {
-    internal val table: WordsTable = words
-    internal val languages: LanguageNames = LanguageNames.table
-
-    internal val tracks: TrackWords get() = table.tracks
-
-    /** "Direct Play", "Direct Stream" or "Transcode"; an unknown method as sent. */
-    internal fun method(method: String): String = table.methods[method] ?: method
-
-    /** How [track] of a play is delivered: Direct Play from the file, Transcode when it's encoded, else Direct Stream. */
-    internal fun method(track: PlayTrack): String = method(
-        when {
-            track.delivery == TrackDelivery.File -> "directPlay"
-            track.transcode != null -> "transcode"
-            else -> "directStream"
-        },
-    )
-
-    /** A sentence for a playback reason code; one this version doesn't know says so. */
-    fun reason(code: String): String = table.reasons[code] ?: table.unknownReason
-
-    /**
-     * "Burned in", "Styled", "Image" or "Plain", for a subtitle track of a
-     * play as it's delivered: burned in, ASS, a picture format, or any other
-     * text.
-     */
-    internal fun subtitleKind(track: PlayTrack): String {
-        val kinds = table.subtitleKinds
-        val kind = when {
-            track.delivery == TrackDelivery.Burn -> "burn"
-            track.codec in STYLED_CODECS -> "ass"
-            track.codec in IMAGE_CODECS -> "pgs"
-            else -> "vtt"
-        }
-        return kinds.getValue(kind)
-    }
-
-    /** Where a subtitle track lives: "Embedded", "External" or "Downloaded". */
-    internal fun subtitleSource(source: String): String? = table.tracks.sources[source]
-
-    /** A codec as people know it: "TrueHD", "SRT". */
-    fun codec(codec: String): String = media.codecs[codec] ?: codec.uppercase()
-
-    /** A container as people know it: "matroska,webm" is MKV. */
-    internal fun container(container: String): String {
-        val first = container.substringBefore(',')
-        return media.containers[first] ?: first.uppercase()
-    }
-
-    /** "Stereo", "5.1", "7.1", or the count in words, for a track that names no layout. */
-    fun channels(channels: Int): String =
-        media.channels[channels.toString()] ?: table.tracks.channels.replace("{channels}", channels.toString())
-
-    /** A resolution class in words: "4K", "1080p", "SD". */
-    fun resolution(resolution: Resolution): String = media.resolutions[resolution.value] ?: resolution.value
-
-    /** A language tag in words, "English", "Chinese (Traditional)"; "Unknown language" for none. */
-    fun language(tag: String?): String = languages.name(tag, table.tracks.unknownLanguage)
-}

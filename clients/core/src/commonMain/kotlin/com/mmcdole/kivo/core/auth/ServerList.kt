@@ -5,11 +5,11 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mmcdole.kivo.api.models.ServerInfo
+import com.mmcdole.kivo.core.kivoJson
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 
 /** The servers this app knows, kept in its DataStore. */
 internal class ServerList(private val store: DataStore<Preferences>) {
@@ -20,11 +20,11 @@ internal class ServerList(private val store: DataStore<Preferences>) {
 
     /** Adds [server], or replaces the one with its ID. */
     suspend fun save(server: SavedServer) {
-        store.edit { prefs -> prefs[key] = Json.encodeToString(serializer, decode(prefs).filter { it.id != server.id } + server) }
+        store.edit { prefs -> prefs[key] = kivoJson.encodeToString(serializer, decode(prefs).filter { it.id != server.id } + server) }
     }
 
     private fun decode(prefs: Preferences): List<SavedServer> =
-        prefs[key]?.let { Json.decodeFromString(serializer, it) }.orEmpty()
+        prefs[key]?.let { kivoJson.decodeFromString(serializer, it) }.orEmpty()
 }
 
 /**

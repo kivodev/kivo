@@ -15,8 +15,9 @@ import com.mmcdole.kivo.core.MemoryStore
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.live.Invalidation
+import com.mmcdole.kivo.core.player.Autoplay
 import com.mmcdole.kivo.core.problem
-import com.mmcdole.kivo.core.session.UserSettings
+import com.mmcdole.kivo.core.session.SessionAccount
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first
@@ -85,7 +86,7 @@ class SignedInUserTest {
         assertTrue(launched.restore())
         assertEquals(SignedInUser("u1", "anna", admin = false), launched.user.value)
         assertTrue(server.fake.seen.isEmpty(), "nothing asked the server")
-        assertFailsWith<ProblemException> { UserSettings(launched).current() }
+        assertFailsWith<ProblemException> { SessionAccount(launched, Autoplay(), {}, backgroundScope).currentUser() }
         assertEquals(SignedInUser("u1", "anna", admin = false), launched.user.value, "a failed read keeps it")
     }
 
@@ -96,7 +97,7 @@ class SignedInUserTest {
         val connection = server.fake.connection(preferences = preferences)
         SignIn(connection, "Anna's phone","client-1").withPassword("anna", "pw")
         val invalidations = MutableSharedFlow<Invalidation>()
-        val following = launch { UserSettings(connection).refreshOn(invalidations) }
+        val following = launch { SessionAccount(connection, Autoplay(), {}, backgroundScope).refreshOn(invalidations) }
         runCurrent()
 
         server.answering = false

@@ -67,7 +67,7 @@ class ArchTest {
      */
     private val wiring = setOf(
         "ServerConnection", "SignIn", "LiveEvents", "Discovery", "ServerList", "ClientId", "DeviceSettingsStore",
-        "Bandwidth", "CapabilityReport", "Reachability", "UserSettings", "ServerPlays",
+        "Bandwidth", "CapabilityReport", "Reachability", "ServerPlays",
         "PlayController", "Downloads",
     )
 
