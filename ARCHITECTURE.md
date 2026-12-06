@@ -117,6 +117,16 @@ A change the user makes returns done or a problem rather than throwing, so every
 
 The core talks to the server through the generated `:openapi` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
 
+Its packages under `com.mmcdole.kivo.core` are arranged in layers, enforced by `ArchTest` (including that every domain package stays strictly off the network):
+
+```
+ apple      AppleDevice wiring
+ session    KivoClient, KivoSession, Session*, screen models (VideoPlayer, BookPlayerModel, CastRemote, LibraryGrid, WorkPage)
+ transport  downloads (SQLDelight store, transfers, offline play)  live  discovery  auth
+ domain     player  books  cast  data  display  settings  (all 100% offline)
+ leaves     (root)  caps
+```
+
 ### The clients
 
 - **Web** (`server/web`). React and TypeScript, built with Vite, with TanStack Router and Query, hls.js for streams, and JASSUB and libpgs for styled and image subtitles. It holds every admin screen as well as the viewing app, and it's embedded into the server binary at build time. A TV build of the same code (`VITE_KIVO_TV=1`) adds remote-control focus navigation for television screens.
@@ -287,15 +297,14 @@ shared/
   display/             display tables and the test vectors the clients share
   brand/               logos and icons
 clients/
-  api/                 the Kotlin API client, generated from openapi.yaml
   core/                the Kotlin Multiplatform core shared by the native apps
-  android/             the Android app, for TVs and phones
+    openapi/           the Kotlin API client, generated from openapi.yaml (client-facing operations)
+    tokens/            generators from tokens.json to Compose and SwiftUI themes
+  android/             the Android app, for TVs and phones (including benchmark/)
   apple/               the iPhone and iPad app (SwiftUI, XcodeGen); see FIRST-RUN.md
   tizen/               the Samsung TV packaging of the web client's TV build
   webos/               the LG TV packaging of the same build
   chromecast/          the Google Cast Web Receiver
-  tokens/              generators from tokens.json to Compose and SwiftUI themes
-  benchmark/           Android performance benchmarks
 docs/
   reverse-proxy.md     running behind a reverse proxy
   reset-password.md    resetting a password from the command line
