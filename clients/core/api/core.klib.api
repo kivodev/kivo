@@ -2060,21 +2060,6 @@ final class com.mmcdole.kivo.core.play/PlayChoice { // com.mmcdole.kivo.core.pla
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.play/PlayChoice.toString|toString(){}[0]
 }
 
-final class com.mmcdole.kivo.core.play/PlayController { // com.mmcdole.kivo.core.play/PlayController|null[0]
-    final val state // com.mmcdole.kivo.core.play/PlayController.state|{}state[0]
-        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.mmcdole.kivo.core.play/PlayerState> // com.mmcdole.kivo.core.play/PlayController.state.<get-state>|<get-state>(){}[0]
-
-    final fun pause() // com.mmcdole.kivo.core.play/PlayController.pause|pause(){}[0]
-    final fun positionMs(): kotlin/Long // com.mmcdole.kivo.core.play/PlayController.positionMs|positionMs(){}[0]
-    final fun restore() // com.mmcdole.kivo.core.play/PlayController.restore|restore(){}[0]
-    final fun resume() // com.mmcdole.kivo.core.play/PlayController.resume|resume(){}[0]
-    final fun retry() // com.mmcdole.kivo.core.play/PlayController.retry|retry(){}[0]
-    final fun seek(kotlin/Long) // com.mmcdole.kivo.core.play/PlayController.seek|seek(kotlin.Long){}[0]
-    final fun skip(kotlin/Long) // com.mmcdole.kivo.core.play/PlayController.skip|skip(kotlin.Long){}[0]
-    final fun stopOnExit() // com.mmcdole.kivo.core.play/PlayController.stopOnExit|stopOnExit(){}[0]
-    final fun togglePlay() // com.mmcdole.kivo.core.play/PlayController.togglePlay|togglePlay(){}[0]
-}
-
 final class com.mmcdole.kivo.core.play/PlayerState { // com.mmcdole.kivo.core.play/PlayerState|null[0]
     constructor <init>(com.mmcdole.kivo.core.play/PlayerStatus = ..., com.mmcdole.kivo.api.models/PlayStarted? = ..., kotlin/Boolean = ..., kotlin/Long = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.play/PlayerFailure? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String = ..., com.mmcdole.kivo.core.player/TrackShow = ...) // com.mmcdole.kivo.core.play/PlayerState.<init>|<init>(com.mmcdole.kivo.core.play.PlayerStatus;com.mmcdole.kivo.api.models.PlayStarted?;kotlin.Boolean;kotlin.Long;kotlin.Boolean;com.mmcdole.kivo.core.play.PlayerFailure?;kotlin.String?;kotlin.String?;kotlin.String;com.mmcdole.kivo.core.player.TrackShow){}[0]
 
@@ -2628,7 +2613,6 @@ final class com.mmcdole.kivo.core.session/SessionLibrary { // com.mmcdole.kivo.c
     final suspend fun createList(kotlin/String): com.mmcdole.kivo.core/Done<com.mmcdole.kivo.api.models/WorkList> // com.mmcdole.kivo.core.session/SessionLibrary.createList|createList(kotlin.String){}[0]
     final suspend fun createSmartList(kotlin/String, com.mmcdole.kivo.api.models/WorkQuery): com.mmcdole.kivo.core/Done<com.mmcdole.kivo.api.models/WorkList> // com.mmcdole.kivo.core.session/SessionLibrary.createSmartList|createSmartList(kotlin.String;com.mmcdole.kivo.api.models.WorkQuery){}[0]
     final suspend fun deleteList(kotlin/String): com.mmcdole.kivo.core/Done<kotlin/Unit> // com.mmcdole.kivo.core.session/SessionLibrary.deleteList|deleteList(kotlin.String){}[0]
-    final suspend fun gridPage(com.mmcdole.kivo.core.data/GridQuery, kotlin/Int, kotlin/Int): com.mmcdole.kivo.api.models/WorkSummaryPage // com.mmcdole.kivo.core.session/SessionLibrary.gridPage|gridPage(com.mmcdole.kivo.core.data.GridQuery;kotlin.Int;kotlin.Int){}[0]
     final suspend fun listWorksInCustomOrder(kotlin/String): kotlin.collections/List<com.mmcdole.kivo.api.models/WorkSummary> // com.mmcdole.kivo.core.session/SessionLibrary.listWorksInCustomOrder|listWorksInCustomOrder(kotlin.String){}[0]
     final suspend fun moveInList(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin/String?): com.mmcdole.kivo.core/Done<kotlin/Unit> // com.mmcdole.kivo.core.session/SessionLibrary.moveInList|moveInList(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.String?){}[0]
     final suspend fun removeFromContinue(kotlin/String): com.mmcdole.kivo.core/Done<kotlin/Unit> // com.mmcdole.kivo.core.session/SessionLibrary.removeFromContinue|removeFromContinue(kotlin.String){}[0]

@@ -22,7 +22,6 @@ import com.mmcdole.kivo.api.models.WorkQuery
 import com.mmcdole.kivo.api.models.UserState
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.api.models.WorkSummaryPage
 import com.mmcdole.kivo.core.Done
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.RequestProblem
@@ -256,11 +255,6 @@ class SessionLibrary internal constructor(
         ),
         scope,
     )
-
-    /** [limit] works of a library's grid from [offset], such as one long to ask whether a filter finds any. */
-    @Throws(Exception::class)
-    suspend fun gridPage(query: GridQuery, offset: Int, limit: Int): WorkSummaryPage =
-        grid.page(query, libraryList.kind(query.libraryId), offset, limit).also { seen.read(it.items) }
 
     /**
      * [libraryId]'s grid as this device last left it: its tab, sort and

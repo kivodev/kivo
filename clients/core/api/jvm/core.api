@@ -1802,19 +1802,6 @@ public final class com/mmcdole/kivo/core/play/PlayChoice {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/mmcdole/kivo/core/play/PlayController {
-	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
-	public final fun pause ()V
-	public final fun positionMs ()J
-	public final fun restore ()V
-	public final fun resume ()V
-	public final fun retry ()V
-	public final fun seek (J)V
-	public final fun skip (J)V
-	public final fun stopOnExit ()V
-	public final fun togglePlay ()V
-}
-
 public abstract interface class com/mmcdole/kivo/core/play/PlayerFailure {
 }
 
@@ -2605,7 +2592,6 @@ public final class com/mmcdole/kivo/core/session/SessionLibrary {
 	public final fun createSmartList (Ljava/lang/String;Lcom/mmcdole/kivo/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun deleteList (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getMarks ()Lcom/mmcdole/kivo/core/session/WorkMarks;
-	public final fun gridPage (Lcom/mmcdole/kivo/core/data/GridQuery;IILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun home ()Lkotlinx/coroutines/flow/Flow;
 	public final fun home (Lcom/mmcdole/kivo/api/models/HomeRowKind;)Lkotlinx/coroutines/flow/Flow;
 	public final fun homeRows ()Lkotlinx/coroutines/flow/Flow;

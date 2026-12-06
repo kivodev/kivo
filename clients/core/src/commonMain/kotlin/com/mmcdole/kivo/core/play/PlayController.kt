@@ -45,7 +45,7 @@ import kotlin.time.TimeSource
  * (the main thread in the apps) and should outlive the player screen, so
  * the stop sent as it closes isn't cancelled with it.
  */
-class PlayController internal constructor(
+internal class PlayController(
     private val plays: PlaySource,
     private val engine: PlayerEngine,
     /** The capability report; with `external` false, without subtitle files. */

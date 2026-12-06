@@ -40,7 +40,6 @@ import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.caps.AudioSink
 import com.mmcdole.kivo.core.caps.CapabilityProbe
 import com.mmcdole.kivo.core.caps.Measured
-import com.mmcdole.kivo.core.data.GridQuery
 import com.mmcdole.kivo.core.discovery.FoundServer
 import com.mmcdole.kivo.core.downloads.DownloadDisk
 import com.mmcdole.kivo.core.downloads.DownloadTransport
@@ -801,7 +800,9 @@ class KivoSessionTest {
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         assertNull(session.library.known("w1"))
 
-        session.library.gridPage(GridQuery("l1"), 0, 50)
+        val grid = session.library.libraryGrid("l1")
+        grid.state.value.pager.state.first { it.total != null }
+        grid.close()
         assertEquals(summary, session.library.known("w1"))
         assertEquals(Load.Loaded(work), session.library.work("w1").first())
 

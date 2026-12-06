@@ -69,7 +69,7 @@ class ArchTest {
     private val wiring = setOf(
         "ServerConnection", "SignIn", "LiveEvents", "Discovery", "ServerList", "ClientId", "DeviceSettingsStore",
         "Bandwidth", "CapabilityReport", "Reachability", "UserSettings", "LinkDevice", "SubtitleSearcher", "ServerPlays",
-        "CastSender", "Downloads",
+        "PlayController", "CastSender", "Downloads",
     )
 
     /** UI toolkits: the apps draw, the core doesn't. */

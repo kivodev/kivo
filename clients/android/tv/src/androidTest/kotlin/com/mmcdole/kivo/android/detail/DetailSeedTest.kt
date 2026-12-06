@@ -35,7 +35,6 @@ import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.api.models.WorkSummaryList
 import com.mmcdole.kivo.api.models.WorkSummaryPage
 import com.mmcdole.kivo.core.auth.SavedServer
-import com.mmcdole.kivo.core.data.GridQuery
 import com.mmcdole.kivo.core.session.KivoClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -44,6 +43,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.KSerializer
 import org.junit.After
@@ -146,7 +147,11 @@ class DetailSeedTest {
         val graph = (context.applicationContext as HasAppGraph).graph
         val core = KivoClient(TestDevice(context, preferences), server)
         val kivo = runBlocking { core.restore(SavedServer("detail-test", "Detail test", listOf("http://kivo.test"))) }
-        runBlocking { kivo.library.gridPage(GridQuery("library"), 0, 50) }
+        runBlocking(Dispatchers.Main) {
+            val grid = kivo.library.libraryGrid("library")
+            grid.state.value.pager.state.first { it.total != null }
+            grid.close()
+        }
         val session = ServerSession(graph, kivo)
         val navigator = Navigator()
         compose.setContent {

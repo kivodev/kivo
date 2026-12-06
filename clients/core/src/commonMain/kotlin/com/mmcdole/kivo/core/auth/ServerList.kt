@@ -23,10 +23,6 @@ internal class ServerList(private val store: DataStore<Preferences>) {
         store.edit { prefs -> prefs[key] = Json.encodeToString(serializer, decode(prefs).filter { it.id != server.id } + server) }
     }
 
-    suspend fun remove(id: String) {
-        store.edit { prefs -> prefs[key] = Json.encodeToString(serializer, decode(prefs).filter { it.id != id }) }
-    }
-
     private fun decode(prefs: Preferences): List<SavedServer> =
         prefs[key]?.let { Json.decodeFromString(serializer, it) }.orEmpty()
 }

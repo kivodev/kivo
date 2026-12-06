@@ -17,8 +17,5 @@ class ServerListTest {
         servers.save(basement.copy(name = "Downstairs"))
 
         assertEquals(listOf("Attic", "Downstairs"), servers.servers.first().map { it.name })
-
-        servers.remove("server-2")
-        assertEquals(listOf("server-1"), servers.servers.first().map { it.id })
     }
 }
