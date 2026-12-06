@@ -61,9 +61,10 @@ const streamAudio = ['aac'];
  * the server has it in AAC instead. Video decodes the same either way.
  *
  * Files play directly only as MP4 or WebM, and only with their default
- * audio track: the receiver selects no other track inside a file. Text
- * subtitles are drawn as WebVTT, from the stream or a file of their own;
- * anything else is burned in.
+ * audio track: the receiver selects no other track inside a file. Streams
+ * ask for audio muxed inside the video segments so Shaka's segments mode
+ * keeps both tracks on one timeline. Text subtitles are drawn as WebVTT,
+ * from the stream or a file of their own; anything else is burned in.
  */
 export function capabilities(probe) {
   const can = (mime, codecs, ...size) => {
@@ -78,6 +79,7 @@ export function capabilities(probe) {
   if (can('video/webm', 'vp9')) containers.push('webm');
   return {
     file: { containers, trackSelection: false },
+    stream: { muxedAudio: true },
     video,
     audio,
     subtitles: [{ codec: 'webvtt', delivery: ['stream', 'external'] }],

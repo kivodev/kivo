@@ -54,6 +54,7 @@ test('capabilities from what the device says', () => {
     { codec: 'eac3', delivery: ['file'], maxChannels: 6 },
   ]);
   assert.deepEqual(caps.file, { containers: ['mp4'], trackSelection: false });
+  assert.deepEqual(caps.stream, { muxedAudio: true });
   assert.deepEqual(caps.subtitles, [{ codec: 'webvtt', delivery: ['stream', 'external'] }]);
 
   // 4K only at 30 frames, but 1080p at 60: a second entry says so.
