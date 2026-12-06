@@ -273,7 +273,7 @@ func renderPlaylist(plan []span, r rendition) []byte {
 		if i > 0 && s.Part != plan[i-1].Part {
 			b.WriteString("#EXT-X-DISCONTINUITY\n" + initMap(s.Part))
 		}
-		fmt.Fprintf(&b, "#EXTINF:%.3f,\n%s\n", s.Duration.Seconds(), name(i))
+		fmt.Fprintf(&b, "#EXTINF:%.6f,\n%s\n", s.Duration.Seconds(), name(i))
 	}
 	b.WriteString("#EXT-X-ENDLIST\n")
 	return []byte(b.String())

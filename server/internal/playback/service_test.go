@@ -2447,7 +2447,7 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 		t.Errorf("transcode spec keyframes len = %d, want %d matching good index", len(spec.Parts[0].Keyframes), len(good))
 	}
 	playlist, err := f.svc.HLS(ctx, st.ID, "main.m3u8")
-	if err != nil || !strings.Contains(string(playlist.Data), "#EXTINF:7.000,") {
+	if err != nil || !strings.Contains(string(playlist.Data), "#EXTINF:7.000000,") {
 		t.Errorf("remux playlist didn't use 7s keyframe spans: err=%v\n%s", err, playlist.Data)
 	}
 

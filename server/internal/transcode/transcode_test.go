@@ -825,7 +825,7 @@ func TestTextSegmentsComeWithTheirVideo(t *testing.T) {
 		if pl, _ := s.Playlist(PlaylistName); !strings.Contains(string(pl), `URI="text-0.m3u8"`) {
 			t.Fatalf("the multivariant playlist names no subtitles:\n%s", pl)
 		}
-		if pl, err := s.Playlist(textPlaylist(0)); err != nil || !strings.Contains(string(pl), "#EXTINF:6.000,\nt0-1.vtt\n") {
+		if pl, err := s.Playlist(textPlaylist(0)); err != nil || !strings.Contains(string(pl), "#EXTINF:6.000000,\nt0-1.vtt\n") {
 			t.Fatalf("text playlist: %v\n%s", err, pl)
 		}
 		if _, err := s.Segment(ctx, "0.m4s"); err != nil {
@@ -1416,6 +1416,16 @@ func TestPlaylistGolden(t *testing.T) {
 	}
 }
 
+func TestPlaylistKeepsSubMillisecondDurations(t *testing.T) {
+	// NTSC frame rates produce sub-millisecond segment durations that
+	// millisecond rounding would accumulate into drift across long streams.
+	plan := []span{{Duration: 6*time.Second + 6250*time.Microsecond}}
+	pl := string(renderPlaylist(plan, videoRendition))
+	if !strings.Contains(pl, "#EXTINF:6.006250,\n0.m4s\n") {
+		t.Fatalf("playlist rounded duration:\n%s", pl)
+	}
+}
+
 func TestCodecs(t *testing.T) {
 	copied := func(src media.Track, audio ...media.Codec) Spec {
 		s := Spec{Source: src, Video: media.VideoRendition{Codec: media.Copy}}
@@ -1840,7 +1850,7 @@ func TestPartsPlayAsOneTimeline(t *testing.T) {
 			t.Fatalf("%d segments, want 100 a part", n)
 		}
 		pl, _ := s.Playlist(videoPlaylist)
-		if !strings.Contains(string(pl), "99.m4s\n#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"init-1.mp4\"\n#EXTINF:6.000,\n100.m4s") {
+		if !strings.Contains(string(pl), "99.m4s\n#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"init-1.mp4\"\n#EXTINF:6.000000,\n100.m4s") {
 			t.Fatalf("playlist across parts:\n%s", pl)
 		}
 		synctest.Wait()
