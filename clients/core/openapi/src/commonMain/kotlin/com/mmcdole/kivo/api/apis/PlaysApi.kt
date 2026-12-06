@@ -25,7 +25,6 @@ package com.mmcdole.kivo.api.apis
 
 import com.mmcdole.kivo.api.models.PlayCreate
 import com.mmcdole.kivo.api.models.PlayFallback
-import com.mmcdole.kivo.api.models.PlayList
 import com.mmcdole.kivo.api.models.PlayStarted
 import com.mmcdole.kivo.api.models.PlayStop
 import com.mmcdole.kivo.api.models.PlayUpdate
@@ -92,72 +91,6 @@ open class PlaysApi : ApiClient {
         ).wrap()
     }
 
-
-
-    /**
-     * Get bandwidth test
-     * Bytes to time a download by, for Auto quality. &#x60;size&#x60; bytes that don&#39;t compress, which a client times to measure its download rate from the server before its first remote play. A client on the server&#39;s local networks gets &#x60;204&#x60; instead and plays without a measurement. 
-     * @param size How many bytes to send.
-     * @return com.mmcdole.kivo.api.infrastructure.OctetByteArray
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getBandwidthTest(size: kotlin.Int): HttpResponse<com.mmcdole.kivo.api.infrastructure.OctetByteArray> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        size?.apply { localVariableQuery["size"] = listOf("$size") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/bandwidth-test",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * List plays
-     * What&#39;s playing now, for Now playing. Every user&#39;s plays, oldest first, with their decisions and transcode diagnostics. 
-     * @return PlayList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listPlays(): HttpResponse<PlayList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/plays",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
 
 
     /**

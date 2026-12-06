@@ -196,37 +196,6 @@ open class SessionsApi : ApiClient {
 
 
     /**
-     * Delete cast token
-     * A receiver closing ends its token. Any caller but a cast token&#39;s gets &#x60;404&#x60;.
-     * @return void
-     */
-    open suspend fun deleteCurrentCastToken(): HttpResponse<Unit> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.DELETE,
-            "/api/v1/cast-tokens/current",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * Sign out
      * Revokes the caller&#39;s session and clears the cookie. An API key&#39;s caller gets &#x60;404&#x60;; a key is revoked with &#x60;DELETE /api/v1/api-keys/{id}&#x60;. 
      * @return void

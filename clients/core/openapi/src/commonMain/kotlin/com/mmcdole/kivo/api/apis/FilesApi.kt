@@ -24,8 +24,6 @@
 package com.mmcdole.kivo.api.apis
 
 import com.mmcdole.kivo.api.models.FileSubtitleAdd
-import com.mmcdole.kivo.api.models.MediaFileFeed
-import com.mmcdole.kivo.api.models.MediaFileList
 import com.mmcdole.kivo.api.models.Problem
 import com.mmcdole.kivo.api.models.SubtitleResultList
 import com.mmcdole.kivo.api.models.Track
@@ -94,86 +92,6 @@ open class FilesApi : ApiClient {
 
 
     /**
-     * Delete missing file
-     * Forgets a gone file and its version, instead of waiting out the 30 days. Works and watch state stay. Never touches the disk; a file that&#39;s present is &#x60;409&#x60;. 
-     * @param id 
-     * @return void
-     */
-    open suspend fun deleteFile(id: kotlin.String): HttpResponse<Unit> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.DELETE,
-            "/api/v1/files/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * enum for parameter status
-     */
-    @Serializable
-    enum class StatusDeleteMissingFiles(val value: kotlin.String) {
-        
-        @SerialName(value = "gone")
-        gone("gone");
-        
-        override fun toString(): kotlin.String = value
-    }
-
-    /**
-     * Delete missing files
-     * Forgets every gone file and its versions, or with &#x60;libraryId&#x60; one library&#39;s, as &#x60;DELETE /api/v1/files/{id}&#x60; does one. Works and watch state stay; the disk is never touched. 
-     * @param status The files to delete; only &#x60;gone&#x60;.
-     * @param libraryId  (optional)
-     * @return void
-     */
-    open suspend fun deleteMissingFiles(status: StatusDeleteMissingFiles, libraryId: kotlin.String? = null): HttpResponse<Unit> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        status?.apply { localVariableQuery["status"] = listOf("${ status.value }") }
-        libraryId?.apply { localVariableQuery["libraryId"] = listOf("$libraryId") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.DELETE,
-            "/api/v1/files",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * Search subtitles
      * Searches by the file&#39;s hash and its work&#39;s IDs, for any user who can see the file. Best first: those made for this exact file, then full subtitles before forced ones, then those not for the deaf and hard of hearing before SDH ones (SDH first when the user&#39;s last subtitle choice for the series was SDH), then the most downloaded. Without an OpenSubtitles key on the server: &#x60;503&#x60; with code &#x60;notConfigured&#x60;. 
      * @param id 
@@ -195,92 +113,6 @@ open class FilesApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/v1/files/{id}/subtitle-results".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * enum for parameter status
-     */
-    @Serializable
-    enum class StatusListFiles(val value: kotlin.String) {
-        
-        @SerialName(value = "gone")
-        gone("gone");
-        
-        override fun toString(): kotlin.String = value
-    }
-
-    /**
-     * List missing files
-     * Backs the Missing files list. Files that are gone, newest missing first, each with its title, of every library or with &#x60;libraryId&#x60; one. A feed, read in order by &#x60;after&#x60;. 
-     * @param status The files to list; only &#x60;gone&#x60;.
-     * @param libraryId  (optional)
-     * @param after The &#x60;next&#x60; cursor from the previous page. (optional)
-     * @param limit Page size. The default and the most a page holds depend on the listing. (optional)
-     * @return MediaFileFeed
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listFiles(status: StatusListFiles, libraryId: kotlin.String? = null, after: kotlin.String? = null, limit: kotlin.Int? = null): HttpResponse<MediaFileFeed> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        status?.apply { localVariableQuery["status"] = listOf("${ status.value }") }
-        libraryId?.apply { localVariableQuery["libraryId"] = listOf("$libraryId") }
-        after?.apply { localVariableQuery["after"] = listOf("$after") }
-        limit?.apply { localVariableQuery["limit"] = listOf("$limit") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/files",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * List work files
-     * A work&#39;s files, for Show files. Every file of the work&#39;s versions, part by part, with paths, sizes and tracks, all in one response. 
-     * @param id 
-     * @return MediaFileList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listWorkFiles(id: kotlin.String): HttpResponse<MediaFileList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/works/{id}/files".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

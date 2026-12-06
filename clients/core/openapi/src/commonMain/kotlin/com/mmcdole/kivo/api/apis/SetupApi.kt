@@ -23,15 +23,8 @@
 
 package com.mmcdole.kivo.api.apis
 
-import com.mmcdole.kivo.api.models.AcceleratorList
-import com.mmcdole.kivo.api.models.DirectoryList
 import com.mmcdole.kivo.api.models.Problem
 import com.mmcdole.kivo.api.models.ServerInfo
-import com.mmcdole.kivo.api.models.Session
-import com.mmcdole.kivo.api.models.SessionCreate
-import com.mmcdole.kivo.api.models.Settings
-import com.mmcdole.kivo.api.models.SettingsUpdate
-import com.mmcdole.kivo.api.models.SetupState
 
 import com.mmcdole.kivo.api.infrastructure.*
 import io.ktor.client.HttpClient
@@ -61,39 +54,6 @@ open class SetupApi : ApiClient {
         baseUrl: String,
         httpClient: HttpClient
     ): super(baseUrl = baseUrl, httpClient = httpClient)
-
-    /**
-     * Complete setup
-     * Creates the admin user and signs in. Only before any user exists; afterwards &#x60;409&#x60; with code &#x60;alreadySetUp&#x60;. Sets the session cookie for browser sessions. 
-     * @param sessionCreate 
-     * @return Session
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun completeSetup(sessionCreate: SessionCreate): HttpResponse<Session> {
-
-        val localVariableAuthNames = listOf<String>()
-
-        val localVariableBody = sessionCreate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/setup",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = false,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
 
     /**
      * Get server info
@@ -127,169 +87,6 @@ open class SetupApi : ApiClient {
             localVariableAuthNames
         ).wrap()
     }
-
-
-    /**
-     * Get settings
-     * The server&#39;s settings.
-     * @return Settings
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getSettings(): HttpResponse<Settings> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/settings",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Get setup status
-     * Whether first-run setup is needed.
-     * @return SetupState
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun getSetup(): HttpResponse<SetupState> {
-
-        val localVariableAuthNames = listOf<String>()
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/setup",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = false,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * List accelerators
-     * Video accelerators, for the transcoding settings. What the startup test found: the GPUs and other video accelerators that passed, best first, with what each does, then those found that can&#39;t be used, each with its &#x60;problem&#x60;. The CPU isn&#39;t one: video no accelerator encodes is encoded on the CPU. Choose one with the &#x60;accelerator&#x60; setting. 
-     * @return AcceleratorList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listAccelerators(): HttpResponse<AcceleratorList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/accelerators",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * List folders
-     * Folders on the server, for the library folder picker. Without &#x60;path&#x60;, / and the mounts that could hold media. With it, that folder&#39;s subfolders, sorted by name. 
-     * @param path An absolute folder path on the server. (optional)
-     * @return DirectoryList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listDirectories(path: kotlin.String? = null): HttpResponse<DirectoryList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        path?.apply { localVariableQuery["path"] = listOf("$path") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/directories",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Update settings
-     * Changes the server&#39;s settings.
-     * @param settingsUpdate 
-     * @return Settings
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updateSettings(settingsUpdate: SettingsUpdate): HttpResponse<Settings> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = settingsUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/settings",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
 
 
 }

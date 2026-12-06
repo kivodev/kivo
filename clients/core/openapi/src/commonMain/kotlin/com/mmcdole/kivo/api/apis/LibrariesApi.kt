@@ -23,16 +23,12 @@
 
 package com.mmcdole.kivo.api.apis
 
-import com.mmcdole.kivo.api.models.Accepted
 import com.mmcdole.kivo.api.models.BookSeriesSummaryPage
 import com.mmcdole.kivo.api.models.CollectionSummaryPage
 import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.api.models.LibraryCreate
 import com.mmcdole.kivo.api.models.LibraryList
-import com.mmcdole.kivo.api.models.LibraryUpdate
 import com.mmcdole.kivo.api.models.PersonSummaryPage
 import com.mmcdole.kivo.api.models.Problem
-import com.mmcdole.kivo.api.models.ScanRequest
 
 import com.mmcdole.kivo.api.infrastructure.*
 import io.ktor.client.HttpClient
@@ -62,72 +58,6 @@ open class LibrariesApi : ApiClient {
         baseUrl: String,
         httpClient: HttpClient
     ): super(baseUrl = baseUrl, httpClient = httpClient)
-
-    /**
-     * Create library
-     * Adds a library and starts its first scan.
-     * @param libraryCreate 
-     * @return Library
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun createLibrary(libraryCreate: LibraryCreate): HttpResponse<Library> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = libraryCreate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/libraries",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Delete library
-     * Takes the library off the library list at once, and asks the &#x60;library-changes&#x60; task to remove its folders and files from the catalog in the background; its items leave Home, search and browse as they&#39;re purged. Nothing on disk is touched. Works keep their watch state, and pick it up again if their files are added to another library. A library already being deleted is not found. 
-     * @param id 
-     * @return Accepted
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun deleteLibrary(id: kotlin.String): HttpResponse<Accepted> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.DELETE,
-            "/api/v1/libraries/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
 
     /**
      * Get library
@@ -303,139 +233,6 @@ open class LibrariesApi : ApiClient {
             localVariableAuthNames
         ).wrap()
     }
-
-
-    /**
-     * Refresh library metadata
-     * Does for every item what its own Refresh metadata does: each matched movie, series, season, episode and video is due a refresh, and asked for of the &#x60;refresh-metadata&#x60; task, and each unmatched item&#39;s folders are identified again by a scan of the library. Locked fields and chosen artwork are kept. &#x60;queued&#x60; counts the items; progress shows on the &#x60;refresh-metadata&#x60; task. 
-     * @param id 
-     * @return Accepted
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun refreshLibraryMetadata(id: kotlin.String): HttpResponse<Accepted> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/libraries/{id}/refresh-metadata".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Scan library
-     * Asks for a scan of every folder. Progress arrives in &#x60;Library.scan&#x60;; &#x60;tasksChanged&#x60; events say when it moved.
-     * @param id 
-     * @param scanRequest  (optional)
-     * @return Accepted
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun scanLibrary(id: kotlin.String, scanRequest: ScanRequest? = null): HttpResponse<Accepted> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = scanRequest
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/libraries/{id}/scan".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Stop library scan
-     * Its files in flight, and the folders it asked to be identified, stop shortly after, as the &#x60;scan-libraries&#x60; task&#39;s do when it&#39;s stopped; &#x60;tasksChanged&#x60; events say when it moved. 
-     * @param id 
-     * @return void
-     */
-    open suspend fun stopLibraryScan(id: kotlin.String): HttpResponse<Unit> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/libraries/{id}/stop-scan".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Update library
-     * A folder removed from &#x60;folders&#x60; leaves the library&#39;s folders at once and is no longer scanned; the &#x60;library-changes&#x60; task purges its files from the catalog in the background, and its items leave every list as they&#39;re purged. Nothing on disk is touched. An added folder is scanned. A folder still being removed can&#39;t be added again until it&#39;s removed (409). The kind can&#39;t change. 
-     * @param id 
-     * @param libraryUpdate 
-     * @return Library
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updateLibrary(id: kotlin.String, libraryUpdate: LibraryUpdate): HttpResponse<Library> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = libraryUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/libraries/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
 
 
 }

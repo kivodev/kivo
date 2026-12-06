@@ -23,13 +23,9 @@
 
 package com.mmcdole.kivo.api.apis
 
-import com.mmcdole.kivo.api.models.Accepted
-import com.mmcdole.kivo.api.models.Artwork
-import com.mmcdole.kivo.api.models.ArtworkList
 import com.mmcdole.kivo.api.models.BookSeries
 import com.mmcdole.kivo.api.models.Collection
 import com.mmcdole.kivo.api.models.ContentRatingList
-import com.mmcdole.kivo.api.models.FixMatchRequest
 import com.mmcdole.kivo.api.models.Home
 import com.mmcdole.kivo.api.models.HomeRowInfoList
 import com.mmcdole.kivo.api.models.HomeRowsUpdate
@@ -37,8 +33,6 @@ import com.mmcdole.kivo.api.models.ListCreate
 import com.mmcdole.kivo.api.models.ListMove
 import com.mmcdole.kivo.api.models.ListUpdate
 import com.mmcdole.kivo.api.models.ListWorkAdd
-import com.mmcdole.kivo.api.models.MatchList
-import com.mmcdole.kivo.api.models.NameUpdate
 import com.mmcdole.kivo.api.models.Person
 import com.mmcdole.kivo.api.models.Problem
 import com.mmcdole.kivo.api.models.SearchResults
@@ -53,8 +47,6 @@ import com.mmcdole.kivo.api.models.WorkListList
 import com.mmcdole.kivo.api.models.WorkQueryRequest
 import com.mmcdole.kivo.api.models.WorkSummaryList
 import com.mmcdole.kivo.api.models.WorkSummaryPage
-import com.mmcdole.kivo.api.models.WorkUpdate
-import com.mmcdole.kivo.api.models.WorksUpdate
 
 import com.mmcdole.kivo.api.infrastructure.*
 import io.ktor.client.HttpClient
@@ -524,41 +516,6 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * List artwork
-     * Artwork to choose from. Per type, the work&#39;s current artwork first (&#x60;selected&#x60;), then the image files next to its media, newest first, then TMDb&#39;s images in the metadata language and textless ones, best first. Each image is shown through &#x60;GET /api/v1/images/{id}&#x60;, artwork not yet chosen as a preview made the first time it&#39;s asked for; provider URLs are never sent. Without &#x60;type&#x60;, every type the work has: &#x60;poster&#x60;, &#x60;backdrop&#x60; and &#x60;logo&#x60; for a movie, series or other video, &#x60;poster&#x60; for a season, &#x60;still&#x60; for an episode. 
-     * @param id 
-     * @param type  (optional)
-     * @return ArtworkList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listWorkArtwork(id: kotlin.String, type: kotlin.String? = null): HttpResponse<ArtworkList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        type?.apply { localVariableQuery["type"] = listOf("$type") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/works/{id}/artwork".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * List seasons or episodes
      * A series&#39; seasons, Specials last, or a season&#39;s episodes, in order, all of them in one response. Another work has none. 
      * @param id 
@@ -663,81 +620,6 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Search matches
-     * The provider search behind Fix match and a book&#39;s Match. Searches the providers for the work&#39;s kind (movies for a movie, series for a series or episode, Audible&#39;s books for a book), best first. Without &#x60;query&#x60;, the work&#39;s parsed title and year are used, and for a book its title and first author. A query of the form &#x60;tmdb-438631&#x60; or &#x60;tvdb-81189&#x60;, or for a book an ASIN (&#x60;B08G9PRS1K&#x60;), looks that ID up directly. A book is searched for in Audible&#39;s store for its library&#39;s content rating country. This is the one request that calls a provider; it gives up after 10 seconds with &#x60;503&#x60; and code &#x60;providerUnavailable&#x60;. 
-     * @param id 
-     * @param query  (optional)
-     * @param year Movies and series. (optional)
-     * @param author Books. Without &#x60;query&#x60;, the book&#39;s first author. (optional)
-     * @param provider &#x60;tmdb&#x60;, &#x60;tvdb&#x60; or &#x60;audible&#x60;. Default the library&#39;s provider.  (optional)
-     * @return MatchList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listWorkMatches(id: kotlin.String, query: kotlin.String? = null, year: kotlin.Int? = null, author: kotlin.String? = null, provider: kotlin.String? = null): HttpResponse<MatchList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        query?.apply { localVariableQuery["query"] = listOf("$query") }
-        year?.apply { localVariableQuery["year"] = listOf("$year") }
-        author?.apply { localVariableQuery["author"] = listOf("$author") }
-        provider?.apply { localVariableQuery["provider"] = listOf("$provider") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/works/{id}/matches".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Match work
-     * Backs Fix match. Re-describes the work&#39;s root work (an episode&#39;s or season&#39;s series) as the chosen match, in place: the root work keeps its ID, watch state and history, takes the match&#39;s ID and is refreshed from it, and the match is locked against automatic changes. A series&#39; episodes are looked up again under it. Returns the work, or its root work when the work was an episode the new match doesn&#39;t have. For a book this is Match: the match&#39;s ASIN becomes the book&#39;s, locked as an edit is, and the book&#39;s details are refreshed in the background. 
-     * @param id 
-     * @param fixMatchRequest 
-     * @return WorkDetail
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun matchWork(id: kotlin.String, fixMatchRequest: FixMatchRequest): HttpResponse<WorkDetail> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = fixMatchRequest
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/works/{id}/match".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
      * Move works in a list&#39;s custom order
      * Puts &#x60;workIds&#x60;, in the order given, just after the work &#x60;after&#x60; in a manual list&#39;s custom order, or first without &#x60;after&#x60;, and sets the list&#39;s &#x60;sort&#x60; to &#x60;custom&#x60;. A work that isn&#39;t in the list is skipped, so repeating a move changes nothing. &#x60;after&#x60; must be in the list and not among &#x60;workIds&#x60;: &#x60;400&#x60; otherwise. A smart list&#39;s rules order it: &#x60;409&#x60; with code &#x60;conflict&#x60;. A &#x60;listsChanged&#x60; event tells the user&#39;s clients. 
      * @param id 
@@ -801,39 +683,6 @@ open class WorksApi : ApiClient {
         ).wrap()
     }
 
-
-
-    /**
-     * Refresh work metadata
-     * Locked fields and chosen artwork are kept. For a series, includes its seasons and episodes. An unmatched work&#39;s folders are identified again instead. 
-     * @param id 
-     * @return Accepted
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun refreshWorkMetadata(id: kotlin.String): HttpResponse<Accepted> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/works/{id}/refresh-metadata".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
 
 
     /**
@@ -970,107 +819,6 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Select artwork
-     * Makes an image &#x60;listWorkArtwork&#x60; listed the work&#39;s artwork of its type: artwork not yet chosen is fetched or read in full and re-encoded like any artwork. Refreshes keep it. 
-     * @param id 
-     * @param artworkId 
-     * @return Artwork
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun selectWorkArtwork(id: kotlin.String, artworkId: kotlin.String): HttpResponse<Artwork> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/works/{id}/artwork/{artworkId}/select".replace("{" + "id" + "}", "$id").replace("{" + "artworkId" + "}", "$artworkId"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Unmatch work
-     * Returns a movie or series to unmatched, the state of files nothing matched: provisional, titled from its files&#39; names, with no provider metadata or artwork. A series&#39; seasons and episodes become provisional too, numbered from their names. Watch state is kept. The work is locked, so automatic matching leaves it alone until Fix match. Returns the unmatched work. 
-     * @param id 
-     * @return WorkDetail
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun unmatchWork(id: kotlin.String): HttpResponse<WorkDetail> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/works/{id}/unmatch".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * Rename book series
-     * Renaming to the name of another series merges the two: the books move to that series, keeping their positions, and this answers with it. Each book&#39;s series are locked, so a rescan keeps the change. 
-     * @param id 
-     * @param nameUpdate 
-     * @return BookSeries
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updateBookSeries(id: kotlin.String, nameUpdate: NameUpdate): HttpResponse<BookSeries> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = nameUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/book-series/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
      * Change the Home layout
      * Places the listed rows first, in the order given. A row left out keeps whether it&#39;s shown and follows the listed rows. A well-formed &#x60;id&#x60; of a row that no longer exists is ignored; a malformed or repeated &#x60;id&#x60; is &#x60;400&#x60;. A Home once changed here is arranged: a new library&#39;s Recently Added row joins the end shown, and a row of a new built-in kind joins off. A &#x60;homeChanged&#x60; event tells the user&#39;s clients. 
      * @param homeRowsUpdate 
@@ -1123,74 +871,6 @@ open class WorksApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.PATCH,
             "/api/v1/lists/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Rename person
-     * Renaming to the name of someone else merges the two, as Audiobookshelf does: the books move to that person, whose page this answers with. Each book&#39;s authors or narrators are locked, so a rescan keeps the change. 
-     * @param id 
-     * @param nameUpdate 
-     * @return Person
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updatePerson(id: kotlin.String, nameUpdate: NameUpdate): HttpResponse<Person> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = nameUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/people/{id}".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Update work
-     * Each field sent is saved and locked, so refreshes keep it. Setting &#x60;lockedFields&#x60; replaces the set of locked fields, which is how a field is unlocked. &#x60;series.ordering&#x60; changes a series&#39; episode ordering and renumbers its episodes without touching watch state. 
-     * @param id 
-     * @param workUpdate 
-     * @return WorkDetail
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updateWork(id: kotlin.String, workUpdate: WorkUpdate): HttpResponse<WorkDetail> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = workUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/works/{id}".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -1271,77 +951,6 @@ open class WorksApi : ApiClient {
         ).wrap()
     }
 
-
-
-    /**
-     * Update books
-     * A batch edit from a multi-select in an audiobooks library: each field sent is written to every book and locked there, as editing each one would. &#x60;series&#x60; puts the books in that series as their only one, keeping each book&#39;s position in its primary series or clearing it, or with an empty name takes them out of every series. Answers with the edited books&#39; summaries. Every work must be a book (&#x60;400&#x60; with field code &#x60;notABook&#x60; otherwise). 
-     * @param worksUpdate 
-     * @return WorkSummaryList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updateWorks(worksUpdate: WorksUpdate): HttpResponse<WorkSummaryList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = worksUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/works",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Upload artwork
-     * The image is size-checked and re-encoded before it&#39;s stored; SVG is refused. The upload becomes the selected artwork of its type, which refreshes keep. 
-     * @param id 
-     * @param type An image&#39;s role.
-     * @param file JPEG, PNG or WebP, up to 25 MB and 40 megapixels.
-     * @return Artwork
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun uploadWorkArtwork(id: kotlin.String, type: kotlin.String, file: io.ktor.client.request.forms.FormPart<io.ktor.client.request.forms.InputProvider>): HttpResponse<Artwork> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            formData {
-                type?.apply { append("type", type) }
-                file?.apply { append(file) }
-            }
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/works/{id}/artwork".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return multipartFormRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
 
 
 }
