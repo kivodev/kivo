@@ -4,8 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mmcdole.kivo.api.models.Chapter
 import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.books.BookPlayerModel
-import com.mmcdole.kivo.core.books.BookPlayerState
+import com.mmcdole.kivo.core.session.BookPlayerModel
+import com.mmcdole.kivo.core.session.BookPlayerState
 import com.mmcdole.kivo.core.books.BookProgress
 import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState

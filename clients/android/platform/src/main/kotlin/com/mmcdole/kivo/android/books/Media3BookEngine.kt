@@ -17,7 +17,7 @@ import com.mmcdole.kivo.android.player.SessionPlayers
 import com.mmcdole.kivo.android.player.failureCode
 import com.mmcdole.kivo.api.models.PlayDelivery
 import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.core.books.BookAudio
+import com.mmcdole.kivo.core.session.BookAudio
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
 import com.mmcdole.kivo.core.player.PartTimeline

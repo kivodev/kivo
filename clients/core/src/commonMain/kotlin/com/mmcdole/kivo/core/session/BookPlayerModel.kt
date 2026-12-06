@@ -1,10 +1,16 @@
-package com.mmcdole.kivo.core.books
+package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.api.models.Capabilities
 import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.auth.ServerConnection
+import com.mmcdole.kivo.core.books.BookChapters
+import com.mmcdole.kivo.core.books.BookProgress
+import com.mmcdole.kivo.core.books.SleepChoice
+import com.mmcdole.kivo.core.books.SleepCommand
+import com.mmcdole.kivo.core.books.SleepState
+import com.mmcdole.kivo.core.books.SleepTimer
 import com.mmcdole.kivo.core.downloads.Downloads
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS

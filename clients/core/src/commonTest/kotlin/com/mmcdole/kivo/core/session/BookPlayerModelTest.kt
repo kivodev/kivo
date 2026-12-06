@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.books
+package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.api.models.Capabilities
 import com.mmcdole.kivo.api.models.FileCapabilities
@@ -15,6 +15,9 @@ import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.core.FakeServer
+import com.mmcdole.kivo.core.books.BookProgress
+import com.mmcdole.kivo.core.books.SleepChoice
+import com.mmcdole.kivo.core.books.SleepState
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.play.FakeEngine
@@ -88,7 +91,7 @@ private class FakeAudio : BookAudio {
     }
 }
 
-private class Harness(val scope: TestScope, startMs: Int = 0) {
+private class BookHarness(val scope: TestScope, startMs: Int = 0) {
     val server = FakeServer(StandardTestDispatcher(scope.testScheduler))
     val engine = FakeEngine()
     val audio = FakeAudio()
@@ -134,7 +137,7 @@ private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
 class BookPlayerModelTest {
     @Test
     fun playAfterTheBookFailedToOpenOpensItAgain() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.unopenable = true
         h.model.play("b1")
         runCurrent()
@@ -152,7 +155,7 @@ class BookPlayerModelTest {
 
     @Test
     fun streamsThroughThePlayAtTheUsersSpeed() = runTest {
-        val h = Harness(this, startMs = 420_000)
+        val h = BookHarness(this, startMs = 420_000)
         h.start()
 
         val state = h.model.state.value
@@ -172,7 +175,7 @@ class BookPlayerModelTest {
 
     @Test
     fun chaptersMoveByThePreviousRuleAndNextAcrossParts() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
 
         h.at(450_000)
@@ -202,7 +205,7 @@ class BookPlayerModelTest {
 
     @Test
     fun skipsMoveTenBackAndThirtyForwardAcrossChaptersAndNowPlayingFollows() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
 
         h.at(290_000)
@@ -233,7 +236,7 @@ class BookPlayerModelTest {
 
     @Test
     fun aChoiceOfSpeedIsKeptForTheUser() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.model.setSpeed(1.5)
         runCurrent()
@@ -246,7 +249,7 @@ class BookPlayerModelTest {
 
     @Test
     fun theSleepTimerFadesOverTheLastTenSecondsThenPauses() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.model.setSleep(SleepChoice.Minutes(5))
         assertEquals(SleepState.Running(SleepChoice.Minutes(5), 300_000, fading = false), h.model.state.value.sleep)
@@ -265,7 +268,7 @@ class BookPlayerModelTest {
 
     @Test
     fun aPausedBookDoesntSpendTheTimerAndOffUndoesTheFade() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.model.setSleep(SleepChoice.Minutes(10))
         h.model.pause()
@@ -284,7 +287,7 @@ class BookPlayerModelTest {
 
     @Test
     fun endOfChapterPausesAtTheChaptersEndAndFollowsAChapterMove() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.model.setSpeed(1.0)
         h.at(100_000)
@@ -307,7 +310,7 @@ class BookPlayerModelTest {
 
     @Test
     fun stopSavesThePlaceAndUnloadsTheBook() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.at(450_000)
         h.model.stop()
@@ -320,7 +323,7 @@ class BookPlayerModelTest {
 
     @Test
     fun theSameBookSeeksRatherThanStartingAgain() = runTest {
-        val h = Harness(this)
+        val h = BookHarness(this)
         h.start()
         h.model.pause()
         h.model.play("b1", positionMs = 900_000)

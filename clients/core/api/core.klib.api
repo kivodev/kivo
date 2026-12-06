@@ -342,12 +342,6 @@ abstract interface com.mmcdole.kivo.core.auth/SecureStore { // com.mmcdole.kivo.
     abstract suspend fun write(kotlin/String, kotlin/String) // com.mmcdole.kivo.core.auth/SecureStore.write|write(kotlin.String;kotlin.String){}[0]
 }
 
-abstract interface com.mmcdole.kivo.core.books/BookAudio { // com.mmcdole.kivo.core.books/BookAudio|null[0]
-    abstract fun fadeOut(kotlin/Long) // com.mmcdole.kivo.core.books/BookAudio.fadeOut|fadeOut(kotlin.Long){}[0]
-    abstract fun restoreVolume() // com.mmcdole.kivo.core.books/BookAudio.restoreVolume|restoreVolume(){}[0]
-    abstract fun setSpeed(kotlin/Double) // com.mmcdole.kivo.core.books/BookAudio.setSpeed|setSpeed(kotlin.Double){}[0]
-}
-
 abstract interface com.mmcdole.kivo.core.caps/CapabilityProbe { // com.mmcdole.kivo.core.caps/CapabilityProbe|null[0]
     abstract fun audioSink(): com.mmcdole.kivo.core.caps/AudioSink // com.mmcdole.kivo.core.caps/CapabilityProbe.audioSink|audioSink(){}[0]
     abstract suspend fun measure(): com.mmcdole.kivo.core.caps/Measured // com.mmcdole.kivo.core.caps/CapabilityProbe.measure|measure(){}[0]
@@ -410,6 +404,12 @@ abstract interface com.mmcdole.kivo.core.player/PlayerEngine { // com.mmcdole.ki
         abstract fun onTime() // com.mmcdole.kivo.core.player/PlayerEngine.Events.onTime|onTime(){}[0]
         abstract fun onWaiting() // com.mmcdole.kivo.core.player/PlayerEngine.Events.onWaiting|onWaiting(){}[0]
     }
+}
+
+abstract interface com.mmcdole.kivo.core.session/BookAudio { // com.mmcdole.kivo.core.session/BookAudio|null[0]
+    abstract fun fadeOut(kotlin/Long) // com.mmcdole.kivo.core.session/BookAudio.fadeOut|fadeOut(kotlin.Long){}[0]
+    abstract fun restoreVolume() // com.mmcdole.kivo.core.session/BookAudio.restoreVolume|restoreVolume(){}[0]
+    abstract fun setSpeed(kotlin/Double) // com.mmcdole.kivo.core.session/BookAudio.setSpeed|setSpeed(kotlin.Double){}[0]
 }
 
 abstract interface com.mmcdole.kivo.core.session/Device { // com.mmcdole.kivo.core.session/Device|null[0]
@@ -1119,74 +1119,6 @@ final class com.mmcdole.kivo.core.books/BookChapters { // com.mmcdole.kivo.core.
     final fun endMs(kotlin/Int): kotlin/Long // com.mmcdole.kivo.core.books/BookChapters.endMs|endMs(kotlin.Int){}[0]
     final fun progress(kotlin/Long): com.mmcdole.kivo.core.books/BookProgress // com.mmcdole.kivo.core.books/BookChapters.progress|progress(kotlin.Long){}[0]
     final fun startMs(kotlin/Int): kotlin/Long // com.mmcdole.kivo.core.books/BookChapters.startMs|startMs(kotlin.Int){}[0]
-}
-
-final class com.mmcdole.kivo.core.books/BookPlayerModel { // com.mmcdole.kivo.core.books/BookPlayerModel|null[0]
-    final val lastSleep // com.mmcdole.kivo.core.books/BookPlayerModel.lastSleep|{}lastSleep[0]
-        final fun <get-lastSleep>(): com.mmcdole.kivo.core.books/SleepChoice? // com.mmcdole.kivo.core.books/BookPlayerModel.lastSleep.<get-lastSleep>|<get-lastSleep>(){}[0]
-    final val state // com.mmcdole.kivo.core.books/BookPlayerModel.state|{}state[0]
-        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.mmcdole.kivo.core.books/BookPlayerState> // com.mmcdole.kivo.core.books/BookPlayerModel.state.<get-state>|<get-state>(){}[0]
-
-    final fun nextChapter() // com.mmcdole.kivo.core.books/BookPlayerModel.nextChapter|nextChapter(){}[0]
-    final fun pause() // com.mmcdole.kivo.core.books/BookPlayerModel.pause|pause(){}[0]
-    final fun play(kotlin/String, kotlin/Long? = ...) // com.mmcdole.kivo.core.books/BookPlayerModel.play|play(kotlin.String;kotlin.Long?){}[0]
-    final fun playChapter(kotlin/Int) // com.mmcdole.kivo.core.books/BookPlayerModel.playChapter|playChapter(kotlin.Int){}[0]
-    final fun playEnded(kotlin/String, kotlin/String? = ...) // com.mmcdole.kivo.core.books/BookPlayerModel.playEnded|playEnded(kotlin.String;kotlin.String?){}[0]
-    final fun previousChapter() // com.mmcdole.kivo.core.books/BookPlayerModel.previousChapter|previousChapter(){}[0]
-    final fun resume() // com.mmcdole.kivo.core.books/BookPlayerModel.resume|resume(){}[0]
-    final fun seek(kotlin/Long) // com.mmcdole.kivo.core.books/BookPlayerModel.seek|seek(kotlin.Long){}[0]
-    final fun seekInChapter(kotlin/Int, kotlin/Long) // com.mmcdole.kivo.core.books/BookPlayerModel.seekInChapter|seekInChapter(kotlin.Int;kotlin.Long){}[0]
-    final fun setSleep(com.mmcdole.kivo.core.books/SleepChoice) // com.mmcdole.kivo.core.books/BookPlayerModel.setSleep|setSleep(com.mmcdole.kivo.core.books.SleepChoice){}[0]
-    final fun setSpeed(kotlin/Double) // com.mmcdole.kivo.core.books/BookPlayerModel.setSpeed|setSpeed(kotlin.Double){}[0]
-    final fun skipBack() // com.mmcdole.kivo.core.books/BookPlayerModel.skipBack|skipBack(){}[0]
-    final fun skipForward() // com.mmcdole.kivo.core.books/BookPlayerModel.skipForward|skipForward(){}[0]
-    final fun stop() // com.mmcdole.kivo.core.books/BookPlayerModel.stop|stop(){}[0]
-    final fun stopSleep() // com.mmcdole.kivo.core.books/BookPlayerModel.stopSleep|stopSleep(){}[0]
-    final fun togglePlay() // com.mmcdole.kivo.core.books/BookPlayerModel.togglePlay|togglePlay(){}[0]
-
-    final object Companion { // com.mmcdole.kivo.core.books/BookPlayerModel.Companion|null[0]
-        final val SPEEDS // com.mmcdole.kivo.core.books/BookPlayerModel.Companion.SPEEDS|{}SPEEDS[0]
-            final fun <get-SPEEDS>(): kotlin.collections/List<kotlin/Double> // com.mmcdole.kivo.core.books/BookPlayerModel.Companion.SPEEDS.<get-SPEEDS>|<get-SPEEDS>(){}[0]
-    }
-}
-
-final class com.mmcdole.kivo.core.books/BookPlayerState { // com.mmcdole.kivo.core.books/BookPlayerState|null[0]
-    constructor <init>(kotlin/String? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.play/PlayerState = ..., com.mmcdole.kivo.core.books/BookChapters? = ..., com.mmcdole.kivo.core.books/BookProgress? = ..., kotlin/Double = ..., com.mmcdole.kivo.core.books/SleepState = ..., com.mmcdole.kivo.core.play/PlayerFailure? = ...) // com.mmcdole.kivo.core.books/BookPlayerState.<init>|<init>(kotlin.String?;com.mmcdole.kivo.api.models.WorkDetail?;kotlin.Boolean;com.mmcdole.kivo.core.play.PlayerState;com.mmcdole.kivo.core.books.BookChapters?;com.mmcdole.kivo.core.books.BookProgress?;kotlin.Double;com.mmcdole.kivo.core.books.SleepState;com.mmcdole.kivo.core.play.PlayerFailure?){}[0]
-
-    final val chapters // com.mmcdole.kivo.core.books/BookPlayerState.chapters|{}chapters[0]
-        final fun <get-chapters>(): com.mmcdole.kivo.core.books/BookChapters? // com.mmcdole.kivo.core.books/BookPlayerState.chapters.<get-chapters>|<get-chapters>(){}[0]
-    final val downloaded // com.mmcdole.kivo.core.books/BookPlayerState.downloaded|{}downloaded[0]
-        final fun <get-downloaded>(): kotlin/Boolean // com.mmcdole.kivo.core.books/BookPlayerState.downloaded.<get-downloaded>|<get-downloaded>(){}[0]
-    final val failure // com.mmcdole.kivo.core.books/BookPlayerState.failure|{}failure[0]
-        final fun <get-failure>(): com.mmcdole.kivo.core.play/PlayerFailure? // com.mmcdole.kivo.core.books/BookPlayerState.failure.<get-failure>|<get-failure>(){}[0]
-    final val player // com.mmcdole.kivo.core.books/BookPlayerState.player|{}player[0]
-        final fun <get-player>(): com.mmcdole.kivo.core.play/PlayerState // com.mmcdole.kivo.core.books/BookPlayerState.player.<get-player>|<get-player>(){}[0]
-    final val playing // com.mmcdole.kivo.core.books/BookPlayerState.playing|{}playing[0]
-        final fun <get-playing>(): kotlin/Boolean // com.mmcdole.kivo.core.books/BookPlayerState.playing.<get-playing>|<get-playing>(){}[0]
-    final val progress // com.mmcdole.kivo.core.books/BookPlayerState.progress|{}progress[0]
-        final fun <get-progress>(): com.mmcdole.kivo.core.books/BookProgress? // com.mmcdole.kivo.core.books/BookPlayerState.progress.<get-progress>|<get-progress>(){}[0]
-    final val sleep // com.mmcdole.kivo.core.books/BookPlayerState.sleep|{}sleep[0]
-        final fun <get-sleep>(): com.mmcdole.kivo.core.books/SleepState // com.mmcdole.kivo.core.books/BookPlayerState.sleep.<get-sleep>|<get-sleep>(){}[0]
-    final val speed // com.mmcdole.kivo.core.books/BookPlayerState.speed|{}speed[0]
-        final fun <get-speed>(): kotlin/Double // com.mmcdole.kivo.core.books/BookPlayerState.speed.<get-speed>|<get-speed>(){}[0]
-    final val work // com.mmcdole.kivo.core.books/BookPlayerState.work|{}work[0]
-        final fun <get-work>(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.books/BookPlayerState.work.<get-work>|<get-work>(){}[0]
-    final val workId // com.mmcdole.kivo.core.books/BookPlayerState.workId|{}workId[0]
-        final fun <get-workId>(): kotlin/String? // com.mmcdole.kivo.core.books/BookPlayerState.workId.<get-workId>|<get-workId>(){}[0]
-
-    final fun component1(): kotlin/String? // com.mmcdole.kivo.core.books/BookPlayerState.component1|component1(){}[0]
-    final fun component2(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.books/BookPlayerState.component2|component2(){}[0]
-    final fun component3(): kotlin/Boolean // com.mmcdole.kivo.core.books/BookPlayerState.component3|component3(){}[0]
-    final fun component4(): com.mmcdole.kivo.core.play/PlayerState // com.mmcdole.kivo.core.books/BookPlayerState.component4|component4(){}[0]
-    final fun component5(): com.mmcdole.kivo.core.books/BookChapters? // com.mmcdole.kivo.core.books/BookPlayerState.component5|component5(){}[0]
-    final fun component6(): com.mmcdole.kivo.core.books/BookProgress? // com.mmcdole.kivo.core.books/BookPlayerState.component6|component6(){}[0]
-    final fun component7(): kotlin/Double // com.mmcdole.kivo.core.books/BookPlayerState.component7|component7(){}[0]
-    final fun component8(): com.mmcdole.kivo.core.books/SleepState // com.mmcdole.kivo.core.books/BookPlayerState.component8|component8(){}[0]
-    final fun component9(): com.mmcdole.kivo.core.play/PlayerFailure? // com.mmcdole.kivo.core.books/BookPlayerState.component9|component9(){}[0]
-    final fun copy(kotlin/String? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.play/PlayerState = ..., com.mmcdole.kivo.core.books/BookChapters? = ..., com.mmcdole.kivo.core.books/BookProgress? = ..., kotlin/Double = ..., com.mmcdole.kivo.core.books/SleepState = ..., com.mmcdole.kivo.core.play/PlayerFailure? = ...): com.mmcdole.kivo.core.books/BookPlayerState // com.mmcdole.kivo.core.books/BookPlayerState.copy|copy(kotlin.String?;com.mmcdole.kivo.api.models.WorkDetail?;kotlin.Boolean;com.mmcdole.kivo.core.play.PlayerState;com.mmcdole.kivo.core.books.BookChapters?;com.mmcdole.kivo.core.books.BookProgress?;kotlin.Double;com.mmcdole.kivo.core.books.SleepState;com.mmcdole.kivo.core.play.PlayerFailure?){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.books/BookPlayerState.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.books/BookPlayerState.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // com.mmcdole.kivo.core.books/BookPlayerState.toString|toString(){}[0]
 }
 
 final class com.mmcdole.kivo.core.books/BookProgress { // com.mmcdole.kivo.core.books/BookProgress|null[0]
@@ -2255,6 +2187,74 @@ final class com.mmcdole.kivo.core.player/UpNext { // com.mmcdole.kivo.core.playe
     final fun toString(): kotlin/String // com.mmcdole.kivo.core.player/UpNext.toString|toString(){}[0]
 }
 
+final class com.mmcdole.kivo.core.session/BookPlayerModel { // com.mmcdole.kivo.core.session/BookPlayerModel|null[0]
+    final val lastSleep // com.mmcdole.kivo.core.session/BookPlayerModel.lastSleep|{}lastSleep[0]
+        final fun <get-lastSleep>(): com.mmcdole.kivo.core.books/SleepChoice? // com.mmcdole.kivo.core.session/BookPlayerModel.lastSleep.<get-lastSleep>|<get-lastSleep>(){}[0]
+    final val state // com.mmcdole.kivo.core.session/BookPlayerModel.state|{}state[0]
+        final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<com.mmcdole.kivo.core.session/BookPlayerState> // com.mmcdole.kivo.core.session/BookPlayerModel.state.<get-state>|<get-state>(){}[0]
+
+    final fun nextChapter() // com.mmcdole.kivo.core.session/BookPlayerModel.nextChapter|nextChapter(){}[0]
+    final fun pause() // com.mmcdole.kivo.core.session/BookPlayerModel.pause|pause(){}[0]
+    final fun play(kotlin/String, kotlin/Long? = ...) // com.mmcdole.kivo.core.session/BookPlayerModel.play|play(kotlin.String;kotlin.Long?){}[0]
+    final fun playChapter(kotlin/Int) // com.mmcdole.kivo.core.session/BookPlayerModel.playChapter|playChapter(kotlin.Int){}[0]
+    final fun playEnded(kotlin/String, kotlin/String? = ...) // com.mmcdole.kivo.core.session/BookPlayerModel.playEnded|playEnded(kotlin.String;kotlin.String?){}[0]
+    final fun previousChapter() // com.mmcdole.kivo.core.session/BookPlayerModel.previousChapter|previousChapter(){}[0]
+    final fun resume() // com.mmcdole.kivo.core.session/BookPlayerModel.resume|resume(){}[0]
+    final fun seek(kotlin/Long) // com.mmcdole.kivo.core.session/BookPlayerModel.seek|seek(kotlin.Long){}[0]
+    final fun seekInChapter(kotlin/Int, kotlin/Long) // com.mmcdole.kivo.core.session/BookPlayerModel.seekInChapter|seekInChapter(kotlin.Int;kotlin.Long){}[0]
+    final fun setSleep(com.mmcdole.kivo.core.books/SleepChoice) // com.mmcdole.kivo.core.session/BookPlayerModel.setSleep|setSleep(com.mmcdole.kivo.core.books.SleepChoice){}[0]
+    final fun setSpeed(kotlin/Double) // com.mmcdole.kivo.core.session/BookPlayerModel.setSpeed|setSpeed(kotlin.Double){}[0]
+    final fun skipBack() // com.mmcdole.kivo.core.session/BookPlayerModel.skipBack|skipBack(){}[0]
+    final fun skipForward() // com.mmcdole.kivo.core.session/BookPlayerModel.skipForward|skipForward(){}[0]
+    final fun stop() // com.mmcdole.kivo.core.session/BookPlayerModel.stop|stop(){}[0]
+    final fun stopSleep() // com.mmcdole.kivo.core.session/BookPlayerModel.stopSleep|stopSleep(){}[0]
+    final fun togglePlay() // com.mmcdole.kivo.core.session/BookPlayerModel.togglePlay|togglePlay(){}[0]
+
+    final object Companion { // com.mmcdole.kivo.core.session/BookPlayerModel.Companion|null[0]
+        final val SPEEDS // com.mmcdole.kivo.core.session/BookPlayerModel.Companion.SPEEDS|{}SPEEDS[0]
+            final fun <get-SPEEDS>(): kotlin.collections/List<kotlin/Double> // com.mmcdole.kivo.core.session/BookPlayerModel.Companion.SPEEDS.<get-SPEEDS>|<get-SPEEDS>(){}[0]
+    }
+}
+
+final class com.mmcdole.kivo.core.session/BookPlayerState { // com.mmcdole.kivo.core.session/BookPlayerState|null[0]
+    constructor <init>(kotlin/String? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.play/PlayerState = ..., com.mmcdole.kivo.core.books/BookChapters? = ..., com.mmcdole.kivo.core.books/BookProgress? = ..., kotlin/Double = ..., com.mmcdole.kivo.core.books/SleepState = ..., com.mmcdole.kivo.core.play/PlayerFailure? = ...) // com.mmcdole.kivo.core.session/BookPlayerState.<init>|<init>(kotlin.String?;com.mmcdole.kivo.api.models.WorkDetail?;kotlin.Boolean;com.mmcdole.kivo.core.play.PlayerState;com.mmcdole.kivo.core.books.BookChapters?;com.mmcdole.kivo.core.books.BookProgress?;kotlin.Double;com.mmcdole.kivo.core.books.SleepState;com.mmcdole.kivo.core.play.PlayerFailure?){}[0]
+
+    final val chapters // com.mmcdole.kivo.core.session/BookPlayerState.chapters|{}chapters[0]
+        final fun <get-chapters>(): com.mmcdole.kivo.core.books/BookChapters? // com.mmcdole.kivo.core.session/BookPlayerState.chapters.<get-chapters>|<get-chapters>(){}[0]
+    final val downloaded // com.mmcdole.kivo.core.session/BookPlayerState.downloaded|{}downloaded[0]
+        final fun <get-downloaded>(): kotlin/Boolean // com.mmcdole.kivo.core.session/BookPlayerState.downloaded.<get-downloaded>|<get-downloaded>(){}[0]
+    final val failure // com.mmcdole.kivo.core.session/BookPlayerState.failure|{}failure[0]
+        final fun <get-failure>(): com.mmcdole.kivo.core.play/PlayerFailure? // com.mmcdole.kivo.core.session/BookPlayerState.failure.<get-failure>|<get-failure>(){}[0]
+    final val player // com.mmcdole.kivo.core.session/BookPlayerState.player|{}player[0]
+        final fun <get-player>(): com.mmcdole.kivo.core.play/PlayerState // com.mmcdole.kivo.core.session/BookPlayerState.player.<get-player>|<get-player>(){}[0]
+    final val playing // com.mmcdole.kivo.core.session/BookPlayerState.playing|{}playing[0]
+        final fun <get-playing>(): kotlin/Boolean // com.mmcdole.kivo.core.session/BookPlayerState.playing.<get-playing>|<get-playing>(){}[0]
+    final val progress // com.mmcdole.kivo.core.session/BookPlayerState.progress|{}progress[0]
+        final fun <get-progress>(): com.mmcdole.kivo.core.books/BookProgress? // com.mmcdole.kivo.core.session/BookPlayerState.progress.<get-progress>|<get-progress>(){}[0]
+    final val sleep // com.mmcdole.kivo.core.session/BookPlayerState.sleep|{}sleep[0]
+        final fun <get-sleep>(): com.mmcdole.kivo.core.books/SleepState // com.mmcdole.kivo.core.session/BookPlayerState.sleep.<get-sleep>|<get-sleep>(){}[0]
+    final val speed // com.mmcdole.kivo.core.session/BookPlayerState.speed|{}speed[0]
+        final fun <get-speed>(): kotlin/Double // com.mmcdole.kivo.core.session/BookPlayerState.speed.<get-speed>|<get-speed>(){}[0]
+    final val work // com.mmcdole.kivo.core.session/BookPlayerState.work|{}work[0]
+        final fun <get-work>(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.session/BookPlayerState.work.<get-work>|<get-work>(){}[0]
+    final val workId // com.mmcdole.kivo.core.session/BookPlayerState.workId|{}workId[0]
+        final fun <get-workId>(): kotlin/String? // com.mmcdole.kivo.core.session/BookPlayerState.workId.<get-workId>|<get-workId>(){}[0]
+
+    final fun component1(): kotlin/String? // com.mmcdole.kivo.core.session/BookPlayerState.component1|component1(){}[0]
+    final fun component2(): com.mmcdole.kivo.api.models/WorkDetail? // com.mmcdole.kivo.core.session/BookPlayerState.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // com.mmcdole.kivo.core.session/BookPlayerState.component3|component3(){}[0]
+    final fun component4(): com.mmcdole.kivo.core.play/PlayerState // com.mmcdole.kivo.core.session/BookPlayerState.component4|component4(){}[0]
+    final fun component5(): com.mmcdole.kivo.core.books/BookChapters? // com.mmcdole.kivo.core.session/BookPlayerState.component5|component5(){}[0]
+    final fun component6(): com.mmcdole.kivo.core.books/BookProgress? // com.mmcdole.kivo.core.session/BookPlayerState.component6|component6(){}[0]
+    final fun component7(): kotlin/Double // com.mmcdole.kivo.core.session/BookPlayerState.component7|component7(){}[0]
+    final fun component8(): com.mmcdole.kivo.core.books/SleepState // com.mmcdole.kivo.core.session/BookPlayerState.component8|component8(){}[0]
+    final fun component9(): com.mmcdole.kivo.core.play/PlayerFailure? // com.mmcdole.kivo.core.session/BookPlayerState.component9|component9(){}[0]
+    final fun copy(kotlin/String? = ..., com.mmcdole.kivo.api.models/WorkDetail? = ..., kotlin/Boolean = ..., com.mmcdole.kivo.core.play/PlayerState = ..., com.mmcdole.kivo.core.books/BookChapters? = ..., com.mmcdole.kivo.core.books/BookProgress? = ..., kotlin/Double = ..., com.mmcdole.kivo.core.books/SleepState = ..., com.mmcdole.kivo.core.play/PlayerFailure? = ...): com.mmcdole.kivo.core.session/BookPlayerState // com.mmcdole.kivo.core.session/BookPlayerState.copy|copy(kotlin.String?;com.mmcdole.kivo.api.models.WorkDetail?;kotlin.Boolean;com.mmcdole.kivo.core.play.PlayerState;com.mmcdole.kivo.core.books.BookChapters?;com.mmcdole.kivo.core.books.BookProgress?;kotlin.Double;com.mmcdole.kivo.core.books.SleepState;com.mmcdole.kivo.core.play.PlayerFailure?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // com.mmcdole.kivo.core.session/BookPlayerState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // com.mmcdole.kivo.core.session/BookPlayerState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // com.mmcdole.kivo.core.session/BookPlayerState.toString|toString(){}[0]
+}
+
 final class com.mmcdole.kivo.core.session/CastRemote { // com.mmcdole.kivo.core.session/CastRemote|null[0]
     final val connections // com.mmcdole.kivo.core.session/CastRemote.connections|{}connections[0]
         final fun <get-connections>(): kotlinx.coroutines.flow/Flow<kotlin/String> // com.mmcdole.kivo.core.session/CastRemote.connections.<get-connections>|<get-connections>(){}[0]
@@ -2635,7 +2635,7 @@ final class com.mmcdole.kivo.core.session/SessionLink { // com.mmcdole.kivo.core
 }
 
 final class com.mmcdole.kivo.core.session/SessionPlayback { // com.mmcdole.kivo.core.session/SessionPlayback|null[0]
-    final fun bookPlayer(com.mmcdole.kivo.core.player/PlayerEngine, com.mmcdole.kivo.core.books/BookAudio): com.mmcdole.kivo.core.books/BookPlayerModel // com.mmcdole.kivo.core.session/SessionPlayback.bookPlayer|bookPlayer(com.mmcdole.kivo.core.player.PlayerEngine;com.mmcdole.kivo.core.books.BookAudio){}[0]
+    final fun bookPlayer(com.mmcdole.kivo.core.player/PlayerEngine, com.mmcdole.kivo.core.session/BookAudio): com.mmcdole.kivo.core.session/BookPlayerModel // com.mmcdole.kivo.core.session/SessionPlayback.bookPlayer|bookPlayer(com.mmcdole.kivo.core.player.PlayerEngine;com.mmcdole.kivo.core.session.BookAudio){}[0]
     final fun videoPlayer(com.mmcdole.kivo.core.player/PlayerEngine, com.mmcdole.kivo.core.play/PlayChoice, kotlin/Long, kotlin/String? = ..., kotlin/Long? = ...): com.mmcdole.kivo.core.session/VideoPlayer // com.mmcdole.kivo.core.session/SessionPlayback.videoPlayer|videoPlayer(com.mmcdole.kivo.core.player.PlayerEngine;com.mmcdole.kivo.core.play.PlayChoice;kotlin.Long;kotlin.String?;kotlin.Long?){}[0]
     final suspend fun addSubtitle(com.mmcdole.kivo.api.models/Version, kotlin/String): com.mmcdole.kivo.api.models/Track // com.mmcdole.kivo.core.session/SessionPlayback.addSubtitle|addSubtitle(com.mmcdole.kivo.api.models.Version;kotlin.String){}[0]
     final suspend fun qualityLadder(): kotlin.collections/List<com.mmcdole.kivo.api.models/QualityRung> // com.mmcdole.kivo.core.session/SessionPlayback.qualityLadder|qualityLadder(){}[0]

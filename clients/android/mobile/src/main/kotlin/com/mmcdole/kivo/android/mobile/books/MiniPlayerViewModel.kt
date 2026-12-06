@@ -3,8 +3,8 @@ package com.mmcdole.kivo.android.mobile.books
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.core.books.BookPlayerModel
-import com.mmcdole.kivo.core.books.BookPlayerState
+import com.mmcdole.kivo.core.session.BookPlayerModel
+import com.mmcdole.kivo.core.session.BookPlayerState
 import com.mmcdole.kivo.core.play.PlayerStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
