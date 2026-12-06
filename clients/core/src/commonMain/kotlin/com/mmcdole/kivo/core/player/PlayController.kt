@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.ProblemException
 import com.mmcdole.kivo.api.models.Capabilities
@@ -11,11 +11,6 @@ import com.mmcdole.kivo.api.models.PlayStop
 import com.mmcdole.kivo.api.models.QualityRequest
 import com.mmcdole.kivo.api.models.TrackDelivery
 import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.core.player.PlayTracks
-import com.mmcdole.kivo.core.player.PlayerError
-import com.mmcdole.kivo.core.player.PlayerEngine
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
-import com.mmcdole.kivo.core.player.TrackShow
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

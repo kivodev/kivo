@@ -9,7 +9,7 @@ import com.mmcdole.kivo.api.models.PlayStop
 import com.mmcdole.kivo.api.models.PlayTrack
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.downloads.db.Download
-import com.mmcdole.kivo.core.play.PlaySource
+import com.mmcdole.kivo.core.player.PlaySource
 import com.mmcdole.kivo.core.player.PlayTracks
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.player.TrackShow

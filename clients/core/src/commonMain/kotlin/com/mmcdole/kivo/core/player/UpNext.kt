@@ -45,7 +45,7 @@ enum class UpNextPhase {
 
 /**
  * Up next's card for one episode with a next one: the phase and the
- * seconds left to count, as a player's [com.mmcdole.kivo.core.play.PlayerUi]
+ * seconds left to count, as a player's [com.mmcdole.kivo.core.player.PlayerUi]
  * shows it and a Cast receiver's status reports it, and whether it came at
  * the credits, where its second button is "Watch credits" rather than
  * "Hide". Each change returns the card as it is after it.

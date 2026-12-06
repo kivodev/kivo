@@ -9,7 +9,7 @@ import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.downloads.DownloadItem
 import com.mmcdole.kivo.core.downloads.downloadProblem
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.session.SessionDownloads
 import com.mmcdole.kivo.core.session.SessionLibrary
 import com.mmcdole.kivo.core.settings.DownloadQuality

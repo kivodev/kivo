@@ -41,7 +41,7 @@ import com.mmcdole.kivo.core.data.selectedVersion
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.pickerName
 import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 
 /** Which picker sheet is open. */

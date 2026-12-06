@@ -19,7 +19,7 @@ import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.core.session.BookAudio
 import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayerStatus
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.player.TrackShow
 import io.ktor.client.engine.mock.respond

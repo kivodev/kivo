@@ -13,7 +13,7 @@ import com.mmcdole.kivo.core.cast.CastLinkState
 import com.mmcdole.kivo.core.cast.CastLoad
 import com.mmcdole.kivo.core.cast.CastMedia
 import com.mmcdole.kivo.core.json
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.problem
 import com.mmcdole.kivo.core.settings.Quality
 import io.ktor.http.HttpStatusCode

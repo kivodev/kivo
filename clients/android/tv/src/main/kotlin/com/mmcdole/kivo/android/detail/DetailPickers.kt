@@ -37,7 +37,7 @@ import com.mmcdole.kivo.core.data.selectedVersion
 import com.mmcdole.kivo.core.data.withTrack
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.session.WorkPage
 

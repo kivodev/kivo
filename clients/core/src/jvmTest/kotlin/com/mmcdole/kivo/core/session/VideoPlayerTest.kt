@@ -17,9 +17,9 @@ import com.mmcdole.kivo.core.downloads.db.DownloadDatabase
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.kivoJson
-import com.mmcdole.kivo.core.play.FakeEngine
-import com.mmcdole.kivo.core.play.PlayChoice
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.FakeEngine
+import com.mmcdole.kivo.core.player.PlayChoice
+import com.mmcdole.kivo.core.player.PlayerStatus
 import com.mmcdole.kivo.core.settings.Quality
 import com.mmcdole.kivo.api.models.PlayCreate
 import io.ktor.client.request.HttpRequestData

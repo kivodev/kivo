@@ -29,7 +29,7 @@ import com.mmcdole.kivo.api.models.EpisodeInfo
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.downloads.DownloadItem
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.session.WorkMarks
 import kotlinx.serialization.Serializable
 

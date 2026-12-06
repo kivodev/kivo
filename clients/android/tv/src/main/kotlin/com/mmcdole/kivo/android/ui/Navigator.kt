@@ -9,7 +9,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.mmcdole.kivo.api.models.EpisodeInfo
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 
 /** The TV interface's screens: the rail's destinations, an open list, detail pages and the player. */
 sealed interface Screen {

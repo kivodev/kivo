@@ -9,7 +9,7 @@ import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.data.SeasonRef
 import com.mmcdole.kivo.core.data.Seasons
 import com.mmcdole.kivo.core.data.summary
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob

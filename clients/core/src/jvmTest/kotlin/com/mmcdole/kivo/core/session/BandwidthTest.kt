@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.core.FakeServer
 import com.mmcdole.kivo.core.empty

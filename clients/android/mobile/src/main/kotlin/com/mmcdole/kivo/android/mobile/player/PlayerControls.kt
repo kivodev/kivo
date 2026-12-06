@@ -96,9 +96,9 @@ import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.play.PlayerFailure
-import com.mmcdole.kivo.core.play.PlayerState
-import com.mmcdole.kivo.core.play.failure
+import com.mmcdole.kivo.core.player.PlayerFailure
+import com.mmcdole.kivo.core.player.PlayerState
+import com.mmcdole.kivo.core.player.failure
 import com.mmcdole.kivo.core.player.MarkerKind
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS

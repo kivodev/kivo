@@ -15,7 +15,7 @@ import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayerStatus
 import com.mmcdole.kivo.core.player.TrackShow
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.request.HttpRequestData

@@ -1,9 +1,6 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.core.player.PlayerError
-import com.mmcdole.kivo.core.player.PlayerEngine
-import com.mmcdole.kivo.core.player.TrackShow
 
 /** A [PlayerEngine] the test drives: it records what the controller asks and reports what the test says. */
 class FakeEngine : PlayerEngine {

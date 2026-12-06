@@ -9,7 +9,7 @@ import com.mmcdole.kivo.core.cast.CastLoad
 import com.mmcdole.kivo.core.cast.CastMessages
 import com.mmcdole.kivo.core.cast.CastRequest
 import com.mmcdole.kivo.core.cast.castLoad
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.settings.DeviceSettings
 
 /** Casting to a Cast device ([KivoSession.cast]). */

@@ -6,7 +6,7 @@ import com.mmcdole.kivo.core.FakeServer
 import com.mmcdole.kivo.core.MemoryStore
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.player.UpNext
 import com.mmcdole.kivo.core.player.UpNextPhase

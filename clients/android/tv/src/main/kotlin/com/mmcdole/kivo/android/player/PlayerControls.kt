@@ -85,7 +85,7 @@ import com.mmcdole.kivo.core.player.MarkerKind
 import com.mmcdole.kivo.core.player.SkipMarker
 import com.mmcdole.kivo.core.player.UpNext
 import com.mmcdole.kivo.core.player.UpNextPhase
-import com.mmcdole.kivo.core.play.PlayerState
+import com.mmcdole.kivo.core.player.PlayerState
 
 /**
  * The title and the transport, inside the margins of a TV that crops its

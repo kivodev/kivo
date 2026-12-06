@@ -13,7 +13,7 @@ import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.data.subtitleSearchFile
 import com.mmcdole.kivo.core.settings.QualityOption
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.qualityMenu

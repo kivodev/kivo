@@ -20,9 +20,8 @@ import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
-import com.mmcdole.kivo.core.play.FakeEngine
-import com.mmcdole.kivo.core.play.PlayerStatus
-import com.mmcdole.kivo.core.play.ServerPlays
+import com.mmcdole.kivo.core.player.FakeEngine
+import com.mmcdole.kivo.core.player.PlayerStatus
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope

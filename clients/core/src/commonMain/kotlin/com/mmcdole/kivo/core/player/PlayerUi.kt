@@ -1,16 +1,6 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.core.player.Autoplay
-import com.mmcdole.kivo.core.player.PlayEnd
-import com.mmcdole.kivo.core.player.SKIP_SHOWS
-import com.mmcdole.kivo.core.player.SkipMarker
-import com.mmcdole.kivo.core.player.SkipShow
-import com.mmcdole.kivo.core.player.UpNext
-import com.mmcdole.kivo.core.player.UpNextPhase
-import com.mmcdole.kivo.core.player.markersOf
-import com.mmcdole.kivo.core.player.playEnd
-import com.mmcdole.kivo.core.player.upNextCredits
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob

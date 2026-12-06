@@ -96,7 +96,7 @@ import com.mmcdole.kivo.core.books.SleepState
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.clock
 import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.play.failure
+import com.mmcdole.kivo.core.player.failure
 
 /**
  * Now Playing, over the app: the large cover, the title and "Author · read

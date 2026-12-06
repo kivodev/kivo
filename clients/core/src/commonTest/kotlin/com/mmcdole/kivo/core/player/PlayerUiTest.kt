@@ -1,12 +1,9 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.models.Marker
 import com.mmcdole.kivo.api.models.PlayDelivery
 import com.mmcdole.kivo.api.models.PlayPart
 import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.core.player.Autoplay
-import com.mmcdole.kivo.core.player.MarkerKind
-import com.mmcdole.kivo.core.player.UpNextPhase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy

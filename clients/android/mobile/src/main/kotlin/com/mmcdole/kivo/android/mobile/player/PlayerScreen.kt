@@ -58,7 +58,7 @@ import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.pickerName
 import com.mmcdole.kivo.core.display.quality
 import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayerStatus
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.session.PlayerExit
 import com.mmcdole.kivo.core.settings.Quality

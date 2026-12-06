@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 

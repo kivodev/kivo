@@ -10,7 +10,7 @@ import com.mmcdole.kivo.android.player.Media3Engine
 import com.mmcdole.kivo.android.player.VideoEngine
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.play.PlayerState
+import com.mmcdole.kivo.core.player.PlayerState
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
 import com.mmcdole.kivo.core.session.KivoSession

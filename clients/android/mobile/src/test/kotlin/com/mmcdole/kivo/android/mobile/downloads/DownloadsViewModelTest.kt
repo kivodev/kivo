@@ -26,8 +26,8 @@ import com.mmcdole.kivo.core.downloads.TransferEvent
 import com.mmcdole.kivo.core.downloads.TransferRequest
 import com.mmcdole.kivo.core.downloads.done
 import com.mmcdole.kivo.core.downloads.showProgress
-import com.mmcdole.kivo.core.play.PlayChoice
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayChoice
+import com.mmcdole.kivo.core.player.PlayerStatus
 import com.mmcdole.kivo.core.session.PlayerExit
 import com.mmcdole.kivo.core.settings.DownloadQuality
 import io.ktor.client.engine.mock.respond

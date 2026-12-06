@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.models.CapabilityMismatch
 import com.mmcdole.kivo.api.models.PlayStarted
@@ -7,8 +7,6 @@ import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.problem
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
-import com.mmcdole.kivo.core.player.TrackShow
 
 data class PlayerState(
     val status: PlayerStatus = PlayerStatus.Idle,

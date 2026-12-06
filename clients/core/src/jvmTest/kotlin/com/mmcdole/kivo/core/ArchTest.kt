@@ -20,20 +20,19 @@ class ArchTest {
      */
     private val mayImport = mapOf(
         "" to setOf(),
-        "player" to setOf(""),
+        "player" to setOf("", "display"),
         "caps" to setOf(),
         "auth" to setOf(""),
         "live" to setOf("", "auth"),
         "discovery" to setOf("auth"),
         "settings" to setOf("caps"),
         "display" to setOf("", "settings"),
-        "play" to setOf("", "auth", "display", "player"),
         "cast" to setOf("", "player"),
         "data" to setOf("", "display"),
-        "downloads" to setOf("", "auth", "display", "live", "play", "player", "settings"),
+        "downloads" to setOf("", "auth", "display", "live", "player", "settings"),
         "books" to setOf("player"),
         "session" to setOf(
-            "", "auth", "books", "caps", "cast", "data", "discovery", "downloads", "live", "play", "player",
+            "", "auth", "books", "caps", "cast", "data", "discovery", "downloads", "live", "player",
             "settings",
         ),
         "apple" to setOf("auth", "caps", "downloads", "session"),

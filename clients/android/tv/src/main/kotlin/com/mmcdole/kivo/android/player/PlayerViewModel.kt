@@ -13,7 +13,7 @@ import com.mmcdole.kivo.android.watchnext.WatchNext
 import com.mmcdole.kivo.api.models.SubtitleResult
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.player.SUBTITLES_OFF
 import com.mmcdole.kivo.core.session.PlayerScreenState
 import com.mmcdole.kivo.core.settings.Quality

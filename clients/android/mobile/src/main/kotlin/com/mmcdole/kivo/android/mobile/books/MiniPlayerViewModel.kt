@@ -5,7 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mmcdole.kivo.api.models.ImageRef
 import com.mmcdole.kivo.core.session.BookPlayerModel
 import com.mmcdole.kivo.core.session.BookPlayerState
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayerStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged

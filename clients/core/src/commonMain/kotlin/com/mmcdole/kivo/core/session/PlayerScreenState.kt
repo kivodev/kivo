@@ -3,8 +3,8 @@ package com.mmcdole.kivo.core.session
 import com.mmcdole.kivo.api.models.Version
 import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.core.downloads.DownloadSource
-import com.mmcdole.kivo.core.play.PlayChoice
-import com.mmcdole.kivo.core.play.PlayerUi
+import com.mmcdole.kivo.core.player.PlayChoice
+import com.mmcdole.kivo.core.player.PlayerUi
 import com.mmcdole.kivo.core.settings.QualityOption
 
 /**

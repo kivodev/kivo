@@ -84,10 +84,10 @@ import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.api.models.TrackType
 import com.mmcdole.kivo.core.player.UpNext
 import com.mmcdole.kivo.core.player.UpNextPhase
-import com.mmcdole.kivo.core.play.PlayerFailure
-import com.mmcdole.kivo.core.play.failure
-import com.mmcdole.kivo.core.play.PlayerState
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayerFailure
+import com.mmcdole.kivo.core.player.failure
+import com.mmcdole.kivo.core.player.PlayerState
+import com.mmcdole.kivo.core.player.PlayerStatus
 import com.mmcdole.kivo.core.session.PlayerExit
 import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize

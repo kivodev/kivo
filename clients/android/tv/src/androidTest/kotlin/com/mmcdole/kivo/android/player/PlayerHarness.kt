@@ -47,7 +47,7 @@ import com.mmcdole.kivo.api.models.WorkDetail
 import com.mmcdole.kivo.api.models.WorkImages
 import com.mmcdole.kivo.api.models.WorkKind
 import com.mmcdole.kivo.core.auth.SavedServer
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.session.KivoClient
 import com.mmcdole.kivo.core.session.PlayerExit
 import com.mmcdole.kivo.core.player.PlayerEngine

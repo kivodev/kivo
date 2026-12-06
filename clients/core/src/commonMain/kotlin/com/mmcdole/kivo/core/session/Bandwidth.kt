@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.session
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences

@@ -11,7 +11,7 @@ import com.mmcdole.kivo.core.downloads.DownloadStart
 import com.mmcdole.kivo.core.downloads.DownloadStorage
 import com.mmcdole.kivo.core.downloads.Downloads
 import com.mmcdole.kivo.core.downloads.started
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.settings.DownloadQuality
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow

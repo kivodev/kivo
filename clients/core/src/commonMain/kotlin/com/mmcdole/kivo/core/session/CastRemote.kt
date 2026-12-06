@@ -12,7 +12,7 @@ import com.mmcdole.kivo.core.cast.CastMedia
 import com.mmcdole.kivo.core.cast.CastMessages
 import com.mmcdole.kivo.core.cast.CastStatus
 import com.mmcdole.kivo.core.data.withTrack
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.settings.Quality
 import com.mmcdole.kivo.core.settings.QualityOption

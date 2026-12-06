@@ -9,8 +9,8 @@ import com.mmcdole.kivo.core.session.BookPlayerState
 import com.mmcdole.kivo.core.books.BookProgress
 import com.mmcdole.kivo.core.books.SleepChoice
 import com.mmcdole.kivo.core.books.SleepState
-import com.mmcdole.kivo.core.play.PlayerFailure
-import com.mmcdole.kivo.core.play.PlayerStatus
+import com.mmcdole.kivo.core.player.PlayerFailure
+import com.mmcdole.kivo.core.player.PlayerStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map

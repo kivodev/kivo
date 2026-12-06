@@ -116,7 +116,7 @@ import com.mmcdole.kivo.core.display.episodeCode
 import com.mmcdole.kivo.core.display.runtime
 import com.mmcdole.kivo.core.display.timeLeft
 import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.play.PlayChoice
+import com.mmcdole.kivo.core.player.PlayChoice
 
 /**
  * A work's page, as the work's kind has it: a movie, episode, video or

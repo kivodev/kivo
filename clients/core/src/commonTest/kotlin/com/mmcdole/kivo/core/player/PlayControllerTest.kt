@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.play
+package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.models.Capabilities
 import com.mmcdole.kivo.api.models.FileCapabilities
@@ -16,10 +16,10 @@ import com.mmcdole.kivo.core.FakeServer
 import com.mmcdole.kivo.core.auth.PICK_REST
 import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.caps.withoutExternal
-import com.mmcdole.kivo.core.player.TrackShow
 import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.problem
+import com.mmcdole.kivo.core.session.ServerPlays
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher

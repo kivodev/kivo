@@ -20,8 +20,8 @@ import com.mmcdole.kivo.core.display.rung
 import com.mmcdole.kivo.core.display.runtime
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.display.timeLeft
-import com.mmcdole.kivo.core.play.PlayerFailure
-import com.mmcdole.kivo.core.play.failure
+import com.mmcdole.kivo.core.player.PlayerFailure
+import com.mmcdole.kivo.core.player.failure
 import com.mmcdole.kivo.core.player.SkipShow
 import com.mmcdole.kivo.core.player.markersOf
 import com.mmcdole.kivo.core.player.upNextCredits
