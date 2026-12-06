@@ -212,7 +212,7 @@ internal data class LibraryFilters(
 )
 
 /** A library's works grid's sort and filters. */
-data class GridQuery(
+internal data class GridQuery(
     val libraryId: String,
     /** Null for [GridSort.Title]. */
     val sort: GridSort? = null,

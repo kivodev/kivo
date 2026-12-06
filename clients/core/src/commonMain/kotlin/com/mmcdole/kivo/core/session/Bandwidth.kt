@@ -5,15 +5,14 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
 import com.mmcdole.kivo.core.auth.ServerConnection
+import com.mmcdole.kivo.core.quietly
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Clock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -67,8 +66,8 @@ private const val TEST_BYTES = 5_000_000
 internal suspend fun measureBandwidth(connection: ServerConnection, limit: Duration = 3.seconds): Long? {
     val started = TimeSource.Monotonic.markNow()
     var bytes = 0L
-    try {
-        withTimeout(limit) {
+    quietly {
+        withTimeoutOrNull(limit) {
             connection.http.prepareGet(connection.apiUrl("bandwidth-test")) {
                 parameter("size", TEST_BYTES)
             }.execute { response ->
@@ -82,12 +81,6 @@ internal suspend fun measureBandwidth(connection: ServerConnection, limit: Durat
                 }
             }
         }
-    } catch (_: TimeoutCancellationException) {
-        // The deadline: what arrived counts.
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        // A failure: what arrived counts.
     }
     if (bytes == 0L) return null
     return bytes * 8 * 1000 / started.elapsedNow().inWholeMilliseconds.coerceAtLeast(1)

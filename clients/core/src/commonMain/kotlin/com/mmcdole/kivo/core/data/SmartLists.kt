@@ -204,7 +204,7 @@ object SmartLists {
     fun blankGroup(field: WorkField): GroupDraft = GroupDraft(RuleGroupMatch.Any, listOfNotNull(blankRule(field)))
 
     /** The query for [grid], a library of [libraryKind]: the kinds it lists, its library, its filters and sort, for Save as Smart List. */
-    fun fromGrid(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
+    internal fun fromGrid(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
         val query = gridQuery(grid, libraryKind)
         val library = Rule(LIBRARY_FIELD, ANY_OF, listOf(grid.libraryId))
         return query.copy(where = RuleGroup(RuleGroupMatch.All, listOf(library) + query.where?.rules.orEmpty()))

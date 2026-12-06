@@ -10,7 +10,7 @@ enum class LibraryTab(val value: String) {
     BookSeries("bookSeries"),
     ;
 
-    companion object {
+    internal companion object {
         /** The tab [value] names; null for none or one this version doesn't know. */
         fun of(value: String?): LibraryTab? = entries.firstOrNull { it.value == value }
     }
@@ -45,7 +45,7 @@ enum class WorkPlayState(val value: String) {
 
     override fun toString(): String = value
 
-    companion object {
+    internal companion object {
         /** The state [value] names; null for none or one this version doesn't know. */
         fun of(value: String?): WorkPlayState? = entries.firstOrNull { it.value == value }
     }
@@ -59,7 +59,7 @@ enum class DynamicRange(val value: String) {
 
     override fun toString(): String = value
 
-    companion object {
+    internal companion object {
         /** The range [value] names; null for none or one this version doesn't know. */
         fun of(value: String?): DynamicRange? = entries.firstOrNull { it.value == value }
     }

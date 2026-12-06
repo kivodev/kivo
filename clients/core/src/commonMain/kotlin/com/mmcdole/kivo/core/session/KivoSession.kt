@@ -11,10 +11,10 @@ import com.mmcdole.kivo.core.auth.SignedInUser
 import com.mmcdole.kivo.core.downloads.DownloadServer
 import com.mmcdole.kivo.core.live.Invalidation
 import com.mmcdole.kivo.core.live.LiveEvents
+import com.mmcdole.kivo.core.quietly
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -213,7 +213,6 @@ class KivoSession internal constructor(
     }
 
     /** Returns once this app is signed out: by the user, a `401`, or the live events closing with 4401. */
-    @Throws(Exception::class)
     internal suspend fun awaitSignOut() {
         connection.signedIn.first { !it }
     }
@@ -228,7 +227,6 @@ class KivoSession internal constructor(
      * public address a local one is looked for now and then and as a stream
      * stops playing, while none plays.
      */
-    @Throws(Exception::class)
     internal suspend fun runLiveEvents() = coroutineScope {
         val downloads = core.downloads?.let { d ->
             launch {
@@ -288,13 +286,7 @@ class KivoSession internal constructor(
 
     /** Reads what the server says of itself; one that doesn't answer stays as it last said. */
     private suspend fun readServerInfo() {
-        try {
-            serverInfo()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Read again the next time the server answers.
-        }
+        quietly { serverInfo() }
     }
 
     /** Saves the server's [name] when it has changed, while this app is signed in to it. */
@@ -302,13 +294,7 @@ class KivoSession internal constructor(
         val now = savedServer.value.copy(name = name)
         if (now == savedServer.value || !connection.signedIn.value) return
         mutableServer.value = now
-        try {
-            core.resave(now)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Saved the next time the server says its name.
-        }
+        quietly { core.resave(now) }
     }
 
     /** A URL the API gives relative to its root, such as a play's media, made absolute; an absolute one stays as it is. */

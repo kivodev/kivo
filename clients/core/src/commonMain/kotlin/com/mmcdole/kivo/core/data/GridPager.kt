@@ -8,7 +8,7 @@ import com.mmcdole.kivo.api.models.WorkSummary
 import com.mmcdole.kivo.core.Load
 import com.mmcdole.kivo.core.Reachability
 import com.mmcdole.kivo.core.RequestProblem
-import kotlinx.coroutines.CancellationException
+import com.mmcdole.kivo.core.quietly
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -196,14 +196,12 @@ class GridPager internal constructor(
         reading[page] = scope.launch {
             val job = currentCoroutineContext()[Job]
             try {
-                val answer = reachability.retrying(RETRIES, failed = { if (generation == this@GridPager.generation) failed(page, it) }) {
-                    withContext(work) { read(page * pageSize, pageSize) }
+                quietly {
+                    val answer = reachability.retrying(RETRIES, failed = { if (generation == this@GridPager.generation) failed(page, it) }) {
+                        withContext(work) { read(page * pageSize, pageSize) }
+                    }
+                    if (generation == this@GridPager.generation) answered(page, answer)
                 }
-                if (generation == this@GridPager.generation) answered(page, answer)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // Shown as failed as it failed.
             } finally {
                 if (reading[page] === job) reading.remove(page)
             }

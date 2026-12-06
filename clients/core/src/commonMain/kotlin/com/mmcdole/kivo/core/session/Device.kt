@@ -13,7 +13,7 @@ import com.mmcdole.kivo.core.downloads.DownloadTransport
 /**
  * The device the app runs on, as the platform gives it to the core
  * ([KivoClient]): what its sessions are called, what the app says of itself
- * to servers, the language it shows, where it keeps its settings and session
+ * to servers, where it keeps its settings and session
  * tokens, what it plays, and, on a device that keeps downloads, where they
  * go and how they come.
  */
@@ -38,7 +38,6 @@ interface Device {
 
     /** What the device decodes, for the capability report its plays send. */
     val capabilities: CapabilityProbe
-
 
     /** Where downloads go and how they come; null on a device that doesn't keep them. */
     val downloads: DownloadDevice? get() = null

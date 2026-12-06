@@ -4,7 +4,7 @@ package com.mmcdole.kivo.core.downloads
  * The platform's background transfers: WorkManager on Android, a background
  * `URLSession` on Apple. They go on with the app closed, resume by range
  * where an earlier attempt stopped, and report through
- * [Downloads.transferred]. The core decides what to fetch, checks what
+ * [com.mmcdole.kivo.core.session.KivoClient.transferChanged]. The core decides what to fetch, checks what
  * arrives, and starts again whatever isn't under way.
  */
 interface DownloadTransport {

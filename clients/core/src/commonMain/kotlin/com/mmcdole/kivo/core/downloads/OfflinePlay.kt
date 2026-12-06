@@ -97,7 +97,7 @@ data class DownloadSource(val convertedFrom: String?)
  * the plan says; a subtitle file that didn't arrive, and anything the plan
  * streams, takes a new play, which offline is the same play.
  */
-internal fun Downloads.startedOffline(row: Download, plan: ServerDownload, work: WorkDetail, positionMs: Long): PlayStarted {
+internal fun Downloads.startedOffline(row: Download, plan: ServerDownload, positionMs: Long): PlayStarted {
     val files = files(row.id)
     val here = files.filter { it.state == Downloads.DONE }.associateBy { it.url }
     val parts = files.filter { it.role == Downloads.PART }.sortedBy { it.name.substringAfter('-').substringBefore('.').toInt() }

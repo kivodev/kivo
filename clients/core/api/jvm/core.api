@@ -1,5 +1,4 @@
 public abstract interface class com/mmcdole/kivo/core/Compatibility {
-	public static final field Companion Lcom/mmcdole/kivo/core/Compatibility$Companion;
 }
 
 public final class com/mmcdole/kivo/core/Compatibility$AppTooOld : com/mmcdole/kivo/core/Compatibility {
@@ -13,10 +12,6 @@ public final class com/mmcdole/kivo/core/Compatibility$AppTooOld : com/mmcdole/k
 	public final fun getMinAppVersion ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class com/mmcdole/kivo/core/Compatibility$Companion {
-	public final fun of (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lcom/mmcdole/kivo/core/Compatibility;
 }
 
 public final class com/mmcdole/kivo/core/Compatibility$Compatible : com/mmcdole/kivo/core/Compatibility {
@@ -216,7 +211,6 @@ public final class com/mmcdole/kivo/core/auth/LinkCode$Companion {
 
 public final class com/mmcdole/kivo/core/auth/SavedServer {
 	public static final field Companion Lcom/mmcdole/kivo/core/auth/SavedServer$Companion;
-	public fun <init> (Lcom/mmcdole/kivo/api/models/ServerInfo;Ljava/lang/String;)V
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
@@ -285,15 +279,9 @@ public final class com/mmcdole/kivo/core/auth/SignedInUser$Companion {
 }
 
 public final class com/mmcdole/kivo/core/books/BookChapters {
-	public fun <init> (Lcom/mmcdole/kivo/api/models/PlayStarted;)V
 	public fun <init> (Lcom/mmcdole/kivo/api/models/Version;)V
-	public fun <init> (Ljava/util/List;Ljava/util/List;)V
-	public final fun endMs (I)J
 	public final fun getCount ()I
-	public final fun getDurationMs ()J
 	public final fun getList ()Ljava/util/List;
-	public final fun progress (J)Lcom/mmcdole/kivo/core/books/BookProgress;
-	public final fun startMs (I)J
 }
 
 public final class com/mmcdole/kivo/core/books/BookProgress {
@@ -612,7 +600,6 @@ public final class com/mmcdole/kivo/core/cast/CastMedia$State : java/lang/Enum {
 }
 
 public final class com/mmcdole/kivo/core/cast/CastStatus {
-	public static final field Companion Lcom/mmcdole/kivo/core/cast/CastStatus$Companion;
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lcom/mmcdole/kivo/api/models/QualityRequest;Ljava/lang/Long;Lcom/mmcdole/kivo/api/models/DialogueBoost;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Lcom/mmcdole/kivo/core/player/UpNext;Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Ljava/lang/Boolean;
@@ -649,9 +636,6 @@ public final class com/mmcdole/kivo/core/cast/CastStatus {
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class com/mmcdole/kivo/core/cast/CastStatus$Companion {
-}
-
 public final class com/mmcdole/kivo/core/data/CreditRole : java/lang/Enum {
 	public static final field Actor Lcom/mmcdole/kivo/core/data/CreditRole;
 	public static final field Author Lcom/mmcdole/kivo/core/data/CreditRole;
@@ -677,7 +661,6 @@ public final class com/mmcdole/kivo/core/data/CreditsKt {
 }
 
 public final class com/mmcdole/kivo/core/data/DynamicRange : java/lang/Enum {
-	public static final field Companion Lcom/mmcdole/kivo/core/data/DynamicRange$Companion;
 	public static final field DolbyVision Lcom/mmcdole/kivo/core/data/DynamicRange;
 	public static final field Hdr Lcom/mmcdole/kivo/core/data/DynamicRange;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -685,10 +668,6 @@ public final class com/mmcdole/kivo/core/data/DynamicRange : java/lang/Enum {
 	public fun toString ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/DynamicRange;
 	public static fun values ()[Lcom/mmcdole/kivo/core/data/DynamicRange;
-}
-
-public final class com/mmcdole/kivo/core/data/DynamicRange$Companion {
-	public final fun of (Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/DynamicRange;
 }
 
 public final class com/mmcdole/kivo/core/data/FilterGroup {
@@ -912,36 +891,6 @@ public final class com/mmcdole/kivo/core/data/GridPages$Companion {
 	public final fun getRAIL_LETTERS ()Ljava/util/List;
 }
 
-public final class com/mmcdole/kivo/core/data/GridQuery {
-	public fun <init> (Ljava/lang/String;Lcom/mmcdole/kivo/core/data/GridSort;Lcom/mmcdole/kivo/core/data/WorkPlayState;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Lcom/mmcdole/kivo/core/data/GridSort;Lcom/mmcdole/kivo/core/data/WorkPlayState;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component10 ()Ljava/lang/String;
-	public final fun component2 ()Lcom/mmcdole/kivo/core/data/GridSort;
-	public final fun component3 ()Lcom/mmcdole/kivo/core/data/WorkPlayState;
-	public final fun component4 ()Ljava/util/List;
-	public final fun component5 ()Ljava/lang/Integer;
-	public final fun component6 ()Ljava/lang/Integer;
-	public final fun component7 ()Ljava/util/List;
-	public final fun component8 ()Ljava/util/List;
-	public final fun component9 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Lcom/mmcdole/kivo/core/data/GridSort;Lcom/mmcdole/kivo/core/data/WorkPlayState;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/GridQuery;
-	public static synthetic fun copy$default (Lcom/mmcdole/kivo/core/data/GridQuery;Ljava/lang/String;Lcom/mmcdole/kivo/core/data/GridSort;Lcom/mmcdole/kivo/core/data/WorkPlayState;Ljava/util/List;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/util/List;Ljava/util/List;Ljava/util/List;Ljava/lang/String;ILjava/lang/Object;)Lcom/mmcdole/kivo/core/data/GridQuery;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getContentRatings ()Ljava/util/List;
-	public final fun getDynamicRanges ()Ljava/util/List;
-	public final fun getGenres ()Ljava/util/List;
-	public final fun getLibraryId ()Ljava/lang/String;
-	public final fun getNarratorId ()Ljava/lang/String;
-	public final fun getPlayed ()Lcom/mmcdole/kivo/core/data/WorkPlayState;
-	public final fun getResolutions ()Ljava/util/List;
-	public final fun getSort ()Lcom/mmcdole/kivo/core/data/GridSort;
-	public final fun getYearFrom ()Ljava/lang/Integer;
-	public final fun getYearTo ()Ljava/lang/Integer;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
 public final class com/mmcdole/kivo/core/data/GridSort : java/lang/Enum {
 	public static final field AddedAt Lcom/mmcdole/kivo/core/data/GridSort;
 	public static final field Author Lcom/mmcdole/kivo/core/data/GridSort;
@@ -1005,16 +954,11 @@ public final class com/mmcdole/kivo/core/data/LibraryTab : java/lang/Enum {
 	public static final field Authors Lcom/mmcdole/kivo/core/data/LibraryTab;
 	public static final field BookSeries Lcom/mmcdole/kivo/core/data/LibraryTab;
 	public static final field Collections Lcom/mmcdole/kivo/core/data/LibraryTab;
-	public static final field Companion Lcom/mmcdole/kivo/core/data/LibraryTab$Companion;
 	public static final field Titles Lcom/mmcdole/kivo/core/data/LibraryTab;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public final fun getValue ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/LibraryTab;
 	public static fun values ()[Lcom/mmcdole/kivo/core/data/LibraryTab;
-}
-
-public final class com/mmcdole/kivo/core/data/LibraryTab$Companion {
-	public final fun of (Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/LibraryTab;
 }
 
 public final class com/mmcdole/kivo/core/data/ListSorts {
@@ -1119,7 +1063,6 @@ public final class com/mmcdole/kivo/core/data/SmartLists {
 	public final fun blankGroup (Lcom/mmcdole/kivo/api/models/WorkField;)Lcom/mmcdole/kivo/core/data/GroupDraft;
 	public final fun blankRule (Lcom/mmcdole/kivo/api/models/WorkField;)Lcom/mmcdole/kivo/core/data/RuleDraft;
 	public final fun draft (Ljava/lang/String;Lcom/mmcdole/kivo/api/models/WorkQuery;Ljava/util/List;)Lcom/mmcdole/kivo/core/data/SmartListDraft;
-	public final fun fromGrid (Lcom/mmcdole/kivo/core/data/GridQuery;Lcom/mmcdole/kivo/api/models/LibraryKind;)Lcom/mmcdole/kivo/api/models/WorkQuery;
 	public final fun isPeriod (Ljava/lang/String;)Z
 	public final fun nameKey (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public final fun period (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
@@ -1199,7 +1142,6 @@ public final class com/mmcdole/kivo/core/data/TrailersKt {
 }
 
 public final class com/mmcdole/kivo/core/data/WorkPlayState : java/lang/Enum {
-	public static final field Companion Lcom/mmcdole/kivo/core/data/WorkPlayState$Companion;
 	public static final field InProgress Lcom/mmcdole/kivo/core/data/WorkPlayState;
 	public static final field Played Lcom/mmcdole/kivo/core/data/WorkPlayState;
 	public static final field Unplayed Lcom/mmcdole/kivo/core/data/WorkPlayState;
@@ -1208,10 +1150,6 @@ public final class com/mmcdole/kivo/core/data/WorkPlayState : java/lang/Enum {
 	public fun toString ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/WorkPlayState;
 	public static fun values ()[Lcom/mmcdole/kivo/core/data/WorkPlayState;
-}
-
-public final class com/mmcdole/kivo/core/data/WorkPlayState$Companion {
-	public final fun of (Ljava/lang/String;)Lcom/mmcdole/kivo/core/data/WorkPlayState;
 }
 
 public final class com/mmcdole/kivo/core/discovery/DiscoveryKt {
@@ -1233,7 +1171,6 @@ public final class com/mmcdole/kivo/core/discovery/FoundServer {
 
 public final class com/mmcdole/kivo/core/display/Display {
 	public static final field INSTANCE Lcom/mmcdole/kivo/core/display/Display;
-	public final fun channels (I)Ljava/lang/String;
 	public final fun codec (Ljava/lang/String;)Ljava/lang/String;
 	public final fun language (Ljava/lang/String;)Ljava/lang/String;
 	public final fun reason (Ljava/lang/String;)Ljava/lang/String;
@@ -1247,7 +1184,6 @@ public final class com/mmcdole/kivo/core/display/FormatsKt {
 	public static final fun problem (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/core/RequestProblem;)Ljava/lang/String;
 	public static final fun problem (Lcom/mmcdole/kivo/core/display/Display;Ljava/lang/String;)Ljava/lang/String;
 	public static final fun quality (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/core/settings/QualityOption;Ljava/lang/Long;)Ljava/lang/String;
-	public static final fun rung (Lcom/mmcdole/kivo/core/display/Display;Lcom/mmcdole/kivo/api/models/QualityRung;)Ljava/lang/String;
 	public static final fun runtime (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
 	public static final fun size (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
 	public static final fun timeLeft (Lcom/mmcdole/kivo/core/display/Display;J)Ljava/lang/String;
@@ -2124,8 +2060,6 @@ public final class com/mmcdole/kivo/core/session/BookPlayerModel {
 	public final fun play (Ljava/lang/String;Ljava/lang/Long;)V
 	public static synthetic fun play$default (Lcom/mmcdole/kivo/core/session/BookPlayerModel;Ljava/lang/String;Ljava/lang/Long;ILjava/lang/Object;)V
 	public final fun playChapter (I)V
-	public final fun playEnded (Ljava/lang/String;Ljava/lang/String;)V
-	public static synthetic fun playEnded$default (Lcom/mmcdole/kivo/core/session/BookPlayerModel;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)V
 	public final fun previousChapter ()V
 	public final fun resume ()V
 	public final fun seek (J)V
@@ -2804,8 +2738,6 @@ public abstract class com/mmcdole/kivo/core/settings/Quality {
 	public static final field Companion Lcom/mmcdole/kivo/core/settings/Quality$Companion;
 	public final fun getKey ()Ljava/lang/String;
 	public final fun onLadder (Ljava/util/List;)Lcom/mmcdole/kivo/core/settings/Quality;
-	public final fun request (Ljava/lang/Long;)Lcom/mmcdole/kivo/api/models/QualityRequest;
-	public static synthetic fun request$default (Lcom/mmcdole/kivo/core/settings/Quality;Ljava/lang/Long;ILjava/lang/Object;)Lcom/mmcdole/kivo/api/models/QualityRequest;
 }
 
 public final class com/mmcdole/kivo/core/settings/Quality$Auto : com/mmcdole/kivo/core/settings/Quality {

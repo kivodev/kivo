@@ -1,7 +1,6 @@
 package com.mmcdole.kivo.core.player
 
 import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.api.models.PlayTrack
 import com.mmcdole.kivo.api.models.TrackDelivery
 import com.mmcdole.kivo.api.models.TrackType
 
@@ -55,15 +54,12 @@ internal object PlayTracks {
             ?: SUBTITLES_OFF.takeIf { type == TrackType.Subtitle }
 
     /** How the player shows [trackId] of [play], a track's ID or [SUBTITLES_OFF]. */
-    fun show(play: PlayStarted, trackId: String): TrackShow = show(play.tracks, trackId)
-
-    /** How the player shows [trackId] of a play's [tracks], such as a cast's ([com.mmcdole.kivo.core.cast.CastStatus.tracks]). */
-    fun show(tracks: List<PlayTrack>, trackId: String): TrackShow {
-        val track = tracks.firstOrNull { it.trackId == trackId } ?: return TrackShow.NewPlay
+    fun show(play: PlayStarted, trackId: String): TrackShow {
+        val track = play.tracks.firstOrNull { it.trackId == trackId } ?: return TrackShow.NewPlay
         return when (track.delivery) {
             TrackDelivery.File -> track.index?.let { TrackShow.File(it) } ?: TrackShow.NewPlay
             TrackDelivery.Stream ->
-                TrackShow.Stream(trackId, tracks.filter { it.type == track.type && it.delivery == TrackDelivery.Stream }.indexOf(track))
+                TrackShow.Stream(trackId, play.tracks.filter { it.type == track.type && it.delivery == TrackDelivery.Stream }.indexOf(track))
             TrackDelivery.External ->
                 track.url?.let { TrackShow.External(trackId, it, track.codec.orEmpty(), track.fonts.orEmpty()) } ?: TrackShow.NewPlay
             TrackDelivery.Burn -> TrackShow.Burned
@@ -72,5 +68,5 @@ internal object PlayTracks {
         }
     }
 
-    internal fun delivery(play: PlayStarted, trackId: String): TrackDelivery? = play.tracks.firstOrNull { it.trackId == trackId }?.delivery
+    fun delivery(play: PlayStarted, trackId: String): TrackDelivery? = play.tracks.firstOrNull { it.trackId == trackId }?.delivery
 }

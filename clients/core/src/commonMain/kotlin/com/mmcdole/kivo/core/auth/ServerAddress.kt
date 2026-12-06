@@ -281,7 +281,7 @@ internal class ServerAddress(
      * the server's, or at the address in use while that may be trusted.
      */
     fun carries(url: URLBuilder): Boolean {
-        val at = known.value.filter { it.covers(url) }.maxByOrNull { it.encodedPath.trimEnd('/').length } ?: return false
+        val at = matchingBase(url) ?: return false
         if (at.protocol.isSecure()) return true
         val current = mutableCurrent.value
         return at.isSameBase(Url(current)) && trusts(current)
@@ -290,7 +290,7 @@ internal class ServerAddress(
     /** Sends [url], when it's at an address the session has known, to the current one instead, path and query kept. */
     fun rebase(url: URLBuilder) {
         val to = Url(mutableCurrent.value)
-        val from = known.value.filter { it.covers(url) }.maxByOrNull { it.encodedPath.trimEnd('/').length } ?: return
+        val from = matchingBase(url) ?: return
         if (from.isSameBase(to)) return
         val socket = url.protocol.name.startsWith("ws")
         url.protocol = when {
@@ -302,6 +302,9 @@ internal class ServerAddress(
         url.port = to.specifiedPort
         url.encodedPath = to.encodedPath.trimEnd('/') + url.encodedPath.removePrefix(from.encodedPath.trimEnd('/'))
     }
+
+    private fun matchingBase(url: URLBuilder): Url? =
+        known.value.filter { it.covers(url) }.maxByOrNull { it.encodedPath.trimEnd('/').length }
 }
 
 /** How long a pick waits, after its first answer, for a local address to answer too. */

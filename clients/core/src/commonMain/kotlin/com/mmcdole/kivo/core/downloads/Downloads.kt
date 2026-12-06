@@ -334,13 +334,9 @@ internal class Downloads(
             return it.id
         }
         val quality = request.quality ?: settings().downloadQuality
-        val caps = s.capabilities()
-        val estimate = c.downloads.estimateDownloads(
-            DownloadEstimateRequest(
-                items = listOf(DownloadEstimateItem(workId = request.workId, versionId = request.versionId, audioTrackId = request.audioTrackId, subtitleTrackId = request.subtitleTrackId)),
-                capabilities = caps,
-            ),
-        ).result().items.single()
+        val estimate = estimate(
+            listOf(DownloadEstimateItem(workId = request.workId, versionId = request.versionId, audioTrackId = request.audioTrackId, subtitleTrackId = request.subtitleTrackId)),
+        ).single()
         if (!estimate.playable) throw DownloadRefusedException(estimate.reason ?: DownloadStatus.NOT_PLAYABLE)
         val option = estimate.options.firstOrNull { it.quality == quality.value } ?: estimate.options.first()
         room.ensureRoom(option.sizeBytes)
@@ -522,7 +518,7 @@ internal class Downloads(
         val work = kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
         val position = row.position_ms ?: work.userState?.positionMs?.toLong() ?: 0
         val plan = plan(row)
-        return OfflinePlay(this, id, startedOffline(row, plan, work, position), work, plan)
+        return OfflinePlay(this, id, startedOffline(row, plan, position), work, plan)
     }
 
     /** [workId] as it was downloaded, when the attached server's download of it is ready; null otherwise. */

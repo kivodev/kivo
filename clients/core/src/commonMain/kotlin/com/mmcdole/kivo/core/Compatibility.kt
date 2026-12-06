@@ -22,24 +22,22 @@ sealed interface Compatibility {
 
     /** The app, at [appVersion], is older than [minAppVersion], the oldest the server supports. */
     data class AppTooOld(val appVersion: String, val minAppVersion: String) : Compatibility
+}
 
-    companion object {
-        /**
-         * How the app at [appVersion] and a server at [serverVersion] that
-         * supports apps from [minAppVersion] stand. A version that isn't a
-         * release's ([compareVersions]), or a server that names no oldest
-         * app, never makes them incompatible.
-         */
-        fun of(serverVersion: String, minAppVersion: String?, appVersion: String): Compatibility {
-            if ((compareVersions(serverVersion, MIN_SERVER_VERSION) ?: 0) < 0) {
-                return ServerTooOld(release(serverVersion), MIN_SERVER_VERSION, release(appVersion))
-            }
-            if (minAppVersion != null && (compareVersions(appVersion, minAppVersion) ?: 0) < 0) {
-                return AppTooOld(release(appVersion), release(minAppVersion))
-            }
-            return Compatible
-        }
+/**
+ * How the app at [appVersion] and a server at [serverVersion] that
+ * supports apps from [minAppVersion] stand. A version that isn't a
+ * release's ([compareVersions]), or a server that names no oldest
+ * app, never makes them incompatible.
+ */
+internal fun compatibility(serverVersion: String, minAppVersion: String?, appVersion: String): Compatibility {
+    if ((compareVersions(serverVersion, MIN_SERVER_VERSION) ?: 0) < 0) {
+        return Compatibility.ServerTooOld(release(serverVersion), MIN_SERVER_VERSION, release(appVersion))
     }
+    if (minAppVersion != null && (compareVersions(appVersion, minAppVersion) ?: 0) < 0) {
+        return Compatibility.AppTooOld(release(appVersion), release(minAppVersion))
+    }
+    return Compatibility.Compatible
 }
 
 /**

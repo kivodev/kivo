@@ -35,7 +35,7 @@ internal class ServerList(private val store: DataStore<Preferences>) {
 @Serializable
 data class SavedServer(val id: String, val name: String, val addresses: List<String>) {
     /** The server as [info] describes it, reached at [address]; an IPv6 link-local address isn't kept. */
-    constructor(info: ServerInfo, address: String) : this(
+    internal constructor(info: ServerInfo, address: String) : this(
         id = info.id,
         name = info.name,
         addresses = (info.localUrls.orEmpty() + address + listOfNotNull(info.publicUrl)).filterNot(::isLinkLocal).distinct(),

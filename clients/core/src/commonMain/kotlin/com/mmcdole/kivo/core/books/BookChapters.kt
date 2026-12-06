@@ -12,9 +12,9 @@ import com.mmcdole.kivo.core.player.PartTimeline
  * timeline; with none, a book of several parts is a chapter per part, and a
  * single file one chapter, the whole book.
  */
-class BookChapters(chapters: List<Chapter>, partDurationsMs: List<Long>) {
+class BookChapters internal constructor(chapters: List<Chapter>, partDurationsMs: List<Long>) {
     /** A play's chapters, on the timeline of the parts it plays. */
-    constructor(play: PlayStarted) : this(play.chapters, play.parts.map { it.durationMs.toLong() })
+    internal constructor(play: PlayStarted) : this(play.chapters, play.parts.map { it.durationMs.toLong() })
 
     /** A version's chapters, for its book's page to list before anything plays. */
     constructor(version: Version) : this(version.chapters.orEmpty(), version.parts.map { it.durationMs.toLong() })
@@ -22,7 +22,7 @@ class BookChapters(chapters: List<Chapter>, partDurationsMs: List<Long>) {
     private val parts = PartTimeline(partDurationsMs)
 
     /** The book's length: the parts', or the chapters' end without parts. */
-    val durationMs: Long = if (partDurationsMs.isNotEmpty()) parts.durationMs else chapters.maxOfOrNull { it.endMs.toLong() } ?: 0
+    internal val durationMs: Long = if (partDurationsMs.isNotEmpty()) parts.durationMs else chapters.maxOfOrNull { it.endMs.toLong() } ?: 0
 
     val list: List<Chapter> = when {
         chapters.isNotEmpty() -> chapters.sortedBy { it.startMs }
@@ -38,10 +38,10 @@ class BookChapters(chapters: List<Chapter>, partDurationsMs: List<Long>) {
     internal fun indexAt(positionMs: Long): Int = list.indexOfLast { it.startMs <= positionMs }.coerceAtLeast(0)
 
     /** Where a chapter starts. */
-    fun startMs(index: Int): Long = list[index.coerceIn(0, list.lastIndex)].startMs.toLong()
+    internal fun startMs(index: Int): Long = list[index.coerceIn(0, list.lastIndex)].startMs.toLong()
 
     /** Where a chapter ends: the next one's start, else its own end, else the book's. */
-    fun endMs(index: Int): Long {
+    internal fun endMs(index: Int): Long {
         val i = index.coerceIn(0, list.lastIndex)
         return list.getOrNull(i + 1)?.startMs?.toLong() ?: maxOf(list[i].endMs.toLong(), durationMs)
     }
@@ -57,7 +57,7 @@ class BookChapters(chapters: List<Chapter>, partDurationsMs: List<Long>) {
     internal fun nextMs(positionMs: Long): Long? = list.getOrNull(indexAt(positionMs) + 1)?.startMs?.toLong()
 
     /** Where a position is in its chapter and in the book, for the seek bar, the progress line and the time left. */
-    fun progress(positionMs: Long): BookProgress {
+    internal fun progress(positionMs: Long): BookProgress {
         val position = positionMs.coerceIn(0, durationMs)
         val i = indexAt(position)
         val start = startMs(i)

@@ -16,11 +16,11 @@ import com.mmcdole.kivo.core.data.subtitleSearchFile
 import com.mmcdole.kivo.core.settings.QualityOption
 import com.mmcdole.kivo.core.player.PlayChoice
 import com.mmcdole.kivo.core.player.PlayerEngine
+import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.settings.DeviceSettings
 import com.mmcdole.kivo.core.settings.qualityMenu
 import io.ktor.client.call.body
 import io.ktor.client.request.get
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
@@ -83,13 +83,7 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
      */
     internal suspend fun playSettings(): DeviceSettings {
         val settings = core.settingsNow()
-        return try {
-            settings.onLadder(qualityLadder())
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            settings
-        }
+        return quietly { settings.onLadder(qualityLadder()) } ?: settings
     }
 
     /** The play's preview thumbnails once they're ready; null while they aren't, and the bar shows the time alone. */

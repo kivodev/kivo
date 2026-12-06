@@ -11,6 +11,7 @@ import com.mmcdole.kivo.api.models.PlayStop
 import com.mmcdole.kivo.api.models.QualityRequest
 import com.mmcdole.kivo.api.models.TrackDelivery
 import com.mmcdole.kivo.api.models.TrackType
+import com.mmcdole.kivo.core.quietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -53,7 +54,7 @@ internal class PlayController(
     val state: StateFlow<PlayerState> = mutableState.asStateFlow()
 
     /** The play that's playing, or being loaded. */
-    internal var current: PlayStarted? = null
+    var current: PlayStarted? = null
         private set
 
     private var request: PlayRequest? = null
@@ -96,7 +97,7 @@ internal class PlayController(
      * engine, paused, until the new play's replaces it, so the picture never
      * goes empty between them.
      */
-    internal fun play(request: PlayRequest) {
+    fun play(request: PlayRequest) {
         val generation = end(keepMedia = true)
         this.request = request
         shownSubtitle = null
@@ -137,17 +138,17 @@ internal class PlayController(
     }
 
     /** Plays the current request again from the current position, with [change] applied, such as another audio track. */
-    internal fun switchTo(change: (PlayRequest) -> PlayRequest = { it }) {
+    fun switchTo(change: (PlayRequest) -> PlayRequest = { it }) {
         val last = request ?: return
         play(change(last.copy(positionMs = positionMs())))
     }
 
     /** Plays other tracks from the current position, with [change] applied, on the play's version: a track belongs to one version. */
-    internal fun switchTracks(change: (PlayRequest) -> PlayRequest) =
+    fun switchTracks(change: (PlayRequest) -> PlayRequest) =
         switchTo { change(it).copy(versionId = current?.versionId ?: it.versionId) }
 
     /** Plays on from the current position with the dialogue boost switched [on], which the server applies to a new play. */
-    internal fun boostDialogue(on: Boolean) = switchTracks { it.copy(dialogueBoost = on) }
+    fun boostDialogue(on: Boolean) = switchTracks { it.copy(dialogueBoost = on) }
 
     /**
      * Shows a subtitle track, or [SUBTITLES_OFF], as the play's tracks say:
@@ -155,7 +156,7 @@ internal class PlayController(
      * server remembers it as a choice and a later switch or retry keeps it;
      * else by a new play at the position, with the audio playing.
      */
-    internal fun chooseSubtitle(trackId: String) {
+    fun chooseSubtitle(trackId: String) {
         val play = current ?: return
         if (trackId == state.value.subtitleTrackId) return
         val show = PlayTracks.show(play, trackId)
@@ -175,7 +176,7 @@ internal class PlayController(
      * once, the heartbeats reporting it as [chooseSubtitle] does; else by a
      * new play at the position, with the subtitle showing.
      */
-    internal fun chooseAudio(trackId: String) {
+    fun chooseAudio(trackId: String) {
         val play = current ?: return
         if (trackId == state.value.audioTrackId) return
         val show = PlayTracks.show(play, trackId)
@@ -197,7 +198,7 @@ internal class PlayController(
      * there plays again from the position without one, and coming back, a
      * subtitle the play started there burned in plays again as before.
      */
-    internal fun setOverlayVisible(visible: Boolean) {
+    fun setOverlayVisible(visible: Boolean) {
         if (visible == askExternal) return
         askExternal = visible
         val play = current ?: return
@@ -239,7 +240,7 @@ internal class PlayController(
      * expired), the player stops without a stop request and says so,
      * with the admin's [message] if there is one.
      */
-    internal fun playEnded(playId: String, message: String? = null) {
+    fun playEnded(playId: String, message: String? = null) {
         if (current?.id != playId) return
         generation++
         release()
@@ -262,7 +263,7 @@ internal class PlayController(
     }
 
     /** Stops the play and releases everything. */
-    internal fun dispose() {
+    fun dispose() {
         end()
     }
 
@@ -271,7 +272,7 @@ internal class PlayController(
      * stays, paused, for the next controller on the engine to replace with
      * its play's.
      */
-    internal fun handOver() {
+    fun handOver() {
         end(keepMedia = true)
     }
 
@@ -514,15 +515,7 @@ internal class PlayController(
 
     /** Saves the position and ends a play, without waiting or minding failure. */
     private fun stop(id: String, positionMs: Long) {
-        scope.launch {
-            try {
-                plays.stop(id, PlayStop(positionMs.toInt()))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The play expires on the server by itself.
-            }
-        }
+        scope.launch { quietly { plays.stop(id, PlayStop(positionMs.toInt())) } }
     }
 
     private fun dispatch(action: PlayerAction) {
@@ -556,7 +549,7 @@ internal data class PlayRequest(
     val dialogueBoost: Boolean = false,
 ) {
     /** The settings the play request carries: the qualities, when there are any. */
-    internal fun settings(): PlaybackSettings? =
+    fun settings(): PlaybackSettings? =
         if (localQuality == null && remoteQuality == null) null else PlaybackSettings(localQuality = localQuality, remoteQuality = remoteQuality)
 }
 

@@ -17,6 +17,7 @@ import com.mmcdole.kivo.api.models.ServerInfo
 import com.mmcdole.kivo.api.result
 import com.mmcdole.kivo.core.Reachability
 import com.mmcdole.kivo.core.kivoJson
+import com.mmcdole.kivo.core.quietly
 import com.mmcdole.kivo.core.resolveUrl
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
@@ -233,7 +234,7 @@ internal class ServerConnection(
      * Keeps the token of the session just signed in, and the server's [key]
      * in place of any before; who it's for is kept once the server says.
      */
-    internal suspend fun signIn(sessionToken: String, key: String? = null) = lock.withLock {
+    suspend fun signIn(sessionToken: String, key: String? = null) = lock.withLock {
         store.write(tokenKey, sessionToken)
         keepKey(ServerKey.of(key))
         forgetUser()
@@ -241,7 +242,7 @@ internal class ServerConnection(
     }
 
     /** Keeps [current] as who this app is signed in as, while it is. */
-    internal suspend fun keep(current: CurrentUser) = lock.withLock {
+    suspend fun keep(current: CurrentUser) = lock.withLock {
         val user = SignedInUser(current)
         if (!signedIn.value || user == mutableUser.value) return@withLock
         preferences.edit { it[userKey] = kivoJson.encodeToString(SignedInUser.serializer(), user) }
@@ -250,13 +251,7 @@ internal class ServerConnection(
 
     /** Ends this app's session on the server, where it can be reached, then forgets the token as [signOut] does. */
     suspend fun endSession() {
-        try {
-            sessions.deleteCurrentSession()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Signed out here anyway; "Signed-in devices" can still revoke the session.
-        }
+        quietly { sessions.deleteCurrentSession() }
         signOut()
     }
 
@@ -357,10 +352,10 @@ internal data class ServerTimeouts(
     val slow: Duration = 60.seconds,
 ) {
     /** A request's own waits; null for no limit. */
-    internal data class Wait(val whole: Duration?, val idle: Duration?)
+    data class Wait(val whole: Duration?, val idle: Duration?)
 
     /** The waits of a request that doesn't take the usual ones, by its method and path; null for one that does. */
-    internal fun waitOf(method: HttpMethod, path: String): Wait? {
+    fun waitOf(method: HttpMethod, path: String): Wait? {
         if (API !in path) return null
         val parts = path.substringAfter(API).split('/')
         return when {

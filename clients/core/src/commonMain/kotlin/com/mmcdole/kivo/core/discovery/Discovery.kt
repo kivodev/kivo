@@ -7,6 +7,7 @@ import com.mmcdole.kivo.core.auth.PICK_GRACE
 import com.mmcdole.kivo.core.auth.PICK_WAIT
 import com.mmcdole.kivo.core.auth.SavedServer
 import com.mmcdole.kivo.core.auth.pickAddress
+import com.mmcdole.kivo.core.quietly
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +48,7 @@ internal class Discovery(
     /** [found] at the first of its URLs that answers with the ID it advertised; null when none does. */
     suspend fun confirm(found: FoundAddress): FoundServer? {
         for (url in found.urls) {
-            val info = infoOrNull(url) ?: continue
+            val info = quietly { info(url) } ?: continue
             if (info.id == found.id) return FoundServer(url, info)
         }
         return null
@@ -101,17 +102,9 @@ internal class Discovery(
      */
     suspend fun reach(server: SavedServer): FoundServer? {
         val (address, info) = withContext(context) {
-            pickAddress(server.id, server.addresses, null, PICK_GRACE, timeout) { SetupApi(it, probes).getServer().result() }
+            pickAddress(server.id, server.addresses, null, PICK_GRACE, timeout, ::info)
         } ?: return null
         return FoundServer(address, info)
-    }
-
-    private suspend fun infoOrNull(baseUrl: String): ServerInfo? = try {
-        info(baseUrl)
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        null
     }
 
     private suspend fun info(baseUrl: String): ServerInfo = SetupApi(baseUrl, probes).getServer().result()

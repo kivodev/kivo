@@ -5,7 +5,6 @@ import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.display.Display
 import com.mmcdole.kivo.core.display.fill
 import com.mmcdole.kivo.core.display.problem
-import com.mmcdole.kivo.core.display.bitrate
 import com.mmcdole.kivo.core.display.size
 import com.mmcdole.kivo.core.settings.DownloadQuality
 import kotlinx.coroutines.CancellationException

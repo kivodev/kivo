@@ -67,7 +67,7 @@ fun Display.episodeCode(episode: EpisodeInfo): String {
 }
 
 /** A rung of the quality ladder by its height and bitrate: "1080p · 8 Mb/s". */
-fun Display.rung(rung: QualityRung): String =
+internal fun Display.rung(rung: QualityRung): String =
     table.quality.rung.fill("height" to rung.height.toString(), "bitrate" to bitrate(rung.bitrateBps))
 
 /**

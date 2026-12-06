@@ -6,7 +6,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.mmcdole.kivo.api.models.Resolution
 import com.mmcdole.kivo.core.kivoJson
-import kotlinx.coroutines.CancellationException
+import com.mmcdole.kivo.core.quietly
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -41,15 +41,11 @@ internal class SavedGrids(
      */
     suspend fun load() {
         if (loaded) return
-        try {
+        quietly {
             for ((key, value) in store.data.first().asMap()) {
                 val libraryId = key.name.takeIf { it.startsWith(PREFIX) }?.removePrefix(PREFIX) ?: continue
                 grids[libraryId] = decode(value as? String ?: continue) ?: continue
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Each library opens as new.
         }
         loaded = true
     }
@@ -64,13 +60,7 @@ internal class SavedGrids(
         if (now == before) return
         grids[libraryId] = now
         scope.launch {
-            try {
-                store.edit { it[key(libraryId)] = encode(now) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The grid still shows; it just isn't kept.
-            }
+            quietly { store.edit { it[key(libraryId)] = encode(now) } }
         }
     }
 

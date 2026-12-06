@@ -221,7 +221,7 @@ class BookPlayerModel internal constructor(
     }
 
     /** A play ended elsewhere (the live events' `playEnded`): if it's the book's, it stops and says so, with the admin's [message] if there is one. */
-    fun playEnded(playId: String, message: String? = null) {
+    internal fun playEnded(playId: String, message: String? = null) {
         controller?.playEnded(playId, message)
     }
 

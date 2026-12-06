@@ -152,6 +152,7 @@ class SessionLibrary internal constructor(
      * A list's works of [kinds], or every kind when null, as a grid, a manual list's in its sort, read again in place
      * as they change; [settleMs] as for [libraryGrid].
      */
+    @DefaultArgumentInterop.Enabled
     fun pagedListWorks(listId: String, kinds: List<WorkKind>?, settleMs: Long = 0): GridPager =
         paged("list $listId $kinds", invalidations.filter(::listsMayChange).map { }, settleMs) { offset, limit ->
             listPage(listId, offset, limit, kinds).let { GridPage(it.items.map(GridItem::Work), it.total, it.letters) }
@@ -211,12 +212,8 @@ class SessionLibrary internal constructor(
     @Throws(Exception::class)
     suspend fun smartListNames(query: WorkQuery, fields: List<WorkField>): Map<String, String> = buildMap {
         for ((field, values) in SmartLists.valuesToName(query, fields)) {
-            try {
+            quietly {
                 for (found in workFieldValues(field, null, values.toList())) put(SmartLists.nameKey(field, found.value), found.name)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // The values show as saved.
             }
         }
     }
@@ -443,12 +440,8 @@ class SessionLibrary internal constructor(
 
     private suspend fun keepLibraries(libraries: List<Library>) {
         val user = connection.user.value?.id ?: return
-        try {
+        quietly {
             preferences.edit { it[librariesKey] = kivoJson.encodeToString(KeptLibraries.serializer(), KeptLibraries(user, libraries)) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // The answer still shows; it just isn't kept.
         }
     }
 

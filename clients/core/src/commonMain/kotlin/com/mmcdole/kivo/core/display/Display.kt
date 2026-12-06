@@ -64,7 +64,7 @@ object Display {
     }
 
     /** "Stereo", "5.1", "7.1", or the count in words, for a track that names no layout. */
-    fun channels(channels: Int): String =
+    internal fun channels(channels: Int): String =
         media.channels[channels.toString()] ?: table.tracks.channels.replace("{channels}", channels.toString())
 
     /** A resolution class in words: "4K", "1080p", "SD". */

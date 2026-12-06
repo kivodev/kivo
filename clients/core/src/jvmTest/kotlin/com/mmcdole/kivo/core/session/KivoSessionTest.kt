@@ -594,7 +594,7 @@ class KivoSessionTest {
         assertNull(session.user.value)
         assertNull(h.core.lastSignedIn())
         assertTrue("home.test DELETE /api/v1/sessions/current" in h.servers.seen)
-        assertEquals(emptyList(), session.downloads!!.items.first())
+        assertEquals(emptyList(), session.downloads.items.first())
     }
 
     @Test

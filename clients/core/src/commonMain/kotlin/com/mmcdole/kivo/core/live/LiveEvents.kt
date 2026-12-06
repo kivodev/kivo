@@ -6,6 +6,7 @@ import com.mmcdole.kivo.core.Backoff
 import com.mmcdole.kivo.core.auth.AddressChange
 import com.mmcdole.kivo.core.auth.ServerConnection
 import com.mmcdole.kivo.core.kivoJson
+import com.mmcdole.kivo.core.quietly
 import io.ktor.client.plugins.websocket.webSocket
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
@@ -65,13 +66,7 @@ internal class LiveEvents(
         var attempt = 0
         while (connection.signedIn.value) {
             val at = connection.baseUrl
-            val close = try {
-                untilMoved(at) { connect { attempt = 0 } }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            val close = quietly { untilMoved(at) { connect { attempt = 0 } } }
             if (close?.code == CLOSE_UNAUTHORIZED) {
                 connection.signOut()
                 return
