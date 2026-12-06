@@ -56,7 +56,6 @@ import com.mmcdole.kivo.core.data.LibraryTab
 import com.mmcdole.kivo.core.data.SavedGrids
 import com.mmcdole.kivo.core.data.SeasonRef
 import com.mmcdole.kivo.core.data.SmartLists
-import com.mmcdole.kivo.core.data.refreshing
 import com.mmcdole.kivo.core.done
 import com.mmcdole.kivo.core.kivoJson
 import com.mmcdole.kivo.core.live.Invalidation

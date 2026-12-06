@@ -11,7 +11,6 @@ import com.mmcdole.kivo.core.ProblemCode
 import com.mmcdole.kivo.core.RequestProblem
 import com.mmcdole.kivo.core.done
 import com.mmcdole.kivo.core.player.Autoplay
-import com.mmcdole.kivo.core.settings.UserSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch

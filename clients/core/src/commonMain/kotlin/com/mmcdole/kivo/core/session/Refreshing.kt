@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.data
+package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.core.live.Invalidation
 import kotlinx.coroutines.CoroutineStart

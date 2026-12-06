@@ -18,7 +18,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.time.Instant
 
-class LinkDeviceTest {
+class LinkCodeTest {
     private val asking = PendingDevice("Living Room", platform = ClientPlatform.AndroidTv, nearby = false, startedAt = Instant.parse("2026-10-17T12:00:00Z"))
 
     @Test

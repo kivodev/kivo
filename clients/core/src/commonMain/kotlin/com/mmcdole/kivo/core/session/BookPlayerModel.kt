@@ -23,7 +23,6 @@ import com.mmcdole.kivo.core.play.PlayerState
 import com.mmcdole.kivo.core.play.PlayerStatus
 import com.mmcdole.kivo.core.play.ServerPlays
 import com.mmcdole.kivo.core.play.failureOf
-import com.mmcdole.kivo.core.settings.UserSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

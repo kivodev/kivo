@@ -1,4 +1,4 @@
-package com.mmcdole.kivo.core.settings
+package com.mmcdole.kivo.core.session
 
 import com.mmcdole.kivo.api.ProblemException
 import com.mmcdole.kivo.api.models.Session

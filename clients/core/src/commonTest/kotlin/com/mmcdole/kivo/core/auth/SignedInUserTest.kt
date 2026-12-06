@@ -16,7 +16,7 @@ import com.mmcdole.kivo.core.empty
 import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.live.Invalidation
 import com.mmcdole.kivo.core.problem
-import com.mmcdole.kivo.core.settings.UserSettings
+import com.mmcdole.kivo.core.session.UserSettings
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.first

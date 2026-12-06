@@ -11,7 +11,6 @@ import com.mmcdole.kivo.core.auth.SignedInUser
 import com.mmcdole.kivo.core.downloads.DownloadServer
 import com.mmcdole.kivo.core.live.Invalidation
 import com.mmcdole.kivo.core.live.LiveEvents
-import com.mmcdole.kivo.core.settings.UserSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get

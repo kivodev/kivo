@@ -25,11 +25,11 @@ class ArchTest {
         "auth" to setOf(""),
         "live" to setOf("", "auth"),
         "discovery" to setOf("auth"),
-        "settings" to setOf("auth", "caps", "live"),
+        "settings" to setOf("caps"),
         "display" to setOf("", "settings"),
         "play" to setOf("", "auth", "display", "player"),
         "cast" to setOf("", "player"),
-        "data" to setOf("", "display", "live"),
+        "data" to setOf("", "display"),
         "downloads" to setOf("", "auth", "display", "live", "play", "player", "settings"),
         "books" to setOf("player"),
         "session" to setOf(
@@ -43,7 +43,7 @@ class ArchTest {
      * Packages that hold rules and words over values the caller has, so they
      * reach no server: no HTTP client, generated API or server connection.
      */
-    private val offline = setOf("player", "caps", "display", "cast", "books")
+    private val offline = setOf("player", "caps", "display", "cast", "books", "settings", "data")
 
     /** Imports that mean reaching the server. */
     private val network = listOf(

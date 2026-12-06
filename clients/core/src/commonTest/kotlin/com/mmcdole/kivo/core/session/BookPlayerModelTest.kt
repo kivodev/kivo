@@ -23,7 +23,6 @@ import com.mmcdole.kivo.core.json
 import com.mmcdole.kivo.core.play.FakeEngine
 import com.mmcdole.kivo.core.play.PlayerStatus
 import com.mmcdole.kivo.core.play.ServerPlays
-import com.mmcdole.kivo.core.settings.UserSettings
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
