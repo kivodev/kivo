@@ -148,6 +148,17 @@ func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 // locked fields, and NFO fields are laid over the provider's here.
 //
 // fr is how fresh the providers' cached answers must be.
+// refreshPlan holds everything a refresh prepared before opening its write
+// transaction.
+type refreshPlan struct {
+	meta     *catalog.WorkMetadata
+	photos   []photoPlan
+	trailers []trailerPlan
+	artwork  artworkPlan
+	coll     collectionPlan
+	later    error // a book provider's outage, returned after the local data is written
+}
+
 func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
 	w, err := s.deps.Catalog.Work(ctx, work)
 	if err != nil {
@@ -156,98 +167,102 @@ func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
 	if w.Provisional || w.Kind == catalog.KindExtra {
 		return nil
 	}
-	lang, country, err := s.Locale(ctx, work)
+	plan, err := s.planRefresh(ctx, w, fr)
 	if err != nil {
 		return err
+	}
+	return s.commitRefresh(ctx, work, plan)
+}
+
+func (s *Service) planRefresh(ctx context.Context, w catalog.Work, fr freshness) (refreshPlan, error) {
+	lang, country, err := s.Locale(ctx, w.ID)
+	if err != nil {
+		return refreshPlan{}, err
 	}
 	f, err := s.fromProviders(ctx, w, lang, country, fr)
 	if err != nil {
-		return err
+		return refreshPlan{}, err
 	}
 	l, err := s.fromLocal(ctx, w)
 	if err != nil {
-		return err
+		return refreshPlan{}, err
 	}
-	var (
-		meta   *catalog.WorkMetadata
-		photos []photoPlan
-		later  error // a book provider's outage, returned after the local data is written
-	)
+	var out refreshPlan
 	switch w.Kind {
 	case catalog.KindBook:
 		b, err := s.describeBook(ctx, w, country, fr)
 		if err != nil {
-			return err
+			return refreshPlan{}, err
 		}
-		meta, l.cover, f, later = b.meta, b.cover, b.found, b.later
-		if photos, err = s.planPhotos(ctx, b.authors); err != nil {
-			return err
+		out.meta, l.cover, f, out.later = b.meta, b.cover, b.found, b.later
+		if out.photos, err = s.planPhotos(ctx, b.authors); err != nil {
+			return refreshPlan{}, err
 		}
 	default:
-		meta = merge(w, f, l.nfo, country)
+		out.meta = merge(w, f, l.nfo, country)
 		if f != nil {
-			if photos, err = s.planCastPhotos(ctx, credited(w, meta, f.photos)); err != nil {
-				return err
+			if out.photos, err = s.planCastPhotos(ctx, credited(w, out.meta, f.photos)); err != nil {
+				return refreshPlan{}, err
 			}
 		}
 	}
-	trailers, err := s.planTrailers(ctx, w, meta)
-	if err != nil {
-		return err
+	if out.trailers, err = s.planTrailers(ctx, w, out.meta); err != nil {
+		return refreshPlan{}, err
 	}
-	plan, err := s.planArtwork(ctx, w, f, l)
-	if err != nil {
-		return err
+	if out.artwork, err = s.planArtwork(ctx, w, f, l); err != nil {
+		return refreshPlan{}, err
 	}
-	coll, err := s.planCollectionArt(ctx, f)
-	if err != nil {
-		return err
+	if out.coll, err = s.planCollectionArt(ctx, f); err != nil {
+		return refreshPlan{}, err
 	}
+	return out, nil
+}
 
+func (s *Service) commitRefresh(ctx context.Context, work id.ID, p refreshPlan) error {
 	wrote := false
-	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
 		unmatched, err := q.Unmatched(ctx, work)
 		if err != nil || unmatched {
 			return notFoundRow(err)
 		}
-		if meta != nil {
+		if p.meta != nil {
 			thumbs, err := q.TrailerImages(ctx, work)
 			if err != nil {
 				return err
 			}
-			if err := s.deps.Catalog.UpdateMetadata(ctx, tx, work, *meta); err != nil {
+			if err := s.deps.Catalog.UpdateMetadata(ctx, tx, work, *p.meta); err != nil {
 				return err
 			}
-			if err := s.recordTrailers(ctx, tx, work, thumbs, trailers); err != nil {
+			if err := s.recordTrailers(ctx, tx, work, thumbs, p.trailers); err != nil {
 				return err
 			}
 		}
-		if later == nil {
+		if p.later == nil {
 			if err := q.MarkRefreshed(ctx, dbq.MarkRefreshedParams{ID: work, Now: sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}}); err != nil {
 				return err
 			}
 		}
-		if err := s.recordPhotos(ctx, tx, photos); err != nil {
+		if err := s.recordPhotos(ctx, tx, p.photos); err != nil {
 			return err
 		}
-		if err := s.recordCollectionArt(ctx, tx, coll); err != nil {
+		if err := s.recordCollectionArt(ctx, tx, p.coll); err != nil {
 			return err
 		}
 		wrote = true
-		return record(ctx, q, plan)
+		return record(ctx, q, p.artwork)
 	})
 	if err != nil {
-		err = fmt.Errorf("write the refresh: %w", err)
+		return fmt.Errorf("write the refresh: %w", err)
 	}
-	if err != nil || !wrote {
-		return err
+	if !wrote {
+		return nil
 	}
-	for _, r := range plan.remove {
+	for _, r := range p.artwork.remove {
 		s.deleteFiles(r.ID, r.Kind)
 	}
 	s.changed(ctx, work)
-	return later
+	return p.later
 }
 
 // notFoundRow maps sql.ErrNoRows to catalog.ErrNotFound, meaning the work

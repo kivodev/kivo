@@ -60,10 +60,8 @@ func newTMDb(f *fetcher, key string) *tmdb {
 	return &tmdb{f: f, apiKey: cmp.Or(key, builtin)}
 }
 
-func (t *tmdb) Name() string { return provTMDb }
-
-// Owns reports whether u is on TMDb's image server.
-func (t *tmdb) Owns(u string) bool { return strings.HasPrefix(u, "https://image.tmdb.org/") }
+// owns reports whether u is on TMDb's image server.
+func (t *tmdb) owns(u string) bool { return strings.HasPrefix(u, "https://image.tmdb.org/") }
 
 // lookupID picks, from a movie's or series' IDs, the one to look it up by.
 // It prefers TMDb's own ID, then one TMDb can find it by.
@@ -103,7 +101,7 @@ func (t *tmdb) lookup(ctx context.Context, r workRef) (catalog.WorkKind, string,
 	return kind, tmdbID, err
 }
 
-func (t *tmdb) Describe(ctx context.Context, r workRef, lang string, fr freshness) (*description, error) {
+func (t *tmdb) describe(ctx context.Context, r workRef, lang string, fr freshness) (*description, error) {
 	t = t.with(fr)
 	kind, tmdbID, err := t.lookup(ctx, r)
 	if err != nil {
@@ -144,6 +142,22 @@ func (t *tmdb) Describe(ctx context.Context, r workRef, lang string, fr freshnes
 	return d, nil
 }
 
+// baseDescription fills the fields shared by movie and series descriptions.
+func baseDescription(title, origTitle, origLang, releaseDate, overview string,
+	genres, companies, tags []tmdbName, credits tmdbCredits, community *catalog.CommunityRating,
+	imgs tmdbImageSet, videos []tmdbVideo, recs tmdbRecommendations, lang string,
+) *description {
+	return &description{
+		Title: title, OriginalTitle: origTitle, OriginalLanguage: origLang,
+		ReleaseDate: releaseDate, Overview: overview,
+		Genres: tmdbNames(genres), Companies: tmdbNames(companies), Tags: tmdbNames(tags),
+		ContentRatings: map[string]string{},
+		Cast:           castOf(credits.Cast), Crew: crewOf(credits.Crew),
+		Community: community, Images: imagesOf(imgs, origLang),
+		Trailers: trailersOf(videos, lang), Recommendations: recs.ids(),
+	}
+}
+
 func (t *tmdb) describeMovie(ctx context.Context, tmdbID, lang string) (*description, error) {
 	m, err := t.movie(ctx, tmdbID, lang)
 	if err != nil {
@@ -154,16 +168,12 @@ func (t *tmdb) describeMovie(ctx context.Context, tmdbID, lang string) (*descrip
 		return nil, err
 	}
 	tr := translated(m.Translations, m.OriginalLanguage)
-	d := &description{
-		Title:         cmp.Or(m.Title, tr.Data.Title, m.OriginalTitle),
-		OriginalTitle: m.OriginalTitle, OriginalLanguage: m.OriginalLanguage,
-		ReleaseDate: m.ReleaseDate, Overview: cmp.Or(m.Overview, tr.Data.Overview),
-		Genres: tmdbNames(m.Genres), Companies: tmdbNames(m.ProductionCompanies), Tags: tmdbNames(m.Keywords.Keywords),
-		ContentRatings: map[string]string{},
-		Cast:           castOf(m.Credits.Cast), Crew: crewOf(m.Credits.Crew),
-		Community: m.community(), Images: imagesOf(imgs, m.OriginalLanguage),
-		Trailers: trailersOf(m.Videos.Results, lang), Recommendations: m.Recommendations.ids(),
-	}
+	d := baseDescription(
+		cmp.Or(m.Title, tr.Data.Title, m.OriginalTitle), m.OriginalTitle, m.OriginalLanguage,
+		m.ReleaseDate, cmp.Or(m.Overview, tr.Data.Overview),
+		m.Genres, m.ProductionCompanies, m.Keywords.Keywords, m.Credits, m.community(),
+		imgs, m.Videos.Results, m.Recommendations, lang,
+	)
 	for _, a := range m.AlternativeTitles.Titles {
 		d.AltTitles = append(d.AltTitles, a.Title)
 	}
@@ -199,16 +209,12 @@ func (t *tmdb) describeSeries(ctx context.Context, sr *tmdbSeries, lang string) 
 		return nil, err
 	}
 	tr := translated(sr.Translations, sr.OriginalLanguage)
-	d := &description{
-		Title:         cmp.Or(sr.Name, tr.Data.Name, sr.OriginalName),
-		OriginalTitle: sr.OriginalName, OriginalLanguage: sr.OriginalLanguage,
-		ReleaseDate: sr.FirstAirDate, Overview: cmp.Or(sr.Overview, tr.Data.Overview),
-		Genres: tmdbNames(sr.Genres), Companies: tmdbNames(sr.Networks), Tags: tmdbNames(sr.Keywords.Results),
-		ContentRatings: map[string]string{},
-		Cast:           castOf(sr.Credits.Cast), Crew: crewOf(sr.Credits.Crew),
-		Community: sr.community(), Images: imagesOf(imgs, sr.OriginalLanguage),
-		Trailers: trailersOf(sr.Videos.Results, lang), Recommendations: sr.Recommendations.ids(),
-	}
+	d := baseDescription(
+		cmp.Or(sr.Name, tr.Data.Name, sr.OriginalName), sr.OriginalName, sr.OriginalLanguage,
+		sr.FirstAirDate, cmp.Or(sr.Overview, tr.Data.Overview),
+		sr.Genres, sr.Networks, sr.Keywords.Results, sr.Credits, sr.community(),
+		imgs, sr.Videos.Results, sr.Recommendations, lang,
+	)
 	for _, a := range sr.AlternativeTitles.Results {
 		d.AltTitles = append(d.AltTitles, a.Title)
 	}
@@ -220,7 +226,7 @@ func (t *tmdb) describeSeries(ctx context.Context, sr *tmdbSeries, lang string) 
 	return d, nil
 }
 
-func (t *tmdb) Images(ctx context.Context, r workRef, lang string) (providerImages, error) {
+func (t *tmdb) images(ctx context.Context, r workRef, lang string) (providerImages, error) {
 	kind, tmdbID, err := t.lookup(ctx, r)
 	if err != nil {
 		return providerImages{}, err
@@ -288,7 +294,7 @@ func (t *tmdb) get(ctx context.Context, path string, params url.Values, ttl func
 	return nil
 }
 
-func (t *tmdb) Search(ctx context.Context, kind catalog.WorkKind, q Query, lang string) ([]Match, error) {
+func (t *tmdb) search(ctx context.Context, kind catalog.WorkKind, q Query, lang string) ([]Match, error) {
 	p := url.Values{"query": {q.Title}, "language": {lang}, "include_adult": {"false"}}
 	path := "/search/movie"
 	if kind == catalog.KindSeries {
@@ -327,8 +333,8 @@ func (t *tmdb) Search(ctx context.Context, kind catalog.WorkKind, q Query, lang 
 	return out, nil
 }
 
-// Resolve turns any supported ID into a match that carries the TMDb ID.
-func (t *tmdb) Resolve(ctx context.Context, x catalog.ExternalID, lang string) (Match, error) {
+// resolve turns any supported ID into a match that carries the TMDb ID.
+func (t *tmdb) resolve(ctx context.Context, x catalog.ExternalID, lang string) (Match, error) {
 	tmdbID, err := t.tmdbID(ctx, x)
 	if err != nil {
 		return Match{}, err
@@ -455,17 +461,20 @@ func (t *tmdb) movie(ctx context.Context, tmdbID, lang string) (*tmdbMovie, erro
 	return &m, nil
 }
 
-// movieImages returns a movie's images. Usually these are the images in its
-// details. For a movie made in another language (see allLanguages), it
-// fetches every image TMDb has, cached as long as the details.
-func (t *tmdb) movieImages(ctx context.Context, m *tmdbMovie, lang string) (tmdbImageSet, error) {
-	if !allLanguages(lang, m.OriginalLanguage) {
-		return m.Images, nil
+// tmdbImagesFor returns a movie's or series' images. Usually these are the
+// images in its details. For a work made in another language (see
+// allLanguages), it fetches every image TMDb has, cached with ttl.
+func (t *tmdb) tmdbImagesFor(ctx context.Context, path, lang, origLang string, embedded tmdbImageSet, ttl time.Duration) (tmdbImageSet, error) {
+	if !allLanguages(lang, origLang) {
+		return embedded, nil
 	}
 	var out tmdbImageSet
-	ttl := fixed(movieTTL(m.ReleaseDate, time.Now()))
-	err := t.get(ctx, "/movie/"+strconv.Itoa(m.ID)+"/images", nil, ttl, &out)
+	err := t.get(ctx, path, nil, fixed(ttl), &out)
 	return out, err
+}
+
+func (t *tmdb) movieImages(ctx context.Context, m *tmdbMovie, lang string) (tmdbImageSet, error) {
+	return t.tmdbImagesFor(ctx, "/movie/"+strconv.Itoa(m.ID)+"/images", lang, m.OriginalLanguage, m.Images, movieTTL(m.ReleaseDate, time.Now()))
 }
 
 func (t *tmdb) series(ctx context.Context, tmdbID, lang string) (*tmdbSeries, error) {
@@ -483,14 +492,8 @@ func (t *tmdb) series(ctx context.Context, tmdbID, lang string) (*tmdbSeries, er
 	return &s, nil
 }
 
-// seriesImages returns a series' images, as movieImages does for a movie.
 func (t *tmdb) seriesImages(ctx context.Context, s *tmdbSeries, lang string) (tmdbImageSet, error) {
-	if !allLanguages(lang, s.OriginalLanguage) {
-		return s.Images, nil
-	}
-	var out tmdbImageSet
-	err := t.get(ctx, fmt.Sprintf("/tv/%d/images", s.ID), nil, fixed(seriesTTL(s.ended())), &out)
-	return out, err
+	return t.tmdbImagesFor(ctx, fmt.Sprintf("/tv/%d/images", s.ID), lang, s.OriginalLanguage, s.Images, seriesTTL(s.ended()))
 }
 
 func (t *tmdb) season(ctx context.Context, s *tmdbSeries, n int, lang string) (*tmdbSeason, error) {

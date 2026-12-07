@@ -105,14 +105,7 @@ func (s *Service) scanLocal(w catalog.Work, folderPath string, files []string, o
 			if own {
 				d.nfo(out, dir, "movie.nfo")
 			}
-			for kind, names := range localArtworkNames {
-				for _, n := range names {
-					d.artwork(out, kind, dir, base+"-"+n)
-					if own {
-						d.artwork(out, kind, dir, n)
-					}
-				}
-			}
+			d.standardArtwork(out, dir, base, own)
 		}
 	case catalog.KindSeries, catalog.KindSeason:
 		for _, folder := range seriesFolders(files) {
@@ -124,11 +117,7 @@ func (s *Service) scanLocal(w catalog.Work, folderPath string, files []string, o
 				continue
 			}
 			d.nfo(out, folder, "tvshow.nfo")
-			for kind, names := range localArtworkNames {
-				for _, n := range names {
-					d.artwork(out, kind, folder, n)
-				}
-			}
+			d.standardArtwork(out, folder, "", true)
 		}
 	case catalog.KindEpisode:
 		for _, f := range files {
@@ -140,6 +129,19 @@ func (s *Service) scanLocal(w catalog.Work, folderPath string, files []string, o
 		d.bookCovers(out, files)
 	}
 	return nil
+}
+
+func (d *dirs) standardArtwork(out *local, dir, base string, includeFolderNames bool) {
+	for kind, names := range localArtworkNames {
+		for _, n := range names {
+			if base != "" {
+				d.artwork(out, kind, dir, base+"-"+n)
+			}
+			if includeFolderNames {
+				d.artwork(out, kind, dir, n)
+			}
+		}
+	}
 }
 
 // splitMedia splits a media file's path into its folder and its name

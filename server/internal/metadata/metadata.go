@@ -174,7 +174,7 @@ func (s *Service) SearchSeries(ctx context.Context, q Query) ([]Match, error) {
 
 // search backs SearchMovies and SearchSeries.
 func (s *Service) search(ctx context.Context, kind catalog.WorkKind, q Query) ([]Match, error) {
-	return s.video.Search(ctx, kind, q, s.language(q.Language))
+	return s.video.search(ctx, kind, q, s.language(q.Language))
 }
 
 // Resolve looks up a movie or series by an ID from a path, a hint file or
@@ -182,7 +182,7 @@ func (s *Service) search(ctx context.Context, kind catalog.WorkKind, q Query) ([
 // (TMDb finds IMDb and TVDB IDs). The match always carries the provider's
 // own ID. lang is the library's metadata language; empty is the server's.
 func (s *Service) Resolve(ctx context.Context, x catalog.ExternalID, lang string) (Match, error) {
-	return s.video.Resolve(ctx, x, s.language(lang))
+	return s.video.resolve(ctx, x, s.language(lang))
 }
 
 // Episodes lists a series' episodes in the given ordering. series must be
@@ -192,7 +192,7 @@ func (s *Service) Resolve(ctx context.Context, x catalog.ExternalID, lang string
 // when an episode is missing. lang is the library's metadata language; empty
 // means the server's.
 func (s *Service) Episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, maxAge time.Duration) ([]Episode, error) {
-	return s.video.Episodes(ctx, series, o, s.language(lang), freshness{MaxAge: maxAge})
+	return s.video.episodes(ctx, series, o, s.language(lang), freshness{MaxAge: maxAge})
 }
 
 // EpisodeGroups returns the IDs of a series' episode groups. These are the
@@ -200,7 +200,7 @@ func (s *Service) Episodes(ctx context.Context, series catalog.ExternalID, o Ord
 // provider's series ID. The groups are fetched in lang, as a refresh fetches
 // them; empty lang means the server's metadata language.
 func (s *Service) EpisodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error) {
-	return s.video.EpisodeGroups(ctx, series, s.language(lang))
+	return s.video.episodeGroups(ctx, series, s.language(lang))
 }
 
 // language returns lang, a library's metadata language, or the server's

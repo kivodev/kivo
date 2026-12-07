@@ -133,7 +133,7 @@ func (f *fetcher) answer(ctx context.Context, r request) ([]byte, error) {
 		}
 		return nil, err
 	}
-	body, err := f.once(ctx, r.provider+" "+r.url, func() ([]byte, error) { return f.remote(ctx, r) })
+	body, err := f.once(ctx, r.provider+" "+r.name(), func() ([]byte, error) { return f.remote(ctx, r) })
 	if errors.Is(err, ErrUnavailable) && stale != nil {
 		return cachedResult(*stale)
 	}

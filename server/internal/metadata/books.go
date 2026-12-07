@@ -41,7 +41,7 @@ func (s *Service) SearchBooks(ctx context.Context, work id.ID, q BookQuery) ([]M
 	if err != nil {
 		return nil, err
 	}
-	books, err := s.books.Search(ctx, country, q, freshness{})
+	books, err := s.books.search(ctx, country, q, freshness{})
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) LookupBook(ctx context.Context, work id.ID, asin string) (Matc
 	if err != nil {
 		return Match{}, err
 	}
-	b, err := s.books.Book(ctx, country, asin, freshness{})
+	b, err := s.books.book(ctx, country, asin, freshness{})
 	if err != nil {
 		return Match{}, err
 	}
@@ -233,9 +233,9 @@ func (s *Service) describeBook(ctx context.Context, w catalog.Work, country stri
 	if err != nil {
 		return out, err
 	}
-	fillBook(m, b, s.books.Name())
+	fillBook(m, b, provAudible)
 	if b != nil && b.Cover != nil {
-		out.found = &found{artwork: map[string][]remoteImage{artworkPoster: {{provider: s.books.Name(), url: *b.Cover}}}}
+		out.found = &found{artwork: map[string][]remoteImage{artworkPoster: {{provider: provAudible, url: *b.Cover}}}}
 	}
 	for _, a := range authors {
 		for _, ids := range m.Book.AuthorIDs {
@@ -260,7 +260,7 @@ func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catal
 		if len(m.Book.Authors) > 0 {
 			author = m.Book.Authors[0]
 		}
-		results, err := s.books.Search(ctx, country, BookQuery{Title: searchTitle(m.Title), Author: author}, fr)
+		results, err := s.books.search(ctx, country, BookQuery{Title: searchTitle(m.Title), Author: author}, fr)
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return nil, nil, err
 		}
@@ -272,7 +272,7 @@ func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catal
 	if asin == "" {
 		return nil, nil, nil
 	}
-	b, err := s.books.Book(ctx, country, asin, fr)
+	b, err := s.books.book(ctx, country, asin, fr)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil, nil
 	}
@@ -284,7 +284,7 @@ func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catal
 		if a.ID == "" {
 			continue
 		}
-		au, err := s.books.Author(ctx, country, a.ID, fr)
+		au, err := s.books.author(ctx, country, a.ID, fr)
 		switch {
 		case errors.Is(err, ErrNotFound):
 			continue
@@ -408,7 +408,7 @@ func (s *Service) keepBook(ctx context.Context, w catalog.Work, out *bookDescrip
 	}
 	for _, r := range rows {
 		if r.Kind == artworkPoster && r.Source == sourceProvider {
-			out.found = &found{artwork: map[string][]remoteImage{artworkPoster: {{provider: s.books.Name(), url: r.Origin}}}}
+			out.found = &found{artwork: map[string][]remoteImage{artworkPoster: {{provider: provAudible, url: r.Origin}}}}
 		}
 	}
 	return nil

@@ -30,9 +30,6 @@ var artworkKinds = map[catalog.WorkKind][]string{
 	catalog.KindBook:    {artworkPoster},
 }
 
-// choosable returns the artwork kinds an admin can choose for a kind of work.
-func choosable(k catalog.WorkKind) []string { return artworkKinds[k] }
-
 // MaxUpload is the largest image UploadArtwork takes, in bytes.
 const MaxUpload = maxImageBytes
 
@@ -73,19 +70,9 @@ type choice struct {
 func (s *Service) Artwork(ctx context.Context, v users.Viewer, work id.ID, kind string) ([]Artwork, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
-		return nil, err
-	}
-	w, err := s.deps.Catalog.Work(ctx, work)
+	w, kinds, err := s.artworkWork(ctx, v, work, kind, "type")
 	if err != nil {
-		return nil, notFound(err)
-	}
-	kinds := choosable(w.Kind)
-	if kind != "" {
-		if !slices.Contains(kinds, kind) {
-			return nil, fault.About(fmt.Errorf("%w: %s for a %s", ErrNoSuchArtwork, kind, w.Kind), fault.Field{Name: "type", Code: "invalid"})
-		}
-		kinds = []string{kind}
+		return nil, err
 	}
 	remote, err := s.providerChoices(ctx, w)
 	if err != nil {
@@ -129,7 +116,7 @@ func (s *Service) providerChoices(ctx context.Context, w catalog.Work) (map[stri
 	if err != nil || !ok {
 		return nil, err
 	}
-	imgs, err := s.video.Images(ctx, r, lang)
+	imgs, err := s.video.images(ctx, r, lang)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
@@ -140,12 +127,33 @@ func (s *Service) providerChoices(ctx context.Context, w catalog.Work) (map[stri
 	for kind, list := range imagesByKind(imgs) {
 		for _, img := range ranked(kind, list, lang, imgs.Original) {
 			out[kind] = append(out[kind], choice{
-				source: sourceProvider, provider: s.video.Name(), origin: img.URL, preview: img.Preview, lang: img.Language,
+				source: sourceProvider, provider: provTMDb, origin: img.URL, preview: img.Preview, lang: img.Language,
 				width: img.Width, height: img.Height,
 			})
 		}
 	}
 	return out, nil
+}
+
+// artworkWork checks viewer visibility, loads work, and validates kind against
+// the work's choosable artwork kinds. When fieldName is "type" (listing), an
+// empty kind selects all choosable kinds; otherwise kind is required.
+func (s *Service) artworkWork(ctx context.Context, v users.Viewer, work id.ID, kind, fieldName string) (catalog.Work, []string, error) {
+	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
+		return catalog.Work{}, nil, err
+	}
+	w, err := s.deps.Catalog.Work(ctx, work)
+	if err != nil {
+		return catalog.Work{}, nil, notFound(err)
+	}
+	kinds := artworkKinds[w.Kind]
+	if kind == "" && fieldName == "type" {
+		return w, kinds, nil
+	}
+	if !slices.Contains(kinds, kind) {
+		return catalog.Work{}, nil, fault.About(fmt.Errorf("%w: %s for a %s", ErrNoSuchArtwork, kind, w.Kind), fault.Field{Name: fieldName, Code: "invalid"})
+	}
+	return w, []string{kind}, nil
 }
 
 // SelectArtwork fetches a provider image URL and makes it the work's chosen
@@ -154,20 +162,13 @@ func (s *Service) providerChoices(ctx context.Context, w catalog.Work) (map[stri
 func (s *Service) SelectArtwork(ctx context.Context, v users.Viewer, work id.ID, kind, rawURL string) (Artwork, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
+	if _, _, err := s.artworkWork(ctx, v, work, kind, "/type"); err != nil {
 		return Artwork{}, err
 	}
-	w, err := s.deps.Catalog.Work(ctx, work)
-	if err != nil {
-		return Artwork{}, notFound(err)
+	if !s.video.owns(rawURL) {
+		return Artwork{}, fault.About(fault.New(fault.Invalid, "artwork URL is not from "+provTMDb), fault.Field{Name: "/url", Code: "invalid"})
 	}
-	if !slices.Contains(choosable(w.Kind), kind) {
-		return Artwork{}, fault.About(fmt.Errorf("%w: %s for a %s", ErrNoSuchArtwork, kind, w.Kind), fault.Field{Name: "/type", Code: "invalid"})
-	}
-	if !s.video.Owns(rawURL) {
-		return Artwork{}, fault.About(fault.New(fault.Invalid, "artwork URL is not from "+s.video.Name()), fault.Field{Name: "/url", Code: "invalid"})
-	}
-	data, err := s.fetcher.fetch(ctx, request{provider: s.video.Name(), url: rawURL})
+	data, err := s.fetcher.fetch(ctx, request{provider: provTMDb, url: rawURL})
 	if err != nil {
 		return Artwork{}, err
 	}
@@ -185,15 +186,8 @@ func (s *Service) SelectArtwork(ctx context.Context, v users.Viewer, work id.ID,
 // and the original is kept in the image directory so the cache can be
 // rebuilt. The work must be one the Viewer can see.
 func (s *Service) UploadArtwork(ctx context.Context, v users.Viewer, work id.ID, kind string, data []byte) (Artwork, error) {
-	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
+	if _, _, err := s.artworkWork(ctx, v, work, kind, "/type"); err != nil {
 		return Artwork{}, err
-	}
-	w, err := s.deps.Catalog.Work(ctx, work)
-	if err != nil {
-		return Artwork{}, notFound(err)
-	}
-	if !slices.Contains(choosable(w.Kind), kind) {
-		return Artwork{}, fault.About(fmt.Errorf("%w: %s for a %s", ErrNoSuchArtwork, kind, w.Kind), fault.Field{Name: "/type", Code: "invalid"})
 	}
 	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[http.DetectContentType(data)]
 	if ext == "" {
@@ -260,8 +254,8 @@ func (s *Service) uploadPath(name string) string {
 // providerOf names the provider of an artwork URL. It returns the video
 // provider's name if it owns the URL, and empty otherwise.
 func (s *Service) providerOf(u string) string {
-	if s.video.Owns(u) {
-		return s.video.Name()
+	if s.video.owns(u) {
+		return provTMDb
 	}
 	return ""
 }

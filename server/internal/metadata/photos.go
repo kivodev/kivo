@@ -29,7 +29,7 @@ type photoPlan struct {
 func (s *Service) planPhotos(ctx context.Context, authors []*providerAuthor) ([]photoPlan, error) {
 	var plans []photoPlan
 	for _, a := range authors {
-		p := photoPlan{person: catalog.ExternalID{Provider: s.books.Name(), Kind: kindAuthor, ID: a.ID}, describe: true}
+		p := photoPlan{person: catalog.ExternalID{Provider: provAudible, Kind: kindAuthor, ID: a.ID}, describe: true}
 		if a.Bio != nil {
 			p.bio = *a.Bio
 		}
@@ -43,7 +43,7 @@ func (s *Service) planPhotos(ctx context.Context, authors []*providerAuthor) ([]
 			p.remove = have
 		case have && cur.Origin == *a.Image && s.present(cur):
 		default:
-			img, err := s.encodeRemote(ctx, personPhoto, remoteImage{provider: s.books.Name(), url: *a.Image})
+			img, err := s.encodeRemote(ctx, personPhoto, remoteImage{provider: provAudible, url: *a.Image})
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}

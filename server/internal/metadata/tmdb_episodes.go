@@ -93,7 +93,7 @@ func (t *tmdb) aired(ctx context.Context, s *tmdbSeries, lang string) ([]*tmdbSe
 // are a DVD order when the series has none or several, or an episode group
 // TMDb no longer lists. Absolute order without an absolute group numbers the
 // aired episodes instead.
-func (t *tmdb) Episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, fr freshness) ([]Episode, error) {
+func (t *tmdb) episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, fr freshness) ([]Episode, error) {
 	if !tmdbSeriesID(series) {
 		return nil, fmt.Errorf("%w: %s %s", ErrNotFound, series.Provider, series.Kind)
 	}
@@ -145,8 +145,8 @@ func (t *tmdb) airedEpisodes(ctx context.Context, s *tmdbSeries, lang string) ([
 	return out, nil
 }
 
-// EpisodeGroups returns the IDs of a TMDb series' episode groups.
-func (t *tmdb) EpisodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error) {
+// episodeGroups returns the IDs of a TMDb series' episode groups.
+func (t *tmdb) episodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error) {
 	if !tmdbSeriesID(series) {
 		return nil, fmt.Errorf("%w: %s %s", ErrNotFound, series.Provider, series.Kind)
 	}

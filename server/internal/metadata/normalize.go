@@ -52,7 +52,7 @@ func (s *Service) fromProviders(ctx context.Context, w catalog.Work, lang, count
 	if err != nil || !ok {
 		return nil, err
 	}
-	d, err := s.video.Describe(ctx, r, lang, fr)
+	d, err := s.video.describe(ctx, r, lang, fr)
 	if errors.Is(err, ErrNotFound) {
 		return nil, nil
 	}
@@ -115,7 +115,7 @@ func (s *Service) providerArtwork(imgs providerImages, lang string) map[string][
 	out := map[string][]remoteImage{}
 	for kind, list := range imagesByKind(imgs) {
 		for _, img := range ranked(kind, list, lang, imgs.Original) {
-			out[kind] = append(out[kind], remoteImage{provider: s.video.Name(), url: img.URL})
+			out[kind] = append(out[kind], remoteImage{provider: provTMDb, url: img.URL})
 		}
 	}
 	return out
@@ -222,7 +222,7 @@ func (s *Service) photosOf(cast, crew []providerPerson) []remotePhoto {
 			return
 		}
 		seen[p.IDs[0]] = true
-		out = append(out, remotePhoto{person: p.IDs[0], image: remoteImage{provider: s.video.Name(), url: p.Photo}})
+		out = append(out, remotePhoto{person: p.IDs[0], image: remoteImage{provider: provTMDb, url: p.Photo}})
 	}
 	for _, c := range cast[:min(len(cast), maxCastPhotos)] {
 		add(c)

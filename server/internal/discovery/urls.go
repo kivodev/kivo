@@ -96,6 +96,10 @@ var (
 	vpnIfaces     = []string{"tailscale", "wg"}
 )
 
+func usableIPv4(ip netip.Addr) bool {
+	return ip.Is4() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
+}
+
 // lanIfaces returns the interfaces the server is advertised on. Those are
 // the interfaces that carry multicast and have an IPv4 address a LAN device
 // can reach. Virtual interfaces and VPN tunnels are left out.
@@ -107,10 +111,7 @@ func lanIfaces(ifs []netIface) []string {
 		if !i.multicast || name == "lo" || slices.ContainsFunc(virtualIfaces, hasPrefix) || slices.ContainsFunc(vpnIfaces, hasPrefix) {
 			continue
 		}
-		if slices.ContainsFunc(i.addrs, func(p netip.Prefix) bool {
-			ip := p.Addr()
-			return ip.Is4() && !ip.IsLoopback() && !ip.IsLinkLocalUnicast()
-		}) {
+		if slices.ContainsFunc(i.addrs, func(p netip.Prefix) bool { return usableIPv4(p.Addr()) }) {
 			out = append(out, i.name)
 		}
 	}
@@ -137,7 +138,7 @@ func lanAddrs(ifs []netIface, near netip.Addr, local []netip.Prefix) []netip.Add
 		vpn := slices.ContainsFunc(vpnIfaces, hasPrefix)
 		for _, p := range i.addrs {
 			ip := p.Addr()
-			if !ip.Is4() || ip.IsLoopback() || ip.IsLinkLocalUnicast() {
+			if !usableIPv4(ip) {
 				continue
 			}
 			mine := p.Masked().Contains(near)

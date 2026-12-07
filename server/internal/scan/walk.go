@@ -139,27 +139,30 @@ func (r *run) leaveOut(ctx context.Context, dir string) error {
 	return nil
 }
 
-// list reads one directory. It records the directory's videos, committed
-// at once, with probe jobs for new and changed ones. It attaches subtitle
-// files, notices changed NFO and artwork files, and finds files and
-// directories that are gone.
-func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, error) {
+// dirEntries holds the classified contents of one listed directory.
+type dirEntries struct {
+	obs      []catalog.FileObservation
+	present  map[string]bool
+	subtitle []subFile
+	hash     string
+	subdirs  []string
+}
+
+// readEntries reads and classifies every entry in dir. ok is false if dir or
+// any of its entries couldn't be read, in which case r.unread has already been
+// recorded and the caller must leave the directory's catalogued state alone.
+func (r *run) readEntries(ctx context.Context, dir string) (dirEntries, bool) {
 	entries, err := fs.ReadDir(r.fsys, dir)
 	if err != nil {
 		// Often a permissions mistake, or a share that dropped out.
 		r.unread(ctx, dir, err)
-		return nil, nil
+		return dirEntries{}, false
 	}
 	if ignored(entries) {
 		entries = nil // treat it as empty, so what was catalogued below it is gone
 	}
-	var (
-		obs      []catalog.FileObservation
-		present  = map[string]bool{}
-		subtitle []subFile
-		metadata []string
-		subdirs  []string
-	)
+	out := dirEntries{present: map[string]bool{}}
+	var metadata []string
 	for _, e := range entries {
 		name := e.Name()
 		rel := join(dir, name)
@@ -174,14 +177,13 @@ func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, 
 			// An entry that can't be examined isn't known to be gone, so
 			// the listing can't settle anything.
 			r.unread(ctx, dir, err)
-			return nil, nil
+			return dirEntries{}, false
 		}
 		if e.Type()&fs.ModeSymlink != 0 {
 			// os.Root refuses links that leave the folder, so those are
 			// skipped.
 			if info, err = fs.Stat(r.fsys, rel); err != nil {
-				r.linkOut = true
-				r.s.setProblem("symlink:"+r.folder.ID.String(), activity.Problem{
+				activity.Record(r.s.deps.Problems, ctx, activity.Problem{
 					Component: "scan", Code: "symlinkSkipped", Severity: activity.Info, RaisedAt: time.Now(),
 					Message: fmt.Sprintf("Skipped %s in %s: the symlink points outside the library folder.", rel, r.folder.Path),
 				})
@@ -190,30 +192,42 @@ func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, 
 		}
 		switch {
 		case info.IsDir():
-			subdirs = append(subdirs, rel)
+			out.subdirs = append(out.subdirs, rel)
 			if isSubsDir(name) {
-				subtitle = append(subtitle, r.listSubs(rel)...)
+				out.subtitle = append(out.subtitle, r.listSubs(rel)...)
 			}
 		case r.files.isMedia(name):
-			present[rel] = true
-			obs = append(obs, catalog.FileObservation{RelPath: rel, Size: info.Size(), MTime: info.ModTime()})
+			out.present[rel] = true
+			out.obs = append(out.obs, catalog.FileObservation{RelPath: rel, Size: info.Size(), MTime: info.ModTime()})
 		case r.files.isSubtitle(name):
-			subtitle = append(subtitle, subFile{rel: rel})
+			out.subtitle = append(out.subtitle, subFile{rel: rel})
 		case r.files.isMetadata(name):
 			metadata = append(metadata, fmt.Sprintf("%s@%d", name, info.ModTime().UnixMilli()))
 		}
 	}
 	slices.Sort(metadata)
-	hash := strings.Join(metadata, "|")
+	out.hash = strings.Join(metadata, "|")
+	return out, true
+}
+
+// list reads one directory. It records the directory's videos, committed
+// at once, with probe jobs for new and changed ones. It attaches subtitle
+// files, notices changed NFO and artwork files, and finds files and
+// directories that are gone.
+func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, error) {
+	d, ok := r.readEntries(ctx, dir)
+	if !ok {
+		return nil, nil
+	}
 	_, wasKnown := r.known[dir]
-	metadataChanged := wasKnown && r.known[dir].LocalMetadataHash != hash
+	metadataChanged := wasKnown && r.known[dir].LocalMetadataHash != d.hash
 
 	catalogued, err := r.s.deps.Catalog.FilesIn(ctx, r.folder.ID, dir)
 	if err != nil {
 		return nil, err
 	}
 	err = r.s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		states, err := r.s.deps.Catalog.UpsertFiles(ctx, tx, r.folder.ID, obs)
+		states, err := r.s.deps.Catalog.UpsertFiles(ctx, tx, r.folder.ID, d.obs)
 		if err != nil {
 			return err
 		}
@@ -225,7 +239,7 @@ func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, 
 			case metadataChanged:
 				reidentify = append(reidentify, st.ID)
 			}
-			if err := r.s.deps.Catalog.SetExternalSubtitles(ctx, tx, st.ID, attach(st.RelPath, subtitle)); err != nil {
+			if err := r.s.deps.Catalog.SetExternalSubtitles(ctx, tx, st.ID, attach(st.RelPath, d.subtitle)); err != nil {
 				return err
 			}
 		}
@@ -248,19 +262,19 @@ func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, 
 	// everything under a known subdirectory that no longer exists. They are
 	// marked at the end of the run.
 	for _, f := range catalogued {
-		if f.Present && !present[f.RelPath] {
+		if f.Present && !d.present[f.RelPath] {
 			r.gone = append(r.gone, f)
 		}
 	}
 	for _, sub := range r.kids[dir] {
-		if !slices.Contains(subdirs, sub) {
+		if !slices.Contains(d.subdirs, sub) {
 			if err := r.leaveOut(ctx, sub); err != nil {
 				return nil, err
 			}
 		}
 	}
-	r.listed[dir] = dirState{mtime: mtime, localMetadataHash: hash}
-	return subdirs, nil
+	r.listed[dir] = dirState{mtime: mtime, localMetadataHash: d.hash}
+	return d.subdirs, nil
 }
 
 // listSubs lists a Subs or Subtitles folder for subtitle files.

@@ -18,7 +18,7 @@ func Of(set, commit string) string {
 	if set != "" {
 		return set
 	}
-	v, _ := Parse(latest)
+	v, _ := parse(latest)
 	out := fmt.Sprintf("%d.%d.%d-dev", v.num[0], v.num[1], v.num[2]+1)
 	if commit != "" && identifiers(commit) != nil {
 		out += "+" + commit
@@ -32,10 +32,10 @@ type semver struct {
 	pre bool   // a prerelease
 }
 
-// Parse reads a semantic version, such as 0.4.0, 0.3.1-dev+56c0018d or
+// parse reads a semantic version, such as 0.4.0, 0.3.1-dev+56c0018d or
 // 0.3.0+78, with or without a leading v. Its build metadata, after the +,
 // plays no part in comparing.
-func Parse(s string) (semver, bool) {
+func parse(s string) (semver, bool) {
 	s = strings.TrimPrefix(s, "v")
 	s, build, hasBuild := strings.Cut(s, "+")
 	if hasBuild && identifiers(build) == nil {
@@ -77,11 +77,11 @@ func (v semver) compare(w semver) int {
 	return 1
 }
 
-// Newer reports whether version a is newer than b. A version Parse can't
+// Newer reports whether version a is newer than b. A version parse can't
 // read is never newer, nor older.
 func Newer(a, b string) bool {
-	x, ok1 := Parse(a)
-	y, ok2 := Parse(b)
+	x, ok1 := parse(a)
+	y, ok2 := parse(b)
 	return ok1 && ok2 && x.compare(y) > 0
 }
 

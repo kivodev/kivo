@@ -152,7 +152,7 @@ func (r *Runner) every(t *task) time.Duration {
 
 // window is the maintenance window in the settings, read each time so a
 // change applies without a restart.
-func (r *Runner) window() Window {
+func (r *Runner) window() window {
 	st := r.settings.Get()
-	return Window{Start: st.MaintenanceStart, End: st.MaintenanceEnd}
+	return window{Start: st.MaintenanceStart, End: st.MaintenanceEnd}
 }

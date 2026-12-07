@@ -45,7 +45,7 @@ func (p Parser) Dir(name string) DirGuess {
 	s := matchForm(name)
 	s, d.IDs = takeIDs(s)
 	s, d.Edition = takeEdition(s)
-	d.Title, d.Year, _ = titleYear(s, p.maxYear())
+	d.Title, d.Year = titleYear(s, p.maxYear())
 	d.Title, d.Country = takeCountry(d.Title)
 	return d
 }

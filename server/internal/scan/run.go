@@ -20,22 +20,21 @@ import (
 
 // run is one scan of one folder, or of one directory in it.
 type run struct {
-	s       *Scanner
-	folder  catalog.Folder
-	files   files // the names the library's kind catalogues
-	fsys    fs.FS
-	dir     string // where the run starts, or "." for the whole folder
-	full    bool   // whether every directory is listed, changed or not
-	now     time.Time
-	known   map[string]dbq.ListDirsRow // directories as of the last run
-	kids    map[string][]string        // known directories by parent, sorted
-	listed  map[string]dirState        // directories listed this run, to record at the end
-	seen    map[string]bool            // directories whose records stay: present this run, or unreadable
-	visits  map[dirKey]bool            // directories walked this run, by device and inode
-	linkOut bool                       // whether a link leaving the folder was skipped this run
-	gone    []catalog.FileRef          // files missing from where they were, with that path
-	added   int
-	failed  int // directories that couldn't be read this run
+	s      *Scanner
+	folder catalog.Folder
+	files  files // the names the library's kind catalogues
+	fsys   fs.FS
+	dir    string // where the run starts, or "." for the whole folder
+	full   bool   // whether every directory is listed, changed or not
+	now    time.Time
+	known  map[string]dbq.ListDirsRow // directories as of the last run
+	kids   map[string][]string        // known directories by parent, sorted
+	listed map[string]dirState        // directories listed this run, to record at the end
+	seen   map[string]bool            // directories whose records stay: present this run, or unreadable
+	visits map[dirKey]bool            // directories walked this run, by device and inode
+	gone   []catalog.FileRef          // files missing from where they were, with that path
+	added  int
+	failed int // directories that couldn't be read this run
 }
 
 // scan scans one library. It walks the library's folders, or only the

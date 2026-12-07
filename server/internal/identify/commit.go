@@ -104,46 +104,44 @@ func (i *Identifier) label(ctx context.Context, tx *store.Tx, u *unit, root id.I
 // placeFiles places the unit's files that aren't on its root work yet, and
 // counts the new ones. It labels each version with its edition.
 func (i *Identifier) placeFiles(ctx context.Context, tx *store.Tx, s *snapshot, ps placements, root id.ID) (added, error) {
-	u := s.unit
 	var news added
 	err := i.deps.Catalog.Batch(ctx, tx, func(b *catalog.Batch) error {
-		for _, e := range u.entries() {
-			pl := ps.of(e)
-			if pl != nil && !pl.foreign(root) {
-				if err := relabel(ctx, b, e, pl); err != nil {
-					return err
-				}
-				continue
-			}
-			works := regrouped(e, ps, root)
-			if works == nil {
-				var err error
-				if works, err = i.provisionalWorks(ctx, tx, u, e, root); err != nil {
-					return err
-				}
-			}
-			if pl != nil {
-				if _, err := b.ReassignVersion(ctx, pl.version, works); err != nil {
-					return err
-				}
-				if err := relabel(ctx, b, e, pl); err != nil {
-					return err
-				}
-				continue
-			}
-			if _, err := b.PutVersion(ctx, catalog.VersionInput{Parts: e.ids(), Works: works, Edition: e.edition}); err != nil {
+		for _, e := range s.unit.entries() {
+			if err := i.placeEntry(ctx, tx, b, s, ps, root, e, &news); err != nil {
 				return err
-			}
-			news.add(e, works)
-			if u.kind == catalog.KindVideo {
-				if err := i.describeVideo(ctx, tx, s, e, root); err != nil {
-					return err
-				}
 			}
 		}
 		return nil
 	})
 	return news, err
+}
+
+func (i *Identifier) placeEntry(ctx context.Context, tx *store.Tx, b *catalog.Batch, s *snapshot, ps placements, root id.ID, e *entry, news *added) error {
+	pl := ps.of(e)
+	if pl != nil && !pl.foreign(root) {
+		return relabel(ctx, b, e, pl)
+	}
+	works := regrouped(e, ps, root)
+	if works == nil {
+		var err error
+		if works, err = i.provisionalWorks(ctx, tx, s.unit, e, root); err != nil {
+			return err
+		}
+	}
+	if pl != nil {
+		if _, err := b.ReassignVersion(ctx, pl.version, works); err != nil {
+			return err
+		}
+		return relabel(ctx, b, e, pl)
+	}
+	if _, err := b.PutVersion(ctx, catalog.VersionInput{Parts: e.ids(), Works: works, Edition: e.edition}); err != nil {
+		return err
+	}
+	news.add(e, works)
+	if s.unit.kind == catalog.KindVideo {
+		return i.describeVideo(ctx, tx, s, e, root)
+	}
+	return nil
 }
 
 // relabel gives a placed version the edition label its files' names give

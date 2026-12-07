@@ -62,7 +62,7 @@ func (p Parser) Parse(rel string, kind Kind) Guess {
 }
 
 func (p Parser) parseMovie(s string, g *Guess) {
-	title, year, _ := titleYear(s, p.maxYear())
+	title, year := titleYear(s, p.maxYear())
 	g.Title, g.Year, g.Rule = title, year, "title"
 }
 
@@ -85,7 +85,7 @@ rules:
 			break rules
 		}
 	}
-	g.Title, g.Year, _ = titleYear(area, p.maxYear())
+	g.Title, g.Year = titleYear(area, p.maxYear())
 	if g.Season < 0 {
 		g.Season = 1
 		if inSeason {

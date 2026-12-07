@@ -44,82 +44,84 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, f *found, l l
 	for _, r := range rows {
 		cur[r.Kind] = r
 	}
-	now := time.Now()
+	now := time.Now().UnixMilli()
 	for _, kind := range artworkKinds[w.Kind] {
 		c, have := cur[kind]
-		replace := func(p dbq.InsertImageParams) {
-			p.WorkID, p.FetchedAt = w.ID, now.UnixMilli()
-			plan.add = append(plan.add, p)
-			if have {
-				plan.remove = append(plan.remove, c)
-			}
-		}
-		if have && c.Chosen {
-			// An admin's choice stays. Its files are only rebuilt if the
-			// cache lost them.
-			if s.present(c) {
-				continue
-			}
-			p, err := s.rebuild(ctx, c, l)
-			if err == nil {
-				p.Source, p.Origin, p.OriginMtime, p.Chosen = c.Source, c.Origin, c.OriginMtime, true
-				replace(p)
-				continue
-			}
-			if ctx.Err() != nil || errors.Is(err, ErrUnavailable) {
-				return plan, err
-			}
-			slog.WarnContext(ctx, "metadata: chosen artwork can't be made again", "work", w.ID, "kind", kind, "err", err)
-			continue
-		}
-
-		if lf, ok := l.artwork[kind]; ok {
-			mtime := lf.mtime.UnixMilli()
-			if have && c.Source == sourceLocal && c.Origin == lf.origin() && c.OriginMtime.Int64 == mtime && s.present(c) {
-				continue
-			}
-			p, err := s.encodeLocal(ctx, kind, lf)
-			if err == nil {
-				replace(p)
-				continue
-			}
-			if ctx.Err() != nil || !errors.Is(err, ErrBadImage) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrPermission) {
-				return plan, err
-			}
-			slog.WarnContext(ctx, "metadata: local artwork skipped", "file", lf.origin(), "err", err)
-		}
-
-		if c := l.cover; c != nil && kind == artworkPoster {
-			mtime := c.file.mtime.UnixMilli()
-			if have && c.file.origin() == cur[kind].Origin && cur[kind].OriginMtime.Int64 == mtime && s.present(cur[kind]) {
-				continue
-			}
-			p, err := s.encodeCover(ctx, *c)
-			if err == nil {
-				replace(p)
-				continue
-			}
-			if ctx.Err() != nil || !errors.Is(err, ErrBadImage) {
-				return plan, err
-			}
-			slog.WarnContext(ctx, "metadata: cover picture skipped", "file", c.file.origin(), "err", err)
-		}
-
-		var remotes []remoteImage
-		if f != nil {
-			remotes = f.artwork[kind]
-		}
-		p, gone, err := s.remoteArtwork(ctx, kind, remotes, c, have)
-		switch {
-		case err != nil:
+		add, remove, err := s.planKindArtwork(ctx, w, kind, c, have, f, l)
+		if err != nil {
 			return plan, err
-		case p != nil:
-			replace(*p)
-		case gone:
+		}
+		if add != nil {
+			add.WorkID, add.FetchedAt = w.ID, now
+			plan.add = append(plan.add, *add)
+		}
+		if remove && have {
 			plan.remove = append(plan.remove, c)
 		}
 	}
 	return plan, nil
+}
+
+// planKindArtwork picks one artwork kind in precedence order: an admin's
+// choice, a local file next to the media, an embedded book cover (poster
+// only), then the video provider's images.
+func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind string, cur dbq.Image, have bool, f *found, l local) (*dbq.InsertImageParams, bool, error) {
+	if have && cur.Chosen {
+		// An admin's choice stays. Its files are only rebuilt if the cache lost them.
+		if s.present(cur) {
+			return nil, false, nil
+		}
+		p, err := s.rebuild(ctx, cur, l)
+		if err == nil {
+			p.Source, p.Origin, p.OriginMtime, p.Chosen = cur.Source, cur.Origin, cur.OriginMtime, true
+			return &p, true, nil
+		}
+		if ctx.Err() != nil || errors.Is(err, ErrUnavailable) {
+			return nil, false, err
+		}
+		slog.WarnContext(ctx, "metadata: chosen artwork can't be made again", "work", w.ID, "kind", kind, "err", err)
+		return nil, false, nil
+	}
+
+	if lf, ok := l.artwork[kind]; ok {
+		mtime := lf.mtime.UnixMilli()
+		if have && cur.Source == sourceLocal && cur.Origin == lf.origin() && cur.OriginMtime.Int64 == mtime && s.present(cur) {
+			return nil, false, nil
+		}
+		p, err := s.encodeLocal(ctx, kind, lf)
+		if err == nil {
+			return &p, true, nil
+		}
+		if ctx.Err() != nil || !errors.Is(err, ErrBadImage) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrPermission) {
+			return nil, false, err
+		}
+		slog.WarnContext(ctx, "metadata: local artwork skipped", "file", lf.origin(), "err", err)
+	}
+
+	if cov := l.cover; cov != nil && kind == artworkPoster {
+		mtime := cov.file.mtime.UnixMilli()
+		if have && cov.file.origin() == cur.Origin && cur.OriginMtime.Int64 == mtime && s.present(cur) {
+			return nil, false, nil
+		}
+		p, err := s.encodeCover(ctx, *cov)
+		if err == nil {
+			return &p, true, nil
+		}
+		if ctx.Err() != nil || !errors.Is(err, ErrBadImage) {
+			return nil, false, err
+		}
+		slog.WarnContext(ctx, "metadata: cover picture skipped", "file", cov.file.origin(), "err", err)
+	}
+
+	var remotes []remoteImage
+	if f != nil {
+		remotes = f.artwork[kind]
+	}
+	p, gone, err := s.remoteArtwork(ctx, kind, remotes, cur, have)
+	if err != nil {
+		return nil, false, err
+	}
+	return p, p != nil || gone, nil
 }
 
 // remoteArtwork picks a kind's artwork from a provider's images, which are

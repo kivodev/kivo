@@ -120,20 +120,19 @@ func sxxYY(sc *scan, m []int, g *Guess) bool {
 	return true
 }
 
-func dateYMD(sc *scan, m []int, g *Guess) bool {
-	s := sc.s
-	if s[m[4]:m[5]] != s[m[8]:m[9]] || digitAt(s, m[11]) {
-		return false
-	}
-	return sc.p.airDate(atoi(s[m[2]:m[3]]), atoi(s[m[6]:m[7]]), atoi(s[m[10]:m[11]]), g)
-}
+func dateYMD(sc *scan, m []int, g *Guess) bool { return dateRule(sc, m, g, false) }
+func dateDMY(sc *scan, m []int, g *Guess) bool { return dateRule(sc, m, g, true) }
 
-func dateDMY(sc *scan, m []int, g *Guess) bool {
+func dateRule(sc *scan, m []int, g *Guess, dmy bool) bool {
 	s := sc.s
 	if s[m[4]:m[5]] != s[m[8]:m[9]] || digitAt(s, m[11]) {
 		return false
 	}
-	return sc.p.airDate(atoi(s[m[10]:m[11]]), atoi(s[m[6]:m[7]]), atoi(s[m[2]:m[3]]), g)
+	a, b, c := atoi(s[m[2]:m[3]]), atoi(s[m[6]:m[7]]), atoi(s[m[10]:m[11]])
+	if dmy {
+		return sc.p.airDate(c, b, a, g)
+	}
+	return sc.p.airDate(a, b, c, g)
 }
 
 // airDate sets g.AirDate when y-mo-d is a real date from 1900 to 14 days

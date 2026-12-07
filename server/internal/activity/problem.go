@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-// Severity orders problems on the problems page.
+// Severity classifies problems reported to the activity feed.
 type Severity int
 
 const (

@@ -284,25 +284,7 @@ func (i *Identifier) Unmatch(ctx context.Context, v users.Viewer, work id.ID) (i
 			}
 			q := dbq.New(tx)
 			for _, h := range held {
-				if w.Kind == catalog.KindSeries {
-					for _, e := range h.snap.unit.versions {
-						p := h.ps.of(e)
-						if p == nil || slices.ContainsFunc(p.works, func(x placedWork) bool { return x.root != work }) {
-							continue // not an episode of this series
-						}
-						works, err := i.parsedEpisodes(ctx, tx, work, e)
-						if err != nil {
-							return err
-						}
-						if slices.Equal(works, p.workIDs()) {
-							continue
-						}
-						if err := i.reassign(ctx, tx, b, p.version, works); err != nil {
-							return err
-						}
-					}
-				}
-				if err := putMatch(ctx, q, h.snap.lib.ID, h.snap.unit.subject, decision{source: sourceManual}, ""); err != nil {
+				if err := i.unmatchFolder(ctx, tx, b, q, w.Kind, work, h); err != nil {
 					return err
 				}
 			}
@@ -313,4 +295,26 @@ func (i *Identifier) Unmatch(ctx context.Context, v users.Viewer, work id.ID) (i
 		return id.ID{}, err
 	}
 	return work, nil
+}
+
+func (i *Identifier) unmatchFolder(ctx context.Context, tx *store.Tx, b *catalog.Batch, q *dbq.Queries, kind catalog.WorkKind, work id.ID, h folder) error {
+	if kind == catalog.KindSeries {
+		for _, e := range h.snap.unit.versions {
+			p := h.ps.of(e)
+			if p == nil || p.foreign(work) {
+				continue // not an episode of this series
+			}
+			works, err := i.parsedEpisodes(ctx, tx, work, e)
+			if err != nil {
+				return err
+			}
+			if slices.Equal(works, p.workIDs()) {
+				continue
+			}
+			if err := i.reassign(ctx, tx, b, p.version, works); err != nil {
+				return err
+			}
+		}
+	}
+	return putMatch(ctx, q, h.snap.lib.ID, h.snap.unit.subject, decision{source: sourceManual}, "")
 }

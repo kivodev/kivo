@@ -163,13 +163,12 @@ func (i *Identifier) Scanned(ctx context.Context, lib catalog.Library) error {
 	tasks.Progress(ctx, stepIdentify, 0, len(files))
 	sem := make(chan struct{}, identifyAtOnce)
 	var wg sync.WaitGroup
-	for _, f := range files {
+	for _, file := range files {
 		select {
 		case <-ctx.Done():
 		case sem <- struct{}{}:
-			wg.Add(1)
-			go func(file id.ID) {
-				defer func() { <-sem; wg.Done() }()
+			wg.Go(func() {
+				defer func() { <-sem }()
 				if err := i.identifyFolder(ctx, file); err != nil && ctx.Err() == nil {
 					slog.WarnContext(ctx, "identify: folder left for a later pass", "file", file, "err", err)
 				}
@@ -177,7 +176,7 @@ func (i *Identifier) Scanned(ctx context.Context, lib catalog.Library) error {
 				done++
 				tasks.Progress(ctx, stepIdentify, done, len(files))
 				mu.Unlock()
-			}(f)
+			})
 			continue
 		}
 		break

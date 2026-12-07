@@ -90,11 +90,6 @@ type tmdbVideos struct {
 	Results []tmdbVideo `json:"results"`
 }
 
-type tmdbExternalIDs struct {
-	IMDb string `json:"imdb_id"`
-	TVDB int    `json:"tvdb_id"`
-}
-
 // tmdbRecommendations is the first page of the titles TMDb recommends for
 // a movie or series, which its details append.
 type tmdbRecommendations struct {
@@ -158,7 +153,6 @@ type tmdbMovie struct {
 	Keywords struct {
 		Keywords []tmdbName `json:"keywords"`
 	} `json:"keywords"`
-	ExternalIDs     tmdbExternalIDs     `json:"external_ids"`
 	Images          tmdbImageSet        `json:"images"`
 	Translations    tmdbTranslations    `json:"translations"`
 	Videos          tmdbVideos          `json:"videos"`
@@ -191,7 +185,6 @@ type tmdbSeries struct {
 	Keywords struct {
 		Results []tmdbName `json:"results"`
 	} `json:"keywords"`
-	ExternalIDs     tmdbExternalIDs     `json:"external_ids"`
 	Images          tmdbImageSet        `json:"images"`
 	Translations    tmdbTranslations    `json:"translations"`
 	Videos          tmdbVideos          `json:"videos"`

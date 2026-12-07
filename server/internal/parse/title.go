@@ -39,8 +39,8 @@ func years(s string, maxYear int) []yearAt {
 // bracketed one wins, then the last one. A year with no title before it is
 // the title, as in "1923" or "2012 (2009)", so numeric titles stay
 // titles.
-func titleYear(s string, maxYear int) (title string, year, end int) {
-	end = firstTag(s)
+func titleYear(s string, maxYear int) (title string, year int) {
+	end := firstTag(s)
 	ys := years(s, maxYear)
 	word := strings.IndexFunc(s, isWord) // a year at or before this index has no title before it
 	if word < 0 {
@@ -63,15 +63,15 @@ func titleYear(s string, maxYear int) (title string, year, end int) {
 			y := &ys[i]
 			switch {
 			case y.start >= end && word < end:
-				return cleanTitle(s[:end]), y.year, end
+				return cleanTitle(s[:end]), y.year
 			case y.bracketed && y.start <= word && hasWord(s[y.end:]):
-				t, _, e := titleYear(s[y.end+1:], maxYear)
-				return t, y.year, y.end + 1 + e
+				t, _ := titleYear(s[y.end+1:], maxYear)
+				return t, y.year
 			}
 		}
-		return cleanTitle(s[:end]), 0, end
+		return cleanTitle(s[:end]), 0
 	}
-	return cleanTitle(s[:pick.start]), pick.year, pick.start
+	return cleanTitle(s[:pick.start]), pick.year
 }
 
 // cleanTitle turns the title part of a name into a title. Separators

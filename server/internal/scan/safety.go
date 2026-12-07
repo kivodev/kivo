@@ -46,7 +46,7 @@ func (s *Scanner) unreachable(ctx context.Context, folder catalog.Folder, cause 
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		return s.setFolderReachable(ctx, tx, folder.ID, false)
 	})
-	s.setProblem("unreachable:"+folder.ID.String(), activity.Problem{
+	activity.Record(s.deps.Problems, ctx, activity.Problem{
 		Component: "scan", Code: "folderUnreachable", Severity: activity.Warning, RaisedAt: time.Now(),
 		Message: fmt.Sprintf("Can't reach %s (%v). No items were removed.", folder.Path, cause),
 	})

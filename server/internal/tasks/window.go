@@ -2,13 +2,13 @@ package tasks
 
 import "time"
 
-// Window is the nightly maintenance window, in whole hours of the server's
+// window is the nightly maintenance window, in whole hours of the server's
 // local time. A night run begins while the window is open and ends when it
 // closes. An End that is not after Start falls on the next day.
-type Window struct{ Start, End int }
+type window struct{ Start, End int }
 
 // Contains reports whether t is inside the window.
-func (w Window) Contains(t time.Time) bool {
+func (w window) Contains(t time.Time) bool {
 	h := t.Local().Hour()
 	if w.Start < w.End {
 		return h >= w.Start && h < w.End
@@ -17,7 +17,7 @@ func (w Window) Contains(t time.Time) bool {
 }
 
 // Next is when the window next opens after t.
-func (w Window) Next(t time.Time) time.Time {
+func (w window) Next(t time.Time) time.Time {
 	t = t.Local()
 	open := time.Date(t.Year(), t.Month(), t.Day(), w.Start, 0, 0, 0, time.Local)
 	if open.After(t) {
@@ -27,7 +27,7 @@ func (w Window) Next(t time.Time) time.Time {
 }
 
 // Opened is when the window last opened at or before t.
-func (w Window) Opened(t time.Time) time.Time {
+func (w window) Opened(t time.Time) time.Time {
 	t = t.Local()
 	open := time.Date(t.Year(), t.Month(), t.Day(), w.Start, 0, 0, 0, time.Local)
 	if open.After(t) {

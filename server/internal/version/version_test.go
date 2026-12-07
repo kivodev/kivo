@@ -9,7 +9,7 @@ import (
 )
 
 func TestOf(t *testing.T) {
-	v, _ := Parse(latest)
+	v, _ := parse(latest)
 	next := fmt.Sprintf("%d.%d.%d", v.num[0], v.num[1], v.num[2]+1)
 	dev := next + "-dev"
 	for _, tc := range []struct{ set, commit, want string }{
@@ -83,13 +83,13 @@ func TestNewer(t *testing.T) {
 
 func TestParse(t *testing.T) {
 	for _, s := range []string{"0.4.0", "v0.4.0", "0.3.1-dev+56c0018d", "0.3.0+78", "1.0.0-rc.1"} {
-		if _, ok := Parse(s); !ok {
-			t.Errorf("Parse(%q) failed", s)
+		if _, ok := parse(s); !ok {
+			t.Errorf("parse(%q) failed", s)
 		}
 	}
 	for _, s := range []string{"", "dev", "0.4", "0.4.0.1", "0.4.x", "0.4.0-é", strings.Repeat("9", 30) + ".0.0"} {
-		if _, ok := Parse(s); ok {
-			t.Errorf("Parse(%q) read it", s)
+		if _, ok := parse(s); ok {
+			t.Errorf("parse(%q) read it", s)
 		}
 	}
 }

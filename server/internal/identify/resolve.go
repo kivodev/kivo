@@ -364,13 +364,13 @@ func lookup(g parse.Guess, list, abs []metadata.Episode, o metadata.Ordering) []
 		}
 		return on
 	case len(g.Episodes) > 0:
-		return numbered(list, g.Season, g.Episodes, 0)
+		return numbered(list, g.Season, g.Episodes)
 	case len(g.Absolute) > 0 && o == metadata.Absolute:
-		return numbered(list, 1, g.Absolute, 0)
+		return numbered(list, 1, g.Absolute)
 	case len(g.Absolute) > 0:
 		// Map through the absolute order to the provider's episode ID, then
 		// find the same episode in the series' ordering.
-		in := numbered(abs, 1, g.Absolute, 0)
+		in := numbered(abs, 1, g.Absolute)
 		var out []metadata.Episode
 		for _, a := range in {
 			k := slices.IndexFunc(list, func(e metadata.Episode) bool { return e.ID == a.ID })
@@ -384,7 +384,7 @@ func lookup(g parse.Guess, list, abs []metadata.Episode, o metadata.Ordering) []
 	return nil
 }
 
-func numbered(list []metadata.Episode, season int, numbers []int, offset int) []metadata.Episode {
+func numbered(list []metadata.Episode, season int, numbers []int) []metadata.Episode {
 	if len(numbers) == 0 {
 		return nil
 	}
@@ -392,7 +392,7 @@ func numbered(list []metadata.Episode, season int, numbers []int, offset int) []
 	for _, n := range numbers {
 		var found []metadata.Episode
 		for _, e := range list {
-			if e.Season == season && e.Number == n+offset {
+			if e.Season == season && e.Number == n {
 				found = append(found, e)
 			}
 		}

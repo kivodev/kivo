@@ -74,8 +74,5 @@ func (s *Service) pruneProviderCache(ctx context.Context) (int64, error) {
 		}
 		return int(n), err
 	})
-	if err != nil {
-		return total, err
-	}
-	return total, nil
+	return total, err
 }

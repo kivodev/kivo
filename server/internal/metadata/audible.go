@@ -36,8 +36,6 @@ type audible struct{ f *fetcher }
 
 func newAudible(f *fetcher) *audible { return &audible{f: f} }
 
-func (a *audible) Name() string { return provAudible }
-
 // audibleSearchGroups lists the parts of a product a search returns. That is
 // enough to match on and to fill a Match.
 const audibleSearchGroups = "contributors,product_attrs,product_desc,series"
@@ -65,14 +63,11 @@ type audibleProduct struct {
 	} `json:"series"`
 }
 
-// Search searches Audible's catalog by title and author, in Audible's order
+// search searches Audible's catalog by title and author, in Audible's order
 // of relevance. Podcasts are left out.
-func (a *audible) Search(ctx context.Context, country string, q BookQuery, fr freshness) ([]providerBook, error) {
+func (a *audible) search(ctx context.Context, country string, q BookQuery, fr freshness) ([]providerBook, error) {
 	region := audibleRegion(country)
-	host, ok := audibleHosts[region]
-	if !ok {
-		return nil, fmt.Errorf("%w: audible region %q", ErrNotFound, region)
-	}
+	host := audibleHosts[region]
 	p := url.Values{"num_results": {"10"}, "products_sort_by": {"Relevance"}, "response_groups": {audibleSearchGroups}}
 	if q.Title != "" {
 		p.Set("title", q.Title)
@@ -140,10 +135,10 @@ type audnexusBook struct {
 	SeriesSecondary *audnexusSeries `json:"seriesSecondary"`
 }
 
-// Book returns a book by its ASIN from Audnexus, in the country's store.
+// book returns a book by its ASIN from Audnexus, in the country's store.
 // Audnexus genres of type "genre" become the book's genres, and those of
 // type "tag", Audible's finer categories, its tags.
-func (a *audible) Book(ctx context.Context, country, asin string, fr freshness) (*providerBook, error) {
+func (a *audible) book(ctx context.Context, country, asin string, fr freshness) (*providerBook, error) {
 	var r audnexusBook
 	if err := a.audnexus(ctx, "books", audibleRegion(country), asin, fr, func(body []byte) time.Duration {
 		var d struct {
@@ -185,9 +180,9 @@ func (a *audible) Book(ctx context.Context, country, asin string, fr freshness) 
 	return b, nil
 }
 
-// Author returns an author's biography and photo by their ASIN from
+// author returns an author's biography and photo by their ASIN from
 // Audnexus, in the country's store.
-func (a *audible) Author(ctx context.Context, country, asin string, fr freshness) (*providerAuthor, error) {
+func (a *audible) author(ctx context.Context, country, asin string, fr freshness) (*providerAuthor, error) {
 	var r struct {
 		ASIN        string `json:"asin"`
 		Name        string `json:"name"`

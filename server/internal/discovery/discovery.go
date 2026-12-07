@@ -62,10 +62,7 @@ func (r *Responder) Renamed() {
 // interface, or no port reachable from one, there's nothing to advertise
 // and it returns nil at once.
 func (r *Responder) Advertise(ctx context.Context) error {
-	if err := r.advertise(ctx, lanIfaces(interfaces())); err != nil {
-		return err
-	}
-	return nil
+	return r.advertise(ctx, lanIfaces(interfaces()))
 }
 
 func (r *Responder) advertise(ctx context.Context, ifaces []string) error {
