@@ -61,10 +61,9 @@ type server struct {
 	previews   *previews.Service
 	subtitles  *subtitles.Service
 	playback   *playback.Service
-	downloads  *playback.Downloads
-	ffmpeg     *ffmpeg.Runner
-	problems   *health.Registry
-	discovery  *discovery.Responder
+	downloads *playback.Downloads
+	ffmpeg    *ffmpeg.Runner
+	discovery *discovery.Responder
 	release    *kivoversion.Checker
 	api        *api.Server
 }
@@ -131,7 +130,6 @@ func run(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bus *eve
 	runners := map[string]func(context.Context) error{
 		"tasks":    s.runner.Run,
 		"auth":     s.auth.Run,
-		"problems": s.problems.Run,
 		"playback": s.playback.Run,
 		"watcher":  s.scanner.Watch,
 		"release":  s.release.Run,
@@ -147,7 +145,10 @@ func run(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bus *eve
 		})
 	}
 	// Capabilities stays empty until the accelerator test finishes, seconds after start.
-	wg.Go(func() { s.ffmpeg.DetectAccelerators(work, filepath.Join(boot.CacheDir, "media")) })
+	wg.Go(func() {
+		s.ffmpeg.DetectAccelerators(work, filepath.Join(boot.CacheDir, "media"))
+		s.playback.ReportAcceleratorProblems(work)
+	})
 	shutdown, err := s.listen(ctx, errs, stop)
 	if err != nil {
 		stopWork()
@@ -213,28 +214,39 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	} else {
 		query.LogBrokenSmartLists(ctx, saved)
 	}
+	for _, p := range db.Problems() {
+		s.activity.RecordProblem(ctx, p)
+	}
+	cacheRoom := &health.Room{
+		Dir:      boot.CacheDir,
+		Problems: s.activity,
+		Problem: health.Problem{
+			Component: "cache", Code: "cacheFull",
+			Message: "The cache disk is almost full. Background work is paused until space is freed.",
+		},
+	}
 	s.metadata = metadata.New(db, metadata.Deps{
 		Catalog: s.catalog, Imager: s.ffmpeg, Settings: s.settings, Events: bus, Tasks: s.runner,
-		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"),
+		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"), Problems: s.activity,
 	}, metadata.Options{Audible: os.Getenv("KIVO_AUDIBLE") != "false", TMDbKey: boot.TMDbKey})
-	s.previews = previews.New(db, previews.Deps{Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir})
+	s.previews = previews.New(db, previews.Deps{Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir, Room: cacheRoom})
 	s.subtitles = subtitles.New(db, subtitles.Deps{
 		Catalog: s.catalog, Users: s.users, Userstate: s.userstate, Settings: s.settings, Media: s.ffmpeg, Tasks: s.runner,
-		CacheDir: boot.CacheDir, SubtitleDir: filepath.Join(boot.DataDir, "subtitles"),
+		CacheDir: boot.CacheDir, SubtitleDir: filepath.Join(boot.DataDir, "subtitles"), Room: cacheRoom, Problems: s.activity,
 	}, subtitles.Options{
 		Replaced: func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error {
 			return s.downloads.SubtitlesReplaced(ctx, tx, replaced, by)
 		},
 	})
 	s.markers = markers.New(db, markers.Deps{
-		Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, Settings: s.settings, CacheDir: boot.CacheDir,
+		Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, Settings: s.settings, CacheDir: boot.CacheDir, Room: cacheRoom,
 	})
 	s.identifier = identify.New(db, identify.Deps{
 		Catalog: s.catalog, Metadata: s.metadata, Userstate: s.userstate, Activity: s.activity, Tasks: s.runner, Markers: s.markers,
 	})
 	s.scanner = scan.New(db, scan.Deps{
 		Catalog: s.catalog, Tasks: s.runner, Prober: s.ffmpeg, Settings: s.settings, Identifier: s.identifier,
-		Previews: s.previews, Subtitles: s.subtitles,
+		Previews: s.previews, Subtitles: s.subtitles, Problems: s.activity,
 	}, scan.Options{})
 	if !s.ffmpeg.Chromaprint(ctx) {
 		slog.WarnContext(ctx, "kivo: this ffmpeg writes no Chromaprint fingerprints; intro and credits markers come from chapters only", "path", boot.FFmpeg)
@@ -251,13 +263,6 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 		Activity: s.activity, Subtitles: s.subtitles, Previews: s.previews, Accelerators: s.ffmpeg, Events: bus,
 	})
 	s.downloads = playback.NewDownloads(s.playback)
-	s.problems = health.NewRegistry([]health.Reporter{db, s.metadata, s.scanner, s.previews, s.subtitles, s.markers, s.playback, s.activity}, health.RegistryOptions{
-		Raised: func(ctx context.Context, raised []health.OpenProblem) {
-			if err := s.activity.ProblemsRaised(ctx, raised); err != nil {
-				slog.WarnContext(ctx, "kivo: record problems raised", "err", err)
-			}
-		},
-	})
 
 	for _, t := range s.tasks() {
 		s.runner.Add(t)
@@ -269,7 +274,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	s.api, err = api.New(api.Deps{
 		Users: s.users, Auth: s.auth, Activity: s.activity, Query: s.query, Playback: s.playback, Downloads: s.downloads,
 		Scan: s.scanner, Identify: s.identifier, Metadata: s.metadata, Userstate: s.userstate,
-		Catalog: s.catalog, Subtitles: s.subtitles, Markers: s.markers, Events: bus, Tasks: s.runner, Problems: s.problems, Logs: logs,
+		Catalog: s.catalog, Subtitles: s.subtitles, Markers: s.markers, Events: bus, Tasks: s.runner, Logs: logs,
 		Settings: s.settings, Discovery: s.discovery, Accelerators: s.ffmpeg, Version: version, Release: s.release, BasePath: boot.BasePath,
 	}, api.Options{TrustedProxies: boot.TrustedPrefixes(), Logger: slog.Default(), Web: web.Files()})
 	if err != nil {

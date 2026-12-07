@@ -148,18 +148,18 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 	if n := e.fx.count("/3/search/tv"); n != 0 {
 		t.Fatalf("%d requests to a resting provider", n)
 	}
-	if p := e.s.Health(ctx); len(p) != 1 || p[0].Code != "tmdbUnavailable" || p[0].Severity != health.Warning {
-		t.Fatalf("health: %+v", p)
+	if len(e.problems) != 1 || e.problems[0].Code != "tmdbUnavailable" || e.problems[0].Severity != health.Warning {
+		t.Fatalf("problems: %+v", e.problems)
 	}
 
-	// Once the rest is over, a success clears the problem.
+	// Once the rest is over, a success recovers the provider.
 	e.fx.set(searchPath, 0)
 	e.s.fetcher.provider("tmdb").Failed(time.Now().Add(-time.Hour), 0) // a rest that's over
 	if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune"}); err != nil {
 		t.Fatal(err)
 	}
-	if p := e.s.Health(ctx); len(p) != 0 {
-		t.Fatalf("health after recovery: %+v", p)
+	if o := e.s.fetcher.provider("tmdb").Outage(); o.Failures != 0 {
+		t.Fatalf("outage after recovery: %+v", o)
 	}
 }
 
@@ -170,9 +170,8 @@ func TestRejectedKeyPausesProvider(t *testing.T) {
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
 	}
-	p := e.s.Health(ctx)
-	if len(p) != 1 || p[0].Code != "tmdbKeyRejected" || p[0].Severity != health.Error {
-		t.Fatalf("health: %+v", p)
+	if len(e.problems) != 1 || e.problems[0].Code != "tmdbKeyRejected" || e.problems[0].Severity != health.Error {
+		t.Fatalf("problems: %+v", e.problems)
 	}
 	_, err = e.s.Resolve(ctx, catalogID("tmdb", "movie", "438631"), "")
 	var o *outage

@@ -272,9 +272,10 @@ func TestOpenSubtitlesAccountRejected(t *testing.T) {
 		t.Fatalf("asked again at once: %v, %d logins", err, d.remote.count("/api/v1/login"))
 	}
 
+	d.problems = nil
 	d.setOpenSubtitles("os-key", "anna", "pw")
-	if slices.Contains(problemCodes(d), "openSubtitlesAccountRejected") || d.s.Refused() != "" {
-		t.Fatalf("still raised after a change: %v, refused %q", problemCodes(d), d.s.Refused())
+	if d.s.Refused() != "" {
+		t.Fatalf("still refused after a change: %q", d.s.Refused())
 	}
 	if _, err := d.s.fetch(ctx, "7001.en"); err != nil {
 		t.Fatal(err)
@@ -300,6 +301,7 @@ func TestOpenSubtitlesKeyRejected(t *testing.T) {
 	if !slices.Contains(problemCodes(d), "openSubtitlesKeyRejected") || d.s.Refused() != "key" {
 		t.Fatalf("health %v, refused %q", problemCodes(d), d.s.Refused())
 	}
+	d.problems = nil
 	d.setOpenSubtitles("os-key", "", "")
 	if d.s.Refused() != "" {
 		t.Fatalf("a new key is still refused: %q", d.s.Refused())
@@ -386,7 +388,7 @@ func TestOpenSubtitlesExpiredTokenRefreshes(t *testing.T) {
 
 func problemCodes(d *downloads) []string {
 	var codes []string
-	for _, p := range d.s.Health(ctx) {
+	for _, p := range d.problems {
 		codes = append(codes, p.Code)
 	}
 	return codes

@@ -165,15 +165,6 @@ async function playStyled(page: Page) {
   await expect.poll(async () => (await canvas.boundingBox())?.width ?? 0).toBeGreaterThan(100);
 }
 
-/** How many times the server has answered the fonts route, from its metrics. */
-async function fontsServed(page: Page): Promise<number> {
-  const metrics = await (await page.request.get("api/v1/metrics")).text();
-  return metrics
-    .split("\n")
-    .filter((line) => line.startsWith("kivo_http_requests_total{") && line.includes("/api/v1/fonts/"))
-    .reduce((n, line) => n + Number(line.slice(line.lastIndexOf(" ") + 1)), 0);
-}
-
 test("styled ASS is drawn by JASSUB over the video, with the file's font", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -201,14 +192,20 @@ test("a second play draws styled ASS with the fonts the browser cached", async (
     const state = JSON.parse(readFileSync(e2e.storageState, "utf8")) as { cookies: Cookie[] };
     await context.addCookies(state.cookies);
     const page = context.pages()[0] ?? (await context.newPage());
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Network.enable");
+    let served = 0;
+    cdp.on("Network.responseReceived", (e) => {
+      if (!e.response.fromDiskCache && /\/api\/v1\/fonts\/[0-9a-f]{64}$/.test(e.response.url)) served++;
+    });
     await playStyled(page);
-    const served = await fontsServed(page);
     expect(served).toBeGreaterThan(0);
+    const first = served;
     // Another play: its font URLs are the same, cacheable for good, so
     // none reaches the server.
     await page.goto("");
     await playStyled(page);
-    expect(await fontsServed(page)).toBe(served);
+    expect(served).toBe(first);
   } finally {
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });

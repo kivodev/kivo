@@ -147,9 +147,10 @@ func TestUnreachableFolderChangesNothing(t *testing.T) {
 		if r, _ := h.b.Catalog.Folder(ctx, a); r.Reachable {
 			t.Errorf("%s: folder still reachable", name)
 		}
-		if len(h.s.Health(ctx)) == 0 {
+		if len(h.problems) == 0 {
 			t.Errorf("%s: no health problem", name)
 		}
+		h.problems = nil
 		h.down["/a"], h.folders["/a"] = false, saved
 	}
 
@@ -160,8 +161,8 @@ func TestUnreachableFolderChangesNothing(t *testing.T) {
 		t.Fatal("the reachable folder didn't scan")
 	}
 	h.mustScan(a)
-	if r, _ := h.b.Catalog.Folder(ctx, a); !r.Reachable || len(h.s.Health(ctx)) != 0 {
-		t.Fatalf("a recovered folder: %+v, problems %v", r, h.s.Health(ctx))
+	if r, _ := h.b.Catalog.Folder(ctx, a); !r.Reachable || len(h.problems) != 0 {
+		t.Fatalf("a recovered folder: %+v, problems %v", r, h.problems)
 	}
 }
 
@@ -1322,9 +1323,10 @@ func TestSymlinkedDirectoriesAreWalkedOnce(t *testing.T) {
 	if want := []string{"Dune (2021)/Dune.mkv", "Linked/Heat (1995)/Heat.mkv"}; !slices.Equal(paths, want) {
 		t.Fatalf("catalogued %v, want %v", paths, want)
 	}
-	if !slices.ContainsFunc(h.s.Health(ctx), func(p health.Problem) bool { return p.Code == "symlinkSkipped" }) {
+	if !slices.ContainsFunc(h.problems, func(p health.Problem) bool { return p.Code == "symlinkSkipped" }) {
 		t.Fatal("the link leaving the folder wasn't reported")
 	}
+	h.problems = nil
 
 	if err := os.Remove(filepath.Join(dir, "Elsewhere")); err != nil {
 		t.Fatal(err)
@@ -1333,8 +1335,8 @@ func TestSymlinkedDirectoriesAreWalkedOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.mustScan(folder)
-	if len(h.s.Health(ctx)) != 0 {
-		t.Fatalf("after a clean full walk: %v", h.s.Health(ctx))
+	if len(h.problems) != 0 {
+		t.Fatalf("after a clean full walk: %v", h.problems)
 	}
 }
 

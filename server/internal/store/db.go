@@ -113,8 +113,8 @@ func (db *DB) Path() string { return db.path }
 // satisfies sqlc's DBTX.
 func (db *DB) Reader() *sql.DB { return db.reader }
 
-// Health implements health.Reporter.
-func (db *DB) Health(context.Context) []health.Problem { return db.problems }
+// Problems returns any startup warnings raised when the database opened.
+func (db *DB) Problems() []health.Problem { return db.problems }
 
 // HandWritten returns the statement named name in src. src is a file of
 // hand-written queries that sqlc can't parse, laid out as sqlc expects,

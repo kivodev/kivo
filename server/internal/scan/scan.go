@@ -29,9 +29,8 @@ type Scanner struct {
 	watchingChanged chan struct{} // buffered 1; signals that the file watching setting was saved
 	foldersChanged  chan struct{} // buffered 1; signals that a library's folders were added or removed
 
-	mu       sync.Mutex
-	problems map[string]health.Problem // keyed by code plus folder
-	asked    map[id.ID]*request        // what each library's next scan covers
+	mu    sync.Mutex
+	asked map[id.ID]*request // what each library's next scan covers
 }
 
 // request is what a library's next scan covers: every folder, or only the
@@ -89,6 +88,7 @@ type Deps struct {
 	// Previews and Subtitles ask for the work that follows a file's probe.
 	Previews  Previews
 	Subtitles Subtitles
+	Problems  health.Sink
 }
 
 // New returns a scanner.
@@ -99,7 +99,7 @@ func New(db *store.DB, d Deps, opt Options) *Scanner {
 	return &Scanner{
 		db: db, q: dbq.New(db.Reader()), deps: d, opt: opt,
 		newNotifier: newFSNotifier, watchingChanged: make(chan struct{}, 1), foldersChanged: make(chan struct{}, 1),
-		problems: map[string]health.Problem{}, asked: map[id.ID]*request{},
+		asked: map[id.ID]*request{},
 	}
 }
 
@@ -374,30 +374,7 @@ func (s *Scanner) drain(ctx context.Context, step func(context.Context, *store.T
 	return n, err
 }
 
-// Health reports unreachable folders and watcher trouble.
-func (s *Scanner) Health(context.Context) []health.Problem {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make([]health.Problem, 0, len(s.problems))
-	for _, p := range s.problems {
-		out = append(out, p)
-	}
-	return out
-}
-
-// setProblem reports p under key. It keeps the time the problem was first
-// reported.
-func (s *Scanner) setProblem(key string, p health.Problem) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if old, ok := s.problems[key]; ok {
-		p.RaisedAt = old.RaisedAt
-	}
-	s.problems[key] = p
-}
-
-func (s *Scanner) clearProblem(key string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	delete(s.problems, key)
+// setProblem reports p to the activity log.
+func (s *Scanner) setProblem(_ string, p health.Problem) {
+	health.Record(s.deps.Problems, context.Background(), p)
 }

@@ -49,7 +49,6 @@ var specRoutes = map[string]route{
 	"GET /api/v1/lists/{id}/works":                            {method: "GET", path: "/api/v1/lists/{id}/works", op: "listListWorks", level: viewer},
 	"GET /api/v1/logs":                                        {method: "GET", path: "/api/v1/logs", op: "listLogs", level: admin},
 	"GET /api/v1/logs/file":                                   {method: "GET", path: "/api/v1/logs/file", op: "getLogFile", level: admin},
-	"GET /api/v1/metrics":                                     {method: "GET", path: "/api/v1/metrics", op: "getMetrics", level: admin},
 	"GET /api/v1/people/{id}":                                 {method: "GET", path: "/api/v1/people/{id}", op: "getPerson", level: viewer},
 	"GET /api/v1/play-events":                                 {method: "GET", path: "/api/v1/play-events", op: "listPlayEvents", level: admin},
 	"GET /api/v1/plays":                                       {method: "GET", path: "/api/v1/plays", op: "listPlays", level: admin},

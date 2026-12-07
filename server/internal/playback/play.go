@@ -375,14 +375,6 @@ func (pl *play) bitrate() int {
 	return b
 }
 
-// SeekTimes returns how many seeks clients have timed since the server
-// started, and their total time to the first frame, for metrics.
-func (s *Service) SeekTimes() (int, time.Duration) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.seeks, s.seekTime
-}
-
 // logStart logs a play's decision. The play ID is a credential, so it's
 // never logged. The work and client identify the play instead.
 func (pl *play) logStart(msg string, extra ...any) {

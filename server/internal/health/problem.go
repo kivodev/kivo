@@ -26,18 +26,34 @@ func (s Severity) String() string {
 	return "unknown"
 }
 
-// Problem is one open issue, written for an admin reading the problems
-// page. Its message reads like "library /mnt/tv unreachable for 2 h", not
-// like an error string.
+// Problem is one issue raised by a component, written for an admin reading
+// the activity feed. Its message reads like "library /mnt/tv unreachable",
+// not like an error string.
 type Problem struct {
 	Component string // the reporting package, such as "scan"
-	Code      string // a stable code, for clients to translate and for dismissals
+	Code      string // a stable code, for clients to translate
 	Message   string
 	RaisedAt  time.Time
 	Severity  Severity
 }
 
-// Reporter is implemented by every component that can have problems.
-type Reporter interface {
-	Health(ctx context.Context) []Problem
+// Sink receives problems as components hit them. *activity.Service implements it.
+type Sink interface {
+	RecordProblem(ctx context.Context, p Problem)
+}
+
+// SinkFunc adapts a function to Sink.
+type SinkFunc func(ctx context.Context, p Problem)
+
+func (f SinkFunc) RecordProblem(ctx context.Context, p Problem) { f(ctx, p) }
+
+// Record sends p to s when s is non-nil, stamping RaisedAt if zero.
+func Record(s Sink, ctx context.Context, p Problem) {
+	if s == nil {
+		return
+	}
+	if p.RaisedAt.IsZero() {
+		p.RaisedAt = time.Now()
+	}
+	s.RecordProblem(ctx, p)
 }

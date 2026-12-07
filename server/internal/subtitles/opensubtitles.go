@@ -90,8 +90,9 @@ type getter interface {
 // refused key, and caches searches. Downloads need a key. More than a
 // handful of downloads a day also need an account to sign in with.
 type openSubtitles struct {
-	get   getter
-	limit *egress.Limiter // paces requests and tracks outages
+	get      getter
+	limit    *egress.Limiter // paces requests and tracks outages
+	problems health.Sink
 
 	mu       sync.Mutex
 	acct     *account                // the account for the settings' credentials
@@ -117,8 +118,8 @@ type account struct {
 	loginRejected time.Time // when OpenSubtitles last refused the account; zero once it accepts it
 }
 
-func newOpenSubtitles() *openSubtitles {
-	return &openSubtitles{get: egress.New(), limit: &egress.Limiter{Every: spacing}, searches: map[string]cachedSearch{}}
+func newOpenSubtitles(problems health.Sink) *openSubtitles {
+	return &openSubtitles{get: egress.New(), limit: &egress.Limiter{Every: spacing}, problems: problems, searches: map[string]cachedSearch{}}
 }
 
 // account returns the account for the credentials in st, or nil if there's
@@ -267,7 +268,12 @@ func (o *openSubtitles) login(ctx context.Context, a *account) (string, error) {
 			slog.ErrorContext(ctx, "subtitles: OpenSubtitles rejected the account")
 		}
 		a.loginRejected = time.Now()
+		since := a.loginRejected
 		a.mu.Unlock()
+		health.Record(o.problems, ctx, health.Problem{
+			Component: "subtitles", Code: "openSubtitlesAccountRejected", Severity: health.Error, RaisedAt: since,
+			Message: "OpenSubtitles rejected the account's username or password. Subtitle downloads are paused.",
+		})
 		return "", errLoginRejected
 	}
 	var r struct {
@@ -353,6 +359,10 @@ func (o *openSubtitles) down() error {
 func (o *openSubtitles) failed(after time.Duration, cause error) error {
 	out := o.limit.Failed(time.Now(), after)
 	slog.Warn("subtitles: OpenSubtitles unavailable", "until", out.Until, "err", cause)
+	health.Record(o.problems, context.Background(), health.Problem{
+		Component: "subtitles", Code: "openSubtitlesUnavailable", Severity: health.Warning, RaisedAt: out.Since,
+		Message: "OpenSubtitles isn't responding. Subtitle search and downloads are paused.",
+	})
 	return fmt.Errorf("%w: OpenSubtitles until %s: %w", ErrUnavailable, out.Until.Format(time.RFC3339), cause)
 }
 
@@ -361,6 +371,10 @@ func (o *openSubtitles) failed(after time.Duration, cause error) error {
 func (o *openSubtitles) reject() error {
 	out := o.limit.Rejected(time.Now())
 	slog.Error("subtitles: OpenSubtitles rejected the API key")
+	health.Record(o.problems, context.Background(), health.Problem{
+		Component: "subtitles", Code: "openSubtitlesKeyRejected", Severity: health.Error, RaisedAt: out.Since,
+		Message: "OpenSubtitles rejected the API key. Subtitle search and downloads are paused.",
+	})
 	return fmt.Errorf("%w: OpenSubtitles until %s: the API key was rejected", ErrUnavailable, out.Until.Format(time.RFC3339))
 }
 
@@ -377,31 +391,4 @@ func (o *openSubtitles) refused(st config.Settings) string {
 		return "account"
 	}
 	return ""
-}
-
-// health lists OpenSubtitles' problems: it's down, or it refuses the key
-// or the account in st.
-func (o *openSubtitles) health(st config.Settings) []health.Problem {
-	var out []health.Problem
-	if a := o.account(st); a != nil {
-		if since := a.rejected(); !since.IsZero() {
-			out = append(out, health.Problem{
-				Component: "subtitles", Code: "openSubtitlesAccountRejected", Severity: health.Error, RaisedAt: since,
-				Message: "OpenSubtitles rejected the account's username or password. Subtitle downloads are paused.",
-			})
-		}
-	}
-	switch outage := o.limit.Outage(); {
-	case outage.Rejected:
-		out = append(out, health.Problem{
-			Component: "subtitles", Code: "openSubtitlesKeyRejected", Severity: health.Error, RaisedAt: outage.Since,
-			Message: "OpenSubtitles rejected the API key. Subtitle search and downloads are paused.",
-		})
-	case outage.Failures > 0:
-		out = append(out, health.Problem{
-			Component: "subtitles", Code: "openSubtitlesUnavailable", Severity: health.Warning, RaisedAt: outage.Since,
-			Message: "OpenSubtitles isn't responding. Subtitle search and downloads are paused.",
-		})
-	}
-	return out
 }

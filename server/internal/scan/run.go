@@ -113,10 +113,6 @@ func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string) er
 	if err != nil {
 		return err
 	}
-	s.clearProblem("unreachable:" + folder.ID.String())
-	if r.full && !r.linkOut {
-		s.clearProblem("symlink:" + folder.ID.String()) // every directory was listed, and no link left the folder
-	}
 	slog.InfoContext(ctx, "scan: finished", "folder", folder.Path, "dir", r.dir, "full", r.full, "seen", len(r.seen), "listed", len(r.listed),
 		"new_or_changed", r.added, "gone", len(r.gone), "unreadable", r.failed, "duration", time.Since(r.now).Round(time.Millisecond))
 	return nil

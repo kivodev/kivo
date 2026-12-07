@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/netip"
+	"sync"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity/dbq"
@@ -21,12 +23,15 @@ type Service struct {
 	db  *store.DB
 	q   *dbq.Queries
 	bus *events.Bus
+
+	problemMu   sync.Mutex
+	problemSeen map[string]time.Time
 }
 
 // New returns the service, which publishes activityChanged on bus once an
 // event's transaction commits.
 func New(db *store.DB, bus *events.Bus) *Service {
-	return &Service{db: db, q: dbq.New(db.Reader()), bus: bus}
+	return &Service{db: db, q: dbq.New(db.Reader()), bus: bus, problemSeen: map[string]time.Time{}}
 }
 
 // TaskPrune is the nightly cleanup of events older than 90 days.
@@ -113,10 +118,9 @@ const (
 	// same user from the same address still joins its row. It matches how
 	// long the backoff remembers a failure.
 	failRun = time.Hour
-	// failedSignIns failed sign-ins within failWindow raise a problem. Five
-	// is where the backoff starts, past a few typos.
-	failedSignIns = 5
-	failWindow    = 24 * time.Hour
+	// problemCooldown suppresses repeated activity rows for the same problem
+	// code within an hour.
+	problemCooldown = time.Hour
 )
 
 func (s *Service) prune(ctx context.Context) error {
@@ -263,26 +267,27 @@ func (s *Service) TaskRunEnded(ctx context.Context, tx *store.Tx, r tasks.RunEnd
 	return nil
 }
 
-// ProblemsRaised records raised problems. It serves as the problems
-// registry's Options.Raised. Problems raised by this package are left out,
-// because they describe events already listed.
-func (s *Service) ProblemsRaised(ctx context.Context, raised []health.OpenProblem) error {
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		for _, p := range raised {
-			if p.Component == component {
-				continue
-			}
-			e := Event{Kind: ProblemRaised, At: p.RaisedAt, Problem: p.ID, Code: p.Code, Message: p.Message, Severity: p.Severity.String()}
-			if err := s.record(ctx, tx, e); err != nil {
-				return err
-			}
-		}
-		return nil
+// RecordProblem records a raised problem, suppressing repeats of the same
+// component and code within problemCooldown. Implements health.Sink.
+func (s *Service) RecordProblem(ctx context.Context, p health.Problem) {
+	if p.RaisedAt.IsZero() {
+		p.RaisedAt = time.Now()
+	}
+	key := p.Component + "." + p.Code
+	s.problemMu.Lock()
+	if last, ok := s.problemSeen[key]; ok && p.RaisedAt.Sub(last) < problemCooldown {
+		s.problemMu.Unlock()
+		return
+	}
+	s.problemSeen[key] = p.RaisedAt
+	s.problemMu.Unlock()
+	e := Event{Kind: ProblemRaised, At: p.RaisedAt, Problem: key, Code: p.Code, Message: p.Message, Severity: p.Severity.String()}
+	err := s.db.Write(context.WithoutCancel(ctx), func(ctx context.Context, tx *store.Tx) error {
+		return s.record(ctx, tx, e)
 	})
 	if err != nil {
-		return fmt.Errorf("record %s activity: %w", ProblemRaised, err)
+		slog.WarnContext(ctx, "activity: record problem", "problem", key, "err", err)
 	}
-	return nil
 }
 
 // record writes an event in the caller's transaction. It stores the
@@ -331,33 +336,6 @@ func address(ip netip.Addr) string {
 		return ""
 	}
 	return ip.Unmap().String()
-}
-
-// component is the package's name on its problems.
-const component = "activity"
-
-// Health raises a problem while there have been five or more failed
-// sign-ins in the last day. The problem's time is that of the latest
-// failure.
-func (s *Service) Health(ctx context.Context) []health.Problem {
-	rows, err := s.q.Failures(ctx, time.Now().Add(-failWindow).UnixMilli())
-	if err != nil || len(rows) == 0 {
-		return nil
-	}
-	n := 0
-	for _, r := range rows {
-		var e Event
-		if json.Unmarshal([]byte(r.Data), &e) == nil {
-			n += e.Count
-		}
-	}
-	if n < failedSignIns {
-		return nil
-	}
-	return []health.Problem{{
-		Component: component, Code: "signInsFailed", Severity: health.Warning,
-		Message: fmt.Sprintf("%d failed sign-ins in the last day", n), RaisedAt: time.UnixMilli(rows[0].At),
-	}}
 }
 
 // Position is where a page of events begins. The page holds the events

@@ -24,7 +24,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/query"
@@ -892,16 +891,6 @@ func TestFiles(t *testing.T) {
 	}
 }
 
-// The metrics count the open problems.
-func TestMetrics(t *testing.T) {
-	e := newEnv(t, serving{})
-	e.reported.problems = []health.Problem{{Component: "scan", Code: "folderUnreachable", Message: "library /mnt/tv unreachable", RaisedAt: time.Now().Add(-time.Hour), Severity: health.Error}}
-	w := e.do("GET", "/api/v1/metrics", e.adminToken, nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "kivo_problems 1\n") {
-		t.Errorf("metrics: %d %s", w.Code, w.Body.String())
-	}
-}
-
 func TestDirectories(t *testing.T) {
 	e := newEnv(t, serving{})
 	dir := t.TempDir()
@@ -979,9 +968,6 @@ func TestLibraryScanStatusAndStop(t *testing.T) {
 	scans := e.task("scan-libraries")
 	if p, _ := scans["progress"].(map[string]any); scans["running"] != true || scans["stoppable"] != true || p["step"] != "walk" {
 		t.Errorf("scans while one walks %v", scans)
-	}
-	if w := e.do("GET", "/api/v1/metrics", e.adminToken, nil); !strings.Contains(w.Body.String(), `kivo_task_items{task="scan-libraries"} 1`+"\n") {
-		t.Errorf("metrics while a scan walks: %s", w.Body.String())
 	}
 
 	if w := e.do("POST", "/api/v1/libraries/"+e.lib.String()+"/stop-scan", e.adminToken, nil); w.Code != http.StatusNoContent {

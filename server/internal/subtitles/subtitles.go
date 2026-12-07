@@ -54,6 +54,9 @@ type Deps struct {
 	CacheDir string
 	// SubtitleDir is data/subtitles/, where downloaded subtitles are kept.
 	SubtitleDir string
+	// Room watches CacheDir free space; nil uses a local room.
+	Room     *health.Room
+	Problems health.Sink
 }
 
 // Options are the service's optional hooks.
@@ -76,7 +79,7 @@ type Service struct {
 	// results holds each file's extracted subtitles at a generation, in
 	// cache/subtitles/<xx>/<file>/<generation>/.
 	results  cachedir.Results
-	room     health.Room
+	room     *health.Room
 	replaced func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error // Options.Replaced
 
 	// fonts is held while an extraction adds fonts to the store and puts
@@ -93,14 +96,17 @@ func New(db *store.DB, d Deps, opt Options) *Service {
 	if opt.Replaced == nil {
 		opt.Replaced = func(context.Context, *store.Tx, []id.ID, id.ID) error { return nil }
 	}
-	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(), replaced: opt.Replaced,
-		room: health.Room{Dir: d.CacheDir, Problem: health.Problem{
+	room := d.Room
+	if room == nil {
+		room = &health.Room{Dir: d.CacheDir, Problem: health.Problem{
 			Component: "subtitles", Code: "cacheFull",
 			Message: "The cache disk is almost full. Subtitle preparation is paused.",
-		}},
+		}}
 	}
-	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "subtitles"), Generations: d.Catalog.Generations, Room: &s.room}
+	s := &Service{
+		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(d.Problems), replaced: opt.Replaced, room: room,
+	}
+	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "subtitles"), Generations: d.Catalog.Generations, Room: s.room}
 	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
 	return s
 }

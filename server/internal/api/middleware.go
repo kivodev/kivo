@@ -72,7 +72,6 @@ func (s *Server) observe(next http.Handler) http.Handler {
 			sw.status = http.StatusOK
 		}
 		d := time.Since(start)
-		s.metrics.observe(req.route, sw.status, d)
 		s.log.Log(r.Context(), requestLevel(req.route, sw.status, d), "api: request",
 			"request", req.id, "method", r.Method, "route", req.route, "status", sw.status, "duration", d.Round(time.Microsecond))
 	})

@@ -1141,9 +1141,13 @@ func (f *fixture) setting(fn func(*config.Settings)) {
 	}
 }
 
-func hasProblem(m *Service, code string) bool {
-	for _, p := range m.Health(ctx) {
-		if p.Code == code {
+func hasProblem(f *fixture, code string) bool {
+	events, _, err := f.activity.List(ctx, "", activity.Position{}, 20)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	for _, e := range events {
+		if e.Kind == activity.ProblemRaised && e.Code == code {
 			return true
 		}
 	}
@@ -1192,15 +1196,17 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonNoAccelerator || f.media.last().Accelerator != "" {
 		t.Fatalf("no accelerator: %+v", v)
 	}
-	if !hasProblem(f.svc, "noAccelerator") {
-		t.Fatalf("health: %+v", f.svc.Health(ctx))
+	f.svc.ReportAcceleratorProblems(ctx)
+	if !hasProblem(f, "noAccelerator") {
+		t.Fatal("expected noAccelerator problem in activity")
 	}
 
 	// With the setting naming an accelerator that isn't there, the play
 	// uses the CPU and a problem says so.
 	f.setting(func(s *config.Settings) { s.Accelerator = "nvenc:0" })
 	s = f.mustStart(f.hdrMovie("Arrival").Work)
-	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonAcceleratorUnsupported || !hasProblem(f.svc, "acceleratorMissing") {
+	f.svc.ReportAcceleratorProblems(ctx)
+	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonAcceleratorUnsupported || !hasProblem(f, "acceleratorMissing") {
 		t.Fatalf("set to a missing accelerator: %+v", v)
 	}
 }
@@ -1213,8 +1219,8 @@ func TestABusyAcceleratorFallsBackToTheCPU(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonAcceleratorFailed || v.Video.Codec != media.H264 {
 		t.Fatalf("busy GPU: %+v", v)
 	}
-	if f.media.last().Accelerator != "" || !hasProblem(f.svc, "gpuFailed") {
-		t.Fatalf("job on %q; health %+v", f.media.last().Accelerator, f.svc.Health(ctx))
+	if f.media.last().Accelerator != "" || !hasProblem(f, "gpuFailed") {
+		t.Fatalf("job on %q; expected gpuFailed problem", f.media.last().Accelerator)
 	}
 }
 
@@ -1323,7 +1329,7 @@ func TestMidStreamFailureFallsBackToTheCPU(t *testing.T) {
 	if a, _ := s2.Decision.Selected("audio"); a.Method() != Transcode || a.Reason != ReasonFallback {
 		t.Fatalf("the fallback's audio: %+v", a)
 	}
-	if !hasProblem(f.svc, "gpuFailed") {
+	if !hasProblem(f, "gpuFailed") {
 		t.Fatal("no problem reported")
 	}
 	// The CPU fails too, so nothing else is left to try. Its job starts at
@@ -2252,11 +2258,13 @@ func TestUnusableGPUIsAProblemOnlyWithoutAWorkingOne(t *testing.T) {
 	f := newFixture(t, 0)
 	nvidia := media.AcceleratorProblem{Accelerator: "nvenc:0", Backend: media.NVENC, Name: "NVIDIA GPU", Reason: media.NoDriver}
 	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{qsv}, CPU: cpu, Problems: []media.AcceleratorProblem{nvidia}}
-	if hasProblem(f.svc, "gpuUnusable") {
+	f.svc.ReportAcceleratorProblems(ctx)
+	if hasProblem(f, "gpuUnusable") {
 		t.Error("a second, unusable GPU is a problem while the Intel one works")
 	}
 	f.accel.caps = media.Capabilities{Tested: true, CPU: cpu, Problems: []media.AcceleratorProblem{nvidia}}
-	if !hasProblem(f.svc, "gpuUnusable") {
+	f.svc.ReportAcceleratorProblems(ctx)
+	if !hasProblem(f, "gpuUnusable") {
 		t.Error("the only GPU can't be used, and no problem says so")
 	}
 }

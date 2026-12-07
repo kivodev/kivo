@@ -117,7 +117,6 @@ func (s *Scanner) watch(ctx context.Context) error {
 			w.sync(wctx)
 		case <-s.watchingChanged:
 			if !s.watching() {
-				s.clearProblem("watch")
 				return nil
 			}
 		case q := <-w.quiet:

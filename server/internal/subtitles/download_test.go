@@ -16,6 +16,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
@@ -33,6 +34,7 @@ type downloads struct {
 	userstate *userstate.Service
 	subDir    string
 	file      id.ID
+	problems  []health.Problem
 }
 
 func newDownloads(t *testing.T) *downloads {
@@ -51,6 +53,7 @@ func newDownloads(t *testing.T) *downloads {
 	d.s = New(d.b.DB, Deps{
 		Catalog: d.b.Catalog, Users: d.users, Userstate: d.userstate, Settings: settings, Media: &fakeMedia{}, Tasks: &fakeTasks{},
 		CacheDir: t.TempDir(), SubtitleDir: d.subDir,
+		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) { d.problems = append(d.problems, p) }),
 	}, Options{})
 	d.s.openSubtitles.get = d.remote
 	d.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }

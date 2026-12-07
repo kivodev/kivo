@@ -20,6 +20,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/tasks"
@@ -322,6 +323,7 @@ type harness struct {
 	down       map[string]bool // folder paths that fail to open
 	mu         sync.Mutex
 	identified []id.ID // the libraries Scanned was called for
+	problems   []health.Problem
 }
 
 func newHarness(t *testing.T) *harness {
@@ -334,6 +336,11 @@ func newHarness(t *testing.T) *harness {
 	h.settings = settings
 	h.s = New(h.b.DB, Deps{
 		Catalog: h.b.Catalog, Tasks: h.tasks, Prober: h.prob, Settings: settings, Identifier: h, Previews: noPreviews{}, Subtitles: noSubtitles{},
+		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) {
+			h.mu.Lock()
+			h.problems = append(h.problems, p)
+			h.mu.Unlock()
+		}),
 	}, Options{
 		OpenFolder: func(p string) (fs.FS, func() error, error) {
 			p = filepath.ToSlash(strings.TrimPrefix(p, filepath.VolumeName(p))) // as the test named it

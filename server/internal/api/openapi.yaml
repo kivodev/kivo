@@ -3434,23 +3434,6 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/metrics:
-    get:
-      operationId: getMetrics
-      summary: Get metrics
-      description: The Prometheus text exposition format. Scrape it with an API key.
-      tags: [health]
-      x-kivo-access: admin
-      responses:
-        "200":
-          description: The metrics.
-          content:
-            text/plain:
-              schema: {type: string}
-        "401": {$ref: "#/components/responses/Unauthorized"}
-        "403": {$ref: "#/components/responses/Forbidden"}
-        default: {$ref: "#/components/responses/Error"}
-
   /api/v1/logs:
     get:
       operationId: listLogs

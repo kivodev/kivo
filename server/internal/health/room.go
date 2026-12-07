@@ -16,15 +16,20 @@ const minFree = 1 << 30
 // it waits for a later pass.
 var ErrDiskFull = errors.New("disk full")
 
-// A Room watches the free space of a disk that work writes to. While the
-// disk is almost full it reports a problem, until work finds room again.
+// FreeSpace returns the available space on the disk holding path, in bytes.
+func FreeSpace(path string) (uint64, error) { return freeSpace(path) }
+
+// A Room watches the free space of a disk that work writes to. When the disk
+// drops below its floor, it reports Problem once until room returns.
 // It's safe for concurrent use once its fields are set.
 type Room struct {
 	// Dir is a folder on the disk.
 	Dir string
-	// Problem is reported while the disk is full. It gives the component,
+	// Problem is reported when the disk fills up. It gives the component,
 	// code and message.
 	Problem Problem
+	// Problems receives the disk-full problem when set.
+	Problems Sink
 	// Free reads the free space on a path's disk. Nil reads the real disk.
 	Free func(path string) (uint64, error)
 	// Floor is the free space below which the disk counts as full. Zero
@@ -32,7 +37,7 @@ type Room struct {
 	Floor uint64
 
 	mu   sync.Mutex
-	full *Problem
+	full bool
 }
 
 // Check returns ErrDiskFull while the disk is almost full.
@@ -64,25 +69,14 @@ func (r *Room) Err(err error) error {
 	return err
 }
 
-// Health implements Reporter. It reports the disk while it is full.
-func (r *Room) Health(context.Context) []Problem {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	if r.full == nil {
-		return nil
-	}
-	return []Problem{*r.full}
-}
-
 func (r *Room) setFull(full bool) {
 	r.mu.Lock()
-	defer r.mu.Unlock()
-	switch {
-	case !full:
-		r.full = nil
-	case r.full == nil:
+	was := r.full
+	r.full = full
+	r.mu.Unlock()
+	if full && !was {
 		p := r.Problem
 		p.Severity, p.RaisedAt = Warning, time.Now()
-		r.full = &p
+		Record(r.Problems, context.Background(), p)
 	}
 }

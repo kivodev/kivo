@@ -339,12 +339,6 @@ func TestAcceleratorsAndNowPlaying(t *testing.T) {
 	if w := e.do("GET", "/api/v1/plays", e.nobodyToken, nil); w.Code != http.StatusForbidden {
 		t.Fatalf("a non-admin: %d", w.Code)
 	}
-	metrics := e.do("GET", "/api/v1/metrics", e.adminToken, nil).Body.String()
-	for _, want := range []string{`kivo_plays{summary="directPlay"} 1`, "kivo_seek_first_frame_seconds_count 1", "kivo_seek_first_frame_seconds_sum 1.2"} {
-		if !strings.Contains(metrics, want) {
-			t.Errorf("metrics lack %q:\n%s", want, metrics)
-		}
-	}
 }
 
 // TestPlayDialogueBoost checks that a play says whether it boosts dialogue,

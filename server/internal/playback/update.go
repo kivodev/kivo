@@ -90,8 +90,6 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		if len(pl.seeks) > keptSeeks {
 			pl.seeks = pl.seeks[1:]
 		}
-		s.seeks++
-		s.seekTime += h.SeekToFirstFrame
 	}
 	s.mu.Unlock()
 	if h.SeekToFirstFrame > 0 {

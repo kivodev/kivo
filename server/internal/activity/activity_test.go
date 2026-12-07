@@ -105,13 +105,10 @@ func TestRecordAndList(t *testing.T) {
 		if n := f.changed(); n != 1 {
 			t.Errorf("%d activityChanged events for a write of six; want 1", n)
 		}
-		err := f.a.ProblemsRaised(ctx, []health.OpenProblem{
-			{ID: "playback.gpuFailed", Problem: health.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: health.Error, RaisedAt: time.Now()}},
-			{ID: "activity.signInsFailed", Problem: health.Problem{Component: "activity", Code: "signInsFailed", Message: "5 failed sign-ins", RaisedAt: time.Now()}},
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
+		now := time.Now()
+		f.a.RecordProblem(ctx, health.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: health.Error, RaisedAt: now})
+		// A repeat within the cooldown is suppressed.
+		f.a.RecordProblem(ctx, health.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: health.Error, RaisedAt: now.Add(time.Minute)})
 
 		all := f.list("")
 		var kinds []activity.Kind
@@ -240,9 +237,6 @@ func TestFailedSignIns(t *testing.T) {
 		fail(activity.SignIn{User: ben, Address: away})
 	}
 	fail(activity.SignIn{User: ben, Address: home, Local: true})
-	if p := f.a.Health(ctx); len(p) != 0 {
-		t.Errorf("four failures raise %v", p)
-	}
 	fail(activity.SignIn{Address: away}) // a username nobody has
 
 	got := f.list(activity.GroupSignIns)
@@ -257,11 +251,6 @@ func TestFailedSignIns(t *testing.T) {
 	}
 	if e := got[0]; e.Username != "" || !e.User.IsZero() || e.Count != 1 {
 		t.Errorf("nobody's %+v", e)
-	}
-	p := f.a.Health(ctx)
-	if len(p) != 1 || p[0].Code != "signInsFailed" || p[0].Severity != health.Warning || p[0].Message != "5 failed sign-ins in the last day" ||
-		!p[0].RaisedAt.Equal(got[0].At) {
-		t.Errorf("five failures raise %+v", p)
 	}
 }
 

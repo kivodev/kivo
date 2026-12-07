@@ -24,8 +24,6 @@ import (
 // no play and no download. Service and Downloads share one.
 type planner struct {
 	deps Deps
-
-	accelFailure acceleratorFailure
 }
 
 // visible reports whether a viewer may see a work.

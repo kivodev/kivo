@@ -148,9 +148,8 @@ type env struct {
 	series       id.ID
 	episode      catalogtest.Item
 	seededTitles []string
-	cache        string    // the cache folder
-	reported     *reported // problems a test reports, among the services'
-	asks         *asks     // what the services asked of the runner
+	cache        string // the cache folder
+	asks         *asks  // what the services asked of the runner
 	// openFolder, when set, opens a library folder for a scan instead of
 	// reading the disk.
 	openFolder func(path string) (fs.FS, func() error, error)
@@ -177,11 +176,6 @@ func (a *asks) of(task string) []id.ID {
 	defer a.mu.Unlock()
 	return append([]id.ID(nil), a.by[task]...)
 }
-
-// reported is a component whose problems a test sets.
-type reported struct{ problems []health.Problem }
-
-func (r *reported) Health(context.Context) []health.Problem { return r.problems }
 
 // makePreviews puts the seeded film's scrub previews, a single sheet,
 // where the previews package keeps them once made. It returns the folder
@@ -279,8 +273,6 @@ func newEnv(t *testing.T, o serving) *env {
 	}
 	e.d.Version, e.d.BasePath, e.d.Release = o.Version, o.BasePath, newer(o.Newer)
 	e.d.Discovery = discovery.New(discovery.Deps{Settings: settings, Version: o.Version, Listen: []string{":8484", "127.0.0.1:9000"}, BasePath: o.BasePath})
-	e.reported = &reported{}
-	e.d.Problems = health.NewRegistry([]health.Reporter{e.d.Scan, e.d.Playback, e.reported}, health.RegistryOptions{})
 
 	iss, err := e.d.Auth.Setup(ctx, auth.SignInRequest{Username: "admin", Password: adminPassword, Kind: auth.SessionApp, Name: "Test"})
 	if err != nil {

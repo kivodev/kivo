@@ -719,8 +719,8 @@ func TestRunNowOnAFuncTask(t *testing.T) {
 		}
 		synctest.Wait()
 		s := h.status("prune-previews")
-		if !s.Running || s.Done != 1 || s.Total != 4 || len(h.r.Items("prune-previews")) != 0 || h.r.Busy()["prune-previews"] != 1 {
-			t.Fatalf("in flight: %+v, busy %v, want running at 1 of 4 with no items", s, h.r.Busy())
+		if !s.Running || s.Done != 1 || s.Total != 4 || len(h.r.Items("prune-previews")) != 0 {
+			t.Fatalf("in flight: %+v, want running at 1 of 4 with no items", s)
 		}
 		sleep(time.Hour)
 		h.stop()

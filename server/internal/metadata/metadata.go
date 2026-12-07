@@ -47,6 +47,7 @@ type Deps struct {
 	Tasks    tasks.Enqueuer
 	CacheDir string // the server's cache directory; artwork goes in its images folder
 	ImageDir string // data/images, where uploaded artwork's originals are kept
+	Problems health.Sink
 }
 
 // Options configures the providers.
@@ -62,7 +63,7 @@ type Imager interface {
 
 // New returns the service.
 func New(db *store.DB, d Deps, opt Options) *Service {
-	f := newFetcher(db, egress.New())
+	f := newFetcher(db, egress.New(), d.Problems)
 	s := &Service{
 		db: db, q: dbq.New(db.Reader()), deps: d,
 		imageCache: filepath.Join(d.CacheDir, "images"),
@@ -101,12 +102,6 @@ func (s *Service) Tasks() []tasks.Task {
 			Failed: s.failedRefreshes, Retry: s.retryRefreshes}},
 		{Name: taskPruneProviderCache, Schedule: tasks.Nightly, Maintenance: true, Work: tasks.Func(s.prune)},
 	}
-}
-
-// Health implements health.Reporter. It reports providers that are down or
-// have refused our key.
-func (s *Service) Health(context.Context) []health.Problem {
-	return s.fetcher.health()
 }
 
 // The provider names used in external IDs, the cache and health problems.

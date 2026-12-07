@@ -39,23 +39,6 @@ func (r *Runner) Asked(name string) []id.ID {
 	return nil
 }
 
-// Busy counts each task's work in flight: its items, or one for a Func
-// task's run. Tasks with nothing in flight are left out.
-func (r *Runner) Busy() map[string]int {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	out := map[string]int{}
-	for _, t := range r.tasks {
-		switch {
-		case t.call != nil:
-			out[t.Name] = 1
-		case t.items != nil && len(t.items.busy) > 0:
-			out[t.Name] = len(t.items.busy)
-		}
-	}
-	return out
-}
-
 func (r *Runner) task(name string) *task {
 	r.mu.Lock()
 	defer r.mu.Unlock()

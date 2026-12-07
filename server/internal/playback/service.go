@@ -31,14 +31,12 @@ type Service struct {
 	created time.Time
 
 	// mu guards plays and the fields of each play that heartbeats and media
-	// requests update, stopped, reserved, starting, seeks and seekTime.
+	// requests update, stopped, reserved and starting.
 	mu       sync.Mutex
 	plays    map[id.ID]*play
 	stopped  map[id.ID]stoppedPlay // plays an admin stopped, kept for a while so their players learn of it
 	reserved int                   // video transcodes held for plays still starting
 	starting map[id.ID]int         // streams held for plays still starting, per user
-	seeks    int                   // number of seeks clients have timed
-	seekTime time.Duration         // total time to the first frame across those seeks
 }
 
 // Deps are the collaborators of plays and downloads.

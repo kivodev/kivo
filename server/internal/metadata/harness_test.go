@@ -25,6 +25,7 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
+	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/media/ffmpeg"
@@ -217,8 +218,9 @@ type env struct {
 	img     Imager
 	tasks   *fakeTasks
 	cfg     *config.Store
-	cache   string
-	uploads string // data/images
+	cache    string
+	uploads  string // data/images
+	problems []health.Problem
 }
 
 func newEnv(t *testing.T) *env {
@@ -233,7 +235,10 @@ func newEnvWith(t *testing.T, img Imager) *env {
 		t.Fatal(err)
 	}
 	e := &env{t: t, b: b, fx: newFixtures(t), img: img, tasks: &fakeTasks{}, cfg: cfg, cache: t.TempDir(), uploads: t.TempDir()}
-	e.s = New(b.DB, Deps{Catalog: b.Catalog, Imager: img, Settings: cfg, Events: events.NewBus(), Tasks: e.tasks, CacheDir: e.cache, ImageDir: e.uploads}, Options{
+	e.s = New(b.DB, Deps{
+		Catalog: b.Catalog, Imager: img, Settings: cfg, Events: events.NewBus(), Tasks: e.tasks, CacheDir: e.cache, ImageDir: e.uploads,
+		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) { e.problems = append(e.problems, p) }),
+	}, Options{
 		Audible: true, TMDbKey: "tmdb-key",
 	})
 	e.s.fetcher.get = fixtureGetter{e.fx}

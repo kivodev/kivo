@@ -51,6 +51,8 @@ type Deps struct {
 	Tasks   tasks.Enqueuer
 	// CacheDir is the cache/ folder. Previews go in its previews/ folder.
 	CacheDir string
+	// Room watches CacheDir free space; nil uses a local room.
+	Room *health.Room
 }
 
 // Service makes preview thumbnails and finds them for the packages that
@@ -62,27 +64,23 @@ type Service struct {
 	// results holds each file's previews at a generation, in
 	// cache/previews/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    health.Room
+	room    *health.Room
 }
 
 // New returns the service. It removes anything an interrupted run left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d,
-		room: health.Room{Dir: d.CacheDir, Problem: health.Problem{
+	room := d.Room
+	if room == nil {
+		room = &health.Room{Dir: d.CacheDir, Problem: health.Problem{
 			Component: "previews", Code: "cacheFull",
 			Message: "The cache disk is almost full. Preview thumbnails are paused.",
-		}},
+		}}
 	}
-	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "previews"), Generations: d.Catalog.Generations, Room: &s.room}
+	s := &Service{db: db, q: dbq.New(db.Reader()), deps: d, room: room}
+	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "previews"), Generations: d.Catalog.Generations, Room: s.room}
 	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
 	return s
-}
-
-// Health implements health.Reporter. It reports a full cache disk.
-func (s *Service) Health(ctx context.Context) []health.Problem {
-	return s.room.Health(ctx)
 }
 
 // Tasks returns the package's tasks for cmd/kivo to add. Previews are made

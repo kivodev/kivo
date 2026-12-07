@@ -713,17 +713,19 @@ func TestDeletedCacheIsRebuilt(t *testing.T) {
 
 func TestFullCacheDisk(t *testing.T) {
 	f := newFixture(t, catalog.Nightly)
+	var problems []health.Problem
+	f.s.room.Problems = health.SinkFunc(func(_ context.Context, p health.Problem) { problems = append(problems, p) })
 	f.s.room.Free = func(string) (uint64, error) { return 10 << 20, nil }
 	err := f.run()
-	if !errors.Is(err, health.ErrDiskFull) || len(f.m.subtitles) != 0 || len(f.s.Health(ctx)) != 1 {
-		t.Fatalf("on a full disk: %v, %d runs, problems %+v", err, len(f.m.subtitles), f.s.Health(ctx))
+	if !errors.Is(err, health.ErrDiskFull) || len(f.m.subtitles) != 0 || len(problems) != 1 {
+		t.Fatalf("on a full disk: %v, %d runs, problems %+v", err, len(f.m.subtitles), problems)
 	}
 	if p := f.pending(); !slices.Equal(p, []id.ID{f.file}) {
 		t.Fatalf("pending %v on a full disk", p)
 	}
 	f.s.room.Free = func(string) (uint64, error) { return 10 << 30, nil }
-	if err := f.run(); err != nil || len(f.s.Health(ctx)) != 0 {
-		t.Fatalf("with room again: %v %+v", err, f.s.Health(ctx))
+	if err := f.run(); err != nil {
+		t.Fatalf("with room again: %v", err)
 	}
 }
 
