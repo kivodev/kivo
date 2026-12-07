@@ -47,16 +47,16 @@ type layer struct {
 // together. A component may always import its own subpackages. Every package
 // under internal except archtest belongs to exactly one layer.
 var layers = []layer{
-	// Leaves: shared primitives, pure parsers, media types, and outbound HTTP.
+	// Leaves: shared primitives, pure parsers, media types, version, and outbound HTTP.
 	// No database, no settings, no domain services.
 	{"leaves", []string{
 		"fault", "id", "events", "disk", "keylock", "atomicfile", "cachedir", "egress",
-		"media", "parse",
+		"media", "parse", "version",
 	}},
 
-	// Runtime: SQLite access, typed settings, background task runner, and admin activity log.
+	// Runtime: SQLite access, typed settings, background task runner, admin activity log, and LAN discovery.
 	{"runtime", []string{
-		"store", "config", "tasks", "activity",
+		"store", "config", "tasks", "activity", "discovery",
 	}},
 
 	// Accounts: users, library grants, preferences, credentials, and sessions.
@@ -65,9 +65,9 @@ var layers = []layer{
 		"users", "auth",
 	}},
 
-	// Domain: the media catalog and per-user watch state, play history, and lists.
+	// Domain: the media catalog, per-user watch state/lists, and read-only UI projections.
 	{"domain", []string{
-		"catalog", "userstate",
+		"catalog", "userstate", "query",
 	}},
 
 	// Pipeline: filesystem scanning, metadata/artwork fetching, identification, and media prep.
@@ -78,11 +78,6 @@ var layers = []layer{
 	// Delivery: transcoding jobs, live playback sessions, and offline downloads.
 	{"delivery", []string{
 		"transcode", "playback",
-	}},
-
-	// Surface: read-only UI projections and server-shell identity (LAN discovery, release check).
-	{"surface", []string{
-		"query", "discovery", "version",
 	}},
 
 	// API: HTTP and WebSocket transport, authentication/access checks, and wire conversion.
