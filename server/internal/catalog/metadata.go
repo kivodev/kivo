@@ -123,12 +123,16 @@ func (c *Catalog) UpdateMetadata(ctx context.Context, tx *store.Tx, work id.ID, 
 // locks them against automatic updates. identify.EditWork calls it, with
 // SetOrdering, in one transaction.
 func (c *Catalog) EditMetadata(ctx context.Context, tx *store.Tx, work id.ID, m WorkMetadata, fields ...string) error {
-	return c.editMetadata(ctx, tx, work, m, fields)
+	cur, err := dbq.New(tx).GetWork(ctx, work)
+	if err != nil {
+		return notFound(err)
+	}
+	return c.edit(ctx, tx, cur, m, fields)
 }
 
 // SetASIN writes a book's ASIN as an admin's edit, which locks it.
 func (c *Catalog) SetASIN(ctx context.Context, tx *store.Tx, book id.ID, asin string) error {
-	return c.editMetadata(ctx, tx, book, WorkMetadata{Book: &BookMetadata{ASIN: asin}}, []string{FieldASIN})
+	return c.EditMetadata(ctx, tx, book, WorkMetadata{Book: &BookMetadata{ASIN: asin}}, FieldASIN)
 }
 
 // edit writes the named fields of an admin's edit and locks them.

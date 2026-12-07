@@ -176,13 +176,12 @@ func run(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events
 // a layer:
 //   - The runner's callback records a run's end in activity.
 //   - The auth callback creates a new user's default list in userstate.
-//   - The subtitles callback moves playback's downloads.
 //   - The settings callback notifies the watcher and the advertisement,
 //     which are built after settings and reached through s.
 //   - The activity and log callbacks record problems and announce log lines.
 //
 // None of the callbacks is called before run.
-func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events.Bus) (*server, error) {
+func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events.Bus) (s *server, err error) {
 	for _, dir := range []string{boot.DataDir, boot.CacheDir, boot.BackupDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return nil, err
@@ -192,7 +191,12 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 	if err != nil {
 		return nil, err
 	}
-	s := &server{boot: boot, logs: logs, db: db}
+	defer func() {
+		if err != nil {
+			_ = db.Close()
+		}
+	}()
+	s = &server{boot: boot, logs: logs, db: db}
 	if s.settings, err = config.Open(ctx, db, config.Options{Changed: s.settingsChanged}); err != nil {
 		return nil, err
 	}

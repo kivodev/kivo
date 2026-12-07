@@ -257,15 +257,6 @@ func (c *Catalog) Work(ctx context.Context, work id.ID) (Work, error) {
 	return out, nil
 }
 
-func (c *Catalog) editMetadata(ctx context.Context, tx *store.Tx, work id.ID, m WorkMetadata, fields []string) error {
-	q := dbq.New(tx)
-	cur, err := q.GetWork(ctx, work)
-	if err != nil {
-		return notFound(err)
-	}
-	return c.edit(ctx, tx, cur, m, fields)
-}
-
 // Unmatch resets a movie or series to the state of a file that nothing
 // matched. This covers the seasons and episodes under it.
 // They lose their external IDs, metadata and collections. Names come from

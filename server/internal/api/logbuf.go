@@ -17,7 +17,7 @@ import (
 type Logs struct {
 	onLine func()
 	mu     sync.Mutex
-	lines  []LogLine // a ring once full, with the oldest line at start
+	lines  []logLine // a ring once full, with the oldest line at start
 	start  int
 	seq    int64
 }
@@ -25,7 +25,7 @@ type Logs struct {
 // NewLogs returns a Logs that keeps up to capacity lines and calls onLine
 // whenever a line at Info or above is kept.
 func NewLogs(capacity int, onLine func()) *Logs {
-	return &Logs{onLine: onLine, lines: make([]LogLine, 0, capacity)}
+	return &Logs{onLine: onLine, lines: make([]logLine, 0, capacity)}
 }
 
 // Handler wraps next so that a copy of each record it handles is kept.
@@ -35,21 +35,21 @@ func (l *Logs) Handler(next slog.Handler) slog.Handler {
 	return &logTee{logs: l, next: next}
 }
 
-// Lines returns the kept lines that match f, oldest first.
-func (l *Logs) Lines(f LogFilter) []LogLine {
+// matching returns the kept lines that match f, oldest first.
+func (l *Logs) matching(f logFilter) []logLine {
 	l.mu.Lock()
-	all := make([]LogLine, 0, len(l.lines))
+	all := make([]logLine, 0, len(l.lines))
 	all = append(all, l.lines[l.start:]...)
 	all = append(all, l.lines[:l.start]...)
 	l.mu.Unlock()
 	search := strings.ToLower(f.Search)
-	return slices.DeleteFunc(all, func(line LogLine) bool {
+	return slices.DeleteFunc(all, func(line logLine) bool {
 		return line.Seq <= f.After || line.Level < f.MinLevel || search != "" && !strings.Contains(line.text(), search)
 	})
 }
 
-// LogLine is one record the server logged.
-type LogLine struct {
+// logLine is one record the server logged.
+type logLine struct {
 	Seq     int64 // counts up from 1 for each line kept
 	Time    time.Time
 	Level   slog.Level
@@ -62,7 +62,7 @@ type LogLine struct {
 }
 
 // text returns the line's message and attributes, lowercased, for search.
-func (l LogLine) text() string {
+func (l logLine) text() string {
 	var b strings.Builder
 	b.WriteString(l.Message)
 	for _, a := range l.Attrs {
@@ -71,8 +71,8 @@ func (l LogLine) text() string {
 	return strings.ToLower(b.String())
 }
 
-// LogFilter picks lines from Logs.
-type LogFilter struct {
+// logFilter picks lines from Logs.
+type logFilter struct {
 	MinLevel slog.Level // the zero value is Info
 	// Search, when set, keeps lines whose message or attributes contain it,
 	// ignoring case.
@@ -81,8 +81,8 @@ type LogFilter struct {
 	After int64
 }
 
-// WriteText writes lines as the server's text log writes them.
-func WriteText(w io.Writer, lines []LogLine) error {
+// writeLogText writes lines as the server's text log writes them.
+func writeLogText(w io.Writer, lines []logLine) error {
 	h := slog.NewTextHandler(w, nil)
 	for _, line := range lines {
 		r := slog.NewRecord(line.Time, line.Level, line.Message, 0)
@@ -106,7 +106,7 @@ func (h *logTee) Enabled(ctx context.Context, level slog.Level) bool {
 }
 
 func (h *logTee) Handle(ctx context.Context, r slog.Record) error {
-	line := LogLine{Time: r.Time, Level: r.Level, Message: r.Message, Attrs: slices.Clip(h.attrs)}
+	line := logLine{Time: r.Time, Level: r.Level, Message: r.Message, Attrs: slices.Clip(h.attrs)}
 	r.Attrs(func(a slog.Attr) bool {
 		line.Attrs = flatten(line.Attrs, h.prefix, a)
 		return true
@@ -118,7 +118,7 @@ func (h *logTee) Handle(ctx context.Context, r slog.Record) error {
 // add keeps line, replacing the oldest line once the ring is full. A Debug
 // line publishes nothing, because every request logs one, including a
 // request for the logs.
-func (l *Logs) add(line LogLine) {
+func (l *Logs) add(line logLine) {
 	l.mu.Lock()
 	l.seq++
 	line.Seq = l.seq

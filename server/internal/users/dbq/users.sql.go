@@ -298,93 +298,6 @@ func (q *Queries) ListUsers(ctx context.Context) ([]User, error) {
 	return items, nil
 }
 
-const setAdmin = `-- name: SetAdmin :execrows
-UPDATE user SET admin = ?1 WHERE id = ?2
-`
-
-type SetAdminParams struct {
-	Admin bool
-	ID    id.ID
-}
-
-func (q *Queries) SetAdmin(ctx context.Context, arg SetAdminParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setAdmin, arg.Admin, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setAllLibraries = `-- name: SetAllLibraries :execrows
-UPDATE user SET all_libraries = ?1 WHERE id = ?2
-`
-
-type SetAllLibrariesParams struct {
-	AllLibraries bool
-	ID           id.ID
-}
-
-func (q *Queries) SetAllLibraries(ctx context.Context, arg SetAllLibrariesParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setAllLibraries, arg.AllLibraries, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setDisabled = `-- name: SetDisabled :execrows
-UPDATE user SET disabled = ?1 WHERE id = ?2
-`
-
-type SetDisabledParams struct {
-	Disabled bool
-	ID       id.ID
-}
-
-func (q *Queries) SetDisabled(ctx context.Context, arg SetDisabledParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setDisabled, arg.Disabled, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setLimits = `-- name: SetLimits :execrows
-UPDATE user SET stream_limit = ?1, remote_quality_cap = ?2 WHERE id = ?3
-`
-
-type SetLimitsParams struct {
-	StreamLimit      sql.NullInt64
-	RemoteQualityCap sql.NullInt64
-	ID               id.ID
-}
-
-func (q *Queries) SetLimits(ctx context.Context, arg SetLimitsParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setLimits, arg.StreamLimit, arg.RemoteQualityCap, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const setParental = `-- name: SetParental :execrows
-UPDATE user SET rating_ceiling = ?1, block_unrated = ?2 WHERE id = ?3
-`
-
-type SetParentalParams struct {
-	RatingCeiling sql.NullInt64
-	BlockUnrated  bool
-	ID            id.ID
-}
-
-func (q *Queries) SetParental(ctx context.Context, arg SetParentalParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setParental, arg.RatingCeiling, arg.BlockUnrated, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const setPlayback = `-- name: SetPlayback :execrows
 UPDATE user SET audio_languages = ?1, subtitle_languages = ?2,
   subtitle_mode = ?3, remember_tracks = ?4, autoplay_next = ?5,
@@ -418,19 +331,36 @@ func (q *Queries) SetPlayback(ctx context.Context, arg SetPlaybackParams) (int64
 	return result.RowsAffected()
 }
 
-const setUsername = `-- name: SetUsername :execrows
-UPDATE user SET username = ?1 WHERE id = ?2
+const updateUser = `-- name: UpdateUser :exec
+UPDATE user SET username = ?1, admin = ?2, disabled = ?3, all_libraries = ?4,
+  stream_limit = ?5, remote_quality_cap = ?6,
+  rating_ceiling = ?7, block_unrated = ?8
+WHERE id = ?9
 `
 
-type SetUsernameParams struct {
-	Username string
-	ID       id.ID
+type UpdateUserParams struct {
+	Username         string
+	Admin            bool
+	Disabled         bool
+	AllLibraries     bool
+	StreamLimit      sql.NullInt64
+	RemoteQualityCap sql.NullInt64
+	RatingCeiling    sql.NullInt64
+	BlockUnrated     bool
+	ID               id.ID
 }
 
-func (q *Queries) SetUsername(ctx context.Context, arg SetUsernameParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, setUsername, arg.Username, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
+	_, err := q.db.ExecContext(ctx, updateUser,
+		arg.Username,
+		arg.Admin,
+		arg.Disabled,
+		arg.AllLibraries,
+		arg.StreamLimit,
+		arg.RemoteQualityCap,
+		arg.RatingCeiling,
+		arg.BlockUnrated,
+		arg.ID,
+	)
+	return err
 }

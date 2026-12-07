@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+
+	"github.com/mmcdole/kivo/internal/api/internal/gen"
 )
 
 // listDirectories lists a directory's subdirectories, linked ones too, without
@@ -25,7 +27,7 @@ func TestListDirectories(t *testing.T) {
 		t.Fatal(err)
 	}
 	dirs, err := listDirectories(dir)
-	if err != nil || !slices.Equal(dirs, []directory{{"a", filepath.Join(dir, "a")}, {"b", filepath.Join(dir, "b")}, {"c", filepath.Join(dir, "c")}}) {
+	if err != nil || !slices.Equal(dirs, []gen.Directory{{Name: "a", Path: filepath.Join(dir, "a")}, {Name: "b", Path: filepath.Join(dir, "b")}, {Name: "c", Path: filepath.Join(dir, "c")}}) {
 		t.Errorf("listing %v %v", dirs, err)
 	}
 	checkProblem := func(label string, err error, wantStatus int, wantCode string) {

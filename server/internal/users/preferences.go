@@ -66,24 +66,14 @@ type PlaybackChange struct {
 
 // apply returns p with the change made.
 func (c PlaybackChange) apply(p Playback) Playback {
-	for _, f := range []struct {
-		dst *string
-		v   *string
-	}{{&p.AudioLanguage, c.AudioLanguage}, {&p.SubtitleLanguage, c.SubtitleLanguage}, {&p.SubtitleMode, c.SubtitleMode}} {
-		if f.v != nil {
-			*f.dst = *f.v
-		}
+	return Playback{
+		AudioLanguage:    valueOr(c.AudioLanguage, p.AudioLanguage),
+		SubtitleLanguage: valueOr(c.SubtitleLanguage, p.SubtitleLanguage),
+		SubtitleMode:     valueOr(c.SubtitleMode, p.SubtitleMode),
+		RememberTracks:   valueOr(c.RememberTracks, p.RememberTracks),
+		AutoplayNext:     valueOr(c.AutoplayNext, p.AutoplayNext),
+		BookSpeed:        valueOr(c.BookSpeed, p.BookSpeed),
 	}
-	if c.RememberTracks != nil {
-		p.RememberTracks = *c.RememberTracks
-	}
-	if c.AutoplayNext != nil {
-		p.AutoplayNext = *c.AutoplayNext
-	}
-	if c.BookSpeed != nil {
-		p.BookSpeed = *c.BookSpeed
-	}
-	return p
 }
 
 // PreferencesChange is a user's change to their own preferences. Each field

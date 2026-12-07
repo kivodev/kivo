@@ -102,15 +102,8 @@ WHERE l.id = @library AND l.deleting_at IS NULL
 // library checks that the Viewer sees lib. If the Viewer doesn't, it
 // returns sql.ErrNoRows.
 func library(ctx context.Context, q querier, vw viewer, lib id.ID) error {
-	_, err := libraryKind(ctx, q, vw, lib)
-	return err
-}
-
-// libraryKind is the kind of lib, a library the Viewer sees. If the Viewer
-// doesn't, it returns sql.ErrNoRows.
-func libraryKind(ctx context.Context, q querier, vw viewer, lib id.ID) (kind catalog.LibraryKind, err error) {
-	err = rowOf(ctx, q, libraryOne, vw.args(sql.Named("library", lib)), &kind)
-	return kind, err
+	var kind catalog.LibraryKind
+	return rowOf(ctx, q, libraryOne, vw.args(sql.Named("library", lib)), &kind)
 }
 
 // Libraries returns the libraries the Viewer may see, in the user's own

@@ -4,23 +4,11 @@ INSERT INTO user (id, username, admin, all_libraries, stream_limit, remote_quali
 VALUES (@id, @username, @admin, @all_libraries, @stream_limit, @remote_quality_cap,
   @rating_ceiling, @block_unrated, 'forced', @invited_by, @created_at);
 
--- name: SetUsername :execrows
-UPDATE user SET username = @username WHERE id = @id;
-
--- name: SetAdmin :execrows
-UPDATE user SET admin = @admin WHERE id = @id;
-
--- name: SetDisabled :execrows
-UPDATE user SET disabled = @disabled WHERE id = @id;
-
--- name: SetAllLibraries :execrows
-UPDATE user SET all_libraries = @all_libraries WHERE id = @id;
-
--- name: SetLimits :execrows
-UPDATE user SET stream_limit = @stream_limit, remote_quality_cap = @remote_quality_cap WHERE id = @id;
-
--- name: SetParental :execrows
-UPDATE user SET rating_ceiling = @rating_ceiling, block_unrated = @block_unrated WHERE id = @id;
+-- name: UpdateUser :exec
+UPDATE user SET username = @username, admin = @admin, disabled = @disabled, all_libraries = @all_libraries,
+  stream_limit = @stream_limit, remote_quality_cap = @remote_quality_cap,
+  rating_ceiling = @rating_ceiling, block_unrated = @block_unrated
+WHERE id = @id;
 
 -- name: DeleteUser :execrows
 DELETE FROM user WHERE id = @id;

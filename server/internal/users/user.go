@@ -47,13 +47,12 @@ var (
 // Service manages users and their grants.
 type Service struct {
 	db  *store.DB
-	q   *dbq.Queries
 	bus *events.Bus
 }
 
 // New returns a Service over db that publishes its events on bus.
 func New(db *store.DB, bus *events.Bus) *Service {
-	return &Service{db: db, q: dbq.New(db.Reader()), bus: bus}
+	return &Service{db: db, bus: bus}
 }
 
 // User is a person who signs in.
@@ -183,34 +182,43 @@ func (s *Service) Update(ctx context.Context, by, user id.ID, c Change) error {
 	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		if _, err := q.GetUser(ctx, user); errors.Is(err, sql.ErrNoRows) {
+		cur, err := q.GetUser(ctx, user)
+		if errors.Is(err, sql.ErrNoRows) {
 			return fmt.Errorf("%w: %s", ErrNotFound, user)
-		} else if err != nil {
+		}
+		if err != nil {
 			return err
 		}
-		if c.Username != nil {
-			_, err := q.SetUsername(ctx, dbq.SetUsernameParams{Username: *c.Username, ID: user})
-			if store.IsUnique(err) {
-				return fmt.Errorf("%w: %q", ErrNameTaken, *c.Username)
-			}
-			if err != nil {
-				return err
-			}
+		p := dbq.UpdateUserParams{
+			ID:               user,
+			Username:         valueOr(c.Username, cur.Username),
+			Admin:            valueOr(c.Admin, cur.Admin),
+			Disabled:         valueOr(c.Disabled, cur.Disabled),
+			AllLibraries:     cur.AllLibraries,
+			StreamLimit:      cur.StreamLimit,
+			RemoteQualityCap: cur.RemoteQualityCap,
+			RatingCeiling:    cur.RatingCeiling,
+			BlockUnrated:     cur.BlockUnrated,
 		}
-		if c.Admin != nil {
-			if _, err := q.SetAdmin(ctx, dbq.SetAdminParams{Admin: *c.Admin, ID: user}); err != nil {
-				return err
-			}
+		if c.Grants != nil {
+			p.AllLibraries = c.Grants.All
 		}
-		if c.Disabled != nil {
-			if _, err := q.SetDisabled(ctx, dbq.SetDisabledParams{Disabled: *c.Disabled, ID: user}); err != nil {
-				return err
-			}
+		if c.Limits != nil {
+			p.StreamLimit = nullLimit(int64(c.Limits.StreamLimit))
+			p.RemoteQualityCap = nullLimit(c.Limits.RemoteQualityCap)
+		}
+		if c.Parental != nil {
+			p.RatingCeiling = ceiling(c.Parental.Ceiling)
+			p.BlockUnrated = c.Parental.BlockUnrated
+		}
+		err = q.UpdateUser(ctx, p)
+		if store.IsUnique(err) {
+			return fmt.Errorf("%w: %q", ErrNameTaken, p.Username)
+		}
+		if err != nil {
+			return err
 		}
 		if a := c.Grants; a != nil {
-			if _, err := q.SetAllLibraries(ctx, dbq.SetAllLibrariesParams{AllLibraries: a.All, ID: user}); err != nil {
-				return err
-			}
 			if err := q.DeleteGrants(ctx, user); err != nil {
 				return err
 			}
@@ -223,27 +231,19 @@ func (s *Service) Update(ctx context.Context, by, user id.ID, c Change) error {
 				}
 			}
 		}
-		if l := c.Limits; l != nil {
-			_, err := q.SetLimits(ctx, dbq.SetLimitsParams{
-				StreamLimit: nullLimit(int64(l.StreamLimit)), RemoteQualityCap: nullLimit(l.RemoteQualityCap), ID: user,
-			})
-			if err != nil {
-				return err
-			}
-		}
-		if p := c.Parental; p != nil {
-			_, err := q.SetParental(ctx, dbq.SetParentalParams{
-				RatingCeiling: ceiling(p.Ceiling), BlockUnrated: p.BlockUnrated, ID: user,
-			})
-			if err != nil {
-				return err
-			}
-		}
 		if c.Admin == nil && c.Disabled == nil {
 			return nil
 		}
 		return checkAdmin(ctx, q)
 	})
+}
+
+// valueOr returns *p when p is non-nil, otherwise fallback.
+func valueOr[T any](p *T, fallback T) T {
+	if p != nil {
+		return *p
+	}
+	return fallback
 }
 
 // Delete deletes a user with its grants, sessions, watch state and
@@ -253,7 +253,7 @@ func (s *Service) Delete(ctx context.Context, by, user id.ID) error {
 	if by == user {
 		return ErrOwnUser
 	}
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
 		if n, err := q.DeleteUser(ctx, user); err != nil {
 			return err
@@ -262,10 +262,6 @@ func (s *Service) Delete(ctx context.Context, by, user id.ID) error {
 		}
 		return checkAdmin(ctx, q)
 	})
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 // User returns a user.

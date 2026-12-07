@@ -124,36 +124,32 @@ func LogBrokenSmartLists(ctx context.Context, saved []userstate.SavedQuery) {
 // first works, for the Lists screen; otherwise a smart list's Works is nil.
 func (s *Service) Lists(ctx context.Context, v users.Viewer, previews bool) ([]List, error) {
 	vw := viewerOf(v)
-	if !previews {
-		var out []List
-		err := s.db.Read(ctx, func(tx *sql.Tx) error {
-			var err error
-			out, err = rowsOf(ctx, tx, listsOfUser, vw.args(), scanList)
-			return err
-		})
-		return out, err
-	}
 	now := time.Now()
 	var out []List
-	var firsts [][]WorkSummary
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
 		var err error
 		if out, err = rowsOf(ctx, tx, listsOfUser, vw.args(), scanList); err != nil {
 			return err
 		}
-		firsts = make([][]WorkSummary, len(out))
+		if !previews {
+			return nil
+		}
+		firsts := make([][]WorkSummary, len(out))
 		for i := range out {
 			if firsts[i], err = firstWorks(ctx, tx, vw, &out[i], now); err != nil {
 				return err
 			}
 		}
-		return decorate(ctx, tx, vw, firsts...)
+		if err := decorate(ctx, tx, vw, firsts...); err != nil {
+			return err
+		}
+		for i := range out {
+			out[i].Items = append([]WorkSummary{}, firsts[i]...)
+		}
+		return nil
 	})
 	if err != nil {
 		return nil, err
-	}
-	for i := range out {
-		out[i].Items = append([]WorkSummary{}, firsts[i]...)
 	}
 	return out, nil
 }

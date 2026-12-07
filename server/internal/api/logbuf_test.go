@@ -23,7 +23,7 @@ func loggerOn(onLine func(), capacity int, level slog.Level, out *bytes.Buffer) 
 	return slog.New(logs.Handler(slog.NewTextHandler(out, &slog.HandlerOptions{Level: level}))), logs
 }
 
-func messages(lines []LogLine) []string {
+func messages(lines []logLine) []string {
 	out := make([]string, len(lines))
 	for i, l := range lines {
 		out[i] = l.Message
@@ -36,14 +36,14 @@ func TestLogsKeepTheNewest(t *testing.T) {
 	for i := range 5 {
 		log.Info(fmt.Sprintf("line %d", i))
 	}
-	lines := logs.Lines(LogFilter{})
+	lines := logs.matching(logFilter{})
 	if got := fmt.Sprint(messages(lines)); got != "[line 2 line 3 line 4]" {
 		t.Errorf("kept %s", got)
 	}
 	if lines[0].Seq != 3 || lines[2].Seq != 5 {
 		t.Errorf("seqs %d…%d", lines[0].Seq, lines[2].Seq)
 	}
-	if got := fmt.Sprint(messages(logs.Lines(LogFilter{After: 4}))); got != "[line 4]" {
+	if got := fmt.Sprint(messages(logs.matching(logFilter{After: 4}))); got != "[line 4]" {
 		t.Errorf("after 4: %s", got)
 	}
 }
@@ -55,18 +55,18 @@ func TestLogsFilter(t *testing.T) {
 	log.Warn("metadata: TMDb is slow")
 	log.Error("store: disk full", "err", errors.New("no space left on device"))
 	for _, c := range []struct {
-		f    LogFilter
+		f    logFilter
 		want string
 	}{
-		{LogFilter{MinLevel: slog.LevelDebug}, "[scan: file probed scan: finished metadata: TMDb is slow store: disk full]"},
-		{LogFilter{MinLevel: slog.LevelWarn}, "[metadata: TMDb is slow store: disk full]"},
-		{LogFilter{MinLevel: slog.LevelError}, "[store: disk full]"},
-		{LogFilter{MinLevel: slog.LevelDebug, Search: "SCAN:"}, "[scan: file probed scan: finished]"},
-		{LogFilter{Search: "/mnt/movies"}, "[scan: finished]"},      // an attribute's value
-		{LogFilter{Search: "space left"}, "[store: disk full]"},     // an error's text
-		{LogFilter{Search: "dune", MinLevel: slog.LevelInfo}, "[]"}, // both filters
+		{logFilter{MinLevel: slog.LevelDebug}, "[scan: file probed scan: finished metadata: TMDb is slow store: disk full]"},
+		{logFilter{MinLevel: slog.LevelWarn}, "[metadata: TMDb is slow store: disk full]"},
+		{logFilter{MinLevel: slog.LevelError}, "[store: disk full]"},
+		{logFilter{MinLevel: slog.LevelDebug, Search: "SCAN:"}, "[scan: file probed scan: finished]"},
+		{logFilter{Search: "/mnt/movies"}, "[scan: finished]"},      // an attribute's value
+		{logFilter{Search: "space left"}, "[store: disk full]"},     // an error's text
+		{logFilter{Search: "dune", MinLevel: slog.LevelInfo}, "[]"}, // both filters
 	} {
-		if got := fmt.Sprint(messages(logs.Lines(c.f))); got != c.want {
+		if got := fmt.Sprint(messages(logs.matching(c.f))); got != c.want {
 			t.Errorf("%+v: %s, want %s", c.f, got, c.want)
 		}
 	}
@@ -77,7 +77,7 @@ func TestLogsFollowTheLevel(t *testing.T) {
 	log, logs := logger(10, slog.LevelInfo, &bytes.Buffer{})
 	log.Debug("api: request")
 	log.Info("kivo: starting")
-	if got := fmt.Sprint(messages(logs.Lines(LogFilter{MinLevel: slog.LevelDebug}))); got != "[kivo: starting]" {
+	if got := fmt.Sprint(messages(logs.matching(logFilter{MinLevel: slog.LevelDebug}))); got != "[kivo: starting]" {
 		t.Errorf("kept %s", got)
 	}
 }
@@ -107,7 +107,7 @@ func TestLogsWriteText(t *testing.T) {
 	log.Info("scan: finished", "took", 1500*time.Millisecond, slog.Group("seen", "files", 3), "err", errors.New(`open "x": denied`))
 	slog.New(logs.Handler(slog.NewTextHandler(&out, nil))).Warn("plain", "n", 42, "at", time.Date(2026, 10, 10, 2, 15, 0, 0, time.UTC))
 	var text bytes.Buffer
-	if err := WriteText(&text, logs.Lines(LogFilter{})); err != nil {
+	if err := writeLogText(&text, logs.matching(logFilter{})); err != nil {
 		t.Fatal(err)
 	}
 	if text.String() != out.String() {
@@ -122,12 +122,12 @@ func TestLogsConcurrently(t *testing.T) {
 		wg.Go(func() {
 			for i := range 50 {
 				log.Info("line", "g", g, "i", i)
-				logs.Lines(LogFilter{Search: "line"})
+				logs.matching(logFilter{Search: "line"})
 			}
 		})
 	}
 	wg.Wait()
-	lines := logs.Lines(LogFilter{})
+	lines := logs.matching(logFilter{})
 	if len(lines) != 100 || lines[99].Seq != 400 {
 		t.Fatalf("%d lines, last %d", len(lines), lines[len(lines)-1].Seq)
 	}

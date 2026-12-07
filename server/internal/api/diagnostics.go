@@ -46,7 +46,7 @@ func levelName(l slog.Level) gen.LogLevel {
 
 func (h *handlers) ListLogs(_ context.Context, req gen.ListLogsRequestObject) (gen.ListLogsResponseObject, error) {
 	p := req.Params
-	f := LogFilter{MinLevel: slog.LevelInfo}
+	f := logFilter{MinLevel: slog.LevelInfo}
 	if p.Level != nil {
 		lv, ok := logLevels[*p.Level]
 		if !ok {
@@ -65,7 +65,7 @@ func (h *handlers) ListLogs(_ context.Context, req gen.ListLogsRequestObject) (g
 		return nil, err
 	}
 
-	lines := h.deps.Logs.Lines(f)
+	lines := h.deps.Logs.matching(f)
 	out := gen.LogLineFeed{Items: make([]gen.LogLine, 0, min(len(lines), pg.limit)), Total: pg.total(len(lines))}
 	switch {
 	case pg.first():
@@ -97,7 +97,7 @@ func parseSeq(s string) (int64, error) {
 
 func (h *handlers) GetLogFile(context.Context, gen.GetLogFileRequestObject) (gen.GetLogFileResponseObject, error) {
 	var b strings.Builder
-	if err := WriteText(&b, h.deps.Logs.Lines(LogFilter{MinLevel: slog.LevelDebug})); err != nil {
+	if err := writeLogText(&b, h.deps.Logs.matching(logFilter{MinLevel: slog.LevelDebug})); err != nil {
 		return nil, err
 	}
 	disposition := fmt.Sprintf(`attachment; filename="kivo-log-%s.txt"`, time.Now().UTC().Format("20060102-150405"))

@@ -343,7 +343,20 @@ func (c *Catalog) EditBooks(ctx context.Context, v users.Viewer, works []id.ID, 
 			return err
 		}
 	}
-	err := c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+	var fields []string
+	if e.Authors != nil {
+		fields = append(fields, FieldAuthors)
+	}
+	if e.Narrators != nil {
+		fields = append(fields, FieldNarrators)
+	}
+	if e.Genres != nil {
+		fields = append(fields, FieldGenres)
+	}
+	if e.Series != nil {
+		fields = append(fields, FieldSeries)
+	}
+	return c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
 		for _, w := range works {
 			cur, err := q.GetWork(ctx, w)
@@ -354,14 +367,7 @@ func (c *Catalog) EditBooks(ctx context.Context, v users.Viewer, works []id.ID, 
 				return fault.About(fmt.Errorf("%w: %s", ErrNotABook, w), fault.Field{Name: "/workIds", Code: "notABook"})
 			}
 			m := WorkMetadata{Genres: e.Genres, Book: &BookMetadata{Authors: e.Authors, Narrators: e.Narrators}}
-			var fields []string
-			for f, set := range map[string]bool{FieldAuthors: e.Authors != nil, FieldNarrators: e.Narrators != nil, FieldGenres: e.Genres != nil} {
-				if set {
-					fields = append(fields, f)
-				}
-			}
 			if s := e.Series; s != nil {
-				fields = append(fields, FieldSeries)
 				m.Book.Series = []SeriesRef{}
 				if s.Name != "" {
 					ref := SeriesRef{Name: s.Name, Primary: true}
@@ -379,7 +385,6 @@ func (c *Catalog) EditBooks(ctx context.Context, v users.Viewer, works []id.ID, 
 		}
 		return nil
 	})
-	return err
 }
 
 // primaryPosition returns a book's position in its primary series, or "".

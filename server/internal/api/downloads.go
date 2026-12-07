@@ -42,7 +42,7 @@ func (h *handlers) ListDownloads(ctx context.Context, _ gen.ListDownloadsRequest
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListDownloads200JSONResponse(gen.DownloadList{Items: each(downloads, func(d playback.DownloadStatus) gen.Download { return download(d) })}), nil
+	return gen.ListDownloads200JSONResponse(gen.DownloadList{Items: each(downloads, download)}), nil
 }
 
 func (h *handlers) GetDownload(ctx context.Context, req gen.GetDownloadRequestObject) (gen.GetDownloadResponseObject, error) {

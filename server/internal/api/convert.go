@@ -323,14 +323,8 @@ func markerList(list []markers.Marker) []gen.Marker {
 // checks it.
 func parseSignIn(ctx context.Context, c *gen.SessionCreate) auth.SignInRequest {
 	r := auth.SignInRequest{
-		Username: c.Username, Password: c.Password, RemoteIP: requestOf(ctx).ip, Kind: auth.SessionKind(deref(c.Kind)),
-		Device: requestOf(ctx).device,
-	}
-	if c.Name != nil {
-		r.Name = *c.Name
-	}
-	if c.ClientID != nil {
-		r.ClientID = *c.ClientID
+		Username: c.Username, Password: c.Password, Name: deref(c.Name), ClientID: deref(c.ClientID),
+		RemoteIP: requestOf(ctx).ip, Kind: auth.SessionKind(deref(c.Kind)), Device: requestOf(ctx).device,
 	}
 	if r.ClientID == "" && r.Kind != auth.SessionApp {
 		r.ClientID = browserClientID(ctx)

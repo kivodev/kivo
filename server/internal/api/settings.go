@@ -22,24 +22,16 @@ func (h *handlers) UpdateSettings(ctx context.Context, req gen.UpdateSettingsReq
 		return nil, err
 	}
 	err := h.deps.Settings.Update(ctx, func(st *config.Settings) error {
-		if b.ServerName != nil {
-			st.ServerName = *b.ServerName
-		}
-		if b.MetadataLanguage != nil {
-			st.MetadataLanguage = *b.MetadataLanguage
-		}
-		if b.ContentRatingCountry != nil {
-			st.ContentRatingCountry = *b.ContentRatingCountry
-		}
+		set(&st.ServerName, b.ServerName)
+		set(&st.MetadataLanguage, b.MetadataLanguage)
+		set(&st.ContentRatingCountry, b.ContentRatingCountry)
 		set(&st.PlayedThreshold, b.PlayedThreshold)
 		set(&st.OpenSubtitlesKey, b.OpenSubtitlesKey)
 		set(&st.OpenSubtitlesUsername, b.OpenSubtitlesUsername)
 		set(&st.OpenSubtitlesPassword, b.OpenSubtitlesPassword)
 		set(&st.FileWatching, b.FileWatching)
 		set(&st.RescanEvery, b.RescanEveryMinutes)
-		if b.LocalNetworks != nil {
-			st.LocalNetworks = *b.LocalNetworks
-		}
+		set(&st.LocalNetworks, b.LocalNetworks)
 		set(&st.Accelerator, b.Accelerator)
 		set(&st.VideoTranscodeLimit, b.VideoTranscodeLimit)
 		set(&st.MaintenanceStart, b.MaintenanceStartHour)
