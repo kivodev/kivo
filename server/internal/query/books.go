@@ -14,8 +14,8 @@ import (
 
 // BookInfo is what a book's summary carries besides a work's own fields.
 type BookInfo struct {
-	Authors, Narrators []PersonRef // in credit order; the first author is the primary one
-	Series             []SeriesRef // the primary first
+	Authors, Narrators []PersonRef     // in credit order; the first author is the primary one
+	Series             []BookSeriesRef // the primary first
 }
 
 // PersonRef names a person, for a link to their page.
@@ -24,8 +24,8 @@ type PersonRef struct {
 	Name string
 }
 
-// SeriesRef is a book's place in a series.
-type SeriesRef struct {
+// BookSeriesRef is a book's place in a book series.
+type BookSeriesRef struct {
 	ID       id.ID
 	Name     string
 	Position string // as written: "1", "1.5", "1-3"; empty for none
@@ -49,8 +49,8 @@ type Author struct {
 	Photo *Image // nil without one
 }
 
-// SeriesSummary is an item of an audiobooks library's "Series" tab.
-type SeriesSummary struct {
+// BookSeriesSummary is an item of an audiobooks library's "Series" tab.
+type BookSeriesSummary struct {
 	ID     id.ID
 	Name   string
 	Books  int    // its books in the library that the Viewer sees
@@ -69,15 +69,15 @@ type Person struct {
 	Roots []WorkSummary
 	// Series are the series of the books the person wrote, by name. Each
 	// lists those books in series order.
-	Series []Series
+	Series []BookSeries
 	// Standalone are the books the person wrote that are in no series, by
 	// title.
 	Standalone []WorkSummary
 	Narrated   []WorkSummary // the books the person narrated, by title
 }
 
-// Series is a series with books in it, in series order.
-type Series struct {
+// BookSeries is a book series with books in it, in series order.
+type BookSeries struct {
 	ID    id.ID
 	Name  string
 	Books []WorkSummary
@@ -143,7 +143,7 @@ func withBooks(ctx context.Context, q querier, vw viewer, lists ...[]WorkSummary
 	}
 	err = each(ctx, q, bookSeriesOf, args, func(r scanner) error {
 		var work id.ID
-		var sr SeriesRef
+		var sr BookSeriesRef
 		if err := r.Scan(&work, &sr.ID, &sr.Name, &sr.Position, &sr.num, &sr.Primary); err != nil {
 			return err
 		}
@@ -245,18 +245,18 @@ func (s *Service) Authors(ctx context.Context, v users.Viewer, lib id.ID, o Grid
 	}, nil)
 }
 
-// SeriesList returns a page of the series of the books in an
+// BookSeriesList returns a page of the series of the books in an
 // audiobooks library that the Viewer sees, by sort name, each with its
 // first book's cover.
-func (s *Service) SeriesList(ctx context.Context, v users.Viewer, lib id.ID, o GridOptions) (GridPage[SeriesSummary], error) {
+func (s *Service) BookSeriesList(ctx context.Context, v users.Viewer, lib id.ID, o GridOptions) (GridPage[BookSeriesSummary], error) {
 	vw := viewerOf(v)
 	var firsts []WorkSummary // each series' first book, for its cover
-	return nameList(ctx, s, vw, lib, o, bookSeriesLetters, bookSeriesList, func(r scanner, c *SeriesSummary) error {
+	return nameList(ctx, s, vw, lib, o, bookSeriesLetters, bookSeriesList, func(r scanner, c *BookSeriesSummary) error {
 		var first WorkSummary
 		err := r.Scan(&c.ID, &c.Name, &c.Books, &first.ID)
 		firsts = append(firsts, first)
 		return err
-	}, func(tx *sql.Tx, items []SeriesSummary) error {
+	}, func(tx *sql.Tx, items []BookSeriesSummary) error {
 		if err := withImages(ctx, tx, vw, firsts); err != nil {
 			return err
 		}
@@ -329,7 +329,7 @@ func (s *Service) Person(ctx context.Context, v users.Viewer, person id.ID) (Per
 	if err != nil {
 		return Person{}, err
 	}
-	bySeries := map[id.ID]*Series{}
+	bySeries := map[id.ID]*BookSeries{}
 	for _, c := range wrote {
 		if c.Book == nil || len(c.Book.Series) == 0 {
 			p.Standalone = append(p.Standalone, c)
@@ -338,7 +338,7 @@ func (s *Service) Person(ctx context.Context, v users.Viewer, person id.ID) (Per
 		for _, r := range c.Book.Series {
 			g := bySeries[r.ID]
 			if g == nil {
-				g = &Series{ID: r.ID, Name: r.Name}
+				g = &BookSeries{ID: r.ID, Name: r.Name}
 				bySeries[r.ID] = g
 			}
 			g.Books = append(g.Books, c)
@@ -350,7 +350,7 @@ func (s *Service) Person(ctx context.Context, v users.Viewer, person id.ID) (Per
 		})
 		p.Series = append(p.Series, *g)
 	}
-	slices.SortFunc(p.Series, func(a, b Series) int {
+	slices.SortFunc(p.Series, func(a, b BookSeries) int {
 		return cmp.Or(strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), strings.Compare(a.ID.String(), b.ID.String()))
 	})
 	return p, nil
@@ -401,12 +401,12 @@ WHERE sm.series_id = @series
   AND `+visible+`
 ORDER BY sm.position_num IS NULL, sm.position_num, w.sort_title, w.id`)
 
-// Series returns a book series' page: its books the Viewer sees, in series
+// BookSeries returns a book series' page: its books the Viewer sees, in series
 // order. A series with no such books is ErrNotFound.
-func (s *Service) Series(ctx context.Context, v users.Viewer, series id.ID) (Series, error) {
+func (s *Service) BookSeries(ctx context.Context, v users.Viewer, series id.ID) (BookSeries, error) {
 	vw := viewerOf(v)
 	args := vw.args(sql.Named("series", series))
-	var out Series
+	var out BookSeries
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
 		if err := rowOf(ctx, tx, bookSeries, args, &out.ID, &out.Name); err != nil {
 			return notFound(err)
@@ -418,7 +418,7 @@ func (s *Service) Series(ctx context.Context, v users.Viewer, series id.ID) (Ser
 		return decorate(ctx, tx, vw, out.Books)
 	})
 	if err != nil {
-		return Series{}, err
+		return BookSeries{}, err
 	}
 	return out, nil
 }

@@ -202,7 +202,7 @@ func TestNamedListLetters(t *testing.T) {
 		}
 	}
 
-	series, err := h.q.SeriesList(ctx, h.admin, h.books, query.GridOptions{})
+	series, err := h.q.BookSeriesList(ctx, h.admin, h.books, query.GridOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestNamedListLetters(t *testing.T) {
 		t.Errorf("series letters %s, want %s", got, want)
 	}
 	for _, l := range series.Letters {
-		p, err := h.q.SeriesList(ctx, h.admin, h.books, query.GridOptions{Offset: l.Offset, Limit: 1})
+		p, err := h.q.BookSeriesList(ctx, h.admin, h.books, query.GridOptions{Offset: l.Offset, Limit: 1})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -225,7 +225,7 @@ func TestNamedListLetters(t *testing.T) {
 			t.Errorf("%s's page starts at %v of %d, want %s", l.Letter, p.Items, p.Total, names[l.Offset])
 		}
 	}
-	if p, err := h.q.SeriesList(ctx, h.admin, h.books, query.GridOptions{Offset: 2}); err != nil || p.Letters != nil {
+	if p, err := h.q.BookSeriesList(ctx, h.admin, h.books, query.GridOptions{Offset: 2}); err != nil || p.Letters != nil {
 		t.Errorf("an offset page of series: letters %v, %v", p.Letters, err)
 	}
 }

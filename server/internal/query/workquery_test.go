@@ -331,7 +331,7 @@ func TestQueryIncludesProvisionalWorks(t *testing.T) {
 	if err != nil || !slices.Contains(ids(p.Items), h.unmatched.Work) {
 		t.Fatalf("the list's page: %v, %v", ids(p.Items), err)
 	}
-	counted, err := h.q.ListPreviews(ctx, h.admin)
+	counted, err := h.q.Lists(ctx, h.admin, true)
 	if err != nil {
 		t.Fatal(err)
 	}

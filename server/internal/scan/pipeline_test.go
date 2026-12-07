@@ -161,7 +161,7 @@ func TestAudiobookPipeline(t *testing.T) {
 		len(b.Series) != 1 || b.Series[0].Position != "1" {
 		t.Errorf("Leviathan Wakes: %+v", *b)
 	}
-	series, err := p.q.Series(ctx, p.admin, lev.Summary.Book.Series[0].ID)
+	series, err := p.q.BookSeries(ctx, p.admin, lev.Summary.Book.Series[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}

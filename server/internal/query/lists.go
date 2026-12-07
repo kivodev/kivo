@@ -15,7 +15,7 @@ import (
 )
 
 // List is a list the user keeps. Works counts the works the Viewer sees;
-// for a smart list it is nil unless ListPreviews ran its rules.
+// for a smart list it is nil unless Lists was called with previews.
 type List struct {
 	ID      id.ID
 	Name    string
@@ -26,7 +26,7 @@ type List struct {
 	// Smart is a smart list's rules, nil for a manual list.
 	Smart *SmartList
 	// Items are the list's first works, up to a Home row's, in its order.
-	// Only ListPreviews sets them.
+	// Only Lists with previews sets them.
 	Items []WorkSummary
 }
 
@@ -119,22 +119,20 @@ func LogBrokenSmartLists(ctx context.Context, saved []userstate.SavedQuery) {
 	}
 }
 
-// Lists returns the user's lists, My List first. A smart list's Works is nil:
-// counting it runs its rules, so only ListPreviews does.
-func (s *Service) Lists(ctx context.Context, v users.Viewer) ([]List, error) {
-	var out []List
-	err := s.db.Read(ctx, func(tx *sql.Tx) error {
-		var err error
-		out, err = rowsOf(ctx, tx, listsOfUser, viewerOf(v).args(), scanList)
-		return err
-	})
-	return out, err
-}
-
-// ListPreviews returns the user's lists with each smart list's count and
-// each list's first works, for the screen that shows them.
-func (s *Service) ListPreviews(ctx context.Context, v users.Viewer) ([]List, error) {
+// Lists returns the user's lists, Watchlist first. When previews is true, it
+// also runs each smart list's rules to count its works and fills every list's
+// first works, for the Lists screen; otherwise a smart list's Works is nil.
+func (s *Service) Lists(ctx context.Context, v users.Viewer, previews bool) ([]List, error) {
 	vw := viewerOf(v)
+	if !previews {
+		var out []List
+		err := s.db.Read(ctx, func(tx *sql.Tx) error {
+			var err error
+			out, err = rowsOf(ctx, tx, listsOfUser, vw.args(), scanList)
+			return err
+		})
+		return out, err
+	}
 	now := time.Now()
 	var out []List
 	var firsts [][]WorkSummary

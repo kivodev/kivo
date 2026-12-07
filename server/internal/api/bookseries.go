@@ -7,7 +7,7 @@ import (
 )
 
 func (h *handlers) GetBookSeries(ctx context.Context, req gen.GetBookSeriesRequestObject) (gen.GetBookSeriesResponseObject, error) {
-	s, err := h.deps.Query.Series(ctx, callerOf(ctx).viewer, req.ID)
+	s, err := h.deps.Query.BookSeries(ctx, callerOf(ctx).viewer, req.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -16,14 +16,14 @@ func (h *handlers) GetBookSeries(ctx context.Context, req gen.GetBookSeriesReque
 
 func (h *handlers) UpdateBookSeries(ctx context.Context, req gen.UpdateBookSeriesRequestObject) (gen.UpdateBookSeriesResponseObject, error) {
 	v := callerOf(ctx).viewer
-	if _, err := h.deps.Query.Series(ctx, v, req.ID); err != nil {
+	if _, err := h.deps.Query.BookSeries(ctx, v, req.ID); err != nil {
 		return nil, err
 	}
 	into, err := h.deps.Catalog.RenameSeries(ctx, req.ID, req.Body.Name)
 	if err != nil {
 		return nil, err
 	}
-	s, err := h.deps.Query.Series(ctx, v, into)
+	s, err := h.deps.Query.BookSeries(ctx, v, into)
 	if err != nil {
 		return nil, err
 	}

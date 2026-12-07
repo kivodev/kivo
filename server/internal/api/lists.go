@@ -47,11 +47,7 @@ func savedQuery(smart *gen.SmartQuery) (*string, error) {
 }
 
 func (h *handlers) ListLists(ctx context.Context, req gen.ListListsRequestObject) (gen.ListListsResponseObject, error) {
-	read := h.deps.Query.Lists
-	if deref(req.Params.Previews) {
-		read = h.deps.Query.ListPreviews
-	}
-	ls, err := read(ctx, callerOf(ctx).viewer)
+	ls, err := h.deps.Query.Lists(ctx, callerOf(ctx).viewer, deref(req.Params.Previews))
 	if err != nil {
 		return nil, err
 	}

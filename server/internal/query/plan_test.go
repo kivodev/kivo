@@ -456,7 +456,7 @@ func TestSmartReadsSelectOnce(t *testing.T) {
 			_, err := q.QueryWorks(ctx, v, smartDefs()[0].q, query.Scope{}, query.GridOptions{Offset: 20})
 			return err
 		}},
-		{"the Lists screen", len(smart), len(smart), func() error { _, err := q.ListPreviews(ctx, v); return err }},
+		{"the Lists screen", len(smart), len(smart), func() error { _, err := q.Lists(ctx, v, true); return err }},
 		{"a grid by title", 1, 1, paged(grid{}, true)},
 		{"a grid by title, later page", 1, 0, paged(grid{GridOptions: later}, false)},
 		{"a filtered grid by rating", 1, 1, paged(grid{Sort: "rating", Filter: filter{Genres: []string{"Drama"}}}, true)},

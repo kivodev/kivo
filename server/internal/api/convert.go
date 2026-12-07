@@ -277,7 +277,7 @@ func imageRef(i *query.Image) *gen.ImageRef {
 	return &gen.ImageRef{ID: i.ID, Blurhash: opt(i.Blurhash), Width: opt(i.Width), Height: opt(i.Height)}
 }
 
-func bookSeries(s query.Series) gen.BookSeries {
+func bookSeries(s query.BookSeries) gen.BookSeries {
 	return gen.BookSeries{ID: s.ID, Name: s.Name, Items: summaries(s.Books)}
 }
 

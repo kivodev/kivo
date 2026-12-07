@@ -82,7 +82,7 @@ func (h *household) render(t *testing.T, v users.Viewer) []byte {
 	record("browse library:Audiobooks narrated by Ray Porter", narrated, err)
 	authors, err := h.q.Authors(ctx, v, h.books, query.GridOptions{})
 	record("authors library:Audiobooks", authors, err)
-	series, err := h.q.SeriesList(ctx, v, h.books, query.GridOptions{})
+	series, err := h.q.BookSeriesList(ctx, v, h.books, query.GridOptions{})
 	record("series library:Audiobooks", series, err)
 	narrators, err := h.q.FieldValues(ctx, v, "narrator", h.books, "", nil)
 	record("narrators library:Audiobooks", narrators, err)
@@ -90,7 +90,7 @@ func (h *household) render(t *testing.T, v users.Viewer) []byte {
 		person, err := h.q.Person(ctx, v, p)
 		record("person "+h.names[p], person, err)
 	}
-	expanse, err := h.q.Series(ctx, v, h.expanseBooks)
+	expanse, err := h.q.BookSeries(ctx, v, h.expanseBooks)
 	record("series "+h.names[h.expanseBooks], expanse, err)
 	for _, parent := range []id.ID{h.bluey, h.blueyS1, h.expanseS1} {
 		p, err := h.q.Children(ctx, v, parent)

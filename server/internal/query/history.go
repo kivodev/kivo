@@ -24,23 +24,10 @@ type PlayEvent struct {
 	Completed bool          // whether the play reached the played threshold
 }
 
-// History lists the Viewer's own plays, newest first. Plays of works the
-// Viewer can't see are left out.
-func (s *Service) History(ctx context.Context, v users.Viewer, after Cursor, limit int) (Page[PlayEvent], error) {
-	vw := viewerOf(v)
-	return s.history(ctx, vw, vw.user, after, limit)
-}
-
-// ServerHistory lists every user's plays, newest first: the server-wide
-// history an admin sees. Plays of works the Viewer can't see are left out.
-func (s *Service) ServerHistory(ctx context.Context, v users.Viewer, after Cursor, limit int) (Page[PlayEvent], error) {
-	return s.history(ctx, viewerOf(v), id.ID{}, after, limit)
-}
-
-// UserHistory lists one user's plays, newest first, as the Viewer sees
-// them. The Viewer is an admin. Plays of works the Viewer can't see are
-// left out.
-func (s *Service) UserHistory(ctx context.Context, v users.Viewer, user id.ID, after Cursor, limit int) (Page[PlayEvent], error) {
+// History lists user's plays, newest first, or every user's plays when user
+// is zero. Plays of works the Viewer can't see are left out. A limit of 0 is
+// historyLimit.
+func (s *Service) History(ctx context.Context, v users.Viewer, user id.ID, after Cursor, limit int) (Page[PlayEvent], error) {
 	return s.history(ctx, viewerOf(v), user, after, limit)
 }
 
@@ -73,9 +60,8 @@ WHERE e.started_at <= @after_n
 ORDER BY e.started_at DESC, e.id
 LIMIT @limit`)
 
-// history lists user's plays, or every user's plays when user is zero. It
-// serves History, ServerHistory and UserHistory. A limit of 0 is
-// historyLimit.
+// history lists user's plays, or every user's plays when user is zero. A
+// limit of 0 is historyLimit.
 func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Cursor, limit int) (Page[PlayEvent], error) {
 	const list = "history"
 	if limit == 0 {

@@ -21,7 +21,7 @@ import (
 
 func (h *household) lists(v users.Viewer) []query.List {
 	h.t.Helper()
-	ls, err := h.q.Lists(ctx, v)
+	ls, err := h.q.Lists(ctx, v, false)
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -349,18 +349,18 @@ func TestHomeSkipsARowThatFails(t *testing.T) {
 func TestSmartListsCountOnlyWhenAsked(t *testing.T) {
 	h := newHousehold(t)
 	list := h.smartList(h.admin, "Toys", movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}}))
-	works := func(read func(context.Context, users.Viewer) ([]query.List, error)) *int {
-		ls, err := read(ctx, h.admin)
+	works := func(previews bool) *int {
+		ls, err := h.q.Lists(ctx, h.admin, previews)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return ls[slices.IndexFunc(ls, func(l query.List) bool { return l.ID == list })].Works
 	}
-	if got := works(h.q.Lists); got != nil {
-		t.Errorf("Lists counted a smart list: %d", *got)
+	if got := works(false); got != nil {
+		t.Errorf("Lists(false) counted a smart list: %d", *got)
 	}
-	if got := works(h.q.ListPreviews); got == nil || *got != 2 {
-		t.Errorf("ListPreviews: %v, want 2", got)
+	if got := works(true); got == nil || *got != 2 {
+		t.Errorf("Lists(true): %v, want 2", got)
 	}
 }
 
@@ -501,7 +501,7 @@ func TestListPreviewsItems(t *testing.T) {
 	})
 	list := func(v users.Viewer, list id.ID) query.List {
 		t.Helper()
-		ls, err := h.q.ListPreviews(ctx, v)
+		ls, err := h.q.Lists(ctx, v, true)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -576,7 +576,7 @@ func TestManualListOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lists, err := h.q.ListPreviews(ctx, h.admin)
+		lists, err := h.q.Lists(ctx, h.admin, true)
 		if err != nil {
 			t.Fatal(err)
 		}

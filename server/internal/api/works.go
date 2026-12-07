@@ -266,7 +266,7 @@ func authorSummary(a query.Author) gen.PersonSummary {
 
 // seriesSummary is a series on an audiobooks library's "Series" tab, with
 // its first book's cover.
-func seriesSummary(s query.SeriesSummary) gen.BookSeriesSummary {
+func seriesSummary(s query.BookSeriesSummary) gen.BookSeriesSummary {
 	return gen.BookSeriesSummary{ID: s.ID, Name: s.Name, BookCount: s.Books, Cover: imageRef(s.Images.Poster)}
 }
 

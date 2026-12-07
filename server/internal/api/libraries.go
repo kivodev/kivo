@@ -94,7 +94,7 @@ func (h *handlers) ListLibraryAuthors(ctx context.Context, req gen.ListLibraryAu
 
 // ListLibraryBookSeries is a page of an audiobooks library's book series.
 func (h *handlers) ListLibraryBookSeries(ctx context.Context, req gen.ListLibraryBookSeriesRequestObject) (gen.ListLibraryBookSeriesResponseObject, error) {
-	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.deps.Query.SeriesList)
+	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.deps.Query.BookSeriesList)
 	if err != nil {
 		return nil, err
 	}

@@ -1132,7 +1132,7 @@ func TestWatchHistory(t *testing.T) {
 
 	// The friend's own plays come newest first. The double episode counts
 	// as a play of each of its episodes.
-	p, err := h.q.History(ctx, h.friend, "", 0)
+	p, err := h.q.History(ctx, h.friend, h.friend.User(), "", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1146,18 +1146,18 @@ func TestWatchHistory(t *testing.T) {
 	}
 
 	// The server-wide history, as the admin sees it, has everyone's plays.
-	if p, err = h.q.ServerHistory(ctx, h.admin, "", 0); err != nil || len(p.Items) != 10 || p.Next != "" {
+	if p, err = h.q.History(ctx, h.admin, id.ID{}, "", 0); err != nil || len(p.Items) != 10 || p.Next != "" {
 		t.Fatalf("server-wide: %d plays, next %q, %v", len(p.Items), p.Next, err)
 	}
 	// Plays of works a Viewer can't see are left out, so the kid sees only
 	// Bluey.
-	if p, err = h.q.ServerHistory(ctx, h.kid, "", 0); err != nil || len(p.Items) != 4 {
+	if p, err = h.q.History(ctx, h.kid, id.ID{}, "", 0); err != nil || len(p.Items) != 4 {
 		t.Fatalf("the kid's view of the server-wide history: %v, %v", works(p), err)
 	}
-	if p, err = h.q.History(ctx, h.kid, "", 0); err != nil || len(p.Items) != 0 {
+	if p, err = h.q.History(ctx, h.kid, h.kid.User(), "", 0); err != nil || len(p.Items) != 0 {
 		t.Fatalf("the kid's own history: %v, %v", works(p), err)
 	}
-	if _, err := h.q.History(ctx, h.friend, "bogus", 0); !errors.Is(err, query.ErrInvalid) {
+	if _, err := h.q.History(ctx, h.friend, h.friend.User(), "bogus", 0); !errors.Is(err, query.ErrInvalid) {
 		t.Fatalf("a bad cursor: %v", err)
 	}
 }

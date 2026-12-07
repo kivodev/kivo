@@ -258,7 +258,7 @@ func (h *household) watch() {
 		h.play(v, h.expanse2.Version, 10*time.Minute)
 		h.play(v, h.blueyDouble, 14*time.Minute)
 		ctx := context.Background()
-		lists, err := h.q.Lists(ctx, v)
+		lists, err := h.q.Lists(ctx, v, false)
 		if err != nil {
 			h.t.Fatal(err)
 		}
