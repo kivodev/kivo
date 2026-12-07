@@ -1476,9 +1476,9 @@ paths:
       tags: [works]
       x-kivo-access: viewer
       parameters:
-        - name: counts
+        - name: previews
           in: query
-          description: Count each smart list by running its rules, and fill each list's `items`; without it a smart list's `workCount` is 0.
+          description: Fill each list's `items` and count each smart list by running its rules; without it a smart list's `workCount` is omitted.
           schema: {type: boolean}
       responses:
         "200":
@@ -1843,10 +1843,9 @@ paths:
       operationId: updateWork
       summary: Update work
       description: |
-        Each field sent is saved and locked, so refreshes keep it. Setting
-        `lockedFields` replaces the set of locked fields, which is how a field
-        is unlocked. `series.ordering` changes a series' episode ordering and
-        renumbers its episodes without touching watch state.
+        Each field sent is saved and locked, so refreshes keep it.
+        `series.ordering` changes a series' episode ordering and renumbers
+        its episodes without touching watch state.
       tags: [works]
       x-kivo-access: admin
       requestBody:
@@ -5116,7 +5115,7 @@ components:
     WorkList:
       type: object
       description: A list of works a user keeps.
-      required: [id, name, kind, builtIn, workCount]
+      required: [id, name, kind, builtIn]
       properties:
         id: {$ref: "#/components/schemas/ID"}
         name: {type: string}
@@ -5127,15 +5126,15 @@ components:
         workCount:
           type: integer
           description: |
-            Works in the list the user sees. A smart list's is 0 except in
-            `listLists` with `counts`; the first page of its works has the
+            Works in the list the user sees. Omitted for a smart list except in
+            `listLists` with `previews`; the first page of its works has the
             count as `total`.
         smart: {$ref: "#/components/schemas/WorkListSmart"}
         items:
           type: array
           description: |
             The list's first works the user sees, up to 20, in the list's
-            order, as a Home row has them. Set by `listLists` with `counts`.
+            order, as a Home row has them. Set by `listLists` with `previews`.
           items: {$ref: "#/components/schemas/WorkSummary"}
         sort:
           $ref: "#/components/schemas/ListSort"

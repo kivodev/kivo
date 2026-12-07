@@ -39,7 +39,7 @@ struct ListsView: View {
                                     title: list.name,
                                     items: list.items ?? [],
                                     smart: list.isSmart,
-                                    detail: list.workCount == 0 ? String(localized: "Empty") : list.titleCount,
+                                    detail: (list.workCount?.intValue ?? 0) == 0 ? String(localized: "Empty") : list.titleCount,
                                     placeholder: String(localized: "Nothing in this list yet")
                                 ) {
                                     server.navigation.push(list.route)
@@ -97,7 +97,7 @@ struct ListsView: View {
         }
         .sheet(isPresented: $buildingSmart) { SmartListBuilder() }
         .task {
-            for await load in server.session.library.lists(counted: true) {
+            for await load in server.session.library.lists(previews: true) {
                 if let lists = load.getOrNull() as? [WorkList] { counted = lists }
             }
         }
@@ -115,7 +115,8 @@ struct ListsView: View {
 extension WorkList {
     /// How many titles the list has, as its rows say it.
     var titleCount: String {
-        workCount == 1 ? String(localized: "1 title") : String(localized: "\(workCount) titles")
+        let count = workCount?.intValue ?? 0
+        return count == 1 ? String(localized: "1 title") : String(localized: "\(count) titles")
     }
 
     var isSmart: Bool { kind == .smart }

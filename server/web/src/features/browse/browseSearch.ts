@@ -18,7 +18,6 @@ const sorts = [
   "addedAt",
   "releaseDate",
   "rating",
-  "myRating",
   "runtimeMs",
   "lastPlayedAt",
   "author",
@@ -36,7 +35,6 @@ export const showSorts = [
   "lastEpisodeAddedAt",
   "releaseDate",
   "rating",
-  "myRating",
   "runtimeMs",
   "lastPlayedAt",
 ] as const satisfies readonly GridSort[];

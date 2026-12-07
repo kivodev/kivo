@@ -522,14 +522,12 @@ func TestBrowseAndDetail(t *testing.T) {
 	if _, has := movie["trailerUrl"]; has {
 		t.Errorf("detail's movie still has a trailer link: %v", movie)
 	}
-	for _, sort := range []string{"rating", "myRating"} {
-		page := decode[list](t, grid(map[string]any{"sort": sortBy(sort)}))
-		if len(page.Items) != 2 {
-			t.Fatalf("sort=%s: %+v", sort, page)
-		}
-		if sort == "rating" && (page.Items[0]["communityRating"] != 7.5 || page.Items[0]["communityVotes"] != float64(900)) {
-			t.Errorf("sort=rating: first %v", page.Items[0])
-		}
+	page = decode[list](t, grid(map[string]any{"sort": sortBy("rating")}))
+	if len(page.Items) != 2 {
+		t.Fatalf("sort=rating: %+v", page)
+	}
+	if page.Items[0]["communityRating"] != 7.5 || page.Items[0]["communityVotes"] != float64(900) {
+		t.Errorf("sort=rating: first %v", page.Items[0])
 	}
 	for name, with := range map[string]map[string]any{"sort": {"sort": sortBy("popularity")}, "unmatched": {"unmatched": "identifying"}} {
 		if w := grid(with); w.Code != http.StatusBadRequest {

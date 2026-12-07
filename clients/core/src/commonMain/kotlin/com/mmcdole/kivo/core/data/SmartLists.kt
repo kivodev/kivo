@@ -24,7 +24,7 @@ object ListSorts {
 }
 
 /** Whether the Lists page gives the list a shelf: a kind this app knows, and the built-in list only with something in it. */
-val WorkList.hasShelf: Boolean get() = kind != ListKind.Unknown && (!builtIn || workCount > 0)
+val WorkList.hasShelf: Boolean get() = kind != ListKind.Unknown && (!builtIn || (workCount ?: 0) > 0)
 
 /** Why a builder must leave a saved query alone. */
 enum class SmartListRefusal { NewerVersion, UnknownField }

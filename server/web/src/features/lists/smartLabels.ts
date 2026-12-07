@@ -25,7 +25,6 @@ export function useSmartLabels() {
     author: t`Author`,
     narrator: t`Narrator`,
     rating: t`Rating`,
-    myRating: t`My rating`,
     runtimeMs: t`Runtime`,
     year: t`Year`,
     addedAt: t`Date added`,

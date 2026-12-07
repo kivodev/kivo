@@ -265,11 +265,6 @@ func (h *household) watch() {
 		if err := h.state.AddToList(ctx, v, lists[0].ID, h.toyStory.Work); err != nil {
 			h.t.Fatal(err)
 		}
-		h.b.Write(func(ctx context.Context, tx *store.Tx) error {
-			_, err := tx.ExecContext(ctx, `INSERT INTO user_state (user_id, work_id, rating, updated_at) VALUES (?, ?, 9, 1)
-				ON CONFLICT (user_id, work_id) DO UPDATE SET rating = 9`, v.User(), h.toyStory.Work)
-			return err
-		})
 	}
 }
 

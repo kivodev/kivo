@@ -5296,7 +5296,7 @@ type WorkList struct {
 	ID ID `json:"id"`
 
 	// Items The list's first works the user sees, up to 20, in the list's
-	// order, as a Home row has them. Set by `listLists` with `counts`.
+	// order, as a Home row has them. Set by `listLists` with `previews`.
 	Items *[]WorkSummary `json:"items,omitempty"`
 
 	// Kind What a list is. `manual` is works the user added; `smart` is the works rules select. Skip kinds you don't know.
@@ -5310,10 +5310,10 @@ type WorkList struct {
 	// Sort The order a manual list's works are in, wherever they are listed. A smart list has none.
 	Sort *ListSort `json:"sort,omitempty"`
 
-	// WorkCount Works in the list the user sees. A smart list's is 0 except in
-	// `listLists` with `counts`; the first page of its works has the
+	// WorkCount Works in the list the user sees. Omitted for a smart list except in
+	// `listLists` with `previews`; the first page of its works has the
 	// count as `total`.
-	WorkCount int `json:"workCount"`
+	WorkCount *int `json:"workCount,omitempty"`
 }
 
 // WorkListList defines model for WorkListList.
@@ -5669,8 +5669,8 @@ type ListLibraryCollectionsParams struct {
 
 // ListListsParams defines parameters for ListLists.
 type ListListsParams struct {
-	// Counts Count each smart list by running its rules, and fill each list's `items`; without it a smart list's `workCount` is 0.
-	Counts *bool `form:"counts,omitempty" json:"counts,omitempty"`
+	// Previews Fill each list's `items` and count each smart list by running its rules; without it a smart list's `workCount` is omitted.
+	Previews *bool `form:"previews,omitempty" json:"previews,omitempty"`
 }
 
 // ListListWorksParams defines parameters for ListListWorks.
@@ -7783,15 +7783,15 @@ func (siw *ServerInterfaceWrapper) ListLists(w http.ResponseWriter, r *http.Requ
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ListListsParams
 
-	// ------------- Optional query parameter "counts" -------------
+	// ------------- Optional query parameter "previews" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "counts", r.URL.Query(), &params.Counts, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "previews", r.URL.Query(), &params.Previews, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "counts"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "previews"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "counts", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "previews", Err: err})
 		}
 		return
 	}

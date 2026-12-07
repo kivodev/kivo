@@ -49,16 +49,16 @@ const unauthenticated = () => problem(401, "unauthenticated");
 
 /**
  * A list as the API answers, its count from the works it holds, and with
- * `counts` its first works. A smart list is counted only with `counts`.
+ * `previews` its first works. A smart list is counted only with `previews`.
  */
-function workListOf(api: MockApi, list: MockList, counts = false): WorkList {
+function workListOf(api: MockApi, list: MockList, previews = false): WorkList {
   const { workIds, added: _, ...rest } = list;
-  const workCount = list.kind === "smart" && !counts ? 0 : workIds.length;
+  const workCount = list.kind === "smart" && !previews ? undefined : workIds.length;
   return {
     ...rest,
-    workCount,
+    ...(workCount !== undefined ? { workCount } : {}),
     ...(list.kind === "manual" ? { sort: list.sort ?? "custom" } : {}),
-    ...(counts ? { items: listWorks(api, list).slice(0, 20) } : {}),
+    ...(previews ? { items: listWorks(api, list).slice(0, 20) } : {}),
   };
 }
 
@@ -326,7 +326,7 @@ export function createHandlers(api: MockApi) {
       const sorted = [...api.lists].sort(
         (a, b) => Number(b.builtIn) - Number(a.builtIn) || a.name.localeCompare(b.name),
       );
-      return response(200).json({ items: sorted.map((list) => workListOf(api, list, query.get("counts") === "true")) });
+      return response(200).json({ items: sorted.map((list) => workListOf(api, list, query.get("previews") === "true")) });
     }),
     http.post("/api/v1/lists", async ({ request, response }) => {
       const { name, smart } = await request.json();

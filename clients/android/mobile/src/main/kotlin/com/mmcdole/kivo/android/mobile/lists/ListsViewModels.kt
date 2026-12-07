@@ -56,7 +56,7 @@ class ListsViewModel(private val session: KivoSession) : ViewModel() {
     private val refreshes = MutableStateFlow(0)
     private val refreshing = MutableStateFlow(false)
 
-    private val lists = refreshes.flatMapLatest { session.library.lists(counted = true) }
+    private val lists = refreshes.flatMapLatest { session.library.lists(previews = true) }
         .onEach { if (it !is Load.Loading) refreshing.value = false }
 
     val state: StateFlow<ListsUiState> = combine(lists, refreshing) { lists, refreshing ->

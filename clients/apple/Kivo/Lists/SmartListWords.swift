@@ -51,7 +51,6 @@ enum SmartListWords {
         case "author": String(localized: "Author")
         case "narrator": String(localized: "Narrator")
         case "rating": String(localized: "Rating")
-        case "myRating": String(localized: "My rating")
         case "runtimeMs": String(localized: "Runtime")
         case "year": String(localized: "Year")
         case "addedAt": String(localized: "Date added")

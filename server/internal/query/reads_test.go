@@ -319,7 +319,7 @@ func run(works []id.ID, offset, limit int) []id.ID {
 // Viewers who see the same works may still have different ones.
 func readsOwn(q query.WorkQuery) bool {
 	text := describe(q)
-	return slices.ContainsFunc([]string{"playState", "myRating", "lastPlayedAt", "inList"}, func(field string) bool {
+	return slices.ContainsFunc([]string{"playState", "lastPlayedAt", "inList"}, func(field string) bool {
 		return strings.Contains(text, `"`+field+`"`)
 	})
 }

@@ -1295,10 +1295,9 @@ export interface paths {
         head?: never;
         /**
          * Update work
-         * @description Each field sent is saved and locked, so refreshes keep it. Setting
-         *     `lockedFields` replaces the set of locked fields, which is how a field
-         *     is unlocked. `series.ordering` changes a series' episode ordering and
-         *     renumbers its episodes without touching watch state.
+         * @description Each field sent is saved and locked, so refreshes keep it.
+         *     `series.ordering` changes a series' episode ordering and renumbers
+         *     its episodes without touching watch state.
          */
         patch: operations["updateWork"];
         trace?: never;
@@ -3707,15 +3706,15 @@ export interface components {
             /** @description Watchlist, which every user has and can't delete or rename. */
             builtIn: boolean;
             /**
-             * @description Works in the list the user sees. A smart list's is 0 except in
-             *     `listLists` with `counts`; the first page of its works has the
+             * @description Works in the list the user sees. Omitted for a smart list except in
+             *     `listLists` with `previews`; the first page of its works has the
              *     count as `total`.
              */
-            workCount: number;
+            workCount?: number;
             smart?: components["schemas"]["WorkListSmart"];
             /**
              * @description The list's first works the user sees, up to 20, in the list's
-             *     order, as a Home row has them. Set by `listLists` with `counts`.
+             *     order, as a Home row has them. Set by `listLists` with `previews`.
              */
             items?: components["schemas"]["WorkSummary"][];
             /** @description The order a manual list's works are in, wherever they are listed. A smart list has none. */
@@ -7314,8 +7313,8 @@ export interface operations {
     listLists: {
         parameters: {
             query?: {
-                /** @description Count each smart list by running its rules, and fill each list's `items`; without it a smart list's `workCount` is 0. */
-                counts?: boolean;
+                /** @description Fill each list's `items` and count each smart list by running its rules; without it a smart list's `workCount` is omitted. */
+                previews?: boolean;
             };
             header?: never;
             path?: never;

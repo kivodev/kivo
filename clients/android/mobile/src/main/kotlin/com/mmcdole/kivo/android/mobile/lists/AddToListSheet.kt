@@ -64,7 +64,10 @@ fun AddToListSheet(session: ServerSession, workId: String, onDismiss: () -> Unit
             itemsIndexed(choices.orEmpty(), key = { _, it -> it.list.id }) { _, choice ->
                 ListItem(
                     headlineContent = { Text(choice.list.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    supportingContent = { Text(pluralStringResource(R.plurals.mobile_count_titles, choice.list.workCount, choice.list.workCount)) },
+                    supportingContent = {
+                        val count = choice.list.workCount ?: 0
+                        Text(pluralStringResource(R.plurals.mobile_count_titles, count, count))
+                    },
                     trailingContent = { if (choice.holding) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     modifier = Modifier.clickable { model.toggle(choice) }.testTag("choose:${choice.list.name}"),

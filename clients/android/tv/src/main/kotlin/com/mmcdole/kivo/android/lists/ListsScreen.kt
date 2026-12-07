@@ -95,7 +95,7 @@ internal fun shelves(lists: List<WorkList>): List<Shelf> = lists
 class ListsViewModel(session: ServerSession) : ViewModel() {
     private val library = session.session.library
 
-    val ui = Loader(viewModelScope) { library.lists(counted = true).map { it.map(::shelves) } }
+    val ui = Loader(viewModelScope) { library.lists(previews = true).map { it.map(::shelves) } }
 }
 
 /** Where the screen's title starts. */
@@ -237,8 +237,9 @@ private fun ShelfTitle(list: WorkList, empty: Boolean) {
                 Text(stringResource(R.string.smart_list), style = TvType.small, color = colors.accent, maxLines = 1)
             }
         }
+        val count = list.workCount ?: 0
         Text(
-            if (empty) stringResource(R.string.list_no_titles) else pluralStringResource(R.plurals.titles, list.workCount, list.workCount),
+            if (empty) stringResource(R.string.list_no_titles) else pluralStringResource(R.plurals.titles, count, count),
             style = TvType.small,
             color = colors.textMuted,
             maxLines = 1,

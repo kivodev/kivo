@@ -66,7 +66,7 @@ func (h *household) fieldValues(t *testing.T, f query.WorkField, mine id.ID) []s
 		return []string{h.weir.String()}
 	case "narrator":
 		return []string{h.porter.String()}
-	case "rating", "myRating", "year", "runtimeMs":
+	case "rating", "year", "runtimeMs":
 		return []string{"1", "9999999"}
 	case "title":
 		return []string{"toy"}
@@ -331,12 +331,12 @@ func TestQueryIncludesProvisionalWorks(t *testing.T) {
 	if err != nil || !slices.Contains(ids(p.Items), h.unmatched.Work) {
 		t.Fatalf("the list's page: %v, %v", ids(p.Items), err)
 	}
-	counted, err := h.q.CountedLists(ctx, h.admin)
+	counted, err := h.q.ListPreviews(ctx, h.admin)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if l := counted[slices.IndexFunc(counted, func(l query.List) bool { return l.ID == list })]; l.Works != p.Total {
-		t.Errorf("the Lists screen counts %d works, and the list's page %d", l.Works, p.Total)
+	if l := counted[slices.IndexFunc(counted, func(l query.List) bool { return l.ID == list })]; l.Works == nil || *l.Works != p.Total {
+		t.Errorf("the Lists screen counts %v works, and the list's page %d", l.Works, p.Total)
 	}
 	row := "list:" + list.String()
 	h.arrange(us, h.admin, users.HomeRow{ID: row, Shown: true})
@@ -693,7 +693,7 @@ func TestQueryJoinsStateOnlyWhenRead(t *testing.T) {
 		return query.WorkQuery{Kinds: queryAllKinds, Sort: []query.SortKey{{Field: field}}}
 	}
 	ten := 10
-	capped := sorted("myRating")
+	capped := sorted("lastPlayedAt")
 	capped.MaxWorks = &ten
 	for _, tt := range []struct {
 		q     query.WorkQuery
@@ -704,9 +704,7 @@ func TestQueryJoinsStateOnlyWhenRead(t *testing.T) {
 		{sorted("year"), false},
 		{sorted("random"), false},
 		{rule("playState", "anyOf", "played"), true},
-		{rule("myRating", "isSet"), true},
 		{rule("lastPlayedAt", "within", "P30D"), true},
-		{sorted("myRating"), true},
 		{sorted("lastPlayedAt"), true},
 		{capped, true},
 	} {

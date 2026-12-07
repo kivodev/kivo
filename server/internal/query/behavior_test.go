@@ -110,7 +110,7 @@ func TestProvisionalWorks(t *testing.T) {
 func TestBrowsePaging(t *testing.T) {
 	h := newHousehold(t)
 	h.watch()
-	for _, sort := range []string{"title", "addedAt", "releaseDate", "rating", "myRating", "runtimeMs", "lastPlayedAt", "lastEpisodeAddedAt"} {
+	for _, sort := range []string{"title", "addedAt", "releaseDate", "rating", "runtimeMs", "lastPlayedAt", "lastEpisodeAddedAt"} {
 		t.Run(string(sort), func(t *testing.T) {
 			all, err := h.browse(h.admin, h.movies, grid{Sort: sort})
 			if err != nil {
@@ -183,8 +183,6 @@ func TestBrowseOrders(t *testing.T) {
 		// Blade Runner's 9 from 12 votes weighs less than Toy Story 2's 7.6
 		// from 14,000. Home Movie and the unmatched film have no rating.
 		"rating": {"movie:Dune", "movie:Toy Story", "movie:Toy Story 2", "movie:Blade Runner", "movie:Home Movie", "movie:some.film.2023"},
-		// The admin rated only Toy Story.
-		"myRating": {"movie:Toy Story", "movie:Blade Runner", "movie:Dune", "movie:Home Movie", "movie:Toy Story 2", "movie:some.film.2023"},
 		// Dune's file runs 2h35m, the others 2h.
 		"runtimeMs":    {"movie:Blade Runner", "movie:Home Movie", "movie:Toy Story", "movie:Toy Story 2", "movie:some.film.2023", "movie:Dune"},
 		"lastPlayedAt": {"movie:Dune", "movie:Blade Runner", "movie:Home Movie", "movie:Toy Story", "movie:Toy Story 2", "movie:some.film.2023"},

@@ -484,11 +484,11 @@ open class WorksApi : ApiClient {
     /**
      * List the user&#39;s lists
      * The user&#39;s lists, Watchlist first, then by name.
-     * @param counts Count each smart list by running its rules, and fill each list&#39;s &#x60;items&#x60;; without it a smart list&#39;s &#x60;workCount&#x60; is 0. (optional)
+     * @param previews Fill each list&#39;s &#x60;items&#x60; and count each smart list by running its rules; without it a smart list&#39;s &#x60;workCount&#x60; is omitted. (optional)
      * @return WorkListList
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun listLists(counts: kotlin.Boolean? = null): HttpResponse<WorkListList> {
+    open suspend fun listLists(previews: kotlin.Boolean? = null): HttpResponse<WorkListList> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -496,7 +496,7 @@ open class WorksApi : ApiClient {
             io.ktor.client.utils.EmptyContent
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
-        counts?.apply { localVariableQuery["counts"] = listOf("$counts") }
+        previews?.apply { localVariableQuery["previews"] = listOf("$previews") }
         val localVariableHeaders = mutableMapOf<String, String>()
 
         val localVariableConfig = RequestConfig<kotlin.Any?>(

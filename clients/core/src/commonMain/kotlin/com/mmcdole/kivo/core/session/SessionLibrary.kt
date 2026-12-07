@@ -140,11 +140,11 @@ class SessionLibrary internal constructor(
     @Throws(CancellationException::class)
     suspend fun resetHomeRows(): Done<List<HomeRowInfo>> = done { connection.works.resetHomeRows().result().items }
 
-    /** The user's lists, My List first, read again as they change; [counted] also counts the smart lists and gives each list its first works, as a Home row has them. */
+    /** The user's lists, My List first, read again as they change; [previews] also fills each list's first works and counts each smart list. */
     @DefaultArgumentInterop.Enabled
-    fun lists(counted: Boolean = false): Flow<Load<List<WorkList>>> = reachability.load(
+    fun lists(previews: Boolean = false): Flow<Load<List<WorkList>>> = reachability.load(
         refreshing(invalidations, ::listsMayChange) {
-            connection.works.listLists(counts = counted.takeIf { it }).result().items
+            connection.works.listLists(previews = previews.takeIf { it }).result().items
         }.onEach { lists -> lists.forEach { seen.read(it.items.orEmpty()) } },
     )
 

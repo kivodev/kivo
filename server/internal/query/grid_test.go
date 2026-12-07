@@ -34,7 +34,7 @@ type filter struct {
 
 // gridSorts are the sorts the clients' grids offer, each a field of a
 // query in its default direction.
-var gridSorts = []string{"title", "addedAt", "releaseDate", "rating", "myRating", "runtimeMs", "lastPlayedAt", "author", "lastEpisodeAddedAt"}
+var gridSorts = []string{"title", "addedAt", "releaseDate", "rating", "runtimeMs", "lastPlayedAt", "author", "lastEpisodeAddedAt"}
 
 // gridKinds is the kind of a library's top-level works, which its grid
 // holds.

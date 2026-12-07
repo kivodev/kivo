@@ -69,7 +69,7 @@ class ListsViewModelsTest : CoreTest() {
         val state = awaitValue(model.state) { it.lists != null }
         assertEquals(listOf("my", "d", "x"), state.shelves.map { it.id })
         assertEquals(listOf("m1", "m2"), state.shelves.first().items?.map { it.id })
-        assertTrue("GET /api/v1/lists?counts=true" in server.seen, server.seen.toString())
+        assertTrue("GET /api/v1/lists?previews=true" in server.seen, server.seen.toString())
     }
 
     @Test

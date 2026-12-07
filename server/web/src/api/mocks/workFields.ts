@@ -85,7 +85,6 @@ export const mockWorkFields: WorkField[] = [
   { ...person("author", "Author", books), sortable: true, defaultDirection: "asc" },
   person("narrator", "Narrator", books),
   number("rating", "Rating", "desc"),
-  number("myRating", "My rating", "desc"),
   number("runtimeMs", "Runtime", "asc", "ms"),
   number("year", "Year", "desc"),
   date("addedAt", "Date added"),

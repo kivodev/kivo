@@ -15,18 +15,18 @@ import (
 )
 
 // List is a list the user keeps. Works counts the works the Viewer sees;
-// a smart list's is set only by CountedLists.
+// for a smart list it is nil unless ListPreviews ran its rules.
 type List struct {
 	ID      id.ID
 	Name    string
 	BuiltIn bool
-	Works   int
+	Works   *int
 	// Sort is the order a manual list is shown in.
 	Sort userstate.ListSort
 	// Smart is a smart list's rules, nil for a manual list.
 	Smart *SmartList
 	// Items are the list's first works, up to a Home row's, in its order.
-	// Only CountedLists sets them.
+	// Only ListPreviews sets them.
 	Items []WorkSummary
 }
 
@@ -81,12 +81,15 @@ WHERE l.user_id = @user AND lw.work_id = @work
 ORDER BY l.built_in DESC, l.name COLLATE NOCASE, l.id`)
 
 func scanList(r scanner, l *List) error {
+	var works int
 	var query sql.NullString
-	if err := r.Scan(&l.ID, &l.Name, &l.BuiltIn, &l.Works, &query, &l.Sort); err != nil {
+	if err := r.Scan(&l.ID, &l.Name, &l.BuiltIn, &works, &query, &l.Sort); err != nil {
 		return err
 	}
 	if query.Valid {
 		l.Smart = parseSmart(query.String)
+	} else {
+		l.Works = &works
 	}
 	return nil
 }
@@ -116,8 +119,8 @@ func LogBrokenSmartLists(ctx context.Context, saved []userstate.SavedQuery) {
 	}
 }
 
-// Lists returns the user's lists, My List first. A smart list's Works is 0:
-// counting it runs its rules, so only CountedLists does.
+// Lists returns the user's lists, My List first. A smart list's Works is nil:
+// counting it runs its rules, so only ListPreviews does.
 func (s *Service) Lists(ctx context.Context, v users.Viewer) ([]List, error) {
 	var out []List
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
@@ -128,9 +131,9 @@ func (s *Service) Lists(ctx context.Context, v users.Viewer) ([]List, error) {
 	return out, err
 }
 
-// CountedLists returns the user's lists with each smart list's count and
+// ListPreviews returns the user's lists with each smart list's count and
 // each list's first works, for the screen that shows them.
-func (s *Service) CountedLists(ctx context.Context, v users.Viewer) ([]List, error) {
+func (s *Service) ListPreviews(ctx context.Context, v users.Viewer) ([]List, error) {
 	vw := viewerOf(v)
 	now := time.Now()
 	var out []List
@@ -163,6 +166,10 @@ func (s *Service) CountedLists(ctx context.Context, v users.Viewer) ([]List, err
 func firstWorks(ctx context.Context, tx *sql.Tx, vw viewer, l *List, now time.Time) ([]WorkSummary, error) {
 	q, rd, ok := l.reads()
 	if !ok {
+		if l.Smart != nil {
+			zero := 0
+			l.Works = &zero
+		}
 		return nil, nil
 	}
 	c := compile(q, vw, now, listSeed(l.ID, now), nil, rd)
@@ -171,7 +178,7 @@ func firstWorks(ctx context.Context, tx *sql.Tx, vw viewer, l *List, now time.Ti
 		return summaries(ctx, tx, statement{sql: c.page}, args)
 	}
 	works, total, _, err := countedSummaries(ctx, tx, statement{sql: c.counted}, args, false)
-	l.Works = total
+	l.Works = &total
 	return works, err
 }
 

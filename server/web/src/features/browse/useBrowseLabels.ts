@@ -12,7 +12,6 @@ export function useBrowseLabels(books = false) {
       addedAt: t`Date added`,
       releaseDate: t`Release date`,
       rating: t`Rating`,
-      myRating: t`My rating`,
       runtimeMs: t`Runtime`,
       lastPlayedAt: t`Last played`,
       author: t`Author`,

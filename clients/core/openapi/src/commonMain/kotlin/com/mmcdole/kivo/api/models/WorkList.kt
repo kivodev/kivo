@@ -37,9 +37,9 @@ import kotlinx.serialization.encoding.*
  * @param name 
  * @param kind 
  * @param builtIn Watchlist, which every user has and can't delete or rename.
- * @param workCount Works in the list the user sees. A smart list's is 0 except in `listLists` with `counts`; the first page of its works has the count as `total`. 
+ * @param workCount Works in the list the user sees. Omitted for a smart list except in `listLists` with `previews`; the first page of its works has the count as `total`. 
  * @param smart 
- * @param items The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `counts`. 
+ * @param items The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `previews`. 
  * @param sort The order a manual list's works are in, wherever they are listed. A smart list has none.
  */
 @Serializable
@@ -56,12 +56,12 @@ data class WorkList (
     /* Watchlist, which every user has and can't delete or rename. */
     @SerialName(value = "builtIn") @Required val builtIn: kotlin.Boolean,
 
-    /* Works in the list the user sees. A smart list's is 0 except in `listLists` with `counts`; the first page of its works has the count as `total`.  */
-    @SerialName(value = "workCount") @Required val workCount: kotlin.Int,
+    /* Works in the list the user sees. Omitted for a smart list except in `listLists` with `previews`; the first page of its works has the count as `total`.  */
+    @SerialName(value = "workCount") val workCount: kotlin.Int? = null,
 
     @SerialName(value = "smart") val smart: WorkListSmart? = null,
 
-    /* The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `counts`.  */
+    /* The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `previews`.  */
     @SerialName(value = "items") val items: kotlin.collections.List<WorkSummary>? = null,
 
     /* The order a manual list's works are in, wherever they are listed. A smart list has none. */

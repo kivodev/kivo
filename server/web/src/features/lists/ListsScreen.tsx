@@ -30,7 +30,7 @@ export function ListsScreen() {
   const { t } = useLingui();
   useDocumentTitle(t`Lists`);
   const read = useQuery(listQueries.counted());
-  const shelves = read.data?.items.filter((list) => !list.builtIn || list.workCount > 0);
+  const shelves = read.data?.items.filter((list) => !list.builtIn || (list.workCount ?? 0) > 0);
   const empty = shelves?.length === 0;
   useTvEmptyScreen(empty);
   const [creating, setCreating] = useState<"list" | "smart">();
@@ -123,10 +123,10 @@ function Shelf({ list, autoFocus }: { list: WorkList; autoFocus: boolean }) {
             </span>
           )}
           <span data-part="list-count" className="shrink-0 text-sm font-normal text-text-muted">
-            {list.workCount === 0 ? (
+            {(list.workCount ?? 0) === 0 ? (
               <Trans>Empty</Trans>
             ) : (
-              <Plural value={list.workCount} one="# title" other="# titles" />
+              <Plural value={list.workCount ?? 0} one="# title" other="# titles" />
             )}
           </span>
         </span>

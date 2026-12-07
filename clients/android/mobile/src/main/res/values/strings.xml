@@ -398,7 +398,6 @@
     <string name="mobile_smart_field_author">Author</string>
     <string name="mobile_smart_field_narrator">Narrator</string>
     <string name="mobile_smart_field_rating">Rating</string>
-    <string name="mobile_smart_field_my_rating">My rating</string>
     <string name="mobile_smart_field_runtime">Runtime</string>
     <string name="mobile_smart_field_year">Year</string>
     <string name="mobile_smart_field_added_at">Date added</string>

@@ -57,7 +57,6 @@ export function useSortWords(): Record<GridSort, string> {
     addedAt: t`Recently added`,
     releaseDate: t`Newest`,
     rating: t`Top rated`,
-    myRating: t`My rating`,
     runtimeMs: t`Shortest`,
     lastPlayedAt: t`Recently played`,
     lastEpisodeAddedAt: t`Last episode added`,

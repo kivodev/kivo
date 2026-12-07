@@ -15,8 +15,8 @@ func TestWorkFieldsAndValues(t *testing.T) {
 			} `json:"ops"`
 		} `json:"items"`
 	}](t, e.do("GET", "/api/v1/work-fields", e.adminToken, nil))
-	if len(fields.Items) != 25 {
-		t.Fatalf("%d fields, want 25: %+v", len(fields.Items), fields.Items)
+	if len(fields.Items) != 24 {
+		t.Fatalf("%d fields, want 24: %+v", len(fields.Items), fields.Items)
 	}
 	if w := e.do("GET", "/api/v1/work-fields/nope/values", e.adminToken, nil); w.Code != http.StatusNotFound {
 		t.Errorf("an unknown field: %d", w.Code)

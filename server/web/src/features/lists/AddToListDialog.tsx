@@ -77,7 +77,7 @@ function ListChoices({ workId, onNewList, onDone }: { workId: string; onNewList:
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-medium text-text">{list.name}</span>
                   <span className="text-sm text-text-muted">
-                    <Plural value={list.workCount} one="# title" other="# titles" />
+                    <Plural value={list.workCount ?? 0} one="# title" other="# titles" />
                   </span>
                 </span>
                 <CheckBox />

@@ -317,7 +317,6 @@ func newGenerated(t *testing.T, db *store.DB) *generated {
 		"author":        {{blobID('p', 2).String()}},
 		"narrator":      {{blobID('p', 6).String()}},
 		"rating":        {{"5", "8"}},
-		"myRating":      {{"4", "9"}},
 		"year":          {{"1965", "2000"}},
 		"runtimeMs":     {{"6000000", "30000000"}},
 		"title":         {{"movie 1"}, {"e"}},
@@ -325,7 +324,7 @@ func newGenerated(t *testing.T, db *store.DB) *generated {
 	}
 	g.sorts = [][]query.SortKey{nil, {{Field: "random"}},
 		{{Field: "year"}, {Field: "title", Direction: "desc"}},
-		{{Field: "rating", Direction: "asc"}, {Field: "myRating"}, {Field: "addedAt", Direction: "asc"}},
+		{{Field: "rating", Direction: "asc"}, {Field: "addedAt", Direction: "asc"}},
 		{{Field: "lastPlayedAt"}, {Field: "releaseDate"}}}
 	for _, f := range query.WorkFields() {
 		sets, ok := values[f.Field]
@@ -373,7 +372,7 @@ func newGenerated(t *testing.T, db *store.DB) *generated {
 		any(drama, recent, played),
 		all(drama, recent, rule("contentRating", "noneOf", "R")),
 		all(inLibrary, rule("rating", "gte", "4")),
-		{Match: "all", Rules: []query.Rule{inLibrary}, Groups: []query.RuleGroup{any(drama, played), any(rule("tag", "isSet"), rule("myRating", "isNotSet"))}},
+		{Match: "all", Rules: []query.Rule{inLibrary}, Groups: []query.RuleGroup{any(drama, played), any(rule("tag", "isSet"), rule("lastPlayedAt", "isNotSet"))}},
 		{Match: "any", Rules: []query.Rule{rule("title", "startsWith", "movie 2")}, Groups: []query.RuleGroup{all(recent, played), all(drama, rule("resolution", "anyOf", "4k"))}},
 		{Match: "any", Groups: []query.RuleGroup{all(rule("rootWork", "anyOf", blobID('s', 3).String())), any(rule("actor", "anyOf", blobID('p', 3).String()), rule("lastPlayedAt", "within", "P30D"))}},
 	} {

@@ -215,8 +215,9 @@ private fun ShelfHeading(list: WorkList, onClick: () -> Unit) {
                 maxLines = 1,
             )
         }
+        val count = list.workCount ?: 0
         Text(
-            if (list.workCount == 0) stringResource(R.string.mobile_list_no_titles) else pluralStringResource(R.plurals.mobile_count_titles, list.workCount, list.workCount),
+            if (count == 0) stringResource(R.string.mobile_list_no_titles) else pluralStringResource(R.plurals.mobile_count_titles, count, count),
             Modifier.padding(start = space(1)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,

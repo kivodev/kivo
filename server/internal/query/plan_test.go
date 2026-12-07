@@ -126,8 +126,8 @@ func smartSamples(h *household) []smartSample {
 			Sort: []query.SortKey{{Field: "releaseDate"}}}},
 		{"any", query.WorkQuery{Kinds: movies, Where: &query.RuleGroup{Match: "any", Rules: []query.Rule{
 			{Field: "rating", Op: "gte", Values: []string{"8"}},
-			{Field: "myRating", Op: "gte", Values: []string{"4"}}}},
-			Sort: []query.SortKey{{Field: "rating"}, {Field: "myRating"}}}},
+			{Field: "year", Op: "gte", Values: []string{"2020"}}}},
+			Sort: []query.SortKey{{Field: "rating"}, {Field: "year"}}}},
 		{"nested", query.WorkQuery{Kinds: movies, Where: &query.RuleGroup{Match: "all",
 			Rules: []query.Rule{{Field: "library", Op: "anyOf", Values: []string{h.movies.String()}}},
 			Groups: []query.RuleGroup{
@@ -456,12 +456,12 @@ func TestSmartReadsSelectOnce(t *testing.T) {
 			_, err := q.QueryWorks(ctx, v, smartDefs()[0].q, query.Scope{}, query.GridOptions{Offset: 20})
 			return err
 		}},
-		{"the Lists screen", len(smart), len(smart), func() error { _, err := q.CountedLists(ctx, v); return err }},
+		{"the Lists screen", len(smart), len(smart), func() error { _, err := q.ListPreviews(ctx, v); return err }},
 		{"a grid by title", 1, 1, paged(grid{}, true)},
 		{"a grid by title, later page", 1, 0, paged(grid{GridOptions: later}, false)},
 		{"a filtered grid by rating", 1, 1, paged(grid{Sort: "rating", Filter: filter{Genres: []string{"Drama"}}}, true)},
-		{"a grid by my rating", 1, 1, paged(grid{Sort: "myRating"}, true)},
-		{"a grid by my rating, later page", 1, 0, paged(grid{Sort: "myRating", GridOptions: later}, false)},
+		{"a grid by last played", 1, 1, paged(grid{Sort: "lastPlayedAt"}, true)},
+		{"a grid by last played, later page", 1, 0, paged(grid{Sort: "lastPlayedAt", GridOptions: later}, false)},
 		{"Home", rows, 0, func() error { _, _, err := q.Home(ctx, v); return err }},
 	} {
 		selects, counts = 0, 0

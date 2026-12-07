@@ -63,7 +63,6 @@ internal fun fieldName(field: WorkField): String = when (field.field) {
     "author" -> stringResource(R.string.mobile_smart_field_author)
     "narrator" -> stringResource(R.string.mobile_smart_field_narrator)
     "rating" -> stringResource(R.string.mobile_smart_field_rating)
-    "myRating" -> stringResource(R.string.mobile_smart_field_my_rating)
     "runtimeMs" -> stringResource(R.string.mobile_smart_field_runtime)
     "year" -> stringResource(R.string.mobile_smart_field_year)
     "addedAt" -> stringResource(R.string.mobile_smart_field_added_at)

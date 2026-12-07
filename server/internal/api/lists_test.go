@@ -56,20 +56,21 @@ func TestLists(t *testing.T) {
 	if ids, ok := detail["listIds"].([]any); !ok || len(ids) != 1 || ids[0] != myList {
 		t.Errorf("listIds after: %v", detail["listIds"])
 	}
-	// With counts each list has its first works, and without them none.
+	// With previews each list has its first works, and without them none.
 	type shelves struct {
 		Items []struct {
-			ID    string
-			Items *[]struct{ ID string }
+			ID        string
+			WorkCount *int `json:"workCount"`
+			Items     *[]struct{ ID string }
 		}
 	}
-	counted := decode[shelves](t, e.do("GET", "/api/v1/lists?counts=true", e.adminToken, nil)).Items
+	counted := decode[shelves](t, e.do("GET", "/api/v1/lists?previews=true", e.adminToken, nil)).Items
 	if len(counted) != 2 || counted[0].Items == nil || len(*counted[0].Items) != 1 || (*counted[0].Items)[0].ID != e.heat.Work.String() ||
 		counted[1].Items == nil || len(*counted[1].Items) != 0 {
-		t.Errorf("counted lists' items: %+v", counted)
+		t.Errorf("preview lists' items: %+v", counted)
 	}
 	if plain := decode[shelves](t, e.do("GET", "/api/v1/lists", e.adminToken, nil)).Items; plain[0].Items != nil {
-		t.Errorf("uncounted lists have items: %+v", plain)
+		t.Errorf("plain lists have items: %+v", plain)
 	}
 	if w := e.do("DELETE", "/api/v1/lists/"+myList+"/works/"+e.heat.Work.String(), e.adminToken, nil); w.Code != http.StatusNoContent {
 		t.Errorf("removing: %d", w.Code)
@@ -83,6 +84,19 @@ func TestLists(t *testing.T) {
 	id := made["id"].(string)
 	if made["kind"] != "smart" || made["smart"].(map[string]any)["query"].(map[string]any)["version"] != float64(1) {
 		t.Errorf("made: %v", made)
+	}
+	if _, has := made["workCount"]; has {
+		t.Errorf("uncounted smart list includes workCount: %v", made)
+	}
+	withPreviews := decode[shelves](t, e.do("GET", "/api/v1/lists?previews=true", e.adminToken, nil)).Items
+	var smartCount *int
+	for _, it := range withPreviews {
+		if it.ID == id {
+			smartCount = it.WorkCount
+		}
+	}
+	if smartCount == nil || *smartCount != 1 {
+		t.Errorf("smart list workCount with previews: %v", smartCount)
 	}
 	if w := e.do("POST", "/api/v1/lists/"+id+"/works", e.adminToken, map[string]any{"workId": e.heat.Work.String()}); w.Code != http.StatusConflict {
 		t.Errorf("adding to a smart list: %d", w.Code)

@@ -31,7 +31,7 @@ func (h *household) lists(v users.Viewer) []query.List {
 func TestListsMyListExists(t *testing.T) {
 	h := newHousehold(t)
 	ls := h.lists(h.friend)
-	if len(ls) != 1 || !ls[0].BuiltIn || ls[0].Name != "Watchlist" || ls[0].Works != 0 {
+	if len(ls) != 1 || !ls[0].BuiltIn || ls[0].Name != "Watchlist" || ls[0].Works == nil || *ls[0].Works != 0 {
 		t.Fatalf("a new user's lists: %+v", ls)
 	}
 	// Each user has their own.
@@ -107,8 +107,8 @@ func TestListWorksLeaveOutWhatTheViewerCantSee(t *testing.T) {
 	if want := []id.ID{h.toyStory.Work}; !slices.Equal(ids(p.Items), want) || p.Total != 1 {
 		t.Errorf("the kid's list: %v (%d), want %v", ids(p.Items), p.Total, want)
 	}
-	if n := h.lists(h.kid)[0].Works; n != 1 {
-		t.Errorf("the kid's list counts %d works", n)
+	if n := h.lists(h.kid)[0].Works; n == nil || *n != 1 {
+		t.Errorf("the kid's list counts %v works", n)
 	}
 }
 
@@ -207,7 +207,7 @@ func TestSmartLists(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The list itself isn't counted: the first page of its works is.
-	if got.Smart == nil || len(got.Smart.Errors) != 0 || got.Works != 0 || got.Smart.Query.Version != 1 {
+	if got.Smart == nil || len(got.Smart.Errors) != 0 || got.Works != nil || got.Smart.Query.Version != 1 {
 		t.Errorf("a saved smart list: %+v, %+v", got, got.Smart)
 	}
 	p, err := h.q.ListWorks(ctx, h.admin, list, nil, "", query.GridOptions{})
@@ -274,7 +274,7 @@ func TestSmartLists(t *testing.T) {
 		return err
 	})
 	broken, err := h.q.List(ctx, h.admin, list)
-	if err != nil || len(broken.Smart.Errors) == 0 || broken.Works != 0 {
+	if err != nil || len(broken.Smart.Errors) == 0 || broken.Works != nil {
 		t.Errorf("a query that no longer runs: %+v, %v", broken.Smart, err)
 	}
 	if p, err := h.q.ListWorks(ctx, h.admin, list, nil, "", query.GridOptions{}); err != nil || p.Total != 0 {
@@ -349,18 +349,18 @@ func TestHomeSkipsARowThatFails(t *testing.T) {
 func TestSmartListsCountOnlyWhenAsked(t *testing.T) {
 	h := newHousehold(t)
 	list := h.smartList(h.admin, "Toys", movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}}))
-	works := func(read func(context.Context, users.Viewer) ([]query.List, error)) int {
+	works := func(read func(context.Context, users.Viewer) ([]query.List, error)) *int {
 		ls, err := read(ctx, h.admin)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return ls[slices.IndexFunc(ls, func(l query.List) bool { return l.ID == list })].Works
 	}
-	if got := works(h.q.Lists); got != 0 {
-		t.Errorf("Lists counted a smart list: %d", got)
+	if got := works(h.q.Lists); got != nil {
+		t.Errorf("Lists counted a smart list: %d", *got)
 	}
-	if got := works(h.q.CountedLists); got != 2 {
-		t.Errorf("CountedLists: %d, want 2", got)
+	if got := works(h.q.ListPreviews); got == nil || *got != 2 {
+		t.Errorf("ListPreviews: %v, want 2", got)
 	}
 }
 
@@ -491,7 +491,7 @@ func TestListsCRUDAndHome(t *testing.T) {
 
 // A list's items are the first works its page lists for the Viewer, with
 // their artwork, so a work the Viewer can't see isn't among them.
-func TestCountedListsItems(t *testing.T) {
+func TestListPreviewsItems(t *testing.T) {
 	h := newHousehold(t)
 	poster := id.New()
 	h.b.Write(func(ctx context.Context, tx *store.Tx) error {
@@ -501,7 +501,7 @@ func TestCountedListsItems(t *testing.T) {
 	})
 	list := func(v users.Viewer, list id.ID) query.List {
 		t.Helper()
-		ls, err := h.q.CountedLists(ctx, v)
+		ls, err := h.q.ListPreviews(ctx, v)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -551,8 +551,8 @@ func TestCountedListsItems(t *testing.T) {
 		want = append(want, w.ID)
 	}
 	l = list(h.kid, smart)
-	if got := works(l); len(got) == 0 || !slices.Equal(got, want) || slices.Contains(got, h.bladeRunner.Work) || l.Works != len(got) {
-		t.Errorf("the kid's smart list's items: %v counted %d, want %v and never Blade Runner", got, l.Works, want)
+	if got := works(l); len(got) == 0 || !slices.Equal(got, want) || slices.Contains(got, h.bladeRunner.Work) || l.Works == nil || *l.Works != len(got) {
+		t.Errorf("the kid's smart list's items: %v counted %v, want %v and never Blade Runner", got, l.Works, want)
 	}
 }
 
@@ -576,7 +576,7 @@ func TestManualListOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lists, err := h.q.CountedLists(ctx, h.admin)
+		lists, err := h.q.ListPreviews(ctx, h.admin)
 		if err != nil {
 			t.Fatal(err)
 		}
