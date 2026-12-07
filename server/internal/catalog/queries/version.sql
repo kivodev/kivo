@@ -29,6 +29,16 @@ SELECT f.part, f.id AS file_id FROM media_file f WHERE f.version_id = @version_i
 -- name: VersionWorks :many
 SELECT work_id FROM media_version_work WHERE version_id = @version_id ORDER BY ord;
 
+-- name: VersionLength :many
+-- The works a version covers, its kind and the summed duration of its parts,
+-- read in one query for playback progress reports.
+SELECT vw.work_id, w.kind,
+  CAST(coalesce((SELECT sum(f.duration_ms) FROM media_file f WHERE f.version_id = vw.version_id), 0) AS INTEGER) AS duration_ms
+FROM media_version_work vw
+JOIN work w ON w.id = vw.work_id
+WHERE vw.version_id = @version_id
+ORDER BY vw.ord;
+
 -- name: VersionsOfFiles :many
 SELECT DISTINCT version_id FROM media_file WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids)) AND version_id IS NOT NULL;
 

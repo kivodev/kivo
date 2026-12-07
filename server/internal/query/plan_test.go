@@ -58,8 +58,6 @@ var wholeLibrary = map[string]string{
 	"query/ValuesGenre":                        "a field's values for a rule, read when the builder opens the field",
 	"query/ValuesNarrator":                     "a field's values for a rule, read when the builder opens the field",
 	"query/ValuesTag":                          "a field's values for a rule, read when the builder opens the field",
-
-	"identify/catalog.sql.CountUnidentified": "how many files the identify task has left, for Tasks: media_file_behind holds only files not yet probed or identified",
 }
 
 var (
@@ -220,35 +218,20 @@ func TestGridPlans(t *testing.T) {
 }
 
 // TestSmartQueriesStartAtWorkLibrary checks where a compiled query starts
-// reading, on generated libraries: at work_library, searched by library
-// through its primary key. Each work is looked up from there, and then its
-// root when seasons or episodes are asked for. It checks without and with
-// the statistics SQLite gathers, which the nightly maintenance has it do.
+// reading, on generated libraries: at work_library, searched by library,
+// then each work is looked up from there, and then its root when seasons
+// or episodes are asked for. It checks without and with the statistics
+// SQLite gathers, which the nightly maintenance has it do.
 //
-// A page without its count, of a query an index holds in order, for a
-// Viewer with one library of its works, starts at that index instead, takes
-// each row from the index without the table, and sorts nothing before it
-// cuts the page. One of a query ordered by the
-// user's own state starts at the user's rows, and looks each one's work up
-// in that library.
-//
-// A library's grid is a query read in that library, so both of its
-// statements start as such a page does, bare or filtered.
+// A library's grid ordered by a field with a sort index starts at that
+// index instead, takes each row from the index without the table, and sorts
+// nothing before it cuts the page, bare or filtered.
 func TestSmartQueriesStartAtWorkLibrary(t *testing.T) {
 	const (
-		rows = "SEARCH wl USING PRIMARY KEY (library_id=?)"
 		work = "SEARCH w USING INDEX sqlite_autoindex_work_1 (id=?)"
 		root = "SEARCH r USING INDEX sqlite_autoindex_work_1 (id=?)"
-		mine = "SEARCH wl USING PRIMARY KEY (library_id=? AND work_id=?)" // from the user's rows
 	)
-	// The index each of smartDefs' queries walks, if any, or mine.
-	walks := map[string]string{
-		"movies, unplayed, by last played":   mine,
-		"movies, title and rating, by title": "work_library_title",
-		"movies, one actor, by added":        "work_library_added",
-		"series, by last episode added":      "work_library_last_added",
-		"movies, capped at 100":              "work_library_added",
-	}
+	wlSearch := regexp.MustCompile(`^SEARCH wl USING (?:PRIMARY KEY|(?:COVERING )?INDEX work_library_\w+) \(library_id=\?\)$`)
 	for _, statistics := range []bool{false, true} {
 		t.Run(fmt.Sprintf("statistics=%v", statistics), func(t *testing.T) {
 			db := storetest.New(t)
@@ -257,53 +240,55 @@ func TestSmartQueriesStartAtWorkLibrary(t *testing.T) {
 			if statistics {
 				db = analyzed(t, db)
 			}
-			// starts checks that stmt first reads want: its plan's first
-			// steps on wl, w and r are the FROM's, in the order it reads
-			// them. A statement that walks index starts there, reading the
-			// index alone, and sorts nothing before it cuts its page; one
-			// that starts at the user's rows reads wl as mine.
-			starts := func(name, stmt string, args []any, index string, want ...string) {
+			// starts checks that stmt first reads wl by library_id, then w
+			// (and r when episodes are queried). A statement that walks index
+			// starts at that covering index and sorts nothing before cutting
+			// its page.
+			starts := func(name, stmt string, args []any, index string, nested bool) {
 				t.Helper()
 				got, err := plan(db.Reader(), stmt, args)
 				if err != nil {
 					t.Fatal(err)
 				}
-				switch {
-				case index == mine:
-					want = []string{mine, work}
-				case index != "":
-					want = []string{"SEARCH wl USING COVERING INDEX " + index + " (library_id=?)", work}
-					if cut, _, _ := strings.Cut(got, "\nSCAN p\n"); strings.Contains(cut, "TEMP B-TREE") {
-						t.Errorf("%s: the page sorts its works:\n%s", name, got)
-					}
+				wantLen := 2
+				if nested {
+					wantLen = 3
 				}
 				var reads []string
 				for line := range strings.SplitSeq(got, "\n") {
-					if step := strings.TrimSpace(line); tableRead.MatchString(step) && len(reads) < len(want) {
+					if step := strings.TrimSpace(line); tableRead.MatchString(step) && len(reads) < wantLen {
 						reads = append(reads, step)
 					}
 				}
-				if !slices.Equal(reads, want) {
-					t.Errorf("%s: reads %q, want %q in:\n%s", name, reads, want, got)
+				if len(reads) < wantLen {
+					t.Fatalf("%s: got %d reads %q, want %d in:\n%s", name, len(reads), reads, wantLen, got)
+				}
+				if index != "" {
+					if want := "SEARCH wl USING COVERING INDEX " + index + " (library_id=?)"; reads[0] != want {
+						t.Errorf("%s: first read %q, want %q in:\n%s", name, reads[0], want, got)
+					}
+					if cut, _, _ := strings.Cut(got, "\nSCAN p\n"); strings.Contains(cut, "TEMP B-TREE") {
+						t.Errorf("%s: the page sorts its works:\n%s", name, got)
+					}
+				} else if !wlSearch.MatchString(reads[0]) {
+					t.Errorf("%s: first read %q, want SEARCH wl by library_id in:\n%s", name, reads[0], got)
+				}
+				if reads[1] != work {
+					t.Errorf("%s: second read %q, want %q in:\n%s", name, reads[1], work, got)
+				}
+				if nested && reads[2] != root {
+					t.Errorf("%s: third read %q, want %q in:\n%s", name, reads[2], root, got)
 				}
 			}
 			for _, d := range smartDefs() {
-				want := []string{rows, work}
-				if slices.Contains(d.q.Kinds, catalog.KindEpisode) {
-					want = append(want, root)
-				}
-				for vi, v := range viewers {
+				nested := slices.Contains(d.q.Kinds, catalog.KindEpisode)
+				for _, v := range viewers {
 					counted, page, args := query.New(db).Compiled(t, d.q, v, time.Now(), nil)
-					starts(d.name, counted, args, "", want...)
-					// Only the first Viewer has one library of each kind.
-					index := ""
-					if vi == 0 {
-						index = walks[d.name]
-					}
-					starts(d.name, page, args, index, want...)
+					starts(d.name, counted, args, "", nested)
+					starts(d.name, page, args, "", nested)
 				}
 			}
-			indexes := map[string]string{"myRating": mine, "lastPlayedAt": mine} // by field
+			indexes := map[string]string{} // by field
 			for column, f := range query.IndexedSorts() {
 				indexes[f.Field] = query.SortIndex(column)
 			}
@@ -314,8 +299,8 @@ func TestSmartQueriesStartAtWorkLibrary(t *testing.T) {
 						for _, v := range viewers {
 							name := fmt.Sprintf("the grid by %s, filter %+v", sort, filter)
 							counted, page, args := query.New(db).CompiledIn(grid{Sort: sort, Filter: filter}.query(kind), v, query.Scope{Library: lib})
-							starts(name, counted, args, indexes[sort], rows, work)
-							starts(name, page, args, indexes[sort], rows, work)
+							starts(name, counted, args, indexes[sort], false)
+							starts(name, page, args, indexes[sort], false)
 						}
 					}
 				}
@@ -423,7 +408,7 @@ func TestSmartReadsSelectOnce(t *testing.T) {
 	list, rows := smart[0].id, 5 // smartViewer shows five of the lists on Home
 	var selects, counts int
 	query.Observe(t, func(sql string) {
-		if strings.Contains(sql, "FROM work_library wl INDEXED BY") {
+		if strings.Contains(sql, "WITH matched AS") && strings.Contains(sql, "FROM work_library wl") {
 			selects++
 			if strings.Contains(sql, "(SELECT count(*) FROM matched)") || strings.Contains(sql, "(SELECT count(*) FROM (SELECT wl.sort_title") ||
 				strings.Contains(sql, "sum(n) FROM rail") {

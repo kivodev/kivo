@@ -537,11 +537,11 @@ func TestVideoInfo(t *testing.T) {
 // resolution and HDR format.
 func TestVersionTracks(t *testing.T) {
 	v := version(query.Version{Tracks: []query.Track{
-		{Type: "video", Codec: "hevc", Width: 3840, Height: 2160, Range: "hdr10"},
-		{Type: "audio", Codec: "truehd", Language: "jpn"},
-		{Type: "audio", Codec: "eac3", Language: "eng"},
-		{Type: "audio", Codec: "aac", Language: "jpn", Title: "Director's commentary"},
-		{Type: "subtitle", Source: "external", Codec: "subrip", Language: "jpn"},
+		{Media: media.Track{Kind: media.Video, Codec: "hevc", Width: 3840, Height: 2160, Range: media.HDR10}},
+		{Media: media.Track{Kind: media.Audio, Codec: "truehd", Language: "jpn"}},
+		{Media: media.Track{Kind: media.Audio, Codec: "eac3", Language: "eng"}},
+		{Media: media.Track{Kind: media.Audio, Codec: "aac", Language: "jpn", Title: "Director's commentary"}},
+		{Source: "external", Media: media.Track{Kind: media.Subtitle, Codec: "subrip", Language: "jpn"}},
 	}}, "ja")
 	type facts struct{ original, commentary bool }
 	got := each(v.Tracks, func(t gen.Track) facts { return facts{deref(t.Original), deref(t.Commentary)} })

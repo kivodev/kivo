@@ -57,7 +57,7 @@ func TestQueryReadsAgree(t *testing.T) {
 		checkCompiledFilter(t, canonical, counted)
 		return readCompiled(t, db.Reader(), counted, paged(args, 100000, 0), true)
 	}
-	var ran, found, walked, keyed int
+	var ran, found int
 	check := func(name string, v users.Viewer, sees map[id.ID]catalog.WorkKind, q query.WorkQuery, n int) {
 		t.Helper()
 		if problems := q.Validate(); len(problems) > 0 {
@@ -97,12 +97,6 @@ func TestQueryReadsAgree(t *testing.T) {
 		// Pages.
 		_, page, args := svc.Compiled(t, q, v, now, nil)
 		checkCompiledFilter(t, canonical, page)
-		switch {
-		case strings.Contains(page, "FROM user_state us\nCROSS JOIN") || strings.Contains(page, "FROM played pl\nCROSS JOIN"):
-			keyed++
-		case strings.Contains(page, "INDEXED BY work_library_"):
-			walked++
-		}
 		for _, p := range [][2]int{{100000, 0}, {7, 0}, {5, 3}, {4, len(all) - 2}, {50, len(all)}} {
 			limit, offset := p[0], max(p[1], 0)
 			got, _ := readCompiled(t, db.Reader(), page, paged(args, limit, offset), false)
@@ -176,24 +170,8 @@ func TestQueryReadsAgree(t *testing.T) {
 			}
 		}
 	}
-	// A Viewer of every library pages through an index when a rule names
-	// one library of the kind, and not otherwise.
-	everything := g.viewers[0]
-	sees := g.sees(t, everything.v)
-	inOne := where(query.Rule{Field: "library", Op: "anyOf", Values: []string{g.libs["movies1"].String()}})
-	n := 0
-	for _, f := range query.IndexedSorts() {
-		for _, rules := range []*query.RuleGroup{nil, inOne} {
-			q := query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindMovie}, Where: rules, Sort: []query.SortKey{{Field: f.Field}}}
-			if _, page, _ := svc.Compiled(t, q, everything.v, now, nil); strings.Contains(page, "INDEXED BY work_library_") != (rules != nil) {
-				t.Errorf("movies by %s, in one library %v: the page walks an index %v", f.Field, rules != nil, rules == nil)
-			}
-			n++
-			check(everything.name, everything.v, sees, q, n)
-		}
-	}
-	t.Logf("%d queries read, %d with works; %d paged through an index and %d from the user's rows", ran, found, walked, keyed)
-	if found < ran/4 || walked == 0 || keyed == 0 {
+	t.Logf("%d queries read, %d with works", ran, found)
+	if found < ran/4 {
 		t.Errorf("the matrix compares too little")
 	}
 }

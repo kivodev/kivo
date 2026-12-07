@@ -3,7 +3,6 @@
 package query
 
 import (
-	"context"
 	"database/sql"
 	"slices"
 	"strconv"
@@ -68,11 +67,9 @@ type compiled struct {
 //
 // A statement reads every work the query selects and sorts them, but for a
 // read of one library in an order a page can be read in (see ordered).
-// There it reads no further than the page's end: through the order's
-// index, or for an order of the user's own, first the works that have a
-// key, from the user's rows, and then the rest by title. Its counted
-// statement counts the works in a pass of its own, unless the query has a
-// cap.
+// There it reads no further than the page's end through the order's index.
+// Its counted statement counts the works in a pass of its own, unless the
+// query has a cap.
 //
 // A read of a list in its custom order also reads no further than the
 // page's end, through the index of the list's places, sorting only works
@@ -154,70 +151,13 @@ ORDER BY p.` + strings.ReplaceAll(by, ", ", ", p.")
 	if f == nil || rd.library.IsZero() {
 		return out
 	}
-	matched := ""
-	if f.indexed != "" {
-		columns, by = f.walk()
-		matched = capped(selected(f.indexed, columns, ""), by)
-	} else if from := c.mine(f, kinds); from != "" && limit == "" {
-		// The works with a key, in order, and then those without, by title:
-		// order names the key k0 and the sort title k1.
-		key, ends := c.value(f, f.sort), "\nLIMIT @limit + @offset\n)"
-		matched = "SELECT * FROM (\n" + selected(from, columns, "\n  AND "+key+" IS NOT NULL") + "\nORDER BY " + by + ends +
-			"\nUNION ALL\nSELECT * FROM (\n" + selected("sort_title", columns, "\n  AND "+key+" IS NULL") + "\nORDER BY k1, id" + ends
-	}
-	if matched == "" {
-		return out
-	}
+	columns, by = f.walk()
+	matched := capped(selected(f.indexed, columns, ""), by)
 	out.page = statement("(\n"+matched+"\n)", by, "")
 	if limit == "" {
 		out.counted = statement("(\n"+matched+"\n)", by, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")")
 	}
 	return out
-}
-
-// holdingLibraries reads the libraries of @kinds the Viewer is granted,
-// among @among when it's set, and no more than two: what matters is
-// whether there is one.
-var holdingLibraries = stmt("HoldingLibraries", `
-SELECT l.id
-FROM library l
-WHERE l.kind IN (SELECT value FROM json_each(@kinds))
-  AND (@among IS NULL OR l.id IN (SELECT unhex(value) FROM json_each(@among)))
-  AND `+libraryVisible+`
-LIMIT 2`)
-
-// compilePage compiles q for a page read without its count. When a page
-// of one library's works can be read in the query's order (see ordered)
-// and the read names no library, it looks for the one library that holds
-// the query's works, for the page to be read so there: the only library of
-// their kinds the Viewer is granted, among those a rule every work must
-// pass names.
-func compilePage(ctx context.Context, db querier, q WorkQuery, vw viewer, now time.Time, seed string, only []catalog.WorkKind, rd reading) (compiled, error) {
-	kinds := narrowed(q, only)
-	if ordered(q, kinds) == nil || !rd.library.IsZero() {
-		return compile(q, vw, now, seed, only, rd), nil
-	}
-	var holding []catalog.LibraryKind
-	for _, k := range kinds {
-		if l, ok := libraryOf[k]; ok && !slices.Contains(holding, l) {
-			holding = append(holding, l)
-		}
-	}
-	var among any
-	if q.Where != nil && q.Where.Match == "all" {
-		if i := slices.IndexFunc(q.Where.Rules, func(r Rule) bool { return r.Field == "library" && r.Op == "anyOf" }); i >= 0 {
-			among = id.Set(parsed(q.Where.Rules[i].Values)...)
-		}
-	}
-	libraries, err := rowsOf(ctx, db, holdingLibraries, vw.args(sql.Named("kinds", set(holding)), sql.Named("among", among)),
-		func(r scanner, l *id.ID) error { return r.Scan(l) })
-	if err != nil {
-		return compiled{}, err
-	}
-	if len(libraries) == 1 {
-		rd.library = libraries[0]
-	}
-	return compile(q, vw, now, seed, only, rd), nil
 }
 
 // narrowed is the kinds a statement of q selects: q's, or those of them in
@@ -238,9 +178,8 @@ func (c *compiler) placed(q WorkQuery) bool {
 // ordered is the field a query's works of kinds are ordered by, when a
 // page of one library's can be read in that order without reading them
 // all: root works alone, ordered by one key in its field's default
-// direction, of a field with an index of that order (see sortIndexes) or
-// one the user's own state gives (see mine). It is nil for any other
-// query.
+// direction, of a field with an index of that order (see sortIndexes).
+// It is nil for any other query.
 func ordered(q WorkQuery, kinds []catalog.WorkKind) *fieldDef {
 	if _, _, nested := scope(kinds, false); nested || len(q.Sort) > 1 {
 		return nil
@@ -250,26 +189,10 @@ func ordered(q WorkQuery, kinds []catalog.WorkKind) *fieldDef {
 		key = q.Sort[0]
 	}
 	f := fieldsByKey[key.Field]
-	if f == nil || f.indexed == "" && !f.state || key.Direction != "" && key.Direction != f.DefaultDirection {
+	if f == nil || f.indexed == "" || key.Direction != "" && key.Direction != f.DefaultDirection {
 		return nil
 	}
 	return f
-}
-
-// mine is where the works of kinds with a sort key of f's are, when the
-// user's own rows give the key: the user's states us, or played pl for
-// series, whose key is rolled up there. It is "" when no one table has
-// them.
-func (c *compiler) mine(f *fieldDef, kinds []catalog.WorkKind) string {
-	switch {
-	case !f.state:
-		return ""
-	case !f.rolled || !c.rolls:
-		return "us"
-	case slices.Equal(kinds, []catalog.WorkKind{catalog.KindSeries}):
-		return "pl"
-	}
-	return ""
 }
 
 // walk is the order of f's index, as order gives a query's: the columns
@@ -357,25 +280,18 @@ func (c *compiler) matching(kinds []catalog.WorkKind, rd reading, from string) s
 		rows, joins = "", "\nCROSS JOIN work r ON r.id = w.root_id"
 		age = "coalesce(w.content_rating_age, r.content_rating_age)"
 	}
-	if c.state && from != "us" {
+	if c.state {
 		joins += "\nLEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id"
 	}
-	if c.played && from != "pl" {
+	if c.played {
 		joins += "\nLEFT JOIN played pl ON pl.work = w.id"
 	}
 	in := "wl.library_id IN (SELECT gl.id FROM library gl WHERE gl.kind IN (" + libraries + ") AND " + catalog.Granted("gl.id") + ")"
 	if !rd.library.IsZero() {
 		in = "wl.library_id = @library"
 	}
-	const byKey = "work_library wl INDEXED BY sqlite_autoindex_work_library_1"
-	first := "FROM " + byKey
-	switch from {
-	case "":
-	case "us":
-		first, in = "FROM user_state us\nCROSS JOIN "+byKey+" ON wl.work_id = us.work_id", in+"\n  AND us.user_id = @user"
-	case "pl":
-		first = "FROM played pl\nCROSS JOIN " + byKey + " ON wl.work_id = pl.work"
-	default:
+	first := "FROM work_library wl"
+	if from != "" && from != sortListPosition {
 		first = "FROM work_library wl INDEXED BY " + sortIndexes[from]
 	}
 	if !rd.list.IsZero() {

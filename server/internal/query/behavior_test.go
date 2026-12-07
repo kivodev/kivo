@@ -637,7 +637,7 @@ func TestDetailVersions(t *testing.T) {
 		t.Fatalf("the 4K copy's versions = %v, want %v", versions(copy4K), want)
 	}
 	uhd := copy4K.Versions[0]
-	if !uhd.Unavailable || uhd.Library != h.uhd || uhd.Parts[0].Name == "" || uhd.Tracks[0].Width != 3840 || uhd.Tracks[0].DolbyVisionProfile != 8 {
+	if !uhd.Unavailable || uhd.Library != h.uhd || uhd.Parts[0].Name == "" || uhd.Tracks[0].Media.Width != 3840 || uhd.Tracks[0].Media.DolbyVisionProfile != 8 {
 		t.Errorf("4K version = %+v", uhd)
 	}
 

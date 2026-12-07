@@ -317,10 +317,7 @@ func readQuery(ctx context.Context, tx *sql.Tx, vw viewer, q WorkQuery, seed str
 		c := compile(q, vw, now, seed, only, rd)
 		return countedSummaries(ctx, tx, statement{sql: c.counted}, append(c.args, page...), rd.letters)
 	}
-	c, err := compilePage(ctx, tx, q, vw, now, seed, only, rd)
-	if err != nil {
-		return nil, 0, nil, err
-	}
+	c := compile(q, vw, now, seed, only, rd)
 	items, err = summaries(ctx, tx, statement{sql: c.page}, append(c.args, page...))
 	return items, 0, nil, err
 }

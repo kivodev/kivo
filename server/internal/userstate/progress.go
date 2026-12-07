@@ -52,14 +52,6 @@ type Service struct {
 	deps Deps
 }
 
-// length is a version's duration, which is its parts' durations summed,
-// and whether the version is a book. Both decide when a position finishes
-// the version.
-type length struct {
-	dur  time.Duration
-	book bool
-}
-
 // Deps are the service's collaborators.
 type Deps struct {
 	Catalog *catalog.Catalog
@@ -156,16 +148,12 @@ type position struct {
 // position places pos on a version's timeline and classifies it against
 // the played threshold.
 func (s *Service) position(ctx context.Context, play, user, version id.ID, pos time.Duration, at time.Time) (*position, error) {
-	v, err := s.deps.Catalog.Version(ctx, version)
+	l, err := s.deps.Catalog.VersionLength(ctx, version)
 	if err != nil {
 		return nil, err
 	}
-	l, err := s.lengthOf(ctx, v)
-	if err != nil {
-		return nil, err
-	}
-	p := &position{play: play, user: user, version: version, works: v.Works, pos: min(max(pos, 0), l.dur), at: at}
-	p.finished, p.resumable = classify(p.pos, l.dur, l.book, s.deps.Settings.Get().PlayedThreshold)
+	p := &position{play: play, user: user, version: version, works: l.Works, pos: min(max(pos, 0), l.Duration), at: at}
+	p.finished, p.resumable = classify(p.pos, l.Duration, l.Book, s.deps.Settings.Get().PlayedThreshold)
 	return p, nil
 }
 
@@ -191,23 +179,4 @@ func classify(pos, dur time.Duration, book bool, threshold float64) (finished, r
 	}
 	finished = float64(pos) >= threshold*float64(dur)
 	return finished, !finished && pos >= floorMin && float64(pos) >= floorFraction*float64(dur)
-}
-
-// lengthOf returns a version's length: its parts' durations summed, and
-// whether the version is a book.
-func (s *Service) lengthOf(ctx context.Context, v catalog.Version) (*length, error) {
-	var out length
-	for _, part := range v.Parts {
-		f, err := s.deps.Catalog.File(ctx, part)
-		if err != nil {
-			return nil, err
-		}
-		out.dur += f.Probe.Duration
-	}
-	w, err := s.deps.Catalog.Work(ctx, v.Works[0])
-	if err != nil {
-		return nil, err
-	}
-	out.book = w.Kind == catalog.KindBook
-	return &out, nil
 }

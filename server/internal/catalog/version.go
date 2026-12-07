@@ -334,6 +334,35 @@ func episodesOfOneSeries(ctx context.Context, q *dbq.Queries, from, into id.ID) 
 	return f, nil
 }
 
+// VersionLength is the works a version covers, its summed duration across
+// all parts, and whether it is a book.
+type VersionLength struct {
+	Works    []id.ID
+	Duration time.Duration
+	Book     bool
+}
+
+// VersionLength returns a version's covered works, summed part duration,
+// and whether it is a book in one query.
+func (c *Catalog) VersionLength(ctx context.Context, v id.ID) (VersionLength, error) {
+	rows, err := c.q.VersionLength(ctx, v)
+	if err != nil {
+		return VersionLength{}, err
+	}
+	if len(rows) == 0 {
+		return VersionLength{}, fmt.Errorf("%w: version %s", ErrNotFound, v)
+	}
+	out := VersionLength{
+		Works:    make([]id.ID, len(rows)),
+		Duration: time.Duration(rows[0].DurationMs) * time.Millisecond,
+		Book:     WorkKind(rows[0].Kind) == KindBook,
+	}
+	for i, r := range rows {
+		out.Works[i] = r.WorkID
+	}
+	return out, nil
+}
+
 // Version returns a version's parts and works, in order, and its edition
 // label.
 func (c *Catalog) Version(ctx context.Context, v id.ID) (Version, error) {

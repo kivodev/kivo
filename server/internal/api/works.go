@@ -384,7 +384,7 @@ func version(v query.Version, original string) gen.Version {
 	for _, p := range v.Parts {
 		out.Parts = append(out.Parts, gen.VersionPart{FileID: p.File, Name: p.Name, DurationMs: ms(p.Duration), SizeBytes: p.Size})
 	}
-	probed := each(v.Tracks, query.Track.Media)
+	probed := each(v.Tracks, func(t query.Track) media.Track { return t.Media })
 	originals := media.OriginalAudio(probed, original)
 	for i, t := range v.Tracks {
 		gt := track(t.ID, probed[i], t.Source)

@@ -35,11 +35,8 @@ func (s *Service) QueryWorksAt(ctx context.Context, v users.Viewer, q WorkQuery,
 func (s *Service) Compiled(t *testing.T, q WorkQuery, v users.Viewer, now time.Time, only []catalog.WorkKind) (counted, page string, args []any) {
 	t.Helper()
 	vw, seed := viewerOf(v), seedOf(q, now)
-	c, err := compilePage(context.Background(), s.db.Reader(), q, vw, now, seed, only, reading{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return compile(q, vw, now, seed, only, reading{}).counted, c.page, append(c.args, sql.Named("limit", 50), sql.Named("offset", 0))
+	c := compile(q, vw, now, seed, only, reading{})
+	return c.counted, c.page, append(c.args, sql.Named("limit", 50), sql.Named("offset", 0))
 }
 
 // CompiledIn returns the statements q compiles to as the Viewer when it is

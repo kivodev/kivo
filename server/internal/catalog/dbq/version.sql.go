@@ -331,6 +331,46 @@ func (q *Queries) VersionEdition(ctx context.Context, argID id.ID) (sql.NullStri
 	return edition, err
 }
 
+const versionLength = `-- name: VersionLength :many
+SELECT vw.work_id, w.kind,
+  CAST(coalesce((SELECT sum(f.duration_ms) FROM media_file f WHERE f.version_id = vw.version_id), 0) AS INTEGER) AS duration_ms
+FROM media_version_work vw
+JOIN work w ON w.id = vw.work_id
+WHERE vw.version_id = ?1
+ORDER BY vw.ord
+`
+
+type VersionLengthRow struct {
+	WorkID     id.ID
+	Kind       string
+	DurationMs int64
+}
+
+// The works a version covers, its kind and the summed duration of its parts,
+// read in one query for playback progress reports.
+func (q *Queries) VersionLength(ctx context.Context, versionID id.ID) ([]VersionLengthRow, error) {
+	rows, err := q.db.QueryContext(ctx, versionLength, versionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []VersionLengthRow
+	for rows.Next() {
+		var i VersionLengthRow
+		if err := rows.Scan(&i.WorkID, &i.Kind, &i.DurationMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const versionLibrary = `-- name: VersionLibrary :one
 SELECT r.library_id FROM media_file f JOIN library_folder r ON r.id = f.folder_id
 WHERE f.version_id = ?1 LIMIT 1

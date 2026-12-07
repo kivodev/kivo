@@ -1183,60 +1183,37 @@
         "Tracks": [
           {
             "ID": "<id>",
-            "Type": "video",
             "Source": "embedded",
-            "Codec": "hevc",
-            "Language": "",
-            "Title": "",
-            "Default": true,
-            "Forced": false,
-            "HearingImpaired": false,
-            "Channels": 0,
-            "ChannelLayout": "",
-            "Width": 1920,
-            "Height": 1080,
-            "Range": "sdr",
-            "DolbyVisionProfile": 0,
-            "Profile": "",
-            "Commentary": false
+            "Media": {
+              "kind": "video",
+              "codec": "hevc",
+              "default": true,
+              "width": 1920,
+              "height": 1080,
+              "range": "sdr"
+            }
           },
           {
             "ID": "<id>",
-            "Type": "audio",
             "Source": "embedded",
-            "Codec": "eac3",
-            "Language": "eng",
-            "Title": "",
-            "Default": true,
-            "Forced": false,
-            "HearingImpaired": false,
-            "Channels": 6,
-            "ChannelLayout": "",
-            "Width": 0,
-            "Height": 0,
-            "Range": "",
-            "DolbyVisionProfile": 0,
-            "Profile": "",
-            "Commentary": false
+            "Media": {
+              "kind": "audio",
+              "codec": "eac3",
+              "language": "eng",
+              "default": true,
+              "channels": 6
+            }
           },
           {
             "ID": "<id>",
-            "Type": "subtitle",
             "Source": "embedded",
-            "Codec": "subrip",
-            "Language": "eng",
-            "Title": "Forced",
-            "Default": false,
-            "Forced": true,
-            "HearingImpaired": false,
-            "Channels": 0,
-            "ChannelLayout": "",
-            "Width": 0,
-            "Height": 0,
-            "Range": "",
-            "DolbyVisionProfile": 0,
-            "Profile": "",
-            "Commentary": false
+            "Media": {
+              "kind": "subtitle",
+              "codec": "subrip",
+              "language": "eng",
+              "title": "Forced",
+              "forced": true
+            }
           }
         ],
         "Chapters": 0,

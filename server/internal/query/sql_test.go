@@ -143,7 +143,7 @@ func checkCompiledFilter(t *testing.T, canonical, sql string) {
 	// Each read of the works is a row of work_library wl and its work w,
 	// and what follows them up to the next read.
 	reads := strings.Split(sql, work)
-	if len(reads) < 2 || strings.Count(sql, " work_library wl ") != len(reads)-1 || strings.Count(sql, "-- viewer-filter") != len(reads)-1 {
+	if len(reads) < 2 || strings.Count(sql, " work_library wl") != len(reads)-1 || strings.Count(sql, "-- viewer-filter") != len(reads)-1 {
 		t.Fatalf("the statement doesn't read each work from its work_library row, with the Viewer predicate once for each read:\n%s", sql)
 	}
 	for _, read := range reads[1:] {

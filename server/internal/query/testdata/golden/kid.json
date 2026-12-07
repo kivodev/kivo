@@ -1163,22 +1163,13 @@
         "Tracks": [
           {
             "ID": "<id>",
-            "Type": "audio",
             "Source": "embedded",
-            "Codec": "aac",
-            "Language": "",
-            "Title": "",
-            "Default": true,
-            "Forced": false,
-            "HearingImpaired": false,
-            "Channels": 2,
-            "ChannelLayout": "",
-            "Width": 0,
-            "Height": 0,
-            "Range": "",
-            "DolbyVisionProfile": 0,
-            "Profile": "",
-            "Commentary": false
+            "Media": {
+              "kind": "audio",
+              "codec": "aac",
+              "default": true,
+              "channels": 2
+            }
           }
         ],
         "Chapters": 3,

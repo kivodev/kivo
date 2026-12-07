@@ -413,10 +413,7 @@ func listRow(ctx context.Context, tx *sql.Tx, vw viewer, l List) ([]WorkSummary,
 		return nil, nil
 	}
 	now := time.Now()
-	c, err := compilePage(ctx, tx, q, vw, now, listSeed(l.ID, now), nil, rd)
-	if err != nil {
-		return nil, err
-	}
+	c := compile(q, vw, now, listSeed(l.ID, now), nil, rd)
 	return summaries(ctx, tx, statement{sql: c.page}, append(slices.Clone(c.args), sql.Named("limit", rowLimit), sql.Named("offset", 0)))
 }
 
