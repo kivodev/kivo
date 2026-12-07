@@ -373,7 +373,7 @@ func fromRow(u dbq.User, libs []id.ID, admins int64) User {
 			AudioLanguage: firstLanguage(u.AudioLanguages), SubtitleLanguage: firstLanguage(u.SubtitleLanguages),
 			SubtitleMode: u.SubtitleMode, RememberTracks: u.RememberTracks, AutoplayNext: u.AutoplayNext, BookSpeed: u.BookSpeed,
 		},
-		Disabled:  u.Disabled, InvitedBy: u.InvitedBy, Created: time.UnixMilli(u.CreatedAt),
+		Disabled: u.Disabled, InvitedBy: u.InvitedBy, Created: time.UnixMilli(u.CreatedAt),
 		OnlyAdmin: u.Admin && !u.Disabled && admins == 1,
 	}
 	if u.RatingCeiling.Valid {

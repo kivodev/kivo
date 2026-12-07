@@ -53,7 +53,7 @@ func newDownloads(t *testing.T) *downloads {
 	d.s = New(d.b.DB, Deps{
 		Catalog: d.b.Catalog, Users: d.users, Userstate: d.userstate, Settings: settings, Media: &fakeMedia{}, Tasks: &fakeTasks{},
 		CacheDir: t.TempDir(), SubtitleDir: d.subDir,
-		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) { d.problems = append(d.problems, p) }),
+		Problems: func(_ context.Context, p health.Problem) { d.problems = append(d.problems, p) },
 	})
 	d.s.openSubtitles.get = d.remote
 	d.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }

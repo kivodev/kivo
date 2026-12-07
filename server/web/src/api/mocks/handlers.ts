@@ -326,7 +326,9 @@ export function createHandlers(api: MockApi) {
       const sorted = [...api.lists].sort(
         (a, b) => Number(b.builtIn) - Number(a.builtIn) || a.name.localeCompare(b.name),
       );
-      return response(200).json({ items: sorted.map((list) => workListOf(api, list, query.get("previews") === "true")) });
+      return response(200).json({
+        items: sorted.map((list) => workListOf(api, list, query.get("previews") === "true")),
+      });
     }),
     http.post("/api/v1/lists", async ({ request, response }) => {
       const { name, smart } = await request.json();
@@ -587,9 +589,9 @@ export function createHandlers(api: MockApi) {
     }),
     http.post("/api/v1/works/{id}/artwork/select", async ({ request, response }) => {
       const body = (await request.json()) as { type: string; url: string };
-      const artwork = api.artwork.find((a) => a.type === body.type && a.url === body.url);
-      if (!artwork) return notFound();
       const id = body.url.slice(body.url.lastIndexOf("/") + 1).replace(/\.jpg$/, "");
+      const artwork = api.artwork.find((a) => a.type === body.type && (a.url === body.url || a.image?.id === id));
+      if (!artwork) return notFound();
       return response(200).json({
         type: artwork.type,
         source: artwork.source,
@@ -598,7 +600,7 @@ export function createHandlers(api: MockApi) {
         width: artwork.width,
         height: artwork.height,
         selected: true,
-        image: { id, width: artwork.width, height: artwork.height },
+        image: artwork.image ?? { id, width: artwork.width, height: artwork.height },
       });
     }),
     http.post("/api/v1/works/{id}/artwork", ({ response }) => {

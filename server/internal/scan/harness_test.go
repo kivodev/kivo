@@ -336,11 +336,11 @@ func newHarness(t *testing.T) *harness {
 	h.settings = settings
 	h.s = New(h.b.DB, Deps{
 		Catalog: h.b.Catalog, Tasks: h.tasks, Prober: h.prob, Settings: settings, Identifier: h, Previews: noPreviews{}, Subtitles: noSubtitles{},
-		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) {
+		Problems: func(_ context.Context, p health.Problem) {
 			h.mu.Lock()
 			h.problems = append(h.problems, p)
 			h.mu.Unlock()
-		}),
+		},
 	}, Options{
 		OpenFolder: func(p string) (fs.FS, func() error, error) {
 			p = filepath.ToSlash(strings.TrimPrefix(p, filepath.VolumeName(p))) // as the test named it

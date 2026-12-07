@@ -133,7 +133,9 @@ function ArtworkGrid({ work, type }: { work: WorkDetail; type: ArtworkType }) {
                 aria-label={words.describe(a)}
                 aria-pressed={a.selected}
                 isDisabled={a.selected || !a.url || select.isPending || upload.isPending}
-                onPress={() => a.url && select.mutate({ params: { path: { id: work.id } }, body: { type, url: a.url } })}
+                onPress={() =>
+                  a.url && select.mutate({ params: { path: { id: work.id } }, body: { type, url: a.url } })
+                }
                 className={`flex w-full cursor-pointer flex-col gap-1 rounded-md border-2 p-1 text-left data-disabled:cursor-default ${a.selected ? "border-accent" : "border-transparent hover:border-border"}`}
               >
                 {a.previewUrl ? (

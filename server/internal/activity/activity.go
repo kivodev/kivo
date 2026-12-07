@@ -268,7 +268,7 @@ func (s *Service) TaskRunEnded(ctx context.Context, tx *store.Tx, r tasks.RunEnd
 }
 
 // RecordProblem records a raised problem, suppressing repeats of the same
-// component and code within problemCooldown. Implements health.Sink.
+// component and code within problemCooldown.
 func (s *Service) RecordProblem(ctx context.Context, p health.Problem) {
 	if p.RaisedAt.IsZero() {
 		p.RaisedAt = time.Now()

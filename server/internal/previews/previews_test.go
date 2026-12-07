@@ -506,7 +506,7 @@ func TestPrune(t *testing.T) {
 func TestFullCacheDisk(t *testing.T) {
 	f := newFixture(t)
 	var problems []health.Problem
-	f.s.room.Problems = health.SinkFunc(func(_ context.Context, p health.Problem) { problems = append(problems, p) })
+	f.s.room.Problems = func(_ context.Context, p health.Problem) { problems = append(problems, p) }
 	f.s.room.Free = func(string) (uint64, error) { return 10 << 20, nil }
 	err := f.run()
 	if !errors.Is(err, health.ErrDiskFull) || len(f.m.previews) != 0 || len(problems) != 1 {

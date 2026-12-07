@@ -18,8 +18,8 @@ type Backend string
 
 // Backends.
 const (
-	Software     Backend = "software"
-	VAAPI        Backend = "vaapi"
+	Software Backend = "software"
+	VAAPI    Backend = "vaapi"
 	QSV      Backend = "qsv"   // Intel Quick Sync Video
 	NVENC    Backend = "nvenc" // NVIDIA
 )

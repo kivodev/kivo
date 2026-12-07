@@ -35,7 +35,7 @@ type Bootstrap struct {
 	FFprobe        string   `toml:"ffprobe"`         // path to ffprobe
 	LogLevel       string   `toml:"log_level"`       // debug, info, warn or error
 	LogFormat      string   `toml:"log_format"`      // text (logfmt) or json, for log tools
-	TMDbKey string `toml:"tmdb_key"` // a TMDb API key or read access token, replacing the built-in one
+	TMDbKey        string   `toml:"tmdb_key"`        // a TMDb API key or read access token, replacing the built-in one
 	// UpdateCheck, when off, never asks GitHub whether a newer release is
 	// out, and admins see no notice of one.
 	UpdateCheck bool `toml:"update_check"`

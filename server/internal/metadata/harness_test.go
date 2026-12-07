@@ -211,13 +211,13 @@ func pngBytes(w, h int) []byte {
 
 // env is a service over a fresh database that answers from the fixtures.
 type env struct {
-	t       *testing.T
-	b       *catalogtest.Builder
-	s       *Service
-	fx      *fixtures
-	img     Imager
-	tasks   *fakeTasks
-	cfg     *config.Store
+	t        *testing.T
+	b        *catalogtest.Builder
+	s        *Service
+	fx       *fixtures
+	img      Imager
+	tasks    *fakeTasks
+	cfg      *config.Store
 	cache    string
 	uploads  string // data/images
 	problems []health.Problem
@@ -237,7 +237,7 @@ func newEnvWith(t *testing.T, img Imager) *env {
 	e := &env{t: t, b: b, fx: newFixtures(t), img: img, tasks: &fakeTasks{}, cfg: cfg, cache: t.TempDir(), uploads: t.TempDir()}
 	e.s = New(b.DB, Deps{
 		Catalog: b.Catalog, Imager: img, Settings: cfg, Events: events.NewBus(), Tasks: e.tasks, CacheDir: e.cache, ImageDir: e.uploads,
-		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) { e.problems = append(e.problems, p) }),
+		Problems: func(_ context.Context, p health.Problem) { e.problems = append(e.problems, p) },
 	}, Options{
 		Audible: true, TMDbKey: "tmdb-key",
 	})

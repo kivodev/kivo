@@ -2364,7 +2364,7 @@ msgstr "CPU only"
 msgid "Seek in the chapter"
 msgstr "Seek in the chapter"
 
-#. placeholder {0}: list.workCount
+#. placeholder {0}: list.workCount ?? 0
 #. placeholder {0}: p.workCount
 #. placeholder {0}: person.works.length
 #: src/features/detail/PersonScreen.tsx
@@ -4298,12 +4298,6 @@ msgstr "Settings sections"
 #: src/features/admin/ApiKeysScreen.tsx
 msgid "Created {created}"
 msgstr "Created {created}"
-
-#: src/features/browse/CountLine.tsx
-#: src/features/browse/useBrowseLabels.ts
-#: src/features/lists/smartLabels.ts
-msgid "My rating"
-msgstr "My rating"
 
 #: src/app/ConnectionBanner.tsx
 msgid "The server was updated. Reload to use the new version."

@@ -31,8 +31,8 @@ describe("Item admin menu", () => {
 
   it("chooses artwork from what is offered, by type", async () => {
     const api = serveMockApi();
-    onRequest("post", "/works/{id}/artwork/select", async (req) => {
-      const body = (await req.clone().json()) as { type: string; url: string };
+    onRequest("post", "/works/{id}/artwork/select", (raw) => {
+      const body = raw as { type: string; url: string };
       const id = body.url.slice(body.url.lastIndexOf("/") + 1).replace(/\.jpg$/, "");
       api.artwork = api.artwork.map((a) => {
         if (a.type !== body.type) return a;

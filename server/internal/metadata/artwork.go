@@ -41,7 +41,7 @@ const MaxUpload = maxImageBytes
 // an image offered from TMDb (with URL for SelectArtwork and Preview for the
 // picker).
 type Artwork struct {
-	ID            id.ID  // set only when Selected
+	ID            id.ID // set only when Selected
 	Kind          string
 	Source        string // provider, local or upload
 	Provider      string // tmdb when Source is provider

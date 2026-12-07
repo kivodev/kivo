@@ -60,9 +60,9 @@ type server struct {
 	previews   *previews.Service
 	subtitles  *subtitles.Service
 	playback   *playback.Service
-	downloads *playback.Downloads
-	ffmpeg    *ffmpeg.Runner
-	discovery *discovery.Responder
+	downloads  *playback.Downloads
+	ffmpeg     *ffmpeg.Runner
+	discovery  *discovery.Responder
 	release    *kivoversion.Checker
 	api        *api.Server
 }
@@ -218,7 +218,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	}
 	cacheRoom := &health.Room{
 		Dir:      boot.CacheDir,
-		Problems: s.activity,
+		Problems: s.activity.RecordProblem,
 		Problem: health.Problem{
 			Component: "cache", Code: "cacheFull",
 			Message: "The cache disk is almost full. Background work is paused until space is freed.",
@@ -226,12 +226,12 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	}
 	s.metadata = metadata.New(db, metadata.Deps{
 		Catalog: s.catalog, Imager: s.ffmpeg, Settings: s.settings, Events: bus, Tasks: s.runner,
-		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"), Problems: s.activity,
+		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"), Problems: s.activity.RecordProblem,
 	}, metadata.Options{Audible: os.Getenv("KIVO_AUDIBLE") != "false", TMDbKey: boot.TMDbKey})
 	s.previews = previews.New(db, previews.Deps{Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir, Room: cacheRoom})
 	s.subtitles = subtitles.New(db, subtitles.Deps{
 		Catalog: s.catalog, Users: s.users, Userstate: s.userstate, Settings: s.settings, Media: s.ffmpeg, Tasks: s.runner,
-		CacheDir: boot.CacheDir, SubtitleDir: filepath.Join(boot.DataDir, "subtitles"), Room: cacheRoom, Problems: s.activity,
+		CacheDir: boot.CacheDir, SubtitleDir: filepath.Join(boot.DataDir, "subtitles"), Room: cacheRoom, Problems: s.activity.RecordProblem,
 	})
 	s.markers = markers.New(db, markers.Deps{
 		Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir, Room: cacheRoom,
@@ -241,7 +241,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	})
 	s.scanner = scan.New(db, scan.Deps{
 		Catalog: s.catalog, Tasks: s.runner, Prober: s.ffmpeg, Settings: s.settings, Identifier: s.identifier,
-		Previews: s.previews, Subtitles: s.subtitles, Problems: s.activity,
+		Previews: s.previews, Subtitles: s.subtitles, Problems: s.activity.RecordProblem,
 	}, scan.Options{})
 	if !s.ffmpeg.Chromaprint(ctx) {
 		slog.WarnContext(ctx, "kivo: this ffmpeg writes no Chromaprint fingerprints; intro and credits markers come from chapters only", "path", boot.FFmpeg)

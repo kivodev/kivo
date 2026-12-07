@@ -37,15 +37,8 @@ type Problem struct {
 	Severity  Severity
 }
 
-// Sink receives problems as components hit them. *activity.Service implements it.
-type Sink interface {
-	RecordProblem(ctx context.Context, p Problem)
-}
-
-// SinkFunc adapts a function to Sink.
-type SinkFunc func(ctx context.Context, p Problem)
-
-func (f SinkFunc) RecordProblem(ctx context.Context, p Problem) { f(ctx, p) }
+// Sink receives problems as components hit them.
+type Sink func(ctx context.Context, p Problem)
 
 // Record sends p to s when s is non-nil, stamping RaisedAt if zero.
 func Record(s Sink, ctx context.Context, p Problem) {
@@ -55,5 +48,5 @@ func Record(s Sink, ctx context.Context, p Problem) {
 	if p.RaisedAt.IsZero() {
 		p.RaisedAt = time.Now()
 	}
-	s.RecordProblem(ctx, p)
+	s(ctx, p)
 }

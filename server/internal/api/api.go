@@ -48,9 +48,9 @@ type Deps struct {
 	Subtitles *subtitles.Service
 	Markers   *markers.Service
 	Events    *events.Bus
-	Tasks *tasks.Runner
+	Tasks     *tasks.Runner
 	// Logs are the recent log lines, for admins to read.
-	Logs *health.Logs
+	Logs     *health.Logs
 	Settings *config.Store
 	// Discovery names the server's local URLs, for the server info.
 	Discovery *discovery.Responder
