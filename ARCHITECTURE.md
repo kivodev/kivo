@@ -63,15 +63,14 @@ The server's packages live under `server/internal`, one component per package, a
 
 ```
  cmd/kivo   builds every component, wires them together, runs them
- api        HTTP, WebSocket, authentication, access, health pages
- surface    query  discovery  version
+ api        HTTP, WebSocket, authentication, access, diagnostics
  delivery   transcode  playback
  pipeline   scan  metadata  identify  previews  markers  subtitles
- domain     catalog  userstate
+ domain     catalog  userstate  query
  accounts   users  auth
- runtime    store  config  tasks  activity
- leaves     fault  id  events  health  keylock  atomicfile  cachedir  egress
-            media  parse
+ runtime    store  config  tasks  activity  discovery
+ leaves     fault  id  events  disk  keylock  atomicfile  cachedir  egress
+            media  parse  version
 ```
 
 The main components:
@@ -148,15 +147,15 @@ Changes are found three ways: a file watcher on local disks (fsnotify), a period
 
 Each new or changed file is probed with ffprobe. The probe stores tracks, chapters and a summary, and a hash of the file's first and last bytes. When a new file matches a known file that has disappeared (same size, same edge hash), the scan treats it as a move and keeps the old row's ID and everything attached to it.
 
-Identification is a task of its own, which a scan hands its probed files to as it ends, and which shows as the scan's last step. It works per top-level folder. It classifies files (extras, disc rips, multi-part files, ignored files), groups them into versions, and decides which work the folder is. It trusts sources in order: a manual match, an ID in a folder or file name such as `{tmdb-438631}`, an NFO file or embedded tags, the folder structure, and finally the file name alone, which is parsed and searched. The parser (`parse`) follows the folder and naming conventions people already use, and is tested against published fixture sets in `server/testdata/naming`. Audiobooks are identified from their folder layout and tags and then filled in from Audible.
+Identification runs at the end of each library scan (with a worker pool) and on demand for admin match/refresh actions. It works per top-level folder. It classifies files (extras, ignored files), groups them into versions, and decides which work the folder is. It trusts sources in order: a manual match, an ID in a folder or file name such as `{tmdb-438631}`, an NFO file or embedded tags, the folder structure, and finally the file name alone, which is parsed and searched. The parser (`parse`) follows the folder and naming conventions people already use, and is tested against published fixture sets in `server/testdata/naming`. Audiobooks are identified from their folder layout and tags and then filled in from Audible.
 
-A file shows up as soon as it's probed: before any provider has answered, it appears as a provisional work titled from its name. Metadata and artwork arrive later from TMDb (movies and shows), Audible through Audnexus (books) and the Anime-Lists mapping (anime IDs), all fetched through `egress`. A movie's trailers on YouTube are kept as links; the thumbnail of each is fetched from YouTube's image server (`i.ytimg.com`) by the server and stored like any artwork, so no app loads anything from YouTube until a trailer is opened there.
+A file shows up as soon as it's probed: before any provider has answered, it appears as a provisional work titled from its name. Metadata and artwork arrive later from TMDb (movies and shows) and Audible through Audnexus (books), all fetched through `egress`. A movie's trailers on YouTube are kept as links; the thumbnail of each is fetched from YouTube's image server (`i.ytimg.com`) by the server and stored like any artwork, so no app loads anything from YouTube until a trailer is opened there.
 
 ### Data model and identity
 
-Kivo separates the **work** (what you watch: a movie, a series, a season, an episode, a book), the **version** (one playable copy, made of one or more files) and each account's **state** for a work. Works and versions are many-to-many: a double-episode file is one version covering two works, and a movie split across two files is one version in two parts.
+Kivo separates the **work** (what you watch: a movie, a series, a season, an episode, a book), the **version** (one playable copy: one file for video, or one or more files for an audiobook) and each account's **state** for a work. Works and versions are many-to-many: a double-episode file is one version covering two works.
 
-Every row gets a random UUIDv7. No ID is derived from a path, name or hash, which is what lets files move freely. A root work (a movie, series, video or book) is identified with its folder: renaming the folder keeps the work, and fixing a match re-describes the work in place rather than replacing it, so watch state never has to be moved between works. Resume positions are stored on the version's timeline, so a multi-part movie or a book of many files resumes in the right place.
+Every row gets a random UUIDv7. No ID is derived from a path, name or hash, which is what lets files move freely. A root work (a movie, series, video or book) is identified with its folder: renaming the folder keeps the work, and fixing a match re-describes the work in place rather than replacing it, so watch state never has to be moved between works. Resume positions are stored on the version's timeline, so a multi-file audiobook resumes in the right place.
 
 Each component is the only writer of its own tables, and writes that span components share one transaction passed in by the caller. Large writes run in short batches, so interactive requests never wait long behind them.
 
@@ -209,7 +208,7 @@ Every track carries a reason code for its rung, named for the capability or limi
 
 **Fill-to-cap rate control.** A stream's bitrate is a cap it never exceeds: the lowest of the quality the user picked, the account's or server's remote limit for plays from outside the local networks, and a share of measured bandwidth for Auto. Every encoder runs in VBR with the cap as its peak and an average just under it, so a stream fills its budget and stays inside it, the same way on every backend. The quality menu offers a fixed ladder of caps, each labelled with the height a transcode at that cap is sent at.
 
-**Plays and media URLs.** Plays live in memory. The client sends a heartbeat with its position, and a play that stops hearing from its client expires, which stops its job and saves its last position. Media URLs carry the play's random ID rather than a session token. That ID is a narrowly scoped capability: on every request the server resolves the play to its owner and checks current permissions, so revoking access takes effect immediately. If playback fails, the client asks once for a fallback, and the server starts a new play that transcodes everything on the CPU.
+**Plays and media URLs.** Plays live in memory. The client sends a heartbeat with its position. An HLS play that stops hearing from its client expires after two minutes, stopping its job and saving its last position; a direct-file play leaves active Now Playing and frees its stream-limit slot after two minutes, while keeping a 12-hour dormant lease so paused players can resume or seek without re-creating the session (until explicitly stopped). Media URLs carry the play's random ID rather than a session token. That ID is a narrowly scoped capability: on every request the server resolves the play to its owner and checks current permissions, so revoking access takes effect immediately. If playback fails, the client asks once for a fallback, and the server starts a new play that transcodes everything on the CPU.
 
 **Audio.** The server mixes surround down for stereo clients, keeping dialogue audible, and an optional dialogue boost raises the centre channel. Doing both on the server makes them the same on every client.
 
@@ -223,7 +222,7 @@ The iPhone, iPad and Android phone apps download books, movies and episodes to p
 - **High.** A 1080p conversion aimed at a quality suitable for any screen, keeping surround audio.
 - **Standard.** A smaller 1080p conversion aimed at phone viewing, with stereo audio.
 
-The server plans a download the way it plans a play, but always as whole files. It sends the original when the device plays it and it's no larger than the tier allows; otherwise it converts to one MP4 per part in **one pass**, copying what it can (remuxing when only the container is wrong, copying video and converting audio when that's enough) and encoding video only when it must. Unlike a stream, a conversion aims at a picture quality under the tier's cap rather than filling the cap, so easy material produces smaller files. Subtitles are prepared before a download is ready, so a finished download is complete even if the device goes offline as soon as it has it.
+The server plans a download the way it plans a play, but always as whole files. It sends the original when the device plays it and it's no larger than the tier allows; otherwise it converts to an MP4 in **one pass**, copying what it can (remuxing when only the container is wrong, copying video and converting audio when that's enough) and encoding video only when it must. Unlike a stream, a conversion aims at a picture quality under the tier's cap rather than filling the cap, so easy material produces smaller files. Subtitles are prepared before a download is ready, so a finished download is complete even if the device goes offline as soon as it has it.
 
 Downloads are a server resource of their own. A download that needs conversion waits in line for the Downloads task, which prepares them in the order they were asked for, at low priority, without counting against the server's transcode limit. Each download reports whether it's waiting or preparing, with its progress and time left. Converted files are kept until the app has them or no longer wants them, or for a limited time.
 
@@ -251,7 +250,7 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 ### HDR tone mapping and hardware acceleration
 
-At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC, Apple VideoToolbox) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
+At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
 `transcode` and `media` never choose an accelerator; `playback` does, and names the exact device in each request. If an accelerator is busy or fails before a play's first segment, playback reopens the transcode on the CPU and the play's reason says so. A failure later in the play falls back through the client's fallback request.
 
