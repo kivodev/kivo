@@ -27,7 +27,7 @@ const (
 // It looks first in the season the episode is numbered in, which is where
 // the episode is in aired order. Only when the episode isn't there, because
 // it is numbered in another ordering, does it read every season.
-func (t *tmdb) episodeOf(ctx context.Context, sr *tmdbSeries, r Ref, lang string) (*tmdbSeason, *tmdbEpisode, error) {
+func (t *tmdb) episodeOf(ctx context.Context, sr *tmdbSeries, r workRef, lang string) (*tmdbSeason, *tmdbEpisode, error) {
 	var epID int
 	for _, x := range r.EpisodeIDs {
 		if x.Provider == provTMDb && x.Kind == string(catalog.KindEpisode) {
@@ -93,7 +93,7 @@ func (t *tmdb) aired(ctx context.Context, s *tmdbSeries, lang string) ([]*tmdbSe
 // are a DVD order when the series has none or several, or an episode group
 // TMDb no longer lists. Absolute order without an absolute group numbers the
 // aired episodes instead.
-func (t *tmdb) Episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, fr Freshness) ([]Episode, error) {
+func (t *tmdb) Episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, fr freshness) ([]Episode, error) {
 	if !tmdbSeriesID(series) {
 		return nil, fmt.Errorf("%w: %s %s", ErrNotFound, series.Provider, series.Kind)
 	}

@@ -148,7 +148,7 @@ func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 // locked fields, and NFO fields are laid over the provider's here.
 //
 // fr is how fresh the providers' cached answers must be.
-func (s *Service) refresh(ctx context.Context, work id.ID, fr Freshness) error {
+func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
 	w, err := s.deps.Catalog.Work(ctx, work)
 	if err != nil {
 		return err

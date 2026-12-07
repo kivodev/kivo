@@ -153,11 +153,8 @@ func (h *handlers) DeleteLibrary(ctx context.Context, req gen.DeleteLibraryReque
 }
 
 func (h *handlers) ScanLibrary(ctx context.Context, req gen.ScanLibraryRequestObject) (gen.ScanLibraryResponseObject, error) {
-	ask := h.deps.Scan.ScanLibrary
-	if req.Body != nil && deref(req.Body.Full) {
-		ask = h.deps.Scan.ScanLibraryFullWalk
-	}
-	if err := ask(ctx, req.ID); err != nil {
+	full := req.Body != nil && deref(req.Body.Full)
+	if err := h.deps.Scan.ScanLibrary(ctx, req.ID, full); err != nil {
 		return nil, err
 	}
 	return gen.ScanLibrary202JSONResponse{}, nil

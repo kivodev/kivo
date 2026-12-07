@@ -29,7 +29,6 @@ import (
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
-	"github.com/mmcdole/kivo/internal/scan"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/tasks"
@@ -92,9 +91,6 @@ var errorProblems = []struct {
 	{"identify.ErrOrdering", identify.ErrOrdering, 400, "invalidRequest"},
 	{"identify.ErrNotMatchable", identify.ErrNotMatchable, 409, "kindMismatch"},
 	{"identify.ErrBookMatch", identify.ErrBookMatch, 400, "invalidRequest"},
-
-	{"scan.ErrRelativePath", scan.ErrRelativePath, 400, "invalidRequest"},
-	{"scan.ErrUnreadable", scan.ErrUnreadable, 400, "invalidRequest"},
 
 	{"metadata.ErrNotFound", metadata.ErrNotFound, 404, "notFound"},
 	{"metadata.ErrUnavailable", metadata.ErrUnavailable, 503, "providerUnavailable"},

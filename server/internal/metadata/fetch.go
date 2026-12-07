@@ -65,7 +65,7 @@ type request struct {
 	header   http.Header // carries the API key, so the key stays out of URLs, logs and cache keys
 	key      string      // the cache key; empty for artwork, which the image table tracks instead
 	ttl      func(body []byte) time.Duration
-	fresh    Freshness
+	fresh    freshness
 }
 
 // outage is an ErrUnavailable that carries when the provider may be asked
@@ -94,7 +94,7 @@ const refetchAfter = day
 // refreshing is the freshness a refresh asks of its provider calls. They use
 // no cached response older than refetchAfter, and no stale response while
 // the provider is down.
-var refreshing = Freshness{MaxAge: refetchAfter, Strict: true}
+var refreshing = freshness{MaxAge: refetchAfter, Strict: true}
 
 // fetch returns a response's body. Every error it returns, including an
 // outage or ErrNotFound, names the request, as in "fetch tmdb /movie/603:
@@ -298,12 +298,7 @@ func (f *fetcher) down(name string) error {
 func (f *fetcher) failed(ctx context.Context, name string, p *egress.Limiter, after time.Duration, cause error) error {
 	o := p.Failed(time.Now(), after)
 	slog.Warn("metadata: provider unavailable", "provider", name, "until", o.Until, "err", cause)
-	if label := displayNames[name]; label != "" {
-		activity.Record(f.problems, ctx, activity.Problem{
-			Component: "metadata", Code: name + "Unavailable", Severity: activity.Warning, RaisedAt: o.Since,
-			Message: label + " isn't responding. Metadata updates from " + label + " are paused.",
-		})
-	}
+	f.recordOutage(ctx, name, "Unavailable", activity.Warning, o.Since, "%s isn't responding. Metadata updates from %s are paused.")
 	return &outage{provider: name, until: o.Until, cause: cause}
 }
 
@@ -311,13 +306,17 @@ func (f *fetcher) failed(ctx context.Context, name string, p *egress.Limiter, af
 func (f *fetcher) reject(ctx context.Context, name string, p *egress.Limiter) error {
 	o := p.Rejected(time.Now())
 	slog.Error("metadata: API key rejected", "provider", name)
+	f.recordOutage(ctx, name, "KeyRejected", activity.Error, o.Since, "%s rejected the API key. Metadata and artwork updates from %s are paused.")
+	return &outage{provider: name, until: o.Until, cause: errors.New("the API key was rejected")}
+}
+
+func (f *fetcher) recordOutage(ctx context.Context, name, suffix string, sev activity.Severity, since time.Time, format string) {
 	if label := displayNames[name]; label != "" {
 		activity.Record(f.problems, ctx, activity.Problem{
-			Component: "metadata", Code: name + "KeyRejected", Severity: activity.Error, RaisedAt: o.Since,
-			Message: label + " rejected the API key. Metadata and artwork updates from " + label + " are paused.",
+			Component: "metadata", Code: name + suffix, Severity: sev, RaisedAt: since,
+			Message: fmt.Sprintf(format, label, label),
 		})
 	}
-	return &outage{provider: name, until: o.Until, cause: errors.New("the API key was rejected")}
 }
 
 var displayNames = map[string]string{

@@ -41,7 +41,7 @@ func (s *Service) SearchBooks(ctx context.Context, work id.ID, q BookQuery) ([]M
 	if err != nil {
 		return nil, err
 	}
-	books, err := s.books.Search(ctx, country, q, Freshness{})
+	books, err := s.books.Search(ctx, country, q, freshness{})
 	if err != nil {
 		return nil, err
 	}
@@ -62,7 +62,7 @@ func (s *Service) LookupBook(ctx context.Context, work id.ID, asin string) (Matc
 	if err != nil {
 		return Match{}, err
 	}
-	b, err := s.books.Book(ctx, country, asin, Freshness{})
+	b, err := s.books.Book(ctx, country, asin, freshness{})
 	if err != nil {
 		return Match{}, err
 	}
@@ -70,7 +70,7 @@ func (s *Service) LookupBook(ctx context.Context, work id.ID, asin string) (Matc
 }
 
 // bookMatch converts a provider's book to a match.
-func bookMatch(b Book) Match {
+func bookMatch(b providerBook) Match {
 	m := Match{
 		ID:    catalog.ExternalID{Provider: catalog.ASIN.Provider, Kind: catalog.ASIN.Kind, ID: b.ID},
 		Title: b.Title, Subtitle: b.Subtitle, Overview: b.Description,
@@ -125,10 +125,10 @@ const (
 // authors, the candidate must share one of them. Among those, it picks the
 // one whose running time is closest to d and within the slack. ok is false
 // when none qualifies.
-func acceptBook(title string, authors []string, d time.Duration, results []Book) (best Book, ok bool) {
+func acceptBook(title string, authors []string, d time.Duration, results []providerBook) (best providerBook, ok bool) {
 	want := titleKey(title)
 	if want == "" || d <= 0 {
-		return Book{}, false
+		return providerBook{}, false
 	}
 	slack := max(durationSlack, time.Duration(float64(d)*durationShare))
 	var off time.Duration
@@ -144,19 +144,19 @@ func acceptBook(title string, authors []string, d time.Duration, results []Book)
 	return best, ok
 }
 
-func sameTitle(key string, r Book) bool {
+func sameTitle(key string, r providerBook) bool {
 	if titleKey(r.Title) == key {
 		return true
 	}
 	return r.Subtitle != nil && titleKey(r.Title+" "+*r.Subtitle) == key
 }
 
-func sharesAuthor(names []string, authors []BookAuthor) bool {
+func sharesAuthor(names []string, authors []bookAuthor) bool {
 	if len(names) == 0 {
 		return true
 	}
 	for _, n := range names {
-		if slices.ContainsFunc(authors, func(a BookAuthor) bool { return nameKey(a.Name) == nameKey(n) }) {
+		if slices.ContainsFunc(authors, func(a bookAuthor) bool { return nameKey(a.Name) == nameKey(n) }) {
 			return true
 		}
 	}
@@ -207,7 +207,7 @@ type bookDescription struct {
 	meta    *catalog.WorkMetadata
 	cover   *embeddedCover
 	found   *found // holds the provider's cover
-	authors []*Author
+	authors []*providerAuthor
 	// later is the provider's outage, if any. The refresh then writes what
 	// the files say, keeps what the provider gave before, and runs again.
 	later error
@@ -218,7 +218,7 @@ type bookDescription struct {
 // using a locked ASIN first and then the files' ASIN. Without an ASIN, it is
 // the search result acceptBook picks, and that result's ASIN becomes the
 // book's.
-func (s *Service) describeBook(ctx context.Context, w catalog.Work, country string, fr Freshness) (bookDescription, error) {
+func (s *Service) describeBook(ctx context.Context, w catalog.Work, country string, fr freshness) (bookDescription, error) {
 	m, cover, d, err := s.fromBook(ctx, w)
 	out := bookDescription{meta: m, cover: cover}
 	if err != nil || m == nil || s.books == nil {
@@ -251,7 +251,7 @@ func (s *Service) describeBook(ctx context.Context, w catalog.Work, country stri
 // bookFromProvider finds the provider's book for the book m describes, and
 // sets m's ASIN to the one it was found by. It also returns the authors the
 // provider's book names with IDs. Finding no match is not an error.
-func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catalog.WorkMetadata, country string, d time.Duration, fr Freshness) (*Book, []*Author, error) {
+func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catalog.WorkMetadata, country string, d time.Duration, fr freshness) (*providerBook, []*providerAuthor, error) {
 	asin := m.Book.ASIN
 	if slices.Contains(w.LockedFields, catalog.FieldASIN) {
 		asin = currentASIN(w)
@@ -279,7 +279,7 @@ func (s *Service) bookFromProvider(ctx context.Context, w catalog.Work, m *catal
 	if err != nil {
 		return nil, nil, err
 	}
-	var authors []*Author
+	var authors []*providerAuthor
 	for _, a := range b.Authors {
 		if a.ID == "" {
 			continue
@@ -322,7 +322,7 @@ func currentASIN(w catalog.Work) string {
 // authors and narrators only to a book with none. Authors whose names match
 // the provider's gain the provider's IDs for them. Genres and tags come
 // only from providers, so with no book they are cleared.
-func fillBook(m *catalog.WorkMetadata, b *Book, provider string) {
+func fillBook(m *catalog.WorkMetadata, b *providerBook, provider string) {
 	m.Genres, m.Tags = []string{}, []string{}
 	if b == nil {
 		return
@@ -364,7 +364,7 @@ func fillBook(m *catalog.WorkMetadata, b *Book, provider string) {
 		}
 	}
 	for _, n := range bk.Authors {
-		i := slices.IndexFunc(b.Authors, func(a BookAuthor) bool { return a.ID != "" && nameKey(a.Name) == nameKey(n) })
+		i := slices.IndexFunc(b.Authors, func(a bookAuthor) bool { return a.ID != "" && nameKey(a.Name) == nameKey(n) })
 		if i < 0 {
 			continue
 		}

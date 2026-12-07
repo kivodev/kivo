@@ -224,32 +224,25 @@ func (s *Scanner) DeleteLibrary(ctx context.Context, lib id.ID) error {
 	})
 }
 
-// ScanLibrary asks for a scan of every folder of a library.
-func (s *Scanner) ScanLibrary(ctx context.Context, lib id.ID) error {
-	if _, err := s.deps.Catalog.Library(ctx, lib); err != nil {
-		return err
-	}
-	s.askAll(lib)
-	return nil
-}
-
-// ScanLibraryFullWalk is like ScanLibrary, but asks for a full walk that
-// lists every directory.
-func (s *Scanner) ScanLibraryFullWalk(ctx context.Context, lib id.ID) error {
+// ScanLibrary asks for a scan of every folder of a library. When full is true,
+// every directory is listed regardless of mtime.
+func (s *Scanner) ScanLibrary(ctx context.Context, lib id.ID, full bool) error {
 	l, err := s.deps.Catalog.Library(ctx, lib)
 	if err != nil {
 		return err
 	}
-	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		for _, f := range l.Folders {
-			if err := dbq.New(tx).RequestFullWalk(ctx, f.ID); err != nil {
-				return err
+	if full {
+		err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			for _, f := range l.Folders {
+				if err := dbq.New(tx).RequestFullWalk(ctx, f.ID); err != nil {
+					return err
+				}
 			}
+			return nil
+		})
+		if err != nil {
+			return err
 		}
-		return nil
-	})
-	if err != nil {
-		return err
 	}
 	s.askAll(lib)
 	return nil

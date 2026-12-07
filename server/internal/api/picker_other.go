@@ -1,6 +1,6 @@
 //go:build !windows
 
-package scan
+package api
 
 import (
 	"bufio"
@@ -16,11 +16,11 @@ var pseudoFS = []string{
 	"overlay", "nsfs", "rpc_pipefs", "efivarfs", "ramfs", "squashfs",
 }
 
-// PickerStarts returns where the library folder picker starts: / plus every
+// pickerStarts returns where the library folder picker starts: / plus every
 // mount that could hold media. That way /media and /mnt/… show at once in a
 // container.
-func PickerStarts() []Directory {
-	out := []Directory{{Name: "/", Path: "/"}}
+func pickerStarts() []directory {
+	out := []directory{{Name: "/", Path: "/"}}
 	f, err := os.Open("/proc/self/mounts")
 	if err != nil {
 		return out // not on Linux
@@ -37,10 +37,10 @@ func PickerStarts() []Directory {
 			strings.HasPrefix(mount, "/dev") || strings.HasPrefix(mount, "/etc") || strings.HasPrefix(mount, "/boot") {
 			continue
 		}
-		if !slices.ContainsFunc(out, func(d Directory) bool { return d.Path == mount }) {
-			out = append(out, Directory{Name: mount, Path: mount})
+		if !slices.ContainsFunc(out, func(d directory) bool { return d.Path == mount }) {
+			out = append(out, directory{Name: mount, Path: mount})
 		}
 	}
-	slices.SortFunc(out[1:], func(a, b Directory) int { return strings.Compare(a.Path, b.Path) })
+	slices.SortFunc(out[1:], func(a, b directory) int { return strings.Compare(a.Path, b.Path) })
 	return out
 }

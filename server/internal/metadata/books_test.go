@@ -150,10 +150,10 @@ func TestBookNearMissRejected(t *testing.T) {
 func TestAcceptBook(t *testing.T) {
 	d := func(m int) *time.Duration { x := time.Duration(m) * time.Minute; return &x }
 	sub := "Classroom Edition"
-	weir := []BookAuthor{{ID: "B00G0WYW92", Name: "Andy Weir"}}
-	results := []Book{
+	weir := []bookAuthor{{ID: "B00G0WYW92", Name: "Andy Weir"}}
+	results := []providerBook{
 		{ID: "wheaton", Title: "The Martian", Subtitle: &sub, Authors: weir, Duration: d(664)},
-		{ID: "bradbury", Title: "The Martian Chronicles", Authors: []BookAuthor{{Name: "Ray Bradbury"}}, Duration: d(654)},
+		{ID: "bradbury", Title: "The Martian Chronicles", Authors: []bookAuthor{{Name: "Ray Bradbury"}}, Duration: d(654)},
 		{ID: "bray", Title: "The Martian", Authors: weir, Duration: d(653)},
 		{ID: "unknown", Title: "The Martian", Authors: weir},
 	}
@@ -182,7 +182,7 @@ func TestAcceptBook(t *testing.T) {
 		}
 	}
 	// A short book's slack is three minutes.
-	short := []Book{{ID: "s", Title: "Short", Duration: d(60)}}
+	short := []providerBook{{ID: "s", Title: "Short", Duration: d(60)}}
 	if _, ok := acceptBook("Short", nil, 63*time.Minute, short); !ok {
 		t.Error("3 minutes off a short book")
 	}

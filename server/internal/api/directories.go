@@ -2,15 +2,25 @@ package api
 
 import (
 	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
-	"github.com/mmcdole/kivo/internal/scan"
 )
+
+// directory is a directory on the server an admin may pick as a library
+// folder.
+type directory struct {
+	Name, Path string
+}
 
 // ListDirectories browses the server's folders for the library folder
 // picker, from where it starts when no path is given.
 func (h *handlers) ListDirectories(_ context.Context, req gen.ListDirectoriesRequestObject) (gen.ListDirectoriesResponseObject, error) {
-	dirs, err := h.directories(deref(req.Params.Path))
+	dirs, err := listDirectories(deref(req.Params.Path))
 	if err != nil {
 		return nil, err
 	}
@@ -21,15 +31,36 @@ func (h *handlers) ListDirectories(_ context.Context, req gen.ListDirectoriesReq
 	return gen.ListDirectories200JSONResponse{Items: items}, nil
 }
 
-// directories lists the directories inside the one at path. An empty path
-// lists where the picker starts: / and the mounts that could hold media.
-func (h *handlers) directories(path string) ([]scan.Directory, error) {
+// listDirectories lists the subdirectories inside path, or where the picker
+// starts when path is empty. Hidden directories are left out. Symlinks are
+// followed, because a library folder may be a link.
+func listDirectories(path string) ([]directory, error) {
 	if path == "" {
-		return scan.PickerStarts(), nil
+		return pickerStarts(), nil
 	}
-	dirs, found, err := scan.Directories(path)
-	if err == nil && !found {
+	if !filepath.IsAbs(path) {
+		return nil, invalid("path must be absolute", field("path", "invalid"))
+	}
+	path = filepath.Clean(path)
+	if info, err := os.Stat(path); err == nil && !info.IsDir() {
+		return nil, invalid("path is not a readable folder", field("path", "invalid"))
+	}
+	entries, err := os.ReadDir(path)
+	if errors.Is(err, fs.ErrNotExist) || errors.Is(err, fs.ErrPermission) {
 		return nil, errNotFound
 	}
-	return dirs, err
+	if err != nil {
+		return nil, invalid("path is not a readable folder", field("path", "invalid"))
+	}
+	dirs := []directory{}
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".") {
+			continue
+		}
+		full := filepath.Join(path, e.Name())
+		if info, err := os.Stat(full); err == nil && info.IsDir() {
+			dirs = append(dirs, directory{Name: e.Name(), Path: full})
+		}
+	}
+	return dirs, nil
 }

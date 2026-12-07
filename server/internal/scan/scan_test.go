@@ -113,7 +113,7 @@ func TestUnchangedRescanListsAndOpensNothing(t *testing.T) {
 	}
 
 	// An admin's full walk lists everything again.
-	if err := h.s.ScanLibraryFullWalk(ctx, l.ID); err != nil {
+	if err := h.s.ScanLibrary(ctx, l.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	fsys.resetCounts()
@@ -631,7 +631,7 @@ func TestFullWalkReidentifiesUnmatched(t *testing.T) {
 	if p := h.unidentified(folder); len(p) != 0 {
 		t.Fatalf("an ordinary scan sent back %v", p)
 	}
-	if err := h.s.ScanLibraryFullWalk(ctx, l.ID); err != nil {
+	if err := h.s.ScanLibrary(ctx, l.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	h.mustScan(folder)
@@ -1331,7 +1331,7 @@ func TestSymlinkedDirectoriesAreWalkedOnce(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "Elsewhere")); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.s.ScanLibraryFullWalk(ctx, l.ID); err != nil {
+	if err := h.s.ScanLibrary(ctx, l.ID, true); err != nil {
 		t.Fatal(err)
 	}
 	h.mustScan(folder)
@@ -1480,7 +1480,7 @@ func TestRequestDirScansOnlyThatDirectory(t *testing.T) {
 		t.Fatalf("left to probe %v; want A's new file probed", got)
 	}
 
-	if err := h.s.ScanLibrary(ctx, l.ID); err != nil {
+	if err := h.s.ScanLibrary(ctx, l.ID, false); err != nil {
 		t.Fatal(err)
 	}
 	h.scanLibrary(l.ID)

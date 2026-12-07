@@ -192,7 +192,7 @@ func (s *Service) Resolve(ctx context.Context, x catalog.ExternalID, lang string
 // when an episode is missing. lang is the library's metadata language; empty
 // means the server's.
 func (s *Service) Episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, maxAge time.Duration) ([]Episode, error) {
-	return s.video.Episodes(ctx, series, o, s.language(lang), Freshness{MaxAge: maxAge})
+	return s.video.Episodes(ctx, series, o, s.language(lang), freshness{MaxAge: maxAge})
 }
 
 // EpisodeGroups returns the IDs of a series' episode groups. These are the

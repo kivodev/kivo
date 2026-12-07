@@ -26,7 +26,7 @@ type photoPlan struct {
 // transaction. A photo that can't be fetched or used is logged, and the
 // author keeps their current photo. Photos only add to a book, so a failure
 // isn't fatal.
-func (s *Service) planPhotos(ctx context.Context, authors []*Author) ([]photoPlan, error) {
+func (s *Service) planPhotos(ctx context.Context, authors []*providerAuthor) ([]photoPlan, error) {
 	var plans []photoPlan
 	for _, a := range authors {
 		p := photoPlan{person: catalog.ExternalID{Provider: s.books.Name(), Kind: kindAuthor, ID: a.ID}, describe: true}

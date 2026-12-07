@@ -1,16 +1,16 @@
-package scan
+package api
 
 import "golang.org/x/sys/windows"
 
-// PickerStarts returns where the library folder picker starts: the root of
+// pickerStarts returns where the library folder picker starts: the root of
 // every drive, mapped network drives too.
-func PickerStarts() []Directory {
+func pickerStarts() []directory {
 	drives, _ := windows.GetLogicalDrives()
-	var out []Directory
+	var out []directory
 	for i := range 26 {
 		if drives&(1<<i) != 0 {
 			root := string(rune('A'+i)) + `:\`
-			out = append(out, Directory{Name: root, Path: root})
+			out = append(out, directory{Name: root, Path: root})
 		}
 	}
 	return out

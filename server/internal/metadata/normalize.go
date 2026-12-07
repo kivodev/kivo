@@ -47,7 +47,7 @@ type found struct {
 // fromProviders gathers a work's provider data. It returns nil with no
 // error for a work no provider knows. That is a work with no usable external
 // ID, or one the provider has removed.
-func (s *Service) fromProviders(ctx context.Context, w catalog.Work, lang, country string, fr Freshness) (*found, error) {
+func (s *Service) fromProviders(ctx context.Context, w catalog.Work, lang, country string, fr freshness) (*found, error) {
 	r, ok, err := s.ref(ctx, w)
 	if err != nil || !ok {
 		return nil, err
@@ -91,27 +91,27 @@ func (s *Service) fromProviders(ctx context.Context, w catalog.Work, lang, count
 
 // ref names a movie, series, season or episode for the video provider. ok
 // is false for other kinds of work.
-func (s *Service) ref(ctx context.Context, w catalog.Work) (_ Ref, ok bool, err error) {
+func (s *Service) ref(ctx context.Context, w catalog.Work) (_ workRef, ok bool, err error) {
 	switch w.Kind {
 	case catalog.KindMovie, catalog.KindSeries:
-		return Ref{Kind: w.Kind, IDs: w.ExternalIDs}, true, nil
+		return workRef{Kind: w.Kind, IDs: w.ExternalIDs}, true, nil
 	case catalog.KindSeason, catalog.KindEpisode:
 		root, err := s.deps.Catalog.Work(ctx, w.Root)
 		if err != nil {
-			return Ref{}, false, notFound(err)
+			return workRef{}, false, notFound(err)
 		}
-		r := Ref{Kind: w.Kind, IDs: root.ExternalIDs, Season: w.Number}
+		r := workRef{Kind: w.Kind, IDs: root.ExternalIDs, Season: w.Number}
 		if w.Kind == catalog.KindEpisode {
 			r.Season, r.Episode, r.EpisodeIDs = w.ParentNumber, w.Number, w.ExternalIDs
 		}
 		return r, true, nil
 	}
-	return Ref{}, false, nil
+	return workRef{}, false, nil
 }
 
 // providerArtwork converts a provider's images to artwork by kind, best
 // first.
-func (s *Service) providerArtwork(imgs Images, lang string) map[string][]remoteImage {
+func (s *Service) providerArtwork(imgs providerImages, lang string) map[string][]remoteImage {
 	out := map[string][]remoteImage{}
 	for kind, list := range imagesByKind(imgs) {
 		for _, img := range ranked(kind, list, lang, imgs.Original) {
@@ -122,19 +122,19 @@ func (s *Service) providerArtwork(imgs Images, lang string) map[string][]remoteI
 }
 
 // imagesByKind groups a provider's images by artwork kind.
-func imagesByKind(imgs Images) map[string][]Image {
-	return map[string][]Image{artworkPoster: imgs.Posters, artworkBackdrop: imgs.Backdrops, artworkLogo: imgs.Logos, artworkStill: imgs.Stills}
+func imagesByKind(imgs providerImages) map[string][]providerImage {
+	return map[string][]providerImage{artworkPoster: imgs.Posters, artworkBackdrop: imgs.Backdrops, artworkLogo: imgs.Logos, artworkStill: imgs.Stills}
 }
 
 // ranked orders a provider's images of a kind best first, by language and
 // then by score. It leaves out images in a language the kind is never shown
 // in.
-func ranked(kind string, imgs []Image, lang, original string) []Image {
-	imgs = slices.DeleteFunc(slices.Clone(imgs), func(img Image) bool {
+func ranked(kind string, imgs []providerImage, lang, original string) []providerImage {
+	imgs = slices.DeleteFunc(slices.Clone(imgs), func(img providerImage) bool {
 		_, ok := langRank(kind, img.Language, lang, original)
 		return !ok
 	})
-	slices.SortStableFunc(imgs, func(a, b Image) int {
+	slices.SortStableFunc(imgs, func(a, b providerImage) int {
 		ra, _ := langRank(kind, a.Language, lang, original)
 		rb, _ := langRank(kind, b.Language, lang, original)
 		if d := ra - rb; d != 0 {
@@ -198,7 +198,7 @@ const (
 )
 
 // credits returns the billed cast, followed by the directors and writers.
-func credits(cast, crew []Person) []catalog.Credit {
+func credits(cast, crew []providerPerson) []catalog.Credit {
 	out := []catalog.Credit{}
 	for _, c := range cast[:min(len(cast), maxCast)] {
 		out = append(out, catalog.Credit{Name: clean(c.Name, maxName), Role: roleActor, Character: clean(c.Character, maxName), ExternalIDs: c.IDs})
@@ -214,10 +214,10 @@ func credits(cast, crew []Person) []catalog.Credit {
 
 // photosOf returns the provider's photos of a work's top-billed cast and of
 // its directors and writers, with each person once.
-func (s *Service) photosOf(cast, crew []Person) []remotePhoto {
+func (s *Service) photosOf(cast, crew []providerPerson) []remotePhoto {
 	var out []remotePhoto
 	seen := map[catalog.ExternalID]bool{}
-	add := func(p Person) {
+	add := func(p providerPerson) {
 		if len(p.IDs) == 0 || p.Photo == "" || seen[p.IDs[0]] {
 			return
 		}
