@@ -28,42 +28,8 @@ type PlayEvent struct {
 // is zero. Plays of works the Viewer can't see are left out. A limit of 0 is
 // historyLimit.
 func (s *Service) History(ctx context.Context, v users.Viewer, user id.ID, after Cursor, limit int) (Page[PlayEvent], error) {
-	return s.history(ctx, viewerOf(v), user, after, limit)
-}
-
-// Watch history reads play_event, one row per play, newest first. It pages
-// by keyset on (started_at DESC, id). A play of a work the Viewer can't see
-// now isn't listed.
-
-// plays lists one user's plays: those of @player.
-var plays = stmt("History", `
-SELECT e.id, e.work_id, e.user_id, u.username, e.started_at, e.position_ms, e.completed
-FROM play_event e
-JOIN work w ON w.id = e.work_id
-JOIN user u ON u.id = e.user_id
-WHERE e.user_id = @player
-  AND e.started_at <= @after_n
-  AND (e.started_at < @after_n OR e.id > @after_id)
-  AND `+visible+`
-ORDER BY e.started_at DESC, e.id
-LIMIT @limit`)
-
-// serverPlays lists every user's plays, for the server-wide history.
-var serverPlays = stmt("ServerHistory", `
-SELECT e.id, e.work_id, e.user_id, u.username, e.started_at, e.position_ms, e.completed
-FROM play_event e
-JOIN work w ON w.id = e.work_id
-JOIN user u ON u.id = e.user_id
-WHERE e.started_at <= @after_n
-  AND (e.started_at < @after_n OR e.id > @after_id)
-  AND `+visible+`
-ORDER BY e.started_at DESC, e.id
-LIMIT @limit`)
-
-// history lists user's plays, or every user's plays when user is zero. A
-// limit of 0 is historyLimit.
-func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Cursor, limit int) (Page[PlayEvent], error) {
 	const list = "history"
+	vw := viewerOf(v)
 	if limit == 0 {
 		limit = historyLimit
 	}
@@ -131,3 +97,32 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 		return position{List: list, At: p.Started.UnixMilli(), ID: p.ID}
 	}), nil
 }
+
+// Watch history reads play_event, one row per play, newest first. It pages
+// by keyset on (started_at DESC, id). A play of a work the Viewer can't see
+// now isn't listed.
+
+// plays lists one user's plays: those of @player.
+var plays = stmt("History", `
+SELECT e.id, e.work_id, e.user_id, u.username, e.started_at, e.position_ms, e.completed
+FROM play_event e
+JOIN work w ON w.id = e.work_id
+JOIN user u ON u.id = e.user_id
+WHERE e.user_id = @player
+  AND e.started_at <= @after_n
+  AND (e.started_at < @after_n OR e.id > @after_id)
+  AND `+visible+`
+ORDER BY e.started_at DESC, e.id
+LIMIT @limit`)
+
+// serverPlays lists every user's plays, for the server-wide history.
+var serverPlays = stmt("HistoryAll", `
+SELECT e.id, e.work_id, e.user_id, u.username, e.started_at, e.position_ms, e.completed
+FROM play_event e
+JOIN work w ON w.id = e.work_id
+JOIN user u ON u.id = e.user_id
+WHERE e.started_at <= @after_n
+  AND (e.started_at < @after_n OR e.id > @after_id)
+  AND `+visible+`
+ORDER BY e.started_at DESC, e.id
+LIMIT @limit`)

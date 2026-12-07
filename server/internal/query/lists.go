@@ -181,7 +181,8 @@ func firstWorks(ctx context.Context, tx *sql.Tx, vw viewer, l *List, now time.Ti
 }
 
 // List returns one of the user's lists, or ErrNotFound. A smart list's
-// Works is 0, as in Lists: the first page of its works has the count.
+// Works is nil, as in Lists without previews: the first page of its works
+// has the count.
 func (s *Service) List(ctx context.Context, v users.Viewer, list id.ID) (List, error) {
 	var out List
 	vw := viewerOf(v)

@@ -104,7 +104,7 @@ func (s *Service) Tasks() []tasks.Task {
 	}
 }
 
-// The provider names used in external IDs, the cache and health problems.
+// The provider names used in external IDs, the cache and activity problems.
 // An external ID's kind is the catalog work kind it names.
 const (
 	provTMDb     = "tmdb"

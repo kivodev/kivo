@@ -42,8 +42,8 @@ type DynamicRange string
 // Dynamic ranges.
 const (
 	SDR       DynamicRange = "sdr"
-	HDR10     DynamicRange = "hdr10" // PQ
-	HDR10Plus DynamicRange = "hdr10plus"
+	HDR10     DynamicRange = "hdr10"     // PQ
+	HDR10Plus DynamicRange = "hdr10plus" // client capability only; ffprobe reports HDR10+ as HDR10
 	HLG       DynamicRange = "hlg"
 )
 
