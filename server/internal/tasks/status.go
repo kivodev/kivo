@@ -19,14 +19,12 @@ func (r *Runner) Failed(ctx context.Context, name string) ([]Failure, error) {
 }
 
 // Items returns a task's items in flight, with the progress each reported,
-// in the order they started. After them come its items that aren't in
-// flight but whose step has items left that they asked for, each on the
-// step with the step's items done out of all it asked for.
+// in the order they started.
 func (r *Runner) Items(name string) []Item {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t := r.byName[name]; t != nil && t.items != nil {
-		return append(t.items.listLocked(), r.stepItemsLocked(t)...)
+		return t.items.listLocked()
 	}
 	return nil
 }
@@ -64,21 +62,20 @@ func (r *Runner) task(name string) *task {
 	return r.listedLocked(name)
 }
 
-// listedLocked returns the task the Tasks page lists by name, or nil. A
-// step isn't listed.
+// listedLocked returns the task the Tasks page lists by name, or nil.
 func (r *Runner) listedLocked(name string) *task {
-	if t := r.byName[name]; t != nil && t.StepOf.Task == "" {
+	if t := r.byName[name]; t != nil && !t.Hidden {
 		return t
 	}
 	return nil
 }
 
 // Tasks returns every task as the Tasks page shows it, in the order they
-// were added. A step shows on its owner's row.
+// were added.
 func (r *Runner) Tasks(ctx context.Context) ([]Status, error) {
 	var out []Status
 	for _, t := range r.tasks {
-		if t.StepOf.Task != "" {
+		if t.Hidden {
 			continue
 		}
 		s, err := r.status(ctx, t)
@@ -131,17 +128,10 @@ func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Ti
 	r.mu.Lock()
 	w := t.items
 	busy := w.listLocked()
-	steps := r.stepItemsLocked(t)
 	working := t.open != nil && w.pass != nil && r.workingLocked(t, now)
 	s.Running = len(w.busy) > 0 || len(w.queued) > 0 || working || t.ending != nil
 	settled, inLine := w.settled, len(w.asked)+len(w.busy)
 	r.mu.Unlock()
-	if !s.Running && len(steps) > 0 {
-		s.Running, s.Step = true, steps[0].Step
-		for _, it := range steps {
-			s.Done, s.Total = s.Done+it.Done, s.Total+it.Total
-		}
-	}
 
 	c, err := r.count(ctx, t, now)
 	if err != nil {

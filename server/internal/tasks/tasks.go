@@ -28,11 +28,11 @@ const (
 	SectionMaintenance Section = "maintenance" // cleanups and database upkeep
 )
 
-// Task is one row of the Tasks page, unless StepOf makes it a step of
-// another task's row. Work says what it does: a Func, which is one call per
-// run, or Items, a list worked through an item at a time. Schedule says when
-// its runs begin: Nightly, Every so often, or OnDemand, which has no runs.
-// Whatever the schedule, Runner.Enqueue has Items do the given items now.
+// Task is one row of the Tasks page, unless Hidden leaves it out. Work says
+// what it does: a Func, which is one call per run, or Items, a list worked
+// through an item at a time. Schedule says when its runs begin: Nightly,
+// Every so often, or OnDemand, which has no runs. Whatever the schedule,
+// Runner.Enqueue has Items do the given items now.
 type Task struct {
 	Name     string
 	Schedule Schedule
@@ -43,25 +43,14 @@ type Task struct {
 	// Unstoppable means Stop doesn't apply, because the work is worse half
 	// done.
 	Unstoppable bool
+	// Hidden leaves the task out of the Tasks page and rejects direct
+	// Start/Stop/Failed/Retry calls for it.
+	Hidden bool
 	// Wanted reports whether a scheduled task has anything to do, which is
 	// false when every library is set never to do its work. It only hides
 	// the task's next run on the Tasks page. The schedule begins the run
 	// either way. Nil means always wanted.
 	Wanted func(ctx context.Context) (bool, error)
-	// StepOf makes an Items task the last step of another task's items,
-	// as identifying what a library's scan found is of the scan. Such a
-	// task has no row of its own: the runner leaves it out of Tasks and
-	// reports it not found. Its items enqueued with Runner.EnqueueFor
-	// show on the owner's row and stop with the owner's items. Its other
-	// work shows nowhere. The zero StepOf makes the task a row.
-	StepOf StepOf
-}
-
-// StepOf names the task whose row shows a step task's work, and the step
-// it shows it as.
-type StepOf struct {
-	Task string // the owner, an Items task
-	Step string // the step as the owner's progress names it, such as "identify"
 }
 
 // Schedule is when a task's runs begin: Nightly, Every some interval, or
@@ -97,13 +86,6 @@ func Every(interval func(config.Settings) time.Duration) Schedule {
 // Enqueuer schedules items of a task to run now. *Runner implements it.
 type Enqueuer interface {
 	Enqueue(task string, items ...id.ID)
-}
-
-// StepEnqueuer also schedules items of a step task on behalf of an owner item.
-// *Runner implements it.
-type StepEnqueuer interface {
-	Enqueuer
-	EnqueueFor(owner id.ID, task string, items ...id.ID)
 }
 
 // Work is what a task does. It is a Func or Items.

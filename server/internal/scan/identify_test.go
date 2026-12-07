@@ -61,7 +61,7 @@ func (f *flow) wire(lost bool) {
 	f.settings = settings
 	f.r = tasks.New(db, settings, events.NewBus(), tasks.Options{})
 	f.asks = &fakeTasks{}
-	var ask tasks.StepEnqueuer = asking{f.asks, f.r}
+	var ask tasks.Enqueuer = asking{f.asks, f.r}
 	if lost {
 		ask = f.asks
 	}
@@ -75,7 +75,6 @@ func (f *flow) wire(lost bool) {
 	state := userstate.New(db, userstate.Deps{Catalog: f.b.Catalog, Settings: settings, Activity: act, Events: events.NewBus()})
 	f.id = identify.New(db, identify.Deps{
 		Catalog: f.b.Catalog, Metadata: meta, Userstate: state, Activity: act, Tasks: ask, Markers: noMarkers{},
-		ScanStep: tasks.StepOf{Task: TaskScanLibraries, Step: StepIdentify},
 	})
 	f.s = New(db, Deps{
 		Catalog: f.b.Catalog, Tasks: ask, Prober: f.prob, Settings: settings, Identifier: f.id, Previews: noPreviews{}, Subtitles: noSubtitles{},
@@ -116,11 +115,6 @@ type asking struct {
 func (a asking) Enqueue(task string, items ...id.ID) {
 	a.fakeTasks.Enqueue(task, items...)
 	a.r.Enqueue(task, items...)
-}
-
-func (a asking) EnqueueFor(owner id.ID, task string, items ...id.ID) {
-	a.fakeTasks.Enqueue(task, items...)
-	a.r.EnqueueFor(owner, task, items...)
 }
 
 type noMarkers struct{}
@@ -236,9 +230,6 @@ func TestScanHandsOffToIdentify(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wait("the scan's files are identified", func() bool { return f.works() == 2 && len(f.pending()) == 0 })
-	if got := f.asks.of(identify.TaskIdentifyMedia); len(got) != 2 {
-		t.Fatalf("the scan asked to identify %v, want one file for each folder", got)
-	}
 
 	var arrival id.ID
 	if err := f.b.DB.Reader().QueryRow(`SELECT w.id FROM work w WHERE w.title = 'Arrival'`).Scan(&arrival); err != nil {

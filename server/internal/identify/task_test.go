@@ -31,9 +31,6 @@ func TestTaskDoesEachFolderOnce(t *testing.T) {
 	if want := []id.ID{files[0], files[2]}; !slices.Equal(pending, want) {
 		t.Fatalf("pending %v, want the first file of each folder %v", pending, want)
 	}
-	if n, err := w.PendingCount(ctx); err != nil || n != 3 {
-		t.Fatalf("pending count %d %v, want every file", n, err)
-	}
 
 	if err := w.Do(ctx, files[0]); err != nil {
 		t.Fatal(err)
@@ -48,8 +45,8 @@ func TestTaskDoesEachFolderOnce(t *testing.T) {
 	if n := e.video.searchCount(); n != searches {
 		t.Fatalf("the folder's second file searched %d more times", n-searches)
 	}
-	if n, err := w.PendingCount(ctx); err != nil || n != 1 {
-		t.Fatalf("pending count %d %v, want the other folder's file", n, err)
+	if pending, err := w.Pending(ctx); err != nil || !slices.Equal(pending, []id.ID{files[2]}) {
+		t.Fatalf("pending %v %v, want the other folder's file", pending, err)
 	}
 
 	// A file sent back is found through any file of its folder.
@@ -95,22 +92,22 @@ func TestPendingCountThroughAnOutage(t *testing.T) {
 	}
 	left := func() int {
 		t.Helper()
-		n, err := e.task().PendingCount(ctx)
+		p, err := e.task().Pending(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return n
+		return len(p)
 	}
-	if n := left(); n != 3 {
-		t.Fatalf("%d left, want 1 movie and 2 episodes", n)
+	if n := left(); n != 2 {
+		t.Fatalf("%d folders left, want 1 movie and 1 show", n)
 	}
 
 	e.video.down = true
 	if err := e.identify(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if n := left(); n != 3 {
-		t.Fatalf("%d left after an outage, want every file", n)
+	if n := left(); n != 2 {
+		t.Fatalf("%d folders left after an outage, want both", n)
 	}
 
 	e.video.down = false

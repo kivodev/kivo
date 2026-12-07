@@ -102,16 +102,10 @@ func TestTasks(t *testing.T) {
 	}
 }
 
-// Identification isn't a row of the Tasks page and can't be asked for by
-// its name. While the folders a scan asked to identify are left, the scan's
-// row runs on the step identify, with the folders done out of those asked
-// for, and Stop on that row stops them. Folders no scan asked for, as after
-// a fix match, leave the row idle and go on after Stop.
+// Identification is a hidden task: it isn't a row of the Tasks page and can't
+// be asked for by its name. Enqueuing it leaves the scan task row idle.
 func TestScanRowMatching(t *testing.T) {
 	e := newEnv(t, serving{})
-	// Home videos are identified without a provider.
-	scanned, folder := e.b.Library(catalog.Videos)
-	e.b.File(folder, "Holiday/Beach.mkv")
 	_, other := e.b.Library(catalog.Videos)
 	fix := e.b.File(other, "Garden/Pond.mkv")
 	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
@@ -131,33 +125,9 @@ func TestScanRowMatching(t *testing.T) {
 			t.Errorf("%s identify media: %d", req[1], w.Code)
 		}
 	}
-
-	// The runner isn't running, so what's asked for stays asked for.
 	e.d.Tasks.Enqueue(identify.TaskIdentifyMedia, fix)
 	if r := scans(); r["running"] != false || r["stoppable"] != false || r["progress"] != nil || r["pendingCount"] != 0.0 {
 		t.Errorf("identifying what no scan asked for: %v", r)
-	}
-	lib, err := e.b.Catalog.Library(ctx, scanned)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.d.Identify.Scanned(ctx, lib); err != nil {
-		t.Fatal(err)
-	}
-	r := scans()
-	if p, _ := r["progress"].(map[string]any); r["running"] != true || r["stoppable"] != true || p["step"] != "identify" ||
-		p["done"] != 0.0 || p["total"] != 1.0 || r["pendingCount"] != 0.0 || r["section"] != "library" || r["nextRunAt"] == nil {
-		t.Errorf("identifying what a scan asked for: %v", r)
-	}
-
-	if w := e.do("POST", "/api/v1/tasks/scan-libraries/stop", e.adminToken, nil); w.Code != http.StatusNoContent {
-		t.Fatalf("stop: %d %s", w.Code, w.Body.String())
-	}
-	if r := scans(); r["running"] != false || r["progress"] != nil {
-		t.Errorf("after Stop: %v", r)
-	}
-	if asked := e.d.Tasks.Asked(identify.TaskIdentifyMedia); !slices.Equal(asked, []id.ID{fix}) {
-		t.Errorf("asked to identify %v after Stop, want the fix match's %v", asked, fix)
 	}
 }
 

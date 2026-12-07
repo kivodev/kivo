@@ -29,12 +29,6 @@ type items struct {
 	// settled counts the items settled since the task was last idle: no
 	// pass, and nothing in line or in flight.
 	settled int
-
-	// A step task's items enqueued with EnqueueFor, while in line or in
-	// flight: the owner's item each was asked for by, and how far each
-	// owner's items have got.
-	ownerOf map[id.ID]id.ID
-	owned   map[id.ID]*owned
 }
 
 // pass is one walk through the items a task has left. It reads Pending and
@@ -233,11 +227,8 @@ func (r *Runner) do(t *task, it *item) {
 	if w.requeue[it.id] {
 		delete(w.requeue, it.id)
 		w.enqueueLocked(it.id)
-	} else {
-		if settled {
-			w.settled++
-		}
-		w.settleOwnedLocked(it.id)
+	} else if settled {
+		w.settled++
 	}
 	r.mu.Unlock()
 	if err != nil && !cancelled {

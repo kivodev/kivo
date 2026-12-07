@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"slices"
+	"sync"
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -63,12 +64,9 @@ type Deps struct {
 	// Activity records the files a scan added.
 	Activity *activity.Service
 	// Tasks identifies the folders of the files enqueued.
-	Tasks tasks.StepEnqueuer
+	Tasks tasks.Enqueuer
 	// Markers finds markers for the episodes placed.
 	Markers Markers
-	// ScanStep is where the identify task shows: as the last step of a
-	// library's scan. Scanned enqueues for the library's item of it.
-	ScanStep tasks.StepOf
 }
 
 // New returns an Identifier.
@@ -84,14 +82,16 @@ func New(db *store.DB, d Deps) *Identifier {
 // is when a folder that met a provider outage or couldn't be read is tried
 // again. It is a step of a library's scan, so it has no row of its own: what
 // a scan asked for shows on the scan's row, and nothing else shows.
-const TaskIdentifyMedia = "identify-media"
-
-const identifyAtOnce = 4 // how many folders are identified at once
+const (
+	TaskIdentifyMedia = "identify-media"
+	stepIdentify      = "identify"
+	identifyAtOnce    = 4 // how many folders are identified at once
+)
 
 // Tasks returns the package's tasks, for cmd/kivo to add.
 func (i *Identifier) Tasks() []tasks.Task {
-	return []tasks.Task{{Name: TaskIdentifyMedia, Schedule: tasks.OnDemand, StepOf: i.deps.ScanStep, Work: tasks.Items{
-		Pending: i.pending, Do: i.identifyFolder, PendingCount: i.pendingCount,
+	return []tasks.Task{{Name: TaskIdentifyMedia, Schedule: tasks.OnDemand, Hidden: true, Work: tasks.Items{
+		Pending: i.pending, Do: i.identifyFolder,
 		Limit: func(config.Settings) int { return identifyAtOnce }}}}
 }
 
@@ -113,13 +113,6 @@ func (i *Identifier) pending(ctx context.Context) ([]id.ID, error) {
 	return out, nil
 }
 
-// pendingCount counts the files that need identifying. Pending lists one of
-// them for each folder.
-func (i *Identifier) pendingCount(ctx context.Context) (int, error) {
-	n, err := i.q.CountUnidentified(ctx)
-	return int(n), err
-}
-
 // unidentified lists, by path, the first file that needs identifying in each
 // of a library's folders. A folder is identified whole, or a loose file's
 // root work is, so one file stands for the rest.
@@ -139,16 +132,39 @@ func (i *Identifier) unidentified(ctx context.Context, lib catalog.Library) ([]i
 	return out, nil
 }
 
-// Scanned has the folders of a library's files that need identifying
-// identified now, as the last step of the library's scan. A scan calls it as
-// it ends, once the library's new and changed files are all probed.
+// Scanned identifies the folders of a library's files that need identifying
+// now, as the last step of the library's scan, reporting progress on ctx.
 func (i *Identifier) Scanned(ctx context.Context, lib catalog.Library) error {
 	files, err := i.unidentified(ctx, lib)
-	if err != nil {
+	if err != nil || len(files) == 0 {
 		return err
 	}
-	i.deps.Tasks.EnqueueFor(lib.ID, TaskIdentifyMedia, files...)
-	return nil
+	var mu sync.Mutex
+	done := 0
+	tasks.Progress(ctx, stepIdentify, 0, len(files))
+	sem := make(chan struct{}, identifyAtOnce)
+	var wg sync.WaitGroup
+	for _, f := range files {
+		select {
+		case <-ctx.Done():
+		case sem <- struct{}{}:
+			wg.Add(1)
+			go func(file id.ID) {
+				defer func() { <-sem; wg.Done() }()
+				if err := i.identifyFolder(ctx, file); err != nil && ctx.Err() == nil {
+					slog.WarnContext(ctx, "identify: folder left for a later pass", "file", file, "err", err)
+				}
+				mu.Lock()
+				done++
+				tasks.Progress(ctx, stepIdentify, done, len(files))
+				mu.Unlock()
+			}(f)
+			continue
+		}
+		break
+	}
+	wg.Wait()
+	return ctx.Err()
 }
 
 // identifyFolder identifies the folder holding a file, and records as

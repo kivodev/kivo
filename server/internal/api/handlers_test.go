@@ -1035,67 +1035,6 @@ func TestLibraryScanStatusFromItsScan(t *testing.T) {
 	}
 }
 
-// While the folders a library's scan asked to identify are left, the
-// library is scanning on the step identify, with the folders done out of
-// those asked for. Another library isn't, even with a folder being
-// identified that no scan asked for, as after a fix match. Stopping the
-// library's scan stops its matching and nothing else.
-func TestLibraryMatchingFromItsScan(t *testing.T) {
-	e := newEnv(t, serving{})
-	scanned, folder := e.b.Library(catalog.Videos)
-	e.b.File(folder, "Holiday/Beach.mkv")
-	e.b.File(folder, "Party/Cake.mkv")
-	fixed, other := e.b.Library(catalog.Videos)
-	fix := e.b.File(other, "Garden/Pond.mkv")
-	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE media_file SET probed = generation`)
-		return err
-	})
-	statuses := func() map[string]map[string]any {
-		t.Helper()
-		out := map[string]map[string]any{}
-		for _, l := range decode[list](t, e.do("GET", "/api/v1/libraries", e.adminToken, nil)).Items {
-			st, _ := l["scan"].(map[string]any)
-			out[l["id"].(string)] = st
-		}
-		return out
-	}
-	if s := statuses()[scanned.String()]; s["state"] != "idle" || s["progress"] != nil {
-		t.Errorf("with files waiting and nothing asked: %v", s)
-	}
-
-	// The runner isn't running, so what's asked for stays asked for.
-	lib, err := e.b.Catalog.Library(ctx, scanned)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := e.d.Identify.Scanned(ctx, lib); err != nil {
-		t.Fatal(err)
-	}
-	e.d.Tasks.Enqueue(identify.TaskIdentifyMedia, fix)
-	st := statuses()
-	if s := st[scanned.String()]; s["state"] != "scanning" {
-		t.Errorf("matching what its scan asked for: %v", s)
-	} else if p, _ := s["progress"].(map[string]any); p["step"] != "identify" || p["done"] != 0.0 || p["total"] != 2.0 {
-		t.Errorf("matching what its scan asked for: %v", p)
-	}
-	for _, lib := range []id.ID{fixed, e.lib} {
-		if s := st[lib.String()]; s["state"] != "idle" || s["progress"] != nil {
-			t.Errorf("library %v that no scan asked to identify: %v", lib, s)
-		}
-	}
-
-	if w := e.do("POST", "/api/v1/libraries/"+scanned.String()+"/stop-scan", e.adminToken, nil); w.Code != http.StatusNoContent {
-		t.Fatalf("stop: %d %s", w.Code, w.Body.String())
-	}
-	if s := statuses()[scanned.String()]; s["state"] != "idle" || s["progress"] != nil {
-		t.Errorf("after stopping its scan: %v", s)
-	}
-	if asked := e.d.Tasks.Asked(identify.TaskIdentifyMedia); !slices.Equal(asked, []id.ID{fix}) {
-		t.Errorf("asked to identify %v after stopping the scan, want the fix match's %v", asked, fix)
-	}
-}
-
 func TestSubtitleDownloads(t *testing.T) {
 	e := newEnv(t, serving{})
 	// The test server has no OpenSubtitles key.
