@@ -566,7 +566,7 @@ func TestAHeartbeatRacingAStopIsRefused(t *testing.T) {
 	s := f.mustStart(m.Work)
 	// A heartbeat finds the play, and then the stop ends it before the
 	// heartbeat reports.
-	pl, err := f.svc.owned(f.p, s.ID)
+	pl, _, err := f.svc.owned(f.p, s.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,18 +627,35 @@ func TestOnlyTheOwnerControlsAPlay(t *testing.T) {
 
 func TestUnknownAndExpiredAreTheSame(t *testing.T) {
 	f := newFixture(t, 0)
-	s := f.mustStart(f.movie("Heat", "mp4", 1).Work)
+	// An HLS play expires at playTimeout and looks identical to an unknown play.
+	hls := f.mustStart(f.movie("Ronin", "mkv", 1).Work)
 	f.svc.mu.Lock()
-	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.plays[hls.ID].seen = time.Now().Add(-playTimeout - time.Second)
 	f.svc.mu.Unlock()
-	_, expired := f.svc.File(ctx, s.ID, 0)
-	_, unknown := f.svc.File(ctx, id.New(), 0)
-	if !errors.Is(expired, ErrNoPlay) || expired.Error() != unknown.Error() {
-		t.Fatalf("expired %v, unknown %v", expired, unknown)
+	_, expiredHLS := f.svc.HLS(ctx, hls.ID, "main.m3u8")
+	_, unknownHLS := f.svc.HLS(ctx, id.New(), "main.m3u8")
+	if !errors.Is(expiredHLS, ErrNoPlay) || expiredHLS.Error() != unknownHLS.Error() {
+		t.Fatalf("expired hls %v, unknown %v", expiredHLS, unknownHLS)
 	}
 	f.svc.endExpired(ctx)
 	if len(f.svc.Plays()) != 0 {
 		t.Fatal("endExpired kept an expired play")
+	}
+
+	// A direct-file play expires permanently at dormantTimeout and looks
+	// identical to an unknown play.
+	direct := f.mustStart(f.movie("Heat", "mp4", 1).Work)
+	f.svc.mu.Lock()
+	f.svc.plays[direct.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
+	f.svc.mu.Unlock()
+	_, expiredFile := f.svc.File(ctx, direct.ID, 0)
+	_, unknownFile := f.svc.File(ctx, id.New(), 0)
+	if !errors.Is(expiredFile, ErrNoPlay) || expiredFile.Error() != unknownFile.Error() {
+		t.Fatalf("expired file %v, unknown %v", expiredFile, unknownFile)
+	}
+	f.svc.endExpired(ctx)
+	if len(f.svc.Plays()) != 0 {
+		t.Fatal("endExpired kept an expired direct play")
 	}
 }
 
@@ -666,8 +683,254 @@ func TestExpiryStopsTheTranscode(t *testing.T) {
 	if _, err := pl.tc.Segment(ctx, "1.m4s"); !errors.Is(err, transcode.ErrClosed) {
 		t.Fatalf("a segment after expiry: %v", err)
 	}
+	if _, err := f.svc.HLS(ctx, s.ID, "1.m4s"); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("hls after expiry: %v", err)
+	}
+	if ended := f.published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
+		t.Fatalf("ended %+v", ended)
+	}
 	if entries, err := os.ReadDir(f.tcDir); err != nil || len(entries) != 0 {
 		t.Fatalf("segment folders left: %v %v", entries, err)
+	}
+}
+
+func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
+	f := newFixture(t, 0)
+	f.exec(`UPDATE user SET stream_limit = 1 WHERE id = ?`, f.p.User)
+	m := f.movie("Heat", "mp4", 1)
+	s := f.mustStart(m.Work)
+	if err := f.svc.Heartbeat(ctx, f.p, s.ID, Heartbeat{Position: 25 * time.Minute, State: StatePaused}); err != nil {
+		t.Fatal(err)
+	}
+	f.published(events.PlayEnded) // drain
+
+	// Idle past playTimeout moves the direct-file play to dormant: it leaves
+	// Plays(), frees its stream slot, saves progress, and does not emit
+	// PlayEnded so a paused player stays open.
+	f.svc.mu.Lock()
+	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.mu.Unlock()
+	f.svc.endExpired(ctx)
+
+	if len(f.svc.Plays()) != 0 {
+		t.Fatalf("dormant play still listed in Plays(): %+v", f.svc.Plays())
+	}
+	if ended := f.published(events.PlayEnded); len(ended) != 0 {
+		t.Fatalf("moving to dormant published PlayEnded: %+v", ended)
+	}
+	if pos, _ := f.state.Resume(ctx, f.p.User, m.Work, m.Version); pos != 25*time.Minute {
+		t.Fatalf("saved position %v, want 25m", pos)
+	}
+
+	// Stream slot is free while dormant.
+	other := f.mustStart(f.movie("Ronin", "mp4", 1).Work)
+	if err := f.svc.Stop(ctx, f.p, f.v, other.ID, StopRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	f.published(events.PlayEnded) // drain other's stop
+
+	// Fetching the file wakes the dormant play back into Plays().
+	if m, err := f.svc.File(ctx, s.ID, 0); err != nil || m.Type != "video/mp4" {
+		t.Fatalf("file on dormant play: %+v %v", m, err)
+	}
+	if plays := f.svc.Plays(); len(plays) != 1 || plays[0].ID != s.ID {
+		t.Fatalf("plays after File wake: %+v", plays)
+	}
+
+	// Sending a heartbeat while dormant wakes it and saves the new position.
+	f.svc.mu.Lock()
+	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.mu.Unlock()
+	f.svc.endExpired(ctx)
+	if err := f.svc.Heartbeat(ctx, f.p, s.ID, Heartbeat{Position: 35 * time.Minute, State: StatePlaying}); err != nil {
+		t.Fatalf("heartbeat on dormant play: %v", err)
+	}
+	if plays := f.svc.Plays(); len(plays) != 1 || plays[0].ID != s.ID || plays[0].State != StatePlaying {
+		t.Fatalf("plays after Heartbeat wake: %+v", plays)
+	}
+	if pos, _ := f.state.Resume(ctx, f.p.User, m.Work, m.Version); pos != 35*time.Minute {
+		t.Fatalf("saved position after heartbeat wake %v, want 35m", pos)
+	}
+
+	// Past playTimeout before the expiry ticker runs still serves File().
+	f.svc.mu.Lock()
+	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.mu.Unlock()
+	if _, err := f.svc.File(ctx, s.ID, 0); err != nil {
+		t.Fatalf("file before expiry sweep: %v", err)
+	}
+
+	// Stopping a dormant play revokes the lease and saves the stop position,
+	// even when another active play is holding the user's stream limit.
+	f.svc.mu.Lock()
+	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.mu.Unlock()
+	f.svc.endExpired(ctx)
+	blocker := f.mustStart(f.movie("Thief", "mp4", 1).Work)
+	if err := f.svc.Stop(ctx, f.p, f.v, s.ID, StopRequest{Position: ptr(42 * time.Minute)}); err != nil {
+		t.Fatalf("stop on dormant play: %v", err)
+	}
+	if pos, _ := f.state.Resume(ctx, f.p.User, m.Work, m.Version); pos != 42*time.Minute {
+		t.Fatalf("saved position after dormant stop %v, want 42m", pos)
+	}
+	if ended := f.published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
+		t.Fatalf("ended after dormant stop: %+v", ended)
+	}
+	if _, err := f.svc.File(ctx, s.ID, 0); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("file after dormant stop: %v", err)
+	}
+	if err := f.svc.Heartbeat(ctx, f.p, s.ID, Heartbeat{Position: 43 * time.Minute}); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("heartbeat after dormant stop: %v", err)
+	}
+	if plays := f.svc.Plays(); len(plays) != 1 || plays[0].ID != blocker.ID {
+		t.Fatalf("active plays after stopping dormant play: %+v", plays)
+	}
+}
+
+func TestDormantPlayRespectsStreamLimit(t *testing.T) {
+	f := newFixture(t, 0)
+	f.exec(`UPDATE user SET stream_limit = 1 WHERE id = ?`, f.p.User)
+	first := f.mustStart(f.movie("Heat", "mp4", 1).Work)
+	f.svc.mu.Lock()
+	f.svc.plays[first.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.mu.Unlock()
+	f.svc.endExpired(ctx)
+
+	second := f.mustStart(f.movie("Ronin", "mp4", 1).Work)
+
+	var limit *StreamLimitError
+	if _, err := f.svc.File(ctx, first.ID, 0); !errors.As(err, &limit) || len(limit.Plays) != 1 || limit.Plays[0].ID != second.ID {
+		t.Fatalf("file wake over limit: %v", err)
+	}
+	if err := f.svc.Heartbeat(ctx, f.p, first.ID, Heartbeat{Position: 10 * time.Minute}); !errors.As(err, &limit) || len(limit.Plays) != 1 || limit.Plays[0].ID != second.ID {
+		t.Fatalf("heartbeat wake over limit: %v", err)
+	}
+	if plays := f.svc.Plays(); len(plays) != 1 || plays[0].ID != second.ID {
+		t.Fatalf("refused wake should not activate play: %+v", plays)
+	}
+
+	// Stopping the active play allows the dormant play to wake again.
+	if err := f.svc.Stop(ctx, f.p, f.v, second.ID, StopRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.File(ctx, first.ID, 0); err != nil {
+		t.Fatalf("file wake after freeing slot: %v", err)
+	}
+	if plays := f.svc.Plays(); len(plays) != 1 || plays[0].ID != first.ID {
+		t.Fatalf("plays after wake: %+v", plays)
+	}
+}
+
+func TestDormantPlayRespectsRevocationAndAdminStop(t *testing.T) {
+	for name, revoke := range map[string]func(f *fixture){
+		"session signed out": func(f *fixture) {
+			if err := f.auth.SignOut(ctx, f.p); err != nil {
+				f.t.Fatal(err)
+			}
+		},
+		"owner disabled": func(f *fixture) {
+			f.b.Write(func(ctx context.Context, tx *store.Tx) error {
+				_, err := f.users.CreateUser(ctx, tx, users.NewUser{Username: "other", Admin: true, Grants: users.Grants{All: true}})
+				return err
+			})
+			if err := f.users.Update(ctx, id.ID{}, f.p.User, users.Change{Disabled: new(true)}); err != nil {
+				f.t.Fatal(err)
+			}
+		},
+		"grant removed": func(f *fixture) {
+			other, _ := f.b.Library(catalog.Movies)
+			if err := f.users.Update(ctx, id.ID{}, f.p.User, users.Change{Grants: &users.Grants{Libraries: []id.ID{other}}}); err != nil {
+				f.t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t, 0)
+			s := f.mustStart(f.movie("Heat", "mp4", 1).Work)
+			f.svc.mu.Lock()
+			f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+			f.svc.mu.Unlock()
+			f.svc.endExpired(ctx)
+
+			revoke(f)
+			if _, err := f.svc.File(ctx, s.ID, 0); !errors.Is(err, ErrNoPlay) {
+				t.Fatalf("file after revocation: %v", err)
+			}
+			if len(f.svc.Plays()) != 0 {
+				t.Fatal("revoked dormant play was re-activated")
+			}
+		})
+	}
+
+	t.Run("admin stop", func(t *testing.T) {
+		f := newFixture(t, 0)
+		s := f.mustStart(f.movie("Heat", "mp4", 1).Work)
+		if err := f.svc.Heartbeat(ctx, f.p, s.ID, Heartbeat{Position: 15 * time.Minute}); err != nil {
+			t.Fatal(err)
+		}
+		f.svc.mu.Lock()
+		f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+		f.svc.mu.Unlock()
+		f.svc.endExpired(ctx)
+		f.published(events.PlayEnded) // drain
+
+		otherAdmin := auth.Caller{User: id.New(), Session: id.New()}
+		if err := f.svc.Stop(ctx, otherAdmin, f.v, s.ID, StopRequest{Message: "Server maintenance"}); err != nil {
+			t.Fatalf("admin stop of dormant play: %v", err)
+		}
+		if ended := f.published(events.PlayEnded); len(ended) != 1 || ended[0].Scope.User != f.v.User() ||
+			ended[0].Data != (Ended{Play: s.ID, Message: "Server maintenance"}) {
+			t.Fatalf("ended %+v", ended)
+		}
+		if _, err := f.svc.File(ctx, s.ID, 0); !errors.Is(err, ErrNoPlay) {
+			t.Fatalf("file after admin stop: %v", err)
+		}
+		var stopped *StoppedError
+		if err := f.svc.Heartbeat(ctx, f.p, s.ID, Heartbeat{Position: 16 * time.Minute}); !errors.As(err, &stopped) || stopped.Message != "Server maintenance" {
+			t.Fatalf("heartbeat after admin stop: %v", err)
+		}
+		if err := f.svc.Stop(ctx, otherAdmin, f.v, s.ID, StopRequest{}); !errors.Is(err, ErrNoPlay) {
+			t.Fatalf("stopping again: %v", err)
+		}
+	})
+}
+
+func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
+	f := newFixture(t, 0)
+	s := f.mustStart(f.movie("Heat", "mp4", 1).Work)
+	f.svc.mu.Lock()
+	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
+	f.svc.mu.Unlock()
+	f.svc.endExpired(ctx)
+	if ended := f.published(events.PlayEnded); len(ended) != 0 {
+		t.Fatalf("PlayEnded on park: %+v", ended)
+	}
+
+	f.svc.mu.Lock()
+	f.svc.dormant[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
+	f.svc.mu.Unlock()
+
+	_, expired := f.svc.File(ctx, s.ID, 0)
+	_, unknown := f.svc.File(ctx, id.New(), 0)
+	if !errors.Is(expired, ErrNoPlay) || expired.Error() != unknown.Error() {
+		t.Fatalf("expired %v, unknown %v", expired, unknown)
+	}
+	if err := f.svc.Heartbeat(ctx, f.p, s.ID, Heartbeat{Position: time.Minute}); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("heartbeat past dormantTimeout: %v", err)
+	}
+	if err := f.svc.Stop(ctx, f.p, f.v, s.ID, StopRequest{}); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("stop past dormantTimeout: %v", err)
+	}
+
+	f.svc.endExpired(ctx)
+	f.svc.mu.Lock()
+	remaining := len(f.svc.dormant)
+	f.svc.mu.Unlock()
+	if remaining != 0 {
+		t.Fatalf("dormant map still has %d entries after sweep", remaining)
+	}
+	if ended := f.published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
+		t.Fatalf("PlayEnded on dormant expiry: %+v", ended)
 	}
 }
 

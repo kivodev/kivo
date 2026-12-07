@@ -15,8 +15,9 @@ import (
 )
 
 const (
-	playTimeout = 2 * time.Minute // a play with no heartbeat or request for this long ends
-	keptSeeks   = 20              // how many seek timings a play keeps for diagnostics
+	playTimeout    = 2 * time.Minute // an active play with no heartbeat or request for this long expires or goes dormant
+	dormantTimeout = 12 * time.Hour  // a dormant direct-file play with no request for this long ends for good
+	keptSeeks      = 20              // how many seek timings a play keeps for diagnostics
 )
 
 // PlayState is what a client's player is doing, as a heartbeat reports it.
@@ -54,9 +55,14 @@ type Heartbeat struct {
 // track the client switched to is remembered for an episode's series, the
 // same as one chosen in a start request.
 func (s *Service) Heartbeat(ctx context.Context, p auth.Caller, sid id.ID, h Heartbeat) error {
-	pl, err := s.owned(p, sid)
+	pl, dormant, err := s.owned(p, sid)
 	if err != nil {
 		return err
+	}
+	if dormant {
+		if err := s.wake(ctx, pl, true); err != nil {
+			return err
+		}
 	}
 	return s.heartbeat(ctx, pl, h)
 }
@@ -107,21 +113,107 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 	return s.deps.Userstate.Report(ctx, report)
 }
 
-// owned returns a play the caller's user owns, and refreshes its last-seen
-// time. A play that an admin stopped a short while ago returns a
-// *StoppedError.
-func (s *Service) owned(p auth.Caller, sid id.ID) (*play, error) {
+// owned returns a play the caller's user owns: active (dormant=false, with
+// last-seen refreshed) or dormant / past playTimeout for a direct-file
+// play (dormant=true). A play that an admin stopped a short while ago
+// returns a *StoppedError.
+func (s *Service) owned(p auth.Caller, sid id.ID) (pl *play, dormant bool, err error) {
+	now := time.Now()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	pl := s.plays[sid]
-	if st, ok := s.stopped[sid]; ok && pl == nil && st.user == p.User {
-		return nil, &StoppedError{Message: st.message}
+	if pl, wake := s.lookupLocked(sid, now); pl != nil {
+		if pl.user != p.User {
+			return nil, false, fmt.Errorf("%w: %s", ErrNoPlay, sid)
+		}
+		if !wake {
+			pl.seen = now
+		}
+		return pl, wake, nil
 	}
-	if pl == nil || pl.user != p.User || s.expiredLocked(pl, time.Now()) {
-		return nil, fmt.Errorf("%w: %s", ErrNoPlay, sid)
+	if st, ok := s.stopped[sid]; ok && st.user == p.User {
+		return nil, false, &StoppedError{Message: st.message}
 	}
-	pl.seen = time.Now()
-	return pl, nil
+	return nil, false, fmt.Errorf("%w: %s", ErrNoPlay, sid)
+}
+
+// lookupLocked finds a play that can still be used. A direct-file play
+// past playTimeout or in dormant returns wake=true so callers that keep
+// playing check the user's stream limit before activating it again. s.mu
+// is held.
+func (s *Service) lookupLocked(sid id.ID, now time.Time) (pl *play, wake bool) {
+	if pl = s.plays[sid]; pl != nil {
+		if !s.expiredLocked(pl, now) {
+			return pl, false
+		}
+		if pl.directFile() && !s.dormantExpiredLocked(pl, now) {
+			return pl, true
+		}
+		return nil, false
+	}
+	if pl = s.dormant[sid]; pl != nil && !s.dormantExpiredLocked(pl, now) {
+		return pl, true
+	}
+	return nil, false
+}
+
+// wake re-activates a dormant or idle direct-file play into s.plays after
+// checking the user's stream limit. When reportStopped is true, an admin
+// stop that raced the lookup surfaces as *StoppedError; otherwise it
+// returns ErrNoPlay.
+func (s *Service) wake(ctx context.Context, pl *play, reportStopped bool) error {
+	user, err := s.deps.Users.User(ctx, pl.user)
+	if err != nil {
+		if reportStopped {
+			return err
+		}
+		return ErrNoPlay
+	}
+	now := time.Now()
+	s.mu.Lock()
+	var activated bool
+	switch {
+	case s.plays[pl.id] == pl:
+		if s.dormantExpiredLocked(pl, now) {
+			s.mu.Unlock()
+			return ErrNoPlay
+		}
+		if s.expiredLocked(pl, now) {
+			if err := s.checkStreamLimitLocked(pl.user, user.Limits.StreamLimit, pl); err != nil {
+				s.mu.Unlock()
+				return err
+			}
+		}
+		pl.seen = now
+	case s.dormant[pl.id] == pl:
+		if s.dormantExpiredLocked(pl, now) {
+			s.mu.Unlock()
+			return ErrNoPlay
+		}
+		if err := s.checkStreamLimitLocked(pl.user, user.Limits.StreamLimit, pl); err != nil {
+			s.mu.Unlock()
+			return err
+		}
+		delete(s.dormant, pl.id)
+		s.plays[pl.id] = pl
+		pl.seen = now
+		activated = true
+	default:
+		var st stoppedPlay
+		var stopped bool
+		if reportStopped {
+			st, stopped = s.stopped[pl.id]
+		}
+		s.mu.Unlock()
+		if stopped && st.user == pl.user {
+			return &StoppedError{Message: st.message}
+		}
+		return ErrNoPlay
+	}
+	s.mu.Unlock()
+	if activated {
+		s.notify()
+	}
+	return nil
 }
 
 // StopRequest is how a play is stopped.
@@ -144,7 +236,7 @@ type StopRequest struct {
 // a failure ends the play as failed. Only the owner reports a failure, so
 // an admin's stop of someone else's play with one is ErrNoPlay.
 func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid id.ID, r StopRequest) error {
-	pl, err := s.owned(p, sid)
+	pl, _, err := s.owned(p, sid)
 	if errors.Is(err, ErrNoPlay) && v.Admin() && r.Failure == nil {
 		return s.endAny(ctx, sid, r.Message)
 	}
@@ -153,7 +245,9 @@ func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid i
 	}
 	if r.Position != nil {
 		s.mu.Lock()
-		s.reportLocked(pl, *r.Position) // if the play already ended, it keeps its end position, which its end wrote
+		if s.plays[pl.id] == pl || s.dormant[pl.id] == pl {
+			pl.position, pl.reported, pl.dirty = *r.Position, time.Now(), true
+		}
 		s.mu.Unlock()
 	}
 	if r.Failure != nil {
@@ -170,7 +264,7 @@ func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress,
 	if s.plays[pl.id] != pl {
 		return userstate.Progress{}, false
 	}
-	pl.position, pl.reported = pos, time.Now()
+	pl.position, pl.reported, pl.dirty = pos, time.Now(), true
 	return pl.progress(false), true
 }
 
@@ -185,8 +279,14 @@ func (pl *play) progress(stopped bool) userstate.Progress {
 // endAny ends any user's play at the position of its last heartbeat. It's
 // how an admin stops someone else's play.
 func (s *Service) endAny(ctx context.Context, sid id.ID, message string) error {
+	now := time.Now()
 	s.mu.Lock()
 	pl := s.plays[sid]
+	if pl == nil {
+		if d := s.dormant[sid]; d != nil && !s.dormantExpiredLocked(d, now) {
+			pl = d
+		}
+	}
 	s.mu.Unlock()
 	if pl == nil {
 		return fmt.Errorf("%w: %s", ErrNoPlay, sid)
@@ -221,17 +321,23 @@ func (s *Service) end(ctx context.Context, pl *play, reason EndReason, message s
 	return s.close(ctx, pl, reason, message)
 }
 
-// take removes a play from the map and reports whether it was there. When
-// a stop, an expiry and a fallback race to end a play, only one takes it.
+// take removes a play from plays or dormant and reports whether it was
+// there. When a stop, an expiry and a fallback race to end a play, only
+// one takes it.
 func (s *Service) take(pl *play) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	_, ok := s.plays[pl.id]
-	delete(s.plays, pl.id)
+	ok := s.plays[pl.id] == pl || s.dormant[pl.id] == pl
+	if s.plays[pl.id] == pl {
+		delete(s.plays, pl.id)
+	}
+	if s.dormant[pl.id] == pl {
+		delete(s.dormant, pl.id)
+	}
 	return ok
 }
 
-// close finishes a play already taken from the map. It closes the
+// close finishes a play already taken from the maps. It closes the
 // transcode and writes the last position, if the play reported one.
 func (s *Service) close(ctx context.Context, pl *play, reason EndReason, message string) error {
 	slog.InfoContext(ctx, "playback: play ended", "work", pl.work, "client", pl.client, "reason", reason,
@@ -240,18 +346,45 @@ func (s *Service) close(ctx context.Context, pl *play, reason EndReason, message
 		pl.tc.Close()
 	}
 	// TODO: no webhook is sent for a play's end.
-	s.mu.Lock()
-	report := pl.progress(true)
-	s.mu.Unlock()
-	var err error
-	if !report.At.IsZero() {
-		err = s.deps.Userstate.Report(ctx, report)
-	}
+	err := s.flushProgress(ctx, pl)
 	if reason != EndShutdown && reason != EndFailed {
 		s.deps.Events.Publish(events.Event{Kind: events.PlayEnded, Scope: events.Scope{User: pl.user}, Data: Ended{Play: pl.id, Message: message}})
 	}
 	s.notify()
 	return err
+}
+
+// park finishes moving an idle direct-file play into dormant: it flushes
+// any unreported progress and updates "Now playing", without publishing
+// playEnded so paused players stay open.
+func (s *Service) park(ctx context.Context, pl *play) error {
+	slog.InfoContext(ctx, "playback: play dormant", "work", pl.work, "client", pl.client,
+		"open", time.Since(pl.started).Round(time.Second))
+	err := s.flushProgress(ctx, pl)
+	s.notify()
+	return err
+}
+
+// flushProgress writes the play's last reported position as stopped, if it
+// hasn't already been flushed.
+func (s *Service) flushProgress(ctx context.Context, pl *play) error {
+	s.mu.Lock()
+	if !pl.dirty || pl.reported.IsZero() {
+		s.mu.Unlock()
+		return nil
+	}
+	report := pl.progress(true)
+	pl.dirty = false
+	s.mu.Unlock()
+	if err := s.deps.Userstate.Report(ctx, report); err != nil {
+		s.mu.Lock()
+		if pl.reported.Equal(report.At) {
+			pl.dirty = true
+		}
+		s.mu.Unlock()
+		return err
+	}
+	return nil
 }
 
 // FailReport is what a client says failed.
@@ -282,7 +415,7 @@ func (s *Service) Fallback(ctx context.Context, p auth.Caller, v users.Viewer, s
 // endFailed ends one of the caller's plays whose playback failed, and
 // returns it so its fallback can replace it.
 func (s *Service) endFailed(ctx context.Context, p auth.Caller, sid id.ID, f FailReport) (*play, error) {
-	pl, err := s.owned(p, sid)
+	pl, _, err := s.owned(p, sid)
 	if err != nil {
 		return nil, err
 	}
@@ -334,18 +467,52 @@ func (pl *play) again(pos time.Duration) StartRequest {
 	return r
 }
 
-// endExpired ends the plays with no heartbeat or request for playTimeout,
-// closing their jobs and saving their positions.
+// endExpired moves idle direct-file plays into dormant, ends expired HLS
+// plays, sweeps dormant plays past dormantTimeout, and forgets old admin
+// stops.
 func (s *Service) endExpired(ctx context.Context) {
 	now := time.Now()
-	s.endEach(ctx, EndExpired, func(pl *play) bool { return s.expiredLocked(pl, now) })
+	var parked, endPlays, endDormant []*play
 	s.mu.Lock()
+	for _, pl := range s.plays {
+		if !s.expiredLocked(pl, now) {
+			continue
+		}
+		if pl.directFile() && !s.dormantExpiredLocked(pl, now) {
+			delete(s.plays, pl.id)
+			s.dormant[pl.id] = pl
+			parked = append(parked, pl)
+		} else {
+			endPlays = append(endPlays, pl)
+		}
+	}
+	for sid, pl := range s.dormant {
+		if s.dormantExpiredLocked(pl, now) {
+			delete(s.dormant, sid)
+			endDormant = append(endDormant, pl)
+		}
+	}
 	for sid, st := range s.stopped {
 		if now.Sub(st.at) > stoppedKept {
 			delete(s.stopped, sid)
 		}
 	}
 	s.mu.Unlock()
+	for _, pl := range parked {
+		if err := s.park(ctx, pl); err != nil {
+			slog.ErrorContext(ctx, "playback: park play", "err", err)
+		}
+	}
+	for _, pl := range endPlays {
+		if err := s.end(ctx, pl, EndExpired, ""); err != nil {
+			slog.ErrorContext(ctx, "playback: end play", "err", err)
+		}
+	}
+	for _, pl := range endDormant {
+		if err := s.close(ctx, pl, EndExpired, ""); err != nil {
+			slog.ErrorContext(ctx, "playback: end dormant play", "err", err)
+		}
+	}
 }
 
 // stoppedKept is how long a play an admin stopped answers its player with
@@ -370,24 +537,19 @@ func (e *StoppedError) Error() string { return ErrPlayStopped.Error() }
 
 func (e *StoppedError) Unwrap() error { return ErrPlayStopped }
 
-// endAll ends every play, as the server shuts down.
+// endAll ends every active and dormant play, as the server shuts down.
 func (s *Service) endAll(ctx context.Context) {
-	s.endEach(ctx, EndShutdown, func(*play) bool { return true })
-}
-
-// endEach ends the plays that match picks, with the given reason. match
-// runs with s.mu held.
-func (s *Service) endEach(ctx context.Context, reason EndReason, match func(*play) bool) {
 	s.mu.Lock()
-	var done []*play
+	done := make([]*play, 0, len(s.plays)+len(s.dormant))
 	for _, pl := range s.plays {
-		if match(pl) {
-			done = append(done, pl)
-		}
+		done = append(done, pl)
+	}
+	for _, pl := range s.dormant {
+		done = append(done, pl)
 	}
 	s.mu.Unlock()
 	for _, pl := range done {
-		if err := s.end(ctx, pl, reason, ""); err != nil {
+		if err := s.end(ctx, pl, EndShutdown, ""); err != nil {
 			slog.ErrorContext(ctx, "playback: end play", "err", err)
 		}
 	}
@@ -397,4 +559,10 @@ func (s *Service) endEach(ctx context.Context, reason EndReason, match func(*pla
 // playTimeout.
 func (s *Service) expiredLocked(pl *play, now time.Time) bool {
 	return now.Sub(pl.seen) > playTimeout
+}
+
+// dormantExpiredLocked reports whether a dormant direct-file play has had
+// no heartbeat or request for dormantTimeout.
+func (s *Service) dormantExpiredLocked(pl *play, now time.Time) bool {
+	return now.Sub(pl.seen) > dormantTimeout
 }

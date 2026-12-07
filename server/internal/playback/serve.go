@@ -15,18 +15,20 @@ import (
 )
 
 // authorize checks a media request. The play must exist and not be
-// expired, the session or API key that started it must still be valid, and
-// its owner, rebuilt from current permissions, must still see the work.
-// So signing the session out, revoking the key, disabling the owner, or
-// removing a grant takes effect at the next request.
+// expired (or be a dormant direct-file play within dormantTimeout), the
+// session or API key that started it must still be valid, and its owner,
+// rebuilt from current permissions, must still see the work. So signing
+// the session out, revoking the key, disabling the owner, or removing a
+// grant takes effect at the next request. Waking a dormant play enforces
+// the user's stream limit.
 func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
+	now := time.Now()
 	s.mu.Lock()
-	pl := s.plays[sid]
-	if pl == nil || s.expiredLocked(pl, time.Now()) {
-		s.mu.Unlock()
+	pl, wake := s.lookupLocked(sid, now)
+	s.mu.Unlock()
+	if pl == nil {
 		return nil, ErrNoPlay
 	}
-	s.mu.Unlock()
 	if alive, err := s.deps.Auth.Alive(ctx, pl.caller); err != nil || !alive {
 		return nil, ErrNoPlay
 	}
@@ -37,9 +39,22 @@ func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
 	if ok, err := s.visible(ctx, v, pl.work); err != nil || !ok {
 		return nil, ErrNoPlay
 	}
-	s.mu.Lock()
-	pl.seen = time.Now()
-	s.mu.Unlock()
+	if !wake {
+		s.mu.Lock()
+		if s.plays[sid] == pl {
+			pl.seen = time.Now()
+			s.mu.Unlock()
+			return pl, nil
+		}
+		wake = s.dormant[sid] == pl
+		s.mu.Unlock()
+		if !wake {
+			return nil, ErrNoPlay
+		}
+	}
+	if err := s.wake(ctx, pl, false); err != nil {
+		return nil, err
+	}
 	return pl, nil
 }
 

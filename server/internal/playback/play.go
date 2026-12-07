@@ -207,9 +207,16 @@ type play struct {
 	seeks     []time.Duration
 	position  time.Duration // as the last heartbeat or the stop reported it
 	reported  time.Time     // when a heartbeat or the stop reported the position; zero if none has
+	dirty     bool          // whether reported hasn't been flushed as stopped yet
 	bandwidth int           // the client's measured download rate, as the last heartbeat reported it
 	subtitle  id.ID         // the subtitle track showing, from the start or the last heartbeat; zero means off
 	audio     id.ID         // the audio track playing, from the start or the last heartbeat; zero means none
+}
+
+// directFile reports whether the play serves a file directly without a
+// transcode, so it can stay dormant past playTimeout.
+func (pl *play) directFile() bool {
+	return pl.decision.Delivery == DeliverFile && pl.tc == nil
 }
 
 // transcodesVideo reports whether the play counts against the server's

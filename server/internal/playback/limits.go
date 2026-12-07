@@ -53,17 +53,30 @@ func RemoteCap(user users.User, server int64) int64 {
 func (s *Service) reserveStream(user id.ID, limit int) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if err := s.checkStreamLimitLocked(user, limit, nil); err != nil {
+		return err
+	}
+	s.starting[user]++
+	return nil
+}
+
+// checkStreamLimitLocked returns a *StreamLimitError when user is at or
+// over limit, counting active plays (excluding exclude) and plays still
+// starting. s.mu is held.
+func (s *Service) checkStreamLimitLocked(user id.ID, limit int, exclude *play) error {
+	if limit <= 0 {
+		return nil
+	}
 	var active []Play
 	for _, pl := range s.plays {
-		if pl.user == user {
+		if pl.user == user && pl != exclude {
 			active = append(active, pl.infoLocked())
 		}
 	}
-	if limit > 0 && len(active)+s.starting[user] >= limit {
+	if len(active)+s.starting[user] >= limit {
 		slices.SortFunc(active, func(a, b Play) int { return a.Started.Compare(b.Started) })
 		return &StreamLimitError{Plays: active}
 	}
-	s.starting[user]++
 	return nil
 }
 
