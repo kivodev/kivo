@@ -54,7 +54,7 @@ func newDownloads(t *testing.T) *downloads {
 		Catalog: d.b.Catalog, Users: d.users, Userstate: d.userstate, Settings: settings, Media: &fakeMedia{}, Tasks: &fakeTasks{},
 		CacheDir: t.TempDir(), SubtitleDir: d.subDir,
 		Problems: health.SinkFunc(func(_ context.Context, p health.Problem) { d.problems = append(d.problems, p) }),
-	}, Options{})
+	})
 	d.s.openSubtitles.get = d.remote
 	d.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return d
@@ -220,32 +220,5 @@ func TestDownloadSubtitleReplacesTheSameLanguage(t *testing.T) {
 	// Downloading the same result again replaces only itself.
 	if again := download(ids["7002.en.hi"]); again.Track.ID != second.Track.ID || len(again.Replaced) != 0 {
 		t.Fatalf("again %+v", again)
-	}
-}
-
-// Replaced is told about a replacement inside its transaction, and an
-// error from it undoes the replacement.
-func TestReplacedIsToldInTheReplacement(t *testing.T) {
-	d := newDownloads(t)
-	var told [][]id.ID
-	fail := errors.New("downloads not moved")
-	d.s.replaced = func(_ context.Context, _ *store.Tx, replaced []id.ID, by id.ID) error {
-		told = append(told, append(slices.Clone(replaced), by))
-		return fail
-	}
-	v := d.viewer(false)
-	first, err := d.s.DownloadSubtitle(ctx, v, d.file, "7001.en")
-	if err != nil || len(told) != 0 {
-		t.Fatalf("a first download: %v, told %v", err, told)
-	}
-	if _, err := d.s.DownloadSubtitle(ctx, v, d.file, "7002.en.hi"); !errors.Is(err, fail) || len(told) != 1 || told[0][0] != first.Track.ID {
-		t.Fatalf("a replacement: %v, told %v", err, told)
-	}
-	f, _ := d.b.Catalog.File(ctx, d.file)
-	if len(f.SubtitleFiles) != 1 || f.SubtitleFiles[0].ID != first.Track.ID {
-		t.Fatalf("after a failed replacement %+v", f.SubtitleFiles)
-	}
-	if _, err := os.Stat(filepath.Join(d.subDir, filepath.FromSlash(first.Track.RelPath))); err != nil {
-		t.Fatalf("the kept subtitle's file: %v", err)
 	}
 }

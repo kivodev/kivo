@@ -542,7 +542,7 @@ func TestProbeAsksForExtractedSubtitles(t *testing.T) {
 	h := newHarness(t)
 	subs := subtitles.New(h.b.DB, subtitles.Deps{
 		Catalog: h.b.Catalog, Settings: h.settings, Media: noMedia{}, Tasks: h.tasks, CacheDir: t.TempDir(), SubtitleDir: t.TempDir(),
-	}, subtitles.Options{})
+	})
 	h.s.deps.Subtitles = subs
 	h.prob.subtitles = map[string][]media.Track{
 		"anime.mkv": {{Index: 2, Kind: media.Subtitle, Codec: "subrip"}, {Index: 3, Kind: media.Subtitle, Codec: "ass"}},

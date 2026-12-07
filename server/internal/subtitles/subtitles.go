@@ -59,14 +59,6 @@ type Deps struct {
 	Problems health.Sink
 }
 
-// Options are the service's optional hooks.
-type Options struct {
-	// Replaced is told which downloaded subtitles a new one replaced. It
-	// runs in the transaction that drops them, and an error rolls that
-	// transaction back.
-	Replaced func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error
-}
-
 // Service extracts embedded subtitles and finds them for the packages that
 // serve them. It also searches for, downloads, and keeps downloaded
 // subtitles.
@@ -78,9 +70,8 @@ type Service struct {
 	openSubtitles *openSubtitles
 	// results holds each file's extracted subtitles at a generation, in
 	// cache/subtitles/<xx>/<file>/<generation>/.
-	results  cachedir.Results
-	room     *health.Room
-	replaced func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error // Options.Replaced
+	results cachedir.Results
+	room    *health.Room
 
 	// fonts is held while an extraction adds fonts to the store and puts
 	// its result, which lists them, in place. It's also held while a prune
@@ -92,10 +83,7 @@ type Service struct {
 
 // New returns the service, and removes whatever an interrupted extraction
 // left in the cache.
-func New(db *store.DB, d Deps, opt Options) *Service {
-	if opt.Replaced == nil {
-		opt.Replaced = func(context.Context, *store.Tx, []id.ID, id.ID) error { return nil }
-	}
+func New(db *store.DB, d Deps) *Service {
 	room := d.Room
 	if room == nil {
 		room = &health.Room{Dir: d.CacheDir, Problem: health.Problem{
@@ -104,7 +92,7 @@ func New(db *store.DB, d Deps, opt Options) *Service {
 		}}
 	}
 	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(d.Problems), replaced: opt.Replaced, room: room,
+		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(d.Problems), room: room,
 	}
 	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "subtitles"), Generations: d.Catalog.Generations, Room: s.room}
 	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))

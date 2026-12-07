@@ -333,11 +333,11 @@ func newFixture(t *testing.T, free uint64) *fixture {
 	if f.tc, err = transcode.New(transcode.Deps{Media: f.media, Keys: every2s{}, Dir: f.tcDir, Downloads: filepath.Join(t.TempDir(), "downloads")}, freeSpace(free)); err != nil {
 		t.Fatal(err)
 	}
-	f.markers = markers.New(f.b.DB, markers.Deps{Catalog: f.b.Catalog, Media: noMedia{}, Tasks: discard{}, Settings: f.cfg, CacheDir: t.TempDir()})
+	f.markers = markers.New(f.b.DB, markers.Deps{Catalog: f.b.Catalog, Media: noMedia{}, Tasks: discard{}, CacheDir: t.TempDir()})
 	f.cache, f.subDir, f.extractions = t.TempDir(), t.TempDir(), &extractMedia{}
 	f.subtitles = subtitles.New(f.b.DB, subtitles.Deps{
 		Catalog: f.b.Catalog, Settings: f.cfg, Media: f.extractions, Tasks: f.requested, CacheDir: f.cache, SubtitleDir: f.subDir,
-	}, subtitles.Options{})
+	})
 	f.previews = previews.New(f.b.DB, previews.Deps{Catalog: f.b.Catalog, Media: noMedia{}, Tasks: discard{}, CacheDir: f.cache})
 	f.svc = New(f.b.DB, f.deps(discard{}))
 	f.dl = NewDownloads(f.svc)

@@ -1,10 +1,10 @@
 package query
 
 import (
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
 	"math"
+	"strconv"
+	"strings"
 
 	"github.com/mmcdole/kivo/internal/id"
 )
@@ -41,35 +41,39 @@ func pageLimit(n int) (int, error) {
 }
 
 // position is the sort key of the last item a page returned. The page's
-// Cursor carries it, so the next page starts after that item (keyset
-// paging). No page costs more for being deep, and rows added or removed in
-// the meantime don't shift what comes next. A position names its listing,
-// so a cursor from one sort can't be replayed against another.
+// Cursor carries it as "<list>.<at>.<id>", so the next page starts after
+// that item (keyset paging). A position names its listing, so a cursor from
+// one listing can't be replayed against another.
 type position struct {
-	List  string  `json:"l"`
-	N     []int64 `json:"n,omitempty"` // numeric keys, in sort order
-	Title string  `json:"t,omitempty"`
-	ID    id.ID   `json:"i"`
+	List string
+	At   int64
+	ID   id.ID
 }
 
-// cursor encodes p as JSON in base64.
 func (p position) cursor() Cursor {
-	b, _ := json.Marshal(p)
-	return Cursor(base64.RawURLEncoding.EncodeToString(b))
+	return Cursor(fmt.Sprintf("%s.%d.%s", p.List, p.At, p.ID))
 }
 
-// decode reads c, which must belong to list and carry n numeric keys. The
-// empty cursor asks for the first page, and decode reports it with ok
-// false.
-func (c Cursor) decode(list string, n int) (p position, ok bool, err error) {
+// decode reads c, which must belong to list. The empty cursor asks for the
+// first page, and decode reports it with ok false.
+func (c Cursor) decode(list string) (position, bool, error) {
 	if c == "" {
 		return position{}, false, nil
 	}
-	b, err := base64.RawURLEncoding.DecodeString(string(c))
-	if err != nil || json.Unmarshal(b, &p) != nil || p.List != list || len(p.N) != n {
+	l, rest, ok := strings.Cut(string(c), ".")
+	atStr, idStr, ok2 := strings.Cut(rest, ".")
+	if !ok || !ok2 || l != list {
 		return position{}, false, invalid("after", "invalid", "cursor")
 	}
-	return p, true, nil
+	at, err := strconv.ParseInt(atStr, 10, 64)
+	if err != nil {
+		return position{}, false, invalid("after", "invalid", "cursor")
+	}
+	uid, err := id.Parse(idStr)
+	if err != nil {
+		return position{}, false, invalid("after", "invalid", "cursor")
+	}
+	return position{List: l, At: at, ID: uid}, true, nil
 }
 
 // page trims the one extra row each listing fetches to learn whether there

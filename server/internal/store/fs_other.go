@@ -6,5 +6,3 @@ package store
 // skipped.
 
 func networkFS(string) string { return "" }
-
-var freeBytes = func(string) (int64, bool) { return 0, false }

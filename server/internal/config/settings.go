@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"sync"
 	"sync/atomic"
 
@@ -394,11 +395,8 @@ func fieldsByKey(s *Settings) map[string]reflect.Value {
 // clone deep-copies s, so fn in Update can't alter the current settings'
 // slices.
 func clone(s Settings) Settings {
-	var out Settings
-	if err := json.Unmarshal(mustJSON(reflect.ValueOf(s)), &out); err != nil {
-		panic(err)
-	}
-	return out
+	s.LocalNetworks = slices.Clone(s.LocalNetworks)
+	return s
 }
 
 func mustJSON(v reflect.Value) []byte {

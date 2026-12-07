@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"path/filepath"
 	"runtime"
-	"strings"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/health"
@@ -115,21 +114,6 @@ func (db *DB) Reader() *sql.DB { return db.reader }
 
 // Problems returns any startup warnings raised when the database opened.
 func (db *DB) Problems() []health.Problem { return db.problems }
-
-// HandWritten returns the statement named name in src. src is a file of
-// hand-written queries that sqlc can't parse, laid out as sqlc expects,
-// with "-- name: Name :kind" before each statement. The statement's
-// @names are bound with sql.Named, which SQLite accepts as they are. A
-// name missing from src is a programming error, so HandWritten panics.
-func HandWritten(src, name string) string {
-	_, rest, ok := strings.Cut(src, "-- name: "+name+" ")
-	if !ok {
-		panic("store: no hand-written query " + name)
-	}
-	_, stmt, _ := strings.Cut(rest, "\n")
-	stmt, _, _ = strings.Cut(stmt, ";")
-	return strings.TrimSpace(stmt)
-}
 
 // Optimize refreshes the query planner's statistics where they've drifted
 // (SQLite's PRAGMA optimize) and checkpoints the WAL. The nightly

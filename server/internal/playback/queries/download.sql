@@ -46,12 +46,5 @@ DELETE FROM download WHERE id = @id;
 -- name: ExpiredDownloads :many
 SELECT id FROM download WHERE settled_at < @before ORDER BY settled_at LIMIT @limit;
 
--- name: MoveDownloadSubtitle :execrows
--- Downloads that name a subtitle track, in what was asked and what is
--- delivered, name another instead. Track IDs are unique, so the text replaces.
-UPDATE download SET request = replace(request, CAST(@from_track AS TEXT), CAST(@to_track AS TEXT)),
-  delivered = replace(delivered, CAST(@from_track AS TEXT), CAST(@to_track AS TEXT))
-WHERE instr(request, CAST(@from_track AS TEXT)) > 0 OR instr(delivered, CAST(@from_track AS TEXT)) > 0;
-
 -- name: DownloadsAmong :many
 SELECT id FROM download WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));

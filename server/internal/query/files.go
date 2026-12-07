@@ -105,12 +105,12 @@ func (s *Service) MissingFiles(ctx context.Context, v users.Viewer, lib id.ID, a
 	if err != nil {
 		return Page[File]{}, err
 	}
-	pos, more, err := after.decode(list, 1)
+	pos, more, err := after.decode(list)
 	if err != nil {
 		return Page[File]{}, err
 	}
 	if !more {
-		pos = position{N: []int64{startDesc}}
+		pos = position{At: startDesc}
 		for i := range pos.ID {
 			pos.ID[i] = 0xff
 		}
@@ -120,7 +120,7 @@ func (s *Service) MissingFiles(ctx context.Context, v users.Viewer, lib id.ID, a
 	err = s.db.Read(ctx, func(tx *sql.Tx) error {
 		var err error
 		items, err = rowsOf(ctx, tx, missingFiles, vw.args(sql.Named("library", lib), sql.Named("any_library", lib.IsZero()),
-			sql.Named("after_gone_at", pos.N[0]), sql.Named("after_id", pos.ID), sql.Named("limit", limit+1)),
+			sql.Named("after_gone_at", pos.At), sql.Named("after_id", pos.ID), sql.Named("limit", limit+1)),
 			func(r scanner, f *File) error {
 				var folder, rel string
 				var goneAt, durationMs, part int64
@@ -144,7 +144,7 @@ func (s *Service) MissingFiles(ctx context.Context, v users.Viewer, lib id.ID, a
 		items = []File{}
 	}
 	return page(items, limit, total, func(f File) position {
-		return position{List: list, N: []int64{f.Gone.UnixMilli()}, ID: f.ID}
+		return position{List: list, At: f.Gone.UnixMilli(), ID: f.ID}
 	}), nil
 }
 

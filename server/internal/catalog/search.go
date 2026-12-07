@@ -19,14 +19,27 @@ import (
 var searchSQL string
 
 var (
-	deleteSearch       = store.HandWritten(searchSQL, "DeleteSearch")
-	insertSearch       = store.HandWritten(searchSQL, "InsertSearch")
-	deletePersonSearch = store.HandWritten(searchSQL, "DeletePersonSearch")
-	insertPersonSearch = store.HandWritten(searchSQL, "InsertPersonSearch")
-	insertCredited     = store.HandWritten(searchSQL, "InsertCreditedSearch")
-	deleteCollection   = store.HandWritten(searchSQL, "DeleteCollectionSearch")
-	insertCollection   = store.HandWritten(searchSQL, "InsertCollectionSearch")
+	deleteSearch       = handWritten(searchSQL, "DeleteSearch")
+	insertSearch       = handWritten(searchSQL, "InsertSearch")
+	deletePersonSearch = handWritten(searchSQL, "DeletePersonSearch")
+	insertPersonSearch = handWritten(searchSQL, "InsertPersonSearch")
+	insertCredited     = handWritten(searchSQL, "InsertCreditedSearch")
+	deleteCollection   = handWritten(searchSQL, "DeleteCollectionSearch")
+	insertCollection   = handWritten(searchSQL, "InsertCollectionSearch")
 )
+
+// handWritten returns the statement named name in src. src is a file of
+// hand-written queries that sqlc can't parse, laid out as sqlc expects,
+// with "-- name: Name :kind" before each statement.
+func handWritten(src, name string) string {
+	_, rest, ok := strings.Cut(src, "-- name: "+name+" ")
+	if !ok {
+		panic("catalog: no hand-written query " + name)
+	}
+	_, stmt, _ := strings.Cut(rest, "\n")
+	stmt, _, _ = strings.Cut(stmt, ";")
+	return strings.TrimSpace(stmt)
+}
 
 // reindex rewrites a work's row in the search index from its titles and
 // credits. It also indexes any newly credited people. It runs in the same

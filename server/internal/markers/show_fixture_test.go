@@ -10,7 +10,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
-	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/media"
@@ -48,7 +47,6 @@ type showFixture struct {
 	m        *fakeMedia
 	tasks    *fakeTasks
 	a        *Service
-	settings *config.Store
 	lib      id.ID
 	folder   id.ID
 	series   id.ID
@@ -70,10 +68,7 @@ func newShowFixture(t *testing.T) *showFixture {
 		t.Fatal(err)
 	}
 	f.season = w.Parent
-	if f.settings, err = config.Open(ctx, f.b.DB, config.Options{}); err != nil {
-		t.Fatal(err)
-	}
-	f.a = New(f.b.DB, Deps{Catalog: f.b.Catalog, Media: f.m, Tasks: f.tasks, Settings: f.settings, CacheDir: t.TempDir()})
+	f.a = New(f.b.DB, Deps{Catalog: f.b.Catalog, Media: f.m, Tasks: f.tasks, CacheDir: t.TempDir()})
 	f.a.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return f
 }

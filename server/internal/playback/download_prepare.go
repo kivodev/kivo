@@ -3,11 +3,9 @@ package playback
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
-	"strings"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -224,12 +222,8 @@ func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *choice, files
 	}
 	var n int64
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
-		if now, err := q.GetDownload(ctx, d.ID); err == nil && made.Valid {
-			made.String = moved(made.String, d.Delivered, now.Delivered)
-		}
 		var err error
-		n, err = q.SettleDownload(ctx, dbq.SettleDownloadParams{
+		n, err = dbq.New(tx).SettleDownload(ctx, dbq.SettleDownloadParams{
 			ID: d.ID, State: string(state), Reason: reason, Delivered: made, SettledAt: sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true},
 		})
 		return err
@@ -242,21 +236,4 @@ func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *choice, files
 	}
 	s.changed(d.UserID)
 	return nil
-}
-
-// moved renames, in what a download delivers as made, each track that was
-// replaced while it was made. was is what the download delivered when its
-// preparation read it, and now what it delivers since, the same tracks in
-// the same order.
-func moved(made, was, now string) string {
-	var a, b delivered
-	if was == now || json.Unmarshal([]byte(was), &a) != nil || json.Unmarshal([]byte(now), &b) != nil {
-		return made
-	}
-	for i := range min(len(a.Tracks), len(b.Tracks)) {
-		if from, to := a.Tracks[i].Track, b.Tracks[i].Track; from != to {
-			made = strings.ReplaceAll(made, from.String(), to.String())
-		}
-	}
-	return made
 }

@@ -12,7 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/playback/dbq"
-	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 )
@@ -273,17 +272,4 @@ func (s *Downloads) downloaded(ctx context.Context, c *choice) []TrackDecision {
 		}
 	}
 	return tracks
-}
-
-// SubtitlesReplaced listens for the subtitles package replacing tracks.
-// In tx, it moves every download that asked for or delivers a replaced
-// track to the new track, so the download's status and a retry
-// name a track that exists.
-func (s *Downloads) SubtitlesReplaced(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error {
-	for _, old := range replaced {
-		if _, err := dbq.New(tx).MoveDownloadSubtitle(ctx, dbq.MoveDownloadSubtitleParams{FromTrack: old.String(), ToTrack: by.String()}); err != nil {
-			return fmt.Errorf("move downloads off subtitle %s: %w", old, err)
-		}
-	}
-	return nil
 }

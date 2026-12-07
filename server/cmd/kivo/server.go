@@ -22,7 +22,6 @@ import (
 	"github.com/mmcdole/kivo/internal/discovery"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/health"
-	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media/ffmpeg"
@@ -233,13 +232,9 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	s.subtitles = subtitles.New(db, subtitles.Deps{
 		Catalog: s.catalog, Users: s.users, Userstate: s.userstate, Settings: s.settings, Media: s.ffmpeg, Tasks: s.runner,
 		CacheDir: boot.CacheDir, SubtitleDir: filepath.Join(boot.DataDir, "subtitles"), Room: cacheRoom, Problems: s.activity,
-	}, subtitles.Options{
-		Replaced: func(ctx context.Context, tx *store.Tx, replaced []id.ID, by id.ID) error {
-			return s.downloads.SubtitlesReplaced(ctx, tx, replaced, by)
-		},
 	})
 	s.markers = markers.New(db, markers.Deps{
-		Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, Settings: s.settings, CacheDir: boot.CacheDir, Room: cacheRoom,
+		Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir, Room: cacheRoom,
 	})
 	s.identifier = identify.New(db, identify.Deps{
 		Catalog: s.catalog, Metadata: s.metadata, Userstate: s.userstate, Activity: s.activity, Tasks: s.runner, Markers: s.markers,

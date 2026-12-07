@@ -174,14 +174,8 @@ func (s *Service) storeSubtitle(ctx context.Context, file id.ID, t catalog.Subti
 		if t.ID, err = s.deps.Catalog.AddDownloadedSubtitle(ctx, tx, file, t); err != nil {
 			return err
 		}
-		if replaced, err = s.deps.Catalog.DropReplacedSubtitles(ctx, tx, file, t.ID); err != nil || len(replaced) == 0 {
-			return err
-		}
-		ids := make([]id.ID, len(replaced))
-		for i, x := range replaced {
-			ids[i] = x.ID
-		}
-		return s.replaced(ctx, tx, ids, t.ID)
+		replaced, err = s.deps.Catalog.DropReplacedSubtitles(ctx, tx, file, t.ID)
+		return err
 	})
 	if err != nil {
 		return DownloadedSubtitle{}, err

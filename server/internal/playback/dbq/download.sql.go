@@ -143,27 +143,6 @@ func (q *Queries) InsertDownload(ctx context.Context, arg InsertDownloadParams) 
 	return err
 }
 
-const moveDownloadSubtitle = `-- name: MoveDownloadSubtitle :execrows
-UPDATE download SET request = replace(request, CAST(?1 AS TEXT), CAST(?2 AS TEXT)),
-  delivered = replace(delivered, CAST(?1 AS TEXT), CAST(?2 AS TEXT))
-WHERE instr(request, CAST(?1 AS TEXT)) > 0 OR instr(delivered, CAST(?1 AS TEXT)) > 0
-`
-
-type MoveDownloadSubtitleParams struct {
-	FromTrack string
-	ToTrack   string
-}
-
-// Downloads that name a subtitle track, in what was asked and what is
-// delivered, name another instead. Track IDs are unique, so the text replaces.
-func (q *Queries) MoveDownloadSubtitle(ctx context.Context, arg MoveDownloadSubtitleParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, moveDownloadSubtitle, arg.FromTrack, arg.ToTrack)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const openDownloads = `-- name: OpenDownloads :many
 SELECT id FROM download WHERE state IN ('queued', 'preparing') ORDER BY queued_at, id
 `

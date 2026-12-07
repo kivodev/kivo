@@ -20,12 +20,3 @@ func networkFS(dir string) string {
 	}
 	return fsMagic[int64(st.Type)]
 }
-
-// freeBytes is a variable so tests can simulate a full disk.
-var freeBytes = func(dir string) (int64, bool) {
-	var st syscall.Statfs_t
-	if syscall.Statfs(dir, &st) != nil {
-		return 0, false
-	}
-	return int64(st.Bavail) * int64(st.Bsize), true
-}

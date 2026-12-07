@@ -116,7 +116,7 @@ func newFixture(t *testing.T, previews catalog.Schedule) *fixture {
 		t.Fatal(err)
 	}
 	f.settings = settings
-	f.s = New(f.b.DB, Deps{Catalog: f.b.Catalog, Settings: f.settings, Media: f.m, Tasks: f.tk, CacheDir: f.cache, SubtitleDir: t.TempDir()}, Options{})
+	f.s = New(f.b.DB, Deps{Catalog: f.b.Catalog, Settings: f.settings, Media: f.m, Tasks: f.tk, CacheDir: f.cache, SubtitleDir: t.TempDir()})
 	f.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return f
 }

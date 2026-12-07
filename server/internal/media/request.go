@@ -297,7 +297,4 @@ type SampleRequest struct {
 type SampleVideo struct {
 	Track  int   // the track's Index from Probe
 	Source Track // the track as Probe described it
-	// Accelerator decodes the keyframes on a device, with its backend's
-	// decoder. Empty decodes them on the CPU.
-	Accelerator Accelerator
 }

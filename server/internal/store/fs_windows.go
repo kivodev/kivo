@@ -19,16 +19,3 @@ func networkFS(dir string) string {
 	}
 	return "network"
 }
-
-// freeBytes is a variable so tests can simulate a full disk.
-var freeBytes = func(dir string) (int64, bool) {
-	p, err := windows.UTF16PtrFromString(dir)
-	if err != nil {
-		return 0, false
-	}
-	var free uint64
-	if windows.GetDiskFreeSpaceEx(p, &free, nil, nil) != nil {
-		return 0, false
-	}
-	return int64(free), true
-}

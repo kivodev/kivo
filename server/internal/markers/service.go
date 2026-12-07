@@ -28,7 +28,6 @@ type Media interface {
 	Sample(ctx context.Context, req media.SampleRequest) (media.Sample, error)
 	// Chromaprint reports whether Sample can fingerprint audio.
 	Chromaprint(ctx context.Context) bool
-	Capabilities() media.Capabilities
 }
 
 // Deps are the service's collaborators and folders.
@@ -36,9 +35,6 @@ type Deps struct {
 	Catalog *catalog.Catalog
 	Media   Media
 	Tasks   tasks.Enqueuer
-	// Settings holds the accelerator setting, which picks the device that
-	// may decode keyframes.
-	Settings *config.Store
 	// CacheDir is the cache/ folder. Fingerprints go in its markers/
 	// folder.
 	CacheDir string

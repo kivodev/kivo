@@ -85,12 +85,12 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 	if err != nil {
 		return Page[PlayEvent]{}, err
 	}
-	pos, more, err := after.decode(list, 1)
+	pos, more, err := after.decode(list)
 	if err != nil {
 		return Page[PlayEvent]{}, err
 	}
 	if !more {
-		pos = position{N: []int64{startDesc}}
+		pos = position{At: startDesc}
 	}
 	st := plays
 	if user.IsZero() {
@@ -105,7 +105,7 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 			positionMs int64
 		}
 		rows, err := rowsOf(ctx, tx, st, vw.args(sql.Named("player", user),
-			sql.Named("after_n", pos.N[0]), sql.Named("after_id", pos.ID[:]), sql.Named("limit", limit+1)),
+			sql.Named("after_n", pos.At), sql.Named("after_id", pos.ID[:]), sql.Named("limit", limit+1)),
 			func(r scanner, p *play) error {
 				return r.Scan(&p.ID, &p.work, &p.User, &p.Username, &p.startedAt, &p.positionMs, &p.Completed)
 			})
@@ -142,6 +142,6 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 		return Page[PlayEvent]{}, err
 	}
 	return page(items, limit, 0, func(p PlayEvent) position {
-		return position{List: list, N: []int64{p.Started.UnixMilli()}, ID: p.ID}
+		return position{List: list, At: p.Started.UnixMilli(), ID: p.ID}
 	}), nil
 }

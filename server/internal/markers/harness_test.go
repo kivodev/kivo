@@ -17,7 +17,6 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers/detect"
@@ -65,11 +64,7 @@ func TestMarkersHarness(t *testing.T) {
 	if os.Getenv("KIVO_MARKERS_CACHED") != "" {
 		m = keptOnly{m}
 	}
-	settings, err := config.Open(ctx, db, config.Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	a := New(db, Deps{Catalog: cat, Media: m, Tasks: &fakeTasks{}, Settings: settings, CacheDir: filepath.Join(dir, "cache")})
+	a := New(db, Deps{Catalog: cat, Media: m, Tasks: &fakeTasks{}, CacheDir: filepath.Join(dir, "cache")})
 	list := filepath.Join(dir, "seasons.txt")
 	if l := os.Getenv("KIVO_MARKERS_SEASONS"); l != "" {
 		list = l
@@ -334,7 +329,7 @@ func readPictures(ctx context.Context, a *Service, f seasonFile, language string
 	}
 	var video *media.SampleVideo
 	if v, ok := f.File.VideoTrack(); ok {
-		video = &media.SampleVideo{Track: v.Index, Source: v, Accelerator: a.decoder(v)}
+		video = &media.SampleVideo{Track: v.Index, Source: v}
 	}
 	d := f.Probe.Duration
 	var r detect.Fingerprint

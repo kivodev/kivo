@@ -22,17 +22,12 @@ func (r *Runner) Sample(ctx context.Context, req media.SampleRequest) (media.Sam
 	if req.Length <= 0 {
 		return media.Sample{}, refuse(op, unsupported("an empty stretch"))
 	}
-	var dev *device
 	if v := req.Video; v != nil {
 		if v.Source.Width <= 0 || v.Source.Height <= 0 {
 			return media.Sample{}, refuse(op, unsupported("the source's size is unknown"))
 		}
-		var err error
-		if dev, err = r.device(v.Accelerator); err != nil {
-			return media.Sample{}, refuse(op, err)
-		}
 	}
-	args, g := sampleArgs(req, dev)
+	args, g := sampleArgs(req)
 	log := newSampleLog(req.Start, g)
 	out, err := run(ctx, op, media.ErrSourceUnreadable, r.ffmpeg, args, spawn{background: true, log: log.line})
 	if err != nil {
@@ -69,18 +64,14 @@ type sampleGraph struct {
 // sampleArgs reads the stretch once. The audio goes through silencedetect
 // into the Chromaprint muxer on stdout. With req.Video, every keyframe goes
 // through blackframe at each black level and through signalstats, printed
-// to the log. When dev isn't the CPU, the device decodes and scales the
-// keyframes.
-func sampleArgs(req media.SampleRequest, dev *device) ([]string, sampleGraph) {
+// to the log.
+func sampleArgs(req media.SampleRequest) ([]string, sampleGraph) {
 	args := []string{"-hide_banner", "-nostats", "-loglevel", "info", "-nostdin", "-threads", "1"}
 	var g sampleGraph
 	var chain []string
 	if v := req.Video; v != nil {
 		args = append(args, "-skip_frame", "nokey")
-		chain, g = sampleChain(v.Source, dev)
-		if dev.b != software {
-			args = append(append(args, dev.b.init(dev.node)...), dev.b.decode...)
-		}
+		chain, g = sampleChain(v.Source)
 	}
 	args = append(args, "-ss", seconds(req.Start), "-t", seconds(req.Length))
 	args = appendInput(args, req.Path)
@@ -94,24 +85,15 @@ func sampleArgs(req media.SampleRequest, dev *device) ([]string, sampleGraph) {
 }
 
 // sampleChain returns the keyframes' video chain. It sets their color
-// properties, crops the center, scales to media.SampleWidth and converts to
-// 8-bit 4:2:0. Those steps run on dev when it's a device. The measuring
-// then runs on the CPU.
-func sampleChain(src media.Track, dev *device) ([]string, sampleGraph) {
+// properties, crops the center, scales to media.SampleWidth, converts to
+// 8-bit 4:2:0, and measures black frames and luminance/saturation stats.
+func sampleChain(src media.Track) ([]string, sampleGraph) {
 	crop := "crop=trunc(iw*0.9/2)*2:trunc(ih*0.8/2)*2"
-	chain := []string{colorParams(src, false)}
-	if dev.b == software {
-		chain = append(chain, crop, fmt.Sprintf("scale=%d:-2:flags=area", media.SampleWidth), "format=yuv420p")
-	} else {
-		// The frame is scaled whole on the device, so the crop keeps about
-		// SampleWidth pixels. Split on commas because a backend's scale can
-		// return multiple filters (e.g. QSV's hwmap,vpp_qsv), and len(chain)
-		// is used below as ffmpeg's Parsed_<name>_<N> filter index.
-		w, h := fit(src.Width, src.Height, media.SampleWidth*10/9, 0)
-		if sc := dev.b.scale(w, h, true); sc != "" {
-			chain = append(chain, strings.Split(sc, ",")...)
-		}
-		chain = append(chain, "hwdownload", "format=nv12", crop, "format=yuv420p")
+	chain := []string{
+		colorParams(src, false),
+		crop,
+		fmt.Sprintf("scale=%d:-2:flags=area", media.SampleWidth),
+		"format=yuv420p",
 	}
 	var g sampleGraph
 	for i, level := range media.BlackLevels {

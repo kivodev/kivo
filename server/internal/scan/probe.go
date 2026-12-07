@@ -23,7 +23,6 @@ import (
 	"github.com/mmcdole/kivo/internal/media/container"
 	"github.com/mmcdole/kivo/internal/scan/dbq"
 	"github.com/mmcdole/kivo/internal/tasks"
-	"golang.org/x/sync/errgroup"
 )
 
 // probeAtOnce is how many files a library's scan probes at once.
@@ -41,25 +40,30 @@ func (s *Scanner) probeAll(ctx context.Context, lib catalog.Library) error {
 	var mu sync.Mutex
 	done := 0
 	tasks.Progress(ctx, StepProbe, 0, len(files))
-	g, gctx := errgroup.WithContext(ctx)
-	g.SetLimit(probeAtOnce)
+	sem := make(chan struct{}, probeAtOnce)
+	var wg sync.WaitGroup
+loop:
 	for _, f := range files {
-		g.Go(func() error {
-			err := s.probeFile(gctx, lib, f)
-			if gctx.Err() != nil {
-				return gctx.Err()
+		select {
+		case sem <- struct{}{}:
+		case <-ctx.Done():
+			break loop
+		}
+		wg.Go(func() {
+			defer func() { <-sem }()
+			if err := s.probeFile(ctx, lib, f); err != nil && ctx.Err() == nil {
+				slog.WarnContext(ctx, "scan: file left for the next scan", "file", f, "err", err)
 			}
-			if err != nil {
-				slog.WarnContext(gctx, "scan: file left for the next scan", "file", f, "err", err)
+			if ctx.Err() == nil {
+				mu.Lock()
+				done++
+				tasks.Progress(ctx, StepProbe, done, len(files))
+				mu.Unlock()
 			}
-			mu.Lock()
-			done++
-			tasks.Progress(ctx, StepProbe, done, len(files))
-			mu.Unlock()
-			return nil
 		})
 	}
-	return g.Wait()
+	wg.Wait()
+	return ctx.Err()
 }
 
 // probeFile probes a file, detects a move, and stores the result if the

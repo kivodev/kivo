@@ -24,7 +24,6 @@ type fakeMedia struct {
 	// sample answers a SampleRequest. When it is nil, Sample reads nothing.
 	sample        func(media.SampleRequest) (media.Sample, error)
 	noChromaprint bool
-	caps          media.Capabilities
 }
 
 func (m *fakeMedia) Sample(_ context.Context, req media.SampleRequest) (media.Sample, error) {
@@ -41,8 +40,6 @@ func (m *fakeMedia) Sample(_ context.Context, req media.SampleRequest) (media.Sa
 }
 
 func (m *fakeMedia) Chromaprint(context.Context) bool { return !m.noChromaprint }
-
-func (m *fakeMedia) Capabilities() media.Capabilities { return m.caps }
 
 // fakeTasks records the items asked for.
 type fakeTasks struct {

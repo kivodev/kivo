@@ -1,20 +1,16 @@
 package markers
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/markers/detect"
@@ -160,7 +156,7 @@ func (s *Service) fingerprint(ctx context.Context, f fileToRead, language string
 		length := min(time.Duration(float64(d)*tailShare), tailMax)
 		req := media.SampleRequest{Path: f.File.Path(), AudioTrack: audio, Start: d - length, Length: length}
 		if v, ok := f.File.VideoTrack(); ok {
-			req.Video = &media.SampleVideo{Track: v.Index, Source: v, Accelerator: s.decoder(v)}
+			req.Video = &media.SampleVideo{Track: v.Index, Source: v}
 		}
 		fp.Tail, err = s.sample(ctx, req)
 	}
@@ -168,45 +164,15 @@ func (s *Service) fingerprint(ctx context.Context, f fileToRead, language string
 }
 
 // sample reads one stretch, within a deadline of its length plus
-// readSlack. If a device fails to decode the keyframes, they are read again
-// on the CPU.
+// readSlack.
 func (s *Service) sample(ctx context.Context, req media.SampleRequest) (*detect.Window, error) {
-	read := func(req media.SampleRequest) (media.Sample, error) {
-		ctx, cancel := context.WithTimeout(ctx, req.Length+readSlack)
-		defer cancel()
-		return s.deps.Media.Sample(ctx, req)
-	}
-	got, err := read(req)
-	if err != nil && ctx.Err() == nil && req.Video != nil && req.Video.Accelerator != "" {
-		slog.InfoContext(ctx, "markers: keyframes not decoded on the device, so on the CPU", "accelerator", req.Video.Accelerator, "err", err)
-		req.Video.Accelerator = ""
-		got, err = read(req)
-	}
+	ctx, cancel := context.WithTimeout(ctx, req.Length+readSlack)
+	defer cancel()
+	got, err := s.deps.Media.Sample(ctx, req)
 	if err != nil {
 		return nil, err
 	}
 	return &detect.Window{Start: req.Start, Points: detect.PackPoints(got.Points), Silences: got.Silences, Keyframes: got.Keyframes}, nil
-}
-
-// decoder returns the accelerator that decodes a video track's keyframes,
-// as the accelerator setting allows. It picks the first accelerator that
-// decodes the track's format, among the backends that can hand frames to
-// the CPU. It returns "" to decode on the CPU.
-func (s *Service) decoder(v media.Track) media.Accelerator {
-	setting := s.deps.Settings.Get().Accelerator
-	if setting == config.AcceleratorNone {
-		return ""
-	}
-	format := media.VideoFormat{Codec: v.Codec, BitDepth: cmp.Or(v.BitDepth, 8)}
-	for _, c := range s.deps.Media.Capabilities().Accelerators {
-		if setting != config.AcceleratorAuto && string(c.Accelerator) != setting {
-			continue
-		}
-		if (c.Backend == media.VAAPI || c.Backend == media.QSV || c.Backend == media.NVENC) && slices.Contains(c.Decoders, format) {
-			return c.Accelerator
-		}
-	}
-	return ""
 }
 
 // audioTrack returns the audio track a file is fingerprinted from. It is

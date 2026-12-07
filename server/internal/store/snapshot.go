@@ -11,7 +11,12 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/mmcdole/kivo/internal/health"
 )
+
+// freeSpace is a variable so tests can simulate a full disk.
+var freeSpace = health.FreeSpace
 
 // Snapshot writes a consistent copy of the database to dst. It checks for
 // free space of twice the database size and runs quick_check. It then
@@ -22,7 +27,7 @@ func (db *DB) Snapshot(ctx context.Context, dst string) error {
 	if err != nil {
 		return err
 	}
-	if free, ok := freeBytes(filepath.Dir(dst)); ok && free < 2*size {
+	if free, err := freeSpace(filepath.Dir(dst)); err == nil && free < uint64(2*size) {
 		return fmt.Errorf("%w: snapshot needs %d bytes at %s, %d free", ErrLowSpace, 2*size, filepath.Dir(dst), free)
 	}
 
