@@ -95,12 +95,10 @@ func New(db *store.DB, d Deps) *Identifier {
 
 // TaskIdentifyMedia identifies folders, with each item a file whose folder
 // needs identifying. A file needs it when it is probed but not identified at
-// its generation. Items are done as they're enqueued: by a scan as it ends,
-// and by a refresh or an edit that sends a work's folders back. The task also
-// looks for files left pending as the server starts and then each hour, which
-// is when a folder that met a provider outage or couldn't be read is tried
-// again. It is a step of a library's scan, so it has no row of its own: what
-// a scan asked for shows on the scan's row, and nothing else shows.
+// its generation. Scans identify their own newly probed files inline via
+// Scanned; this hidden task handles folders sent back by a refresh or edit,
+// and retries folders left pending after a provider outage or read error on
+// startup and each hour.
 const (
 	TaskIdentifyMedia = "identify-media"
 	stepIdentify      = "identify"

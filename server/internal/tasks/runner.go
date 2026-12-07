@@ -365,9 +365,8 @@ func (r *Runner) Start(ctx context.Context, name string) error {
 
 // Stop stops a task. It cancels the work in flight, which stays pending,
 // drops the items enqueued, and ends the run. Given items, it stops only
-// those, as when one library's scan is stopped. Either way it also stops
-// what its steps were asked to do by the items it stops. A task whose work
-// always finishes returns ErrNotStoppable.
+// those, as when one library's scan is stopped. A task whose work always
+// finishes returns ErrNotStoppable.
 func (r *Runner) Stop(ctx context.Context, name string, items ...id.ID) error {
 	r.mu.Lock()
 	t := r.listedLocked(name)

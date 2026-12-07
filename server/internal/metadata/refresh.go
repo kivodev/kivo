@@ -148,17 +148,6 @@ func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 // locked fields, and NFO fields are laid over the provider's here.
 //
 // fr is how fresh the providers' cached answers must be.
-// refreshPlan holds everything a refresh prepared before opening its write
-// transaction.
-type refreshPlan struct {
-	meta     *catalog.WorkMetadata
-	photos   []photoPlan
-	trailers []trailerPlan
-	artwork  artworkPlan
-	coll     collectionPlan
-	later    error // a book provider's outage, returned after the local data is written
-}
-
 func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
 	w, err := s.deps.Catalog.Work(ctx, work)
 	if err != nil {
@@ -172,6 +161,17 @@ func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
 		return err
 	}
 	return s.commitRefresh(ctx, work, plan)
+}
+
+// refreshPlan holds everything a refresh prepared before opening its write
+// transaction.
+type refreshPlan struct {
+	meta     *catalog.WorkMetadata
+	photos   []photoPlan
+	trailers []trailerPlan
+	artwork  artworkPlan
+	coll     collectionPlan
+	later    error // a book provider's outage, returned after the local data is written
 }
 
 func (s *Service) planRefresh(ctx context.Context, w catalog.Work, fr freshness) (refreshPlan, error) {

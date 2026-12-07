@@ -168,7 +168,7 @@ func (s *Service) wake(ctx context.Context, pl *play, reportStopped bool) error 
 		}
 		return ErrNoPlay
 	}
-	activated, err := s.wakeLocked(pl, user.Limits.StreamLimit, reportStopped, time.Now())
+	activated, err := s.activate(pl, user.Limits.StreamLimit, reportStopped, time.Now())
 	if err != nil {
 		return err
 	}
@@ -178,7 +178,7 @@ func (s *Service) wake(ctx context.Context, pl *play, reportStopped bool) error 
 	return nil
 }
 
-func (s *Service) wakeLocked(pl *play, limit int, reportStopped bool, now time.Time) (activated bool, err error) {
+func (s *Service) activate(pl *play, limit int, reportStopped bool, now time.Time) (activated bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {

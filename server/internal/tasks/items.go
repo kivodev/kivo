@@ -208,8 +208,7 @@ func (w *items) nextListedLocked() *item {
 // is freed and the current pass marks it done, if it came from that pass
 // or was enqueued. If it settled, the current pass's run counts it. If it
 // was enqueued again while in flight, it goes back in line. Otherwise the
-// task counts it settled if it settled, and its owner, if it has one,
-// counts it done.
+// task counts it settled if it settled.
 func (r *Runner) do(t *task, it *item) {
 	err := guard(it.ctx, func() error { return t.items.Do(it.ctx, it.id) }, "task", t.Name, "item", it.id)
 	cancelled := it.ctx.Err() != nil

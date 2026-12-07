@@ -142,22 +142,6 @@ func (t *tmdb) describe(ctx context.Context, r workRef, lang string, fr freshnes
 	return d, nil
 }
 
-// baseDescription fills the fields shared by movie and series descriptions.
-func baseDescription(title, origTitle, origLang, releaseDate, overview string,
-	genres, companies, tags []tmdbName, credits tmdbCredits, community *catalog.CommunityRating,
-	imgs tmdbImageSet, videos []tmdbVideo, recs tmdbRecommendations, lang string,
-) *description {
-	return &description{
-		Title: title, OriginalTitle: origTitle, OriginalLanguage: origLang,
-		ReleaseDate: releaseDate, Overview: overview,
-		Genres: tmdbNames(genres), Companies: tmdbNames(companies), Tags: tmdbNames(tags),
-		ContentRatings: map[string]string{},
-		Cast:           castOf(credits.Cast), Crew: crewOf(credits.Crew),
-		Community: community, Images: imagesOf(imgs, origLang),
-		Trailers: trailersOf(videos, lang), Recommendations: recs.ids(),
-	}
-}
-
 func (t *tmdb) describeMovie(ctx context.Context, tmdbID, lang string) (*description, error) {
 	m, err := t.movie(ctx, tmdbID, lang)
 	if err != nil {
@@ -168,12 +152,16 @@ func (t *tmdb) describeMovie(ctx context.Context, tmdbID, lang string) (*descrip
 		return nil, err
 	}
 	tr := translated(m.Translations, m.OriginalLanguage)
-	d := baseDescription(
-		cmp.Or(m.Title, tr.Data.Title, m.OriginalTitle), m.OriginalTitle, m.OriginalLanguage,
-		m.ReleaseDate, cmp.Or(m.Overview, tr.Data.Overview),
-		m.Genres, m.ProductionCompanies, m.Keywords.Keywords, m.Credits, m.community(),
-		imgs, m.Videos.Results, m.Recommendations, lang,
-	)
+	d := &description{
+		Title:         cmp.Or(m.Title, tr.Data.Title, m.OriginalTitle),
+		OriginalTitle: m.OriginalTitle, OriginalLanguage: m.OriginalLanguage,
+		ReleaseDate: m.ReleaseDate, Overview: cmp.Or(m.Overview, tr.Data.Overview),
+		Genres: tmdbNames(m.Genres), Companies: tmdbNames(m.ProductionCompanies), Tags: tmdbNames(m.Keywords.Keywords),
+		ContentRatings: map[string]string{},
+		Cast:           castOf(m.Credits.Cast), Crew: crewOf(m.Credits.Crew),
+		Community: m.community(), Images: imagesOf(imgs, m.OriginalLanguage),
+		Trailers: trailersOf(m.Videos.Results, lang), Recommendations: m.Recommendations.ids(),
+	}
 	for _, a := range m.AlternativeTitles.Titles {
 		d.AltTitles = append(d.AltTitles, a.Title)
 	}
@@ -209,12 +197,16 @@ func (t *tmdb) describeSeries(ctx context.Context, sr *tmdbSeries, lang string) 
 		return nil, err
 	}
 	tr := translated(sr.Translations, sr.OriginalLanguage)
-	d := baseDescription(
-		cmp.Or(sr.Name, tr.Data.Name, sr.OriginalName), sr.OriginalName, sr.OriginalLanguage,
-		sr.FirstAirDate, cmp.Or(sr.Overview, tr.Data.Overview),
-		sr.Genres, sr.Networks, sr.Keywords.Results, sr.Credits, sr.community(),
-		imgs, sr.Videos.Results, sr.Recommendations, lang,
-	)
+	d := &description{
+		Title:         cmp.Or(sr.Name, tr.Data.Name, sr.OriginalName),
+		OriginalTitle: sr.OriginalName, OriginalLanguage: sr.OriginalLanguage,
+		ReleaseDate: sr.FirstAirDate, Overview: cmp.Or(sr.Overview, tr.Data.Overview),
+		Genres: tmdbNames(sr.Genres), Companies: tmdbNames(sr.Networks), Tags: tmdbNames(sr.Keywords.Results),
+		ContentRatings: map[string]string{},
+		Cast:           castOf(sr.Credits.Cast), Crew: crewOf(sr.Credits.Crew),
+		Community: sr.community(), Images: imagesOf(imgs, sr.OriginalLanguage),
+		Trailers: trailersOf(sr.Videos.Results, lang), Recommendations: sr.Recommendations.ids(),
+	}
 	for _, a := range sr.AlternativeTitles.Results {
 		d.AltTitles = append(d.AltTitles, a.Title)
 	}

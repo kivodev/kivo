@@ -162,14 +162,12 @@ type Status struct {
 	// task.
 	Every time.Duration
 	// Running is true while the task has items in flight or enqueued, or
-	// has a run working, or a step of it has items left that its items
-	// asked for.
+	// has a run working.
 	Running bool
 	// Step is what the running task is doing.
 	Step string
 	// Done of Total is how far the running task has got. For an item run
-	// it is the items done out of those done plus those left. For a step
-	// it is the step's items done out of those its items asked for.
+	// it is the items done out of those done plus those left.
 	Done, Total int
 	// PendingCount is how many items are left for the next run, while no
 	// run is working.

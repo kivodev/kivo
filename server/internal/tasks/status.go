@@ -103,10 +103,7 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 // those plus the items left: everything pending while its run is working,
 // otherwise the items in line or in flight. A count of one is left out, so
 // a single item shows only its step. With no count, progress is that of
-// the first item in flight, if it reports any. With no work of its own
-// going on, the task runs while a step of it has items left that its items
-// asked for: it is on that step, with the step's items done out of all
-// those asked for.
+// the first item in flight, if it reports any.
 func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Time) error {
 	r.mu.Lock()
 	w := t.items
