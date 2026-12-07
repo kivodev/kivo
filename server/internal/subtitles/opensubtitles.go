@@ -392,3 +392,9 @@ func (o *openSubtitles) refused(st config.Settings) string {
 	}
 	return ""
 }
+
+// Refused says what OpenSubtitles refuses of the saved credentials: "key",
+// "account", or "" while it refuses neither.
+func (s *Service) Refused() string {
+	return s.openSubtitles.refused(s.deps.Settings.Get())
+}

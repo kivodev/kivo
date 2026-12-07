@@ -17,9 +17,6 @@ import (
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
-// fromFingerprint is the source of a marker that detection found.
-const fromFingerprint = "fingerprint"
-
 // What detection decided for a file, as its marker_file row records it.
 const (
 	decidedDone = "done" // it found markers
@@ -186,7 +183,7 @@ func storeFile(ctx context.Context, q *dbq.Queries, f seasonFile, found []detect
 	}
 	for _, m := range found {
 		err := q.InsertMarker(ctx, dbq.InsertMarkerParams{
-			FileID: f.ID, Generation: f.Generation, Kind: m.Kind, Source: fromFingerprint,
+			FileID: f.ID, Generation: f.Generation, Kind: m.Kind, Source: string(FingerprintSource),
 			StartMs: m.Start.Milliseconds(), EndMs: sql.NullInt64{Int64: m.End.Milliseconds(), Valid: true},
 			Final: m.Final, Reason: m.Reason,
 		})

@@ -19,7 +19,10 @@ import (
 // timeline. An admin's marker with no end says the episode has no marker
 // of that kind.
 func (s *Service) Markers(ctx context.Context, work id.ID, parts []catalog.File) ([]catalog.Chapter, []Marker) {
-	kind := s.workKind(ctx, work)
+	return s.markersFor(ctx, s.workKind(ctx, work), parts)
+}
+
+func (s *Service) markersFor(ctx context.Context, kind catalog.WorkKind, parts []catalog.File) ([]catalog.Chapter, []Marker) {
 	cs, ms := chapters(kind, parts)
 	if kind != catalog.KindEpisode {
 		return cs, ms
@@ -97,7 +100,7 @@ func (s *Service) WorkMarkers(ctx context.Context, work id.ID) (map[id.ID][]Mark
 			}
 			parts = append(parts, f)
 		}
-		_, out[v.ID] = s.Markers(ctx, work, parts)
+		_, out[v.ID] = s.markersFor(ctx, kind, parts)
 	}
 	return out, nil
 }

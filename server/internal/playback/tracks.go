@@ -134,9 +134,13 @@ func (s *Service) ChooseTracks(ctx context.Context, v users.Viewer, work id.ID, 
 	if series.IsZero() {
 		return ErrNotFound
 	}
-	files, err := s.firstParts(ctx, work)
+	parts, err := s.firstParts(ctx, work)
 	if err != nil {
 		return err
+	}
+	files := make([]catalog.File, len(parts))
+	for i, p := range parts {
+		files[i] = p.file
 	}
 	if c, err = picked(c, files, pick); err != nil {
 		return err
@@ -175,14 +179,19 @@ func picked(c userstate.TrackChoice, files []catalog.File, pick TrackPick) (user
 	return c, nil
 }
 
+type versionFile struct {
+	version id.ID
+	file    catalog.File
+}
+
 // firstParts returns the first part's file of each of a work's versions,
 // which hold the tracks its plays choose from.
-func (s *Service) firstParts(ctx context.Context, work id.ID) ([]catalog.File, error) {
+func (s *Service) firstParts(ctx context.Context, work id.ID) ([]versionFile, error) {
 	versions, err := s.deps.Catalog.VersionsOf(ctx, work)
 	if err != nil {
 		return nil, err
 	}
-	var out []catalog.File
+	var out []versionFile
 	for _, ver := range versions {
 		if len(ver.Parts) == 0 {
 			continue
@@ -191,7 +200,7 @@ func (s *Service) firstParts(ctx context.Context, work id.ID) ([]catalog.File, e
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, f)
+		out = append(out, versionFile{version: ver.ID, file: f})
 	}
 	return out, nil
 }
@@ -226,22 +235,15 @@ func (s *Service) Preferred(ctx context.Context, v users.Viewer, work id.ID) (Pr
 		return Preferred{}, err
 	}
 	p := s.prefsFor(ctx, u, work)
-	versions, err := s.deps.Catalog.VersionsOf(ctx, work)
+	parts, err := s.firstParts(ctx, work)
 	if err != nil {
 		return Preferred{}, err
 	}
 	out := Preferred{Versions: map[id.ID]Tracks{}, Defaults: map[id.ID]Tracks{}, Remembers: !p.series.IsZero(), Remembered: p.choice != nil}
 	defaults := p
 	defaults.choice = nil
-	for _, ver := range versions {
-		if len(ver.Parts) == 0 {
-			continue
-		}
-		f, err := s.deps.Catalog.File(ctx, ver.Parts[0])
-		if err != nil {
-			return Preferred{}, err
-		}
-		out.Versions[ver.ID], out.Defaults[ver.ID] = preferredTracks(f, p), preferredTracks(f, defaults)
+	for _, vf := range parts {
+		out.Versions[vf.version], out.Defaults[vf.version] = preferredTracks(vf.file, p), preferredTracks(vf.file, defaults)
 	}
 	return out, nil
 }

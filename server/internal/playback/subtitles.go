@@ -46,17 +46,6 @@ func subtitleFileCodec(x catalog.SubtitleFile) media.Codec {
 	return media.Codec(catalog.SubtitleCodec(x.Format))
 }
 
-// subtitleSource finds a subtitle track among a file's embedded tracks and
-// its subtitle files, which sit next to it or were downloaded for it.
-func subtitleSource(f catalog.File, track id.ID) (SubtitleSource, bool) {
-	subs := subtitleSources(f)
-	i := slices.IndexFunc(subs, func(s SubtitleSource) bool { return s.Track == track })
-	if i < 0 {
-		return SubtitleSource{}, false
-	}
-	return subs[i], true
-}
-
 // subtitleSources lists a file's subtitle tracks, embedded and then its
 // subtitle files, as Decide sees them before they're looked up as prepared.
 func subtitleSources(f catalog.File) []SubtitleSource {
@@ -234,7 +223,8 @@ func (s *planner) textTracks(ctx context.Context, c *choice) []transcode.TextTra
 		if t.Type != media.Subtitle || t.Track.IsZero() || t.Delivery == DeliverExternal || t.Delivery == DeliverStream || t.Selected {
 			continue
 		}
-		if src, ok := subtitleSource(c.files[0], t.Track); ok && formatOf(src.Codec).Text() {
+		i := slices.IndexFunc(c.input.Source.Subtitles, func(src SubtitleSource) bool { return src.Track == t.Track })
+		if i >= 0 && formatOf(c.input.Source.Subtitles[i].Codec).Text() {
 			out = append(out, s.textTrack(ctx, c, t.Track))
 		}
 	}

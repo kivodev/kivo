@@ -89,25 +89,44 @@ func (s *Service) Styled(ctx context.Context, file id.ID) ([]string, bool, error
 	if err != nil {
 		return nil, false, err
 	}
-	dir := s.results.Path(file, cur)
-	if _, err := os.Stat(dir); err != nil {
-		return nil, false, nil
-	}
-	names, err := readFontsList(filepath.Join(dir, fontsList))
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, true, nil // the file needs no fonts
-	}
-	if err != nil {
+	names, ok, err := s.storedFonts(file, cur)
+	if !ok || err != nil {
 		return nil, false, err
 	}
-	if !s.allFontsStored(names) {
-		return nil, false, nil
+	if len(names) == 0 {
+		return nil, true, nil
 	}
 	paths := make([]string, len(names))
 	for i, n := range names {
 		paths[i] = s.fontPath(n)
 	}
 	return paths, true, nil
+}
+
+// complete reports whether a file's subtitles are extracted at a
+// generation, and every font the result lists is in the store.
+func (s *Service) complete(file id.ID, gen int64) (bool, error) {
+	_, ok, err := s.storedFonts(file, gen)
+	return ok, err
+}
+
+// storedFonts reports whether a file's subtitles are extracted at gen with
+// every font they list present in the store, and returns those font names.
+func (s *Service) storedFonts(file id.ID, gen int64) ([]string, bool, error) {
+	if !s.results.Has(file, gen) {
+		return nil, false, nil
+	}
+	names, err := readFontsList(filepath.Join(s.results.Path(file, gen), fontsList))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil, true, nil // extracted, and no fonts are needed
+	case err != nil:
+		return nil, false, err
+	}
+	if !s.allFontsStored(names) {
+		return nil, false, nil
+	}
+	return names, true, nil
 }
 
 // Font is a stored font to serve: its bytes, and the content type detected
@@ -258,6 +277,7 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
+	var checkedComplete bool
 	switch settled.State {
 	case "failed":
 		return fmt.Errorf("%w: %s", ErrUnextractable, settled.Reason.String)
@@ -265,6 +285,7 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 		if ok, err := s.complete(f.ID, f.Generation); ok || err != nil {
 			return err
 		}
+		checkedComplete = true
 	}
 	req := media.SubtitlesRequest{Path: f.Path()}
 	for _, t := range f.Tracks {
@@ -275,13 +296,14 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	if len(req.Tracks) == 0 {
 		return s.settle(ctx, f, nil) // nothing embedded to extract
 	}
-	ok, err := s.complete(f.ID, f.Generation)
-	switch {
-	case err != nil:
-		return err
-	case ok:
-		return s.settle(ctx, f, nil)
-	case s.results.Has(f.ID, f.Generation):
+	if !checkedComplete {
+		if ok, err := s.complete(f.ID, f.Generation); err != nil {
+			return err
+		} else if ok {
+			return s.settle(ctx, f, nil)
+		}
+	}
+	if s.results.Has(f.ID, f.Generation) {
 		// The store lost some of its fonts, so extract the file again.
 		slog.DebugContext(ctx, "subtitles: subtitle fonts missing, extracting again", "file", f.ID)
 		if err := os.RemoveAll(s.results.Path(f.ID, f.Generation)); err != nil {
@@ -291,6 +313,13 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	if err := s.room.Check(); err != nil {
 		return err
 	}
+	return s.extractFiles(ctx, f, req)
+}
+
+// extractFiles runs ffmpeg to extract req into a temporary directory, converts
+// text tracks to WebVTT, copies embedded fonts, commits the cache entry, and
+// marks the file settled.
+func (s *Service) extractFiles(ctx context.Context, f catalog.File, req media.SubtitlesRequest) error {
 	tmp, err := cachedir.MakeTemp(s.results.Dir)
 	if err != nil {
 		return s.room.Err(err)
@@ -393,37 +422,46 @@ func copyFonts(f catalog.File, dir string) (map[string]string, error) {
 	}
 	out := map[string]string{}
 	err = container.CopyAttachments(src, st.Size(), want, func(i int, data io.Reader) error {
-		p := filepath.Join(dir, strconv.Itoa(i))
-		w, err := os.Create(p)
-		if err != nil {
+		name, p, ok, err := extractFont(f.ID, dir, i, f.Attachments[i], data)
+		if err != nil || !ok {
 			return err
 		}
-		h := sha256.New()
-		_, err = io.Copy(io.MultiWriter(w, h), data)
-		head := make([]byte, 4)
-		if err == nil {
-			if _, err = w.ReadAt(head, 0); errors.Is(err, io.EOF) {
-				err = nil // the attachment is shorter than any font's magic number
-			}
-		}
-		if cerr := w.Close(); err == nil {
-			err = cerr
-		}
-		if err != nil {
-			return err
-		}
-		at := f.Attachments[i]
-		if got := hex.EncodeToString(h.Sum(nil)); got != at.SHA256 {
-			slog.Warn("subtitles: font attachment changed since the file was probed", "file", f.ID, "attachment", i)
-			return nil
-		}
-		out[at.SHA256+fontExt(head)] = p
+		out[name] = p
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// extractFont writes one font attachment to dir and checks its SHA-256 against
+// the hash recorded at probe time. ok is false if the file changed since probe.
+func extractFont(file id.ID, dir string, i int, at catalog.Attachment, data io.Reader) (name, path string, ok bool, err error) {
+	path = filepath.Join(dir, strconv.Itoa(i))
+	w, err := os.Create(path)
+	if err != nil {
+		return "", "", false, err
+	}
+	h := sha256.New()
+	_, err = io.Copy(io.MultiWriter(w, h), data)
+	head := make([]byte, 4)
+	if err == nil {
+		if _, err = w.ReadAt(head, 0); errors.Is(err, io.EOF) {
+			err = nil // the attachment is shorter than any font's magic number
+		}
+	}
+	if cerr := w.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return "", "", false, err
+	}
+	if got := hex.EncodeToString(h.Sum(nil)); got != at.SHA256 {
+		slog.Warn("subtitles: font attachment changed since the file was probed", "file", file, "attachment", i)
+		return "", "", false, nil
+	}
+	return at.SHA256 + fontExt(head), path, true, nil
 }
 
 // fontExt is the extension a font is stored with, chosen from its first

@@ -8,6 +8,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/markers/detect"
 )
 
@@ -32,23 +33,34 @@ type seasonFile struct {
 	fingerprint *detect.Fingerprint
 }
 
+// seasonRows reads a season's header and file rows when its library finds
+// markers. When the season is gone, empty, or its library disables markers,
+// rows is nil with no error.
+func (s *Service) seasonRows(ctx context.Context, season id.ID) (dbq.SeasonRow, []dbq.SeasonFilesRow, error) {
+	r, err := s.q.Season(ctx, season)
+	if errors.Is(err, sql.ErrNoRows) {
+		return dbq.SeasonRow{}, nil, nil
+	}
+	if err != nil {
+		return dbq.SeasonRow{}, nil, err
+	}
+	rows, err := s.q.SeasonFiles(ctx, season)
+	if err != nil || len(rows) == 0 {
+		return dbq.SeasonRow{}, nil, err
+	}
+	lib, err := s.deps.Catalog.Library(ctx, rows[0].LibraryID)
+	if err != nil || lib.Markers == catalog.Never {
+		return dbq.SeasonRow{}, nil, err
+	}
+	return r, rows, nil
+}
+
 // season reads a season and its episodes' files, if its library finds
 // markers. Otherwise it returns an empty seasonFiles. A file of several
 // episodes is listed once.
 func (s *Service) season(ctx context.Context, season id.ID) (seasonFiles, error) {
-	r, err := s.q.Season(ctx, season)
-	if errors.Is(err, sql.ErrNoRows) {
-		return seasonFiles{}, nil
-	}
-	if err != nil {
-		return seasonFiles{}, err
-	}
-	rows, err := s.q.SeasonFiles(ctx, season)
+	r, rows, err := s.seasonRows(ctx, season)
 	if err != nil || len(rows) == 0 {
-		return seasonFiles{}, err
-	}
-	lib, err := s.deps.Catalog.Library(ctx, rows[0].LibraryID)
-	if err != nil || lib.Markers == catalog.Never {
 		return seasonFiles{}, err
 	}
 	sn := seasonFiles{id: season, number: int(r.SeasonNumber.Int64), language: r.OriginalLanguage}

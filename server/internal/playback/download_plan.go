@@ -84,7 +84,6 @@ func (s *Downloads) plan(ctx context.Context, user id.ID, prefs trackPrefs, r Do
 	if c.input.Source.Video == nil {
 		c.input.Quality = DownloadQuality{Name: "original"} // a book is always its original
 	}
-	c.styled = s.styledOf(ctx, c.files[0])
 	return &c, nil
 }
 
@@ -245,7 +244,7 @@ func (s *Downloads) subtitleToExtract(ctx context.Context, c *choice) bool {
 		t.Delivery == DeliverBurn && !formatOf(sub.Codec).Text() {
 		return false
 	}
-	return !s.prepared(ctx, c.files[0], *sub, s.styledOf(ctx, c.files[0]))
+	return !s.prepared(ctx, c.files[0], *sub, c.styled)
 }
 
 // downloaded is a choice's tracks as an app plays its download offline. A

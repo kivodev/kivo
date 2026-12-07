@@ -134,18 +134,47 @@ func defaultVersion(versions []catalog.Version, last id.ID) []catalog.Version {
 // missing file, or without a track the request chooses. That way a chosen
 // track's ID selects its version when the request names none.
 func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartRequest, prefs trackPrefs, base Input) (*choice, error) {
-	c := &choice{work: r.Work, version: v}
+	files, ok, err := s.loadVersionFiles(ctx, v)
+	if err != nil || !ok {
+		return nil, err
+	}
+	src, audio, st, ok := s.buildSource(ctx, files[0], r, prefs, base.Target)
+	if !ok {
+		return nil, nil
+	}
+	c := &choice{work: r.Work, version: v, files: files, styled: st, input: base}
+	c.input.Source = src
+	c.decision = Decide(c.input)
+	if r.AudioTrack == nil && c.decision.Delivery != DeliverFile {
+		c.playableAudio(audio)
+	}
+	if c.copiesVideoStream() {
+		f := c.files[0]
+		c.keyframes = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
+		if c.keyframes == nil {
+			c.input.Source.Remuxable = false
+			c.decision = Decide(c.input)
+		}
+	}
+	return c, nil
+}
+
+func (s *planner) loadVersionFiles(ctx context.Context, v catalog.Version) ([]catalog.File, bool, error) {
+	files := make([]catalog.File, 0, len(v.Parts))
 	for _, part := range v.Parts {
 		f, err := s.deps.Catalog.File(ctx, part)
 		if err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if !f.Present {
-			return nil, nil
+			return nil, false, nil
 		}
-		c.files = append(c.files, f)
+		files = append(files, f)
 	}
-	first := c.files[0]
+	return files, true, nil
+}
+
+func (s *planner) buildSource(ctx context.Context, first catalog.File, r StartRequest, prefs trackPrefs, target Target) (Source, []SourceTrack, styled, bool) {
 	src := Source{Container: first.Probe.Container, Ext: strings.ToLower(filepath.Ext(first.RelPath)), Bitrate: first.Probe.Bitrate}
 	var audio []SourceTrack
 	for _, t := range first.Tracks {
@@ -162,7 +191,7 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 		src.Video = &src.Tracks[i]
 	}
 	if r.AudioTrack != nil && !slices.ContainsFunc(audio, func(t SourceTrack) bool { return t.ID == *r.AudioTrack }) {
-		return nil, nil
+		return Source{}, nil, styled{}, false
 	}
 	if len(audio) > 0 {
 		tracks := make([]media.Track, len(audio))
@@ -183,15 +212,15 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 	} else {
 		subID = pickSubtitle(first, mediaTracks(src.Audio), prefs)
 	}
-	c.styled = s.styledOf(ctx, first)
+	st := s.styledOf(ctx, first)
 	for _, sub := range subtitleSources(first) {
-		sub.Prepared = s.prepared(ctx, first, sub, c.styled)
+		sub.Prepared = s.prepared(ctx, first, sub, st)
 		src.Subtitles = append(src.Subtitles, sub)
 	}
 	if !subID.IsZero() {
 		i := slices.IndexFunc(src.Subtitles, func(sub SubtitleSource) bool { return sub.Track == subID })
 		if i < 0 {
-			return nil, nil
+			return Source{}, nil, styled{}, false
 		}
 		src.Subtitle = &src.Subtitles[i]
 	}
@@ -199,24 +228,10 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 	// decision actually chooses to copy video. Remuxable is only consulted
 	// in decideVideo for stream copies, so it cannot affect direct play or
 	// an already-encoded decision; for those plays it stays true unchecked.
-	if src.Video != nil && base.Target == TargetStream {
+	if src.Video != nil && target == TargetStream {
 		src.Remuxable = true
 	}
-	c.input = base
-	c.input.Source = src
-	c.decision = Decide(c.input)
-	if r.AudioTrack == nil && c.decision.Delivery != DeliverFile {
-		c.playableAudio(audio)
-	}
-	if c.copiesVideoStream() {
-		f := c.files[0]
-		c.keyframes = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
-		if c.keyframes == nil {
-			c.input.Source.Remuxable = false
-			c.decision = Decide(c.input)
-		}
-	}
-	return c, nil
+	return src, audio, st, true
 }
 
 // copiesVideoStream reports whether the decision streams HLS with copied

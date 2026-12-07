@@ -76,7 +76,7 @@ func Cues(src []byte, format media.SubtitleFormat) ([]media.Cue, error) {
 // readText returns a text subtitle file of a format WebVTT converts, as
 // UTF-8 with Unix line endings.
 func readText(src []byte, format media.SubtitleFormat) (string, error) {
-	if !slices.Contains([]media.SubtitleFormat{media.VTT, media.SRT, media.ASS}, format) {
+	if !format.Text() {
 		return "", fmt.Errorf("%w: %s", ErrFormat, format)
 	}
 	if len(src) > maxSize {

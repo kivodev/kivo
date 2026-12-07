@@ -280,13 +280,9 @@ func (tr *track) cto(ctts *mp4.CttsBox, n uint64) int32 {
 
 // readMoof appends the keyframes of the video track's fragment in moof.
 func (tr *track) readMoof(b []byte, keys []time.Duration) ([]time.Duration, error) {
-	bx, err := decode(b)
+	moof, err := decodeMoof(b)
 	if err != nil {
 		return nil, err
-	}
-	moof, ok := bx.(*mp4.MoofBox)
-	if !ok {
-		return nil, corrupt("mp4: bad moof")
 	}
 	for s := range tr.samples(moof) {
 		if mp4.IsSyncSampleFlags(s.Flags) {

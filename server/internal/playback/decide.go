@@ -46,53 +46,7 @@ func decide(in Input) Decision {
 		return Decision{Refusal: RefuseNoTracks}
 	}
 
-	// Each track is judged twice: once as the original file plays it, and
-	// once as the play's target (its stream, or a download's conversion)
-	// carries it.
-	fileVideo, targetVideo := holds, holds
-	if src.Video != nil {
-		fileVideo, targetVideo = in.judgeVideo(DeliverFile, containerNames(src)), in.judgeVideo(in.targetDelivery(), in.targetContainers())
-		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
-			fileVideo.refuse(in.Limit.Reason)
-			targetVideo.refuse(in.Limit.Reason)
-		}
-		// Don't waste space. The original is sent unchanged only when it's
-		// no larger than the quality's conversion would be.
-		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+in.audioBitrate() {
-			fileVideo.refuse(ReasonDownloadQuality)
-			targetVideo.refuse(ReasonDownloadQuality)
-		}
-	}
-	fileAudio, targetAudio := holds, holds
-	if src.Audio != nil {
-		fileAudio, targetAudio = judgeAudio(in.Caps.Audio, src.Audio.Track, DeliverFile, containerNames(src)), judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
-		if in.boosts() {
-			fileAudio.refuse(ReasonDialogueBoost)
-			targetAudio.refuse(ReasonDialogueBoost)
-		}
-		if in.stereo() && !stereoAAC(src.Audio.Track) {
-			fileAudio.refuse(ReasonDownloadQuality)
-			targetAudio.refuse(ReasonDownloadQuality)
-		}
-	}
-	fileSub, targetSub := in.decideSubtitle()
-	if fileSub.Delivery == DeliverBurn {
-		fileVideo = verdict{why: fileSub.Reason, unmet: fileSub.Unmet}
-	}
-	if targetSub.Delivery == DeliverBurn {
-		targetVideo = verdict{why: targetSub.Reason}
-	}
-	if in.Fallback {
-		// A track that would have played unchanged, from the file or
-		// copied, gets the fallback's reason. A track that wouldn't have
-		// keeps its own reason.
-		for _, pair := range [][2]*verdict{{&fileVideo, &targetVideo}, {&fileAudio, &targetAudio}} {
-			if pair[0].ok || pair[1].ok {
-				*pair[0], *pair[1] = verdict{why: ReasonFallback}, verdict{why: ReasonFallback}
-			}
-		}
-	}
-
+	fileVideo, targetVideo, fileAudio, targetAudio, fileSub, targetSub := in.judgeTracks()
 	direct := in.directPlayable(fileVideo, fileAudio, fileSub)
 	var d Decision
 	var sub TrackDecision
@@ -123,6 +77,57 @@ func decide(in Input) Decision {
 		}
 	}
 	return in.withOthers(d, sub)
+}
+
+// judgeTracks evaluates video, audio, and subtitle tracks twice: once as the
+// original file plays them, and once as the play's target (its stream, or a
+// download's conversion) carries them.
+func (in Input) judgeTracks() (fileVideo, targetVideo, fileAudio, targetAudio verdict, fileSub, targetSub TrackDecision) {
+	src := in.Source
+	fileVideo, targetVideo = holds, holds
+	if src.Video != nil {
+		fileVideo, targetVideo = in.judgeVideo(DeliverFile, containerNames(src)), in.judgeVideo(in.targetDelivery(), in.targetContainers())
+		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
+			fileVideo.refuse(in.Limit.Reason)
+			targetVideo.refuse(in.Limit.Reason)
+		}
+		// Don't waste space. The original is sent unchanged only when it's
+		// no larger than the quality's conversion would be.
+		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+in.audioBitrate() {
+			fileVideo.refuse(ReasonDownloadQuality)
+			targetVideo.refuse(ReasonDownloadQuality)
+		}
+	}
+	fileAudio, targetAudio = holds, holds
+	if src.Audio != nil {
+		fileAudio, targetAudio = judgeAudio(in.Caps.Audio, src.Audio.Track, DeliverFile, containerNames(src)), judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
+		if in.boosts() {
+			fileAudio.refuse(ReasonDialogueBoost)
+			targetAudio.refuse(ReasonDialogueBoost)
+		}
+		if in.stereo() && !stereoAAC(src.Audio.Track) {
+			fileAudio.refuse(ReasonDownloadQuality)
+			targetAudio.refuse(ReasonDownloadQuality)
+		}
+	}
+	fileSub, targetSub = in.decideSubtitle()
+	if fileSub.Delivery == DeliverBurn {
+		fileVideo = verdict{why: fileSub.Reason, unmet: fileSub.Unmet}
+	}
+	if targetSub.Delivery == DeliverBurn {
+		targetVideo = verdict{why: targetSub.Reason}
+	}
+	if in.Fallback {
+		// A track that would have played unchanged, from the file or
+		// copied, gets the fallback's reason. A track that wouldn't have
+		// keeps its own reason.
+		for _, pair := range [][2]*verdict{{&fileVideo, &targetVideo}, {&fileAudio, &targetAudio}} {
+			if pair[0].ok || pair[1].ok {
+				*pair[0], *pair[1] = verdict{why: ReasonFallback}, verdict{why: ReasonFallback}
+			}
+		}
+	}
+	return fileVideo, targetVideo, fileAudio, targetAudio, fileSub, targetSub
 }
 
 // targetDelivery is how a play that isn't the original file carries its

@@ -100,17 +100,8 @@ func (s *Service) settled(ctx context.Context, file id.ID, rules int64) (bool, e
 // list directly rather than loading full catalog.File records for every
 // episode.
 func (s *Service) waiting(ctx context.Context, season id.ID) (bool, error) {
-	if _, err := s.q.Season(ctx, season); errors.Is(err, sql.ErrNoRows) {
-		return false, nil
-	} else if err != nil {
-		return false, err
-	}
-	rows, err := s.q.SeasonFiles(ctx, season)
+	_, rows, err := s.seasonRows(ctx, season)
 	if err != nil || len(rows) == 0 {
-		return false, err
-	}
-	lib, err := s.deps.Catalog.Library(ctx, rows[0].LibraryID)
-	if err != nil || lib.Markers == catalog.Never {
 		return false, err
 	}
 	seen := make(map[id.ID]bool, len(rows))
