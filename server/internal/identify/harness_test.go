@@ -104,11 +104,11 @@ func eps(series string, lines ...string) []metadata.Episode {
 	return out
 }
 
-// fakeVideo is the video provider that metadata uses in identify's tests.
-// It answers from world, without the fetch pipeline. Search returns the
-// listings of the kind that share a word with the query, in popularity order,
-// filtered by year the way TMDb filters it.
+// fakeVideo is the metadata service identify's tests use. It embeds a real
+// metadata.Service for refreshes, artwork clearing and locales, and answers
+// provider searches and lookups from world and asins.
 type fakeVideo struct {
+	*metadata.Service
 	mu       sync.Mutex
 	searches []string // each search, including a book's
 	episodes []string // series/ordering of each episode-list fetch
@@ -116,9 +116,15 @@ type fakeVideo struct {
 	hook     func()   // runs at each search, outside the lock, to make a change while identify waits on the provider
 }
 
-func (f *fakeVideo) Name() string { return "tmdb" }
+func (f *fakeVideo) SearchMovies(ctx context.Context, q metadata.Query) ([]metadata.Match, error) {
+	return f.search(ctx, catalog.KindMovie, q)
+}
 
-func (f *fakeVideo) Search(_ context.Context, kind catalog.WorkKind, q metadata.Query, _ string) ([]metadata.Match, error) {
+func (f *fakeVideo) SearchSeries(ctx context.Context, q metadata.Query) ([]metadata.Match, error) {
+	return f.search(ctx, catalog.KindSeries, q)
+}
+
+func (f *fakeVideo) search(_ context.Context, kind catalog.WorkKind, q metadata.Query) ([]metadata.Match, error) {
 	if f.hook != nil {
 		f.hook()
 	}
@@ -158,17 +164,7 @@ func (f *fakeVideo) Resolve(_ context.Context, x catalog.ExternalID, _ string) (
 	return metadata.Match{}, metadata.ErrNotFound
 }
 
-// Describe knows nothing, because identify only asks for refreshes, and the
-// tests don't run them.
-func (f *fakeVideo) Describe(context.Context, metadata.Ref, string, metadata.Freshness) (*metadata.Description, error) {
-	return nil, metadata.ErrNotFound
-}
-
-func (f *fakeVideo) Images(context.Context, metadata.Ref, string) (metadata.Images, error) {
-	return metadata.Images{}, metadata.ErrNotFound
-}
-
-func (f *fakeVideo) Episodes(_ context.Context, series catalog.ExternalID, o metadata.Ordering, _ string, _ metadata.Freshness) ([]metadata.Episode, error) {
+func (f *fakeVideo) Episodes(_ context.Context, series catalog.ExternalID, o metadata.Ordering, _ string, _ time.Duration) ([]metadata.Episode, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.episodes = append(f.episodes, series.ID+"/"+cmp.Or(string(o), "aired"))
@@ -197,8 +193,6 @@ func (f *fakeVideo) EpisodeGroups(context.Context, catalog.ExternalID, string) (
 	return nil, metadata.ErrNotFound
 }
 
-func (f *fakeVideo) Owns(string) bool { return false }
-
 func (f *fakeVideo) searchCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -208,34 +202,24 @@ func (f *fakeVideo) searchCount() int {
 // asins is what the fake book provider knows, by ASIN.
 var asins = map[string]string{"B0058ZZZ5A": "Leviathan Wakes", "B005VR5GRQ": "Caliban's War"}
 
-// fakeBooks is the book provider. It answers from asins, and records its
-// searches along with the video provider's.
-type fakeBooks struct{ video *fakeVideo }
-
-func (f fakeBooks) Name() string { return catalog.ASIN.Provider }
-
-func (f fakeBooks) Search(_ context.Context, _ string, q metadata.BookQuery, _ metadata.Freshness) ([]metadata.Book, error) {
-	f.video.mu.Lock()
-	f.video.searches = append(f.video.searches, "book:"+q.Title+"/"+q.Author)
-	f.video.mu.Unlock()
-	var out []metadata.Book
+func (f *fakeVideo) SearchBooks(_ context.Context, _ id.ID, q metadata.BookQuery) ([]metadata.Match, error) {
+	f.mu.Lock()
+	f.searches = append(f.searches, "book:"+q.Title+"/"+q.Author)
+	f.mu.Unlock()
+	var out []metadata.Match
 	for _, asin := range slices.Sorted(maps.Keys(asins)) {
 		if strings.Contains(asins[asin], q.Title) {
-			out = append(out, metadata.Book{ID: asin, Title: asins[asin]})
+			out = append(out, metadata.Match{ID: catalog.ExternalID{Provider: catalog.ASIN.Provider, Kind: catalog.ASIN.Kind, ID: asin}, Title: asins[asin]})
 		}
 	}
 	return out, nil
 }
 
-func (f fakeBooks) Book(_ context.Context, _, asin string, _ metadata.Freshness) (*metadata.Book, error) {
+func (f *fakeVideo) LookupBook(_ context.Context, _ id.ID, asin string) (metadata.Match, error) {
 	if title, ok := asins[asin]; ok {
-		return &metadata.Book{ID: asin, Title: title}, nil
+		return metadata.Match{ID: catalog.ExternalID{Provider: catalog.ASIN.Provider, Kind: catalog.ASIN.Kind, ID: asin}, Title: title}, nil
 	}
-	return nil, metadata.ErrNotFound
-}
-
-func (f fakeBooks) Author(context.Context, string, string, metadata.Freshness) (*metadata.Author, error) {
-	return nil, metadata.ErrNotFound
+	return metadata.Match{}, metadata.ErrNotFound
 }
 
 // env is an identifier over a fresh database, with metadata running over
@@ -272,11 +256,11 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{t: t, b: b, video: &fakeVideo{}, disk: map[string]fstest.MapFS{}}
-	e.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: e, CacheDir: t.TempDir(), ImageDir: t.TempDir()},
-		metadata.Options{Video: e.video, Books: fakeBooks{e.video}})
+	e.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: e, CacheDir: t.TempDir(), ImageDir: t.TempDir()}, metadata.Options{})
+	e.video.Service = e.meta
 	e.activity = activity.New(b.DB, events.NewBus())
 	e.state = userstate.New(b.DB, userstate.Deps{Catalog: b.Catalog, Settings: settings, Activity: e.activity, Events: events.NewBus()})
-	e.id = identify.New(b.DB, identify.Deps{Catalog: b.Catalog, Metadata: e.meta, Userstate: e.state, Activity: e.activity, Tasks: e, Markers: e})
+	e.id = identify.New(b.DB, identify.Deps{Catalog: b.Catalog, Metadata: e.video, Userstate: e.state, Activity: e.activity, Tasks: e, Markers: e})
 	e.id.SetOpenFolder(func(path string) (fs.FS, func() error, error) {
 		if e.offline.Load() {
 			return nil, nil, errors.New("offline")

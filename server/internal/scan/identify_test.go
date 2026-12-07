@@ -69,12 +69,12 @@ func (f *flow) wire(lost bool) {
 	// Identify looks for NFO files in the library's real folder, which is
 	// empty.
 	open := func(string) (fs.FS, func() error, error) { return f.fsys, func() error { return nil }, nil }
-	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, CacheDir: f.t.TempDir(), ImageDir: f.t.TempDir()},
-		metadata.Options{Video: f.find})
+	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, CacheDir: f.t.TempDir(), ImageDir: f.t.TempDir()}, metadata.Options{})
+	f.find.Service = meta
 	act := activity.New(db, events.NewBus())
 	state := userstate.New(db, userstate.Deps{Catalog: f.b.Catalog, Settings: settings, Activity: act, Events: events.NewBus()})
 	f.id = identify.New(db, identify.Deps{
-		Catalog: f.b.Catalog, Metadata: meta, Userstate: state, Activity: act, Tasks: ask, Markers: noMarkers{},
+		Catalog: f.b.Catalog, Metadata: f.find, Userstate: state, Activity: act, Tasks: ask, Markers: noMarkers{},
 	})
 	f.s = New(db, Deps{
 		Catalog: f.b.Catalog, Tasks: ask, Prober: f.prob, Settings: settings, Identifier: f.id, Previews: noPreviews{}, Subtitles: noSubtitles{},
@@ -121,16 +121,22 @@ type noMarkers struct{}
 
 func (noMarkers) Placed(context.Context, *store.Tx, catalog.Library, []id.ID) error { return nil }
 
-// noMatches is a video provider that lists nothing, so every movie stays
+// noMatches is a metadata service that lists nothing, so every movie stays
 // unmatched. It counts the searches.
 type noMatches struct {
+	*metadata.Service
 	mu       sync.Mutex
 	searches int
 }
 
-func (*noMatches) Name() string { return "tmdb" }
+func (n *noMatches) SearchMovies(context.Context, metadata.Query) ([]metadata.Match, error) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.searches++
+	return nil, nil
+}
 
-func (n *noMatches) Search(context.Context, catalog.WorkKind, metadata.Query, string) ([]metadata.Match, error) {
+func (n *noMatches) SearchSeries(context.Context, metadata.Query) ([]metadata.Match, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.searches++
@@ -147,23 +153,13 @@ func (*noMatches) Resolve(context.Context, catalog.ExternalID, string) (metadata
 	return metadata.Match{}, metadata.ErrNotFound
 }
 
-func (*noMatches) Describe(context.Context, metadata.Ref, string, metadata.Freshness) (*metadata.Description, error) {
-	return nil, metadata.ErrNotFound
-}
-
-func (*noMatches) Images(context.Context, metadata.Ref, string) (metadata.Images, error) {
-	return metadata.Images{}, metadata.ErrNotFound
-}
-
-func (*noMatches) Episodes(context.Context, catalog.ExternalID, metadata.Ordering, string, metadata.Freshness) ([]metadata.Episode, error) {
+func (*noMatches) Episodes(context.Context, catalog.ExternalID, metadata.Ordering, string, time.Duration) ([]metadata.Episode, error) {
 	return nil, metadata.ErrNotFound
 }
 
 func (*noMatches) EpisodeGroups(context.Context, catalog.ExternalID, string) ([]string, error) {
 	return nil, metadata.ErrNotFound
 }
-
-func (*noMatches) Owns(string) bool { return false }
 
 // wait waits until cond holds.
 func (f *flow) wait(what string, cond func() bool) {

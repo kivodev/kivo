@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
+	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -55,10 +56,28 @@ type Markers interface {
 	Placed(ctx context.Context, tx *store.Tx, lib catalog.Library, episodes []id.ID) error
 }
 
+// Metadata is what identify asks of the metadata service. *metadata.Service
+// implements it.
+type Metadata interface {
+	SearchMovies(ctx context.Context, q metadata.Query) ([]metadata.Match, error)
+	SearchSeries(ctx context.Context, q metadata.Query) ([]metadata.Match, error)
+	Resolve(ctx context.Context, x catalog.ExternalID, lang string) (metadata.Match, error)
+	Episodes(ctx context.Context, series catalog.ExternalID, o metadata.Ordering, lang string, maxAge time.Duration) ([]metadata.Episode, error)
+	EpisodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error)
+	SearchBooks(ctx context.Context, work id.ID, q metadata.BookQuery) ([]metadata.Match, error)
+	LookupBook(ctx context.Context, work id.ID, asin string) (metadata.Match, error)
+	MatchBook(ctx context.Context, work id.ID, asin string) error
+	Locale(ctx context.Context, work id.ID) (lang, country string, err error)
+	ContentRatings(country string) []metadata.ContentRating
+	Refresh(ctx context.Context, tx *store.Tx, work id.ID) error
+	RefreshWorks(ctx context.Context, tx *store.Tx, works ...id.ID) error
+	ClearArtwork(ctx context.Context, tx *store.Tx, work id.ID) error
+}
+
 // Deps are an Identifier's collaborators.
 type Deps struct {
 	Catalog  *catalog.Catalog
-	Metadata *metadata.Service
+	Metadata Metadata
 	// State carries a version's watch state between episodes of a series.
 	Userstate *userstate.Service
 	// Activity records the files a scan added.

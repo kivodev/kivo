@@ -34,8 +34,8 @@ type Service struct {
 	imageCache string // cache/images
 
 	fetcher *fetcher
-	video VideoProvider
-	books BookProvider // nil when there is no book provider
+	video   *tmdb
+	books   *audible // nil when Audible is off
 }
 
 // Deps are the service's collaborators and folders.
@@ -53,12 +53,6 @@ type Deps struct {
 type Options struct {
 	Audible bool   // also describe books from Audible; otherwise only from their files
 	TMDbKey string // replaces the built-in TMDb key when set
-
-	// Video and Books replace TMDb and Audible. A nil one keeps the default.
-	// Books is used whether or not Audible is set. Their answers bypass the
-	// fetch pipeline.
-	Video VideoProvider
-	Books BookProvider
 }
 
 // Imager re-encodes artwork. media's ffmpeg runner implements it.
@@ -74,11 +68,8 @@ func New(db *store.DB, d Deps, opt Options) *Service {
 		imageCache: filepath.Join(d.CacheDir, "images"),
 		fetcher:    f,
 	}
-	s.video, s.books = opt.Video, opt.Books
-	if s.video == nil {
-		s.video = newTMDb(f, opt.TMDbKey)
-	}
-	if s.books == nil && opt.Audible {
+	s.video = newTMDb(f, opt.TMDbKey)
+	if opt.Audible {
 		s.books = newAudible(f)
 	}
 	return s

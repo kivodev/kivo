@@ -1,42 +1,10 @@
 package metadata
 
 import (
-	"context"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 )
-
-// VideoProvider is a source of movie and series metadata. It searches, looks
-// up a movie or series by ID, describes a work with its artwork, lists images
-// to choose from, and lists a series' episodes in its orderings.
-//
-// Its answers use this package's types, so nothing outside its client reads
-// the provider's own types. TMDb is the default. Without a key, it makes no
-// requests and returns ErrUnavailable, as it does in an outage.
-type VideoProvider interface {
-	// Name is the provider's name in external IDs, the cache and the fetch
-	// pipeline.
-	Name() string
-	Search(ctx context.Context, kind catalog.WorkKind, q Query, lang string) ([]Match, error)
-	// Resolve looks a movie or series up by any ID the provider can find
-	// it by. The match carries the provider's own ID.
-	Resolve(ctx context.Context, x catalog.ExternalID, lang string) (Match, error)
-	// Describe returns what the provider says about a movie, series, season
-	// or episode, in lang. It returns ErrNotFound for one it doesn't know.
-	Describe(ctx context.Context, r Ref, lang string, fr Freshness) (*Description, error)
-	// Images returns the artwork an admin chooses from. For a movie or
-	// series, these are the images Describe gives. For a season or episode,
-	// they are every image the provider has.
-	Images(ctx context.Context, r Ref, lang string) (Images, error)
-	// Episodes lists a series' episodes in an ordering.
-	Episodes(ctx context.Context, series catalog.ExternalID, o Ordering, lang string, fr Freshness) ([]Episode, error)
-	// EpisodeGroups lists the IDs of a series' episode groups. These are the
-	// orderings an admin can choose besides the named ones.
-	EpisodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error)
-	// Owns reports whether an image URL is one of the provider's.
-	Owns(url string) bool
-}
 
 // Freshness says which cached answers a provider call may use. The zero
 // value uses the cache as it is, and an expired answer while the provider
@@ -117,17 +85,6 @@ type Image struct {
 	Language      string  // ISO 639-1; empty, or "00", when textless
 	Score         float64 // the provider's rating of the image; higher is better
 	Width, Height int
-}
-
-// BookProvider is a source of audiobook metadata. It searches by title and
-// author, and looks up a book or an author by ID. Each call reads the store
-// of a content rating country. Audible, through Audnexus, is the default.
-type BookProvider interface {
-	// Name is the provider's name in external IDs and the fetch pipeline.
-	Name() string
-	Search(ctx context.Context, country string, q BookQuery, fr Freshness) ([]Book, error)
-	Book(ctx context.Context, country, id string, fr Freshness) (*Book, error)
-	Author(ctx context.Context, country, id string, fr Freshness) (*Author, error)
 }
 
 // BookQuery is a book search by title and author. Either may be empty.
