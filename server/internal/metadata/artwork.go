@@ -22,23 +22,18 @@ import (
 	"github.com/mmcdole/kivo/internal/users"
 )
 
-// artworkKinds lists the artwork kinds each kind of work has. An admin can
-// choose every kind except banners and thumbs (see choosable).
+// artworkKinds lists the artwork kinds each kind of work has.
 var artworkKinds = map[catalog.WorkKind][]string{
-	catalog.KindMovie:   {artworkPoster, artworkBackdrop, artworkLogo, artworkBanner, artworkThumb},
-	catalog.KindVideo:   {artworkPoster, artworkBackdrop, artworkLogo, artworkBanner, artworkThumb},
-	catalog.KindSeries:  {artworkPoster, artworkBackdrop, artworkLogo, artworkBanner, artworkThumb},
+	catalog.KindMovie:   {artworkPoster, artworkBackdrop, artworkLogo},
+	catalog.KindVideo:   {artworkPoster, artworkBackdrop, artworkLogo},
+	catalog.KindSeries:  {artworkPoster, artworkBackdrop, artworkLogo},
 	catalog.KindSeason:  {artworkPoster},
 	catalog.KindEpisode: {artworkStill},
 	catalog.KindBook:    {artworkPoster},
 }
 
-// choosable returns the artwork kinds an admin can choose for a kind of
-// work. That is every kind it has except banners and thumbs, which only
-// refreshes set.
-func choosable(k catalog.WorkKind) []string {
-	return slices.DeleteFunc(slices.Clone(artworkKinds[k]), func(kind string) bool { return kind == artworkBanner || kind == artworkThumb })
-}
+// choosable returns the artwork kinds an admin can choose for a kind of work.
+func choosable(k catalog.WorkKind) []string { return artworkKinds[k] }
 
 // MaxUpload is the largest image UploadArtwork takes, in bytes.
 const MaxUpload = maxImageBytes

@@ -20,9 +20,7 @@ var (
 	localArtworkNames = map[string][]string{
 		artworkPoster:   {"poster", "folder", "cover"},
 		artworkBackdrop: {"fanart", "backdrop", "background"},
-		artworkThumb:    {"landscape", "thumb"},
 		artworkLogo:     {"logo", "clearlogo"},
-		artworkBanner:   {"banner"},
 	}
 	localArtworkExts = []string{".jpg", ".jpeg", ".png", ".webp"}
 )

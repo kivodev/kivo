@@ -54,8 +54,7 @@
     "storageFull": "The server's transcode storage is full.",
     "sourceUnreadable": "The server couldn't read the file.",
     "subtitlesUnavailable": "The server couldn't prepare the subtitles.",
-    "planUnreadable": "This download needs to be prepared again.",
-    "downloadsNotAllowed": "Downloads aren't allowed for this account."
+    "planUnreadable": "This download needs to be prepared again."
   },
   "unknownReason": "This version of Kivo doesn't know why.",
   "tracks": {

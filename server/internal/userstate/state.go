@@ -152,21 +152,6 @@ func offline(ctx context.Context, q *dbq.Queries, p *position) error {
 	return nil
 }
 
-// SetRating sets a user's rating of a work. A nil rating clears it.
-func (s *Service) SetRating(ctx context.Context, user, work id.ID, rating *int) error {
-	r := sql.NullInt64{}
-	if rating != nil {
-		r = sql.NullInt64{Int64: int64(*rating), Valid: true}
-	}
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		return dbq.New(tx).SetRating(ctx, dbq.SetRatingParams{UserID: user, WorkID: work, Rating: r, At: time.Now().UnixMilli()})
-	})
-	if err != nil {
-		return err
-	}
-	return nil
-}
-
 // Resume returns where a user left off in a work, for a play of version,
 // on the version's timeline. It returns zero to start from the beginning.
 // That includes a position before the "Continue Watching" floor, which

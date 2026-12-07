@@ -209,7 +209,7 @@ func TestState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !st.Played || st.PlayCount != 1 || st.Rating != nil || st.LastPlayed != d.Summary.Userstate.LastPlayed ||
+	if !st.Played || st.LastPlayed != d.Summary.Userstate.LastPlayed ||
 		st.Position != d.Summary.Userstate.Position {
 		t.Errorf("state %+v; detail's %+v", st, d.Summary.Userstate)
 	}

@@ -287,11 +287,6 @@ func (h *handlers) CreateInvite(ctx context.Context, req gen.CreateInviteRequest
 	if err != nil {
 		return nil, err
 	}
-	u, err := h.deps.Users.User(ctx, c.User)
-	if err != nil {
-		return nil, err
-	}
-	issued.Invite.CreatedBy = u.Username
 	out := invite(issued.Invite)
 	out.Token = &issued.Token
 	return gen.CreateInvite201JSONResponse(out), nil

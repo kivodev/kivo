@@ -142,7 +142,7 @@ internal suspend fun started(ask: suspend () -> String): DownloadStart = try {
 fun Display.downloadProblem(start: DownloadStart): String? = when (start) {
     is DownloadStart.Started -> null
     is DownloadStart.NoRoom -> table.downloads.notEnoughSpace.fill("size" to size(start.shortBytes))
-    is DownloadStart.Refused -> if (start.reason == "downloadsNotAllowed") reason(start.reason) else table.downloads.refused
+    is DownloadStart.Refused -> table.downloads.refused
     is DownloadStart.Failed -> problem(start.problem)
 }
 

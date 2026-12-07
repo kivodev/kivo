@@ -40,10 +40,6 @@ ON CONFLICT (user_id, work_id) DO UPDATE SET
 INSERT INTO user_state (user_id, work_id, continue_removed_at, updated_at) VALUES (@user_id, @work_id, CAST(@at AS INTEGER), @at)
 ON CONFLICT (user_id, work_id) DO UPDATE SET continue_removed_at = excluded.continue_removed_at;
 
--- name: SetRating :exec
-INSERT INTO user_state (user_id, work_id, rating, updated_at) VALUES (@user_id, @work_id, @rating, @at)
-ON CONFLICT (user_id, work_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at;
-
 -- name: PutState :exec
 -- Write a whole row, for merging works.
 INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, rating, last_played_at, updated_at)

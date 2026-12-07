@@ -174,10 +174,10 @@ func (s *Service) Sessions(ctx context.Context, by Caller, user id.ID) ([]Sessio
 	return out, nil
 }
 
-// Session returns one session. by may read its own user's sessions, and an
+// getSession returns one session. by may read its own user's sessions, and an
 // admin may read any. Anyone else's session, or an expired one, returns
 // ErrNotFound.
-func (s *Service) Session(ctx context.Context, by Caller, session id.ID) (Session, error) {
+func (s *Service) getSession(ctx context.Context, by Caller, session id.ID) (Session, error) {
 	r, err := s.q.Session(ctx, session)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && expired(SessionKind(r.Kind), time.UnixMilli(r.LastUsedAt), time.Now()) {
 		return Session{}, fmt.Errorf("%w: session %s", ErrNotFound, session)
@@ -211,7 +211,7 @@ func (s *Service) RenameSession(ctx context.Context, by Caller, session id.ID, n
 	if err != nil {
 		return Session{}, err
 	}
-	out, err := s.Session(ctx, by, session)
+	out, err := s.getSession(ctx, by, session)
 	if err != nil {
 		return Session{}, err
 	}

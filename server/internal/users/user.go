@@ -65,9 +65,7 @@ type User struct {
 	Limits   Limits
 	Parental Parental
 	Playback Playback
-	// Downloads is whether the user may download. Currently every user may.
-	Downloads bool
-	Disabled  bool
+	Disabled bool
 	// OnlyAdmin is whether the user is the only enabled admin. ErrLastAdmin
 	// keeps such a user an enabled admin.
 	OnlyAdmin bool
@@ -137,7 +135,6 @@ func (s *Service) CreateUser(ctx context.Context, tx *store.Tx, u NewUser) (User
 		Limits:    u.Limits,
 		Parental:  u.Parental,
 		Playback:  DefaultPlayback,
-		Downloads: true,
 		InvitedBy: u.InvitedBy,
 		Created:   time.Now().Truncate(time.Millisecond),
 	}
@@ -376,7 +373,7 @@ func fromRow(u dbq.User, libs []id.ID, admins int64) User {
 			AudioLanguage: firstLanguage(u.AudioLanguages), SubtitleLanguage: firstLanguage(u.SubtitleLanguages),
 			SubtitleMode: u.SubtitleMode, RememberTracks: u.RememberTracks, AutoplayNext: u.AutoplayNext, BookSpeed: u.BookSpeed,
 		},
-		Downloads: u.DownloadsAllowed, Disabled: u.Disabled, InvitedBy: u.InvitedBy, Created: time.UnixMilli(u.CreatedAt),
+		Disabled:  u.Disabled, InvitedBy: u.InvitedBy, Created: time.UnixMilli(u.CreatedAt),
 		OnlyAdmin: u.Admin && !u.Disabled && admins == 1,
 	}
 	if u.RatingCeiling.Valid {

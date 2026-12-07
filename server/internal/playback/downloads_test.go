@@ -794,15 +794,6 @@ func TestDownloadRefusals(t *testing.T) {
 	if err != nil || d.Decision.Delivery != DeliverFile || d.State != DownloadReady || d.Quality != "original" {
 		t.Fatalf("a book the device plays is its original: %+v %v", d, err)
 	}
-
-	f.exec("UPDATE user SET downloads_allowed = 0")
-	_, err = f.download(f.movie("Heat", "mp4", 1).Work, "")
-	if !errors.As(err, &refused) || refused.Reason != RefuseDownloadsNotAllowed {
-		t.Fatalf("a user without downloads: %v", err)
-	}
-	if _, err := f.dl.File(ctx, f.viewer(), d.ID, 0); !errors.Is(err, ErrNotFound) {
-		t.Fatalf("a download's file once downloads are off: %v", err)
-	}
 }
 
 func TestEstimates(t *testing.T) {
@@ -897,8 +888,6 @@ func TestAvailability(t *testing.T) {
 	if err := f.users.Update(ctx, id.ID{}, f.p.User, users.Change{Grants: &users.Grants{All: true}}); err != nil {
 		t.Fatal(err)
 	}
-	f.exec("UPDATE user SET downloads_allowed = 0")
-	check(f.viewer(), false, false, false)
 }
 
 // selectedOf is the track of a kind a decision selected, or the zero ID.

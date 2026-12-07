@@ -6,7 +6,6 @@ import (
 	"context"
 	"database/sql"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -49,15 +48,11 @@ type Chapter struct {
 type Part struct {
 	File        id.ID
 	Name        string // the file's name
-	Path        string // the last known path, for admins only
 	Size        int64
 	Duration    time.Duration
 	Container   string
 	Bitrate     int // bits per second
 	Unavailable bool
-	// Chapters are the chapters in an episode's or a movie's file, which
-	// its markers come from. Other kinds have none.
-	Chapters []Chapter
 }
 
 // Track is one track of a version's first part. Fields that don't apply to
@@ -99,7 +94,7 @@ const shownVersion = `NOT EXISTS (SELECT 1 FROM media_file g WHERE g.version_id 
 // versionParts is every part of each shown version of the work. An
 // unreachable folder makes its part unavailable.
 var versionParts = stmt("VersionParts", `
-SELECT vw.version_id, coalesce(mv.edition, ''), f.id, r.library_id, r.path, f.rel_path,
+SELECT vw.version_id, coalesce(mv.edition, ''), f.id, r.library_id, f.rel_path,
   f.size, coalesce(f.container, ''), coalesce(f.duration_ms, 0),
   coalesce(f.bitrate, 0), r.reachable AS available,
   (SELECT count(*) FROM media_chapter ch WHERE ch.file_id = f.id) AS chapters
@@ -164,16 +159,11 @@ WHERE w.id = @work
   AND `+shownVersion+`
 ORDER BY vw.version_id, f.part, ch.idx`)
 
-// chapters fills in each version's chapters.
-//
-// A book's chapters go on the version's timeline, timed as playback times
-// them. Each part's own chapters are shifted by the length of the parts
-// before it. In a version of several parts, a part with no chapters becomes
-// one chapter that spans it, named after its file.
-//
-// An episode's or a movie's chapters go on each part as they are in its
-// file.
-func chapters(ctx context.Context, q querier, args []any, kind catalog.WorkKind, vs []Version) error {
+// chapters fills in each book version's chapters on the version's timeline,
+// timed as playback times them. Each part's own chapters are shifted by the
+// length of the parts before it. In a version of several parts, a part with
+// no chapters becomes one chapter that spans it, named after its file.
+func chapters(ctx context.Context, q querier, args []any, vs []Version) error {
 	type row struct {
 		version, file  id.ID
 		relPath        string
@@ -202,14 +192,6 @@ func chapters(ctx context.Context, q querier, args []any, kind catalog.WorkKind,
 			offset = 0
 		case r.file != rows[i-1].file:
 			offset += time.Duration(rows[i-1].durationMs) * time.Millisecond
-		}
-		if kind != catalog.KindBook {
-			if p := partOf(v, r.file); p != nil && r.startMs.Valid {
-				p.Chapters = append(p.Chapters, Chapter{
-					Start: time.Duration(r.startMs.Int64) * time.Millisecond, End: time.Duration(r.endMs.Int64) * time.Millisecond, Title: r.title.String,
-				})
-			}
-			continue
 		}
 		ms := func(n int64) time.Duration { return offset + time.Duration(n)*time.Millisecond }
 		switch {
@@ -259,24 +241,21 @@ func (v Version) order() catalog.VersionOrder {
 
 // versions assembles each version from its parts and its first part's
 // tracks, both in version order.
-func versions(ctx context.Context, q querier, args []any, admin bool) ([]Version, error) {
+func versions(ctx context.Context, q querier, args []any) ([]Version, error) {
 	var out []Version
 	chapters := map[id.ID][]int{}
 	err := each(ctx, q, versionParts, args, func(r scanner) error {
 		var version, lib id.ID
-		var edition, folder, rel string
+		var edition, rel string
 		var durationMs int64
 		var available bool
 		var n int
 		var part Part
-		if err := r.Scan(&version, &edition, &part.File, &lib, &folder, &rel, &part.Size, &part.Container, &durationMs,
+		if err := r.Scan(&version, &edition, &part.File, &lib, &rel, &part.Size, &part.Container, &durationMs,
 			&part.Bitrate, &available, &n); err != nil {
 			return err
 		}
 		part.Name, part.Duration, part.Unavailable = path.Base(rel), time.Duration(durationMs)*time.Millisecond, !available
-		if admin {
-			part.Path = filepath.Join(folder, rel)
-		}
 		if len(out) == 0 || out[len(out)-1].ID != version {
 			out = append(out, Version{ID: version, Library: lib, Edition: edition})
 		}

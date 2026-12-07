@@ -130,7 +130,7 @@ func (s *Service) history(ctx context.Context, vw viewer, user id.ID, after Curs
 		for i, p := range items {
 			summaries[i] = p.Work
 		}
-		if err := decorate(ctx, tx, vw, summaries); err != nil {
+		if err := withImages(ctx, tx, vw, summaries); err != nil {
 			return err
 		}
 		for i := range items {

@@ -105,22 +105,14 @@ func (s *Downloads) Tasks() []tasks.Task {
 	}
 }
 
-// downloader checks that a viewer may download a work. The viewer must see
-// the work, and the user must be allowed downloads.
+// downloader checks that a viewer may download a work.
 func (s *Downloads) downloader(ctx context.Context, v users.Viewer, user, work id.ID) (users.User, error) {
 	if ok, err := s.visible(ctx, v, work); err != nil {
 		return users.User{}, err
 	} else if !ok {
 		return users.User{}, fmt.Errorf("%w: work %s", ErrNotFound, work)
 	}
-	u, err := s.deps.Users.User(ctx, user)
-	if err != nil {
-		return users.User{}, err
-	}
-	if !u.Downloads {
-		return users.User{}, &RefusedError{Err: ErrNotPlayable, Reason: RefuseDownloadsNotAllowed}
-	}
-	return u, nil
+	return s.deps.Users.User(ctx, user)
 }
 
 // own returns one of the user's downloads. Anyone else's download

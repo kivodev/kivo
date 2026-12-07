@@ -34,8 +34,7 @@ const (
 	artworkPoster   = "poster"
 	artworkBackdrop = "backdrop"
 	artworkLogo     = "logo"
-	artworkBanner   = "banner"
-	artworkThumb    = "thumb" // landscape artwork with the title on it
+	artworkThumb    = "thumb" // a trailer's thumbnail
 	artworkStill    = "still" // a frame from an episode
 	personPhoto     = "photo"
 )
@@ -47,7 +46,6 @@ var imageWidths = map[string][]int{
 	artworkPoster:   {240, 480, 960},
 	artworkBackdrop: {640, 1280, 1920, 3840},
 	artworkLogo:     {400, 800},
-	artworkBanner:   {500, 1000},
 	artworkThumb:    {640, 1280},
 	artworkStill:    {320, 640},
 	personPhoto:     {185, 370},

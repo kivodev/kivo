@@ -29,7 +29,7 @@ func TestUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.ID != u.ID || got.Username != "ana" || !got.Admin || got.Limits != u.Limits || *got.Parental.Ceiling != 13 ||
-		got.Parental.BlockUnrated || !got.Downloads || got.Disabled || !got.Created.Equal(u.Created) ||
+		got.Parental.BlockUnrated || got.Disabled || !got.Created.Equal(u.Created) ||
 		got.Playback != DefaultPlayback || u.Playback != DefaultPlayback {
 		t.Errorf("User = %+v, want %+v", got, u)
 	}

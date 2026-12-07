@@ -332,14 +332,14 @@ func (s *Service) Detail(ctx context.Context, v users.Viewer, work id.ID) (WorkD
 		if d.ListIDs, err = rowsOf(ctx, tx, workLists, args, func(r scanner, x *id.ID) error { return r.Scan(x) }); err != nil {
 			return err
 		}
-		if d.Versions, err = versions(ctx, tx, args, v.Admin()); err != nil {
+		if d.Versions, err = versions(ctx, tx, args); err != nil {
 			return err
 		}
 		if err := covers(ctx, tx, args, d.Versions); err != nil {
 			return err
 		}
-		if k := d.Summary.Kind; k == catalog.KindBook || k == catalog.KindEpisode || k == catalog.KindMovie {
-			if err := chapters(ctx, tx, args, k, d.Versions); err != nil {
+		if d.Summary.Kind == catalog.KindBook {
+			if err := chapters(ctx, tx, args, d.Versions); err != nil {
 				return err
 			}
 		}
@@ -430,16 +430,6 @@ func byKind(ctx context.Context, tx *sql.Tx, vw viewer, args []any, d *WorkDetai
 		var err error
 		if d.Book, err = book(ctx, tx, args); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-// partOf returns v's part for file, or nil if v has none.
-func partOf(v *Version, file id.ID) *Part {
-	for i := range v.Parts {
-		if v.Parts[i].File == file {
-			return &v.Parts[i]
 		}
 	}
 	return nil

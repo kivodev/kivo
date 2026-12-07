@@ -88,17 +88,15 @@ const (
 	Unmatched MatchState = "unmatched" // a provisional work, from a parsed name
 )
 
-// Userstate is the user's state for a work: played, progress and rating.
+// Userstate is the user's state for a work: played and progress.
 type Userstate struct {
-	Played    bool
-	PlayCount int
+	Played bool
 	// Position is where playing resumes for a work in progress. It is zero
 	// otherwise.
 	Position time.Duration
 	// Version is the version the user last played, which Position is on.
 	// It is zero if never, and the version may be gone.
 	Version id.ID
-	Rating  *int // the user's own rating
 	// LastPlayed is when the user last played the work. For a series, it is
 	// when the user last played any of its episodes. It is zero if never.
 	LastPlayed time.Time
@@ -133,9 +131,8 @@ var summaryColumns = `w.id, w.kind, w.title, w.sort_title, w.parent_id, w.root_i
       SELECT 1 FROM media_file af JOIN library_folder ar ON ar.id = af.folder_id
       WHERE af.version_id = aw.version_id AND (af.status = 'gone' OR NOT ar.reachable
         OR NOT ` + catalog.Granted("ar.library_id") + `))) AS unavailable,
-  coalesce(us.played, 0) AS played, coalesce(us.play_count, 0) AS play_count,
+  coalesce(us.played, 0) AS played,
   CASE WHEN us.resumable THEN us.position_ms ELSE 0 END AS position_ms,
-  us.rating,
   coalesce(CASE WHEN w.kind = 'series' THEN (SELECT max(su.last_played_at) FROM work sw
     CROSS JOIN user_state su ON su.user_id = @user AND su.work_id = sw.id WHERE sw.root_id = w.id)
   ELSE us.last_played_at END, 0) AS last_played_at,
@@ -155,26 +152,26 @@ func scanSummary(r scanner, more ...any) (WorkSummary, error) {
 	var (
 		c                                             WorkSummary
 		year, parentNumber, number, numberEnd         int64
-		unplayed, playCount                           int64
+		unplayed                                      int64
 		durationMs, addedAt, positionMs, lastPlayedAt int64
 		root                                          id.ID
 		combinedTitle                                 string
 		provisional                                   bool
-		rating, votes                                 sql.NullInt64
+		votes                                         sql.NullInt64
 		community                                     sql.NullFloat64
 		contentRating                                 sql.NullString
 	)
 	err := r.Scan(append([]any{&c.ID, &c.Kind, &c.Title, &c.SortTitle, &c.Parent, &root, &c.SeriesTitle, &year, &parentNumber, &number,
 		&numberEnd, &combinedTitle, &c.ReleaseDate, &c.ExtraType, &c.Edition, &durationMs,
-		&addedAt, &provisional, &c.Unavailable, &c.Userstate.Played, &playCount, &positionMs,
-		&rating, &lastPlayedAt, &unplayed, &community, &votes, &contentRating, &c.Userstate.Version}, more...)...)
+		&addedAt, &provisional, &c.Unavailable, &c.Userstate.Played, &positionMs,
+		&lastPlayedAt, &unplayed, &community, &votes, &contentRating, &c.Userstate.Version}, more...)...)
 	if err != nil {
 		return WorkSummary{}, err
 	}
 	c.Year, c.ParentNumber, c.Number = int(year), int(parentNumber), int(number)
 	c.Unplayed, c.ContentRating = int(unplayed), contentRating.String
 	c.Duration, c.Added = time.Duration(durationMs)*time.Millisecond, time.UnixMilli(addedAt).UTC()
-	c.Userstate.PlayCount, c.Userstate.Position = int(playCount), time.Duration(positionMs)*time.Millisecond
+	c.Userstate.Position = time.Duration(positionMs) * time.Millisecond
 	c.MatchState = Matched
 	if provisional {
 		c.MatchState = Unmatched
@@ -190,10 +187,6 @@ func scanSummary(r scanner, more ...any) (WorkSummary, error) {
 	if numberEnd > number {
 		c.NumberEnd = int(numberEnd)
 		c.Title = combinedTitle
-	}
-	if rating.Valid {
-		n := int(rating.Int64)
-		c.Userstate.Rating = &n
 	}
 	if lastPlayedAt != 0 {
 		c.Userstate.LastPlayed = time.UnixMilli(lastPlayedAt).UTC()

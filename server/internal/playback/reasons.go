@@ -73,9 +73,8 @@ const (
 	// RefuseSubtitleUnplayable means the chosen subtitle is an image file
 	// that can be neither drawn nor burned in.
 	RefuseSubtitleUnplayable  Refusal = "subtitleUnplayable"
-	RefuseKeyframeIndex       Refusal = "keyframeIndexMissing"
-	RefuseDownloadsNotAllowed Refusal = "downloadsNotAllowed"
-	RefuseTranscodeFailed     Refusal = "transcodeFailed" // the job failed as it started, or a download's conversion failed
+	RefuseKeyframeIndex   Refusal = "keyframeIndexMissing"
+	RefuseTranscodeFailed Refusal = "transcodeFailed" // the job failed as it started, or a download's conversion failed
 	// The refusals below, along with transcodeFailed and storageFull, say
 	// why a download's preparation failed.
 	RefuseSourceUnreadable     Refusal = "sourceUnreadable"     // the file couldn't be read, after retrying

@@ -79,19 +79,11 @@ func fileETag(fi os.FileInfo) string {
 // availability check.
 type KeptVersion struct{ Work, Version id.ID }
 
-// Available says whether the user may still have each download. The user
-// must be allowed downloads, the work must be visible to them, and the
-// version must still exist as a version of that work. A missing work and
-// a hidden work give the same answer.
+// Available says whether the user may still have each download. The work
+// must be visible to them, and the version must still exist as a version of
+// that work. A missing work and a hidden work give the same answer.
 func (s *Downloads) Available(ctx context.Context, v users.Viewer, downloads []KeptVersion) ([]bool, error) {
 	out := make([]bool, len(downloads))
-	user, err := s.deps.Users.User(ctx, v.User())
-	if err != nil {
-		return nil, err
-	}
-	if !user.Downloads {
-		return out, nil
-	}
 	for i, d := range downloads {
 		ok, err := s.visible(ctx, v, d.Work)
 		if err != nil {

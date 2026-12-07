@@ -61,10 +61,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -125,10 +123,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -189,10 +185,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -265,10 +259,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -322,10 +314,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -386,10 +376,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -456,10 +444,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -520,10 +506,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -595,10 +579,8 @@
         "ContentRating": "R",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -641,10 +623,8 @@
         "ContentRating": "PG-13",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 2400000000000,
           "Version": "version:movie:Dune",
-          "Rating": null,
           "LastPlayed": "<time>"
         },
         "Book": null,
@@ -684,10 +664,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -730,10 +708,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": 9,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -776,10 +752,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -819,10 +793,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -889,10 +861,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -943,10 +913,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "<time>"
         },
         "Book": null,
@@ -989,10 +957,8 @@
         "ContentRating": "PG-13",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "<time>"
         },
         "Book": null,
@@ -1032,10 +998,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -1093,10 +1057,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": true,
-        "PlayCount": 1,
         "Position": 0,
         "Version": "version:Bluey 1x01-02",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -1136,10 +1098,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1181,10 +1141,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": true,
-        "PlayCount": 1,
         "Position": 0,
         "Version": "version:episode:The Expanse 1x01",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -1224,10 +1182,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 600000000000,
         "Version": "version:episode:The Expanse 1x02",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -1267,10 +1223,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1312,10 +1266,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1355,10 +1307,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1416,10 +1366,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": 9,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -1462,10 +1410,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -1531,10 +1477,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": {
@@ -1600,24 +1544,20 @@
           {
             "File": "file:James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 1.mp3",
             "Name": "Part 1.mp3",
-            "Path": "/media/Audiobooks/James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 1.mp3",
             "Size": 1073741824,
             "Duration": 3600000000000,
             "Container": "mov,mp4,m4a,3gp,3g2,mj2",
             "Bitrate": 64000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           },
           {
             "File": "file:James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 2.mp3",
             "Name": "Part 2.mp3",
-            "Path": "/media/Audiobooks/James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 2.mp3",
             "Size": 1073741824,
             "Duration": 3600000000000,
             "Container": "mov,mp4,m4a,3gp,3g2,mj2",
             "Bitrate": 64000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1712,10 +1652,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": true,
-        "PlayCount": 1,
         "Position": 0,
         "Version": "version:Bluey 1x01-02",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -1745,13 +1683,11 @@
           {
             "File": "file:Bluey 1x01-02",
             "Name": "Bluey S01E01-E02.mkv",
-            "Path": "/media/Shows/Bluey/Season 01/Bluey S01E01-E02.mkv",
             "Size": 1073741824,
             "Duration": 840000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1809,10 +1745,8 @@
       "ContentRating": "R",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1842,13 +1776,11 @@
           {
             "File": "file:movie:Blade Runner",
             "Name": "Blade Runner (1982) 2.mkv",
-            "Path": "/media/Movies/Blade Runner (1982)/Blade Runner (1982) 2.mkv",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1869,13 +1801,11 @@
           {
             "File": "file:Blade Runner Final Cut",
             "Name": "Blade Runner (1982) {edition-Final Cut}.mkv",
-            "Path": "/media/Movies/Blade Runner (1982)/Blade Runner (1982) {edition-Final Cut}.mkv",
             "Size": 1073741824,
             "Duration": 7020000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1932,10 +1862,8 @@
       "ContentRating": "PG-13",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 2400000000000,
         "Version": "version:movie:Dune",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -2005,13 +1933,11 @@
           {
             "File": "file:movie:Dune",
             "Name": "Dune (2021) 1.mkv",
-            "Path": "/media/Movies/Dune (2021)/Dune (2021) 1.mkv",
             "Size": 1073741824,
             "Duration": 9300000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -2123,10 +2049,8 @@
       "ContentRating": "G",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -2156,13 +2080,11 @@
           {
             "File": "file:movie:Secret",
             "Name": "Secret (2001) 6.mkv",
-            "Path": "/media/Private/Secret (2001)/Secret (2001) 6.mkv",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -2219,10 +2141,8 @@
       "ContentRating": "G",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": 9,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -2254,13 +2174,11 @@
           {
             "File": "file:movie:Toy Story",
             "Name": "Toy Story (1995) 3.mkv",
-            "Path": "/media/Movies/Toy Story (1995)/Toy Story (1995) 3.mkv",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -2327,10 +2245,8 @@
       "ContentRating": "G",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -2386,10 +2302,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -2437,10 +2351,8 @@
       "ContentRating": "PG-13",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -2503,10 +2415,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 600000000000,
         "Version": "version:episode:The Expanse 1x02",
-        "Rating": null,
         "LastPlayed": "<time>"
       },
       "Book": null,
@@ -2567,10 +2477,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -2610,10 +2518,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 600000000000,
             "Version": "version:episode:The Expanse 1x02",
-            "Rating": null,
             "LastPlayed": "<time>"
           },
           "Book": null,
@@ -2656,10 +2562,8 @@
           "ContentRating": "PG-13",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 2400000000000,
             "Version": "version:movie:Dune",
-            "Rating": null,
             "LastPlayed": "<time>"
           },
           "Book": null,
@@ -2720,10 +2624,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": 9,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -2781,10 +2683,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -2824,10 +2724,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -2870,10 +2768,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -2916,10 +2812,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": 9,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -2962,10 +2856,8 @@
           "ContentRating": "R",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -3008,10 +2900,8 @@
           "ContentRating": "PG-13",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 2400000000000,
             "Version": "version:movie:Dune",
-            "Rating": null,
             "LastPlayed": "<time>"
           },
           "Book": null,
@@ -3069,10 +2959,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -3112,10 +3000,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "<time>"
           },
           "Book": null,
@@ -3155,10 +3041,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -3216,10 +3100,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -3277,10 +3159,8 @@
           "ContentRating": "R",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -3338,10 +3218,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": {
@@ -3402,10 +3280,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": {
@@ -3466,10 +3342,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": {
@@ -3582,10 +3456,8 @@
         "ContentRating": "PG-13",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 2400000000000,
           "Version": "version:movie:Dune",
-          "Rating": null,
           "LastPlayed": "<time>"
         },
         "Book": null,
@@ -3641,10 +3513,8 @@
             "ContentRating": "",
             "Userstate": {
               "Played": false,
-              "PlayCount": 0,
               "Position": 0,
               "Version": "none",
-              "Rating": null,
               "LastPlayed": "0001-01-01T00:00:00Z"
             },
             "Book": {
@@ -3705,10 +3575,8 @@
             "ContentRating": "",
             "Userstate": {
               "Played": false,
-              "PlayCount": 0,
               "Position": 0,
               "Version": "none",
-              "Rating": null,
               "LastPlayed": "0001-01-01T00:00:00Z"
             },
             "Book": {
@@ -3784,10 +3652,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -3848,10 +3714,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -3912,10 +3776,8 @@
         "ContentRating": "R",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -3955,10 +3817,8 @@
         "ContentRating": "R",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -3998,10 +3858,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "<time>"
         },
         "Book": null,
@@ -4050,10 +3908,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": 9,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -4096,10 +3952,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -4161,10 +4015,8 @@
         "ContentRating": "R",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -4204,10 +4056,8 @@
         "ContentRating": "R",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -4253,10 +4103,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -4327,10 +4175,8 @@
         "ContentRating": "PG-13",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 2400000000000,
           "Version": "version:movie:Dune",
-          "Rating": null,
           "LastPlayed": "<time>"
         },
         "Book": null,
@@ -4386,10 +4232,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -4450,10 +4294,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {

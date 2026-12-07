@@ -61,10 +61,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -125,10 +123,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -189,10 +185,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -265,10 +259,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -322,10 +314,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -386,10 +376,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -456,10 +444,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -520,10 +506,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -595,10 +579,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -641,10 +623,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -695,10 +675,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -749,10 +727,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -802,10 +778,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -845,10 +819,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -891,10 +863,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -934,10 +904,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -995,10 +963,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -1041,10 +1007,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -1110,10 +1074,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": {
@@ -1179,24 +1141,20 @@
           {
             "File": "file:James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 1.mp3",
             "Name": "Part 1.mp3",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 3600000000000,
             "Container": "mov,mp4,m4a,3gp,3g2,mj2",
             "Bitrate": 64000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           },
           {
             "File": "file:James S. A. Corey/The Expanse/Book 1 - Leviathan Wakes/Part 2.mp3",
             "Name": "Part 2.mp3",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 3600000000000,
             "Container": "mov,mp4,m4a,3gp,3g2,mj2",
             "Bitrate": 64000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1291,10 +1249,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1324,13 +1280,11 @@
           {
             "File": "file:Bluey 1x01-02",
             "Name": "Bluey S01E01-E02.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 840000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1387,10 +1341,8 @@
       "ContentRating": "G",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1420,13 +1372,11 @@
           {
             "File": "file:movie:Secret",
             "Name": "Secret (2001) 6.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1483,10 +1433,8 @@
       "ContentRating": "G",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1516,13 +1464,11 @@
           {
             "File": "file:movie:Toy Story",
             "Name": "Toy Story (1995) 3.mkv",
-            "Path": "",
             "Size": 1073741824,
             "Duration": 7200000000000,
             "Container": "matroska",
             "Bitrate": 8000000,
-            "Unavailable": false,
-            "Chapters": null
+            "Unavailable": false
           }
         ],
         "Works": [
@@ -1589,10 +1535,8 @@
       "ContentRating": "G",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1648,10 +1592,8 @@
       "ContentRating": "",
       "Userstate": {
         "Played": false,
-        "PlayCount": 0,
         "Position": 0,
         "Version": "none",
-        "Rating": null,
         "LastPlayed": "0001-01-01T00:00:00Z"
       },
       "Book": null,
@@ -1716,10 +1658,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -1762,10 +1702,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -1823,10 +1761,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -1884,10 +1820,8 @@
           "ContentRating": "G",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": null,
@@ -1945,10 +1879,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": {
@@ -2009,10 +1941,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": {
@@ -2073,10 +2003,8 @@
           "ContentRating": "",
           "Userstate": {
             "Played": false,
-            "PlayCount": 0,
             "Position": 0,
             "Version": "none",
-            "Rating": null,
             "LastPlayed": "0001-01-01T00:00:00Z"
           },
           "Book": {
@@ -2192,10 +2120,8 @@
             "ContentRating": "",
             "Userstate": {
               "Played": false,
-              "PlayCount": 0,
               "Position": 0,
               "Version": "none",
-              "Rating": null,
               "LastPlayed": "0001-01-01T00:00:00Z"
             },
             "Book": {
@@ -2256,10 +2182,8 @@
             "ContentRating": "",
             "Userstate": {
               "Played": false,
-              "PlayCount": 0,
               "Position": 0,
               "Version": "none",
-              "Rating": null,
               "LastPlayed": "0001-01-01T00:00:00Z"
             },
             "Book": {
@@ -2335,10 +2259,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -2399,10 +2321,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -2460,10 +2380,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -2512,10 +2430,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -2558,10 +2474,8 @@
         "ContentRating": "G",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": null,
@@ -2625,10 +2539,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -2703,10 +2615,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {
@@ -2767,10 +2677,8 @@
         "ContentRating": "",
         "Userstate": {
           "Played": false,
-          "PlayCount": 0,
           "Position": 0,
           "Version": "none",
-          "Rating": null,
           "LastPlayed": "0001-01-01T00:00:00Z"
         },
         "Book": {

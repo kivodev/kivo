@@ -50,10 +50,6 @@ func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer,
 	out := make([]Estimate, len(items))
 	for i, it := range items {
 		out[i] = Estimate{Work: it.Work, Version: it.Version}
-		if !user.Downloads {
-			out[i].Reason = RefuseDownloadsNotAllowed
-			continue
-		}
 		if ok, err := s.visible(ctx, v, it.Work); err != nil || !ok {
 			if err != nil {
 				return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)

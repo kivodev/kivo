@@ -777,28 +777,6 @@ func (q *Queries) SetPlayed(ctx context.Context, arg SetPlayedParams) error {
 	return err
 }
 
-const setRating = `-- name: SetRating :exec
-INSERT INTO user_state (user_id, work_id, rating, updated_at) VALUES (?1, ?2, ?3, ?4)
-ON CONFLICT (user_id, work_id) DO UPDATE SET rating = excluded.rating, updated_at = excluded.updated_at
-`
-
-type SetRatingParams struct {
-	UserID id.ID
-	WorkID id.ID
-	Rating sql.NullInt64
-	At     int64
-}
-
-func (q *Queries) SetRating(ctx context.Context, arg SetRatingParams) error {
-	_, err := q.db.ExecContext(ctx, setRating,
-		arg.UserID,
-		arg.WorkID,
-		arg.Rating,
-		arg.At,
-	)
-	return err
-}
-
 const setTrackChoice = `-- name: SetTrackChoice :exec
 INSERT INTO track_choice (user_id, series_id, audio_language, subtitle_language, subtitle_kind, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6)

@@ -1154,7 +1154,6 @@ func (e RefreshDays) Valid() bool {
 
 // Defines values for RefusalReason.
 const (
-	RefusalReasonDownloadsNotAllowed  RefusalReason = "downloadsNotAllowed"
 	RefusalReasonFileUnplayable       RefusalReason = "fileUnplayable"
 	RefusalReasonKeyframeIndexMissing RefusalReason = "keyframeIndexMissing"
 	RefusalReasonNoTracks             RefusalReason = "noTracks"
@@ -1170,8 +1169,6 @@ const (
 // Valid indicates whether the value is a known member of the RefusalReason enum.
 func (e RefusalReason) Valid() bool {
 	switch e {
-	case RefusalReasonDownloadsNotAllowed:
-		return true
 	case RefusalReasonFileUnplayable:
 		return true
 	case RefusalReasonKeyframeIndexMissing:
@@ -4103,8 +4100,8 @@ type Problem struct {
 
 	// Reason For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`:
 	// `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`,
-	// `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`,
-	// `keyframeIndexMissing` or `downloadsNotAllowed`.
+	// `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`
+	// or `keyframeIndexMissing`.
 	Reason *RefusalReason `json:"reason,omitempty"`
 
 	// RequestID The request ID, also in the `X-Request-Id` header and the server log.
@@ -4176,7 +4173,7 @@ type RefreshDays int
 // play, `mismatch` says why; `subtitleUnplayable` the chosen subtitle is
 // an image file that can be neither drawn nor burned in;
 // `keyframeIndexMissing`; `transcodeFailed`; `transcodeLimit` and
-// `storageFull` (try again later); `downloadsNotAllowed`; and for a
+// `storageFull` (try again later); and for a
 // download's preparation, `sourceUnreadable` (the file couldn't be
 // read, after trying again), `subtitlesUnavailable` (its chosen
 // subtitle couldn't be prepared). The server never gives

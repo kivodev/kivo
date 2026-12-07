@@ -183,8 +183,9 @@ func TestAudiobookPipeline(t *testing.T) {
 	}
 
 	heir := detail("Heir of Novron")
-	if len(heir.Versions) != 1 || len(heir.Versions[0].Parts) != 2 || !strings.Contains(heir.Versions[0].Parts[0].Path, "/CD1/") {
-		t.Errorf("Heir of Novron: %+v", heir.Versions)
+	if heirFiles, err := p.q.WorkFiles(ctx, p.admin, heir.Summary.ID); err != nil || len(heir.Versions) != 1 || len(heir.Versions[0].Parts) != 2 ||
+		len(heirFiles) != 2 || !strings.Contains(heirFiles[0].Path, "/CD1/") {
+		t.Errorf("Heir of Novron: %+v %+v %v", heir.Versions, heirFiles, err)
 	}
 	if d := detail("101 Dalmatians"); len(d.Summary.Book.Series) != 1 || d.Summary.Book.Series[0].Position != "" {
 		t.Errorf("101 Dalmatians: %+v", *d.Summary.Book)

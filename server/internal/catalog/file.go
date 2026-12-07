@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog/dbq"
@@ -331,32 +330,6 @@ func (c *Catalog) Generations(ctx context.Context, files []id.ID) (map[id.ID]int
 		gens[r.ID] = r.Generation
 	}
 	return gens, err
-}
-
-// FileAt returns the file at an absolute path in a library folder, whether
-// present or gone. It returns ErrNotFound when no library has a file there.
-func (c *Catalog) FileAt(ctx context.Context, abs string) (File, error) {
-	libs, err := c.Libraries(ctx)
-	if err != nil {
-		return File{}, err
-	}
-	for _, l := range libs {
-		for _, folder := range l.Folders {
-			rel, ok := strings.CutPrefix(abs, strings.TrimSuffix(folder.Path, "/")+"/")
-			if !ok {
-				continue
-			}
-			row, err := c.q.FileByPath(ctx, dbq.FileByPathParams{FolderID: folder.ID, RelPath: rel})
-			if errors.Is(err, sql.ErrNoRows) {
-				continue
-			}
-			if err != nil {
-				return File{}, err
-			}
-			return c.File(ctx, row.ID)
-		}
-	}
-	return File{}, fmt.Errorf("%w: %s", ErrNotFound, abs)
 }
 
 // FilesByHash returns the files with this size and edge hash, whether

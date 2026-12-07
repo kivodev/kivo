@@ -86,10 +86,6 @@ func TestFixMatchRedescribesInPlace(t *testing.T) {
 	anna := e.newUser("anna")
 	v := e.versionOf(f)
 	e.play(anna, v, f, 95*time.Minute)
-	five := 5
-	if err := e.state.SetRating(ctx, anna, wrong.ID, &five); err != nil {
-		t.Fatal(err)
-	}
 	e.refreshedAt(wrong.ID)
 	e.poster(wrong.ID)
 	e.takeRefreshes()
@@ -105,7 +101,7 @@ func TestFixMatchRedescribesInPlace(t *testing.T) {
 		t.Fatalf("external IDs %v, want the fix's alone", right.ExternalIDs)
 	}
 	s, ok := e.stateOf(anna, right.ID)
-	if !ok || !s.played || s.plays != 1 || s.rating == nil || *s.rating != 5 {
+	if !ok || !s.played || s.plays != 1 {
 		t.Fatalf("state on the root: %+v, %v", s, ok)
 	}
 	if !e.refreshed(right.ID) || e.artwork(right.ID) != 0 {

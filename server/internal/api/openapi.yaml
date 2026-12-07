@@ -3162,8 +3162,7 @@ paths:
         (delivery `conversion`), a remux where only the container is wrong,
         copying what it can. A book is always its original, and one the
         app can't play is `409` with code `notPlayable` and its
-        `reason`; so is a user without downloads
-        (`downloadsNotAllowed`). The selected subtitle is kept as a file
+        `reason`. The selected subtitle is kept as a file
         the app draws; for an app that draws none, a text subtitle
         is the conversion's own text track (method `stream`), which the
         player shows as it does a stream's, and any other is burned in.
@@ -3767,8 +3766,8 @@ components:
           description: |
             For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`:
             `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`,
-            `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`,
-            `keyframeIndexMissing` or `downloadsNotAllowed`.
+            `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`
+            or `keyframeIndexMissing`.
         mismatch:
           $ref: "#/components/schemas/CapabilityMismatch"
           description: For `fileUnplayable`, the capability the file failed.
@@ -7194,14 +7193,14 @@ components:
         play, `mismatch` says why; `subtitleUnplayable` the chosen subtitle is
         an image file that can be neither drawn nor burned in;
         `keyframeIndexMissing`; `transcodeFailed`; `transcodeLimit` and
-        `storageFull` (try again later); `downloadsNotAllowed`; and for a
+        `storageFull` (try again later); and for a
         download's preparation, `sourceUnreadable` (the file couldn't be
         read, after trying again), `subtitlesUnavailable` (its chosen
         subtitle couldn't be prepared). The server never gives
         `planUnreadable`: the apps use it for a download whose plan on the
         device they can't read.
       enum: [noTracks, fileUnplayable, subtitleUnplayable, keyframeIndexMissing, transcodeFailed, transcodeLimit,
-        storageFull, downloadsNotAllowed, sourceUnreadable, subtitlesUnavailable, planUnreadable]
+        storageFull, sourceUnreadable, subtitlesUnavailable, planUnreadable]
 
     DialogueBoost:
       type: object
