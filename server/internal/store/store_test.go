@@ -32,7 +32,7 @@ var basic = fstest.MapFS{
 
 // baselineVersion is the embedded baseline's version, the oldest a database
 // can be for this release to open it.
-const baselineVersion = 53
+const baselineVersion = 78
 
 // A new database gets the embedded baseline and ends at the latest
 // migration's version.

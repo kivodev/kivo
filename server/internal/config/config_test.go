@@ -59,7 +59,6 @@ func TestBootstrapEnvironmentWins(t *testing.T) {
 		"KIVO_LISTEN":          ":1, :2",
 		"KIVO_TRUSTED_PROXIES": "10.0.0.0/8,192.168.1.2",
 		"KIVO_BASE_PATH":       "kivo/",
-		"KIVO_AUDIBLE":         "false",
 	}
 	b, err := loadBootstrap(p, func(k string) (string, bool) { v, ok := env[k]; return v, ok })
 	if err != nil {
@@ -71,9 +70,6 @@ func TestBootstrapEnvironmentWins(t *testing.T) {
 	if !slices.Equal(b.Listen, []string{":1", ":2"}) || len(b.TrustedProxies) != 2 {
 		t.Errorf("lists = %q, %q", b.Listen, b.TrustedProxies)
 	}
-	if b.Audible {
-		t.Error("KIVO_AUDIBLE=false left Audible on")
-	}
 	if b.UpdateCheck {
 		t.Error("update_check = false left UpdateCheck on")
 	}
@@ -83,9 +79,9 @@ func TestBootstrapEnvironmentWins(t *testing.T) {
 }
 
 func TestBootstrapBadSwitch(t *testing.T) {
-	_, err := loadBootstrap(filepath.Join(t.TempDir(), "absent.toml"), func(k string) (string, bool) { return "maybe", k == "KIVO_AUDIBLE" })
-	if err == nil || !strings.Contains(err.Error(), "KIVO_AUDIBLE") {
-		t.Fatalf("err = %v, want KIVO_AUDIBLE named", err)
+	_, err := loadBootstrap(filepath.Join(t.TempDir(), "absent.toml"), func(k string) (string, bool) { return "maybe", k == "KIVO_UPDATE_CHECK" })
+	if err == nil || !strings.Contains(err.Error(), "KIVO_UPDATE_CHECK") {
+		t.Fatalf("err = %v, want KIVO_UPDATE_CHECK named", err)
 	}
 }
 
@@ -94,7 +90,7 @@ func TestEveryBootstrapKeyHasAnEnvironmentVariable(t *testing.T) {
 	seen := map[string]bool{}
 	_ = applyEnv(&b, func(k string) (string, bool) { seen[k] = true; return "", false })
 	for _, k := range []string{"KIVO_LISTEN", "KIVO_BASE_PATH", "KIVO_TLS_CERT", "KIVO_TLS_KEY", "KIVO_TRUSTED_PROXIES",
-		"KIVO_DATA_DIR", "KIVO_CACHE_DIR", "KIVO_BACKUP_DIR", "KIVO_FFMPEG", "KIVO_FFPROBE", "KIVO_LOG_LEVEL", "KIVO_LOG_FORMAT", "KIVO_AUDIBLE",
+		"KIVO_DATA_DIR", "KIVO_CACHE_DIR", "KIVO_BACKUP_DIR", "KIVO_FFMPEG", "KIVO_FFPROBE", "KIVO_LOG_LEVEL", "KIVO_LOG_FORMAT",
 		"KIVO_TMDB_KEY", "KIVO_UPDATE_CHECK"} {
 		if !seen[k] {
 			t.Errorf("%s is never read", k)

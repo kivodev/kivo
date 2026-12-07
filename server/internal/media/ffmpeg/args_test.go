@@ -255,7 +255,7 @@ func TestGoldenVideoArgv(t *testing.T) {
 		node string
 	}{
 		{"software", software, ""}, {"vaapi", vaapi, "/dev/dri/renderD128"}, {"qsv", qsv, "/dev/dri/renderD128"},
-		{"qsv-d3d11", qsvD3D11, "1"}, {"nvenc", nvenc, "0"}, {"videotoolbox", videoToolbox, ""},
+		{"qsv-d3d11", qsvD3D11, "1"}, {"nvenc", nvenc, "0"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var got strings.Builder
@@ -291,7 +291,7 @@ func TestStreamsFillUpToTheCap(t *testing.T) {
 		}
 		return ""
 	}
-	for _, b := range []*backend{software, vaapi, qsv, qsvD3D11, nvenc, videoToolbox} {
+	for _, b := range []*backend{software, vaapi, qsv, qsvD3D11, nvenc} {
 		for _, c := range []media.Codec{media.H264, media.HEVC} {
 			for _, f := range []media.Fidelity{media.FidelityHigh, media.FidelityStandard} {
 				req := media.TranscodeRequest{Path: "/m/a.mkv", SegmentDuration: 6 * time.Second, Source: sdr1080,
@@ -498,7 +498,6 @@ func TestSampleChainFilterIndices(t *testing.T) {
 		{"qsv", qsv, "/dev/dri/renderD128"},
 		{"qsv-d3d11", qsvD3D11, "1"},
 		{"nvenc", nvenc, "0"},
-		{"videotoolbox", videoToolbox, ""},
 	} {
 		chain, g := sampleChain(sdr1080, testDevice(tt.b, tt.node, media.GridGOP))
 		filters := strings.Split(strings.Join(chain, ","), ",")

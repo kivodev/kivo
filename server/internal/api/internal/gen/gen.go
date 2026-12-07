@@ -23,10 +23,9 @@ import (
 
 // Defines values for AcceleratorBackend.
 const (
-	AcceleratorBackendNvenc        AcceleratorBackend = "nvenc"
-	AcceleratorBackendQsv          AcceleratorBackend = "qsv"
-	AcceleratorBackendVaapi        AcceleratorBackend = "vaapi"
-	AcceleratorBackendVideotoolbox AcceleratorBackend = "videotoolbox"
+	AcceleratorBackendNvenc AcceleratorBackend = "nvenc"
+	AcceleratorBackendQsv   AcceleratorBackend = "qsv"
+	AcceleratorBackendVaapi AcceleratorBackend = "vaapi"
 )
 
 // Valid indicates whether the value is a known member of the AcceleratorBackend enum.
@@ -37,8 +36,6 @@ func (e AcceleratorBackend) Valid() bool {
 	case AcceleratorBackendQsv:
 		return true
 	case AcceleratorBackendVaapi:
-		return true
-	case AcceleratorBackendVideotoolbox:
 		return true
 	default:
 		return false
@@ -1824,7 +1821,7 @@ type Accelerator struct {
 	ID string `json:"id"`
 
 	// Name For people, such as `Intel Quick Sync (QSV)`, `Intel VA-API`,
-	// `AMD VA-API`, `NVIDIA NVENC`, `Apple VideoToolbox`, or for one
+	// `AMD VA-API`, `NVIDIA NVENC`, or for one
 	// that can't be used the GPU itself.
 	Name string `json:"name"`
 

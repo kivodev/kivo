@@ -27,7 +27,6 @@ type device struct {
 	decoders map[media.VideoFormat]bool // source formats decoded on the device
 	toneMap  bool                       // the device's tone-map filter passed
 	burnIn   bool                       // the device's overlay passed
-	kernel   kernelVersion              // the Linux kernel the device's driver runs in
 }
 
 // untestedCPU is the CPU device that Transcode uses before the accelerator
@@ -212,9 +211,6 @@ func (p *videoPlan) appendOutput(args []string) []string {
 	}
 	args = append(args, "-c:v", p.encoder, "-profile:v", p.profile)
 	args = append(args, p.rateControl...)
-	if p.dev.b == qsv && p.onDevice && p.toneMap && p.dev.kernel.hangsQSVAfterOpenCL() {
-		args = append(args, "-async_depth", "1")
-	}
 	args = p.appendKeyframes(args)
 	if p.in.video.Codec == media.HEVC {
 		args = append(args, tagHVC1...)

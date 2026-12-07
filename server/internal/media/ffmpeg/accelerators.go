@@ -100,7 +100,7 @@ type foundDevice struct {
 
 // rank orders devices best first. A discrete GPU comes first, then Quick
 // Sync before plain VA-API on the same Intel GPU, and the CPU last.
-var rank = map[media.Backend]int{media.NVENC: 0, media.QSV: 1, media.VAAPI: 2, media.VideoToolbox: 3, media.Software: 4}
+var rank = map[media.Backend]int{media.NVENC: 0, media.QSV: 1, media.VAAPI: 2, media.Software: 3}
 
 // testClip is a clip the test makes once, in software.
 type testClip struct {
@@ -220,7 +220,7 @@ const (
 // testDevice tests the device. When no encoder passed, it returns nil and
 // the reason.
 func (t tester) testDevice(ctx context.Context) (*device, error) {
-	dev := &device{b: t.fd.b, node: t.fd.node, kernel: t.r.kernel, encoders: map[media.Codec]media.GOPMode{}, decoders: map[media.VideoFormat]bool{}}
+	dev := &device{b: t.fd.b, node: t.fd.node, encoders: map[media.Codec]media.GOPMode{}, decoders: map[media.VideoFormat]bool{}}
 	base := decodeClips[0]
 	var failure error
 	for _, codec := range []media.Codec{media.H264, media.HEVC} {

@@ -4107,7 +4107,7 @@ components:
           type: string
           description: |
             For people, such as `Intel Quick Sync (QSV)`, `Intel VA-API`,
-            `AMD VA-API`, `NVIDIA NVENC`, `Apple VideoToolbox`, or for one
+            `AMD VA-API`, `NVIDIA NVENC`, or for one
             that can't be used the GPU itself.
         encoders:
           type: array
@@ -4128,7 +4128,7 @@ components:
     AcceleratorBackend:
       type: string
       description: The interface an accelerator is driven through.
-      enum: [vaapi, qsv, nvenc, videotoolbox]
+      enum: [vaapi, qsv, nvenc]
 
     ProcessedOn:
       type: string

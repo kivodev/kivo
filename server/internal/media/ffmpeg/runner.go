@@ -12,7 +12,6 @@ import (
 type Runner struct {
 	ffmpeg, ffprobe string
 	root            string // where device nodes are looked for, which is "/" or a test's tree
-	kernel          kernelVersion
 	hw              atomic.Pointer[accelerators]
 	chromaprintState
 }
@@ -21,7 +20,7 @@ type Runner struct {
 // the bundled ffmpeg build, because pausing a job needs its pause command,
 // and tone mapping and drawing subtitles on a device need its filters.
 func New(ffmpeg, ffprobe string) *Runner {
-	return &Runner{ffmpeg: ffmpeg, ffprobe: ffprobe, root: "/", kernel: runningKernel()}
+	return &Runner{ffmpeg: ffmpeg, ffprobe: ffprobe, root: "/"}
 }
 
 // accelerators holds what the last accelerator test found.

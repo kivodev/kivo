@@ -66,7 +66,7 @@ type backend struct {
 const toneMapTo = "tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709"
 
 // The backend table. Some filters exist only in the patched ffmpeg build
-// that the Dockerfile ships: tonemapx, tonemap_cuda, tonemap_videotoolbox,
+// that the Dockerfile ships: tonemapx, tonemap_cuda, opencl and zscale.
 // the bt2390 curve and alphasrc. They are the reason Kivo ships that build.
 var (
 	software = &backend{
@@ -220,32 +220,8 @@ var (
 		forcedIDR: []string{"-forced-idr", "1"},
 	}
 
-	// videoToolbox is best effort, because there is no test machine for it.
-	videoToolbox = &backend{
-		kind: media.VideoToolbox,
-		init: func(string) []string {
-			return []string{"-init_hw_device", "videotoolbox=vt", "-filter_hw_device", "vt"}
-		},
-		decode: []string{"-hwaccel", "videotoolbox", "-hwaccel_output_format", "videotoolbox_vld"},
-		scale: func(w, h int, _ bool) string {
-			if w == 0 {
-				return ""
-			}
-			return fmt.Sprintf("scale_vt=w=%d:h=%d", w, h)
-		},
-		toneMap:   "tonemap_videotoolbox=" + toneMapTo + ":format=nv12",
-		overlay:   "overlay_videotoolbox=eof_action=pass:repeatlast=0",
-		subUpload: "format=bgra,hwupload",
-		upload:    "format=nv12",
-		encoders:  map[media.Codec]string{media.H264: "h264_videotoolbox", media.HEVC: "hevc_videotoolbox"},
-		// Downloads fill up to the cap too, because its constant quality
-		// mode is on Apple silicon only.
-		vbr: []string{"-realtime", "1", "-prio_speed", "1"},
-		gop: func(media.Codec) []string { return nil },
-	}
-
 	backends = map[media.Backend]*backend{
-		media.Software: software, media.VAAPI: vaapi, media.QSV: qsv, media.NVENC: nvenc, media.VideoToolbox: videoToolbox,
+		media.Software: software, media.VAAPI: vaapi, media.QSV: qsv, media.NVENC: nvenc,
 	}
 )
 
@@ -339,7 +315,7 @@ func parseAccelerator(d media.Accelerator) (*backend, string, error) {
 	}
 	kind, node, _ := strings.Cut(string(d), ":")
 	b, ok := backends[media.Backend(kind)]
-	if !ok || b == software || (node == "") != (b == videoToolbox) {
+	if !ok || b == software || node == "" {
 		return nil, "", unsupported("no such accelerator %q", d)
 	}
 	return b, node, nil

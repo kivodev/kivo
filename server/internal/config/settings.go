@@ -104,7 +104,7 @@ func Defaults() Settings {
 var (
 	languageTag = regexp.MustCompile(`^[a-z]{2,3}(-[A-Z]{2})?$`)
 	countryCode = regexp.MustCompile(`^[A-Z]{2}$`)
-	accelerator = regexp.MustCompile(`^(vaapi|qsv|nvenc|videotoolbox):\S+$`)
+	accelerator = regexp.MustCompile(`^(vaapi|qsv|nvenc):\S+$`)
 )
 
 // ValidMetadataLanguage reports whether s is a valid metadata language for

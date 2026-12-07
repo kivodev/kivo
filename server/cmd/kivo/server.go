@@ -216,7 +216,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	s.metadata = metadata.New(db, metadata.Deps{
 		Catalog: s.catalog, Imager: s.ffmpeg, Settings: s.settings, Events: bus, Tasks: s.runner,
 		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"),
-	}, metadata.Options{Audible: boot.Audible, TMDbKey: boot.TMDbKey})
+	}, metadata.Options{Audible: os.Getenv("KIVO_AUDIBLE") != "false", TMDbKey: boot.TMDbKey})
 	s.previews = previews.New(db, previews.Deps{Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir})
 	s.subtitles = subtitles.New(db, subtitles.Deps{
 		Catalog: s.catalog, Users: s.users, Userstate: s.userstate, Settings: s.settings, Media: s.ffmpeg, Tasks: s.runner,
