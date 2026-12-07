@@ -134,11 +134,19 @@ func keepOperation(op *yaml.Node) bool {
 	return true
 }
 
+var componentSections = []string{"schemas", "responses", "parameters", "requestBodies"}
+
 func pruneComponents(paths, components *yaml.Node) {
-	// Index all component definitions by "#/components/<section>/<name>".
+	defs := indexComponents(components)
+	seen := reachableRefs(paths, defs)
+	for _, sec := range componentSections {
+		filterSection(mapValue(components, sec), "#/components/"+sec+"/", seen)
+	}
+}
+
+func indexComponents(components *yaml.Node) map[string]*yaml.Node {
 	defs := map[string]*yaml.Node{}
-	sections := []string{"schemas", "responses", "parameters", "requestBodies"}
-	for _, sec := range sections {
+	for _, sec := range componentSections {
 		m := mapValue(components, sec)
 		if m == nil || m.Kind != yaml.MappingNode {
 			continue
@@ -147,7 +155,10 @@ func pruneComponents(paths, components *yaml.Node) {
 			defs["#/components/"+sec+"/"+m.Content[i].Value] = m.Content[i+1]
 		}
 	}
+	return defs
+}
 
+func reachableRefs(paths *yaml.Node, defs map[string]*yaml.Node) map[string]bool {
 	seen := map[string]bool{}
 	var queue []string
 	enqueue := func(ref string) {
@@ -173,20 +184,20 @@ func pruneComponents(paths, components *yaml.Node) {
 			}
 		}
 	}
+	return seen
+}
 
-	for _, sec := range sections {
-		m := mapValue(components, sec)
-		if m == nil || m.Kind != yaml.MappingNode {
-			continue
-		}
-		kept := make([]*yaml.Node, 0, len(m.Content))
-		for i := 0; i+1 < len(m.Content); i += 2 {
-			if seen["#/components/"+sec+"/"+m.Content[i].Value] {
-				kept = append(kept, m.Content[i], m.Content[i+1])
-			}
-		}
-		m.Content = kept
+func filterSection(m *yaml.Node, prefix string, seen map[string]bool) {
+	if m == nil || m.Kind != yaml.MappingNode {
+		return
 	}
+	kept := make([]*yaml.Node, 0, len(m.Content))
+	for i := 0; i+1 < len(m.Content); i += 2 {
+		if seen[prefix+m.Content[i].Value] {
+			kept = append(kept, m.Content[i], m.Content[i+1])
+		}
+	}
+	m.Content = kept
 }
 
 func collectRefs(n *yaml.Node) []string {
