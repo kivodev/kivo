@@ -25,13 +25,9 @@ const (
 	maxKeyframeGap = 20 * time.Second
 )
 
-// span is one planned segment. Part is the part it's in, Start is where it
-// begins on that part's timeline, and At is where it begins on the parts'
-// joined timeline.
+// span is one planned segment on the file's timeline.
 type span struct {
-	Part            int
 	Start, Duration time.Duration
-	At              time.Duration
 }
 
 // planGrid cuts a file of the given duration into gridSegment-long
@@ -41,7 +37,7 @@ type span struct {
 func planGrid(duration time.Duration) []span {
 	var out []span
 	for start := time.Duration(0); start < duration; start += gridSegment {
-		out = append(out, span{Start: start, Duration: min(gridSegment, duration-start), At: start})
+		out = append(out, span{Start: start, Duration: min(gridSegment, duration-start)})
 	}
 	if len(out) == 0 {
 		out = append(out, span{Duration: duration})
@@ -72,11 +68,11 @@ func planKeyframes(duration time.Duration, keys []media.Keyframe) []span {
 		}
 		next := cuts[i+1]
 		if c-start >= targetSegment || next-start > maxSegment {
-			out = append(out, span{Start: start, Duration: c - start, At: start})
+			out = append(out, span{Start: start, Duration: c - start})
 			start = c
 		}
 	}
-	return append(out, span{Start: start, Duration: duration - start, At: start})
+	return append(out, span{Start: start, Duration: duration - start})
 }
 
 // maxSeekPast is the furthest past its first keyframe a copied job's input
@@ -104,26 +100,19 @@ func seekPast(f FileRef, k time.Duration) time.Duration {
 	return k + max(0, min(maxSeekPast, 3*(next-k)/4))
 }
 
-// segmentAt returns the planned segment containing t on the joined timeline.
+// segmentAt returns the planned segment containing t on the file's timeline.
 func segmentAt(plan []span, t time.Duration) int {
 	i := 0
-	for i+1 < len(plan) && plan[i+1].At <= t {
+	for i+1 < len(plan) && plan[i+1].Start <= t {
 		i++
 	}
 	return i
 }
 
-// segmentIn returns the segment of part p containing t on the part's own
-// timeline, allowing for the small difference between a container's
-// keyframe time and the one measured from the output.
-func segmentIn(plan []span, p int, t time.Duration) int {
+// segmentFor returns the planned segment containing t, allowing for the small
+// difference between a container's keyframe time and the one measured from
+// the output.
+func segmentFor(plan []span, t time.Duration) int {
 	const slack = 50 * time.Millisecond
-	i := 0
-	for i < len(plan) && plan[i].Part < p {
-		i++
-	}
-	for i+1 < len(plan) && plan[i+1].Part == p && plan[i+1].Start <= t+slack {
-		i++
-	}
-	return i
+	return segmentAt(plan, t+slack)
 }

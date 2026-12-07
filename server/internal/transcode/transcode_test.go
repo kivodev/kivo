@@ -311,7 +311,7 @@ func fixture(t *testing.T, m *fakeMedia) (*Transcoder, Spec) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return tr, Spec{Parts: []FileRef{{ID: id.New(), Path: "/m/a.mkv", Duration: 10 * time.Minute, Keyframes: m.keys}}, Video: media.VideoRendition{Codec: media.Copy}}
+	return tr, Spec{File: FileRef{ID: id.New(), Path: "/m/a.mkv", Duration: 10 * time.Minute, Keyframes: m.keys}, Video: media.VideoRendition{Codec: media.Copy}}
 }
 
 func read(t *testing.T, path string) string {
@@ -732,7 +732,7 @@ func TestFragmentBeforeTheFirstSegmentFailsTheJob(t *testing.T) {
 		if len(warns) != 1 || !strings.Contains(warns[0], "level=WARN") {
 			t.Fatalf("log %q, want one warning", warns)
 		}
-		for _, want := range []string{spec.Parts[0].ID.String(), "seeking to 8m0.5s", "segment 80 at 8m0s", "began at 7m58s"} {
+		for _, want := range []string{spec.File.ID.String(), "seeking to 8m0.5s", "segment 80 at 8m0s", "began at 7m58s"} {
 			if !strings.Contains(warns[0], want) {
 				t.Errorf("warning %q doesn't say %q", warns[0], want)
 			}
@@ -878,7 +878,7 @@ func TestTextCuesFollowTheSourceStart(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &fakeMedia{cues: cuesEvery(10*time.Minute, 2*time.Second), start: 3 * time.Hour}
 		tr, spec := fixture(t, m)
-		spec.Parts[0].Start = m.start
+		spec.File.Start = m.start
 		spec.Text = []TextTrack{{Track: 2, Title: "English", Language: "en"}}
 		s, err := tr.Open(ctx, spec, 0)
 		if err != nil {
@@ -907,7 +907,7 @@ func TestSubtitleFileSegments(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &fakeMedia{start: 3 * time.Hour}
 		tr, spec := fixture(t, m)
-		spec.Parts[0].Start = m.start
+		spec.File.Start = m.start
 		path := filepath.Join(t.TempDir(), "a.en.srt")
 		srt := "263\n00:00:03,110 --> 00:00:10,729\nhis advice the lousy curve he took my\n\n" +
 			"264\n00:00:06,980 --> 00:00:13,270\n{\\an8}ball dog father helped me I'll talk to\n\n" +
@@ -1189,34 +1189,6 @@ func TestFreshRequestAfterAReplacementIsServed(t *testing.T) {
 	})
 }
 
-// An init request for another part is newer than a waiting segment request
-// too: it takes the job, and the segment request waits.
-func TestInitRequestTakesTheJobFromAnOlderRequest(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		m := &fakeMedia{jobLimit: 10}
-		tr, spec := fixture(t, m)
-		spec.Parts = append(spec.Parts, FileRef{ID: id.New(), Path: "/m/a-cd2.mkv", Duration: 10 * time.Minute, Keyframes: m.keys})
-		s, _ := tr.Open(ctx, spec, 12*time.Minute)
-		defer s.Close()
-		waiter := request(ctx, s, "150.m4s")
-		synctest.Wait()
-		if _, err := s.Segment(ctx, "init.mp4"); err != nil {
-			t.Fatalf("the init request: %v after %d jobs", err, len(m.jobs()))
-		}
-		time.Sleep(10 * time.Second) // the init request's job is still running
-		synctest.Wait()
-		if jobs := m.jobs(); len(jobs) != 3 || jobs[2].Path != "/m/a.mkv" || jobs[2].Start != 0 {
-			t.Fatalf("%d jobs, want the third from the first part's start", len(jobs))
-		}
-		if p, err := s.Segment(ctx, "150.m4s"); err != nil || read(t, p) != "[5m0s][5m2s][5m4s]" {
-			t.Fatalf("asking again for the segment: %v", err)
-		}
-		if r := <-waiter; r.err != nil {
-			t.Fatalf("the older request: %v", r.err)
-		}
-	})
-}
-
 // Close fails every waiting request, for a segment or an init segment.
 func TestCloseWakesWaiters(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -1359,18 +1331,18 @@ func TestStartupClearsStreamsAndKeepsDownloads(t *testing.T) {
 func TestRemuxNeedsCloseKeyframes(t *testing.T) {
 	m := &fakeMedia{}
 	tr, spec := fixture(t, m)
-	if keys := tr.RemuxKeyframes(ctx, spec.Parts[0]); len(keys) != len(m.keys) {
+	if keys := tr.RemuxKeyframes(ctx, spec.File); len(keys) != len(m.keys) {
 		t.Fatalf("2-second GOPs: %d keyframes", len(keys))
 	}
 	tr.deps.Keys = fakeKeys{keys: keyframesEvery(10*time.Minute, 30*time.Second), complete: true}
-	if keys := tr.RemuxKeyframes(ctx, spec.Parts[0]); keys != nil {
+	if keys := tr.RemuxKeyframes(ctx, spec.File); keys != nil {
 		t.Fatalf("30-second GOPs: %d keyframes", len(keys))
 	}
 	tr.deps.Keys = fakeKeys{keys: m.keys, complete: false}
-	if keys := tr.RemuxKeyframes(ctx, spec.Parts[0]); keys != nil {
+	if keys := tr.RemuxKeyframes(ctx, spec.File); keys != nil {
 		t.Fatalf("an incomplete index: %d keyframes", len(keys))
 	}
-	spec.Parts[0].Keyframes = nil
+	spec.File.Keyframes = nil
 	if _, err := tr.Open(ctx, spec, 0); !errors.Is(err, ErrUnsupported) {
 		t.Fatalf("a remux without keyframes: %v", err)
 	}
@@ -1383,7 +1355,7 @@ func TestPlaylistGolden(t *testing.T) {
 		{Time: 12 * time.Second}, {Time: 21 * time.Second}, {Time: 23 * time.Second}, {Time: 29 * time.Second}}
 	plan := planKeyframes(31*time.Second+500*time.Millisecond, keys)
 	spec := Spec{
-		Parts:      []FileRef{{Path: "/m/a.mkv", Duration: 31*time.Second + 500*time.Millisecond, Bitrate: 9_800_000}},
+		File:       FileRef{Path: "/m/a.mkv", Duration: 31*time.Second + 500*time.Millisecond, Bitrate: 9_800_000},
 		Source:     media.Track{Kind: media.Video, Codec: media.H264, Profile: "High", Level: 41},
 		Video:      media.VideoRendition{Codec: media.Copy},
 		Audio:      []media.AudioOut{{Track: 1, Source: "eac3", SourceChannels: 6, Language: "en", Out: media.AudioRendition{Codec: media.Copy}}},
@@ -1518,7 +1490,7 @@ func TestVideoTranscodeIsOnTheGrid(t *testing.T) {
 		m := &fakeMedia{}
 		tr, spec := fixture(t, m)
 		// Encoded video never uses the source's keyframes.
-		m.keys, spec.Parts[0].Keyframes = nil, nil
+		m.keys, spec.File.Keyframes = nil, nil
 		m.drift = 2 * time.Second // far worse than a fixed GOP's drift, to show that drift doesn't matter
 		s, err := tr.Open(ctx, encodedSpec(spec, ""), 61*time.Second)
 		if err != nil {
@@ -1762,30 +1734,28 @@ func TestUnreadableSourceIsRetriedByTheNextRequest(t *testing.T) {
 	})
 }
 
-func TestDownloadWritesOneFilePerPart(t *testing.T) {
+func TestDownloadWritesOneFile(t *testing.T) {
 	m := &fakeMedia{}
 	tr, spec := fixture(t, m)
-	spec.Parts = append(spec.Parts, FileRef{ID: id.New(), Path: "/m/b.mkv", Duration: 5 * time.Minute})
 	var reached []time.Duration
-	files, err := tr.Download(ctx, "a", spec, func(d time.Duration) { reached = append(reached, d) })
+	file, err := tr.Download(ctx, "a", spec, func(d time.Duration) { reached = append(reached, d) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 || read(t, files[0].Path) != "/m/a.mkv as copy" || read(t, files[1].Path) != "/m/b.mkv as copy" {
-		t.Fatalf("files %v", files)
+	if read(t, file.Path) != "/m/a.mkv as copy" {
+		t.Fatalf("file %v", file)
 	}
 	sum := sha256.Sum256([]byte("/m/a.mkv as copy"))
-	if files[0].Size != int64(len("/m/a.mkv as copy")) || files[0].SHA256 != hex.EncodeToString(sum[:]) {
-		t.Fatalf("size and hash %+v", files[0])
+	if file.Size != int64(len("/m/a.mkv as copy")) || file.SHA256 != hex.EncodeToString(sum[:]) {
+		t.Fatalf("size and hash %+v", file)
 	}
-	if entries, _ := os.ReadDir(filepath.Join(tr.dl.dir, "a")); len(entries) != 2 {
+	if entries, _ := os.ReadDir(filepath.Join(tr.dl.dir, "a")); len(entries) != 1 {
 		t.Fatalf("the conversion's folder holds %v", entries)
 	}
 	if entries, _ := os.ReadDir(tr.st.dir); len(entries) != 0 {
 		t.Fatalf("a download touched the streams' directory: %v", entries)
 	}
-	// The second part's progress follows the first's, on the joined timeline.
-	if last := reached[len(reached)-1]; last != 15*time.Minute || !slices.IsSorted(reached) {
+	if last := reached[len(reached)-1]; last != 10*time.Minute || !slices.IsSorted(reached) {
 		t.Fatalf("progress %v", reached)
 	}
 	// Converting again replaces whatever an earlier attempt left.
@@ -1795,7 +1765,7 @@ func TestDownloadWritesOneFilePerPart(t *testing.T) {
 	if _, err := tr.Download(ctx, "a", spec, func(time.Duration) {}); err != nil {
 		t.Fatal(err)
 	}
-	if entries, _ := os.ReadDir(filepath.Join(tr.dl.dir, "a")); len(entries) != 2 {
+	if entries, _ := os.ReadDir(filepath.Join(tr.dl.dir, "a")); len(entries) != 1 {
 		t.Fatalf("converted again, the folder holds %v", entries)
 	}
 	if err := tr.DeleteDownload("a"); err != nil {
@@ -1831,70 +1801,8 @@ func TestDownloadWritesOneFilePerPart(t *testing.T) {
 func TestGridPlan(t *testing.T) {
 	plan := planGrid(9*gridSegment + gridSegment/2)
 	last := 9 * gridSegment
-	if len(plan) != 10 || plan[9] != (span{Start: last, Duration: gridSegment / 2, At: last}) {
+	if len(plan) != 10 || plan[9] != (span{Start: last, Duration: gridSegment / 2}) {
 		t.Fatalf("plan %v", plan)
-	}
-}
-
-func TestPartsPlayAsOneTimeline(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		m := &fakeMedia{}
-		tr, spec := fixture(t, m)
-		spec.Parts = append(spec.Parts, FileRef{ID: id.New(), Path: "/m/a-cd2.mkv", Duration: 10 * time.Minute, Keyframes: m.keys})
-		s, err := tr.Open(ctx, spec, 12*time.Minute)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer s.Close()
-		if n := len(s.plan); n != 200 {
-			t.Fatalf("%d segments, want 100 a part", n)
-		}
-		pl, _ := s.Playlist(videoPlaylist)
-		if !strings.Contains(string(pl), "99.m4s\n#EXT-X-DISCONTINUITY\n#EXT-X-MAP:URI=\"init-1.mp4\"\n#EXTINF:6.000000,\n100.m4s") {
-			t.Fatalf("playlist across parts:\n%s", pl)
-		}
-		synctest.Wait()
-		if j := m.jobs()[0]; j.Path != "/m/a-cd2.mkv" || j.Start != 2*time.Minute {
-			t.Fatalf("job at 12 min: %s from %v", j.Path, j.Start)
-		}
-		p, err := s.Segment(ctx, "121.m4s")
-		if err != nil || read(t, p) != "[2m6s][2m8s][2m10s]" {
-			t.Fatalf("a segment of the second part: %v", err)
-		}
-		if p, err := s.Segment(ctx, "init-1.mp4"); err != nil || read(t, p) != "init" {
-			t.Fatalf("the second part's init: %v", err)
-		}
-		// The first part's init starts a job in the first part.
-		if _, err := s.Segment(ctx, "init.mp4"); err != nil {
-			t.Fatal(err)
-		}
-		if j := m.jobs(); len(j) != 2 || j[1].Path != "/m/a.mkv" || j[1].Start != 0 {
-			t.Fatalf("jobs %+v", j)
-		}
-		// A job ends with its part, and the next part's first segment starts
-		// a job there.
-		if _, err := s.Segment(ctx, "99.m4s"); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := s.Segment(ctx, "100.m4s"); err != nil {
-			t.Fatal(err)
-		}
-		if j := m.jobs(); j[len(j)-1].Path != "/m/a-cd2.mkv" || j[len(j)-1].Start != 0 {
-			t.Fatalf("the job for the second part's start: %+v", j[len(j)-1])
-		}
-	})
-}
-
-func TestInitNames(t *testing.T) {
-	for p := range 12 {
-		if got, ok := parseInit(initName(p)); !ok || got != p {
-			t.Errorf("part %d: %q parses as %d %v", p, initName(p), got, ok)
-		}
-	}
-	for _, bad := range []string{"init-0.mp4", "init-01.mp4", "init-x.mp4", "init.m4s", "init-1.mp4/x"} {
-		if _, ok := parseInit(bad); ok {
-			t.Errorf("%q parsed", bad)
-		}
 	}
 }
 

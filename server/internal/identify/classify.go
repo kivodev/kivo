@@ -2,7 +2,6 @@ package identify
 
 import (
 	"cmp"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -14,8 +13,7 @@ import (
 )
 
 // classify turns a snapshot's files into units. It handles ignored files
-// first, then disc rips, then extras, then parts. That order means an extra
-// is never grouped as a part, and a part is never taken for a version.
+// first, then extras, then main video files.
 func classify(p parse.Parser, kind catalog.LibraryKind, folder string, files []file) []*unit {
 	switch kind {
 	case catalog.Shows:
@@ -38,13 +36,8 @@ func classify(p parse.Parser, kind catalog.LibraryKind, folder string, files []f
 // folder's edition label (see label).
 func classifyMovies(p parse.Parser, folder string, files []file) []*unit {
 	var main, extras []*entry
-	discs := map[string][]file{} // disc folder → its files
 	for _, f := range files {
 		if ignored(f.Rel) || folderOf(catalog.Movies, f.Rel) != folder {
-			continue
-		}
-		if d, ok := discFolder(f.Rel); ok {
-			discs[d] = append(discs[d], f)
 			continue
 		}
 		g := p.Parse(f.Rel, parse.Movies)
@@ -57,13 +50,7 @@ func classifyMovies(p parse.Parser, folder string, files []file) []*unit {
 		e.edition = g.Edition
 		main = append(main, e)
 	}
-	for _, d := range slices.Sorted(maps.Keys(discs)) {
-		if parts := discParts(discs[d]); len(parts) > 0 {
-			g := p.Parse(d+"/"+path.Base(d)+".iso", parse.Movies)
-			main = append(main, &entry{parts: parts, guess: g, edition: g.Edition})
-		}
-	}
-	main = groupParts(main)
+	slices.SortStableFunc(main, func(a, b *entry) int { return strings.Compare(a.parts[0].Rel, b.parts[0].Rel) })
 
 	if folder == "" {
 		// A file directly in the library folder stands alone. It is the only
@@ -167,94 +154,9 @@ func namedAfter(stem, folder string) bool {
 	return rest == "" || strings.ContainsRune("-._[", rune(rest[0]))
 }
 
-// discFolder returns the folder a disc rip is named by. That is the parent
-// of its VIDEO_TS or BDMV folder.
-func discFolder(rel string) (string, bool) {
-	dirs := strings.Split(rel, "/")
-	for i, d := range dirs[:len(dirs)-1] {
-		if isDiscDir(d) && i > 0 {
-			return strings.Join(dirs[:i], "/"), true
-		}
-	}
-	return "", false
-}
-
-// discParts picks a disc rip's main title as one version's parts. For a
-// Blu-ray, that is the largest stream. For a DVD, it is the title set with
-// the most data, with its VOBs in order (VTS_nn_0 is the menu, and is
-// skipped). The rest of the disc isn't catalogued.
-func discParts(files []file) []file {
-	var best file
-	sets := map[string][]file{}
-	sizes := map[string]int64{}
-	for _, f := range files {
-		base := path.Base(f.Rel)
-		if strings.EqualFold(path.Ext(base), ".m2ts") && f.Size > best.Size {
-			best = f
-		}
-		if m := vobRe.FindStringSubmatch(base); m != nil && m[2] != "0" {
-			sets[m[1]] = append(sets[m[1]], f)
-			sizes[m[1]] += f.Size
-		}
-	}
-	if !best.ID.IsZero() {
-		return []file{best}
-	}
-	var pick string
-	for _, s := range slices.Sorted(maps.Keys(sets)) {
-		if pick == "" || sizes[s] > sizes[pick] {
-			pick = s
-		}
-	}
-	vobs := sets[pick]
-	slices.SortFunc(vobs, func(a, b file) int { return strings.Compare(a.Rel, b.Rel) })
-	return vobs
-}
-
-// groupParts groups 2 to 8 files in one folder that differ only in a part
-// token (cd1, part b) into one version, ordered by part.
-func groupParts(es []*entry) []*entry {
-	groups := map[string][]*entry{}
-	var out []*entry
-	for _, e := range es {
-		pt := e.guess.Part
-		if pt == nil || len(e.parts) > 1 {
-			out = append(out, e)
-			continue
-		}
-		rel := e.parts[0].Rel
-		key := dirOf(rel) + "/" + strings.ToLower(strings.Replace(stem(rel), pt.Token, "\x00", 1)) + path.Ext(rel)
-		groups[key] = append(groups[key], e)
-	}
-	for _, k := range slices.Sorted(maps.Keys(groups)) {
-		g := groups[k]
-		slices.SortFunc(g, func(a, b *entry) int { return a.guess.Part.Index - b.guess.Part.Index })
-		if len(g) < 2 || len(g) > 8 || distinctParts(g) != len(g) {
-			out = append(out, g...)
-			continue
-		}
-		first := g[0]
-		for _, e := range g[1:] {
-			first.parts = append(first.parts, e.parts...)
-		}
-		out = append(out, first)
-	}
-	slices.SortStableFunc(out, func(a, b *entry) int { return strings.Compare(a.parts[0].Rel, b.parts[0].Rel) })
-	return out
-}
-
-func distinctParts(g []*entry) int {
-	seen := map[int]bool{}
-	for _, e := range g {
-		seen[e.guess.Part.Index] = true
-	}
-	return len(seen)
-}
-
 // classifyShows makes a series folder one unit. Each file is a version of
-// the episodes it covers. Split episodes in one folder, such as S01E05a and
-// S01E05b, are parts of one version. Extras attach to the nearest season
-// folder, or else to the series.
+// the episodes it covers. Extras attach to the nearest season folder, or
+// else to the series.
 func classifyShows(p parse.Parser, folder string, files []file) []*unit {
 	u := &unit{subject: folder, kind: catalog.KindSeries, search: true}
 	if folder != "" {
@@ -263,13 +165,9 @@ func classifyShows(p parse.Parser, folder string, files []file) []*unit {
 		u.ids = folderIDs(p, folder)
 		u.nfos = []string{path.Join(folder, "tvshow.nfo")}
 	}
-	splits := map[string][]*entry{}
 	for _, f := range files {
 		if ignored(f.Rel) {
 			continue
-		}
-		if _, disc := discFolder(f.Rel); disc {
-			continue // disc rips of shows aren't catalogued
 		}
 		g := p.Parse(f.Rel, parse.Shows)
 		e := &entry{parts: []file{f}, guess: g, extra: g.Extra}
@@ -278,21 +176,7 @@ func classifyShows(p parse.Parser, folder string, files []file) []*unit {
 			u.extras = append(u.extras, e)
 			continue
 		}
-		if g.SplitPart != "" && len(g.Episodes) > 0 {
-			k := splitKey(f.Rel, g)
-			splits[k] = append(splits[k], e)
-			continue
-		}
 		u.versions = append(u.versions, e)
-	}
-	for _, k := range slices.Sorted(maps.Keys(splits)) {
-		g := splits[k]
-		slices.SortFunc(g, func(a, b *entry) int { return cmp.Compare(a.guess.SplitPart, b.guess.SplitPart) })
-		first := g[0]
-		for _, e := range g[1:] {
-			first.parts = append(first.parts, e.parts...)
-		}
-		u.versions = append(u.versions, first)
 	}
 	slices.SortStableFunc(u.versions, func(a, b *entry) int { return strings.Compare(a.parts[0].Rel, b.parts[0].Rel) })
 	if len(u.versions) == 0 && len(u.extras) == 0 {
@@ -323,18 +207,6 @@ func firstVersion(u *unit) *entry {
 		return nil
 	}
 	return u.versions[0]
-}
-
-// splitKey returns the key that split parts share: their folder, season and
-// episodes.
-func splitKey(rel string, g parse.Guess) string {
-	var b strings.Builder
-	b.WriteString(dirOf(rel))
-	b.WriteString("|" + strconv.Itoa(g.Season))
-	for _, n := range g.Episodes {
-		b.WriteString("," + strconv.Itoa(n))
-	}
-	return b.String()
 }
 
 // extraSeason returns the season folder an extra sits in, or -1.
@@ -385,14 +257,9 @@ func folderOf(kind catalog.LibraryKind, rel string) string {
 }
 
 // movieDir returns the folder of a movie whose file sits in dirs. It goes
-// above a VIDEO_TS or BDMV folder, and above the nearest extras folder that
-// isn't at the top of the library folder.
+// above the nearest extras folder that isn't at the top of the library
+// folder.
 func movieDir(dirs []string) string {
-	for i, d := range dirs {
-		if isDiscDir(d) {
-			return strings.Join(dirs[:i], "/")
-		}
-	}
 	for i := len(dirs) - 1; i >= 1; i-- {
 		if extraFolder(dirs[i]) {
 			return strings.Join(dirs[:i], "/")
@@ -415,15 +282,12 @@ var (
 	// are 24 or more hex digits, or a long run of letters and digits with no
 	// separators.
 	hashedRe = regexp.MustCompile(`^(?:[0-9a-fA-F]{24,}|[A-Za-z0-9]{32,})$`)
-	// vobRe parses a DVD title set's VOB name. VTS_01_1.VOB is title set 1,
-	// part 1.
-	vobRe = regexp.MustCompile(`(?i)^VTS_(\d\d)_(\d)\.VOB$`)
 )
 
 func ignored(rel string) bool {
 	dirs := strings.Split(rel, "/")
 	for _, d := range dirs[:len(dirs)-1] {
-		if strings.EqualFold(d, "@eaDir") || strings.HasPrefix(d, ".") || strings.EqualFold(d, "sample") || strings.EqualFold(d, "samples") {
+		if strings.EqualFold(d, "@eaDir") || strings.HasPrefix(d, ".") || strings.EqualFold(d, "sample") || strings.EqualFold(d, "samples") || isDiscDir(d) {
 			return true
 		}
 	}

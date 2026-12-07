@@ -27,33 +27,24 @@ func (s *Service) Markers(ctx context.Context, work id.ID, parts []catalog.File)
 	return cs, s.withStored(ctx, ms, parts)
 }
 
-// withStored lays the markers stored for a version's parts over the
-// markers its chapters give. An admin's marker replaces the others of its
-// kind, or removes them if it has no end. A found marker replaces the
-// chapters' markers of its kind. Final credits stay final only in the last
-// part.
+// withStored lays the markers stored for an episode's file over the markers
+// its chapters give. An admin's marker replaces the others of its kind, or
+// removes them if it has no end. A found marker replaces the chapters'
+// markers of its kind.
 func (s *Service) withStored(ctx context.Context, ms []Marker, parts []catalog.File) []Marker {
-	files := make([]id.ID, len(parts))
-	for i, f := range parts {
-		files[i] = f.ID
+	if len(parts) == 0 {
+		return ms
 	}
-	rows, err := s.q.StoredMarkers(ctx, id.Set(files...))
+	rows, err := s.q.StoredMarkers(ctx, id.Set(parts[0].ID))
 	if err != nil {
 		slog.WarnContext(ctx, "markers: read stored markers", "err", err)
 		return ms
 	}
-	return overlay(ms, rows, parts)
+	return overlay(ms, rows)
 }
 
 // overlay applies withStored's rule to rows already read.
-func overlay(ms []Marker, rows []dbq.StoredMarkersRow, parts []catalog.File) []Marker {
-	offsets := map[id.ID]time.Duration{}
-	last := map[id.ID]bool{}
-	var at time.Duration
-	for i, f := range parts {
-		offsets[f.ID], last[f.ID] = at, i == len(parts)-1
-		at += f.Probe.Duration
-	}
+func overlay(ms []Marker, rows []dbq.StoredMarkersRow) []Marker {
 	var manual, found []Marker
 	cleared := map[MarkerKind]bool{}
 	for _, r := range rows {
@@ -62,8 +53,7 @@ func overlay(ms []Marker, rows []dbq.StoredMarkersRow, parts []catalog.File) []M
 			cleared[k] = true
 			continue
 		}
-		off := offsets[r.FileID]
-		m := Marker{Kind: k, Source: MarkerSource(r.Source), Start: off + millis(r.StartMs), End: off + millis(r.EndMs.Int64), Final: r.Final && last[r.FileID]}
+		m := Marker{Kind: k, Source: MarkerSource(r.Source), Start: millis(r.StartMs), End: millis(r.EndMs.Int64), Final: r.Final}
 		if r.Source == string(ManualSource) {
 			manual = append(manual, m)
 		} else {

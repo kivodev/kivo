@@ -9,7 +9,7 @@ import (
 )
 
 func TestIntroSnaps(t *testing.T) {
-	f := File{ID: id.New(), Duration: 30 * time.Minute, Part: 1, Parts: 1, Fingerprint: &Fingerprint{Head: &Window{
+	f := File{ID: id.New(), Duration: 30 * time.Minute, Fingerprint: &Fingerprint{Head: &Window{
 		Silences: []media.Span{{Start: sec(95.5), End: sec(96.2)}},
 	}}}
 	f.Chapters = []time.Duration{0, sec(31), sec(300)}

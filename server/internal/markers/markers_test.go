@@ -13,11 +13,7 @@ import (
 
 func TestOverlayStoredMarkers(t *testing.T) {
 	s := time.Second
-	a, b := id.New(), id.New()
-	parts := []catalog.File{
-		{ID: a, Probe: catalog.ProbeSummary{Duration: 600 * s}},
-		{ID: b, Probe: catalog.ProbeSummary{Duration: 600 * s}},
-	}
+	a := id.New()
 	chapterIntro := Marker{Kind: IntroMarker, Start: 30 * s, End: 90 * s, Source: ChapterSource}
 	row := func(file id.ID, kind, source string, start, end int64, final bool) dbq.StoredMarkersRow {
 		r := dbq.StoredMarkersRow{FileID: file, Kind: kind, Source: source, StartMs: start * 1000, Final: final}
@@ -33,10 +29,10 @@ func TestOverlayStoredMarkers(t *testing.T) {
 		want []Marker
 	}{
 		{
-			name: "a found marker where the chapters give none, moved by the parts before it",
+			name: "a found marker where the chapters give none",
 			ms:   []Marker{chapterIntro},
-			rows: []dbq.StoredMarkersRow{row(b, "credits", "fingerprint", 540, 600, true)},
-			want: []Marker{chapterIntro, {Kind: CreditsMarker, Start: 1140 * s, End: 1200 * s, Source: FingerprintSource, Final: true}},
+			rows: []dbq.StoredMarkersRow{row(a, "credits", "fingerprint", 540, 600, true)},
+			want: []Marker{chapterIntro, {Kind: CreditsMarker, Start: 540 * s, End: 600 * s, Source: FingerprintSource, Final: true}},
 		},
 		{
 			name: "a found marker replaces the chapters' of its kind",
@@ -53,16 +49,11 @@ func TestOverlayStoredMarkers(t *testing.T) {
 		{
 			name: "an admin's none clears the kind",
 			ms:   []Marker{chapterIntro},
-			rows: []dbq.StoredMarkersRow{row(a, "intro", "manual", 0, -1, false), row(b, "recap", "manual", 0, 30, false)},
-			want: []Marker{{Kind: RecapMarker, Start: 600 * s, End: 630 * s, Source: ManualSource}},
-		},
-		{
-			name: "final credits not in the last part aren't final",
-			rows: []dbq.StoredMarkersRow{row(a, "credits", "fingerprint", 550, 600, true)},
-			want: []Marker{{Kind: CreditsMarker, Start: 550 * s, End: 600 * s, Source: FingerprintSource}},
+			rows: []dbq.StoredMarkersRow{row(a, "intro", "manual", 0, -1, false), row(a, "recap", "manual", 0, 30, false)},
+			want: []Marker{{Kind: RecapMarker, Start: 0, End: 30 * s, Source: ManualSource}},
 		},
 	} {
-		if got := overlay(tc.ms, tc.rows, parts); !slices.Equal(got, tc.want) {
+		if got := overlay(tc.ms, tc.rows); !slices.Equal(got, tc.want) {
 			t.Errorf("%s:\n got %+v\nwant %+v", tc.name, got, tc.want)
 		}
 	}

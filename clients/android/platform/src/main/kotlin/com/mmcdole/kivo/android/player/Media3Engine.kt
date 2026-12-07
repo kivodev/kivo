@@ -33,7 +33,6 @@ import com.mmcdole.kivo.core.caps.AudioSettings
 import com.mmcdole.kivo.core.caps.PassthroughMode
 import com.mmcdole.kivo.core.player.SKIP_BACK_MS
 import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
-import com.mmcdole.kivo.core.player.PartTimeline
 import com.mmcdole.kivo.core.player.PlayerError
 import com.mmcdole.kivo.core.player.PlayerEngine
 import com.mmcdole.kivo.core.player.TrackShow
@@ -106,7 +105,6 @@ class Media3Engine(
             sessionPlayer?.episodesChanged()
         }
     private var events: PlayerEngine.Events? = null
-    private var timeline = PartTimeline(emptyList())
     private var job: Job? = null
     private var ticker: Job? = null
     private var ready = false
@@ -127,7 +125,7 @@ class Media3Engine(
     private var startMs = 0L
 
     override val positionMs: Long
-        get() = loaded?.player?.let { timeline.position(it.currentMediaItemIndex, it.currentPosition) } ?: startMs
+        get() = loaded?.player?.currentPosition?.coerceAtLeast(0L) ?: startMs
 
     override val paused: Boolean get() = loaded?.player?.playWhenReady != true
 
@@ -136,7 +134,6 @@ class Media3Engine(
     override fun load(play: PlayStarted, events: PlayerEngine.Events) {
         unload()
         this.events = events
-        timeline = PartTimeline(play.parts.map { it.durationMs.toLong() })
         val externals = externalTracksOf(play)
         externalTrackIds = externals.map { it.trackId }.toSet()
         subtitle = TrackShow.Off
@@ -148,8 +145,7 @@ class Media3Engine(
             val loadedFonts = needed.mapNotNull { url -> font(url)?.let { url to it } }
             val (audio, frameRateMatching) = settings()
             val built = build(audio, frameRateMatching)
-            val start = timeline.locate(startMs)
-            built.player.setMediaItems(mediaItems(play, externals), start.part, start.offsetMs)
+            built.player.setMediaItem(mediaItem(play, externals), startMs)
             for ((url, bytes) in loadedFonts) built.ass.addFont(url.substringAfterLast('/'), bytes)
             built.player.prepare()
             val forSession = SessionPlayer(built.player, { playPrevious }, { playNext })
@@ -206,9 +202,8 @@ class Media3Engine(
             startMs = positionMs
             return
         }
-        val to = timeline.locate(positionMs)
         seeking = true
-        player.seekTo(to.part, to.offsetMs)
+        player.seekTo(positionMs)
     }
 
     override fun showSubtitle(show: TrackShow) {
@@ -271,8 +266,8 @@ class Media3Engine(
     private fun externalTracksOf(play: PlayStarted): List<PlayTrack> =
         play.tracks.filter { it.delivery == TrackDelivery.External && it.url != null && it.codec in externalTypes }
 
-    /** One item per part for direct play, else the HLS playlist; the play's subtitle files ride on the first. */
-    private fun mediaItems(play: PlayStarted, externals: List<PlayTrack>): List<MediaItem> {
+    /** The play's media item — direct file or HLS playlist — with its subtitle files attached. */
+    private fun mediaItem(play: PlayStarted, externals: List<PlayTrack>): MediaItem {
         val configurations = externals.map {
             MediaItem.SubtitleConfiguration.Builder(this.session.session.mediaUrl(it.url!!).toUri())
                 .setId(it.trackId)
@@ -280,23 +275,14 @@ class Media3Engine(
                 .setSelectionFlags(0)
                 .build()
         }
+        val builder = MediaItem.Builder()
+            .setUri(this.session.session.mediaUrl(play.url))
+            .setMediaMetadata(metadata)
+            .setSubtitleConfigurations(configurations)
         if (play.delivery == PlayDelivery.Stream) {
-            return listOf(
-                MediaItem.Builder()
-                    .setUri(this.session.session.mediaUrl(play.url))
-                    .setMediaMetadata(metadata)
-                    .setMimeType(MimeTypes.APPLICATION_M3U8)
-                    .setSubtitleConfigurations(configurations)
-                    .build(),
-            )
+            builder.setMimeType(MimeTypes.APPLICATION_M3U8)
         }
-        return play.parts.mapIndexed { index, part ->
-            MediaItem.Builder()
-                .setUri(this.session.session.mediaUrl(part.url ?: play.url))
-                .setMediaMetadata(metadata)
-                .setSubtitleConfigurations(if (index == 0) configurations else emptyList())
-                .build()
-        }
+        return builder.build()
     }
 
     /** Selects the text track the subtitle choice names, or none. */

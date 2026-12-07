@@ -205,9 +205,9 @@ func (x fixture) mismatches(g Guess) []string {
 		if x.rangeEnds && len(got) > 0 {
 			ok = slices.Equal([]int{got[0], got[len(got)-1]}, x.episodes)
 		}
-		if !ok || g.Special != x.special || x.split != "" && g.SplitPart != x.split {
-			out = append(out, fmt.Sprintf("episodes %v special %v split %q, want %v special %v split %q",
-				got, g.Special, g.SplitPart, x.episodes, x.special, x.split))
+		if !ok || g.Special != x.special {
+			out = append(out, fmt.Sprintf("episodes %v special %v, want %v special %v",
+				got, g.Special, x.episodes, x.special))
 		}
 	}
 	if x.group != nil && g.Group != *x.group {

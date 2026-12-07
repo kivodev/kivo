@@ -56,9 +56,8 @@ type File struct {
 	ID id.ID
 	// Episode is the episode's place among the season's episodes that have
 	// files, counting from 0. All versions of an episode share it.
-	Episode     int
-	Part, Parts int // the file's part number in its version, and the version's number of parts
-	Duration    time.Duration
+	Episode  int
+	Duration time.Duration
 	// Chapters are where the file's chapters start.
 	Chapters []time.Duration
 	// Fingerprint is the file's fingerprint. It is nil until the file is

@@ -10,7 +10,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -24,57 +23,50 @@ type ConvertedFile struct {
 	SHA256 string // the hash of its bytes, in lowercase hex
 }
 
-// Download converts a spec's parts in turn, each to one MP4 file. The
-// files go in a folder named name under cache/downloads/, which stays
-// until DeleteDownload. Whatever an earlier attempt left there is
-// replaced. The conversion isn't paced, so it runs as fast as the
-// accelerator or the CPU allows, and it shares nothing with plays. A
-// part's file appears only once it's complete, and is hashed then so a
-// client can check what it fetched. reached is told how far the
-// conversion has got on the parts' joined timeline. Errors are mapped the
-// same way as a stream's job errors, and an accelerator failure before any
-// output becomes ErrAcceleratorFailed. A failed or cancelled conversion
-// leaves nothing behind.
-func (t *Transcoder) Download(ctx context.Context, name string, s Spec, reached func(time.Duration)) ([]ConvertedFile, error) {
-	if len(s.Parts) == 0 {
-		return nil, fmt.Errorf("%w: no parts", ErrUnsupported)
+// Download converts a spec's file to one MP4 file in a folder named name
+// under cache/downloads/, which stays until DeleteDownload. Whatever an
+// earlier attempt left there is replaced. The conversion isn't paced, so it
+// runs as fast as the accelerator or the CPU allows, and it shares nothing
+// with plays. The file appears only once it's complete, and is hashed then
+// so a client can check what it fetched. reached is told how far the
+// conversion has got. Errors are mapped the same way as a stream's job
+// errors, and an accelerator failure before any output becomes
+// ErrAcceleratorFailed. A failed or cancelled conversion leaves nothing
+// behind.
+func (t *Transcoder) Download(ctx context.Context, name string, s Spec, reached func(time.Duration)) (ConvertedFile, error) {
+	if s.File.Path == "" {
+		return ConvertedFile{}, fmt.Errorf("%w: no file", ErrUnsupported)
 	}
 	dir, err := t.dl.named(name)
 	if err != nil {
-		return nil, err
+		return ConvertedFile{}, err
 	}
 	if s, err = s.withFonts(dir); err != nil {
 		os.RemoveAll(dir)
-		return nil, err
+		return ConvertedFile{}, err
 	}
 	var text []media.TextOut
 	for _, t := range s.Text {
 		text = append(text, media.TextOut{Track: t.Track, Path: t.Path, Title: t.Title, Language: t.Language})
 	}
-	var out []ConvertedFile
-	var at time.Duration
 	produced := false
-	for i, f := range s.Parts {
-		file, err := t.convert(ctx, filepath.Join(dir, strconv.Itoa(i)+".mp4"), media.ConvertRequest{
-			Path: f.Path, VideoTrack: s.VideoTrack, Source: s.Source, Video: s.Video, Audio: s.Audio,
-			BurnIn: s.BurnIn, Text: text, Accelerator: s.Accelerator,
-			Reached: func(d time.Duration) {
-				produced = true
-				reached(at + min(d, f.Duration))
-			},
-		})
-		if err != nil {
-			os.RemoveAll(dir)
-			return nil, s.classify(err, produced)
-		}
-		out = append(out, file)
-		at += f.Duration
-		reached(at)
+	file, err := t.convert(ctx, filepath.Join(dir, "0.mp4"), media.ConvertRequest{
+		Path: s.File.Path, VideoTrack: s.VideoTrack, Source: s.Source, Video: s.Video, Audio: s.Audio,
+		BurnIn: s.BurnIn, Text: text, Accelerator: s.Accelerator,
+		Reached: func(d time.Duration) {
+			produced = true
+			reached(min(d, s.File.Duration))
+		},
+	})
+	if err != nil {
+		os.RemoveAll(dir)
+		return ConvertedFile{}, s.classify(err, produced)
 	}
+	reached(s.File.Duration)
 	if s.BurnIn != nil && s.BurnIn.Fonts != "" {
 		os.RemoveAll(s.BurnIn.Fonts) // the fonts were gathered for the job, and aren't kept
 	}
-	return out, nil
+	return file, nil
 }
 
 // convert runs req into a temporary file, renames it to dst once it's

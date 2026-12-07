@@ -1347,26 +1347,6 @@ func TestAnotherWorksVersionIsNotFound(t *testing.T) {
 	}
 }
 
-func TestMultiPartVersionsPlayOverHLS(t *testing.T) {
-	f := newFixture(t, 0)
-	w := f.b.Work(catalog.WorkInput{Kind: catalog.KindMovie, Title: "Stacked", Year: 1999})
-	cd1, cd2 := f.b.File(f.folder, "Stacked (1999)/Stacked cd1.mkv"), f.b.File(f.folder, "Stacked (1999)/Stacked cd2.mkv")
-	f.b.Version([]id.ID{cd1, cd2}, w)
-	f.probe(cd1, "mkv", time.Hour, 8_000_000)
-	f.probe(cd2, "mkv", time.Hour, 8_000_000)
-	s := f.mustStart(w)
-	if s.Decision.Delivery != DeliverStream || s.Duration != 2*time.Hour || len(s.Parts) != 2 {
-		t.Fatalf("a two-part mkv in a browser: %+v", s)
-	}
-	pl, err := f.svc.HLS(ctx, s.ID, "main.m3u8")
-	if err != nil || !strings.Contains(string(pl.Data), "#EXT-X-DISCONTINUITY") {
-		t.Fatalf("playlist: %v\n%s", err, pl.Data)
-	}
-	if _, err := f.svc.HLS(ctx, s.ID, "init-1.mp4"); err != nil {
-		t.Fatalf("the second part's init: %v", err)
-	}
-}
-
 // hdrMovie adds a two-hour 4K HEVC Main 10 HDR10 movie in mkv, with AAC
 // and the given subtitle tracks after it.
 func (f *fixture) hdrMovie(title string, subs ...media.Track) catalogtest.Item {
@@ -2714,8 +2694,8 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(spec.Parts) != 1 || !slices.Equal(spec.Parts[0].Keyframes, good) {
-		t.Errorf("transcode spec keyframes len = %d, want %d matching good index", len(spec.Parts[0].Keyframes), len(good))
+	if !slices.Equal(spec.File.Keyframes, good) {
+		t.Errorf("transcode spec keyframes len = %d, want %d matching good index", len(spec.File.Keyframes), len(good))
 	}
 	playlist, err := f.svc.HLS(ctx, st.ID, "main.m3u8")
 	if err != nil || !strings.Contains(string(playlist.Data), "#EXTINF:7.000000,") {

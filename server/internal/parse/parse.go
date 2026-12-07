@@ -62,15 +62,8 @@ func (p Parser) Parse(rel string, kind Kind) Guess {
 }
 
 func (p Parser) parseMovie(s string, g *Guess) {
-	start, end, part := findPart(s)
-	if part != nil && !hasWord(s[end:]) {
-		s = s[:start] // in "Movie - cd1", the token ends the name
-	}
-	title, year, titleEnd := titleYear(s, p.maxYear())
-	if part != nil && start < titleEnd {
-		part = nil // in "Kill Bill Part 2 (2004)", the token is part of the title
-	}
-	g.Title, g.Year, g.Part, g.Rule = title, year, part, "title"
+	title, year, _ := titleYear(s, p.maxYear())
+	g.Title, g.Year, g.Rule = title, year, "title"
 }
 
 func (p Parser) parseShow(s string, dirs []string, g *Guess) {
@@ -194,26 +187,6 @@ func takeGroup(s string) (string, string) {
 		return rest, ""
 	}
 	return rest, content
-}
-
-// partRe finds a multi-file part token: cd, dvd, part, pt, disc or disk
-// with a number or a to d.
-var partRe = regexp.MustCompile(`(?i)(?:^|[ ._-])((?:cd|dvd|part|pt|disc|disk)[ ._-]?(\d{1,2}|[a-d]))`)
-
-// findPart returns the last part token in s and where it starts and ends.
-func findPart(s string) (start, end int, part *Part) {
-	for _, m := range partRe.FindAllStringSubmatchIndex(s, -1) {
-		if wordAt(s, m[3]) {
-			continue
-		}
-		n := s[m[4]:m[5]]
-		i := atoi(n)
-		if c := lower(n[0]); c >= 'a' && c <= 'd' {
-			i = int(c-'a') + 1
-		}
-		start, end, part = m[2], m[3], &Part{Index: i, Token: s[m[2]:m[3]]}
-	}
-	return start, end, part
 }
 
 // extraSuffixes lists the extras suffixes, as in "Movie (1999)-trailer.mkv".

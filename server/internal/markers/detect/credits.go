@@ -526,10 +526,9 @@ func (f File) tail(e ending) tail {
 	return tl
 }
 
-// credits returns the credits a file's tail gives it, if the file is its
-// version's last part.
+// credits returns the credits a file's tail gives it.
 func (f File) credits(e ending) *guess {
-	if f.Part != f.Parts || f.Fingerprint == nil || f.Fingerprint.Tail == nil {
+	if f.Fingerprint == nil || f.Fingerprint.Tail == nil {
 		return nil
 	}
 	tl := f.tail(e)

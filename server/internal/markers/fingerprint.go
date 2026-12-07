@@ -35,13 +35,6 @@ const (
 	fingerprintFile = "fingerprint.json"
 )
 
-// fileToRead is a file to fingerprint, with its part number in its version
-// and the version's number of parts.
-type fileToRead struct {
-	catalog.File
-	part, parts int
-}
-
 // find finds one episode file's markers. It fingerprints the file, unless
 // its library finds no markers or the file is fingerprinted already. Then
 // it decides the file's season once none of the season's other files is
@@ -77,7 +70,7 @@ func (s *Service) find(ctx context.Context, file id.ID) error {
 		if err := s.room.Check(); err != nil {
 			return err
 		}
-		fp, err := s.fingerprint(ctx, fileToRead{File: f, part: int(ep.Part.Int64), parts: int(ep.Parts)}, ep.OriginalLanguage)
+		fp, err := s.fingerprint(ctx, f, ep.OriginalLanguage)
 		switch {
 		case ctx.Err() != nil:
 			return ctx.Err() // the task stopped or the window closed, which isn't the file's failure
@@ -137,25 +130,22 @@ func (s *Service) waiting(ctx context.Context, season id.ID) (bool, error) {
 	return false, nil
 }
 
-// fingerprint reads a file's head if it's its version's first part. It
-// reads the file's tail, with the pictures of its keyframes, if it's the
-// last part. It reads the audio track in the series' language, or else the
+// fingerprint reads a file's head and tail, with the pictures of its tail's
+// keyframes. It reads the audio track in the series' language, or else the
 // first audio track. A file without audio gets an empty fingerprint.
-func (s *Service) fingerprint(ctx context.Context, f fileToRead, language string) (*detect.Fingerprint, error) {
-	audio, ok := audioTrack(f.File, language)
+func (s *Service) fingerprint(ctx context.Context, f catalog.File, language string) (*detect.Fingerprint, error) {
+	audio, ok := audioTrack(f, language)
 	if !ok {
 		return &detect.Fingerprint{}, nil
 	}
 	d := f.Probe.Duration
 	var fp detect.Fingerprint
 	var err error
-	if f.part == 1 {
-		fp.Head, err = s.sample(ctx, media.SampleRequest{Path: f.File.Path(), AudioTrack: audio, Length: min(time.Duration(float64(d)*headShare), headMax)})
-	}
-	if err == nil && f.part == f.parts {
+	fp.Head, err = s.sample(ctx, media.SampleRequest{Path: f.Path(), AudioTrack: audio, Length: min(time.Duration(float64(d)*headShare), headMax)})
+	if err == nil {
 		length := min(time.Duration(float64(d)*tailShare), tailMax)
-		req := media.SampleRequest{Path: f.File.Path(), AudioTrack: audio, Start: d - length, Length: length}
-		if v, ok := f.File.VideoTrack(); ok {
+		req := media.SampleRequest{Path: f.Path(), AudioTrack: audio, Start: d - length, Length: length}
+		if v, ok := f.VideoTrack(); ok {
 			req.Video = &media.SampleVideo{Track: v.Index, Source: v}
 		}
 		fp.Tail, err = s.sample(ctx, req)

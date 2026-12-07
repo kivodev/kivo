@@ -48,10 +48,10 @@ type choice struct {
 	// cpu means the video transcode runs on the CPU, because an
 	// accelerator failed it or failed the play it replaces.
 	cpu bool
-	// keyframes holds each part's keyframes, where a remux cuts it, read
-	// when the choice was decided. It's nil when a part can't be remuxed
+	// keyframes holds the file's keyframes, where a remux cuts it, read
+	// when the choice was decided. It's nil when the file can't be remuxed
 	// or the choice wasn't decided for a stream.
-	keyframes [][]media.Keyframe
+	keyframes []media.Keyframe
 }
 
 // selectedSubtitle is the subtitle track the choice selected, or the zero
@@ -209,7 +209,8 @@ func (s *planner) decideVersion(ctx context.Context, v catalog.Version, r StartR
 		c.playableAudio(audio)
 	}
 	if c.copiesVideoStream() {
-		c.keyframes = s.remuxKeyframes(ctx, c.files)
+		f := c.files[0]
+		c.keyframes = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
 		if c.keyframes == nil {
 			c.input.Source.Remuxable = false
 			c.decision = Decide(c.input)
@@ -284,19 +285,6 @@ func mediaTracks(t *SourceTrack) *media.Track {
 	return &t.Track
 }
 
-// remuxKeyframes returns each part's keyframes when every part's container
-// indexes them closely enough to cut copied video into segments, and nil
-// otherwise. They're read again each time a play starts.
-func (s *planner) remuxKeyframes(ctx context.Context, files []catalog.File) [][]media.Keyframe {
-	out := make([][]media.Keyframe, len(files))
-	for i, f := range files {
-		if out[i] = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration}); out[i] == nil {
-			return nil
-		}
-	}
-	return out
-}
-
 // transcodeWithFallback runs a play's or a download's transcode. If the
 // accelerator is busy or fails as the job starts, the failure is recorded,
 // the choice is decided again for the CPU, and the job runs again. The
@@ -334,18 +322,14 @@ func (s *planner) redecide(c *choice) {
 }
 
 // spec builds a play's or a download's transcode from its decision. The
-// spec has the parts, the video (copied or encoded on the chosen
+// spec has the file, the video (copied or encoded on the chosen
 // accelerator), and the audio. It may also have a subtitle to burn in, or
 // one to carry in the stream or, for a download, in the file. A download
 // also carries its other text tracks in the file.
 func (s *planner) spec(ctx context.Context, c *choice) (transcode.Spec, error) {
-	var spec transcode.Spec
-	for i, f := range c.files {
-		ref := transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration, Start: f.Probe.Start, Bitrate: f.Probe.Bitrate}
-		if c.keyframes != nil {
-			ref.Keyframes = c.keyframes[i]
-		}
-		spec.Parts = append(spec.Parts, ref)
+	f := c.files[0]
+	spec := transcode.Spec{
+		File: transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration, Start: f.Probe.Start, Bitrate: f.Probe.Bitrate, Keyframes: c.keyframes},
 	}
 	if t, ok := c.decision.Selected(media.Subtitle); ok && t.Delivery == DeliverBurn {
 		ref, fonts, err := s.burnIn(ctx, c, t)

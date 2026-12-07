@@ -23,7 +23,7 @@ type seasonFiles struct {
 
 // seasonFile is an episode's file.
 type seasonFile struct {
-	fileToRead
+	catalog.File
 	number int // the episode's number
 	place  int // the episode's place among the season's episodes with files
 	works  int // how many works the file's version covers
@@ -69,8 +69,8 @@ func (s *Service) season(ctx context.Context, season id.ID) (seasonFiles, error)
 			return seasonFiles{}, err
 		}
 		sn.files = append(sn.files, seasonFile{
-			fileToRead: fileToRead{File: f, part: int(row.Part.Int64), parts: int(row.Parts)},
-			number:     int(row.EpisodeNumber.Int64), place: place, works: int(row.Works),
+			File:   f,
+			number: int(row.EpisodeNumber.Int64), place: place, works: int(row.Works),
 		})
 	}
 	return sn, nil
@@ -88,7 +88,7 @@ func (s *Service) fingerprints(sn *seasonFiles) {
 func (s seasonFiles) markerFiles() []detect.File {
 	out := make([]detect.File, 0, len(s.files))
 	for _, f := range s.files {
-		mf := detect.File{ID: f.ID, Episode: f.place, Part: f.part, Parts: f.parts, Duration: f.Probe.Duration, Fingerprint: f.fingerprint}
+		mf := detect.File{ID: f.ID, Episode: f.place, Duration: f.Probe.Duration, Fingerprint: f.fingerprint}
 		for _, c := range f.Chapters {
 			mf.Chapters = append(mf.Chapters, c.Start)
 		}

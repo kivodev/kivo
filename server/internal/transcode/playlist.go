@@ -24,8 +24,10 @@ const (
 	segmentExt    = ".m4s"
 	textExt       = ".vtt"
 	// audioPrefix begins the names of the audio's segments and init
-	// segments, which are otherwise named as the video's.
-	audioPrefix = "audio-"
+	// segment, which are otherwise named as the video's.
+	audioPrefix   = "audio-"
+	initName      = "init.mp4"
+	audioInitName = audioPrefix + initName
 )
 
 // rendition is one of a stream's media playlists: the video's, the
@@ -47,55 +49,12 @@ func audioName(i int) string { return audioPrefix + segmentName(i) }
 // video.
 func IsAudio(name string) bool { return strings.HasPrefix(name, audioPrefix) }
 
-// audioInitName is the name of the audio's init segment for part p:
-// audio-init.mp4, then audio-init-1.mp4 and so on.
-func audioInitName(p int) string { return audioPrefix + initName(p) }
-
 // textPlaylist is the name of text track k's media playlist.
 func textPlaylist(k int) string { return "text-" + strconv.Itoa(k) + ".m3u8" }
 
 // textName is the name of text track k's segment i, a WebVTT segment that
 // covers the same span as video segment i: t<k>-<i>.vtt.
 func textName(k, i int) string { return "t" + strconv.Itoa(k) + "-" + strconv.Itoa(i) + textExt }
-
-// initName is the name of part p's init segment: init.mp4 for the first
-// part, then init-1.mp4 and so on.
-func initName(p int) string {
-	if p == 0 {
-		return "init.mp4"
-	}
-	return "init-" + strconv.Itoa(p) + ".mp4"
-}
-
-// parseInit returns the part an init segment's name is for. It returns
-// false if name isn't an init segment's name.
-func parseInit(name string) (int, bool) {
-	if name == "init.mp4" {
-		return 0, true
-	}
-	n, ok := strings.CutPrefix(name, "init-")
-	if !ok {
-		return 0, false
-	}
-	if n, ok = strings.CutSuffix(n, ".mp4"); !ok {
-		return 0, false
-	}
-	p, err := strconv.Atoi(n)
-	if err != nil || p < 1 || strconv.Itoa(p) != n {
-		return 0, false
-	}
-	return p, true
-}
-
-// parseAudioInit returns the part an audio init segment's name is for. It
-// returns false if name isn't an audio init segment's name.
-func parseAudioInit(name string) (int, bool) {
-	n, ok := strings.CutPrefix(name, audioPrefix)
-	if !ok {
-		return 0, false
-	}
-	return parseInit(n)
-}
 
 // parseSegment returns the index in a segment name, and the rendition it's
 // a segment of. ok is false if name isn't a segment name.
@@ -238,41 +197,33 @@ func (s Spec) bandwidth() int {
 			b += a.Out.Bitrate
 		}
 	} else {
-		for _, f := range s.Parts {
-			b = max(b, f.Bitrate)
-		}
+		b = s.File.Bitrate
 	}
 	return max(b, 1)
 }
 
 // renderPlaylist writes rendition r's media playlist from the plan. All
-// cover the same spans. Each part after the first begins with a
-// discontinuity and, for video and audio, its own init segment.
+// cover the same spans.
 func renderPlaylist(plan []span, r rendition) []byte {
 	var longest time.Duration
 	for _, s := range plan {
 		longest = max(longest, s.Duration)
 	}
-	mapOf := func(init func(int) string) func(int) string {
-		return func(p int) string { return fmt.Sprintf("#EXT-X-MAP:URI=%q\n", init(p)) }
-	}
-	var name, initMap func(int) string
+	var name func(int) string
+	initMap := ""
 	switch r {
 	case videoRendition:
-		name, initMap = segmentName, mapOf(initName)
+		name, initMap = segmentName, fmt.Sprintf("#EXT-X-MAP:URI=%q\n", initName)
 	case audioRendition:
-		name, initMap = audioName, mapOf(audioInitName)
+		name, initMap = audioName, fmt.Sprintf("#EXT-X-MAP:URI=%q\n", audioInitName)
 	default:
-		name, initMap = func(i int) string { return textName(int(r), i) }, func(int) string { return "" }
+		name = func(i int) string { return textName(int(r), i) }
 	}
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXT-X-INDEPENDENT-SEGMENTS\n")
 	fmt.Fprintf(&b, "#EXT-X-TARGETDURATION:%d\n", int(math.Ceil(longest.Seconds())))
-	b.WriteString(initMap(0))
+	b.WriteString(initMap)
 	for i, s := range plan {
-		if i > 0 && s.Part != plan[i-1].Part {
-			b.WriteString("#EXT-X-DISCONTINUITY\n" + initMap(s.Part))
-		}
 		fmt.Fprintf(&b, "#EXTINF:%.6f,\n%s\n", s.Duration.Seconds(), name(i))
 	}
 	b.WriteString("#EXT-X-ENDLIST\n")

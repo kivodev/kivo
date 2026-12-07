@@ -26,7 +26,7 @@ type Stream struct {
 	mu       sync.Mutex
 	changed  chan struct{} // closed and replaced whenever a waiting request should look again
 	done     []bool        // whether each segment is on disk
-	initDone []bool        // whether each part's init segment is on disk
+	initDone bool          // whether the init segment is on disk
 	job      *job          // nil when no job is running
 	closed   bool
 	jobs     sync.WaitGroup // tracks every started job until it exits
@@ -54,11 +54,11 @@ func (s *Stream) Playlist(name string) ([]byte, error) {
 // text track's are written along with the video's, so they behave the
 // same way.
 func (s *Stream) Segment(ctx context.Context, name string) (string, error) {
-	if p, ok := parseInit(name); ok && p < len(s.spec.Parts) {
-		return s.init(ctx, name, filepath.Join(s.dir, initName(p)), p)
+	if name == initName {
+		return s.init(ctx, name, filepath.Join(s.dir, initName))
 	}
-	if p, ok := parseAudioInit(name); ok && p < len(s.spec.Parts) && s.spec.splitAudio() {
-		return s.init(ctx, name, filepath.Join(s.dir, audioInitName(p)), p)
+	if name == audioInitName && s.spec.splitAudio() {
+		return s.init(ctx, name, filepath.Join(s.dir, audioInitName))
 	}
 	i, r, ok := parseSegment(name)
 	if !ok || i >= len(s.plan) || int(r) >= len(s.spec.Text) || (r == audioRendition && !s.spec.splitAudio()) {
@@ -168,7 +168,7 @@ func (s *Stream) refusedLocked(j *job, i int) error {
 		if !j.passed {
 			j.passed = true
 			slog.Warn("transcode: job passed a segment without writing it", "stream", filepath.Base(s.dir),
-				"file", s.spec.Parts[s.plan[i].Part].ID, "segment", i, "from", j.from, "next", j.next)
+				"file", s.spec.File.ID, "segment", i, "from", j.from, "next", j.next)
 		}
 		return fmt.Errorf("%w: segment %d was passed by the job from segment %d", ErrJobFailed, i, j.from)
 	}
@@ -180,17 +180,16 @@ func (s *Stream) refusedLocked(j *job, i int) error {
 // is cheaper to wait out than to restart.
 const nearSegments = 3
 
-// init returns path, part p's init segment for the video or the audio,
-// once it's on disk. If no job is running in the part, it starts one at
-// the part's start. name is the requested segment, which errors name.
-func (s *Stream) init(ctx context.Context, name, path string, p int) (string, error) {
-	have := func(bool) bool { return s.initDone[p] }
+// init returns path, the init segment for the video or the audio,
+// once it's on disk. If no job is running, it starts one at segment 0.
+func (s *Stream) init(ctx context.Context, name, path string) (string, error) {
+	have := func(bool) bool { return s.initDone }
 	return s.wait(ctx, name, path, have, func(j *job) (int, error) {
 		switch {
 		case j != nil && j.failed():
 			return 0, j.err
-		case j == nil || j.exited || s.plan[j.from].Part != p:
-			return s.firstOf(p), nil
+		case j == nil || j.exited:
+			return 0, nil
 		}
 		return -1, nil
 	})
@@ -243,25 +242,15 @@ func (s *Stream) textPath(k, i int) string { return filepath.Join(s.dir, textNam
 
 // textSpan is the span that text segment i's cues are cut to, on the
 // source's timestamps. It's normally the segment's own span. For the last
-// segment of a part it runs from the segment's start to the end of time,
-// so it includes any cue running past the end of the video.
+// segment it runs from the segment's start to the end of time, so it
+// includes any cue running past the end of the video.
 func (s *Stream) textSpan(i int) (from, to time.Duration) {
 	sp := s.plan[i]
-	from = sp.Start + s.spec.Parts[sp.Part].Start
-	if i+1 == len(s.plan) || s.plan[i+1].Part != sp.Part {
+	from = sp.Start + s.spec.File.Start
+	if i+1 == len(s.plan) {
 		return from, math.MaxInt64
 	}
 	return from, from + sp.Duration
-}
-
-// firstOf returns the index of part p's first segment.
-func (s *Stream) firstOf(p int) int {
-	for i, sp := range s.plan {
-		if sp.Part == p {
-			return i
-		}
-	}
-	return len(s.plan)
 }
 
 // startLocked replaces the running job with one starting at segment i.
@@ -307,12 +296,12 @@ func (s *Stream) leadLocked(j *job) time.Duration {
 	return s.at(j.next) - s.at(j.reading)
 }
 
-// at is where segment i starts on the parts' timeline. Past the last
+// at is where segment i starts on the file's timeline. Past the last
 // segment, it's the end of the timeline.
 func (s *Stream) at(i int) time.Duration {
 	if i >= len(s.plan) {
 		last := s.plan[len(s.plan)-1]
-		return last.At + last.Duration
+		return last.Start + last.Duration
 	}
-	return s.plan[i].At
+	return s.plan[i].Start
 }

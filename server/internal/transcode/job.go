@@ -86,7 +86,7 @@ func (s *Stream) run(ctx context.Context, j, prev *job) {
 		s.mu.Unlock()
 	}
 	start := time.Now()
-	file := s.spec.Parts[s.plan[j.from].Part].ID
+	file := s.spec.File.ID
 	slog.DebugContext(ctx, "transcode: job started", "file", file, "from", j.from, "at", s.plan[j.from].Start,
 		"video", s.spec.Video.Codec, "accelerator", s.spec.Accelerator)
 	err := s.spec.classify(s.produce(ctx, j), j.next > j.from)
@@ -131,12 +131,10 @@ func (s Spec) classify(err error, produced bool) error {
 // segment before. The job fails, and playback falls back.
 var errBeganEarly = errors.New("copied output began before its first segment")
 
-// produce runs ffmpeg on the part the job starts in, up to that part's
-// end.
+// produce runs ffmpeg from the job's first segment to the end of the file.
 func (s *Stream) produce(ctx context.Context, j *job) error {
-	part := s.plan[j.from].Part
 	req := media.TranscodeRequest{
-		Path: s.spec.Parts[part].Path, Start: s.plan[j.from].Start, SegmentDuration: gridSegment,
+		Path: s.spec.File.Path, Start: s.plan[j.from].Start, SegmentDuration: gridSegment,
 		Seek:       s.seek(j),
 		VideoTrack: s.spec.VideoTrack, Source: s.spec.Source, Video: s.spec.Video, Audio: s.spec.Audio,
 		BurnIn: s.spec.BurnIn, Accelerator: s.spec.Accelerator, MuxedAudio: s.spec.MuxedAudio,
@@ -162,7 +160,7 @@ func (s *Stream) produce(ctx context.Context, j *job) error {
 	if err != nil {
 		return err
 	}
-	if err := s.writeInit(part, init); err != nil {
+	if err := s.writeInit(init); err != nil {
 		return err
 	}
 
@@ -195,7 +193,7 @@ func (s *Stream) produce(ctx context.Context, j *job) error {
 		if err != nil {
 			return err
 		}
-		i := s.segmentOf(j, part, cur, seg)
+		i := s.segmentOf(j, cur, seg)
 		if i < j.from {
 			return fmt.Errorf("%w: seeking to %v for segment %d at %v, it began at %v", errBeganEarly, req.Seek, j.from, s.plan[j.from].Start, seg.Start)
 		}
@@ -251,25 +249,24 @@ func (s *Stream) seek(j *job) time.Duration {
 	if s.spec.encoded() {
 		return 0
 	}
-	sp := s.plan[j.from]
-	return seekPast(s.spec.Parts[sp.Part], sp.Start)
+	return seekPast(s.spec.File, s.plan[j.from].Start)
 }
 
-// segmentOf returns the planned segment of part p that a fragment belongs
-// to. cur is the previous fragment's segment. Copied video yields one
-// fragment per source keyframe, placed by its measured start. Encoded
-// video yields exactly one fragment per grid segment, so fragments are
-// counted instead. At NTSC rates, a fixed GOP's whole frames drift from
-// the grid by a few milliseconds per segment, and over a long job that
-// would push a fragment's start into the next grid step.
-func (s *Stream) segmentOf(j *job, p, cur int, seg media.Segment) int {
+// segmentOf returns the planned segment that a fragment belongs to. cur is
+// the previous fragment's segment. Copied video yields one fragment per
+// source keyframe, placed by its measured start. Encoded video yields
+// exactly one fragment per grid segment, so fragments are counted instead.
+// At NTSC rates, a fixed GOP's whole frames drift from the grid by a few
+// milliseconds per segment, and over a long job that would push a
+// fragment's start into the next grid step.
+func (s *Stream) segmentOf(j *job, cur int, seg media.Segment) int {
 	if !s.spec.encoded() {
-		return segmentIn(s.plan, p, seg.Start)
+		return segmentFor(s.plan, seg.Start)
 	}
 	if cur < 0 {
 		return j.from
 	}
-	if cur+1 < len(s.plan) && s.plan[cur+1].Part == p {
+	if cur+1 < len(s.plan) {
 		return cur + 1
 	}
 	return cur
@@ -300,7 +297,7 @@ func (w *textWriter) write(out media.Output, i int) error {
 	if !w.broken {
 		cues, err := out.Cues(w.out)
 		if err != nil {
-			slog.Warn("transcode: text track unreadable", "file", w.s.spec.Parts[w.s.plan[i].Part].ID, "track", w.s.spec.Text[w.k].Track, "err", err)
+			slog.Warn("transcode: text track unreadable", "file", w.s.spec.File.ID, "track", w.s.spec.Text[w.k].Track, "err", err)
 			w.broken = true
 		}
 		w.cues = append(w.cues, cues...)
@@ -311,15 +308,10 @@ func (w *textWriter) write(out media.Output, i int) error {
 	return atomicfile.Write(w.s.textPath(w.k, i), b)
 }
 
-// writeFile puts segment i's text in place from the track's file, which
-// belongs to the first part.
+// writeFile puts segment i's text in place from the track's file.
 func (w *textWriter) writeFile(i int) error {
-	var cues []media.Cue
-	if w.s.plan[i].Part == 0 {
-		cues = w.s.fileCues[w.k]
-	}
 	from, to := w.s.textSpan(i)
-	return atomicfile.Write(w.s.textPath(w.k, i), subtitle.Segment(cues, from, to))
+	return atomicfile.Write(w.s.textPath(w.k, i), subtitle.Segment(w.s.fileCues[w.k], from, to))
 }
 
 // fileCues reads a text track's file and shifts its cues onto the first
@@ -388,12 +380,11 @@ func (s *Stream) commit(j *job, i int, f, a *os.File) error {
 // video the way the stream's playlists name it.
 var errNoSplitAudio = errors.New("output's audio isn't split from its video as the playlists say")
 
-// writeInit puts part p's init segments in place, only once. A stream
-// keeps one rendition and one encoder, so every job's init segments for a
-// part are the same.
-func (s *Stream) writeInit(p int, init media.Init) error {
+// writeInit puts the init segments in place, only once. A stream keeps one
+// rendition and one encoder, so every job's init segments are the same.
+func (s *Stream) writeInit(init media.Init) error {
 	s.mu.Lock()
-	have := s.initDone[p]
+	have := s.initDone
 	s.mu.Unlock()
 	if have {
 		return nil
@@ -405,17 +396,17 @@ func (s *Stream) writeInit(p int, init media.Init) error {
 	// its own temporary file. The audio's goes first, since the video's
 	// marks both in place.
 	if init.Audio != nil {
-		if err := atomicfile.Write(filepath.Join(s.dir, audioInitName(p)), init.Audio); err != nil {
+		if err := atomicfile.Write(filepath.Join(s.dir, audioInitName), init.Audio); err != nil {
 			return err
 		}
 	}
-	if err := atomicfile.Write(filepath.Join(s.dir, initName(p)), init.Data); err != nil {
+	if err := atomicfile.Write(filepath.Join(s.dir, initName), init.Data); err != nil {
 		return err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.initDone[p] {
-		s.initDone[p] = true
+	if !s.initDone {
+		s.initDone = true
 		s.wakeLocked()
 	}
 	return nil

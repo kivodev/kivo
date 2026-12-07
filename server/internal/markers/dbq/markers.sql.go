@@ -113,8 +113,7 @@ func (q *Queries) Failed(ctx context.Context) ([]FailedRow, error) {
 }
 
 const fileSeason = `-- name: FileSeason :one
-SELECT e.parent_id AS season_id, CAST(coalesce(r.original_language, '') AS TEXT) AS original_language,
-  f.part, (SELECT count(*) FROM media_file p WHERE p.version_id = f.version_id) AS parts
+SELECT e.parent_id AS season_id, CAST(coalesce(r.original_language, '') AS TEXT) AS original_language
 FROM media_file f
 JOIN media_version_work vw ON vw.version_id = f.version_id
 JOIN work e ON e.id = vw.work_id AND e.kind = 'episode'
@@ -127,21 +126,14 @@ LIMIT 1
 type FileSeasonRow struct {
 	SeasonID         id.ID
 	OriginalLanguage string
-	Part             sql.NullInt64
-	Parts            int64
 }
 
-// A file's season, by its episode of lowest number, its series' original
-// language, its part of its version and how many parts that version has.
+// A file's season, by its episode of lowest number, and its series' original
+// language.
 func (q *Queries) FileSeason(ctx context.Context, argID id.ID) (FileSeasonRow, error) {
 	row := q.db.QueryRowContext(ctx, fileSeason, argID)
 	var i FileSeasonRow
-	err := row.Scan(
-		&i.SeasonID,
-		&i.OriginalLanguage,
-		&i.Part,
-		&i.Parts,
-	)
+	err := row.Scan(&i.SeasonID, &i.OriginalLanguage)
 	return i, err
 }
 
@@ -326,8 +318,7 @@ func (q *Queries) Season(ctx context.Context, argID id.ID) (SeasonRow, error) {
 }
 
 const seasonFiles = `-- name: SeasonFiles :many
-SELECT e.id AS episode_id, e.number AS episode_number, f.id, f.generation, f.part,
-  (SELECT count(*) FROM media_file p WHERE p.version_id = f.version_id) AS parts,
+SELECT e.id AS episode_id, e.number AS episode_number, f.id, f.generation,
   (SELECT count(*) FROM media_version_work c WHERE c.version_id = f.version_id) AS works,
   r.library_id
 FROM work e
@@ -335,7 +326,7 @@ JOIN media_version_work vw ON vw.work_id = e.id
 JOIN media_file f ON f.version_id = vw.version_id
 JOIN library_folder r ON r.id = f.folder_id
 WHERE e.parent_id = ?1 AND e.kind = 'episode' AND f.status = 'present' AND f.duration_ms > 0
-ORDER BY e.number, e.id, f.version_id, f.part
+ORDER BY e.number, e.id, f.version_id
 `
 
 type SeasonFilesRow struct {
@@ -343,15 +334,12 @@ type SeasonFilesRow struct {
 	EpisodeNumber sql.NullInt64
 	ID            id.ID
 	Generation    int64
-	Part          sql.NullInt64
-	Parts         int64
 	Works         int64
 	LibraryID     id.ID
 }
 
 // The present, probed files of a season's episodes, with each episode's
-// number, the file's place in its version, how many parts that version has
-// and how many works it covers, and the file's library, by episode.
+// number, how many works its version covers, and the file's library, by episode.
 func (q *Queries) SeasonFiles(ctx context.Context, season id.ID) ([]SeasonFilesRow, error) {
 	rows, err := q.db.QueryContext(ctx, seasonFiles, season)
 	if err != nil {
@@ -366,8 +354,6 @@ func (q *Queries) SeasonFiles(ctx context.Context, season id.ID) ([]SeasonFilesR
 			&i.EpisodeNumber,
 			&i.ID,
 			&i.Generation,
-			&i.Part,
-			&i.Parts,
 			&i.Works,
 			&i.LibraryID,
 		); err != nil {

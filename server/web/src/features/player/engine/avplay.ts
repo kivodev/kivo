@@ -99,30 +99,17 @@ function cueLayer(media: HTMLMediaElement, positionMs: () => number) {
   };
 }
 
-/**
- * Plays each part's file in turn with AVPlay. A position is on the
- * version's timeline, offset by the parts before its part, as the file
- * engine's is.
- */
+/** Plays a direct-play video file with AVPlay. */
 export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events: EngineEvents, player: Avplay): Engine {
-  const parts = play.parts.map((p) => ({ url: mediaUrl(p.url ?? play.url), durationMs: p.durationMs }));
-  const offsets = parts.map((_, i) => parts.slice(0, i).reduce((sum, p) => sum + p.durationMs, 0));
-  const totalMs = parts.reduce((sum, p) => sum + p.durationMs, 0);
-  const partAt = (ms: number) =>
-    Math.max(
-      0,
-      offsets.findLastIndex((offset) => offset <= ms),
-    );
+  const url = mediaUrl(play.url);
+  const totalMs = play.durationMs;
 
-  let index = 0;
   let destroyed = false;
-  // Bumped by every part loaded, so a late answer for an earlier one is dropped.
-  let loads = 0;
   let ready = false;
   let paused = true;
   let ended = false;
   let buffering = false;
-  // Where AVPlay last said it was, on the version's timeline, and when.
+  // Where AVPlay last said it was, and when.
   let clock = { ms: play.startMs, at: performance.now() };
   // A seek under way, and the one asked for while it was, which follows it.
   let seeking: number | undefined;
@@ -182,8 +169,8 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     if (!buffering) events.onPlaying();
   };
 
-  const seekDone = (load: number) => () => {
-    if (destroyed || load !== loads) return;
+  const seekDone = () => {
+    if (destroyed) return;
     const next = queued;
     queued = undefined;
     if (next !== undefined && next !== seeking) {
@@ -197,14 +184,8 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
   };
 
   function seekTo(ms: number) {
-    const i = partAt(ms);
-    if (i !== index) {
-      load(i, ms, !paused);
-      return;
-    }
     seeking = ms;
-    const done = seekDone(loads);
-    player.seekTo(Math.max(0, ms - (offsets[i] ?? 0)), done, done);
+    player.seekTo(Math.max(0, ms), seekDone, seekDone);
   }
 
   const listener: AvplayListener = {
@@ -220,7 +201,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     oncurrentplaytime: (ms) => {
       if (seeking !== undefined) return;
       const now = performance.now();
-      clock = { ms: (offsets[index] ?? 0) + ms, at: now };
+      clock = { ms, at: now };
       if (now - lastTimeUpdate >= timeUpdateMs) {
         lastTimeUpdate = now;
         events.onTime();
@@ -228,10 +209,6 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     },
     onstreamcompleted: () => {
       if (destroyed) return;
-      if (index < parts.length - 1) {
-        load(index + 1, offsets[index + 1] ?? 0, true);
-        return;
-      }
       ended = true;
       paused = true;
       clock = { ms: totalMs, at: performance.now() };
@@ -254,15 +231,13 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     }
   }
 
-  function load(i: number, ms: number, autoplay: boolean) {
-    const load = ++loads;
-    index = i;
+  function load(ms: number) {
     seeking = undefined;
     queued = undefined;
     clock = { ms, at: performance.now() };
     close();
     try {
-      player.open(parts[i]?.url ?? "");
+      player.open(url);
       player.setListener(listener);
       player.setDisplayRect(0, 0, screen.width, screen.height);
       player.setDisplayMethod("PLAYER_DISPLAY_MODE_LETTER_BOX");
@@ -276,28 +251,21 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
       return;
     }
     const prepared = () => {
-      if (destroyed || load !== loads) return;
-      if (!ready) {
-        ready = true;
-        events.onReady();
-        return;
-      }
-      // A seek into another part loads that part.
-      events.onSeeked();
-      if (autoplay) start();
+      if (destroyed) return;
+      ready = true;
+      events.onReady();
     };
     player.prepareAsync(
       () => {
-        if (destroyed || load !== loads) return;
-        const local = ms - (offsets[i] ?? 0);
-        if (local <= 0) {
+        if (destroyed) return;
+        if (ms <= 0) {
           prepared();
           return;
         }
-        player.seekTo(local, prepared, prepared);
+        player.seekTo(ms, prepared, prepared);
       },
       (e) => {
-        if (load === loads) fail(avplayFailure("PLAYER_ERROR_NOT_SUPPORTED_FILE", String(e)));
+        if (!destroyed) fail(avplayFailure("PLAYER_ERROR_NOT_SUPPORTED_FILE", String(e)));
       },
     );
   }
@@ -368,6 +336,6 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     },
   };
 
-  load(partAt(play.startMs), play.startMs, false);
+  load(play.startMs);
   return engine;
 }

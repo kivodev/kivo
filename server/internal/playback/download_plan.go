@@ -126,12 +126,12 @@ func (dl delivered) chose(kind media.TrackKind) *id.ID {
 
 // deliveredBy is what a choice delivers as a download, as JSON to store:
 // as planned, or once converted is made, as made.
-func (s *Downloads) deliveredBy(ctx context.Context, c *choice, converted []transcode.ConvertedFile) (string, error) {
+func (s *Downloads) deliveredBy(ctx context.Context, c *choice, converted *transcode.ConvertedFile) (string, error) {
 	dl := delivered{Delivery: c.decision.Delivery, Quality: c.input.Quality.Name, Size: estimateBytes(c.input, c.decision, c.files)}
 	for i, f := range c.files {
 		p := deliveredPart{File: f.ID}
-		if i < len(converted) {
-			p.Path, p.Size, p.SHA256 = converted[i].Path, converted[i].Size, converted[i].SHA256
+		if i == 0 && converted != nil {
+			p.Path, p.Size, p.SHA256 = converted.Path, converted.Size, converted.SHA256
 		}
 		dl.Parts = append(dl.Parts, p)
 	}

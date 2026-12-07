@@ -186,7 +186,7 @@ func TestSeasonRecurringCueNeedsTwoPartners(t *testing.T) {
 	b := episode(r, 4000, segment{2600, cue})
 	prints, files := seasonOf(a, b, noise(r, 4000), noise(r, 4000))
 	got := season(prints, introLimits)
-	f := File{ID: files[0], Duration: time.Hour, Part: 1, Parts: 1, Fingerprint: &Fingerprint{Head: &Window{}}}
+	f := File{ID: files[0], Duration: time.Hour, Fingerprint: &Fingerprint{Head: &Window{}}}
 	if g := f.intro(got); g != nil {
 		t.Errorf("a cue one other episode shares became an intro: %+v", g)
 	}

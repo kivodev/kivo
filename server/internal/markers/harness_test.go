@@ -334,10 +334,8 @@ func readPictures(ctx context.Context, a *Service, f seasonFile, language string
 	d := f.Probe.Duration
 	var r detect.Fingerprint
 	var err error
-	if f.part == 1 {
-		r.Head, err = a.sample(ctx, media.SampleRequest{Path: f.File.Path(), AudioTrack: audio, Length: min(time.Duration(float64(d)*headShare), headMax), Video: video})
-	}
-	if err == nil && f.part == f.parts {
+	r.Head, err = a.sample(ctx, media.SampleRequest{Path: f.File.Path(), AudioTrack: audio, Length: min(time.Duration(float64(d)*headShare), headMax), Video: video})
+	if err == nil {
 		length := min(time.Duration(float64(d)*tailShare), tailMax)
 		var v *media.SampleVideo
 		if video != nil {

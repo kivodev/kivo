@@ -59,14 +59,6 @@ type ExternalID struct {
 	Provider, ID string
 }
 
-// Part is a multi-file part token such as cd2 or "part b". parse only reads
-// the token. Grouping 2 to 8 files that differ only in this token is
-// identify's job.
-type Part struct {
-	Index int    // 1-based; the letters a to d map to 1 to 4
-	Token string // the token as written, such as "cd2"
-}
-
 // Guess is what a path says about itself. Fields the path doesn't mention
 // are zero.
 type Guess struct {
@@ -92,10 +84,6 @@ type Guess struct {
 	// Special marks a fractional episode such as 12.5, which providers list
 	// as a special. Absolute or Episodes then hold the whole-number part.
 	Special bool
-	// SplitPart names the part of a split episode: "a" for S01E05a, or "1"
-	// for "S01E05 - part1".
-	SplitPart string
-	Part      *Part
 	// Extra is set for files in an extras folder below the library folder, or
 	// named with an extras suffix such as -trailer.
 	Extra ExtraType

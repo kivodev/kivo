@@ -6,7 +6,7 @@ import { avplayEngine, avplayFailure } from "./avplay";
 
 const minute = 60_000;
 
-/** A two-part version: 10 minutes, then 5, with two audio tracks. */
+/** A 15-minute video with two audio tracks. */
 const play: PlayStarted = {
   id: "s",
   workId: "w",
@@ -22,10 +22,7 @@ const play: PlayStarted = {
     { trackId: "a2", type: "audio", delivery: "file", index: 2 },
     { trackId: "off", type: "subtitle", selected: true, delivery: "none" },
   ],
-  parts: [
-    { durationMs: 10 * minute, url: "plays/s/files/0" },
-    { durationMs: 5 * minute, url: "plays/s/files/1" },
-  ],
+  parts: [{ durationMs: 15 * minute, url: "plays/s/files/0" }],
   chapters: [],
 };
 
@@ -145,9 +142,9 @@ describe("AVPlay engine", () => {
     expect(player.setSelectTrack).not.toHaveBeenCalled();
   });
 
-  it("opens the part holding the start, full screen, and is ready once there", async () => {
+  it("opens the file full screen, seeks to startMs, and is ready once there", async () => {
     const { player, events, engine } = attach();
-    expect(player.opened).toEqual([expect.stringMatching(/\/api\/v1\/plays\/s\/files\/1$/)]);
+    expect(player.opened).toEqual([expect.stringMatching(/\/api\/v1\/plays\/s\/files\/0$/)]);
     expect(player.setDisplayRect).toHaveBeenCalledWith(0, 0, 1920, 1080);
     expect(player.setBufferingParam).toHaveBeenCalledWith("PLAYER_BUFFER_FOR_PLAY", "PLAYER_BUFFER_SIZE_IN_SECOND", 5);
     expect(player.setBufferingParam).toHaveBeenCalledWith(
@@ -160,8 +157,7 @@ describe("AVPlay engine", () => {
     expect(document.querySelector('object[type="application/avplayer"]')).not.toBeNull();
 
     await waitFor(() => expect(events.onReady).toHaveBeenCalledOnce());
-    // Two minutes into the second part.
-    expect(player.seekTo).toHaveBeenCalledWith(2 * minute, expect.any(Function), expect.any(Function));
+    expect(player.seekTo).toHaveBeenCalledWith(12 * minute, expect.any(Function), expect.any(Function));
     expect(engine.positionMs()).toBe(12 * minute);
     expect(engine.paused()).toBe(true);
   });
@@ -200,15 +196,15 @@ describe("AVPlay engine", () => {
     expect(Object.getOwnPropertyNames(video)).toEqual([]);
   });
 
-  it("reports AVPlay's position on the version's timeline", async () => {
+  it("reports AVPlay's position", async () => {
     const { player, events, engine } = attach();
     await waitFor(() => expect(events.onReady).toHaveBeenCalled());
-    player.emit().oncurrentplaytime?.(3 * minute);
+    player.emit().oncurrentplaytime?.(13 * minute);
     expect(engine.positionMs()).toBe(13 * minute);
     expect(events.onTime).toHaveBeenCalledOnce();
   });
 
-  it("seeks in the part, and a seek asked for during one follows it", async () => {
+  it("seeks, and a seek asked for during one follows it", async () => {
     const { player, events, engine } = attach();
     await waitFor(() => expect(events.onReady).toHaveBeenCalled());
     player.seekTo.mockClear();
@@ -218,17 +214,8 @@ describe("AVPlay engine", () => {
     expect(engine.positionMs()).toBe(14 * minute);
     expect(player.seekTo).toHaveBeenCalledOnce();
     await waitFor(() => expect(events.onSeeked).toHaveBeenCalledOnce());
-    expect(player.seekTo.mock.calls.map(([ms]) => ms)).toEqual([1 * minute, 4 * minute]);
+    expect(player.seekTo.mock.calls.map(([ms]) => ms)).toEqual([11 * minute, 14 * minute]);
     expect(engine.positionMs()).toBe(14 * minute);
-  });
-
-  it("loads the other part for a seek into it", async () => {
-    const { player, events, engine } = attach();
-    await waitFor(() => expect(events.onReady).toHaveBeenCalled());
-    engine.seek(4 * minute);
-    expect(player.opened.at(-1)).toMatch(/files\/0$/);
-    await waitFor(() => expect(events.onSeeked).toHaveBeenCalledOnce());
-    expect(engine.positionMs()).toBe(4 * minute);
   });
 
   it("switches to the chosen audio track of the file, by AVPlay's own index", async () => {
@@ -240,14 +227,10 @@ describe("AVPlay engine", () => {
     expect(player.setSelectTrack).toHaveBeenLastCalledWith("AUDIO", 2);
   });
 
-  it("plays the next part when one ends, and ends after the last", async () => {
+  it("ends when AVPlay finishes", async () => {
     const { player, events, engine } = attach({ ...play, startMs: 0 });
     await waitFor(() => expect(events.onReady).toHaveBeenCalled());
     await engine.play();
-    player.emit().onstreamcompleted?.();
-    expect(player.opened.at(-1)).toMatch(/files\/1$/);
-    await waitFor(() => expect(player.play).toHaveBeenCalledTimes(2));
-    expect(events.onEnded).not.toHaveBeenCalled();
     player.emit().onstreamcompleted?.();
     expect(events.onEnded).toHaveBeenCalledOnce();
     expect(engine.ended()).toBe(true);
@@ -282,10 +265,10 @@ describe("AVPlay engine", () => {
     };
     Object.defineProperty(video, "textTracks", { configurable: true, value: [track] });
     await waitFor(() => expect(events.onReady).toHaveBeenCalled());
-    player.emit().oncurrentplaytime?.(2 * minute + 500);
+    player.emit().oncurrentplaytime?.(12 * minute + 500);
     await waitFor(() => expect(layer.textContent).toBe("Hello"));
     expect(track.mode).toBe("hidden");
-    player.emit().oncurrentplaytime?.(3 * minute + 500);
+    player.emit().oncurrentplaytime?.(13 * minute + 500);
     await waitFor(() => expect(layer.textContent).toBe("Later"));
   });
 

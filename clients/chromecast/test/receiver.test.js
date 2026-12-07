@@ -291,7 +291,7 @@ test('while a subtitle is burned in, only a new play changes it', async (t) => {
   assert.equal(plays[1].body.subtitleTrackId, 'off');
 });
 
-test('a file plays directly, with its subtitle file showing; one in parts is asked for again as one stream', async (t) => {
+test('a file plays directly, with its subtitle file showing', async (t) => {
   const file = (id) => ({
     delivery: 'file', url: `plays/${id}/files/0`,
     tracks: [
@@ -301,21 +301,14 @@ test('a file plays directly, with its subtitle file showing; one in parts is ask
       { trackId: 'off', type: 'subtitle', delivery: 'none' },
     ],
   });
-  let parts = 1;
-  const { player, plays, srv } = setup(t, {}, {
-    answer: (body, n) => (body.settings?.directPlay === false ? {} : { ...file(`play-${n + 1}`), parts: Array(parts).fill({ durationMs: 1 }) }),
+  const { player } = setup(t, {}, {
+    answer: (_body, n) => ({ ...file(`play-${n + 1}`), parts: [{ durationMs: 1 }] }),
   });
   const req = await player.senderLoad(senderLoad());
   assert.equal(req.media.contentUrl, 'http://192.0.2.10:8484/api/v1/plays/play-1/files/0');
   assert.equal(req.media.contentType, 'video/webm');
   assert.deepEqual(req.activeTrackIds, [1]);
   assert.equal(req.media.tracks[0].trackContentId, 'http://192.0.2.10:8484/api/v1/plays/play-1/subtitles/s1.vtt');
-
-  parts = 2;
-  const again = await player.senderLoad(senderLoad({ localQuality: { mode: 'auto' } }));
-  assert.deepEqual(plays.at(-1).body.settings, { localQuality: { mode: 'auto' }, directPlay: false, quality: { mode: 'auto' } }); // Migration (api-naming): remove after every client has updated past this release.
-  assert.ok(srv.requests.some((q) => q.path === `plays/play-${plays.length - 1}/stop`));
-  assert.equal(again.media.contentType, 'application/x-mpegurl');
 });
 
 test('up next counts the time left near the end and plays the next episode when it ends', async (t) => {

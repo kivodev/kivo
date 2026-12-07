@@ -29,7 +29,7 @@ func (f files) isMedia(name string) bool    { return f.media[ext(name)] }
 func (f files) isSubtitle(name string) bool { return f.subtitles[ext(name)] }
 func (f files) isMetadata(name string) bool { return f.metadata[ext(name)] }
 
-var videoExt = setOf(".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts", ".mts", ".webm", ".mpg", ".mpeg", ".flv", ".ogv", ".iso", ".vob")
+var videoExt = setOf(".mkv", ".mp4", ".m4v", ".avi", ".mov", ".wmv", ".ts", ".m2ts", ".mts", ".webm", ".mpg", ".mpeg", ".flv", ".ogv")
 
 // The audio files an audiobooks library holds instead.
 var audioExt = setOf(".m4b", ".m4a", ".mp3", ".aac", ".flac", ".ogg", ".opus")
@@ -62,7 +62,7 @@ func ext(name string) string { return strings.ToLower(path.Ext(name)) }
 // replaces a book, and NAS bookkeeping folders.
 func skipName(name string) bool {
 	switch strings.ToLower(name) {
-	case "@eadir", "#recycle", "$recycle.bin", "lost+found", "#snapshot", ".streams":
+	case "@eadir", "#recycle", "$recycle.bin", "lost+found", "#snapshot", ".streams", "video_ts", "bdmv":
 		return true
 	}
 	return strings.HasPrefix(name, ".")

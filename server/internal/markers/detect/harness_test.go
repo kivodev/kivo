@@ -349,4 +349,4 @@ func spanOf(ms []Marker, kind string) *span {
 
 // eligible reports whether a file is one whole episode. Every source is
 // measured on those files.
-func eligible(f harnessFile) bool { return f.Parts == 1 && f.Works == 1 }
+func eligible(f harnessFile) bool { return f.Works == 1 }

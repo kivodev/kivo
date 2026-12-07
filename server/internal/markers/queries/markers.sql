@@ -9,10 +9,8 @@ WHERE s.id = @id AND s.kind = 'season';
 
 -- name: SeasonFiles :many
 -- The present, probed files of a season's episodes, with each episode's
--- number, the file's place in its version, how many parts that version has
--- and how many works it covers, and the file's library, by episode.
-SELECT e.id AS episode_id, e.number AS episode_number, f.id, f.generation, f.part,
-  (SELECT count(*) FROM media_file p WHERE p.version_id = f.version_id) AS parts,
+-- number, how many works its version covers, and the file's library, by episode.
+SELECT e.id AS episode_id, e.number AS episode_number, f.id, f.generation,
   (SELECT count(*) FROM media_version_work c WHERE c.version_id = f.version_id) AS works,
   r.library_id
 FROM work e
@@ -20,7 +18,7 @@ JOIN media_version_work vw ON vw.work_id = e.id
 JOIN media_file f ON f.version_id = vw.version_id
 JOIN library_folder r ON r.id = f.folder_id
 WHERE e.parent_id = @season AND e.kind = 'episode' AND f.status = 'present' AND f.duration_ms > 0
-ORDER BY e.number, e.id, f.version_id, f.part;
+ORDER BY e.number, e.id, f.version_id;
 
 -- name: EpisodeFiles :many
 -- The present, probed files of episodes.
@@ -38,10 +36,9 @@ SELECT CAST(EXISTS (SELECT 1 FROM marker_file x JOIN media_file f ON f.id = x.fi
   WHERE x.file_id = @id AND (x.rules = @rules OR x.state = 'failed')) AS BOOLEAN);
 
 -- name: FileSeason :one
--- A file's season, by its episode of lowest number, its series' original
--- language, its part of its version and how many parts that version has.
-SELECT e.parent_id AS season_id, CAST(coalesce(r.original_language, '') AS TEXT) AS original_language,
-  f.part, (SELECT count(*) FROM media_file p WHERE p.version_id = f.version_id) AS parts
+-- A file's season, by its episode of lowest number, and its series' original
+-- language.
+SELECT e.parent_id AS season_id, CAST(coalesce(r.original_language, '') AS TEXT) AS original_language
 FROM media_file f
 JOIN media_version_work vw ON vw.version_id = f.version_id
 JOIN work e ON e.id = vw.work_id AND e.kind = 'episode'

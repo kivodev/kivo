@@ -125,17 +125,6 @@ func TestMultiEpisode(t *testing.T) {
 	})
 }
 
-// S01E05a and "S01E05 - part1" are parts of one split episode.
-func TestSplitEpisode(t *testing.T) {
-	runParse(t, []parseCase{
-		{"Show/Show S01E05a.mkv", Shows, Guess{Title: "Show", Season: 1, Episodes: []int{5}, SplitPart: "a"}},
-		{"Show/Show S01E05b - Title.mkv", Shows, Guess{Title: "Show", Season: 1, Episodes: []int{5}, SplitPart: "b"}},
-		{"Show/Show S01E05 - part1.mkv", Shows, Guess{Title: "Show", Season: 1, Episodes: []int{5}, SplitPart: "1"}},
-		{"Show/Show.S01E05.pt2.mkv", Shows, Guess{Title: "Show", Season: 1, Episodes: []int{5}, SplitPart: "2"}},
-		{"Show/Show S01E05 Abc.mkv", Shows, Guess{Title: "Show", Season: 1, Episodes: []int{5}}},
-	})
-}
-
 // A date episode is YYYY-MM-DD or DD-MM-YYYY. A month above 12 swaps day and
 // month, and dates more than 14 days ahead are rejected.
 func TestDateEpisode(t *testing.T) {
@@ -168,8 +157,6 @@ func TestAnime(t *testing.T) {
 			Guess{Title: "Toradora!", Year: 2008, Season: 1, Absolute: []int{1}, Group: "TaigaSubs", Checksum: "1234ABCD", Revision: 2}},
 		{"Bleach/[DB]_Bleach_264_[012073FE].avi", Shows,
 			Guess{Title: "Bleach", Season: 1, Absolute: []int{264}, Group: "DB", Checksum: "012073FE"}},
-		{"Show/[Grp] Show - 05a [ABCD1234].mkv", Shows,
-			Guess{Title: "Show", Season: 1, Absolute: []int{5}, SplitPart: "a", Group: "Grp", Checksum: "ABCD1234"}},
 	})
 }
 
@@ -215,9 +202,6 @@ func TestNaming(t *testing.T) {
 			Guess{Title: "Serial Experiments Lain ED", Season: 1, Extra: OtherExtra, Rule: "title"}},
 		{"Mister Ed/Mister Ed.mkv", Shows, Guess{Title: "Mister Ed", Season: 1, Rule: "title"}},
 		{"Ed Edd n Eddy/Ed Edd n Eddy S01E01.mkv", Shows, Guess{Title: "Ed Edd n Eddy", Season: 1, Episodes: []int{1}, Rule: "sxxeyy"}},
-		{"Movie (1999)/Movie (1999) - cd1.mkv", Movies, Guess{Title: "Movie", Year: 1999, Part: &Part{Index: 1, Token: "cd1"}}},
-		{"Movie (1999)/Movie (1999) - part b.mkv", Movies, Guess{Title: "Movie", Year: 1999, Part: &Part{Index: 2, Token: "part b"}}},
-		{"Movie/Movie.disc2.mkv", Movies, Guess{Title: "Movie", Part: &Part{Index: 2, Token: "disc2"}}},
 		{"Kill Bill Part 2 (2004).mkv", Movies, Guess{Title: "Kill Bill Part 2", Year: 2004}},
 		{"Home/2019-06-12 Birthday_party.mp4", Videos, Guess{Title: "2019-06-12 Birthday party", Rule: "videos"}},
 	})

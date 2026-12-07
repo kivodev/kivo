@@ -167,7 +167,7 @@ export class Receiver {
       };
       const position = typeof req.currentTime === 'number' && req.currentTime >= 0 ? Math.round(req.currentTime * 1000) : undefined;
       const server = this.server;
-      const started = await this.startPlay({ ...this.choices, positionMs: position }, false, () => generation === this.generation);
+      const started = await this.startPlay({ ...this.choices, positionMs: position }, () => generation === this.generation);
       if (generation !== this.generation) {
         // A newer LOAD came while this one started: it plays instead.
         server.stop(started.id, {}).catch(() => {});
@@ -183,11 +183,10 @@ export class Receiver {
 
   /**
    * Starts a play of choices with this device's capabilities, and reads its
-   * work (and the next episode) for the screens. A version in parts is
-   * asked for again as one stream, with direct play off. A play no longer
+   * work (and the next episode) for the screens. A play no longer
    * current() is returned without becoming the current play.
    */
-  async startPlay(choices, oneStream = false, current = () => true) {
+  async startPlay(choices, current = () => true) {
     const body = { workId: choices.workId, capabilities: legacy.capabilities(this.capabilities()) }; // Migration (api-naming): remove after every client has updated past this release.
     for (const k of ['versionId', 'audioTrackId', 'subtitleTrackId', 'positionMs']) {
       if (choices[k] !== undefined && choices[k] !== null && choices[k] !== '') body[k] = choices[k];
@@ -195,15 +194,10 @@ export class Receiver {
     if (body.positionMs !== undefined) body.positionMs = Math.max(0, Math.round(body.positionMs));
     if (typeof choices.dialogueBoost === 'boolean') body.dialogueBoost = choices.dialogueBoost;
     const settings = { ...choices.settings };
-    if (oneStream) settings.directPlay = false;
     if (Object.keys(settings).length > 0) body.settings = legacy.settings(settings); // Migration (api-naming): remove after every client has updated past this release.
     const workP = this.work?.id === choices.workId ? Promise.resolve(this.work) : this.server.work(choices.workId);
     const started = await this.server.start(body);
     this.contacted();
-    if (started.delivery === 'file' && started.parts.length > 1 && !oneStream) {
-      await this.server.stop(started.id, {}).catch(() => {});
-      return this.startPlay(choices, true, current);
-    }
     const work = await workP.catch(() => this.work);
     if (!current()) return started;
     this.adopt(started, work);
