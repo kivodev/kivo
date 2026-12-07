@@ -270,8 +270,8 @@ func (d *dirs) bookCovers(out *local, files []string) {
 	}
 }
 
-// anyImage offers every image in dir as a book's cover. When no named cover
-// was found, it uses the first image by name.
+// anyImage picks the first image by name in dir as a book's cover when no
+// named cover was found.
 func (d *dirs) anyImage(out *local, dir string) {
 	d.find(dir, "") // fills d.list[dir]
 	for _, lower := range slices.Sorted(maps.Keys(d.list[dir])) {
@@ -282,11 +282,7 @@ func (d *dirs) anyImage(out *local, dir string) {
 		if !ok {
 			continue
 		}
-		if !slices.ContainsFunc(out.choices[artworkPoster], func(c localFile) bool { return c.origin() == f.origin() }) {
-			out.choices[artworkPoster] = append(out.choices[artworkPoster], f)
-		}
-		if _, have := out.artwork[artworkPoster]; !have {
-			out.artwork[artworkPoster] = f
-		}
+		out.artwork[artworkPoster] = f
+		return
 	}
 }

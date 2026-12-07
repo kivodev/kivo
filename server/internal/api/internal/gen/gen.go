@@ -2058,18 +2058,13 @@ type Artwork struct {
 	// Height The original's height in pixels, when known.
 	Height *int `json:"height,omitempty"`
 
-	// ID A UUIDv7.
-	ID ID `json:"id"`
-
-	// Image Fetch with `GET /api/v1/images/{id}?width=…`.
-	Image ImageRef `json:"image"`
+	// Image Present on the work's current (`selected`) artwork; served through `GET /api/v1/images/{id}`.
+	Image *ImageRef `json:"image,omitempty"`
 
 	// Language The text's language (ISO 639-1); absent for textless or unknown.
 	Language *string `json:"language,omitempty"`
 
-	// PreviewURL For a provider's image not yet chosen, the provider's URL of a
-	// small copy, for the client to show. The image route has no
-	// preview of it.
+	// PreviewURL For a provider's image not yet chosen, the provider's URL of a small copy, for the client to show.
 	PreviewURL *string `json:"previewUrl,omitempty"`
 
 	// Provider For `provider`, which one.
@@ -2083,6 +2078,9 @@ type Artwork struct {
 	// Type An image's role.
 	Type ArtworkType `json:"type"`
 
+	// URL For a provider's image not yet chosen, the URL to pass to `selectWorkArtwork`.
+	URL *string `json:"url,omitempty"`
+
 	// Width The original's width in pixels, when known.
 	Width *int `json:"width,omitempty"`
 }
@@ -2094,6 +2092,15 @@ type ArtworkList struct {
 
 // ArtworkProvider The provider an image comes from.
 type ArtworkProvider string
+
+// ArtworkSelect defines model for ArtworkSelect.
+type ArtworkSelect struct {
+	// Type An image's role.
+	Type ArtworkType `json:"type"`
+
+	// URL A provider image URL from `listWorkArtwork`.
+	URL string `json:"url"`
+}
 
 // ArtworkSource Where an image comes from: a metadata provider, the media's folder, or
 // an admin's upload.
@@ -5893,6 +5900,9 @@ type UpdateWorkJSONRequestBody = WorkUpdate
 // UploadWorkArtworkMultipartRequestBody defines body for UploadWorkArtwork for multipart/form-data ContentType.
 type UploadWorkArtworkMultipartRequestBody = ArtworkUpload
 
+// SelectWorkArtworkJSONRequestBody defines body for SelectWorkArtwork for application/json ContentType.
+type SelectWorkArtworkJSONRequestBody = ArtworkSelect
+
 // MatchWorkJSONRequestBody defines body for MatchWork for application/json ContentType.
 type MatchWorkJSONRequestBody = FixMatchRequest
 
@@ -6393,8 +6403,8 @@ type ServerInterface interface {
 	// (POST /api/v1/works/{id}/artwork)
 	UploadWorkArtwork(w http.ResponseWriter, r *http.Request, id ID)
 	// SelectWorkArtwork Select artwork
-	// (POST /api/v1/works/{id}/artwork/{artworkId}/select)
-	SelectWorkArtwork(w http.ResponseWriter, r *http.Request, id ID, artworkID ID)
+	// (POST /api/v1/works/{id}/artwork/select)
+	SelectWorkArtwork(w http.ResponseWriter, r *http.Request, id ID)
 	// ListWorkChildren List seasons or episodes
 	// (GET /api/v1/works/{id}/children)
 	ListWorkChildren(w http.ResponseWriter, r *http.Request, id ID)
@@ -9224,17 +9234,8 @@ func (siw *ServerInterfaceWrapper) SelectWorkArtwork(w http.ResponseWriter, r *h
 		return
 	}
 
-	// ------------- Path parameter "artworkId" -------------
-	var artworkID ID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "artworkId", r.PathValue("artworkId"), &artworkID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "artworkId", Err: err})
-		return
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SelectWorkArtwork(w, r, id, artworkID)
+		siw.Handler.SelectWorkArtwork(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9746,7 +9747,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/refresh-metadata", wrapper.RefreshWorkMetadata)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.ListWorkArtwork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.UploadWorkArtwork)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork/{artworkId}/select", wrapper.SelectWorkArtwork)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork/select", wrapper.SelectWorkArtwork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/collections/{id}", wrapper.GetCollection)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.GetPerson)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.UpdatePerson)
@@ -18638,8 +18639,8 @@ func (response UploadWorkArtworkdefaultApplicationProblemPlusJSONResponse) Visit
 }
 
 type SelectWorkArtworkRequestObject struct {
-	ID        ID `json:"id"`
-	ArtworkID ID `json:"artworkId"`
+	ID   ID `json:"id"`
+	Body *SelectWorkArtworkJSONRequestBody
 }
 
 type SelectWorkArtworkResponseObject interface {
@@ -19939,7 +19940,7 @@ type StrictServerInterface interface {
 	// (POST /api/v1/works/{id}/artwork)
 	UploadWorkArtwork(ctx context.Context, request UploadWorkArtworkRequestObject) (UploadWorkArtworkResponseObject, error)
 	// SelectWorkArtwork Select artwork
-	// (POST /api/v1/works/{id}/artwork/{artworkId}/select)
+	// (POST /api/v1/works/{id}/artwork/select)
 	SelectWorkArtwork(ctx context.Context, request SelectWorkArtworkRequestObject) (SelectWorkArtworkResponseObject, error)
 	// ListWorkChildren List seasons or episodes
 	// (GET /api/v1/works/{id}/children)
@@ -22954,11 +22955,17 @@ func (sh *strictHandler) UploadWorkArtwork(w http.ResponseWriter, r *http.Reques
 }
 
 // SelectWorkArtwork operation middleware
-func (sh *strictHandler) SelectWorkArtwork(w http.ResponseWriter, r *http.Request, id ID, artworkID ID) {
+func (sh *strictHandler) SelectWorkArtwork(w http.ResponseWriter, r *http.Request, id ID) {
 	var request SelectWorkArtworkRequestObject
 
 	request.ID = id
-	request.ArtworkID = artworkID
+
+	var body SelectWorkArtworkJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.SelectWorkArtwork(ctx, request.(SelectWorkArtworkRequestObject))

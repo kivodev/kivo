@@ -184,7 +184,7 @@ export const workQueries = {
   matches: (id: string, search: { query?: string; year?: number; author?: string } = {}) =>
     $api.queryOptions("get", "/api/v1/works/{id}/matches", { params: { path: { id }, query: search } }),
 
-  /** The images of one type for Choose artwork: the current one first, then local files, then TMDb's. */
+  /** The images of one type for Choose artwork: the current one first, then TMDb's. */
   artwork: (id: string, type: ArtworkType) =>
     $api.queryOptions("get", "/api/v1/works/{id}/artwork", { params: { path: { id }, query: { type } } }),
 };
@@ -230,10 +230,10 @@ function useArtworkChanged() {
   return () => void invalidatePaths(queryClient, [...workViewPaths, apiPaths.workArtwork]);
 }
 
-/** Make a listed image the work's artwork of its type. */
+/** Make a listed provider image the work's artwork of its type. */
 export function useSelectArtwork() {
   const onSuccess = useArtworkChanged();
-  return $api.useMutation("post", "/api/v1/works/{id}/artwork/{artworkId}/select", { onSuccess });
+  return $api.useMutation("post", "/api/v1/works/{id}/artwork/select", { onSuccess });
 }
 
 /** Upload an image as the work's artwork of a type. */

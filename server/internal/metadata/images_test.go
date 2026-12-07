@@ -228,20 +228,18 @@ func TestBlurhash(t *testing.T) {
 }
 
 // The daily prune deletes image files that nothing refers to, once they are
-// old enough that no encode can still be recording them. It keeps artwork,
-// previews of offered artwork, and the uploaded originals.
+// old enough that no encode can still be recording them. It keeps artwork and
+// the uploaded originals.
 func TestPruneImages(t *testing.T) {
 	e := newEnv(t)
 	_, folder := e.b.Library(catalog.Movies)
 	w := e.movie(folder, duneRel)
 	e.mustRefresh(w)
 	poster := e.images(w)[artworkPoster]
-	artworks := e.artwork(w, artworkPoster)
-	preview := e.s.path(artworks[len(artworks)-1].ID, 240)
 	upload := filepath.Join(e.uploads, "kept.png")
 	orphan := e.s.path(id.New(), 240)
 	leftover := filepath.Join(e.cache, "images", cachedir.Temp, id.New().String()+".src")
-	for _, p := range []string{preview, upload, orphan, leftover} {
+	for _, p := range []string{upload, orphan, leftover} {
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -275,7 +273,7 @@ func TestPruneImages(t *testing.T) {
 			t.Errorf("%s kept: %v", p, err)
 		}
 	}
-	kept := []string{preview, upload, young}
+	kept := []string{upload, young}
 	for _, width := range imageWidths[artworkPoster] {
 		kept = append(kept, e.s.path(poster.ID, width))
 	}

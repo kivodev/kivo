@@ -46,10 +46,9 @@ const uploadTypes = ["image/jpeg", "image/png", "image/webp"];
 const maxUploadBytes = 25 << 20;
 
 /**
- * Choose artwork. For each type, it shows the current image, the files
- * next to the media and TMDb's images in a grid. Pressing an image makes
- * it the work's artwork. Upload image adds the admin's own. Refreshes keep
- * either choice.
+ * Choose artwork. For each type, it shows the current image and TMDb's images
+ * in a grid. Pressing an offered image makes it the work's artwork. Upload
+ * image adds the admin's own. Refreshes keep either choice.
  */
 export function ChooseArtworkDialog({ work, isOpen, onClose }: Props) {
   const { t } = useLingui();
@@ -129,12 +128,12 @@ function ArtworkGrid({ work, type }: { work: WorkDetail; type: ArtworkType }) {
           className={`grid gap-3 ${poster ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-2 sm:grid-cols-3"}`}
         >
           {list.data.items.map((a) => (
-            <li key={a.id}>
+            <li key={a.url ?? a.image?.id ?? a.type}>
               <AriaButton
                 aria-label={words.describe(a)}
                 aria-pressed={a.selected}
-                isDisabled={select.isPending || upload.isPending}
-                onPress={() => select.mutate({ params: { path: { id: work.id, artworkId: a.id } } })}
+                isDisabled={a.selected || !a.url || select.isPending || upload.isPending}
+                onPress={() => a.url && select.mutate({ params: { path: { id: work.id } }, body: { type, url: a.url } })}
                 className={`flex w-full cursor-pointer flex-col gap-1 rounded-md border-2 p-1 text-left data-disabled:cursor-default ${a.selected ? "border-accent" : "border-transparent hover:border-border"}`}
               >
                 {a.previewUrl ? (

@@ -124,7 +124,7 @@ var specRoutes = map[string]route{
 	"POST /api/v1/users/{id}/set-password":                    {method: "POST", path: "/api/v1/users/{id}/set-password", op: "setUserPassword", level: admin},
 	"POST /api/v1/works/query":                                {method: "POST", path: "/api/v1/works/query", op: "queryWorks", level: viewer},
 	"POST /api/v1/works/{id}/artwork":                         {method: "POST", path: "/api/v1/works/{id}/artwork", op: "uploadWorkArtwork", level: admin, upload: true},
-	"POST /api/v1/works/{id}/artwork/{artworkId}/select":      {method: "POST", path: "/api/v1/works/{id}/artwork/{artworkId}/select", op: "selectWorkArtwork", level: admin},
+	"POST /api/v1/works/{id}/artwork/select":                  {method: "POST", path: "/api/v1/works/{id}/artwork/select", op: "selectWorkArtwork", level: admin},
 	"POST /api/v1/works/{id}/match":                           {method: "POST", path: "/api/v1/works/{id}/match", op: "matchWork", level: admin},
 	"POST /api/v1/works/{id}/refresh-metadata":                {method: "POST", path: "/api/v1/works/{id}/refresh-metadata", op: "refreshWorkMetadata", level: admin},
 	"POST /api/v1/works/{id}/unmatch":                         {method: "POST", path: "/api/v1/works/{id}/unmatch", op: "unmatchWork", level: admin},

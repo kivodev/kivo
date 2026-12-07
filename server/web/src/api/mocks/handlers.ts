@@ -585,9 +585,21 @@ export function createHandlers(api: MockApi) {
       const items = api.artwork.filter((a) => a.type === (query.get("type") ?? "poster"));
       return response(200).json({ items });
     }),
-    http.post("/api/v1/works/{id}/artwork/{artworkId}/select", ({ params, response }) => {
-      const artwork = api.artwork.find((a) => a.id === params.artworkId);
-      return artwork ? response(200).json(artwork) : notFound();
+    http.post("/api/v1/works/{id}/artwork/select", async ({ request, response }) => {
+      const body = (await request.json()) as { type: string; url: string };
+      const artwork = api.artwork.find((a) => a.type === body.type && a.url === body.url);
+      if (!artwork) return notFound();
+      const id = body.url.slice(body.url.lastIndexOf("/") + 1).replace(/\.jpg$/, "");
+      return response(200).json({
+        type: artwork.type,
+        source: artwork.source,
+        provider: artwork.provider,
+        language: artwork.language,
+        width: artwork.width,
+        height: artwork.height,
+        selected: true,
+        image: { id, width: artwork.width, height: artwork.height },
+      });
     }),
     http.post("/api/v1/works/{id}/artwork", ({ response }) => {
       const artwork = api.artwork[0];

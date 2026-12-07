@@ -1959,7 +1959,7 @@ GET /api/v1/works/<id29>/artwork
 }
 
 
-POST /api/v1/works/<id30>/artwork/<id31>/select
+POST /api/v1/works/<id30>/artwork/select
 404
 {
   "code": "notFound",
@@ -1978,7 +1978,7 @@ GET /api/v1/libraries
     {
       "folders": [
         {
-          "id": "<id32>",
+          "id": "<id31>",
           "path": "/media/audiobooks4",
           "reachable": true
         }
@@ -2002,7 +2002,7 @@ GET /api/v1/libraries
     {
       "folders": [
         {
-          "id": "<id33>",
+          "id": "<id32>",
           "path": "<tmp>",
           "reachable": true
         }
@@ -2026,7 +2026,7 @@ GET /api/v1/libraries
     {
       "folders": [
         {
-          "id": "<id34>",
+          "id": "<id33>",
           "path": "/media/shows2",
           "reachable": true
         }
@@ -2094,7 +2094,7 @@ GET /api/v1/libraries?limit=1&after=bogus
     {
       "folders": [
         {
-          "id": "<id32>",
+          "id": "<id31>",
           "path": "/media/audiobooks4",
           "reachable": true
         }
@@ -2118,7 +2118,7 @@ GET /api/v1/libraries?limit=1&after=bogus
     {
       "folders": [
         {
-          "id": "<id33>",
+          "id": "<id32>",
           "path": "<tmp>",
           "reachable": true
         }
@@ -2142,7 +2142,7 @@ GET /api/v1/libraries?limit=1&after=bogus
     {
       "folders": [
         {
-          "id": "<id34>",
+          "id": "<id33>",
           "path": "/media/shows2",
           "reachable": true
         }
@@ -2172,7 +2172,7 @@ GET /api/v1/libraries/<id2>
 {
   "folders": [
     {
-      "id": "<id33>",
+      "id": "<id32>",
       "path": "<tmp>",
       "reachable": true
     }
@@ -2285,12 +2285,12 @@ POST /api/v1/libraries
 {
   "folders": [
     {
-      "id": "<id35>",
+      "id": "<id34>",
       "path": "<tmp>",
       "reachable": true
     }
   ],
-  "id": "<id36>",
+  "id": "<id35>",
   "kind": "shows",
   "markers": "nightly",
   "name": "Shows",
@@ -2298,7 +2298,7 @@ POST /api/v1/libraries
   "previews": "never",
   "refreshDays": 30,
   "scan": {
-    "libraryId": "<id36>",
+    "libraryId": "<id35>",
     "state": "scanning"
   },
   "subtitles": "nightly",
@@ -2308,17 +2308,17 @@ POST /api/v1/libraries
 }
 
 
-PATCH /api/v1/libraries/<id36>
+PATCH /api/v1/libraries/<id35>
 200
 {
   "folders": [
     {
-      "id": "<id35>",
+      "id": "<id34>",
       "path": "<tmp>",
       "reachable": true
     }
   ],
-  "id": "<id36>",
+  "id": "<id35>",
   "kind": "shows",
   "markers": "nightly",
   "name": "TV",
@@ -2326,7 +2326,7 @@ PATCH /api/v1/libraries/<id36>
   "previews": "never",
   "refreshDays": 30,
   "scan": {
-    "libraryId": "<id36>",
+    "libraryId": "<id35>",
     "state": "scanning"
   },
   "subtitles": "nightly",
@@ -2336,27 +2336,27 @@ PATCH /api/v1/libraries/<id36>
 }
 
 
-POST /api/v1/libraries/<id36>/scan
+POST /api/v1/libraries/<id35>/scan
 202
 {}
 
 
-POST /api/v1/libraries/<id36>/scan
+POST /api/v1/libraries/<id35>/scan
 202
 {}
 
 
-GET /api/v1/libraries/<id36>
+GET /api/v1/libraries/<id35>
 200
 {
   "folders": [
     {
-      "id": "<id35>",
+      "id": "<id34>",
       "path": "<tmp>",
       "reachable": true
     }
   ],
-  "id": "<id36>",
+  "id": "<id35>",
   "kind": "shows",
   "markers": "nightly",
   "name": "TV",
@@ -2364,7 +2364,7 @@ GET /api/v1/libraries/<id36>
   "previews": "never",
   "refreshDays": 30,
   "scan": {
-    "libraryId": "<id36>",
+    "libraryId": "<id35>",
     "state": "scanning"
   },
   "subtitles": "nightly",
@@ -2374,18 +2374,18 @@ GET /api/v1/libraries/<id36>
 }
 
 
-POST /api/v1/libraries/<id36>/stop-scan
+POST /api/v1/libraries/<id35>/stop-scan
 204
 
 
-POST /api/v1/libraries/<id36>/refresh-metadata
+POST /api/v1/libraries/<id35>/refresh-metadata
 202
 {
   "queued": 0
 }
 
 
-POST /api/v1/libraries/<id37>/refresh-metadata
+POST /api/v1/libraries/<id36>/refresh-metadata
 404
 {
   "code": "notFound",
@@ -2397,7 +2397,7 @@ POST /api/v1/libraries/<id37>/refresh-metadata
 }
 
 
-POST /api/v1/libraries/<id38>/scan
+POST /api/v1/libraries/<id37>/scan
 404
 {
   "code": "notFound",
@@ -2409,7 +2409,7 @@ POST /api/v1/libraries/<id38>/scan
 }
 
 
-POST /api/v1/libraries/<id39>/stop-scan
+POST /api/v1/libraries/<id38>/stop-scan
 404
 {
   "code": "notFound",
@@ -2420,12 +2420,12 @@ POST /api/v1/libraries/<id39>/stop-scan
 }
 
 
-DELETE /api/v1/libraries/<id36>
+DELETE /api/v1/libraries/<id35>
 202
 {}
 
 
-DELETE /api/v1/libraries/<id40>
+DELETE /api/v1/libraries/<id39>
 404
 {
   "code": "notFound",
@@ -2715,7 +2715,7 @@ POST /api/v1/plays
     "enabled": false
   },
   "durationMs": 7200000,
-  "id": "<id41>",
+  "id": "<id40>",
   "local": false,
   "markers": [
     {
@@ -2729,7 +2729,7 @@ POST /api/v1/plays
   "parts": [
     {
       "durationMs": 7200000,
-      "url": "plays/<id41>/files/0"
+      "url": "plays/<id40>/files/0"
     }
   ],
   "previews": {
@@ -2760,7 +2760,7 @@ POST /api/v1/plays
       "type": "subtitle"
     }
   ],
-  "url": "plays/<id41>/files/0",
+  "url": "plays/<id40>/files/0",
   "versionId": "<id15>",
   "workId": "<id1>"
 }
@@ -2810,7 +2810,7 @@ POST /api/v1/plays
     "enabled": false
   },
   "durationMs": 7200000,
-  "id": "<id42>",
+  "id": "<id41>",
   "local": false,
   "markers": [
     {
@@ -2824,7 +2824,7 @@ POST /api/v1/plays
   "parts": [
     {
       "durationMs": 7200000,
-      "url": "plays/<id42>/files/0"
+      "url": "plays/<id41>/files/0"
     }
   ],
   "previews": {
@@ -2855,7 +2855,7 @@ POST /api/v1/plays
       "type": "subtitle"
     }
   ],
-  "url": "plays/<id42>/files/0",
+  "url": "plays/<id41>/files/0",
   "versionId": "<id15>",
   "workId": "<id1>"
 }
@@ -2873,11 +2873,11 @@ POST /api/v1/plays
 }
 
 
-PATCH /api/v1/plays/<id41>
+PATCH /api/v1/plays/<id40>
 204
 
 
-PATCH /api/v1/plays/<id41>
+PATCH /api/v1/plays/<id40>
 400
 {
   "code": "invalidRequest",
@@ -2895,7 +2895,7 @@ PATCH /api/v1/plays/<id41>
 }
 
 
-PATCH /api/v1/plays/<id41>
+PATCH /api/v1/plays/<id40>
 404
 {
   "code": "notFound",
@@ -2918,7 +2918,7 @@ GET /api/v1/plays
       "clientName": "test",
       "delivery": "file",
       "durationMs": 7200000,
-      "id": "<id41>",
+      "id": "<id40>",
       "local": false,
       "positionMs": 60000,
       "seekToFirstFrameMs": [
@@ -2978,7 +2978,7 @@ GET /api/v1/plays
           "type": "subtitle"
         }
       ],
-      "userId": "<id43>",
+      "userId": "<id42>",
       "username": "friend",
       "versionId": "<id15>",
       "work": {
@@ -3004,7 +3004,7 @@ GET /api/v1/plays
       "clientName": "Test",
       "delivery": "file",
       "durationMs": 7200000,
-      "id": "<id42>",
+      "id": "<id41>",
       "local": false,
       "positionMs": 0,
       "sourceTracks": [
@@ -3061,7 +3061,7 @@ GET /api/v1/plays
           "type": "subtitle"
         }
       ],
-      "userId": "<id44>",
+      "userId": "<id43>",
       "username": "admin",
       "versionId": "<id15>",
       "work": {
@@ -3085,7 +3085,7 @@ GET /api/v1/plays
 }
 
 
-POST /api/v1/plays/<id41>/stop
+POST /api/v1/plays/<id40>/stop
 400
 {
   "code": "invalidRequest",
@@ -3103,7 +3103,7 @@ POST /api/v1/plays/<id41>/stop
 }
 
 
-POST /api/v1/plays/<id41>/stop
+POST /api/v1/plays/<id40>/stop
 404
 {
   "code": "notFound",
@@ -3115,7 +3115,7 @@ POST /api/v1/plays/<id41>/stop
 }
 
 
-POST /api/v1/plays/<id41>/fallback
+POST /api/v1/plays/<id40>/fallback
 409
 {
   "code": "notPlayable",
@@ -3138,7 +3138,7 @@ GET /api/v1/plays
       "clientName": "Test",
       "delivery": "file",
       "durationMs": 7200000,
-      "id": "<id42>",
+      "id": "<id41>",
       "local": false,
       "positionMs": 0,
       "sourceTracks": [
@@ -3195,7 +3195,7 @@ GET /api/v1/plays
           "type": "subtitle"
         }
       ],
-      "userId": "<id44>",
+      "userId": "<id43>",
       "username": "admin",
       "versionId": "<id15>",
       "work": {
@@ -3219,11 +3219,11 @@ GET /api/v1/plays
 }
 
 
-POST /api/v1/plays/<id42>/stop
+POST /api/v1/plays/<id41>/stop
 204
 
 
-POST /api/v1/plays/<id41>/stop
+POST /api/v1/plays/<id40>/stop
 404
 {
   "code": "notFound",
@@ -3261,7 +3261,7 @@ POST /api/v1/plays
     "enabled": false
   },
   "durationMs": 7200000,
-  "id": "<id45>",
+  "id": "<id44>",
   "local": false,
   "markers": [
     {
@@ -3275,7 +3275,7 @@ POST /api/v1/plays
   "parts": [
     {
       "durationMs": 7200000,
-      "url": "plays/<id45>/files/0"
+      "url": "plays/<id44>/files/0"
     }
   ],
   "previews": {
@@ -3306,13 +3306,13 @@ POST /api/v1/plays
       "type": "subtitle"
     }
   ],
-  "url": "plays/<id45>/files/0",
+  "url": "plays/<id44>/files/0",
   "versionId": "<id15>",
   "workId": "<id1>"
 }
 
 
-POST /api/v1/plays/<id45>/stop
+POST /api/v1/plays/<id44>/stop
 204
 
 
@@ -3646,10 +3646,10 @@ GET /api/v1/home/rows
       "shown": true
     },
     {
-      "id": "list:<id46>",
+      "id": "list:<id45>",
       "kind": "list",
       "list": {
-        "id": "<id46>",
+        "id": "<id45>",
         "kind": "manual",
         "name": "Watchlist"
       },
@@ -3704,10 +3704,10 @@ PATCH /api/v1/home/rows
       "shown": false
     },
     {
-      "id": "list:<id46>",
+      "id": "list:<id45>",
       "kind": "list",
       "list": {
-        "id": "<id46>",
+        "id": "<id45>",
         "kind": "manual",
         "name": "Watchlist"
       },
@@ -3762,10 +3762,10 @@ POST /api/v1/home/rows/reset
       "shown": true
     },
     {
-      "id": "list:<id46>",
+      "id": "list:<id45>",
       "kind": "list",
       "list": {
-        "id": "<id46>",
+        "id": "<id45>",
         "kind": "manual",
         "name": "Watchlist"
       },
@@ -3815,13 +3815,38 @@ GET /api/v1/activity?show=plays&limit=1
 {
   "items": [
     {
+      "id": "<id46>",
+      "kind": "playStarted",
+      "occurredAt": "<time>",
+      "play": {
+        "clientName": "Test",
+        "local": false,
+        "userId": "<id43>",
+        "username": "admin",
+        "work": {
+          "kind": "movie",
+          "title": "Heat",
+          "workId": "<id1>"
+        }
+      }
+    }
+  ],
+  "next": "<ms>.<id46>"
+}
+
+
+GET /api/v1/activity?show=plays&limit=1&after=<ms>.<id46>
+200
+{
+  "items": [
+    {
       "id": "<id47>",
       "kind": "playStarted",
       "occurredAt": "<time>",
       "play": {
         "clientName": "Test",
         "local": false,
-        "userId": "<id44>",
+        "userId": "<id43>",
         "username": "admin",
         "work": {
           "kind": "movie",
@@ -3835,18 +3860,18 @@ GET /api/v1/activity?show=plays&limit=1
 }
 
 
-GET /api/v1/activity?show=plays&limit=1&after=<ms>.<id47>
+GET /api/v1/activity?show=nope
 200
 {
   "items": [
     {
-      "id": "<id48>",
+      "id": "<id46>",
       "kind": "playStarted",
       "occurredAt": "<time>",
       "play": {
         "clientName": "Test",
         "local": false,
-        "userId": "<id44>",
+        "userId": "<id43>",
         "username": "admin",
         "work": {
           "kind": "movie",
@@ -3854,16 +3879,7 @@ GET /api/v1/activity?show=plays&limit=1&after=<ms>.<id47>
           "workId": "<id1>"
         }
       }
-    }
-  ],
-  "next": "<ms>.<id48>"
-}
-
-
-GET /api/v1/activity?show=nope
-200
-{
-  "items": [
+    },
     {
       "id": "<id47>",
       "kind": "playStarted",
@@ -3871,7 +3887,7 @@ GET /api/v1/activity?show=nope
       "play": {
         "clientName": "Test",
         "local": false,
-        "userId": "<id44>",
+        "userId": "<id43>",
         "username": "admin",
         "work": {
           "kind": "movie",
@@ -3885,25 +3901,9 @@ GET /api/v1/activity?show=nope
       "kind": "playStarted",
       "occurredAt": "<time>",
       "play": {
-        "clientName": "Test",
-        "local": false,
-        "userId": "<id44>",
-        "username": "admin",
-        "work": {
-          "kind": "movie",
-          "title": "Heat",
-          "workId": "<id1>"
-        }
-      }
-    },
-    {
-      "id": "<id49>",
-      "kind": "playStarted",
-      "occurredAt": "<time>",
-      "play": {
         "clientName": "test",
         "local": false,
-        "userId": "<id43>",
+        "userId": "<id42>",
         "username": "friend",
         "work": {
           "kind": "movie",
@@ -4023,7 +4023,7 @@ PATCH /api/v1/works
 }
 
 
-PATCH /api/v1/users/<id44>
+PATCH /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
@@ -4034,7 +4034,7 @@ PATCH /api/v1/users/<id44>
 }
 
 
-PATCH /api/v1/users/<id44>
+PATCH /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
@@ -4045,7 +4045,7 @@ PATCH /api/v1/users/<id44>
 }
 
 
-PATCH /api/v1/users/<id44>
+PATCH /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
@@ -4056,7 +4056,7 @@ PATCH /api/v1/users/<id44>
 }
 
 
-DELETE /api/v1/users/<id44>
+DELETE /api/v1/users/<id43>
 409
 {
   "code": "ownUser",

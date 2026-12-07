@@ -10,23 +10,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-type Artwork struct {
-	ID       id.ID
-	WorkID   id.ID
-	PersonID id.ID
-	Kind     string
-	Source   string
-	Provider sql.NullString
-	Origin   string
-	Folder   sql.NullString
-	Width    sql.NullInt64
-	Height   sql.NullInt64
-	Language sql.NullString
-	Ord      int64
-	ListedAt int64
-	Preview  sql.NullString
-}
-
 type Image struct {
 	ID           id.ID
 	WorkID       id.ID

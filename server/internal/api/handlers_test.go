@@ -799,20 +799,22 @@ func TestArtwork(t *testing.T) {
 	if art["type"] != "poster" || art["source"] != "upload" || art["selected"] != true || art["width"] != float64(400) {
 		t.Errorf("uploaded %v", art)
 	}
+	artImg, _ := art["image"].(map[string]any)
+	artID, _ := artImg["id"].(string)
+	if artID == "" {
+		t.Fatalf("uploaded artwork has no image.id: %v", art)
+	}
 	listed := e.do("GET", path+"?type=poster", e.adminToken, nil)
 	noURLs(listed)
-	if got := decode[list](t, listed); len(got.Items) != 1 || got.Items[0]["id"] != art["id"] {
+	if got := decode[list](t, listed); len(got.Items) != 1 || got.Items[0]["image"].(map[string]any)["id"] != artID {
 		t.Errorf("listed after upload %+v", got)
 	}
 	detail := decode[map[string]any](t, e.do("GET", "/api/v1/works/"+e.heat.Work.String(), e.adminToken, nil))
-	if poster, _ := detail["images"].(map[string]any)["poster"].(map[string]any); poster["id"] != art["id"] {
+	if poster, _ := detail["images"].(map[string]any)["poster"].(map[string]any); poster["id"] != artID {
 		t.Errorf("the work's poster %v, want the upload", detail["images"])
 	}
-	if w := e.do("GET", "/api/v1/images/"+art["id"].(string)+"?width=240", e.adminToken, nil); w.Code != http.StatusOK {
+	if w := e.do("GET", "/api/v1/images/"+artID+"?width=240", e.adminToken, nil); w.Code != http.StatusOK {
 		t.Errorf("serving the upload: %d", w.Code)
-	}
-	if w := e.do("POST", path+"/"+art["id"].(string)+"/select", e.adminToken, nil); w.Code != http.StatusOK {
-		t.Errorf("selecting the current poster: %d %s", w.Code, w.Body.String())
 	}
 
 	for name, c := range map[string]struct {
@@ -835,8 +837,11 @@ func TestArtwork(t *testing.T) {
 	if w := e.do("GET", path+"?type=still", e.adminToken, nil); w.Code != http.StatusBadRequest {
 		t.Errorf("a movie's stills: %d", w.Code)
 	}
-	if w := e.do("POST", path+"/"+id.New().String()+"/select", e.adminToken, nil); w.Code != http.StatusNotFound {
-		t.Errorf("selecting an unknown image: %d", w.Code)
+	if w := e.do("POST", path+"/select", e.adminToken, map[string]any{"type": "poster", "url": "https://evil.example/x.jpg"}); w.Code != http.StatusBadRequest {
+		t.Errorf("selecting a non-provider URL: %d %s", w.Code, w.Body.String())
+	}
+	if w := e.do("POST", "/api/v1/works/"+id.New().String()+"/artwork/select", e.adminToken, map[string]any{"type": "poster", "url": "https://image.tmdb.org/t/p/original/missing.jpg"}); w.Code != http.StatusNotFound {
+		t.Errorf("selecting on an unknown work: %d %s", w.Code, w.Body.String())
 	}
 	if w := e.do("GET", path, e.nobodyToken, nil); w.Code != http.StatusForbidden {
 		t.Errorf("a viewer listing artwork: %d", w.Code)

@@ -3,10 +3,8 @@ package metadata
 import (
 	"cmp"
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
-	"io/fs"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -39,19 +37,19 @@ func choosable(k catalog.WorkKind) []string { return artworkKinds[k] }
 const MaxUpload = maxImageBytes
 
 // Artwork is one image an admin can choose for a work. It is either the
-// work's current artwork of a kind, or an image offered from TMDb or from a
-// file next to the media. SelectArtwork takes its ID, and ImagePath serves
-// it by ID. For a file not yet chosen, ImagePath serves a preview. A
-// provider's image not yet chosen has none: clients show its Preview.
+// work's current artwork of a kind (Selected, served by ID via ImagePath), or
+// an image offered from TMDb (with URL for SelectArtwork and Preview for the
+// picker).
 type Artwork struct {
-	ID            id.ID
+	ID            id.ID  // set only when Selected
 	Kind          string
 	Source        string // provider, local or upload
 	Provider      string // tmdb when Source is provider
 	Language      string // ISO 639-1; empty when textless or unknown
 	Width, Height int    // the original's size, zero when unknown
 	Selected      bool   // whether this is the work's current artwork of its kind
-	Blurhash      string // set only on the selected one
+	Blurhash      string // set only when Selected
+	URL           string // a provider's image not yet chosen: pass to SelectArtwork
 	Preview       string // a provider's image not yet chosen: the provider's URL of a small copy
 }
 
@@ -59,22 +57,19 @@ type Artwork struct {
 // them.
 const requestTimeout = 10 * time.Second
 
-// choice is an image a listing found, before it is recorded.
+// choice is a provider image found by a listing.
 type choice struct {
-	source, provider, origin, preview, folder, lang string
-	width, height                                   int
+	source, provider, origin, preview, lang string
+	width, height                           int
 }
 
 // Artwork lists the images an admin can choose for a work's artwork of one
 // kind, or of every kind the work has when kind is empty.
 //
-// Each kind lists the current artwork first. The files next to the media
-// follow, newest first. TMDb's images in the metadata language and its
-// textless images come last, best first. TMDb is asked through the fetch
-// pipeline, so its cache and rate limits apply.
-//
-// Each image offered is recorded with an ID that stays the same for as long
-// as it is offered. The work must be one the Viewer can see.
+// Each kind lists the current artwork first, followed by TMDb's images in the
+// metadata language and its textless images, best first. TMDb is asked through
+// the fetch pipeline, so its cache and rate limits apply. The work must be one
+// the Viewer can see.
 func (s *Service) Artwork(ctx context.Context, v users.Viewer, work id.ID, kind string) ([]Artwork, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
@@ -96,64 +91,28 @@ func (s *Service) Artwork(ctx context.Context, v users.Viewer, work id.ID, kind 
 	if err != nil {
 		return nil, err
 	}
-	l, err := s.fromLocal(ctx, w)
-	if err != nil {
-		return nil, err
-	}
 	rows, err := s.q.WorkImages(ctx, work)
 	if err != nil {
 		return nil, err
 	}
 
 	var out []Artwork
-	var dropped []dbq.DropArtworkRow
-	now := time.Now().UnixMilli()
-	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		out, dropped = nil, nil
-		q := dbq.New(tx)
-		for _, k := range kinds {
-			var cs []choice
-			for _, f := range l.choices[k] {
-				cs = append(cs, choice{source: sourceLocal, origin: f.origin(), folder: f.folder})
-			}
-			cs = append(cs, remote[k]...)
-			cur, curOrigin := -1, ""
-			if i := slices.IndexFunc(rows, func(r dbq.Image) bool { return r.Kind == k }); i >= 0 {
-				cur, curOrigin = len(out), rows[i].Origin
-				out = append(out, s.artworkOf(rows[i]))
-			}
-			for i, c := range cs {
-				if cur >= 0 && c.origin == curOrigin {
-					out[cur].Language = c.lang // the current artwork, as found by this listing
-					continue
-				}
-				cid, err := q.PutArtwork(ctx, dbq.PutArtworkParams{
-					ID: id.New(), WorkID: work, Kind: k, Source: c.source, Provider: nullString(c.provider), Origin: c.origin,
-					Preview: nullString(c.preview), Folder: nullString(c.folder), Width: nullInt(c.width), Height: nullInt(c.height), Language: nullString(c.lang),
-					Ord: int64(i), ListedAt: now,
-				})
-				if err != nil {
-					return err
-				}
-				a := Artwork{ID: cid, Kind: k, Source: c.source, Provider: c.provider, Language: c.lang, Width: c.width, Height: c.height}
-				if c.source == sourceProvider {
-					a.Preview = cmp.Or(c.preview, c.origin)
-				}
-				out = append(out, a)
-			}
-			d, err := q.DropArtwork(ctx, dbq.DropArtworkParams{WorkID: work, Kind: k, ListedAt: now})
-			if err != nil {
-				return err
-			}
-			dropped = append(dropped, d...)
+	for _, k := range kinds {
+		cur, curOrigin := -1, ""
+		if i := slices.IndexFunc(rows, func(r dbq.Image) bool { return r.Kind == k }); i >= 0 {
+			cur, curOrigin = len(out), rows[i].Origin
+			out = append(out, s.artworkOf(rows[i]))
 		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	for _, d := range dropped {
-		s.deleteFiles(d.ID, d.Kind)
+		for _, c := range remote[k] {
+			if cur >= 0 && c.origin == curOrigin {
+				out[cur].Language = c.lang // the current artwork, as found by this listing
+				continue
+			}
+			out = append(out, Artwork{
+				Kind: k, Source: c.source, Provider: c.provider, Language: c.lang,
+				Width: c.width, Height: c.height, URL: c.origin, Preview: cmp.Or(c.preview, c.origin),
+			})
+		}
 	}
 	return out, nil
 }
@@ -189,53 +148,35 @@ func (s *Service) providerChoices(ctx context.Context, w catalog.Work) (map[stri
 	return out, nil
 }
 
-// SelectArtwork makes an image that Artwork listed the work's artwork of its
-// kind. The image is marked as an admin's choice, so refreshes keep it. An
-// image that isn't the current artwork is fetched or read in full and
-// re-encoded like any artwork. The current artwork is only marked as chosen.
-// The work must be one the Viewer can see.
-func (s *Service) SelectArtwork(ctx context.Context, v users.Viewer, work, artwork id.ID) (Artwork, error) {
+// SelectArtwork fetches a provider image URL and makes it the work's chosen
+// artwork of kind, so refreshes keep it. The URL must belong to the video
+// provider, and the work must be one the Viewer can see.
+func (s *Service) SelectArtwork(ctx context.Context, v users.Viewer, work id.ID, kind, rawURL string) (Artwork, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
 		return Artwork{}, err
 	}
-	row, err := s.q.GetImage(ctx, artwork)
-	switch {
-	case err == nil:
-		if row.WorkID != work {
-			return Artwork{}, fmt.Errorf("%w: artwork %s", ErrNotFound, artwork)
-		}
-		if err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error { return dbq.New(tx).ChooseImage(ctx, artwork) }); err != nil {
-			return Artwork{}, err
-		}
-		row.Chosen = true
-		return s.artworkOf(row), nil
-	case !errors.Is(err, sql.ErrNoRows):
-		return Artwork{}, err
+	w, err := s.deps.Catalog.Work(ctx, work)
+	if err != nil {
+		return Artwork{}, notFound(err)
 	}
-	c, err := s.q.GetArtwork(ctx, artwork)
-	if errors.Is(err, sql.ErrNoRows) || err == nil && c.WorkID != work {
-		return Artwork{}, fmt.Errorf("%w: artwork %s", ErrNotFound, artwork)
+	if !slices.Contains(choosable(w.Kind), kind) {
+		return Artwork{}, fault.About(fmt.Errorf("%w: %s for a %s", ErrNoSuchArtwork, kind, w.Kind), fault.Field{Name: "/type", Code: "invalid"})
 	}
+	if !s.video.Owns(rawURL) {
+		return Artwork{}, fault.About(fault.New(fault.Invalid, "artwork URL is not from "+s.video.Name()), fault.Field{Name: "/url", Code: "invalid"})
+	}
+	data, err := s.fetcher.fetch(ctx, request{provider: s.video.Name(), url: rawURL})
 	if err != nil {
 		return Artwork{}, err
 	}
-	data, err := s.artworkData(ctx, c)
+	p, err := s.encode(ctx, kind, data)
 	if err != nil {
 		return Artwork{}, err
 	}
-	p, err := s.encode(ctx, c.Kind, data)
-	if err != nil {
-		return Artwork{}, err
-	}
-	p.Source, p.Origin = c.Source, c.Origin
-	a, err := s.put(ctx, work, p)
-	if err != nil {
-		return Artwork{}, err
-	}
-	a.Language = c.Language.String
-	return a, nil
+	p.Source, p.Origin = sourceProvider, rawURL
+	return s.put(ctx, work, p)
 }
 
 // UploadArtwork makes an admin's image the work's artwork of a kind. The
@@ -312,60 +253,6 @@ func (s *Service) put(ctx context.Context, work id.ID, p dbq.InsertImageParams) 
 	}), nil
 }
 
-// previewPath returns the path of an offered file's preview. The preview is
-// made the first time it is asked for, from the file next to the media,
-// re-encoded at the kind's smallest width. A provider's image has none.
-func (s *Service) previewPath(ctx context.Context, artwork id.ID) (string, error) {
-	c, err := s.q.GetArtwork(ctx, artwork)
-	if errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("%w: image %s", ErrNotFound, artwork)
-	}
-	if err != nil {
-		return "", err
-	}
-	if c.Source != sourceLocal {
-		return "", fmt.Errorf("%w: image %s has no preview here", ErrNotFound, artwork)
-	}
-	width := imageWidths[c.Kind][0]
-	p := s.path(c.ID, width)
-	if _, err := os.Stat(p); err == nil {
-		return p, nil
-	}
-	data, err := s.artworkData(ctx, c)
-	if err == nil {
-		_, err = s.encodeAs(ctx, c.ID, c.Kind, []int{width}, data)
-	}
-	if errors.Is(err, ErrBadImage) {
-		return "", fmt.Errorf("%w: image %s is unusable", ErrNotFound, artwork)
-	}
-	if err != nil {
-		return "", err
-	}
-	return p, nil
-}
-
-// artworkData reads an offered image in full.
-func (s *Service) artworkData(ctx context.Context, c dbq.Artwork) ([]byte, error) {
-	return s.readArtwork(ctx, c, c.Origin)
-}
-
-// readArtwork reads an offered image. A local image is read from its file
-// through its library folder. A provider's image is fetched from url.
-func (s *Service) readArtwork(ctx context.Context, c dbq.Artwork, url string) ([]byte, error) {
-	if c.Source == sourceLocal {
-		rel, err := filepath.Rel(c.Folder.String, c.Origin)
-		if err != nil {
-			return nil, err
-		}
-		b, err := localFile{folder: c.Folder.String, rel: filepath.ToSlash(rel)}.read()
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("%w: %s", ErrNotFound, c.Origin)
-		}
-		return b, err
-	}
-	return s.fetcher.fetch(ctx, request{provider: c.Provider.String, url: url})
-}
-
 func (s *Service) uploadPath(name string) string {
 	return filepath.Join(s.deps.ImageDir, filepath.Base(name))
 }
@@ -388,7 +275,3 @@ func (s *Service) artworkOf(r dbq.Image) Artwork {
 	}
 	return a
 }
-
-func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
-
-func nullInt(n int) sql.NullInt64 { return sql.NullInt64{Int64: int64(n), Valid: n != 0} }

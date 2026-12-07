@@ -46,9 +46,8 @@ func (e *env) artwork(work id.ID, kind string) []Artwork {
 	return artworks
 }
 
-// Choose artwork lists, for each kind, the current artwork, then the files
-// next to the media, then TMDb's images ranked best first. Offered artwork
-// keeps its ID for as long as it is offered.
+// Choose artwork lists, for each kind, the current artwork, then TMDb's images
+// ranked best first.
 func TestListArtwork(t *testing.T) {
 	e := newEnv(t)
 	_, folder, dir := e.localLibrary(catalog.Movies)
@@ -61,7 +60,6 @@ func TestListArtwork(t *testing.T) {
 	artworks := e.artwork(w, "")
 	want := []string{
 		"poster local selected", // folder.png
-		"poster local",          // poster.jpg
 		"poster provider en",
 		"poster provider en",
 		"poster provider fr", // other languages last, despite the higher vote
@@ -72,16 +70,16 @@ func TestListArtwork(t *testing.T) {
 	if got := what(artworks); !slices.Equal(got, want) {
 		t.Fatalf("listing:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
-	if a := artworks[2]; a.Provider != provTMDb || a.Width != 2000 || a.Height != 3000 {
-		t.Errorf("a TMDb poster's size and provider: %+v", a)
+	if a := artworks[1]; a.Provider != provTMDb || a.Width != 2000 || a.Height != 3000 || a.URL == "" {
+		t.Errorf("a TMDb poster's size, provider and URL: %+v", a)
 	}
 	if artworks[0].Blurhash == "" || artworks[0].ID != e.images(w)[artworkPoster].ID {
 		t.Errorf("the current poster %+v", artworks[0])
 	}
 
 	again := e.artwork(w, artworkPoster)
-	if len(again) != 5 || again[2].ID != artworks[2].ID {
-		t.Errorf("listed again, an offered artwork's ID changed: %+v then %+v", artworks[2], again)
+	if len(again) != 4 || again[1].URL != artworks[1].URL {
+		t.Errorf("listed again: %+v then %+v", artworks[1], again)
 	}
 	if _, err := e.s.Artwork(ctx, e.viewer(), w, artworkStill); !errors.Is(err, ErrNoSuchArtwork) {
 		t.Errorf("a movie's stills: %v", err)
@@ -89,7 +87,7 @@ func TestListArtwork(t *testing.T) {
 }
 
 // Offered TMDb artwork carries TMDb's URL of a small copy for the client to
-// show, and the image route makes no preview of it.
+// show, and listing never fetches the images.
 func TestArtworkPreview(t *testing.T) {
 	e := newEnv(t)
 	tmdbPreviews := strings.TrimSuffix(tmdbImages, "original")
@@ -98,9 +96,6 @@ func TestArtworkPreview(t *testing.T) {
 	artworks := e.artwork(w, artworkPoster)
 	if artworks[0].Preview != tmdbPreviews+"w342/dune-poster-en.jpg" {
 		t.Errorf("preview %q", artworks[0].Preview)
-	}
-	if _, err := e.s.ImagePath(ctx, artworks[0].ID, 240); !errors.Is(err, ErrNotFound) {
-		t.Errorf("a TMDb image's preview: %v", err)
 	}
 	if e.fx.count("/t/p/w342/dune-poster-en.jpg") != 0 || e.fx.count("/t/p/original/dune-poster-en.jpg") != 0 {
 		t.Error("the server fetched the TMDb image")
@@ -119,41 +114,14 @@ func TestArtworkPreview(t *testing.T) {
 		kind, size string
 	}{{w, artworkBackdrop, "w780"}, {w, artworkLogo, "w500"}, {episode, artworkStill, "w300"}} {
 		a := e.artwork(tc.work, tc.kind)[0]
-		row, err := e.s.q.GetArtwork(ctx, a.ID)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if want := tmdbPreviews + tc.size + strings.TrimPrefix(row.Origin, tmdbImages); a.Preview != want {
+		if want := tmdbPreviews + tc.size + strings.TrimPrefix(a.URL, tmdbImages); a.Preview != want {
 			t.Errorf("the %s preview is %q, want %q", tc.kind, a.Preview, want)
 		}
 	}
 }
 
-// A local file's offered preview is made from the file, with no provider
-// request.
-func TestLocalArtworkPreview(t *testing.T) {
-	e := newEnv(t)
-	_, folder, dir := e.localLibrary(catalog.Movies)
-	writeFile(t, filepath.Join(dir, "Dune (2021)", "poster.jpg"), pngBytes(200, 300))
-	w := e.movie(folder, duneRel)
-	a := e.artwork(w, artworkPoster)[0]
-	if a.Source != sourceLocal {
-		t.Fatalf("first poster %+v, want the local file", a)
-	}
-	if _, err := e.s.ImagePath(ctx, a.ID, 240); err != nil {
-		t.Fatal(err)
-	}
-	e.fx.mu.Lock()
-	defer e.fx.mu.Unlock()
-	for p, n := range e.fx.hits {
-		if strings.HasPrefix(p, "/t/p/") {
-			t.Errorf("fetched %s %d times for a local preview", p, n)
-		}
-	}
-}
-
 // Choosing offered artwork fetches it in full and marks it chosen, so a
-// refresh keeps it. Choosing the current artwork just marks it chosen.
+// refresh keeps it. Non-provider URLs and invalid kinds are refused.
 func TestSelectArtworkSurvivesRefresh(t *testing.T) {
 	e := newEnv(t)
 	_, folder := e.b.Library(catalog.Movies)
@@ -161,7 +129,7 @@ func TestSelectArtworkSurvivesRefresh(t *testing.T) {
 	e.mustRefresh(w)
 	artworks := e.artwork(w, artworkPoster)
 	second := artworks[1] // dune-poster-en-2, after the refresh's pick
-	got, err := e.s.SelectArtwork(ctx, e.viewer(), w, second.ID)
+	got, err := e.s.SelectArtwork(ctx, e.viewer(), w, artworkPoster, second.URL)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,14 +146,11 @@ func TestSelectArtworkSurvivesRefresh(t *testing.T) {
 		t.Errorf("a refresh replaced the chosen poster: %+v", after)
 	}
 
-	backdrop := e.artwork(w, artworkBackdrop)[0]
-	if _, err := e.s.SelectArtwork(ctx, e.viewer(), w, backdrop.ID); err != nil || !e.images(w)[artworkBackdrop].Chosen || e.images(w)[artworkBackdrop].ID != backdrop.ID {
-		t.Errorf("choosing the current backdrop: %v, %+v", err, e.images(w)[artworkBackdrop])
+	if _, err := e.s.SelectArtwork(ctx, e.viewer(), w, artworkStill, second.URL); !errors.Is(err, ErrNoSuchArtwork) {
+		t.Errorf("a movie's still: %v", err)
 	}
-	_, movies := e.b.Library(catalog.Movies)
-	other := e.b.Movie(movies, "Heat", 1995).Work
-	if _, err := e.s.SelectArtwork(ctx, e.viewer(), other, second.ID); !errors.Is(err, ErrNotFound) {
-		t.Errorf("another work's artwork: %v", err)
+	if _, err := e.s.SelectArtwork(ctx, e.viewer(), w, artworkPoster, "https://evil.example/x.jpg"); err == nil {
+		t.Error("accepted non-provider URL")
 	}
 }
 

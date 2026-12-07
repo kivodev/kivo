@@ -12,15 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-const chooseImage = `-- name: ChooseImage :exec
-UPDATE image SET chosen = 1 WHERE id = ?1
-`
-
-func (q *Queries) ChooseImage(ctx context.Context, argID id.ID) error {
-	_, err := q.db.ExecContext(ctx, chooseImage, argID)
-	return err
-}
-
 const collectionImages = `-- name: CollectionImages :many
 SELECT i.id, i.work_id, i.person_id, i.collection_id, i.trailer_id, i.kind, i.source, i.origin, i.origin_mtime, i.width, i.height, i.blurhash, i.chosen, i.fetched_at FROM collection c
 JOIN image i ON i.collection_id = c.id
@@ -275,72 +266,6 @@ func (q *Queries) DeleteWorkImages(ctx context.Context, arg DeleteWorkImagesPara
 	return items, nil
 }
 
-const dropArtwork = `-- name: DropArtwork :many
-DELETE FROM artwork WHERE work_id = ?1 AND kind = ?2 AND listed_at < ?3
-RETURNING id, kind
-`
-
-type DropArtworkParams struct {
-	WorkID   id.ID
-	Kind     string
-	ListedAt int64
-}
-
-type DropArtworkRow struct {
-	ID   id.ID
-	Kind string
-}
-
-// The artwork of a work's kind the latest listing no longer offers.
-func (q *Queries) DropArtwork(ctx context.Context, arg DropArtworkParams) ([]DropArtworkRow, error) {
-	rows, err := q.db.QueryContext(ctx, dropArtwork, arg.WorkID, arg.Kind, arg.ListedAt)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DropArtworkRow
-	for rows.Next() {
-		var i DropArtworkRow
-		if err := rows.Scan(&i.ID, &i.Kind); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const getArtwork = `-- name: GetArtwork :one
-SELECT id, work_id, person_id, kind, source, provider, origin, folder, width, height, language, ord, listed_at, preview FROM artwork WHERE id = ?1
-`
-
-func (q *Queries) GetArtwork(ctx context.Context, argID id.ID) (Artwork, error) {
-	row := q.db.QueryRowContext(ctx, getArtwork, argID)
-	var i Artwork
-	err := row.Scan(
-		&i.ID,
-		&i.WorkID,
-		&i.PersonID,
-		&i.Kind,
-		&i.Source,
-		&i.Provider,
-		&i.Origin,
-		&i.Folder,
-		&i.Width,
-		&i.Height,
-		&i.Language,
-		&i.Ord,
-		&i.ListedAt,
-		&i.Preview,
-	)
-	return i, err
-}
-
 const getImage = `-- name: GetImage :one
 SELECT id, work_id, person_id, collection_id, trailer_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at FROM image WHERE id = ?1
 `
@@ -410,35 +335,6 @@ func (q *Queries) InsertImage(ctx context.Context, arg InsertImageParams) error 
 	return err
 }
 
-const knownArtwork = `-- name: KnownArtwork :many
-SELECT id FROM artwork WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
-`
-
-// The IDs among these that are artwork on offer, whose previews the image
-// cache keeps.
-func (q *Queries) KnownArtwork(ctx context.Context, ids string) ([]id.ID, error) {
-	rows, err := q.db.QueryContext(ctx, knownArtwork, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []id.ID
-	for rows.Next() {
-		var id id.ID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const knownImages = `-- name: KnownImages :many
 SELECT id FROM image WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
 `
@@ -500,54 +396,6 @@ func (q *Queries) PersonPhoto(ctx context.Context, arg PersonPhotoParams) (Image
 		&i.FetchedAt,
 	)
 	return i, err
-}
-
-const putArtwork = `-- name: PutArtwork :one
-INSERT INTO artwork (id, work_id, kind, source, provider, origin, preview, folder, width, height, language, ord, listed_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)
-ON CONFLICT (work_id, kind, origin) WHERE work_id IS NOT NULL DO UPDATE SET source = excluded.source, provider = excluded.provider,
-  preview = excluded.preview, folder = excluded.folder, width = excluded.width, height = excluded.height, language = excluded.language,
-  ord = excluded.ord, listed_at = excluded.listed_at
-RETURNING id
-`
-
-type PutArtworkParams struct {
-	ID       id.ID
-	WorkID   id.ID
-	Kind     string
-	Source   string
-	Provider sql.NullString
-	Origin   string
-	Preview  sql.NullString
-	Folder   sql.NullString
-	Width    sql.NullInt64
-	Height   sql.NullInt64
-	Language sql.NullString
-	Ord      int64
-	ListedAt int64
-}
-
-// Records an image Choose artwork lists, keeping its ID if it was listed
-// before.
-func (q *Queries) PutArtwork(ctx context.Context, arg PutArtworkParams) (id.ID, error) {
-	row := q.db.QueryRowContext(ctx, putArtwork,
-		arg.ID,
-		arg.WorkID,
-		arg.Kind,
-		arg.Source,
-		arg.Provider,
-		arg.Origin,
-		arg.Preview,
-		arg.Folder,
-		arg.Width,
-		arg.Height,
-		arg.Language,
-		arg.Ord,
-		arg.ListedAt,
-	)
-	var id id.ID
-	err := row.Scan(&id)
-	return id, err
 }
 
 const trailerImages = `-- name: TrailerImages :many

@@ -188,7 +188,7 @@ func TestResponses(t *testing.T) {
 	tr.do("GET", works+heat+"/artwork", admin, nil)
 	tr.do("GET", works+heat+"/artwork?limit=1&after=bogus", admin, nil) // an older app's paging: the list comes back whole
 	tr.do("GET", works+id.New().String()+"/artwork", admin, nil)
-	tr.do("POST", works+id.New().String()+"/artwork/"+id.New().String()+"/select", admin, nil)
+	tr.do("POST", works+id.New().String()+"/artwork/select", admin, map[string]any{"type": "poster", "url": "https://image.tmdb.org/t/p/original/missing.jpg"})
 
 	// Libraries.
 	tr.do("GET", "/api/v1/libraries", admin, nil)

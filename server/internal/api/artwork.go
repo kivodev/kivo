@@ -68,19 +68,23 @@ func readUpload(r *multipart.Reader) (kind string, data []byte, err error) {
 }
 
 func (h *handlers) SelectWorkArtwork(ctx context.Context, req gen.SelectWorkArtworkRequestObject) (gen.SelectWorkArtworkResponseObject, error) {
-	a, err := h.deps.Metadata.SelectArtwork(ctx, callerOf(ctx).viewer, req.ID, req.ArtworkID)
+	a, err := h.deps.Metadata.SelectArtwork(ctx, callerOf(ctx).viewer, req.ID, string(req.Body.Type), req.Body.URL)
 	if err != nil {
 		return nil, err
 	}
 	return gen.SelectWorkArtwork200JSONResponse(artwork(a)), nil
 }
 
-// artwork is an image to choose, shown through the image route by its ID,
-// or from the provider's preview URL when it has one.
+// artwork is an image to choose: the current image (shown through the image
+// route) or an offered provider image (shown from its preview URL and selected
+// by its URL).
 func artwork(a metadata.Artwork) gen.Artwork {
-	return gen.Artwork{
-		ID: a.ID, Type: gen.ArtworkType(a.Kind), Source: gen.ArtworkSource(a.Source), Provider: optAs[gen.ArtworkProvider](a.Provider), Language: opt(a.Language),
-		Width: opt(a.Width), Height: opt(a.Height), Selected: a.Selected, PreviewURL: opt(a.Preview),
-		Image: gen.ImageRef{ID: a.ID, Blurhash: opt(a.Blurhash), Width: opt(a.Width), Height: opt(a.Height)},
+	out := gen.Artwork{
+		Type: gen.ArtworkType(a.Kind), Source: gen.ArtworkSource(a.Source), Provider: optAs[gen.ArtworkProvider](a.Provider), Language: opt(a.Language),
+		Width: opt(a.Width), Height: opt(a.Height), Selected: a.Selected, URL: opt(a.URL), PreviewURL: opt(a.Preview),
 	}
+	if a.Selected {
+		out.Image = &gen.ImageRef{ID: a.ID, Blurhash: opt(a.Blurhash), Width: opt(a.Width), Height: opt(a.Height)}
+	}
+	return out
 }

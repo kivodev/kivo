@@ -1541,11 +1541,10 @@ export interface paths {
         /**
          * List artwork
          * @description Artwork to choose from.
-         *     Per type, the work's current artwork first (`selected`), then the
-         *     image files next to its media, newest first, then TMDb's images in
-         *     the metadata language and textless ones, best first. Each image is
-         *     shown through `GET /api/v1/images/{id}`, artwork not yet chosen as a preview
-         *     made the first time it's asked for; provider URLs are never sent.
+         *     Per type, the work's current artwork first (`selected`, shown through
+         *     `GET /api/v1/images/{id}`), then TMDb's images in the metadata language
+         *     and textless ones, best first (shown from `previewUrl`, chosen by
+         *     passing `url` to `selectWorkArtwork`).
          *     Without `type`, every type the work has: `poster`, `backdrop` and
          *     `logo` for a movie, series or other video, `poster` for a season,
          *     `still` for an episode.
@@ -1565,13 +1564,12 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/works/{id}/artwork/{artworkId}/select": {
+    "/api/v1/works/{id}/artwork/select": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 id: components["parameters"]["ID"];
-                artworkId: components["schemas"]["ID"];
             };
             cookie?: never;
         };
@@ -1579,9 +1577,9 @@ export interface paths {
         put?: never;
         /**
          * Select artwork
-         * @description Makes an image `listWorkArtwork` listed the work's artwork of its
-         *     type: artwork not yet chosen is fetched or read in full and re-encoded like any
-         *     artwork. Refreshes keep it.
+         * @description Fetches a provider image listed by `listWorkArtwork` and makes it the
+         *     work's artwork of its type, re-encoded like any artwork. Refreshes
+         *     keep it.
          */
         post: operations["selectWorkArtwork"];
         delete?: never;
@@ -2390,8 +2388,7 @@ export interface paths {
          *     (delivery `conversion`), a remux where only the container is wrong,
          *     copying what it can. A book is always its original, and one the
          *     app can't play is `409` with code `notPlayable` and its
-         *     `reason`; so is a user without downloads
-         *     (`downloadsNotAllowed`). The selected subtitle is kept as a file
+         *     `reason`. The selected subtitle is kept as a file
          *     the app draws; for an app that draws none, a text subtitle
          *     is the conversion's own text track (method `stream`), which the
          *     player shows as it does a stream's, and any other is burned in.
@@ -2581,26 +2578,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/metrics": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get metrics
-         * @description The Prometheus text exposition format. Scrape it with an API key.
-         */
-        get: operations["getMetrics"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/logs": {
         parameters: {
             query?: never;
@@ -2757,8 +2734,8 @@ export interface components {
             /**
              * @description For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`:
              *     `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`,
-             *     `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`,
-             *     `keyframeIndexMissing` or `downloadsNotAllowed`.
+             *     `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`
+             *     or `keyframeIndexMissing`.
              */
             reason?: components["schemas"]["RefusalReason"];
             /** @description For `fileUnplayable`, the capability the file failed. */
@@ -3013,7 +2990,7 @@ export interface components {
             backend: components["schemas"]["AcceleratorBackend"];
             /**
              * @description For people, such as `Intel Quick Sync (QSV)`, `Intel VA-API`,
-             *     `AMD VA-API`, `NVIDIA NVENC`, `Apple VideoToolbox`, or for one
+             *     `AMD VA-API`, `NVIDIA NVENC`, or for one
              *     that can't be used the GPU itself.
              */
             name: string;
@@ -3031,7 +3008,7 @@ export interface components {
          * @description The interface an accelerator is driven through.
          * @enum {string}
          */
-        AcceleratorBackend: "vaapi" | "qsv" | "nvenc" | "videotoolbox";
+        AcceleratorBackend: "vaapi" | "qsv" | "nvenc";
         /**
          * @description Where a transcode step runs: on the accelerator, or on the CPU.
          * @enum {string}
@@ -4275,7 +4252,7 @@ export interface components {
          * @description A metadata provider an ID is from; `audible` is a book's ASIN.
          * @enum {string}
          */
-        ExternalProvider: "tmdb" | "tvdb" | "imdb" | "anidb" | "audible";
+        ExternalProvider: "tmdb" | "tvdb" | "imdb" | "audible";
         /** @description One playable copy of a work. Its tracks are its first part's. */
         Version: {
             id: components["schemas"]["ID"];
@@ -4565,7 +4542,6 @@ export interface components {
             matchId: string;
         };
         Artwork: {
-            id: components["schemas"]["ID"];
             type: components["schemas"]["ArtworkType"];
             source: components["schemas"]["ArtworkSource"];
             /** @description For `provider`, which one. */
@@ -4577,13 +4553,17 @@ export interface components {
             /** @description The original's height in pixels, when known. */
             height?: number;
             selected: boolean;
-            image: components["schemas"]["ImageRef"];
-            /**
-             * @description For a provider's image not yet chosen, the provider's URL of a
-             *     small copy, for the client to show. The image route has no
-             *     preview of it.
-             */
+            /** @description Present on the work's current (`selected`) artwork; served through `GET /api/v1/images/{id}`. */
+            image?: components["schemas"]["ImageRef"];
+            /** @description For a provider's image not yet chosen, the URL to pass to `selectWorkArtwork`. */
+            url?: string;
+            /** @description For a provider's image not yet chosen, the provider's URL of a small copy, for the client to show. */
             previewUrl?: string;
+        };
+        ArtworkSelect: {
+            type: components["schemas"]["ArtworkType"];
+            /** @description A provider image URL from `listWorkArtwork`. */
+            url: string;
         };
         /**
          * @description An image's role.
@@ -5215,7 +5195,7 @@ export interface components {
          *     play, `mismatch` says why; `subtitleUnplayable` the chosen subtitle is
          *     an image file that can be neither drawn nor burned in;
          *     `keyframeIndexMissing`; `transcodeFailed`; `transcodeLimit` and
-         *     `storageFull` (try again later); `downloadsNotAllowed`; and for a
+         *     `storageFull` (try again later); and for a
          *     download's preparation, `sourceUnreadable` (the file couldn't be
          *     read, after trying again), `subtitlesUnavailable` (its chosen
          *     subtitle couldn't be prepared). The server never gives
@@ -5223,7 +5203,7 @@ export interface components {
          *     device they can't read.
          * @enum {string}
          */
-        RefusalReason: "noTracks" | "fileUnplayable" | "subtitleUnplayable" | "keyframeIndexMissing" | "transcodeFailed" | "transcodeLimit" | "storageFull" | "downloadsNotAllowed" | "sourceUnreadable" | "subtitlesUnavailable" | "planUnreadable";
+        RefusalReason: "noTracks" | "fileUnplayable" | "subtitleUnplayable" | "keyframeIndexMissing" | "transcodeFailed" | "transcodeLimit" | "storageFull" | "sourceUnreadable" | "subtitlesUnavailable" | "planUnreadable";
         DialogueBoost: {
             /** @description Whether the play boosts its dialogue. */
             enabled: boolean;
@@ -8047,11 +8027,14 @@ export interface operations {
             header?: never;
             path: {
                 id: components["parameters"]["ID"];
-                artworkId: components["schemas"]["ID"];
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArtworkSelect"];
+            };
+        };
         responses: {
             /** @description The chosen artwork. */
             200: {
@@ -9274,29 +9257,6 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             404: components["responses"]["NotFound"];
-            default: components["responses"]["Error"];
-        };
-    };
-    getMetrics: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The metrics. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
             default: components["responses"]["Error"];
         };
     };

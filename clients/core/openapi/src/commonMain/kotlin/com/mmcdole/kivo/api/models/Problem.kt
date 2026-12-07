@@ -41,7 +41,7 @@ import kotlinx.serialization.encoding.*
  * @param requestId The request ID, also in the `X-Request-Id` header and the server log.
  * @param detail English detail for logs and developers; never internal error text.
  * @param instance 
- * @param reason For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`: `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`, `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`, `keyframeIndexMissing` or `downloadsNotAllowed`. 
+ * @param reason For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`: `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`, `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed` or `keyframeIndexMissing`. 
  * @param mismatch For `fileUnplayable`, the capability the file failed.
  * @param retryAfterSeconds For `throttled` and `rateLimited`, the `Retry-After` header's value.
  * @param errors For `invalidRequest`, what's wrong with which field.
@@ -72,7 +72,7 @@ data class Problem (
 
     @SerialName(value = "instance") val instance: kotlin.String? = null,
 
-    /* For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`: `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`, `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`, `keyframeIndexMissing` or `downloadsNotAllowed`.  */
+    /* For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`: `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`, `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed` or `keyframeIndexMissing`.  */
     @SerialName(value = "reason") val reason: kotlin.String? = null,
 
     /* For `fileUnplayable`, the capability the file failed. */

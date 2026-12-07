@@ -27,10 +27,9 @@ var (
 
 // local is what the files next to a work's media say about it.
 type local struct {
-	nfo     *nfo                   // the most recently changed NFO, or nil
-	artwork map[string]localFile   // the artwork to use, by kind
-	choices map[string][]localFile // every artwork file by kind, newest first, for "Choose artwork"
-	cover   *embeddedCover         // a book's embedded cover, used as its poster when no image file is found
+	nfo     *nfo                 // the most recently changed NFO, or nil
+	artwork map[string]localFile // the artwork to use, by kind
+	cover   *embeddedCover       // a book's embedded cover, used as its poster when no image file is found
 }
 
 // localFile is a file next to the media, inside a library folder.
@@ -70,7 +69,7 @@ func (f localFile) read() ([]byte, error) {
 // NFO beside each version, or the work's folder appearing under more than
 // one of the library's folders. The most recently changed file wins.
 func (s *Service) fromLocal(ctx context.Context, w catalog.Work) (local, error) {
-	out := local{artwork: map[string]localFile{}, choices: map[string][]localFile{}}
+	out := local{artwork: map[string]localFile{}}
 	rows, err := s.q.LocalFiles(ctx, w.ID)
 	if err != nil {
 		return out, err
@@ -85,9 +84,6 @@ func (s *Service) fromLocal(ctx context.Context, w catalog.Work) (local, error) 
 			// don't count this time.
 			slog.WarnContext(ctx, "metadata: local metadata skipped", "folder", folder, "err", err)
 		}
-	}
-	for _, files := range out.choices {
-		slices.SortStableFunc(files, func(a, b localFile) int { return b.mtime.Compare(a.mtime) })
 	}
 	return out, nil
 }
@@ -221,18 +217,14 @@ func (d *dirs) nfo(out *local, dir, name string) {
 	out.nfo = n
 }
 
-// artwork looks for dir/name with each artwork extension. It adds each file
-// found to the kind's choices, and makes it the kind's artwork if it is the
-// newest so far. Newest wins in every conflict, whether between two names in
-// one folder or between two library folders.
+// artwork looks for dir/name with each artwork extension, and makes it the
+// kind's artwork if it is the newest so far. Newest wins in every conflict,
+// whether between two names in one folder or between two library folders.
 func (d *dirs) artwork(out *local, kind, dir, name string) {
 	for _, ext := range localArtworkExts {
 		f, ok := d.find(dir, name+ext)
 		if !ok {
 			continue
-		}
-		if !slices.ContainsFunc(out.choices[kind], func(c localFile) bool { return c.origin() == f.origin() }) {
-			out.choices[kind] = append(out.choices[kind], f)
 		}
 		if cur, have := out.artwork[kind]; !have || f.mtime.After(cur.mtime) {
 			out.artwork[kind] = f

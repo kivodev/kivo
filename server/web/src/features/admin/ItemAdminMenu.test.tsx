@@ -31,8 +31,25 @@ describe("Item admin menu", () => {
 
   it("chooses artwork from what is offered, by type", async () => {
     const api = serveMockApi();
-    onRequest("post", "/works/{id}/artwork/{artworkId}/select", (_, { artworkId }) => {
-      api.artwork = api.artwork.map((a) => (a.type === "poster" ? { ...a, selected: a.id === artworkId } : a));
+    onRequest("post", "/works/{id}/artwork/select", async (req) => {
+      const body = (await req.clone().json()) as { type: string; url: string };
+      const id = body.url.slice(body.url.lastIndexOf("/") + 1).replace(/\.jpg$/, "");
+      api.artwork = api.artwork.map((a) => {
+        if (a.type !== body.type) return a;
+        if (a.url === body.url) {
+          return {
+            type: a.type,
+            source: a.source,
+            provider: a.provider,
+            language: a.language,
+            width: a.width,
+            height: a.height,
+            selected: true,
+            image: { id, width: a.width, height: a.height },
+          };
+        }
+        return { ...a, selected: false };
+      });
     });
     const { user } = renderApp(`/works/${mockIds.dunePartTwo}`);
     await user.click(within(await openMenu(user, "Dune: Part Two")).getByRole("menuitem", { name: "Choose artwork" }));
@@ -54,12 +71,14 @@ describe("Item admin menu", () => {
     expect(choices[0]?.querySelector("img")).toHaveAttribute("loading", "lazy");
 
     await user.click(choices[1] as HTMLElement);
-    await waitFor(() => expect(sent("POST", "/works/{id}/artwork/{artworkId}/select")).toHaveLength(1));
-    const chosen = sent("POST", "/works/{id}/artwork/{artworkId}/select")[0]?.url.pathname.split("/").at(-2);
+    await waitFor(() => expect(sent("POST", "/works/{id}/artwork/select")).toHaveLength(1));
+    const body = sent("POST", "/works/{id}/artwork/select")[0]?.body as { type: string; url: string };
+    expect(body).toEqual({ type: "poster", url: offered[1]?.url });
+    const chosenId = body.url.slice(body.url.lastIndexOf("/") + 1).replace(/\.jpg$/, "");
     await waitFor(() =>
       expect(
         within(dialog).getByRole("list", { name: "Poster choices" }).querySelector("[aria-pressed=true] img"),
-      ).toHaveAttribute("src", expect.stringContaining(chosen ?? "none")),
+      ).toHaveAttribute("src", expect.stringContaining(chosenId)),
     );
 
     await user.click(within(tabs).getByRole("tab", { name: "Background" }));
@@ -86,7 +105,7 @@ describe("Item admin menu", () => {
     // can send. So the request is checked as the client builds it, and
     // answered here. The listing then has the upload as the current poster.
     const uploaded = { id: mockId(77_000), width: 1000, height: 1500 };
-    const art: Artwork = { id: uploaded.id, type: "poster", source: "upload", selected: true, image: uploaded };
+    const art: Artwork = { type: "poster", source: "upload", selected: true, image: uploaded };
     const post = vi.spyOn(client, "POST").mockImplementation((async (path: string) => {
       if (path !== "/api/v1/works/{id}/artwork") throw new Error(`unexpected POST ${path}`);
       api.artwork = [art, ...api.artwork.map((a) => ({ ...a, selected: false }))];

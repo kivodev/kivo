@@ -12,7 +12,7 @@ info:
 
     1. **Paths.** Everything is under `/api/v1`, except `/healthz`. Segments are
        lowercase plural nouns, kebab-case when multiword (`/play-events`).
-       An ID in a path is `{id}`, or `{artworkId}` and similar when nested.
+       An ID in a path is `{id}`, or `{trackId}` and similar when nested.
        Actions on a resource are `POST /{resource}/{id}/{action}`, and
        actions on a whole collection `POST /{collection}/{action}`
        (`/downloads/check`, `/device-codes/poll`); no other path holds a
@@ -2125,11 +2125,10 @@ paths:
       summary: List artwork
       description: |
         Artwork to choose from.
-        Per type, the work's current artwork first (`selected`), then the
-        image files next to its media, newest first, then TMDb's images in
-        the metadata language and textless ones, best first. Each image is
-        shown through `GET /api/v1/images/{id}`, artwork not yet chosen as a preview
-        made the first time it's asked for; provider URLs are never sent.
+        Per type, the work's current artwork first (`selected`, shown through
+        `GET /api/v1/images/{id}`), then TMDb's images in the metadata language
+        and textless ones, best first (shown from `previewUrl`, chosen by
+        passing `url` to `selectWorkArtwork`).
         Without `type`, every type the work has: `poster`, `backdrop` and
         `logo` for a movie, series or other video, `poster` for a season,
         `still` for an episode.
@@ -2177,22 +2176,23 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/works/{id}/artwork/{artworkId}/select:
+  /api/v1/works/{id}/artwork/select:
     parameters:
       - {$ref: "#/components/parameters/ID"}
-      - name: artworkId
-        in: path
-        required: true
-        schema: {$ref: "#/components/schemas/ID"}
     post:
       operationId: selectWorkArtwork
       summary: Select artwork
       description: |
-        Makes an image `listWorkArtwork` listed the work's artwork of its
-        type: artwork not yet chosen is fetched or read in full and re-encoded like any
-        artwork. Refreshes keep it.
+        Fetches a provider image listed by `listWorkArtwork` and makes it the
+        work's artwork of its type, re-encoded like any artwork. Refreshes
+        keep it.
       tags: [works]
       x-kivo-access: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ArtworkSelect"}
       responses:
         "200":
           description: The chosen artwork.
@@ -6315,9 +6315,8 @@ components:
 
     Artwork:
       type: object
-      required: [id, type, source, selected, image]
+      required: [type, source, selected]
       properties:
-        id: {$ref: "#/components/schemas/ID"}
         type: {$ref: "#/components/schemas/ArtworkType"}
         source: {$ref: "#/components/schemas/ArtworkSource"}
         provider:
@@ -6333,13 +6332,24 @@ components:
           type: integer
           description: The original's height in pixels, when known.
         selected: {type: boolean}
-        image: {$ref: "#/components/schemas/ImageRef"}
+        image:
+          $ref: "#/components/schemas/ImageRef"
+          description: Present on the work's current (`selected`) artwork; served through `GET /api/v1/images/{id}`.
+        url:
+          type: string
+          description: For a provider's image not yet chosen, the URL to pass to `selectWorkArtwork`.
         previewUrl:
           type: string
-          description: |
-            For a provider's image not yet chosen, the provider's URL of a
-            small copy, for the client to show. The image route has no
-            preview of it.
+          description: For a provider's image not yet chosen, the provider's URL of a small copy, for the client to show.
+
+    ArtworkSelect:
+      type: object
+      required: [type, url]
+      properties:
+        type: {$ref: "#/components/schemas/ArtworkType"}
+        url:
+          type: string
+          description: A provider image URL from `listWorkArtwork`.
 
     ArtworkType:
       type: string

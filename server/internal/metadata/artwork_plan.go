@@ -260,11 +260,11 @@ func (s *Service) rebuild(ctx context.Context, c dbq.Image, l local) (dbq.Insert
 	case sourceProvider:
 		data, err = s.fetcher.fetch(ctx, request{provider: s.providerOf(c.Origin), url: c.Origin})
 	case sourceLocal:
-		i := slices.IndexFunc(l.choices[c.Kind], func(f localFile) bool { return f.origin() == c.Origin })
-		if i < 0 {
+		f, ok := l.artwork[c.Kind]
+		if !ok || f.origin() != c.Origin {
 			return dbq.InsertImageParams{}, fs.ErrNotExist
 		}
-		data, err = l.choices[c.Kind][i].read()
+		data, err = f.read()
 	case sourceUpload:
 		data, err = os.ReadFile(s.uploadPath(c.Origin))
 	}

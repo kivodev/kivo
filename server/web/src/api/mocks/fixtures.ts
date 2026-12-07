@@ -747,7 +747,6 @@ export function createMockApi(): MockApi {
     const offered = [1, 2, 3].map((i): Artwork => {
       const id = `0190a000-0000-7000-9${t}${i}0-${dune2.id.slice(-12)}`;
       return {
-        id,
         type,
         source: "provider",
         provider: "tmdb",
@@ -755,7 +754,7 @@ export function createMockApi(): MockApi {
         width: 2000,
         height: 3000,
         selected: false,
-        image: { id, width: 2000, height: 3000 },
+        url: `https://image.tmdb.org/t/p/original/${id}.jpg`,
         // The provider's small copy, which the mock serves from its own image route.
         previewUrl: `/api/v1/images/${id}?width=240`,
       };
@@ -764,7 +763,6 @@ export function createMockApi(): MockApi {
       ...(current
         ? [
             {
-              id: current.id,
               type,
               source: "provider" as const,
               provider: "tmdb" as const,
