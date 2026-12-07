@@ -556,7 +556,9 @@ func (a *asks) list() []string {
 // free.
 func mustTranscoder(t *testing.T, m transcode.Media, free uint64) *transcode.Transcoder {
 	t.Helper()
-	tc, err := transcode.New(transcode.Deps{Media: m, Keys: every2s{}, Dir: t.TempDir(), Downloads: t.TempDir()}, freeSpace(free))
+	opt := freeSpace(free)
+	opt.Keys = every2s{}
+	tc, err := transcode.New(transcode.Deps{Media: m, Dir: t.TempDir(), Downloads: t.TempDir()}, opt)
 	if err != nil {
 		t.Fatal(err)
 	}

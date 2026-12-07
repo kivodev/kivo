@@ -431,7 +431,7 @@ func TestParseCapabilities(t *testing.T) {
 		Video: []playback.VideoEntry{
 			{Codec: "hevc", Delivery: both, Containers: []string{"mp4"}, Tags: []string{"hvc1"}, Profiles: []string{"Main 10"},
 				MaxLevel: 5.1, MaxBitDepth: 10, MaxWidth: 3840, MaxHeight: 2160, MaxFramerate: 60, MaxBitrate: 100_000_000, MaxRefFrames: 6,
-				Interlaced: ptr(false), Anamorphic: ptr(false), HDR: []media.DynamicRange{media.HDR10, playback.HDR10Plus, media.HLG},
+				Interlaced: ptr(false), Anamorphic: ptr(false), HDR: []media.DynamicRange{media.HDR10, media.HDR10Plus, media.HLG},
 				DolbyVision: []playback.DolbyVisionEntry{{Profile: 8, Compat: []int{1, 4}, EL: ptr(false)}}, DoviFallback: true},
 			{Codec: "av1", Delivery: []playback.Delivery{playback.DeliverFile}},
 			{Codec: "vp9", Delivery: []playback.Delivery{playback.DeliverStream}},

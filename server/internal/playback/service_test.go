@@ -330,7 +330,9 @@ func newFixture(t *testing.T, free uint64) *fixture {
 	f.v = f.viewer()
 	f.state = userstate.New(f.b.DB, userstate.Deps{Catalog: f.b.Catalog, Settings: f.cfg, Activity: f.activity, Events: events.NewBus()})
 	f.tcDir = filepath.Join(t.TempDir(), "tc")
-	if f.tc, err = transcode.New(transcode.Deps{Media: f.media, Keys: every2s{}, Dir: f.tcDir, Downloads: filepath.Join(t.TempDir(), "downloads")}, freeSpace(free)); err != nil {
+	opt := freeSpace(free)
+	opt.Keys = every2s{}
+	if f.tc, err = transcode.New(transcode.Deps{Media: f.media, Dir: f.tcDir, Downloads: filepath.Join(t.TempDir(), "downloads")}, opt); err != nil {
 		t.Fatal(err)
 	}
 	f.markers = markers.New(f.b.DB, markers.Deps{Catalog: f.b.Catalog, Media: noMedia{}, Tasks: discard{}, CacheDir: t.TempDir()})
@@ -2132,7 +2134,7 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	if _, err := f.svc.Subtitle(ctx, s.ID, srt.String()+".vtt"); !errors.Is(err, ErrNotReady) {
 		t.Fatalf("before extraction: %v", err)
 	}
-	if _, _, err := f.svc.Preview(ctx, s.ID, PreviewManifest); !errors.Is(err, ErrNotFound) {
+	if _, err := f.svc.Preview(ctx, s.ID, PreviewManifest); !errors.Is(err, ErrNotFound) {
 		t.Errorf("previews before they're made: %v", err)
 	}
 
@@ -2167,15 +2169,15 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	// Previews, once made, are in a new play's response.
 	previewDir := f.makePreviews(m.File)
 	s = f.mustStart(m.Work)
-	manifest, found, err := f.svc.Preview(ctx, s.ID, PreviewManifest)
-	if !s.Previews || err != nil || !found || !strings.Contains(string(manifest.Data), `"sheets":["sheet-0.webp","sheet-1.webp","sheet-2.webp"]`) {
+	manifest, err := f.svc.Preview(ctx, s.ID, PreviewManifest)
+	if !s.Previews || err != nil || !strings.Contains(string(manifest.Data), `"sheets":["sheet-0.webp","sheet-1.webp","sheet-2.webp"]`) {
 		t.Errorf("previews %v: %s %v", s.Previews, manifest.Data, err)
 	}
-	if sheet, found, err := f.svc.Preview(ctx, s.ID, "sheet-2.webp"); err != nil || !found || sheet.Path != filepath.Join(previewDir, "sheet-2.webp") {
-		t.Errorf("a sheet: %+v %v %v", sheet, found, err)
+	if sheet, err := f.svc.Preview(ctx, s.ID, "sheet-2.webp"); err != nil || sheet.Path != filepath.Join(previewDir, "sheet-2.webp") {
+		t.Errorf("a sheet: %+v %v", sheet, err)
 	}
-	if _, found, err := f.svc.Preview(ctx, s.ID, "sheet-3.webp"); err != nil || found {
-		t.Errorf("no such sheet: %v %v", found, err)
+	if _, err := f.svc.Preview(ctx, s.ID, "sheet-3.webp"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no such sheet: %v", err)
 	}
 }
 
@@ -2629,8 +2631,8 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	f := newFixture(t, 0)
 	keys := &countingKeys{}
 	tc, err := transcode.New(transcode.Deps{
-		Media: f.media, Keys: keys, Dir: f.tcDir, Downloads: filepath.Join(t.TempDir(), "downloads"),
-	}, transcode.Options{})
+		Media: f.media, Dir: f.tcDir, Downloads: filepath.Join(t.TempDir(), "downloads"),
+	}, transcode.Options{Keys: keys})
 	if err != nil {
 		t.Fatal(err)
 	}

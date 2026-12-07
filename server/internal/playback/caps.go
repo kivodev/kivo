@@ -95,11 +95,6 @@ type SubtitleEntry struct {
 	Containers []string    `json:"containers,omitempty"` // for file delivery, the containers it reads this from
 }
 
-// HDR10Plus is the HDR format a client may list for HDR10+ dynamic
-// metadata. The probe reads only the transfer, so an HDR10+ video is
-// described as HDR10, which matches a client that lists HDR10.
-const HDR10Plus media.DynamicRange = "hdr10plus"
-
 // Settings are the client's playback settings. They're kept on the client,
 // not the server.
 type Settings struct {

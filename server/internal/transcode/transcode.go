@@ -17,6 +17,7 @@ import (
 // about users, plays' owners, or which accelerator to use.
 type Transcoder struct {
 	deps Deps
+	keys KeyframeSource
 	st   storage // the streams' segments
 	dl   storage // the downloads' conversions
 }
@@ -24,13 +25,14 @@ type Transcoder struct {
 // Deps are a Transcoder's collaborators and folders.
 type Deps struct {
 	Media     Media
-	Keys      KeyframeSource
 	Dir       string // cache/transcode
 	Downloads string // cache/downloads
 }
 
 // Options configures a Transcoder.
 type Options struct {
+	// Keys reads a file's container keyframes. Nil reads the real container index.
+	Keys KeyframeSource
 	// Free reads the free space on a path's disk. Nil reads the real disk.
 	Free func(path string) (uint64, error)
 }
@@ -44,8 +46,13 @@ type Media interface {
 // New returns a transcoder, and clears whatever a crash left in d.Dir.
 // Download conversions in d.Downloads are kept across restarts.
 func New(d Deps, opt Options) (*Transcoder, error) {
+	keys := opt.Keys
+	if keys == nil {
+		keys = containerIndex{}
+	}
 	t := &Transcoder{
 		deps: d,
+		keys: keys,
 		st:   newStorage(d.Dir, opt.Free),
 		dl:   newStorage(d.Downloads, opt.Free),
 	}

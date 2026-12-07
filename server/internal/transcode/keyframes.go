@@ -12,19 +12,18 @@ import (
 
 // KeyframeSource gives a file's keyframes, sorted, and whether the list is
 // complete. Only a remux reads them, because encoded video puts its
-// keyframes on the grid. cmd/kivo wires in ContainerIndex.
+// keyframes on the grid.
 type KeyframeSource interface {
 	Keyframes(ctx context.Context, path string) ([]media.Keyframe, bool, error)
 }
 
-// ContainerIndex reads a file's keyframes from its container's own index:
+// containerIndex reads a file's keyframes from its container's own index:
 // MKV Cues, or MP4 sync samples and fragments. It never reads the media
 // data, so it's fast enough to run as each stream starts. A file with no
 // index has no keyframes, so its video is encoded rather than copied.
-type ContainerIndex struct{}
+type containerIndex struct{}
 
-// Keyframes implements KeyframeSource.
-func (ContainerIndex) Keyframes(_ context.Context, path string) ([]media.Keyframe, bool, error) {
+func (containerIndex) Keyframes(_ context.Context, path string) ([]media.Keyframe, bool, error) {
 	f, err := os.Open(path)
 	if err != nil {
 		return nil, false, fmt.Errorf("%w: %w", media.ErrSourceUnreadable, err)
@@ -42,7 +41,7 @@ func (ContainerIndex) Keyframes(_ context.Context, path string) ([]media.Keyfram
 // playback package decides by the result, and passes the keyframes back
 // in the FileRef of a spec that copies video.
 func (t *Transcoder) RemuxKeyframes(ctx context.Context, f FileRef) []media.Keyframe {
-	keys, complete, err := t.deps.Keys.Keyframes(ctx, f.Path)
+	keys, complete, err := t.keys.Keyframes(ctx, f.Path)
 	if err != nil || !remuxable(f.Duration, keys, complete) {
 		return nil
 	}

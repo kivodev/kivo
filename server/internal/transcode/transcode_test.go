@@ -307,7 +307,7 @@ func fixture(t *testing.T, m *fakeMedia) (*Transcoder, Spec) {
 		m.pace = 100 * time.Millisecond
 	}
 	dir := t.TempDir()
-	tr, err := New(Deps{Media: m, Keys: fakeKeys{keys: m.keys, complete: true}, Dir: filepath.Join(dir, "transcode"), Downloads: filepath.Join(dir, "downloads")}, Options{})
+	tr, err := New(Deps{Media: m, Dir: filepath.Join(dir, "transcode"), Downloads: filepath.Join(dir, "downloads")}, Options{Keys: fakeKeys{keys: m.keys, complete: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1316,7 +1316,7 @@ func TestStartupClearsStreamsAndKeepsDownloads(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	tr, err := New(Deps{Media: &fakeMedia{}, Keys: fakeKeys{}, Dir: dir, Downloads: downloads}, Options{})
+	tr, err := New(Deps{Media: &fakeMedia{}, Dir: dir, Downloads: downloads}, Options{Keys: fakeKeys{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1334,11 +1334,11 @@ func TestRemuxNeedsCloseKeyframes(t *testing.T) {
 	if keys := tr.RemuxKeyframes(ctx, spec.File); len(keys) != len(m.keys) {
 		t.Fatalf("2-second GOPs: %d keyframes", len(keys))
 	}
-	tr.deps.Keys = fakeKeys{keys: keyframesEvery(10*time.Minute, 30*time.Second), complete: true}
+	tr.keys = fakeKeys{keys: keyframesEvery(10*time.Minute, 30*time.Second), complete: true}
 	if keys := tr.RemuxKeyframes(ctx, spec.File); keys != nil {
 		t.Fatalf("30-second GOPs: %d keyframes", len(keys))
 	}
-	tr.deps.Keys = fakeKeys{keys: m.keys, complete: false}
+	tr.keys = fakeKeys{keys: m.keys, complete: false}
 	if keys := tr.RemuxKeyframes(ctx, spec.File); keys != nil {
 		t.Fatalf("an incomplete index: %d keyframes", len(keys))
 	}

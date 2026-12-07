@@ -179,8 +179,7 @@ func run(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events
 //   - The subtitles callback moves playback's downloads.
 //   - The settings callback notifies the watcher and the advertisement,
 //     which are built after settings and reached through s.
-//   - The health callbacks publish and record problems, and announce log
-//     lines.
+//   - The activity and log callbacks record problems and announce log lines.
 //
 // None of the callbacks is called before run.
 func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events.Bus) (*server, error) {
@@ -253,8 +252,8 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 		slog.WarnContext(ctx, "kivo: this ffmpeg writes no Chromaprint fingerprints; intro and credits markers come from chapters only", "path", boot.FFmpeg)
 	}
 	tc, err := transcode.New(transcode.Deps{
-		Media: s.ffmpeg, Keys: transcode.ContainerIndex{},
-		Dir: filepath.Join(boot.CacheDir, "transcode"), Downloads: filepath.Join(boot.CacheDir, "downloads"),
+		Media: s.ffmpeg,
+		Dir:   filepath.Join(boot.CacheDir, "transcode"), Downloads: filepath.Join(boot.CacheDir, "downloads"),
 	}, transcode.Options{})
 	if err != nil {
 		return nil, fmt.Errorf("set up transcoding: %w", err)

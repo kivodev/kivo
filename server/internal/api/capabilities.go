@@ -23,7 +23,7 @@ func parseSettings(s *gen.PlaybackSettings) playback.Settings {
 var (
 	knownDeliveries = []gen.CapabilityDelivery{gen.CapabilityDeliveryFile, gen.CapabilityDeliveryStream, gen.CapabilityDeliveryExternal}
 	knownHDR        = map[gen.HdrFormat]media.DynamicRange{
-		gen.HdrFormatHdr10: media.HDR10, gen.HdrFormatHdr10Plus: playback.HDR10Plus, gen.HdrFormatHlg: media.HLG,
+		gen.HdrFormatHdr10: media.HDR10, gen.HdrFormatHdr10Plus: media.HDR10Plus, gen.HdrFormatHlg: media.HLG,
 	}
 )
 

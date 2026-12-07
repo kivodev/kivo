@@ -225,11 +225,7 @@ func (s *Server) serveSubtitle(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) servePreview(w http.ResponseWriter, r *http.Request) {
 	s.servePlayMedia(w, r, "private, no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
-		m, found, err := s.deps.Playback.Preview(ctx, play, r.PathValue("name"))
-		if err == nil && !found {
-			return playback.Media{}, errNotFound
-		}
-		return m, err
+		return s.deps.Playback.Preview(ctx, play, r.PathValue("name"))
 	})
 }
 

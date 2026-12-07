@@ -255,7 +255,7 @@ func newEnv(t *testing.T, o serving) *env {
 			return catalog.OpenFolder(path)
 		},
 	})
-	tc, err := transcode.New(transcode.Deps{Media: noMedia{}, Keys: noMedia{}, Dir: t.TempDir(), Downloads: t.TempDir()}, transcode.Options{})
+	tc, err := transcode.New(transcode.Deps{Media: noMedia{}, Dir: t.TempDir(), Downloads: t.TempDir()}, transcode.Options{Keys: noMedia{}})
 	if err != nil {
 		t.Fatal(err)
 	}
