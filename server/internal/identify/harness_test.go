@@ -238,22 +238,6 @@ func (f fakeBooks) Author(context.Context, string, string, metadata.Freshness) (
 	return nil, metadata.ErrNotFound
 }
 
-// fakeAnime is the AniDB mapping.
-type fakeAnime map[string]metadata.AniDB
-
-func (f fakeAnime) AniDB(_ context.Context, anidb string) (metadata.AniDB, error) {
-	if a, ok := f[anidb]; ok {
-		return a, nil
-	}
-	return metadata.AniDB{}, metadata.ErrNotFound
-}
-
-// anime is what the fake mapping knows, by AniDB ID.
-var anime = fakeAnime{
-	"69":   {TVDB: "81797", Absolute: true},
-	"5975": {TMDbMovie: "12429", Season: 1},
-}
-
 // env is an identifier over a fresh database, with metadata running over
 // the fake providers.
 type env struct {
@@ -289,7 +273,7 @@ func newEnv(t *testing.T) *env {
 	}
 	e := &env{t: t, b: b, video: &fakeVideo{}, disk: map[string]fstest.MapFS{}}
 	e.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: e, CacheDir: t.TempDir(), ImageDir: t.TempDir()},
-		metadata.Options{Video: e.video, Books: fakeBooks{e.video}, Anime: anime})
+		metadata.Options{Video: e.video, Books: fakeBooks{e.video}})
 	e.activity = activity.New(b.DB, events.NewBus())
 	e.state = userstate.New(b.DB, userstate.Deps{Catalog: b.Catalog, Settings: settings, Activity: e.activity, Events: events.NewBus()})
 	e.id = identify.New(b.DB, identify.Deps{Catalog: b.Catalog, Metadata: e.meta, Userstate: e.state, Activity: e.activity, Tasks: e, Markers: e})

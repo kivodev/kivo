@@ -476,7 +476,6 @@ func (e EventMessageType) Valid() bool {
 
 // Defines values for ExternalProvider.
 const (
-	ExternalProviderAnidb   ExternalProvider = "anidb"
 	ExternalProviderAudible ExternalProvider = "audible"
 	ExternalProviderImdb    ExternalProvider = "imdb"
 	ExternalProviderTmdb    ExternalProvider = "tmdb"
@@ -486,8 +485,6 @@ const (
 // Valid indicates whether the value is a known member of the ExternalProvider enum.
 func (e ExternalProvider) Valid() bool {
 	switch e {
-	case ExternalProviderAnidb:
-		return true
 	case ExternalProviderAudible:
 		return true
 	case ExternalProviderImdb:

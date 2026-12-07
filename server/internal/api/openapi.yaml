@@ -5959,7 +5959,7 @@ components:
     ExternalProvider:
       type: string
       description: A metadata provider an ID is from; `audible` is a book's ASIN.
-      enum: [tmdb, tvdb, imdb, anidb, audible]
+      enum: [tmdb, tvdb, imdb, audible]
 
     Version:
       type: object

@@ -46,7 +46,7 @@ func TestResolve(t *testing.T) {
 	for _, x := range []catalog.ExternalID{
 		{Provider: "imdb", Kind: "movie", ID: "tt0000000"}, // the find fixture has no such file, so TMDb answers 404
 		{Provider: "tmdb", Kind: "movie", ID: "../../etc"},
-		{Provider: "anidb", Kind: "series", ID: "69"},
+		{Provider: "unknown", Kind: "series", ID: "69"},
 	} {
 		if _, err := e.s.Resolve(ctx, x, ""); !errors.Is(err, ErrNotFound) {
 			t.Errorf("%v: got %v, want ErrNotFound", x, err)

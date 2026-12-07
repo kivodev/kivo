@@ -17,8 +17,6 @@ The server asks these services for data, under their terms:
 - TMDB, for movies and shows. This product uses the TMDB API but is not
   endorsed or certified by TMDB. https://www.themoviedb.org/api-terms-of-use
 - Audnexus, for audiobooks: https://github.com/laxamentumtech/audnexus
-- The Anime-Lists mapping of AniDB to TMDB, which states no license:
-  https://github.com/Anime-Lists/anime-lists
 - YouTube's image server (i.ytimg.com), for the thumbnails of the movie
   trailers TMDB lists. Only the server asks it, by a trailer's video ID,
   with no key; the apps load the copies the server keeps.

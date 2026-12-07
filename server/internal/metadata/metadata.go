@@ -34,9 +34,8 @@ type Service struct {
 	imageCache string // cache/images
 
 	fetcher *fetcher
-	video   VideoProvider
-	books   BookProvider // nil when there is no book provider
-	anime   AnimeMapping
+	video VideoProvider
+	books BookProvider // nil when there is no book provider
 }
 
 // Deps are the service's collaborators and folders.
@@ -55,12 +54,11 @@ type Options struct {
 	Audible bool   // also describe books from Audible; otherwise only from their files
 	TMDbKey string // replaces the built-in TMDb key when set
 
-	// Video, Books and Anime replace TMDb, Audible and the Anime-Lists
-	// mapping. A nil one keeps the default. Books is used whether or not
-	// Audible is set. Their answers bypass the fetch pipeline.
+	// Video and Books replace TMDb and Audible. A nil one keeps the default.
+	// Books is used whether or not Audible is set. Their answers bypass the
+	// fetch pipeline.
 	Video VideoProvider
 	Books BookProvider
-	Anime AnimeMapping
 }
 
 // Imager re-encodes artwork. media's ffmpeg runner implements it.
@@ -76,15 +74,12 @@ func New(db *store.DB, d Deps, opt Options) *Service {
 		imageCache: filepath.Join(d.CacheDir, "images"),
 		fetcher:    f,
 	}
-	s.video, s.books, s.anime = opt.Video, opt.Books, opt.Anime
+	s.video, s.books = opt.Video, opt.Books
 	if s.video == nil {
 		s.video = newTMDb(f, opt.TMDbKey)
 	}
 	if s.books == nil && opt.Audible {
 		s.books = newAudible(f)
-	}
-	if s.anime == nil {
-		s.anime = newAnimeLists(f)
 	}
 	return s
 }
@@ -129,10 +124,9 @@ const (
 	provTMDb       = "tmdb"
 	provIMDb       = "imdb"
 	provTVDB       = "tvdb"
-	provAudible    = "audible"
-	provAudnexus   = "audnexus"
-	provAnimeLists = "animelists"
-	provYouTube    = "youtube"
+	provAudible  = "audible"
+	provAudnexus = "audnexus"
+	provYouTube  = "youtube"
 )
 
 // Query is what identify searches for.

@@ -89,8 +89,6 @@ func TestFolders(t *testing.T) {
 			"Arrakis {tmdb-438631}/Arrakis.mkv",
 			"Some Folder/Some Movie.mkv",
 			"Other Folder/Other.mkv",
-			"Ghibli/Gake [anidb-5975].mkv",
-			"Unknown {anidb-1}/Unknown.mkv",
 		}, nfos: map[string]string{
 			"Some Folder/Some Movie.nfo": `<movie><title>x</title><uniqueid type="imdb">tt1160419</uniqueid></movie>`,
 			"Other Folder/movie.nfo":     "https://www.themoviedb.org/movie/949-heat",
@@ -125,9 +123,6 @@ func TestFolders(t *testing.T) {
 			"Serial Experiments Lain/Serial Experiments Lain 01 - Weird.mkv",
 			"Serial Experiments Lain/Serial Experiments Lain OP [v2].mkv",
 			"Serial Experiments Lain/Serial Experiments Lain ED.mkv",
-		}},
-		{name: "anime lists", kind: catalog.Shows, files: []string{
-			"Wan Pisu [anidb-69]/[Group] Wan Pisu - 005.mkv",
 		}},
 		{name: "show ids", kind: catalog.Shows, files: []string{
 			"Serenity Series {tvdb-78874}/S01E04.mkv",

@@ -231,7 +231,6 @@ func TestDir(t *testing.T) {
 	}{
 		{"Dune (2021) {tmdb-438631}", DirGuess{Title: "Dune", Year: 2021, IDs: []ExternalID{{"tmdb", "438631"}}}},
 		{"Show (2005) [tvdbid=81189]", DirGuess{Title: "Show", Year: 2005, IDs: []ExternalID{{"tvdb", "81189"}}}},
-		{"Cowboy Bebop {anidb-23}", DirGuess{Title: "Cowboy Bebop", IDs: []ExternalID{{"anidb", "23"}}}},
 		{"Season 02", DirGuess{IsSeason: true, Season: 2}},
 		{"season 1", DirGuess{IsSeason: true, Season: 1}},
 		{"S03", DirGuess{IsSeason: true, Season: 3}},

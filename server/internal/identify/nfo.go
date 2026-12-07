@@ -63,7 +63,7 @@ func appendID(ids []parse.ExternalID, provider, v string) []parse.ExternalID {
 	v = strings.TrimSpace(v)
 	digits := v
 	switch provider {
-	case "tmdb", "tvdb", "anidb":
+	case "tmdb", "tvdb":
 	case "imdb":
 		if !strings.HasPrefix(v, "tt") {
 			return ids

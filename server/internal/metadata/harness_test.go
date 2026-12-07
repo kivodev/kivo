@@ -13,7 +13,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"path"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -78,8 +77,6 @@ func (f *fixtures) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		file = "testdata/tmdb/" + strings.ReplaceAll(strings.TrimPrefix(r.URL.Path, "/3/"), "/", "_") + ".json"
-	case "raw.githubusercontent.com":
-		file = "testdata/animelists/" + path.Base(r.URL.Path)
 	case "api.audible.com":
 		file = "testdata/audible/search_" + strings.ReplaceAll(r.URL.Query().Get("title"), " ", "_") + ".json"
 	case "api.audnex.us":

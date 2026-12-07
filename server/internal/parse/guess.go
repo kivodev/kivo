@@ -54,7 +54,7 @@ const (
 )
 
 // ExternalID is a provider ID written into a file or folder name, such as
-// {tmdb-438631}. Provider is one of tmdb, tvdb, imdb or anidb.
+// {tmdb-438631}. Provider is one of tmdb, tvdb or imdb.
 type ExternalID struct {
 	Provider, ID string
 }

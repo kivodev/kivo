@@ -308,7 +308,7 @@ func reject(name string, p *egress.Limiter) error {
 }
 
 var displayNames = map[string]string{
-	provTMDb: "TMDb", provAnimeLists: "Anime-Lists",
+	provTMDb:    "TMDb",
 	provAudible: "Audible", provAudnexus: "Audnexus",
 	provYouTube: "YouTube",
 }

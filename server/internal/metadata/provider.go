@@ -130,14 +130,6 @@ type BookProvider interface {
 	Author(ctx context.Context, country, id string, fr Freshness) (*Author, error)
 }
 
-// AnimeMapping maps an AniDB ID to the series a video provider knows. The
-// Anime-Lists mapping file is the default.
-type AnimeMapping interface {
-	// AniDB returns what the mapping knows of an AniDB ID. It returns
-	// ErrNotFound when the mapping has no usable entry for it.
-	AniDB(ctx context.Context, anidb string) (AniDB, error)
-}
-
 // BookQuery is a book search by title and author. Either may be empty.
 type BookQuery struct{ Title, Author string }
 

@@ -29,7 +29,6 @@ type decision struct {
 	source, query string
 	match         *metadata.Match
 	score         int
-	anime         *metadata.AniDB // set when an AniDB ID decided; says where its episodes sit
 }
 
 // decide walks the sources in order of trust and stops at the first one
@@ -170,41 +169,21 @@ func fromRow(r dbq.Match) decision {
 }
 
 // exact tries the IDs from one source, preferring TMDb's own. An ID the
-// provider doesn't know is skipped. An AniDB ID resolves only through the
-// Anime-Lists mapping, and one the mapping can't map leaves the unit
-// unmatched.
+// provider doesn't know is skipped.
 func (i *Identifier) exact(ctx context.Context, s *snapshot, source string, ids []parse.ExternalID, prev storedUnit) (decision, bool, error) {
 	kind, lang := s.unit.kind, s.lib.MetadataLanguage
-	order := map[string]int{"tmdb": 0, "imdb": 1, "tvdb": 2, "anidb": 3}
+	order := map[string]int{"tmdb": 0, "imdb": 1, "tvdb": 2}
 	ids = slices.Clone(ids)
 	slices.SortStableFunc(ids, func(a, b parse.ExternalID) int { return order[a.Provider] - order[b.Provider] })
 	for _, x := range ids {
 		d := decision{source: source, query: x.Provider + ":" + x.ID, score: 100}
 		target := catalog.ExternalID{Provider: x.Provider, Kind: string(kind), ID: x.ID}
-		if x.Provider == "anidb" {
-			a, err := i.deps.Metadata.AniDB(ctx, x.ID)
-			if errors.Is(err, metadata.ErrNotFound) {
-				return decision{source: source, query: d.query}, true, nil
-			}
-			if err != nil {
-				return decision{}, false, err
-			}
-			d.anime = &a
-			if target = animeTarget(kind, a); target.ID == "" {
-				return decision{source: source, query: d.query}, true, nil
-			}
-		}
 		if prev.foundBy(source, d.query) {
-			r := fromRow(prev.row)
-			r.anime = d.anime
-			return r, true, nil
+			return fromRow(prev.row), true, nil
 		}
 		c, err := i.deps.Metadata.Resolve(ctx, target, lang)
 		switch {
 		case errors.Is(err, metadata.ErrNotFound):
-			if x.Provider == "anidb" {
-				return decision{source: source, query: d.query}, true, nil
-			}
 			continue
 		case err != nil:
 			return decision{}, false, err
@@ -213,21 +192,6 @@ func (i *Identifier) exact(ctx context.Context, s *snapshot, source string, ids 
 		return d, true, nil
 	}
 	return decision{}, false, nil
-}
-
-// animeTarget returns the provider ID an AniDB entry maps to for a work
-// kind.
-func animeTarget(kind catalog.WorkKind, a metadata.AniDB) catalog.ExternalID {
-	if kind == catalog.KindMovie {
-		if a.TMDbMovie != "" {
-			return catalog.ExternalID{Provider: "tmdb", Kind: string(kind), ID: a.TMDbMovie}
-		}
-		return catalog.ExternalID{Provider: "imdb", Kind: string(kind), ID: a.IMDb}
-	}
-	if a.TMDbSeries != "" {
-		return catalog.ExternalID{Provider: "tmdb", Kind: string(kind), ID: a.TMDbSeries}
-	}
-	return catalog.ExternalID{Provider: "tvdb", Kind: string(kind), ID: a.TVDB}
 }
 
 // search looks for w. It searches with w's year, then with any year, then
@@ -322,7 +286,7 @@ func (i *Identifier) placeEpisodes(ctx context.Context, s *snapshot, stored stor
 	if len(pending) == 0 {
 		return nil, nil
 	}
-	return i.episodes(ctx, d.match.ID, metadata.Ordering(stored.ordering), s.lib.MetadataLanguage, d.anime, pending)
+	return i.episodes(ctx, d.match.ID, metadata.Ordering(stored.ordering), s.lib.MetadataLanguage, pending)
 }
 
 // refetchAge is the age past which an episode list that is missing a number
@@ -332,16 +296,15 @@ const refetchAge = time.Minute
 // episodes finds the provider episodes each version covers. Episodes are
 // looked up, never searched for. A name is looked up by season and number
 // in the series' ordering. A dated name is looked up by air date only, never
-// by number. An absolute number goes through the absolute order or the
-// Anime-Lists mapping.
+// by number. An absolute number goes through the absolute order.
 //
 // A number missing from the list triggers one refetch. A version still
 // unplaced after that is left out of the result and stays unmatched.
-func (i *Identifier) episodes(ctx context.Context, series catalog.ExternalID, o metadata.Ordering, lang string, anime *metadata.AniDB, es []*entry) (map[*entry][]metadata.Episode, error) {
+func (i *Identifier) episodes(ctx context.Context, series catalog.ExternalID, o metadata.Ordering, lang string, es []*entry) (map[*entry][]metadata.Episode, error) {
 	out := map[*entry][]metadata.Episode{}
 	var list, abs []metadata.Episode
 	needAbs := o != metadata.Absolute && slices.ContainsFunc(es, func(e *entry) bool {
-		return len(e.guess.Absolute) > 0 && len(e.guess.Episodes) == 0 && (anime == nil || anime.Absolute)
+		return len(e.guess.Absolute) > 0 && len(e.guess.Episodes) == 0
 	})
 	fetch := func(maxAge time.Duration) error {
 		var err error
@@ -358,7 +321,7 @@ func (i *Identifier) episodes(ctx context.Context, series catalog.ExternalID, o 
 	}
 	var missing []*entry
 	for _, e := range es {
-		if eps := lookup(e.guess, list, abs, o, anime); eps != nil {
+		if eps := lookup(e.guess, list, abs, o); eps != nil {
 			out[e] = eps
 		} else if lookable(e.guess) {
 			missing = append(missing, e)
@@ -371,7 +334,7 @@ func (i *Identifier) episodes(ctx context.Context, series catalog.ExternalID, o 
 		return nil, err
 	}
 	for _, e := range missing {
-		if eps := lookup(e.guess, list, abs, o, anime); eps != nil {
+		if eps := lookup(e.guess, list, abs, o); eps != nil {
 			out[e] = eps
 		}
 	}
@@ -385,7 +348,7 @@ func lookable(g parse.Guess) bool {
 
 // lookup finds a name's episodes in an episode list, or returns nil. Every
 // episode the name covers must be found exactly once.
-func lookup(g parse.Guess, list, abs []metadata.Episode, o metadata.Ordering, anime *metadata.AniDB) []metadata.Episode {
+func lookup(g parse.Guess, list, abs []metadata.Episode, o metadata.Ordering) []metadata.Episode {
 	switch {
 	case g.Special:
 		return nil
@@ -402,9 +365,6 @@ func lookup(g parse.Guess, list, abs []metadata.Episode, o metadata.Ordering, an
 		return on
 	case len(g.Episodes) > 0:
 		return numbered(list, g.Season, g.Episodes, 0)
-	case len(g.Absolute) > 0 && anime != nil && !anime.Absolute:
-		// An AniDB entry numbers from 1 within one season of the series.
-		return numbered(list, anime.Season, g.Absolute, anime.Offset)
 	case len(g.Absolute) > 0 && o == metadata.Absolute:
 		return numbered(list, 1, g.Absolute, 0)
 	case len(g.Absolute) > 0:

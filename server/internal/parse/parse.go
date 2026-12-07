@@ -122,7 +122,7 @@ func (p Parser) titleSeason(area string, g *Guess) string {
 }
 
 // idRe finds provider IDs in the {tmdb-123} and [tmdbid=123] forms.
-var idRe = regexp.MustCompile(`(?i)[\[{(]\s*(tmdb|tvdb|imdb|anidb)(?:id)?\s*[-=]\s*(tt\d{1,10}|\d{1,10})\s*[\]})]`)
+var idRe = regexp.MustCompile(`(?i)[\[{(]\s*(tmdb|tvdb|imdb)(?:id)?\s*[-=]\s*(tt\d{1,10}|\d{1,10})\s*[\]})]`)
 
 func takeIDs(s string) (string, []ExternalID) {
 	ms := idRe.FindAllStringSubmatchIndex(s, -1)
