@@ -18,7 +18,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/auth"
-	"github.com/mmcdole/kivo/internal/health"
 )
 
 const (
@@ -47,7 +46,7 @@ func levelName(l slog.Level) gen.LogLevel {
 
 func (h *handlers) ListLogs(_ context.Context, req gen.ListLogsRequestObject) (gen.ListLogsResponseObject, error) {
 	p := req.Params
-	f := health.LogFilter{MinLevel: slog.LevelInfo}
+	f := LogFilter{MinLevel: slog.LevelInfo}
 	if p.Level != nil {
 		lv, ok := logLevels[*p.Level]
 		if !ok {
@@ -98,7 +97,7 @@ func parseSeq(s string) (int64, error) {
 
 func (h *handlers) GetLogFile(context.Context, gen.GetLogFileRequestObject) (gen.GetLogFileResponseObject, error) {
 	var b strings.Builder
-	if err := health.WriteText(&b, h.deps.Logs.Lines(health.LogFilter{MinLevel: slog.LevelDebug})); err != nil {
+	if err := WriteText(&b, h.deps.Logs.Lines(LogFilter{MinLevel: slog.LevelDebug})); err != nil {
 		return nil, err
 	}
 	disposition := fmt.Sprintf(`attachment; filename="kivo-log-%s.txt"`, time.Now().UTC().Format("20060102-150405"))

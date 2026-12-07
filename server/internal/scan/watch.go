@@ -12,8 +12,8 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 )
 
@@ -199,8 +199,8 @@ func (w *watcher) add(path string) {
 	switch {
 	case errors.Is(err, syscall.ENOSPC):
 		w.full = true
-		w.s.setProblem("watch", health.Problem{
-			Component: "scan", Code: "watchLimit", Severity: health.Info, RaisedAt: time.Now(),
+		w.s.setProblem("watch", activity.Problem{
+			Component: "scan", Code: "watchLimit", Severity: activity.Info, RaisedAt: time.Now(),
 			Message: "The file watch limit (fs.inotify.max_user_watches) is reached. Some folders are only checked by the timed rescan.",
 		})
 	case err == nil:

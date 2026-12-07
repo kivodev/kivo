@@ -10,7 +10,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/store"
 
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/activity"
 )
 
 const searchPath = "/3/search/movie"
@@ -148,7 +148,7 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 	if n := e.fx.count("/3/search/tv"); n != 0 {
 		t.Fatalf("%d requests to a resting provider", n)
 	}
-	if len(e.problems) != 1 || e.problems[0].Code != "tmdbUnavailable" || e.problems[0].Severity != health.Warning {
+	if len(e.problems) != 1 || e.problems[0].Code != "tmdbUnavailable" || e.problems[0].Severity != activity.Warning {
 		t.Fatalf("problems: %+v", e.problems)
 	}
 
@@ -170,7 +170,7 @@ func TestRejectedKeyPausesProvider(t *testing.T) {
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
 	}
-	if len(e.problems) != 1 || e.problems[0].Code != "tmdbKeyRejected" || e.problems[0].Severity != health.Error {
+	if len(e.problems) != 1 || e.problems[0].Code != "tmdbKeyRejected" || e.problems[0].Severity != activity.Error {
 		t.Fatalf("problems: %+v", e.problems)
 	}
 	_, err = e.s.Resolve(ctx, catalogID("tmdb", "movie", "438631"), "")

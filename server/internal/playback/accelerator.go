@@ -7,8 +7,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/media"
 )
 
@@ -92,8 +92,8 @@ func (s *planner) chooseAccelerator(c *choice) bool {
 func (s *planner) acceleratorFailed(c *choice, accelerator media.Accelerator, err error) {
 	slog.Warn("playback: accelerator failed; using the CPU", "work", c.work, "accelerator", accelerator, "err", err)
 	if s.deps.Activity != nil {
-		s.deps.Activity.RecordProblem(context.Background(), health.Problem{
-			Component: "playback", Code: "gpuFailed", Severity: health.Warning,
+		s.deps.Activity.RecordProblem(context.Background(), activity.Problem{
+			Component: "playback", Code: "gpuFailed", Severity: activity.Warning,
 			Message: fmt.Sprintf("A stream switched to the CPU after accelerator %s failed: %s", accelerator, err),
 		})
 	}
@@ -112,27 +112,27 @@ func (s *Service) ReportAcceleratorProblems(ctx context.Context) {
 		for _, p := range caps.Problems {
 			lines = append(lines, p.Name+": "+problemText(p))
 		}
-		s.deps.Activity.RecordProblem(ctx, health.Problem{
-			Component: "playback", Code: "gpuUnusable", Severity: health.Warning, RaisedAt: s.created,
+		s.deps.Activity.RecordProblem(ctx, activity.Problem{
+			Component: "playback", Code: "gpuUnusable", Severity: activity.Warning, RaisedAt: s.created,
 			Message: "Hardware acceleration is unavailable. " + strings.Join(lines, ". ") + ".",
 		})
 	}
 	switch setting := s.deps.Settings.Get().Accelerator; {
 	case setting == config.AcceleratorNone && (accelerated || len(caps.Problems) > 0):
-		s.deps.Activity.RecordProblem(ctx, health.Problem{
-			Component: "playback", Code: "noAccelerator", Severity: health.Info, RaisedAt: s.created,
+		s.deps.Activity.RecordProblem(ctx, activity.Problem{
+			Component: "playback", Code: "noAccelerator", Severity: activity.Info, RaisedAt: s.created,
 			Message: "Hardware acceleration is off. Video is transcoded on the CPU.",
 		})
 	case setting != config.AcceleratorNone && setting != config.AcceleratorAuto && caps.Tested &&
 		!slices.ContainsFunc(caps.Accelerators, func(a media.Caps) bool { return string(a.Accelerator) == setting }):
-		s.deps.Activity.RecordProblem(ctx, health.Problem{
-			Component: "playback", Code: "acceleratorMissing", Severity: health.Warning, RaisedAt: s.created,
+		s.deps.Activity.RecordProblem(ctx, activity.Problem{
+			Component: "playback", Code: "acceleratorMissing", Severity: activity.Warning, RaisedAt: s.created,
 			Message: "The accelerator " + setting + " isn't available. Video is transcoded on the CPU.",
 		})
 	}
 	if caps.Tested && len(caps.CPU.Encoders) == 0 {
-		s.deps.Activity.RecordProblem(ctx, health.Problem{
-			Component: "playback", Code: "cpuFailed", Severity: health.Error, RaisedAt: s.created,
+		s.deps.Activity.RecordProblem(ctx, activity.Problem{
+			Component: "playback", Code: "cpuFailed", Severity: activity.Error, RaisedAt: s.created,
 			Message: "The CPU failed every test encode. Video that no accelerator can encode can't be transcoded.",
 		})
 	}

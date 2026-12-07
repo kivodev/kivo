@@ -19,9 +19,9 @@ import (
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/media"
@@ -144,7 +144,7 @@ var errorProblems = []struct {
 	{"egress.ErrRefused", egress.ErrRefused, 500, "internal"},
 	{"egress.ErrTooLarge", egress.ErrTooLarge, 500, "internal"},
 	{"id.ErrInvalid", id.ErrInvalid, 500, "internal"},
-	{"health.ErrDiskFull", health.ErrDiskFull, 500, "internal"},
+	{"disk.ErrFull", disk.ErrFull, 500, "internal"},
 	{"subtitles.ErrUnextractable", subtitles.ErrUnextractable, 500, "internal"},
 }
 

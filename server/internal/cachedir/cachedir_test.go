@@ -7,7 +7,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 )
 
@@ -33,7 +33,7 @@ func newResults(t *testing.T, version int, gens map[id.ID]int64) (Results, *file
 	t.Helper()
 	f := &files{gens: gens}
 	dir := filepath.Join(t.TempDir(), "results")
-	return Results{Dir: dir, Version: version, Generations: f.generations, Room: &health.Room{Dir: dir}}, f
+	return Results{Dir: dir, Version: version, Generations: f.generations, Room: &disk.Room{Dir: dir}}, f
 }
 
 // build makes a result in a temp folder holding one file with body.

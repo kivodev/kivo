@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 )
 
 // floor is the free space below which new streams are refused, so a full
@@ -17,13 +17,13 @@ const floor = 5 << 30
 // a separate directory under dir.
 type storage struct {
 	dir  string
-	disk health.Room
+	disk disk.Room
 }
 
 // newStorage returns storage under dir. free reads the disk's free space,
 // and nil reads the real disk.
 func newStorage(dir string, free func(string) (uint64, error)) storage {
-	return storage{dir: dir, disk: health.Room{Dir: dir, Free: free, Floor: floor}}
+	return storage{dir: dir, disk: disk.Room{Dir: dir, Free: free, Floor: floor}}
 }
 
 // reset removes whatever a crash left behind and makes dir.

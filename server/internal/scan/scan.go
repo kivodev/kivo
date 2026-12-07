@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/scan/dbq"
@@ -88,7 +88,7 @@ type Deps struct {
 	// Previews and Subtitles ask for the work that follows a file's probe.
 	Previews  Previews
 	Subtitles Subtitles
-	Problems  health.Sink
+	Problems  activity.ProblemSink
 }
 
 // New returns a scanner.
@@ -375,6 +375,6 @@ func (s *Scanner) drain(ctx context.Context, step func(context.Context, *store.T
 }
 
 // setProblem reports p to the activity log.
-func (s *Scanner) setProblem(_ string, p health.Problem) {
-	health.Record(s.deps.Problems, context.Background(), p)
+func (s *Scanner) setProblem(_ string, p activity.Problem) {
+	activity.Record(s.deps.Problems, context.Background(), p)
 }

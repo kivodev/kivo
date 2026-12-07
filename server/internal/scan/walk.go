@@ -14,8 +14,8 @@ import (
 
 	"github.com/mmcdole/kivo/internal/store"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/scan/dbq"
 )
@@ -181,8 +181,8 @@ func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, 
 			// skipped.
 			if info, err = fs.Stat(r.fsys, rel); err != nil {
 				r.linkOut = true
-				r.s.setProblem("symlink:"+r.folder.ID.String(), health.Problem{
-					Component: "scan", Code: "symlinkSkipped", Severity: health.Info, RaisedAt: time.Now(),
+				r.s.setProblem("symlink:"+r.folder.ID.String(), activity.Problem{
+					Component: "scan", Code: "symlinkSkipped", Severity: activity.Info, RaisedAt: time.Now(),
 					Message: fmt.Sprintf("Skipped %s in %s: the symlink points outside the library folder.", rel, r.folder.Path),
 				})
 				continue

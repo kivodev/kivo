@@ -19,7 +19,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/tasks"
@@ -713,12 +713,12 @@ func TestDeletedCacheIsRebuilt(t *testing.T) {
 
 func TestFullCacheDisk(t *testing.T) {
 	f := newFixture(t, catalog.Nightly)
-	var problems []health.Problem
-	f.s.room.Problems = func(_ context.Context, p health.Problem) { problems = append(problems, p) }
+	full := 0
+	f.s.room.OnFull = func() { full++ }
 	f.s.room.Free = func(string) (uint64, error) { return 10 << 20, nil }
 	err := f.run()
-	if !errors.Is(err, health.ErrDiskFull) || len(f.m.subtitles) != 0 || len(problems) != 1 {
-		t.Fatalf("on a full disk: %v, %d runs, problems %+v", err, len(f.m.subtitles), problems)
+	if !errors.Is(err, disk.ErrFull) || len(f.m.subtitles) != 0 || full != 1 {
+		t.Fatalf("on a full disk: %v, %d runs, full %d", err, len(f.m.subtitles), full)
 	}
 	if p := f.pending(); !slices.Equal(p, []id.ID{f.file}) {
 		t.Fatalf("pending %v on a full disk", p)

@@ -16,10 +16,10 @@ import (
 
 	"github.com/fsnotify/fsnotify"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/previews"
@@ -1323,7 +1323,7 @@ func TestSymlinkedDirectoriesAreWalkedOnce(t *testing.T) {
 	if want := []string{"Dune (2021)/Dune.mkv", "Linked/Heat (1995)/Heat.mkv"}; !slices.Equal(paths, want) {
 		t.Fatalf("catalogued %v, want %v", paths, want)
 	}
-	if !slices.ContainsFunc(h.problems, func(p health.Problem) bool { return p.Code == "symlinkSkipped" }) {
+	if !slices.ContainsFunc(h.problems, func(p activity.Problem) bool { return p.Code == "symlinkSkipped" }) {
 		t.Fatal("the link leaving the folder wasn't reported")
 	}
 	h.problems = nil

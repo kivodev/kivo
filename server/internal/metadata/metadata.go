@@ -8,12 +8,12 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
@@ -47,7 +47,7 @@ type Deps struct {
 	Tasks    tasks.Enqueuer
 	CacheDir string // the server's cache directory; artwork goes in its images folder
 	ImageDir string // data/images, where uploaded artwork's originals are kept
-	Problems health.Sink
+	Problems activity.ProblemSink
 }
 
 // Options configures the providers.

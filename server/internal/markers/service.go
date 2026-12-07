@@ -8,7 +8,7 @@ import (
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/markers/detect"
 	"github.com/mmcdole/kivo/internal/media"
@@ -39,7 +39,7 @@ type Deps struct {
 	// folder.
 	CacheDir string
 	// Room watches CacheDir free space; nil uses a local room.
-	Room *health.Room
+	Room *disk.Room
 }
 
 // Service finds episodes' intro and credits markers, and gives a play
@@ -53,7 +53,7 @@ type Service struct {
 	// names the fingerprint version, a fingerprint of an older version
 	// counts as not made, and it is pruned like an older generation's.
 	results cachedir.Results
-	room    *health.Room
+	room    *disk.Room
 }
 
 // New returns the service. It removes whatever an interrupted read left in
@@ -61,10 +61,7 @@ type Service struct {
 func New(db *store.DB, d Deps) *Service {
 	room := d.Room
 	if room == nil {
-		room = &health.Room{Dir: d.CacheDir, Problem: health.Problem{
-			Component: "markers", Code: "cacheFull",
-			Message: "The cache disk is almost full. Finding intro and credits is paused.",
-		}}
+		room = &disk.Room{Dir: d.CacheDir}
 	}
 	s := &Service{db: db, q: dbq.New(db.Reader()), deps: d, room: room}
 	s.results = cachedir.Results{

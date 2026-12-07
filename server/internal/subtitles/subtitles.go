@@ -10,10 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/keylock"
 	"github.com/mmcdole/kivo/internal/media"
@@ -55,8 +56,8 @@ type Deps struct {
 	// SubtitleDir is data/subtitles/, where downloaded subtitles are kept.
 	SubtitleDir string
 	// Room watches CacheDir free space; nil uses a local room.
-	Room     *health.Room
-	Problems health.Sink
+	Room     *disk.Room
+	Problems activity.ProblemSink
 }
 
 // Service extracts embedded subtitles and finds them for the packages that
@@ -71,7 +72,7 @@ type Service struct {
 	// results holds each file's extracted subtitles at a generation, in
 	// cache/subtitles/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    *health.Room
+	room    *disk.Room
 
 	// fonts is held while an extraction adds fonts to the store and puts
 	// its result, which lists them, in place. It's also held while a prune
@@ -86,10 +87,7 @@ type Service struct {
 func New(db *store.DB, d Deps) *Service {
 	room := d.Room
 	if room == nil {
-		room = &health.Room{Dir: d.CacheDir, Problem: health.Problem{
-			Component: "subtitles", Code: "cacheFull",
-			Message: "The cache disk is almost full. Subtitle preparation is paused.",
-		}}
+		room = &disk.Room{Dir: d.CacheDir}
 	}
 	s := &Service{
 		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(d.Problems), room: room,

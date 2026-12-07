@@ -20,8 +20,8 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media/ffmpeg"
@@ -43,7 +43,7 @@ import (
 // server is every component, wired.
 type server struct {
 	boot       config.Bootstrap
-	logs       *health.Logs
+	logs       *api.Logs
 	db         *store.DB
 	settings   *config.Store
 	runner     *tasks.Runner
@@ -88,7 +88,7 @@ const logLines = 5000
 
 // setupLogging logs to stderr as text or JSON. It also keeps the newest
 // lines at the log level in memory, and those publish on bus.
-func setupLogging(boot config.Bootstrap, bus *events.Bus) *health.Logs {
+func setupLogging(boot config.Bootstrap, bus *events.Bus) *api.Logs {
 	var level slog.Level
 	_ = level.UnmarshalText([]byte(boot.LogLevel)) // validated by config
 	opt := &slog.HandlerOptions{Level: level}
@@ -101,15 +101,15 @@ func setupLogging(boot config.Bootstrap, bus *events.Bus) *health.Logs {
 	return logs
 }
 
-func newLogs(capacity int, bus *events.Bus) *health.Logs {
-	return health.NewLogs(capacity, func() {
+func newLogs(capacity int, bus *events.Bus) *api.Logs {
+	return api.NewLogs(capacity, func() {
 		bus.Publish(events.Event{Kind: events.LogsChanged, Scope: events.Scope{AdminOnly: true}})
 	})
 }
 
 // run wires the server, runs every part and serves the API on boot.Listen,
 // until ctx ends.
-func run(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bus *events.Bus) error {
+func run(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events.Bus) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	s, err := newServer(ctx, boot, logs, bus)
@@ -183,7 +183,7 @@ func run(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bus *eve
 //     lines.
 //
 // None of the callbacks is called before run.
-func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bus *events.Bus) (*server, error) {
+func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events.Bus) (*server, error) {
 	for _, dir := range []string{boot.DataDir, boot.CacheDir, boot.BackupDir} {
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			return nil, err
@@ -213,15 +213,21 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *health.Logs, bu
 	} else {
 		query.LogBrokenSmartLists(ctx, saved)
 	}
-	for _, p := range db.Problems() {
-		s.activity.RecordProblem(ctx, p)
+	if kind := db.NetworkFS(); kind != "" {
+		s.activity.RecordProblem(ctx, activity.Problem{
+			Component: "store",
+			Code:      "databaseNotLocal",
+			Message:   fmt.Sprintf("The database is on a %s filesystem (%s). Network and FUSE filesystems can corrupt SQLite databases.", kind, db.Path()),
+			Severity:  activity.Warning,
+		})
 	}
-	cacheRoom := &health.Room{
-		Dir:      boot.CacheDir,
-		Problems: s.activity.RecordProblem,
-		Problem: health.Problem{
-			Component: "cache", Code: "cacheFull",
-			Message: "The cache disk is almost full. Background work is paused until space is freed.",
+	cacheRoom := &disk.Room{
+		Dir: boot.CacheDir,
+		OnFull: func() {
+			s.activity.RecordProblem(context.Background(), activity.Problem{
+				Component: "cache", Code: "cacheFull", Severity: activity.Warning,
+				Message: "The cache disk is almost full. Background work is paused until space is freed.",
+			})
 		},
 	}
 	s.metadata = metadata.New(db, metadata.Deps{

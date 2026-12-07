@@ -13,7 +13,7 @@ import (
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/previews/dbq"
@@ -52,7 +52,7 @@ type Deps struct {
 	// CacheDir is the cache/ folder. Previews go in its previews/ folder.
 	CacheDir string
 	// Room watches CacheDir free space; nil uses a local room.
-	Room *health.Room
+	Room *disk.Room
 }
 
 // Service makes preview thumbnails and finds them for the packages that
@@ -64,7 +64,7 @@ type Service struct {
 	// results holds each file's previews at a generation, in
 	// cache/previews/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    *health.Room
+	room    *disk.Room
 }
 
 // New returns the service. It removes anything an interrupted run left in
@@ -72,10 +72,7 @@ type Service struct {
 func New(db *store.DB, d Deps) *Service {
 	room := d.Room
 	if room == nil {
-		room = &health.Room{Dir: d.CacheDir, Problem: health.Problem{
-			Component: "previews", Code: "cacheFull",
-			Message: "The cache disk is almost full. Preview thumbnails are paused.",
-		}}
+		room = &disk.Room{Dir: d.CacheDir}
 	}
 	s := &Service{db: db, q: dbq.New(db.Reader()), deps: d, room: room}
 	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "previews"), Generations: d.Catalog.Generations, Room: s.room}

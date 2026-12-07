@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/egress"
-	"github.com/mmcdole/kivo/internal/health"
 )
 
 func TestV3KeyIsScrubbedFromErrors(t *testing.T) {
@@ -39,22 +38,11 @@ func TestV3KeyStaysOutOfTheLog(t *testing.T) {
 	tmdbErr := scrub(errors.New(`Get "https://api.themoviedb.org/3/movie/1?api_key=`+k+`": dial tcp: refused`), k)
 
 	var out bytes.Buffer
-	logs := health.NewLogs(10, nil)
-	log := slog.New(logs.Handler(slog.NewTextHandler(&out, nil)))
+	log := slog.New(slog.NewTextHandler(&out, nil))
 	log.Warn("metadata: provider unavailable", "provider", "tmdb", "err", fetchErr)
 	log.Warn("identify: match failed", "err", tmdbErr)
 
-	var page strings.Builder
-	lines := logs.Lines(health.LogFilter{})
-	if err := health.WriteText(&page, lines); err != nil {
-		t.Fatal(err)
-	}
-	for _, l := range lines {
-		for _, a := range l.Attrs {
-			page.WriteString(a.Value.String())
-		}
-	}
-	if len(lines) != 2 || strings.Contains(out.String(), k) || strings.Contains(page.String(), k) {
-		t.Errorf("the key reached the log:\n%s\n%s", out.String(), page.String())
+	if strings.Contains(out.String(), k) {
+		t.Errorf("the key reached the log:\n%s", out.String())
 	}
 }

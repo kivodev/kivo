@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 )
 
 // freeSpace is a variable so tests can simulate a full disk.
-var freeSpace = health.FreeSpace
+var freeSpace = disk.FreeSpace
 
 // Snapshot writes a consistent copy of the database to dst. It checks for
 // free space of twice the database size and runs quick_check. It then

@@ -12,7 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/activity/dbq"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/tasks"
@@ -269,7 +268,7 @@ func (s *Service) TaskRunEnded(ctx context.Context, tx *store.Tx, r tasks.RunEnd
 
 // RecordProblem records a raised problem, suppressing repeats of the same
 // component and code within problemCooldown.
-func (s *Service) RecordProblem(ctx context.Context, p health.Problem) {
+func (s *Service) RecordProblem(ctx context.Context, p Problem) {
 	if p.RaisedAt.IsZero() {
 		p.RaisedAt = time.Now()
 	}

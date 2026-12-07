@@ -13,7 +13,7 @@ import (
 	"strconv"
 
 	"github.com/mmcdole/kivo/internal/atomicfile"
-	"github.com/mmcdole/kivo/internal/health"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 )
 
@@ -69,7 +69,7 @@ type Results struct {
 	Generations func(ctx context.Context, files []id.ID) (map[id.ID]int64, error)
 	// Room watches the disk Dir is on. A Place that runs out of space
 	// tells it.
-	Room *health.Room
+	Room *disk.Room
 }
 
 // Path returns the folder of a file's result at a generation.

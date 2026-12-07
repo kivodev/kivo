@@ -11,8 +11,6 @@ import (
 	"path/filepath"
 	"runtime"
 	"time"
-
-	"github.com/mmcdole/kivo/internal/health"
 )
 
 //go:embed migrations/*.sql
@@ -26,7 +24,7 @@ type DB struct {
 	writer *sql.DB
 	reader *sql.DB
 
-	problems []health.Problem
+	networkFS string
 }
 
 // Open opens the database at path, creating it if needed, and applies
@@ -80,14 +78,7 @@ func open(ctx context.Context, path string, migs fs.FS) (_ *DB, err error) {
 	}
 
 	if kind := networkFS(filepath.Dir(path)); kind != "" {
-		p := health.Problem{
-			Component: "store",
-			Code:      "databaseNotLocal",
-			Message:   fmt.Sprintf("The database is on a %s filesystem (%s). Network and FUSE filesystems can corrupt SQLite databases.", kind, path),
-			RaisedAt:  time.Now(),
-			Severity:  health.Warning,
-		}
-		db.problems = append(db.problems, p)
+		db.networkFS = kind
 		slog.WarnContext(ctx, "store: database not on a local disk", "path", path, "filesystem", kind)
 	}
 	return db, nil
@@ -112,8 +103,9 @@ func (db *DB) Path() string { return db.path }
 // satisfies sqlc's DBTX.
 func (db *DB) Reader() *sql.DB { return db.reader }
 
-// Problems returns any startup warnings raised when the database opened.
-func (db *DB) Problems() []health.Problem { return db.problems }
+// NetworkFS names the network or FUSE filesystem holding the database, or
+// empty when the database is on a local disk.
+func (db *DB) NetworkFS() string { return db.networkFS }
 
 // Optimize refreshes the query planner's statistics where they've drifted
 // (SQLite's PRAGMA optimize) and checkpoints the WAL. The nightly

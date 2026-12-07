@@ -14,7 +14,6 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/users"
@@ -106,9 +105,9 @@ func TestRecordAndList(t *testing.T) {
 			t.Errorf("%d activityChanged events for a write of six; want 1", n)
 		}
 		now := time.Now()
-		f.a.RecordProblem(ctx, health.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: health.Error, RaisedAt: now})
+		f.a.RecordProblem(ctx, activity.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: activity.Error, RaisedAt: now})
 		// A repeat within the cooldown is suppressed.
-		f.a.RecordProblem(ctx, health.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: health.Error, RaisedAt: now.Add(time.Minute)})
+		f.a.RecordProblem(ctx, activity.Problem{Component: "playback", Code: "gpuFailed", Message: "Quick Sync stopped working", Severity: activity.Error, RaisedAt: now.Add(time.Minute)})
 
 		all := f.list("")
 		var kinds []activity.Kind

@@ -20,12 +20,12 @@ import (
 
 	"github.com/mmcdole/kivo/internal/store"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/media/ffmpeg"
@@ -220,7 +220,7 @@ type env struct {
 	cfg      *config.Store
 	cache    string
 	uploads  string // data/images
-	problems []health.Problem
+	problems []activity.Problem
 }
 
 func newEnv(t *testing.T) *env {
@@ -237,7 +237,7 @@ func newEnvWith(t *testing.T, img Imager) *env {
 	e := &env{t: t, b: b, fx: newFixtures(t), img: img, tasks: &fakeTasks{}, cfg: cfg, cache: t.TempDir(), uploads: t.TempDir()}
 	e.s = New(b.DB, Deps{
 		Catalog: b.Catalog, Imager: img, Settings: cfg, Events: events.NewBus(), Tasks: e.tasks, CacheDir: e.cache, ImageDir: e.uploads,
-		Problems: func(_ context.Context, p health.Problem) { e.problems = append(e.problems, p) },
+		Problems: func(_ context.Context, p activity.Problem) { e.problems = append(e.problems, p) },
 	}, Options{
 		Audible: true, TMDbKey: "tmdb-key",
 	})

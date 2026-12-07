@@ -1,4 +1,4 @@
-package health
+package disk
 
 import (
 	"errors"

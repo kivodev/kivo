@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/egress"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
 	"github.com/mmcdole/kivo/internal/store"
 )
@@ -43,7 +43,7 @@ type fetcher struct {
 	db       *store.DB
 	q        *dbq.Queries
 	get      getter
-	problems health.Sink
+	problems activity.ProblemSink
 
 	mu        sync.Mutex
 	providers map[string]*egress.Limiter // each provider's pacing and outage state
@@ -82,7 +82,7 @@ func (o *outage) Error() string {
 
 func (o *outage) Is(target error) bool { return target == ErrUnavailable }
 
-func newFetcher(db *store.DB, get getter, problems health.Sink) *fetcher {
+func newFetcher(db *store.DB, get getter, problems activity.ProblemSink) *fetcher {
 	return &fetcher{db: db, q: dbq.New(db.Reader()), get: get, problems: problems, providers: map[string]*egress.Limiter{}, calls: map[string]*call{}}
 }
 
@@ -299,8 +299,8 @@ func (f *fetcher) failed(ctx context.Context, name string, p *egress.Limiter, af
 	o := p.Failed(time.Now(), after)
 	slog.Warn("metadata: provider unavailable", "provider", name, "until", o.Until, "err", cause)
 	if label := displayNames[name]; label != "" {
-		health.Record(f.problems, ctx, health.Problem{
-			Component: "metadata", Code: name + "Unavailable", Severity: health.Warning, RaisedAt: o.Since,
+		activity.Record(f.problems, ctx, activity.Problem{
+			Component: "metadata", Code: name + "Unavailable", Severity: activity.Warning, RaisedAt: o.Since,
 			Message: label + " isn't responding. Metadata updates from " + label + " are paused.",
 		})
 	}
@@ -312,8 +312,8 @@ func (f *fetcher) reject(ctx context.Context, name string, p *egress.Limiter) er
 	o := p.Rejected(time.Now())
 	slog.Error("metadata: API key rejected", "provider", name)
 	if label := displayNames[name]; label != "" {
-		health.Record(f.problems, ctx, health.Problem{
-			Component: "metadata", Code: name + "KeyRejected", Severity: health.Error, RaisedAt: o.Since,
+		activity.Record(f.problems, ctx, activity.Problem{
+			Component: "metadata", Code: name + "KeyRejected", Severity: activity.Error, RaisedAt: o.Since,
 			Message: label + " rejected the API key. Metadata and artwork updates from " + label + " are paused.",
 		})
 	}

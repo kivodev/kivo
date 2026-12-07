@@ -1,4 +1,4 @@
-package health
+package activity
 
 import (
 	"context"
@@ -37,11 +37,11 @@ type Problem struct {
 	Severity  Severity
 }
 
-// Sink receives problems as components hit them.
-type Sink func(ctx context.Context, p Problem)
+// ProblemSink receives problems as components hit them.
+type ProblemSink func(ctx context.Context, p Problem)
 
 // Record sends p to s when s is non-nil, stamping RaisedAt if zero.
-func Record(s Sink, ctx context.Context, p Problem) {
+func Record(s ProblemSink, ctx context.Context, p Problem) {
 	if s == nil {
 		return
 	}

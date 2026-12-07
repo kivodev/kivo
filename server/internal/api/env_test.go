@@ -32,7 +32,6 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
@@ -231,7 +230,7 @@ func newEnv(t *testing.T, o serving) *env {
 	e.d = Deps{
 		Catalog: e.b.Catalog, Users: users.New(db, bus), Query: query.New(db), Settings: settings,
 		Tasks: tasks.New(db, settings, events.NewBus(), tasks.Options{}), Events: bus,
-		Logs: health.NewLogs(1000, nil),
+		Logs: NewLogs(1000, nil),
 	}
 	e.asks = &asks{r: e.d.Tasks, by: map[string][]id.ID{}}
 	e.d.Activity = activity.New(db, events.NewBus())

@@ -50,7 +50,7 @@ var layers = []layer{
 	// Leaves: shared primitives, pure parsers, media types, and outbound HTTP.
 	// No database, no settings, no domain services.
 	{"leaves", []string{
-		"fault", "id", "events", "health", "keylock", "atomicfile", "cachedir", "egress",
+		"fault", "id", "events", "disk", "keylock", "atomicfile", "cachedir", "egress",
 		"media", "parse",
 	}},
 

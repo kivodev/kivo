@@ -16,7 +16,6 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/health"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/metadata"
@@ -50,7 +49,7 @@ type Deps struct {
 	Events    *events.Bus
 	Tasks     *tasks.Runner
 	// Logs are the recent log lines, for admins to read.
-	Logs     *health.Logs
+	Logs     *Logs
 	Settings *config.Store
 	// Discovery names the server's local URLs, for the server info.
 	Discovery *discovery.Responder
