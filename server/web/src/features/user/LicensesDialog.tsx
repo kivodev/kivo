@@ -6,7 +6,7 @@ import { Icon } from "@/components/Icon";
 import { ModalDialog } from "@/components/ModalDialog";
 import { TvDialogButton } from "@/components/TvDialogButton";
 import { isTv } from "@/tv/flag";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { type Credit, loadLicenses } from "./licenses";
 
 /**
@@ -99,8 +99,8 @@ function WebRow({ credit }: { credit: Credit }) {
 
 function TvRow({ credit }: { credit: Credit }) {
   return (
-    <TvControl kind="row" onPress={() => {}} className="rounded-md px-3 py-2">
+    <TvFocusable kind="row" className="rounded-md px-3 py-2">
       <Heading credit={credit} />
-    </TvControl>
+    </TvFocusable>
   );
 }

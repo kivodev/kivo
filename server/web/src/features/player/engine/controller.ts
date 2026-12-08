@@ -135,7 +135,7 @@ export class PlayerController {
       const remoteQuality = withBandwidth(request.remoteQuality, bandwidthBps);
       const body: PlayCreate = {
         workId: request.workId,
-        capabilities: await capabilityReport({ pictureInPicture }),
+        capabilities: capabilityReport({ pictureInPicture }),
         settings: { localQuality, remoteQuality },
         // An empty version is the server's pick, as is one left out.
         versionId: request.versionId || undefined,

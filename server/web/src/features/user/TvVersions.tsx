@@ -2,17 +2,17 @@ import { Trans } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { SettingsCard, SettingsRow } from "@/components/SettingsLayout";
 import { isPackaged } from "@/tv/flag";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { appVersion } from "@/tv/versions";
 
 /** A row that only shows a value. Focus stops on the whole row, so the remote and Voice Guide reach it, label and all. */
 function Row({ id, label, value }: { id: string; label: ReactNode; value: string }) {
   return (
-    <TvControl focusKey={`about:version:${id}`} kind="row" part="version" onPress={() => {}}>
+    <TvFocusable focusKey={`about:version:${id}`} kind="row" part="version">
       <SettingsRow label={label} focusable={false}>
         <span className="truncate text-sm text-text-muted">{value}</span>
       </SettingsRow>
-    </TvControl>
+    </TvFocusable>
   );
 }
 

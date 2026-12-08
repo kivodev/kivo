@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { isPackaged } from "@/tv/flag";
 import { apiBaseUrl, client, sessionToken, unauthorized } from "./client";
 import { type ApiPath, apiPaths, libraryGridPaths, listViewPaths, readsPath, workViewPaths } from "./paths";
-import type { EventMessage, EventStreamMessage, SnapshotMessage } from "./schemas";
+import type { EventMessage, EventStreamMessage } from "./schemas";
 import { recheckServer } from "./server";
 
 // Live events, over one WebSocket per tab. Each event kind maps to one
@@ -21,9 +21,6 @@ export type PlayNews = {
 };
 
 export const liveQueries = {
-  /** The latest snapshot. */
-  snapshot: () =>
-    queryOptions<SnapshotMessage>({ queryKey: ["live", "snapshot"], queryFn: skipToken, staleTime: Infinity }),
   /** What playEnded said about a play, for the player to watch. */
   play: (id: string) =>
     queryOptions<PlayNews>({ queryKey: ["live", "play", id], queryFn: skipToken, staleTime: Infinity }),
@@ -35,7 +32,6 @@ export type Scope = { ids: readonly string[] };
 export type CacheOp =
   | { kind: "invalidate"; path: ApiPath; scope?: Scope }
   | { kind: "updatePlay"; playId: string; ended: true; message?: string }
-  | { kind: "setSnapshot"; snapshot: SnapshotMessage }
   | { kind: "refetchAll" };
 
 const invalidate = (path: ApiPath, scope?: Scope): CacheOp =>
@@ -108,9 +104,7 @@ export function planEvent(event: EventMessage): CacheOp[] {
 export function planMessage(message: EventStreamMessage, reconnect: boolean): CacheOp[] {
   switch (message.type) {
     case "snapshot":
-      return reconnect
-        ? [{ kind: "setSnapshot", snapshot: message }, { kind: "refetchAll" }]
-        : [{ kind: "setSnapshot", snapshot: message }];
+      return reconnect ? [{ kind: "refetchAll" }] : [];
     case "event":
       return planEvent(message);
     case "resync":
@@ -151,9 +145,6 @@ export function createCacheSync(queryClient: QueryClient, batchMs = 1000) {
       case "invalidate":
         pending.set(JSON.stringify(op), op);
         timer ??= setTimeout(flush, batchMs);
-        return;
-      case "setSnapshot":
-        queryClient.setQueryData(liveQueries.snapshot().queryKey, op.snapshot);
         return;
       case "updatePlay":
         queryClient.setQueryData(liveQueries.play(op.playId).queryKey, {

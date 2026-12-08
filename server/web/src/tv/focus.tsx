@@ -27,13 +27,14 @@ type FocusableOptions = {
   onArrow?: (direction: TvDirection) => boolean;
 };
 
-// OK on an element that isn't a link or button itself presses the first
-// one inside, as clicking a card opens it.
+// OK on an element presses it: a switch toggles, a link or button clicks,
+// and a text field takes focus so the TV's keyboard opens.
 function press(node: Element | null) {
-  const control = node?.matches("a[href], button, [role=button]")
-    ? node
-    : node?.querySelector("a[href], button, [role=button]");
-  if (control instanceof HTMLElement) control.click();
+  const selector = "input, textarea, a[href], button, [role=button]";
+  const control = node?.matches(selector) ? node : node?.querySelector(selector);
+  if (control instanceof HTMLInputElement && control.type !== "checkbox") control.focus();
+  else if (control instanceof HTMLTextAreaElement) control.focus();
+  else if (control instanceof HTMLElement) control.click();
 }
 
 /**

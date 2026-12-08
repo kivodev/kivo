@@ -171,7 +171,7 @@ function EventText({ event }: { event: ActivityEvent }): ReactNode {
     return (
       <>
         <span className={problem.severity === "error" ? "text-danger" : "text-warning"}>{problem.message}</span>
-        {action?.page && (
+        {action && (
           <>
             {" · "}
             <Link to={action.page} search={action.search ?? {}} className={rowLink}>

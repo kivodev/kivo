@@ -128,11 +128,11 @@ describe("planEvent", () => {
 
 describe("planMessage", () => {
   it("applies the first snapshot without refetching", () => {
-    expect(planMessage(snapshot(), false)).toEqual([{ kind: "setSnapshot", snapshot: snapshot() }]);
+    expect(planMessage(snapshot(), false)).toEqual([]);
   });
 
   it("refetches live queries after a reconnect's snapshot and after resync", () => {
-    expect(planMessage(snapshot(), true)).toContainEqual({ kind: "refetchAll" });
+    expect(planMessage(snapshot(), true)).toEqual([{ kind: "refetchAll" }]);
     expect(planMessage({ type: "resync" }, false)).toEqual([{ kind: "refetchAll" }]);
   });
 
@@ -228,14 +228,14 @@ describe("createCacheSync", () => {
     expect(queryClient.getQueryData(liveQueries.play(other).queryKey)).toBeUndefined();
   });
 
-  it("refetches everything but the snapshot on refetchAll, dropping pending batches", () => {
+  it("refetches everything but live queries on refetchAll, dropping pending batches", () => {
     queryClient.setQueryData(["get", apiPaths.home], { rows: [] });
-    queryClient.setQueryData(liveQueries.snapshot().queryKey, snapshot());
+    queryClient.setQueryData(liveQueries.play(work).queryKey, { ended: true });
     const sync = createCacheSync(queryClient);
     sync.apply({ kind: "invalidate", path: apiPaths.search });
     sync.apply({ kind: "refetchAll" });
     expect(queryClient.getQueryState(["get", apiPaths.home])?.isInvalidated).toBe(true);
-    expect(queryClient.getQueryState(liveQueries.snapshot().queryKey)?.isInvalidated).toBe(false);
+    expect(queryClient.getQueryState(liveQueries.play(work).queryKey)?.isInvalidated).toBe(false);
   });
 });
 

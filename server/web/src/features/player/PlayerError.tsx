@@ -7,8 +7,7 @@ import { Button } from "@/components/Button";
 import { playerButton } from "@/features/player/PlayerMenu";
 import { mismatchLabel, trackLabel } from "@/i18n/playback";
 import { isTv } from "@/tv/flag";
-import { TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { focusTv } from "@/tv/spatial";
 import type { PlayerFailure } from "./engine/reducer";
 import { useFailureText } from "./useFailureText";
@@ -64,29 +63,29 @@ export function PlayerError({ failure, play, detail, onRetry, onPlayOther, onBac
         )}
         <TvFocusGroup focusKey="player-error" preferredChild="player-error:retry" trap line>
           <div className="mt-2 flex flex-wrap justify-center gap-2">
-            <TvControl focusKey="player-error:retry">
+            <TvFocusable focusKey="player-error:retry">
               <Button variant="primary" onPress={onRetry} autoFocus={!isTv}>
                 {t`Try again`}
               </Button>
-            </TvControl>
+            </TvFocusable>
             {onPlayOther && (
-              <TvControl focusKey="player-error:other">
+              <TvFocusable focusKey="player-error:other">
                 <AriaButton className={secondary} onPress={onPlayOther}>
                   {t`Play another version`}
                 </AriaButton>
-              </TvControl>
+              </TvFocusable>
             )}
-            <TvControl focusKey="player-error:back">
+            <TvFocusable focusKey="player-error:back">
               <AriaButton className={secondary} onPress={onBack}>
                 {t`Back`}
               </AriaButton>
-            </TvControl>
+            </TvFocusable>
             {isAdmin && (
-              <TvControl focusKey="player-error:diagnostics">
+              <TvFocusable focusKey="player-error:diagnostics">
                 <AriaButton className={secondary} onPress={() => setDiagnostics((open) => !open)}>
                   {t`View diagnostics`}
                 </AriaButton>
-              </TvControl>
+              </TvFocusable>
             )}
           </div>
         </TvFocusGroup>

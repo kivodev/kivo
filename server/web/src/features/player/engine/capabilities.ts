@@ -1,15 +1,13 @@
 import type { AudioEntry, Capabilities, CapabilityDelivery, SubtitleEntry, VideoEntry } from "@/api/schemas";
 import { type Browser, currentBrowser } from "@/lib/browser";
 import { deviceSettings } from "@/lib/deviceSettings";
-import { readStoredJson, writeStoredJson } from "@/lib/storage";
 import { isPackaged, isTv } from "@/tv/flag";
 import { avplay, fullHdPanel, hdrPanel } from "@/tv/tizen";
 import { webosHdrPanel } from "@/tv/webos";
 
 // The capability report: what this browser plays, from the media element's
-// canPlayType and the rules Jellyfin's web client keeps for the answers each
-// browser gets wrong. It is computed once at idle after sign-in and cached
-// per browser and app build, so starting playback never waits on it.
+// canPlayType and browser-specific quirks. It is computed once per page load
+// and memoized in memory.
 
 /** The browser's answers, behind an interface so tests can supply their own. */
 export type Probe = {
@@ -345,27 +343,11 @@ function browserProbe(): Probe {
   };
 }
 
-const storageKey = "kivo.capabilities";
-
-// The cache is keyed by the user agent, which changes with every browser
-// update, and by this module's URL, which carries the build's content hash.
-// A build whose rules changed therefore asks again.
-const cacheKey = () => `${navigator.userAgent}\n${import.meta.url}`;
-
-function cached(): Capabilities | undefined {
-  const stored = readStoredJson(storageKey) as { key: string; capabilities: Capabilities } | null | undefined;
-  return stored?.key === cacheKey() ? stored.capabilities : undefined;
-}
-
 let reported: Capabilities | undefined;
 
-/** What this browser plays: cached, or asked once per page. */
+/** What this browser plays, computed once per page load. */
 function browserReport(): Capabilities {
-  reported ??= cached();
-  if (!reported) {
-    reported = report(browserProbe(), currentBrowser());
-    writeStoredJson(storageKey, { key: cacheKey(), capabilities: reported });
-  }
+  reported ??= report(browserProbe(), currentBrowser());
   return reported;
 }
 
@@ -376,18 +358,11 @@ function browserReport(): Capabilities {
  * and the setting are read on every call, so a change to either applies to
  * the next play.
  */
-export async function capabilityReport({ pictureInPicture = false } = {}): Promise<Capabilities> {
+export function capabilityReport({ pictureInPicture = false } = {}): Capabilities {
   const caps = browserReport();
   const capped = capChannels(
     caps,
     outputChannels(deviceSettings().maxAudioChannels, caps, currentBrowser(), isTv, speakerCount()),
   );
   return pictureInPicture ? withoutExternal(capped) : capped;
-}
-
-/** Asks the browser when it's idle, so the first Play doesn't wait for it. */
-export function reportWhenIdle(): void {
-  const run = () => void browserReport();
-  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });
-  else setTimeout(run, 1000);
 }

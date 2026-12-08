@@ -17,8 +17,7 @@ import { describeProblem } from "@/i18n/problems";
 import { browserName, currentBrowser } from "@/lib/browser";
 import { useTvBack } from "@/tv/back";
 import { isPackaged, isTv } from "@/tv/flag";
-import { TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { focusTv } from "@/tv/spatial";
 
 const signInRoute = getRouteApi("/sign-in");
@@ -141,7 +140,7 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
     onCode();
     return true;
   });
-  // OK on a field opens the TV's own keyboard (TvControl).
+  // OK on a field opens the TV's own keyboard (TvFocusable).
   const form = (
     <>
       <SubmitForm
@@ -173,7 +172,7 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
           ) : undefined
         }
       >
-        <TvControl focusKey="signin:username" kind="field">
+        <TvFocusable focusKey="signin:username" kind="field">
           <TextField
             variant="form"
             label={t`Username`}
@@ -186,8 +185,8 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
             enterKeyHint={isTv ? "next" : undefined}
             onKeyDown={isTv ? goesOn("password") : undefined}
           />
-        </TvControl>
-        <TvControl focusKey="signin:password" kind="field">
+        </TvFocusable>
+        <TvFocusable focusKey="signin:password" kind="field">
           <TextField
             variant="form"
             label={t`Password`}
@@ -198,7 +197,7 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
             enterKeyHint={isTv ? "go" : undefined}
             onKeyDown={isTv ? goesOn("submit") : undefined}
           />
-        </TvControl>
+        </TvFocusable>
       </SubmitForm>
       {/* On TV the other way in is a button apart, which leaves room for a two-line error in the safe area. */}
       {!isTv && (
@@ -208,11 +207,11 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
           <span className="h-px flex-1 bg-border" />
         </div>
       )}
-      <TvControl focusKey="signin:code" className="mt-8">
+      <TvFocusable focusKey="signin:code" className="mt-8">
         <Button variant="secondary" className="w-full tv:h-12" onPress={onCode}>
           <Trans>Sign in with another device</Trans>
         </Button>
-      </TvControl>
+      </TvFocusable>
     </>
   );
   return (
@@ -257,22 +256,22 @@ function CodePanel({ header, onPassword }: { header: ReactNode; onPassword: () =
   // find them by.
   const action = isTv ? "secondary" : "ghost";
   const password = (
-    <TvControl focusKey="signin:password">
+    <TvFocusable focusKey="signin:password">
       <Button variant={action} className="tv:h-12 tv:px-8" onPress={onPassword}>
         <Trans>Sign in with password</Trans>
       </Button>
-    </TvControl>
+    </TvFocusable>
   );
   // The packaged app's server may not be one this person can sign in to,
   // so the address screen is a press away, with the kept address to edit.
   const actions = isPackaged ? (
     <div className="flex gap-4">
       {password}
-      <TvControl focusKey="signin:change-server">
+      <TvFocusable focusKey="signin:change-server">
         <Button variant={action} className="tv:h-12 tv:px-8" onPress={() => void router.navigate({ to: "/server" })}>
           <Trans>Change server</Trans>
         </Button>
-      </TvControl>
+      </TvFocusable>
     </div>
   ) : (
     password
@@ -285,11 +284,11 @@ function CodePanel({ header, onPassword }: { header: ReactNode; onPassword: () =
   const failure = error !== undefined && (
     <>
       <FormError>{describeProblem(errorCode(error))}</FormError>
-      <TvControl focusKey="signin:retry">
+      <TvFocusable focusKey="signin:retry">
         <Button className="tv:h-12 tv:px-8" onPress={retry}>
           <Trans>Retry</Trans>
         </Button>
-      </TvControl>
+      </TvFocusable>
     </>
   );
   const pending = <Trans>Getting a code…</Trans>;

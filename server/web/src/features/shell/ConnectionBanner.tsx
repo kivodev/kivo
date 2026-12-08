@@ -6,18 +6,19 @@ import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { isPackaged, isTv } from "@/tv/flag";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 
 /**
  * "Can't reach the server. Reconnecting…" while the server doesn't answer,
  * with Retry now on the web, and the update notice. On TV, with the mini
  * player docked, the notice sits above it.
  */
-export function ConnectionBanner({ docked = false, ...live }: LiveState & { docked?: boolean }) {
-  return <LiveBanner {...live} docked={docked} />;
-}
-
-function LiveBanner({ status, updateAvailable, retryNow, docked }: LiveState & { docked: boolean }) {
+export function ConnectionBanner({
+  status,
+  updateAvailable,
+  retryNow,
+  docked = false,
+}: LiveState & { docked?: boolean }) {
   const server = useSuspenseQuery(setupQueries.state()).data.serverName;
   const unreachable = useServerSilent(status) && status.state === "retrying";
   const reconnecting = server ? (
@@ -73,11 +74,11 @@ function LiveBanner({ status, updateAvailable, retryNow, docked }: LiveState & {
       <div className="px-4 pt-4 sm:px-8">
         <Banner
           action={
-            <TvControl focusKey="banner:reload">
+            <TvFocusable focusKey="banner:reload">
               <Button size="sm" onPress={() => window.location.reload()}>
                 <Trans>Reload</Trans>
               </Button>
-            </TvControl>
+            </TvFocusable>
           }
         >
           <Trans>The server was updated. Reload to use the new version.</Trans>

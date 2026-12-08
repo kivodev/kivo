@@ -7,8 +7,7 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { TvExitOnBack } from "@/components/ExitDialog";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
-import { TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { packagedServer } from "@/tv/packaged";
 import { focusTv } from "@/tv/spatial";
 
@@ -66,16 +65,16 @@ export function UpdateScreen() {
             title={title}
             action={
               <div className="flex justify-center gap-4">
-                <TvControl focusKey="update:retry">
+                <TvFocusable focusKey="update:retry">
                   <Button variant="primary" onPress={() => void retry()}>
                     <Trans>Try again</Trans>
                   </Button>
-                </TvControl>
-                <TvControl focusKey="update:change-server">
+                </TvFocusable>
+                <TvFocusable focusKey="update:change-server">
                   <Button onPress={() => void router.navigate({ to: "/server" })}>
                     <Trans>Change server</Trans>
                   </Button>
-                </TvControl>
+                </TvFocusable>
               </div>
             }
           >

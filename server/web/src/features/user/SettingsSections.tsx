@@ -29,7 +29,7 @@ import {
 } from "@/lib/deviceSettings";
 import { qualityKey, qualityOf } from "@/lib/quality";
 import { isPackaged, isTv } from "@/tv/flag";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import { CreditsDialog } from "./CreditsDialog";
 import { HomeRowOrder, HomeRowsTv } from "./HomeRowOrder";
@@ -310,22 +310,22 @@ export function HomeSection() {
               <span role="alert" className="text-danger">
                 {t`Couldn't save. ${problem}`}
               </span>
-              <TvControl focusKey="home-rows:retry">
+              <TvFocusable focusKey="home-rows:retry">
                 <Button size="sm" variant="ghost" onPress={retry}>
                   <Trans>Retry</Trans>
                 </Button>
-              </TvControl>
+              </TvFocusable>
             </span>
           ) : undefined
         }
       >
         {isTv ? <HomeRowsTv rows={rows} onChange={save} /> : <HomeRowOrder rows={rows} onChange={save} />}
         <SettingsRow label={<Trans>Reset Home</Trans>}>
-          <TvControl focusKey="home-rows:reset">
+          <TvFocusable focusKey="home-rows:reset">
             <Button size="sm" variant="ghost" onPress={resetHome}>
               <Trans>Reset</Trans>
             </Button>
-          </TvControl>
+          </TvFocusable>
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>
@@ -348,11 +348,11 @@ export function LibrariesSection() {
                 <span role="alert" className="text-danger">
                   {t`Couldn't save. ${problem}`}
                 </span>
-                <TvControl focusKey="libraries:retry">
+                <TvFocusable focusKey="libraries:retry">
                   <Button size="sm" variant="ghost" onPress={() => saving.retry(libraries)}>
                     <Trans>Retry</Trans>
                   </Button>
-                </TvControl>
+                </TvFocusable>
               </span>
             ) : (
               <Trans>Unchecked libraries are hidden from the sidebar.</Trans>
@@ -398,9 +398,9 @@ export function AboutSection() {
         >
           <div className="flex justify-center px-4 py-6">
             {/* Focus stops here so the page scrolls to the code. */}
-            <TvControl focusKey="about:address" onPress={() => {}}>
+            <TvFocusable focusKey="about:address">
               <ServerAddress address={address} />
-            </TvControl>
+            </TvFocusable>
           </div>
         </SettingsCard>
       )}

@@ -6,7 +6,7 @@ import { DragHandle, ReorderList } from "@/components/ReorderList";
 import { SettingsRow, settingsCardClass } from "@/components/SettingsLayout";
 import { Switch } from "@/components/Switch";
 import { useHomeRowTitle } from "@/features/home/useHomeRowTitle";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable } from "@/tv/focus";
 
 type Props = {
   rows: HomeRowInfo[];
@@ -90,7 +90,7 @@ export function HomeRowsTv({ rows, onChange }: Props) {
             }
           >
             <span className="flex items-center gap-2">
-              <TvControl focusKey={`home-row:${row.id}:up`}>
+              <TvFocusable focusKey={`home-row:${row.id}:up`}>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -100,8 +100,8 @@ export function HomeRowsTv({ rows, onChange }: Props) {
                 >
                   <Icon name="chevronUp" className="size-4" />
                 </Button>
-              </TvControl>
-              <TvControl focusKey={`home-row:${row.id}:down`}>
+              </TvFocusable>
+              <TvFocusable focusKey={`home-row:${row.id}:down`}>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -111,7 +111,7 @@ export function HomeRowsTv({ rows, onChange }: Props) {
                 >
                   <Icon name="chevronDown" className="size-4" />
                 </Button>
-              </TvControl>
+              </TvFocusable>
               <Switch
                 aria-label={t`Shown: ${name}`}
                 isSelected={row.shown}

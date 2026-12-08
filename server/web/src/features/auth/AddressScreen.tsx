@@ -10,8 +10,7 @@ import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { useTvBack } from "@/tv/back";
-import { TvFocusGroup } from "@/tv/focus";
-import { TvControl } from "@/tv/forms/TvControl";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { packagedServer, setPackagedServer } from "@/tv/packaged";
 import { focusTv } from "@/tv/spatial";
 import { addressCandidates, type ServerAddress } from "./address";
@@ -242,7 +241,7 @@ export function AddressScreen() {
             submitFocusKey="address:open"
             onSubmit={() => void open()}
           >
-            <TvControl focusKey="address:field" kind="field">
+            <TvFocusable focusKey="address:field" kind="field">
               <TextField
                 variant="form"
                 label={t`Address`}
@@ -255,7 +254,7 @@ export function AddressScreen() {
                 value={text}
                 onChange={setText}
               />
-            </TvControl>
+            </TvFocusable>
           </SubmitForm>
           {/* Room for a message is kept, so the field and Open stay put as one shows. */}
           <div className="flex min-h-15 flex-col gap-4">{message}</div>

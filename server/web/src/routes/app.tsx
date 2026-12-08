@@ -1,6 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { createRoute, lazyRouteComponent, redirect } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { z } from "zod";
 import { bookQueries } from "@/api/books";
 import { historyQueries } from "@/api/history";
@@ -41,11 +40,6 @@ export const authedRoute = createRoute({
 });
 
 function AuthedLayout() {
-  // What this browser can play is measured once it's idle after sign-in,
-  // so Play doesn't wait for it.
-  useEffect(() => {
-    void import("@/features/player/engine/capabilities").then((m) => m.reportWhenIdle());
-  }, []);
   return (
     <BookPlayerProvider>
       <AppShell />

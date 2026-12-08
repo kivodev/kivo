@@ -16,10 +16,6 @@ msgstr "Add folder"
 msgid "Publisher"
 msgstr "Publisher"
 
-#: src/features/admin/problemActions.ts
-msgid "See the test encode error in Logs."
-msgstr "See the test encode error in Logs."
-
 #: src/components/PersonCard.tsx
 #: src/features/browse/FilterPanel.tsx
 #: src/features/lists/smartLabels.ts
@@ -386,14 +382,6 @@ msgstr "SDH"
 msgid "Year"
 msgstr "Year"
 
-#: src/features/admin/problemActions.ts
-msgid "Free up space on the cache disk."
-msgstr "Free up space on the cache disk."
-
-#: src/features/admin/problemActions.ts
-msgid "If this repeats, update the driver or choose another accelerator."
-msgstr "If this repeats, update the driver or choose another accelerator."
-
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Uploaded"
 msgstr "Uploaded"
@@ -401,10 +389,6 @@ msgstr "Uploaded"
 #: src/features/lists/smartLabels.ts
 msgid "on or before"
 msgstr "on or before"
-
-#: src/features/admin/problemActions.ts
-msgid "See who tried in Activity. If it wasn't them, change the user's password."
-msgstr "See who tried in Activity. If it wasn't them, change the user's password."
 
 #: src/features/admin/TranscodingScreen.tsx
 msgid "Decoding on CPU"
@@ -1098,10 +1082,6 @@ msgstr "Fix"
 msgid "Refreshing"
 msgstr "Refreshing"
 
-#: src/features/admin/problemActions.ts
-msgid "Re-enter the provider's API key in General settings."
-msgstr "Re-enter the provider's API key in General settings."
-
 #: src/features/browse/CountLine.tsx
 msgid "collections"
 msgstr "collections"
@@ -1701,10 +1681,6 @@ msgstr "This key has admin access. Send it in an <0>Authorization: Bearer</0> he
 msgid "Enable account"
 msgstr "Enable account"
 
-#: src/features/admin/problemActions.ts
-msgid "In Transcoding settings, choose Automatic or an accelerator that passed testing."
-msgstr "In Transcoding settings, choose Automatic or an accelerator that passed testing."
-
 #: src/features/admin/EditFieldsDialog.tsx
 msgid "Sort title"
 msgstr "Sort title"
@@ -2085,10 +2061,6 @@ msgstr "Runtime: {runtime}"
 msgid "Or a provider ID, such as tmdb-438631."
 msgstr "Or a provider ID, such as tmdb-438631."
 
-#: src/features/admin/problemActions.ts
-msgid "See the fix in Transcoding settings."
-msgstr "See the fix in Transcoding settings."
-
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Logo"
 msgstr "Logo"
@@ -2157,10 +2129,6 @@ msgstr "Remembered for this show"
 #: src/features/admin/ApiKeysScreen.tsx
 msgid "API key"
 msgstr "API key"
-
-#: src/features/admin/problemActions.ts
-msgid "Set a working tmdb_key in server.toml or KIVO_TMDB_KEY, then restart the server."
-msgstr "Set a working tmdb_key in server.toml or KIVO_TMDB_KEY, then restart the server."
 
 #: src/features/libraries/LibrarySetup.tsx
 msgid "Add another library"
@@ -2762,10 +2730,6 @@ msgstr "{field}: {actual}, none declared"
 msgid "Rescan libraries"
 msgstr "Rescan libraries"
 
-#: src/features/admin/problemActions.ts
-msgid "Raise fs.inotify.max_user_watches on the host to watch every folder."
-msgstr "Raise fs.inotify.max_user_watches on the host to watch every folder."
-
 #: src/features/admin/runNotices.ts
 msgid "{name} finished"
 msgstr "{name} finished"
@@ -2908,10 +2872,6 @@ msgstr "Random"
 msgid "A to Z"
 msgstr "A to Z"
 
-#: src/features/admin/problemActions.ts
-msgid "Enter an OpenSubtitles API key in General settings, or turn off subtitle downloads for the library."
-msgstr "Enter an OpenSubtitles API key in General settings, or turn off subtitle downloads for the library."
-
 #. placeholder {0}: status.text
 #: src/features/auth/AddressScreen.tsx
 msgid "Opening {0}…"
@@ -3006,10 +2966,6 @@ msgstr "Enable"
 msgid "{maxStreams, plural, one {Up to # stream} other {Up to # streams}}"
 msgstr "{maxStreams, plural, one {Up to # stream} other {Up to # streams}}"
 
-#: src/features/admin/problemActions.ts
-msgid "Turn hardware acceleration back on in Transcoding settings."
-msgstr "Turn hardware acceleration back on in Transcoding settings."
-
 #: src/features/browse/CountLine.tsx
 msgid "finished"
 msgstr "finished"
@@ -3083,10 +3039,6 @@ msgstr "Use address ranges such as 192.168.1.0/24, separated by commas."
 #: src/features/user/SettingsSections.tsx
 msgid "Original language"
 msgstr "Original language"
-
-#: src/features/admin/problemActions.ts
-msgid "Re-enter the OpenSubtitles username and password in General settings."
-msgstr "Re-enter the OpenSubtitles username and password in General settings."
 
 #: src/features/admin/GeneralSettingsScreen.tsx
 msgid "Server name"
@@ -3181,10 +3133,6 @@ msgstr "Task"
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Refresh metadata"
 msgstr "Refresh metadata"
-
-#: src/features/admin/problemActions.ts
-msgid "Move the symlink targets into the library folder, or remove the symlinks."
-msgstr "Move the symlink targets into the library folder, or remove the symlinks."
 
 #: src/features/admin/MissingFilesScreen.tsx
 msgid "Forget every missing file in {name}?"
@@ -3526,10 +3474,6 @@ msgstr "Stop {name}"
 #: src/features/lists/smartLabels.ts
 msgid "at most"
 msgstr "at most"
-
-#: src/features/admin/problemActions.ts
-msgid "Check that the disk or share is mounted, then scan the library again."
-msgstr "Check that the disk or share is mounted, then scan the library again."
 
 #: src/features/player/UpNextCard.tsx
 msgid "Up next"
@@ -4483,10 +4427,6 @@ msgstr "Create invite link"
 #: src/components/ExitDialog.tsx
 msgid "Exit Kivo?"
 msgstr "Exit Kivo?"
-
-#: src/features/admin/problemActions.ts
-msgid "Move the data folder to a local disk."
-msgstr "Move the data folder to a local disk."
 
 #: src/features/home/useHomeRowTitle.ts
 msgid "Continue Listening"
