@@ -33,40 +33,6 @@ import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.io.IOException
 
-/** What makes the app pick a server's address again. */
-internal enum class AddressChange {
-    /** The device's network changed: another Wi-Fi, cellular, a VPN on or off. */
-    Network,
-
-    /** A request got no answer at the address in use. */
-    NoAnswer,
-
-    /** The app came to the foreground. */
-    Foreground,
-
-    /** A request would carry the session's token, and the address in use may not be trusted with it now. */
-    Untrusted,
-}
-
-/**
- * The device's network attachments, counted: each change the platform
- * reports starts a new one ([changed]). A plain-HTTP address proven on an
- * earlier one is trusted no longer. Any thread.
- */
-internal class NetworkEpoch {
-    private val mutable = MutableStateFlow(0)
-
-    /** The attachment now, counting from 0. */
-    val epoch: StateFlow<Int> = mutable.asStateFlow()
-
-    val now: Int get() = mutable.value
-
-    fun changed() = mutable.update { it + 1 }
-}
-
-/** No address of the server may be trusted with the session's token now, so a request that would carry it isn't sent. */
-internal class UntrustedAddress : IOException("no address of the server may be trusted with the session now")
-
 /**
  * Where a server is reached now ([current]), among the addresses it gives,
  * and picking again as the situation changes ([repick]): a local or private
@@ -306,6 +272,40 @@ internal class ServerAddress(
     private fun matchingBase(url: URLBuilder): Url? =
         known.value.filter { it.covers(url) }.maxByOrNull { it.encodedPath.trimEnd('/').length }
 }
+
+/** What makes the app pick a server's address again. */
+internal enum class AddressChange {
+    /** The device's network changed: another Wi-Fi, cellular, a VPN on or off. */
+    Network,
+
+    /** A request got no answer at the address in use. */
+    NoAnswer,
+
+    /** The app came to the foreground. */
+    Foreground,
+
+    /** A request would carry the session's token, and the address in use may not be trusted with it now. */
+    Untrusted,
+}
+
+/**
+ * The device's network attachments, counted: each change the platform
+ * reports starts a new one ([changed]). A plain-HTTP address proven on an
+ * earlier one is trusted no longer. Any thread.
+ */
+internal class NetworkEpoch {
+    private val mutable = MutableStateFlow(0)
+
+    /** The attachment now, counting from 0. */
+    val epoch: StateFlow<Int> = mutable.asStateFlow()
+
+    val now: Int get() = mutable.value
+
+    fun changed() = mutable.update { it + 1 }
+}
+
+/** No address of the server may be trusted with the session's token now, so a request that would carry it isn't sent. */
+internal class UntrustedAddress : IOException("no address of the server may be trusted with the session now")
 
 /** How long a pick waits, after its first answer, for a local address to answer too. */
 internal val PICK_GRACE: Duration = 400.milliseconds

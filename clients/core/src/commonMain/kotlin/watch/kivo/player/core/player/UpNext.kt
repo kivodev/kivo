@@ -1,48 +1,5 @@
 package watch.kivo.player.core.player
 
-/** Seconds up next counts down at the final credits before the next episode plays. */
-internal const val UP_NEXT_COUNTDOWN_SECONDS = 10
-
-/** An episode shorter than this has no up next card. */
-internal const val UP_NEXT_MIN_EPISODE_MS = 10 * 60_000L
-
-/** Up next appears only with at least this long left, so a seek to the last moments doesn't bring it. */
-internal const val UP_NEXT_MIN_LEFT_MS = 20_000L
-
-/**
- * Where up next appears in an episode of [durationMs]: 30 seconds before
- * the end, 35 for an episode of 40 minutes or more, 40 for 50 minutes or
- * more, or where final credits start ([creditsStartMs]) if
- * that's sooner; null for one shorter than 10 minutes.
- */
-internal fun upNextAtMs(durationMs: Long, creditsStartMs: Long? = null): Long? {
-    if (durationMs < UP_NEXT_MIN_EPISODE_MS) return null
-    val leadMs = when {
-        durationMs >= 50 * 60_000L -> 40_000L
-        durationMs >= 40 * 60_000L -> 35_000L
-        else -> 30_000L
-    }
-    return minOf(durationMs - leadMs, creditsStartMs ?: Long.MAX_VALUE)
-}
-
-/** Up next's card in an episode with a next one. */
-enum class UpNextPhase {
-    /** Before the card's time, or a seek back before it. */
-    Hidden,
-
-    /** Counting down to the next episode: 10 seconds at the credits, otherwise the seconds left in the episode. */
-    CountingDown,
-
-    /** With the user's autoplay off: no countdown, waiting for Play now, with nothing playing on at the end. */
-    Waiting,
-
-    /** Hidden for the rest of the episode, which still plays on at its end, as autoplay allows. */
-    Dismissed,
-
-    /** After three episodes without input: waiting for an answer, with nothing playing on. */
-    StillWatching,
-}
-
 /**
  * Up next's card for one episode with a next one: the phase and the
  * seconds left to count, as a player's [watch.kivo.player.core.player.PlayerUi]
@@ -89,6 +46,49 @@ data class UpNext(val phase: UpNextPhase, val secondsLeft: Int, val atCredits: B
 
     /** The episode ended with nothing playing on: the card shows in [phase], Waiting or StillWatching, until answered. */
     internal fun waits(phase: UpNextPhase): UpNext = UpNext(phase, UP_NEXT_COUNTDOWN_SECONDS)
+}
+
+/** Seconds up next counts down at the final credits before the next episode plays. */
+internal const val UP_NEXT_COUNTDOWN_SECONDS = 10
+
+/** An episode shorter than this has no up next card. */
+internal const val UP_NEXT_MIN_EPISODE_MS = 10 * 60_000L
+
+/** Up next appears only with at least this long left, so a seek to the last moments doesn't bring it. */
+internal const val UP_NEXT_MIN_LEFT_MS = 20_000L
+
+/**
+ * Where up next appears in an episode of [durationMs]: 30 seconds before
+ * the end, 35 for an episode of 40 minutes or more, 40 for 50 minutes or
+ * more, or where final credits start ([creditsStartMs]) if
+ * that's sooner; null for one shorter than 10 minutes.
+ */
+internal fun upNextAtMs(durationMs: Long, creditsStartMs: Long? = null): Long? {
+    if (durationMs < UP_NEXT_MIN_EPISODE_MS) return null
+    val leadMs = when {
+        durationMs >= 50 * 60_000L -> 40_000L
+        durationMs >= 40 * 60_000L -> 35_000L
+        else -> 30_000L
+    }
+    return minOf(durationMs - leadMs, creditsStartMs ?: Long.MAX_VALUE)
+}
+
+/** Up next's card in an episode with a next one. */
+enum class UpNextPhase {
+    /** Before the card's time, or a seek back before it. */
+    Hidden,
+
+    /** Counting down to the next episode: 10 seconds at the credits, otherwise the seconds left in the episode. */
+    CountingDown,
+
+    /** With the user's autoplay off: no countdown, waiting for Play now, with nothing playing on at the end. */
+    Waiting,
+
+    /** Hidden for the rest of the episode, which still plays on at its end, as autoplay allows. */
+    Dismissed,
+
+    /** After three episodes without input: waiting for an answer, with nothing playing on. */
+    StillWatching,
 }
 
 /** The whole seconds left in an episode of [durationMs] at [positionMs]. */

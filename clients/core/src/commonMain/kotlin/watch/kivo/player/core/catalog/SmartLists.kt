@@ -17,6 +17,121 @@ import watch.kivo.player.api.models.WorkQuery
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+/** Building and reading the smart list builder's rules. */
+object SmartLists {
+    /** The sort key that isn't a field. */
+    const val RANDOM_SORT = "random"
+
+    /** The field the Libraries row saves its choice under. */
+    const val LIBRARY_FIELD = "library"
+
+    /** A draft of [query] named [name], or of a new list when null. */
+    fun draft(name: String, query: WorkQuery?, fields: List<WorkField>): SmartListDraft {
+        val base = SmartListDraft(name, query?.kinds ?: NEW_LIST_KINDS, sort = query?.sort.orEmpty(), maxWorks = query?.maxWorks)
+        val root = query?.where ?: return base
+        val saved = root.rules.orEmpty()
+        val libraryAt = if (root.match == RuleGroupMatch.All) saved.indexOfFirst { it.field == LIBRARY_FIELD && it.op == ANY_OF } else -1
+        return base.copy(
+            match = root.match,
+            libraries = saved.getOrNull(libraryAt)?.propertyValues.orEmpty().toSet(),
+            rules = saved.filterIndexed { index, _ -> index != libraryAt }.map { ruleDraft(it, fields) },
+            groups = root.groups.orEmpty().map { group -> GroupDraft(group.match, group.rules.orEmpty().map { ruleDraft(it, fields) }) },
+        )
+    }
+
+    /** [rule] as the builder holds it, typed by its field in [fields]. */
+    fun ruleDraft(rule: Rule, fields: List<WorkField>): RuleDraft {
+        val field = fields.firstOrNull { it.field == rule.field }
+        val arity = field?.ops?.firstOrNull { it.op == rule.op }?.arity ?: -1
+        return RuleDraft(rule.field, rule.op, arity, field?.type ?: WorkFieldType.Unknown, rule.propertyValues.orEmpty())
+    }
+
+    /** Why a builder can't edit [query], or null if it can. */
+    fun refusal(query: WorkQuery, fields: List<WorkField>): SmartListRefusal? {
+        if ((query.version ?: 0) > QUERY_VERSION) return SmartListRefusal.NewerVersion
+        val rules = query.where?.let(::rulesOf).orEmpty()
+        val knownRules = rules.all { rule -> fields.any { it.field == rule.field && it.ops.any { op -> op.op == rule.op } } }
+        val knownSorts = query.sort.orEmpty().all { key -> key.field == RANDOM_SORT || fields.any { it.field == key.field && it.sortable } }
+        return if (knownRules && knownSorts && knownValues(query)) null else SmartListRefusal.UnknownField
+    }
+
+    /** Whether [query] holds no kind, match or direction this version doesn't know: saving one would lose it. */
+    private fun knownValues(query: WorkQuery): Boolean =
+        WorkKind.Unknown !in query.kinds &&
+            query.where?.let(::groupsOf).orEmpty().none { it.match == RuleGroupMatch.Unknown } &&
+            query.sort.orEmpty().none { it.direction == SortDirection.Unknown }
+
+    private fun rulesOf(group: RuleGroup): List<Rule> = group.rules.orEmpty() + group.groups.orEmpty().flatMap(::rulesOf)
+
+    private fun groupsOf(group: RuleGroup): List<RuleGroup> = listOf(group) + group.groups.orEmpty().flatMap(::groupsOf)
+
+    /** A rule on [field] with its first operator, its values not chosen yet; null when it has no operators. */
+    fun blankRule(field: WorkField): RuleDraft? = field.ops.firstOrNull()?.let { op -> RuleDraft(field.field, op.op, op.arity, field.type, slots(op.arity)) }
+
+    /** A group matching any, with one blank rule on [field]. */
+    fun blankGroup(field: WorkField): GroupDraft = GroupDraft(RuleGroupMatch.Any, listOfNotNull(blankRule(field)))
+
+    /** The query for [grid], a library of [libraryKind]: the kinds it lists, its library, its filters and sort, for Save as Smart List. */
+    internal fun fromGrid(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
+        val query = gridQuery(grid, libraryKind)
+        val library = Rule(LIBRARY_FIELD, ANY_OF, listOf(grid.libraryId))
+        return query.copy(where = RuleGroup(RuleGroupMatch.All, listOf(library) + query.where?.rules.orEmpty()))
+    }
+
+    /** The query of [grid]'s works, read in its library of [libraryKind]: the kind it lists, its filters and its sort. */
+    internal fun gridQuery(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
+        val rules = buildList {
+            grid.played?.let { add(Rule("playState", ANY_OF, listOf(it.value))) }
+            grid.genres?.takeIf { it.isNotEmpty() }?.let { add(Rule("genre", ANY_OF, it)) }
+            yearRule(grid.yearFrom, grid.yearTo)?.let(::add)
+            grid.contentRatings?.takeIf { it.isNotEmpty() }?.let { add(Rule("contentRating", ANY_OF, it)) }
+            grid.resolutions?.takeIf { it.isNotEmpty() }?.let { add(Rule("resolution", ANY_OF, it.map { r -> r.value }.sorted())) }
+            grid.dynamicRanges?.takeIf { it.isNotEmpty() }?.let { add(Rule("dynamicRange", ANY_OF, it.map { r -> r.value }.sorted())) }
+            grid.narratorId?.let { add(Rule("narrator", ANY_OF, listOf(it))) }
+        }
+        val kind = when (libraryKind) {
+            LibraryKind.Movies -> WorkKind.Movie
+            LibraryKind.Shows -> WorkKind.Series
+            LibraryKind.Audiobooks -> WorkKind.Book
+            else -> WorkKind.Video
+        }
+        val where = if (rules.isEmpty()) null else RuleGroup(RuleGroupMatch.All, rules)
+        return WorkQuery(listOf(kind), where = where, sort = listOf(SortKey((grid.sort ?: GridSort.Title).value)))
+    }
+
+    /** The rule for the years [from] to [to], either open; null for neither. */
+    private fun yearRule(from: Int?, to: Int?): Rule? = when {
+        from != null && to != null -> Rule("year", "between", listOf(from.toString(), to.toString()))
+        from != null -> Rule("year", "gte", listOf(from.toString()))
+        to != null -> Rule("year", "lte", listOf(to.toString()))
+        else -> null
+    }
+
+    /** Whether [op] takes a period: a count of days, weeks, months or years, held as P30D. */
+    fun isPeriod(op: String): Boolean = op == "within" || op == "notWithin"
+
+    /** The digits of a period value, "30" of "P30D"; empty for an empty one. */
+    fun periodAmount(value: String): String = value.drop(1).dropLast(1)
+
+    /** The unit of a period value, D, W, M or Y; D for none yet. */
+    fun periodUnit(value: String?): String = value?.lastOrNull()?.toString() ?: "D"
+
+    /** The period value of [amount] digits in [unit], empty for no digits. */
+    fun period(amount: String, unit: String): String = if (amount.isEmpty()) "" else "P$amount$unit"
+
+    /** The key of a [value] of [field] in a names map. */
+    fun nameKey(field: String, value: String): String = "$field/$value"
+
+    /** Each field among [fields] that names its values, with [query]'s values of it. */
+    internal fun valuesToName(query: WorkQuery, fields: List<WorkField>): Map<String, Set<String>> {
+        val named = fields.filter { it.valueSource != null }.map { it.field }.toSet()
+        return query.where?.let(::rulesOf).orEmpty()
+            .filter { it.field in named }
+            .groupBy { it.field }
+            .mapValues { (_, rules) -> rules.flatMap { it.propertyValues.orEmpty() }.toSet() }
+    }
+}
+
 /** The orders a manual list is shown in. */
 object ListSorts {
     /** A manual list's sort, [ListSort.Custom] for one this app doesn't know; null for a smart list, which has none. */
@@ -147,121 +262,6 @@ data class SmartListDraft(
     fun removingGroup(id: String): SmartListDraft = copy(groups = groups.filter { it.id != id })
 
     fun withGroupMatch(id: String, match: RuleGroupMatch): SmartListDraft = copy(groups = groups.map { if (it.id == id) it.copy(match = match) else it })
-}
-
-/** Building and reading the smart list builder's rules. */
-object SmartLists {
-    /** The sort key that isn't a field. */
-    const val RANDOM_SORT = "random"
-
-    /** The field the Libraries row saves its choice under. */
-    const val LIBRARY_FIELD = "library"
-
-    /** A draft of [query] named [name], or of a new list when null. */
-    fun draft(name: String, query: WorkQuery?, fields: List<WorkField>): SmartListDraft {
-        val base = SmartListDraft(name, query?.kinds ?: NEW_LIST_KINDS, sort = query?.sort.orEmpty(), maxWorks = query?.maxWorks)
-        val root = query?.where ?: return base
-        val saved = root.rules.orEmpty()
-        val libraryAt = if (root.match == RuleGroupMatch.All) saved.indexOfFirst { it.field == LIBRARY_FIELD && it.op == ANY_OF } else -1
-        return base.copy(
-            match = root.match,
-            libraries = saved.getOrNull(libraryAt)?.propertyValues.orEmpty().toSet(),
-            rules = saved.filterIndexed { index, _ -> index != libraryAt }.map { ruleDraft(it, fields) },
-            groups = root.groups.orEmpty().map { group -> GroupDraft(group.match, group.rules.orEmpty().map { ruleDraft(it, fields) }) },
-        )
-    }
-
-    /** [rule] as the builder holds it, typed by its field in [fields]. */
-    fun ruleDraft(rule: Rule, fields: List<WorkField>): RuleDraft {
-        val field = fields.firstOrNull { it.field == rule.field }
-        val arity = field?.ops?.firstOrNull { it.op == rule.op }?.arity ?: -1
-        return RuleDraft(rule.field, rule.op, arity, field?.type ?: WorkFieldType.Unknown, rule.propertyValues.orEmpty())
-    }
-
-    /** Why a builder can't edit [query], or null if it can. */
-    fun refusal(query: WorkQuery, fields: List<WorkField>): SmartListRefusal? {
-        if ((query.version ?: 0) > QUERY_VERSION) return SmartListRefusal.NewerVersion
-        val rules = query.where?.let(::rulesOf).orEmpty()
-        val knownRules = rules.all { rule -> fields.any { it.field == rule.field && it.ops.any { op -> op.op == rule.op } } }
-        val knownSorts = query.sort.orEmpty().all { key -> key.field == RANDOM_SORT || fields.any { it.field == key.field && it.sortable } }
-        return if (knownRules && knownSorts && knownValues(query)) null else SmartListRefusal.UnknownField
-    }
-
-    /** Whether [query] holds no kind, match or direction this version doesn't know: saving one would lose it. */
-    private fun knownValues(query: WorkQuery): Boolean =
-        WorkKind.Unknown !in query.kinds &&
-            query.where?.let(::groupsOf).orEmpty().none { it.match == RuleGroupMatch.Unknown } &&
-            query.sort.orEmpty().none { it.direction == SortDirection.Unknown }
-
-    private fun rulesOf(group: RuleGroup): List<Rule> = group.rules.orEmpty() + group.groups.orEmpty().flatMap(::rulesOf)
-
-    private fun groupsOf(group: RuleGroup): List<RuleGroup> = listOf(group) + group.groups.orEmpty().flatMap(::groupsOf)
-
-    /** A rule on [field] with its first operator, its values not chosen yet; null when it has no operators. */
-    fun blankRule(field: WorkField): RuleDraft? = field.ops.firstOrNull()?.let { op -> RuleDraft(field.field, op.op, op.arity, field.type, slots(op.arity)) }
-
-    /** A group matching any, with one blank rule on [field]. */
-    fun blankGroup(field: WorkField): GroupDraft = GroupDraft(RuleGroupMatch.Any, listOfNotNull(blankRule(field)))
-
-    /** The query for [grid], a library of [libraryKind]: the kinds it lists, its library, its filters and sort, for Save as Smart List. */
-    internal fun fromGrid(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
-        val query = gridQuery(grid, libraryKind)
-        val library = Rule(LIBRARY_FIELD, ANY_OF, listOf(grid.libraryId))
-        return query.copy(where = RuleGroup(RuleGroupMatch.All, listOf(library) + query.where?.rules.orEmpty()))
-    }
-
-    /** The query of [grid]'s works, read in its library of [libraryKind]: the kind it lists, its filters and its sort. */
-    internal fun gridQuery(grid: GridQuery, libraryKind: LibraryKind?): WorkQuery {
-        val rules = buildList {
-            grid.played?.let { add(Rule("playState", ANY_OF, listOf(it.value))) }
-            grid.genres?.takeIf { it.isNotEmpty() }?.let { add(Rule("genre", ANY_OF, it)) }
-            yearRule(grid.yearFrom, grid.yearTo)?.let(::add)
-            grid.contentRatings?.takeIf { it.isNotEmpty() }?.let { add(Rule("contentRating", ANY_OF, it)) }
-            grid.resolutions?.takeIf { it.isNotEmpty() }?.let { add(Rule("resolution", ANY_OF, it.map { r -> r.value }.sorted())) }
-            grid.dynamicRanges?.takeIf { it.isNotEmpty() }?.let { add(Rule("dynamicRange", ANY_OF, it.map { r -> r.value }.sorted())) }
-            grid.narratorId?.let { add(Rule("narrator", ANY_OF, listOf(it))) }
-        }
-        val kind = when (libraryKind) {
-            LibraryKind.Movies -> WorkKind.Movie
-            LibraryKind.Shows -> WorkKind.Series
-            LibraryKind.Audiobooks -> WorkKind.Book
-            else -> WorkKind.Video
-        }
-        val where = if (rules.isEmpty()) null else RuleGroup(RuleGroupMatch.All, rules)
-        return WorkQuery(listOf(kind), where = where, sort = listOf(SortKey((grid.sort ?: GridSort.Title).value)))
-    }
-
-    /** The rule for the years [from] to [to], either open; null for neither. */
-    private fun yearRule(from: Int?, to: Int?): Rule? = when {
-        from != null && to != null -> Rule("year", "between", listOf(from.toString(), to.toString()))
-        from != null -> Rule("year", "gte", listOf(from.toString()))
-        to != null -> Rule("year", "lte", listOf(to.toString()))
-        else -> null
-    }
-
-    /** Whether [op] takes a period: a count of days, weeks, months or years, held as P30D. */
-    fun isPeriod(op: String): Boolean = op == "within" || op == "notWithin"
-
-    /** The digits of a period value, "30" of "P30D"; empty for an empty one. */
-    fun periodAmount(value: String): String = value.drop(1).dropLast(1)
-
-    /** The unit of a period value, D, W, M or Y; D for none yet. */
-    fun periodUnit(value: String?): String = value?.lastOrNull()?.toString() ?: "D"
-
-    /** The period value of [amount] digits in [unit], empty for no digits. */
-    fun period(amount: String, unit: String): String = if (amount.isEmpty()) "" else "P$amount$unit"
-
-    /** The key of a [value] of [field] in a names map. */
-    fun nameKey(field: String, value: String): String = "$field/$value"
-
-    /** Each field among [fields] that names its values, with [query]'s values of it. */
-    internal fun valuesToName(query: WorkQuery, fields: List<WorkField>): Map<String, Set<String>> {
-        val named = fields.filter { it.valueSource != null }.map { it.field }.toSet()
-        return query.where?.let(::rulesOf).orEmpty()
-            .filter { it.field in named }
-            .groupBy { it.field }
-            .mapValues { (_, rules) -> rules.flatMap { it.propertyValues.orEmpty() }.toSet() }
-    }
 }
 
 private const val ANY_OF = "anyOf"

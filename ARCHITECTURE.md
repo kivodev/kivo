@@ -116,14 +116,13 @@ A change the user makes returns done or a problem rather than throwing, so every
 
 The core talks to the server through the generated `:openapi` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
 
-Its packages under `com.mmcdole.kivo.core` are arranged in layers, enforced by `ArchTest` (including that every domain package stays strictly off the network):
+Its packages under `watch.kivo.player.core` are arranged in layers, enforced by `ArchTest` (including that every domain package stays strictly off the network):
 
 ```
- apple      AppleDevice wiring
- session    KivoClient, KivoSession, Session*, screen models (VideoPlayer, BookPlayerModel, CastRemote, LibraryGrid, WorkPage)
- transport  downloads (SQLDelight store, transfers, offline play)  live  discovery  auth
- domain     player  books  cast  data  display  settings  (all 100% offline)
- leaves     (root)  caps
+ session    KivoClient, KivoSession, Session*, AppleDevice, GridPager, SavedGrids, Known, screen models (VideoPlayer, BookPlayerModel, CastRemote, LibraryGrid, WorkPage)
+ transport  downloads (SQLDelight store, transfers, offline play)  server (connection, address trust, discovery, live events, reachability, bandwidth, compatibility, sign-in)
+ domain     player  books  cast  catalog  display  settings  (all 100% offline)
+ leaves     (root: Load, Done, RequestProblem, internal helpers)  caps
 ```
 
 ### The clients

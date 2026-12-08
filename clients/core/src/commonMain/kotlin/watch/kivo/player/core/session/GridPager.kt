@@ -25,34 +25,6 @@ import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 
-/** A card of a grid: a work, or a library's collection, author or book series. */
-sealed class GridItem {
-    abstract val id: String
-
-    data class Work(val work: WorkSummary) : GridItem() {
-        override val id: String get() = work.id
-    }
-
-    data class Collection(val collection: CollectionSummary) : GridItem() {
-        override val id: String get() = collection.id
-    }
-
-    data class Author(val author: PersonSummary) : GridItem() {
-        override val id: String get() = author.id
-    }
-
-    data class BookSeries(val series: BookSeriesSummary) : GridItem() {
-        override val id: String get() = series.id
-    }
-}
-
-/**
- * A page of a grid as the server answers it: its items, the grid's total,
- * which a grid of works has on its first page only, and on the first page
- * in letter order the letter rail's starts.
- */
-internal class GridPage(val items: List<GridItem>, val total: Int?, val letters: List<LetterStart>?)
-
 /**
  * A grid too long to read at once, such as a library's works or its
  * authors, paged by position: the pages a client asks for ([load]) as its grid comes to rest
@@ -258,6 +230,34 @@ class GridPager internal constructor(
         const val RETRIES = 5
     }
 }
+
+/** A card of a grid: a work, or a library's collection, author or book series. */
+sealed class GridItem {
+    abstract val id: String
+
+    data class Work(val work: WorkSummary) : GridItem() {
+        override val id: String get() = work.id
+    }
+
+    data class Collection(val collection: CollectionSummary) : GridItem() {
+        override val id: String get() = collection.id
+    }
+
+    data class Author(val author: PersonSummary) : GridItem() {
+        override val id: String get() = author.id
+    }
+
+    data class BookSeries(val series: BookSeriesSummary) : GridItem() {
+        override val id: String get() = series.id
+    }
+}
+
+/**
+ * A page of a grid as the server answers it: its items, the grid's total,
+ * which a grid of works has on its first page only, and on the first page
+ * in letter order the letter rail's starts.
+ */
+internal class GridPage(val items: List<GridItem>, val total: Int?, val letters: List<LetterStart>?)
 
 /**
  * A [GridPager] grid as read so far: how many items it has, null until

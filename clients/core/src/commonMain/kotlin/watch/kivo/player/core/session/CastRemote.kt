@@ -30,64 +30,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** Why a cast stopped or couldn't start. */
-sealed interface CastProblem {
-    /** The receiver stopped with [code], such as `signedOut`; [message] is an admin's words when they stopped the play. */
-    data class Receiver(val code: String, val message: String?) : CastProblem
-
-    /** The server didn't give a cast token. */
-    data class Refused(val problem: RequestProblem) : CastProblem
-
-    /** The TV can't reach the server, and keeps trying. */
-    data object Unreachable : CastProblem
-}
-
-/** Where a play stopped on a TV, to carry on with here. */
-data class ResumePoint(val choice: PlayChoice, val positionMs: Long)
-
-/** The Cast session and what its receiver plays, as the Cast button, the mini controller and the remote show it ([CastRemote.state]). */
-@ConsistentCopyVisibility
-data class CastRemoteState internal constructor(
-    val link: CastLinkState = CastLinkState.Unavailable,
-    /** What the receiver plays, by its media status. */
-    val media: CastMedia? = null,
-    /** What the receiver says of its play. */
-    val status: CastStatus? = null,
-    /** The work on the TV, once read. */
-    val work: WorkDetail? = null,
-    /** Its next episode, once read, for up next. */
-    val next: WorkDetail? = null,
-    /** Where the TV is, between its status updates. */
-    val positionMs: Long = 0,
-    /** A LOAD on its way, by its work, until the receiver's media names it. */
-    val loading: String? = null,
-    val problem: CastProblem? = null,
-    /** The TV's volume, 0 to 1. */
-    val volume: Float = 0f,
-    /** Auto, Original and the server's ladder, for the TV's quality menu. */
-    val qualities: List<QualityOption> = emptyList(),
-    /** The quality chosen here, else the one the receiver plays at. */
-    val quality: Quality? = null,
-) {
-    val connected: Boolean get() = link is CastLinkState.Connected
-
-    /** The Cast device's name while connected. */
-    val device: String? get() = (link as? CastLinkState.Connected)?.device
-
-    /** Something is on the TV, on its way, or stopped with a problem: the mini controller and the remote show. */
-    val active: Boolean get() = connected && (media != null || loading != null || problem != null)
-
-    val playing: Boolean get() = media?.state == CastMedia.State.Playing
-
-    /** Loading or buffering on the TV: a spinner takes Play's place. */
-    val waiting: Boolean get() = media?.let { it.state == CastMedia.State.Loading || it.state == CastMedia.State.Buffering } ?: (loading != null)
-
-    val durationMs: Long get() = media?.durationMs?.takeIf { it > 0 } ?: work?.durationMs?.toLong() ?: 0
-
-    /** The version the receiver plays, once the work is read. */
-    val version: Version? get() = status?.versionId?.let { id -> work?.versions?.firstOrNull { it.id == id } }
-}
-
 /**
  * Casting to a TV over the app's [link] ([SessionCast.remote]): the session
  * with a Cast device and what its receiver plays. A LOAD carries a cast
@@ -373,4 +315,62 @@ class CastRemote internal constructor(private val session: KivoSession, private 
         const val END_MARGIN_MS = 1_000L
         const val ART_WIDTH = 480
     }
+}
+
+/** Why a cast stopped or couldn't start. */
+sealed interface CastProblem {
+    /** The receiver stopped with [code], such as `signedOut`; [message] is an admin's words when they stopped the play. */
+    data class Receiver(val code: String, val message: String?) : CastProblem
+
+    /** The server didn't give a cast token. */
+    data class Refused(val problem: RequestProblem) : CastProblem
+
+    /** The TV can't reach the server, and keeps trying. */
+    data object Unreachable : CastProblem
+}
+
+/** Where a play stopped on a TV, to carry on with here. */
+data class ResumePoint(val choice: PlayChoice, val positionMs: Long)
+
+/** The Cast session and what its receiver plays, as the Cast button, the mini controller and the remote show it ([CastRemote.state]). */
+@ConsistentCopyVisibility
+data class CastRemoteState internal constructor(
+    val link: CastLinkState = CastLinkState.Unavailable,
+    /** What the receiver plays, by its media status. */
+    val media: CastMedia? = null,
+    /** What the receiver says of its play. */
+    val status: CastStatus? = null,
+    /** The work on the TV, once read. */
+    val work: WorkDetail? = null,
+    /** Its next episode, once read, for up next. */
+    val next: WorkDetail? = null,
+    /** Where the TV is, between its status updates. */
+    val positionMs: Long = 0,
+    /** A LOAD on its way, by its work, until the receiver's media names it. */
+    val loading: String? = null,
+    val problem: CastProblem? = null,
+    /** The TV's volume, 0 to 1. */
+    val volume: Float = 0f,
+    /** Auto, Original and the server's ladder, for the TV's quality menu. */
+    val qualities: List<QualityOption> = emptyList(),
+    /** The quality chosen here, else the one the receiver plays at. */
+    val quality: Quality? = null,
+) {
+    val connected: Boolean get() = link is CastLinkState.Connected
+
+    /** The Cast device's name while connected. */
+    val device: String? get() = (link as? CastLinkState.Connected)?.device
+
+    /** Something is on the TV, on its way, or stopped with a problem: the mini controller and the remote show. */
+    val active: Boolean get() = connected && (media != null || loading != null || problem != null)
+
+    val playing: Boolean get() = media?.state == CastMedia.State.Playing
+
+    /** Loading or buffering on the TV: a spinner takes Play's place. */
+    val waiting: Boolean get() = media?.let { it.state == CastMedia.State.Loading || it.state == CastMedia.State.Buffering } ?: (loading != null)
+
+    val durationMs: Long get() = media?.durationMs?.takeIf { it > 0 } ?: work?.durationMs?.toLong() ?: 0
+
+    /** The version the receiver plays, once the work is read. */
+    val version: Version? get() = status?.versionId?.let { id -> work?.versions?.firstOrNull { it.id == id } }
 }

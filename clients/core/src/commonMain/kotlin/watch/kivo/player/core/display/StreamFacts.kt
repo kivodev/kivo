@@ -11,44 +11,6 @@ import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.core.settings.Quality
 
-/** Why a track isn't as the file has it: the reason in a sentence, and the capability it failed. */
-data class StreamReason(val text: String, val mismatch: CapabilityMismatch?)
-
-/** A stream's container, repackaged as HLS: its name ("MKV"), and whether this device can't play it. */
-data class StreamContainer(val name: String, val unsupported: Boolean)
-
-/** A selected video or audio track as it plays. */
-data class StreamTrackFact(
-    val type: TrackType,
-    /** "Direct Play", "Direct Stream" or "Transcode". */
-    val method: String,
-    /** What the file has ("HEVC Main 10 4K HDR10"); null for a download's converted track. */
-    val source: String?,
-    /** What it became ("AAC 5.1", "H.264 720p · videotoolbox"); null when it isn't encoded. */
-    val output: String?,
-    /** Why it isn't from the file; null from the file, or when only the container is repackaged. */
-    val reason: StreamReason?,
-) {
-    /** "method · source → output", leaving out what's missing: "Transcode · English · TrueHD 7.1 → AAC 5.1". */
-    val summary: String
-        get() {
-            val what = listOfNotNull(source, output).joinToString(" → ")
-            return if (what.isEmpty()) method else "$method · $what"
-        }
-}
-
-/** The subtitle showing, as it's delivered. */
-data class StreamSubtitleFact(
-    /** "English · Styled (ASS) · External". */
-    val summary: String,
-    val delivery: TrackDelivery?,
-    /** Why it isn't from the file; null for a download, whose subtitle is as the server prepared it. */
-    val reason: StreamReason?,
-)
-
-/** A quality limit on the play: [capBps], and the file's bitrate when the file is already under it and plays as it is. */
-data class StreamQualityFact(val capBps: Long, val originalUnderBps: Long?)
-
 /**
  * What Stream info says of a play, for every app to lay out in its own
  * words: the headline method, the container's repackaging, each selected
@@ -178,3 +140,41 @@ data class StreamFacts(
         }
     }
 }
+
+/** Why a track isn't as the file has it: the reason in a sentence, and the capability it failed. */
+data class StreamReason(val text: String, val mismatch: CapabilityMismatch?)
+
+/** A stream's container, repackaged as HLS: its name ("MKV"), and whether this device can't play it. */
+data class StreamContainer(val name: String, val unsupported: Boolean)
+
+/** A selected video or audio track as it plays. */
+data class StreamTrackFact(
+    val type: TrackType,
+    /** "Direct Play", "Direct Stream" or "Transcode". */
+    val method: String,
+    /** What the file has ("HEVC Main 10 4K HDR10"); null for a download's converted track. */
+    val source: String?,
+    /** What it became ("AAC 5.1", "H.264 720p · videotoolbox"); null when it isn't encoded. */
+    val output: String?,
+    /** Why it isn't from the file; null from the file, or when only the container is repackaged. */
+    val reason: StreamReason?,
+) {
+    /** "method · source → output", leaving out what's missing: "Transcode · English · TrueHD 7.1 → AAC 5.1". */
+    val summary: String
+        get() {
+            val what = listOfNotNull(source, output).joinToString(" → ")
+            return if (what.isEmpty()) method else "$method · $what"
+        }
+}
+
+/** The subtitle showing, as it's delivered. */
+data class StreamSubtitleFact(
+    /** "English · Styled (ASS) · External". */
+    val summary: String,
+    val delivery: TrackDelivery?,
+    /** Why it isn't from the file; null for a download, whose subtitle is as the server prepared it. */
+    val reason: StreamReason?,
+)
+
+/** A quality limit on the play: [capBps], and the file's bitrate when the file is already under it and plays as it is. */
+data class StreamQualityFact(val capBps: Long, val originalUnderBps: Long?)

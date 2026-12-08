@@ -28,75 +28,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** The shape of a grid's cards. */
-enum class GridCardShape { Poster, Landscape, Square }
-
-/** What a grid with nothing in it says: the tab is empty, nothing has the watch status chosen, or nothing matches the filters. */
-enum class GridEmptyCase { Unfiltered, WatchStatus, Filtered }
-
-/** How the read of what a library's filters offer stands: not answered yet, answered, or failed without ever answering. */
-enum class OfferRead { Pending, Read, Failed }
-
-/**
- * A library's grid as its screen shows it ([LibraryGrid.state]): the
- * [library], once it's read; the [tab] showing among its [tabs]; the works'
- * [sort] and [filters]; what its filters offer ([offer]), in the order to
- * show the groups; and the grid of the tab ([pager]), a new one with each
- * tab, sort or filter.
- */
-@ConsistentCopyVisibility
-data class LibraryGridState internal constructor(
-    val libraryId: String,
-    val library: Library?,
-    val tab: LibraryTab,
-    val sort: GridSort,
-    /** The filters chosen, which the grid shows at once or once they've held still. */
-    val filters: GridFilters,
-    /** The groups the filters offer, each with its values; a group with none is left out, and all but the watch status until they're read. */
-    val offer: List<FilterGroup>,
-    val offerRead: OfferRead,
-    /** Whether the library has collections; null until it's known. */
-    internal val collections: Boolean?,
-    val pager: GridPager,
-) {
-    private val kind: LibraryKind? get() = library?.kind
-
-    /** The tabs: an audiobooks library's works, authors and series; another's works, with its collections when it has any. */
-    val tabs: List<LibraryTab> = when {
-        kind == LibraryKind.Audiobooks -> listOf(LibraryTab.Titles, LibraryTab.Authors, LibraryTab.BookSeries)
-        collections == true || tab == LibraryTab.Collections -> listOf(LibraryTab.Titles, LibraryTab.Collections)
-        else -> listOf(LibraryTab.Titles)
-    }
-
-    /** Whether [tabs] are the library's own yet: a video library's wait on whether it has collections. */
-    val tabsKnown: Boolean = kind == LibraryKind.Audiobooks || collections != null || tab == LibraryTab.Collections
-
-    /** The sorts the library offers for its works, the title's first. */
-    val sorts: List<GridSort> = sortsOf(kind)
-
-    /** The filters that are on, in the order their groups show; none on a tab that isn't the works'. */
-    val activeFilters: List<GridFilter> = if (tab == LibraryTab.Titles) activeFilters(filters, offer) else emptyList()
-
-    /** What the grid says when it has nothing. */
-    val emptyCase: GridEmptyCase = when {
-        activeFilters.isEmpty() -> GridEmptyCase.Unfiltered
-        activeFilters.all { it.group == FilterGroupKind.WatchStatus } -> GridEmptyCase.WatchStatus
-        else -> GridEmptyCase.Filtered
-    }
-
-    /** The tab's cards: authors and book series square, collections posters, and works by the library's kind. */
-    val cardShape: GridCardShape = when {
-        tab == LibraryTab.Authors || tab == LibraryTab.BookSeries -> GridCardShape.Square
-        tab == LibraryTab.Collections -> GridCardShape.Poster
-        kind == LibraryKind.Audiobooks -> GridCardShape.Square
-        kind == LibraryKind.Videos -> GridCardShape.Landscape
-        else -> GridCardShape.Poster
-    }
-
-    /** The query for the works chosen: the library, its sort and its filters, for Save as Smart List. */
-    val smartListQuery: WorkQuery get() = SmartLists.fromGrid(filters.query(libraryId, sort), kind)
-}
-
 /**
  * A library's grid behind its screen ([SessionLibrary.libraryGrid]): the
  * tab, sort and filters this device last used in it, kept as they change,
@@ -234,4 +165,73 @@ class LibraryGrid internal constructor(
         /** How long a touch sheet's choices hold still before the grid follows them. */
         const val FILTER_SETTLE_MS = 300L
     }
+}
+
+/** The shape of a grid's cards. */
+enum class GridCardShape { Poster, Landscape, Square }
+
+/** What a grid with nothing in it says: the tab is empty, nothing has the watch status chosen, or nothing matches the filters. */
+enum class GridEmptyCase { Unfiltered, WatchStatus, Filtered }
+
+/** How the read of what a library's filters offer stands: not answered yet, answered, or failed without ever answering. */
+enum class OfferRead { Pending, Read, Failed }
+
+/**
+ * A library's grid as its screen shows it ([LibraryGrid.state]): the
+ * [library], once it's read; the [tab] showing among its [tabs]; the works'
+ * [sort] and [filters]; what its filters offer ([offer]), in the order to
+ * show the groups; and the grid of the tab ([pager]), a new one with each
+ * tab, sort or filter.
+ */
+@ConsistentCopyVisibility
+data class LibraryGridState internal constructor(
+    val libraryId: String,
+    val library: Library?,
+    val tab: LibraryTab,
+    val sort: GridSort,
+    /** The filters chosen, which the grid shows at once or once they've held still. */
+    val filters: GridFilters,
+    /** The groups the filters offer, each with its values; a group with none is left out, and all but the watch status until they're read. */
+    val offer: List<FilterGroup>,
+    val offerRead: OfferRead,
+    /** Whether the library has collections; null until it's known. */
+    internal val collections: Boolean?,
+    val pager: GridPager,
+) {
+    private val kind: LibraryKind? get() = library?.kind
+
+    /** The tabs: an audiobooks library's works, authors and series; another's works, with its collections when it has any. */
+    val tabs: List<LibraryTab> = when {
+        kind == LibraryKind.Audiobooks -> listOf(LibraryTab.Titles, LibraryTab.Authors, LibraryTab.BookSeries)
+        collections == true || tab == LibraryTab.Collections -> listOf(LibraryTab.Titles, LibraryTab.Collections)
+        else -> listOf(LibraryTab.Titles)
+    }
+
+    /** Whether [tabs] are the library's own yet: a video library's wait on whether it has collections. */
+    val tabsKnown: Boolean = kind == LibraryKind.Audiobooks || collections != null || tab == LibraryTab.Collections
+
+    /** The sorts the library offers for its works, the title's first. */
+    val sorts: List<GridSort> = sortsOf(kind)
+
+    /** The filters that are on, in the order their groups show; none on a tab that isn't the works'. */
+    val activeFilters: List<GridFilter> = if (tab == LibraryTab.Titles) activeFilters(filters, offer) else emptyList()
+
+    /** What the grid says when it has nothing. */
+    val emptyCase: GridEmptyCase = when {
+        activeFilters.isEmpty() -> GridEmptyCase.Unfiltered
+        activeFilters.all { it.group == FilterGroupKind.WatchStatus } -> GridEmptyCase.WatchStatus
+        else -> GridEmptyCase.Filtered
+    }
+
+    /** The tab's cards: authors and book series square, collections posters, and works by the library's kind. */
+    val cardShape: GridCardShape = when {
+        tab == LibraryTab.Authors || tab == LibraryTab.BookSeries -> GridCardShape.Square
+        tab == LibraryTab.Collections -> GridCardShape.Poster
+        kind == LibraryKind.Audiobooks -> GridCardShape.Square
+        kind == LibraryKind.Videos -> GridCardShape.Landscape
+        else -> GridCardShape.Poster
+    }
+
+    /** The query for the works chosen: the library, its sort and its filters, for Save as Smart List. */
+    val smartListQuery: WorkQuery get() = SmartLists.fromGrid(filters.query(libraryId, sort), kind)
 }

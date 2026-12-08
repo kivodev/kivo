@@ -6,6 +6,64 @@ import watch.kivo.player.api.models.Resolution as VideoResolution
 import watch.kivo.player.core.catalog.DynamicRange as VideoRange
 
 /**
+ * The filters on for a library's works, in the groups' order. A value is
+ * known by its [GridFilter.key], so a narrator is the same one whatever
+ * name it carries.
+ */
+@ConsistentCopyVisibility
+data class GridFilters internal constructor(val chosen: List<GridFilter>) {
+    /** Whether none narrows the works. */
+    val isEmpty: Boolean get() = chosen.isEmpty()
+
+    /** The watch status that's on; null for all. */
+    val played: WorkPlayState? get() = chosen.firstNotNullOfOrNull { (it as? GridFilter.Played)?.state }
+
+    fun has(filter: GridFilter): Boolean = chosen.any { it.key == filter.key }
+
+    /** These with [filter] turned off when it's on, else turned on as [choosing] does. */
+    fun toggling(filter: GridFilter): GridFilters = if (has(filter)) of(chosen.filter { it.key != filter.key }) else choosing(filter)
+
+    /** These with [filter] on, in place of the one on in its group when the group takes one. */
+    fun choosing(filter: GridFilter): GridFilters {
+        val others = chosen.filter { it.key != filter.key && !(filter.group.single && it.group == filter.group) }
+        return of(others + filter)
+    }
+
+    /** These with none of [group] on. */
+    fun clearing(group: FilterGroupKind): GridFilters = of(chosen.filter { it.group != group })
+
+    /** The works' query in [libraryId] by [sort] with these on: a decade is its ten years, and the values of a group are in one order however they were chosen. */
+    internal fun query(libraryId: String, sort: GridSort): GridQuery {
+        val decade = chosen.firstNotNullOfOrNull { (it as? GridFilter.Decade)?.year }
+        return GridQuery(
+            libraryId = libraryId,
+            sort = sort,
+            played = played,
+            genres = chosen.mapNotNull { (it as? GridFilter.Genre)?.name }.ifEmpty { null },
+            yearFrom = decade,
+            yearTo = decade?.plus(9),
+            contentRatings = chosen.mapNotNull { (it as? GridFilter.ContentRating)?.name }.ifEmpty { null },
+            resolutions = chosen.mapNotNull { (it as? GridFilter.Resolution)?.resolution }.ifEmpty { null },
+            dynamicRanges = chosen.mapNotNull { (it as? GridFilter.DynamicRange)?.range }.ifEmpty { null },
+            narratorId = chosen.firstNotNullOfOrNull { (it as? GridFilter.Narrator)?.id },
+        )
+    }
+
+    companion object {
+        /** No filter on. */
+        val None = GridFilters(emptyList())
+
+        /** [filters] as a choice: by group, resolutions before dynamic ranges, then by key; one of a key, and the last of a group that takes one. */
+        internal fun of(filters: List<GridFilter>): GridFilters {
+            val kept = filters.asReversed()
+                .distinctBy { if (it.group.single) it.group.name else it.key }
+                .sortedWith(compareBy({ it.group }, { it is GridFilter.DynamicRange }, { it.key }))
+            return GridFilters(kept)
+        }
+    }
+}
+
+/**
  * The groups a library's filters come in, in the order they show. Of a
  * [single] group one value is on at a time; of another, any number, a work
  * matching any of them. The groups that are on narrow the works together.
@@ -61,64 +119,6 @@ sealed class GridFilter {
     data class Narrator(val id: String, val name: String?) : GridFilter() {
         override val group get() = FilterGroupKind.Narrator
         override val key get() = "narrator:$id"
-    }
-}
-
-/**
- * The filters on for a library's works, in the groups' order. A value is
- * known by its [GridFilter.key], so a narrator is the same one whatever
- * name it carries.
- */
-@ConsistentCopyVisibility
-data class GridFilters internal constructor(val chosen: List<GridFilter>) {
-    /** Whether none narrows the works. */
-    val isEmpty: Boolean get() = chosen.isEmpty()
-
-    /** The watch status that's on; null for all. */
-    val played: WorkPlayState? get() = chosen.firstNotNullOfOrNull { (it as? GridFilter.Played)?.state }
-
-    fun has(filter: GridFilter): Boolean = chosen.any { it.key == filter.key }
-
-    /** These with [filter] turned off when it's on, else turned on as [choosing] does. */
-    fun toggling(filter: GridFilter): GridFilters = if (has(filter)) of(chosen.filter { it.key != filter.key }) else choosing(filter)
-
-    /** These with [filter] on, in place of the one on in its group when the group takes one. */
-    fun choosing(filter: GridFilter): GridFilters {
-        val others = chosen.filter { it.key != filter.key && !(filter.group.single && it.group == filter.group) }
-        return of(others + filter)
-    }
-
-    /** These with none of [group] on. */
-    fun clearing(group: FilterGroupKind): GridFilters = of(chosen.filter { it.group != group })
-
-    /** The works' query in [libraryId] by [sort] with these on: a decade is its ten years, and the values of a group are in one order however they were chosen. */
-    internal fun query(libraryId: String, sort: GridSort): GridQuery {
-        val decade = chosen.firstNotNullOfOrNull { (it as? GridFilter.Decade)?.year }
-        return GridQuery(
-            libraryId = libraryId,
-            sort = sort,
-            played = played,
-            genres = chosen.mapNotNull { (it as? GridFilter.Genre)?.name }.ifEmpty { null },
-            yearFrom = decade,
-            yearTo = decade?.plus(9),
-            contentRatings = chosen.mapNotNull { (it as? GridFilter.ContentRating)?.name }.ifEmpty { null },
-            resolutions = chosen.mapNotNull { (it as? GridFilter.Resolution)?.resolution }.ifEmpty { null },
-            dynamicRanges = chosen.mapNotNull { (it as? GridFilter.DynamicRange)?.range }.ifEmpty { null },
-            narratorId = chosen.firstNotNullOfOrNull { (it as? GridFilter.Narrator)?.id },
-        )
-    }
-
-    companion object {
-        /** No filter on. */
-        val None = GridFilters(emptyList())
-
-        /** [filters] as a choice: by group, resolutions before dynamic ranges, then by key; one of a key, and the last of a group that takes one. */
-        internal fun of(filters: List<GridFilter>): GridFilters {
-            val kept = filters.asReversed()
-                .distinctBy { if (it.group.single) it.group.name else it.key }
-                .sortedWith(compareBy({ it.group }, { it is GridFilter.DynamicRange }, { it.key }))
-            return GridFilters(kept)
-        }
     }
 }
 

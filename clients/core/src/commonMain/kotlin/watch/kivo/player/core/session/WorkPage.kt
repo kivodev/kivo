@@ -21,42 +21,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * A work's page as its screen shows it ([WorkPage.state]). A season's page
- * is its series', open on that season.
- */
-@ConsistentCopyVisibility
-data class WorkPageState internal constructor(
-    /** What shows of the work at once: as read, else as its card or the session knew it; null while nothing is known. */
-    val head: WorkSummary?,
-    /** The work's page, once read. */
-    val work: WorkDetail?,
-    /** Why the page couldn't be read when it last tried; null once it is. */
-    val problem: RequestProblem?,
-    /** A series' seasons as the server orders them; null for any other work. */
-    val seasons: Load<List<WorkSummary>>?,
-    /** The season open on a series' page, once its seasons are read. */
-    val season: WorkSummary?,
-    /**
-     * The open season's episodes, or an episode's own season's; null when
-     * there are none to read. Another season's stay until the next one's
-     * are read, so [episodesOf] says whose they are.
-     */
-    val episodes: Load<List<WorkSummary>>?,
-    /** The season whose episodes [episodes] are. */
-    val episodesOf: String?,
-    /** The work with the version and tracks chosen here for its next play. */
-    val choice: PlayChoice,
-    /** My List's ID, once the lists are read. */
-    val myListId: String?,
-) {
-    /** Whether the work is on My List, once its page and the lists are read. */
-    val onMyList: Boolean = myListId != null && work?.listIds?.contains(myListId) == true
-
-    /** Whether the work is marked played. */
-    val played: Boolean = head?.userState?.played == true
-}
-
-/**
  * A work's page behind its screen ([SessionLibrary.workPage]): the work,
  * shown at once from its card or what the session read of it, then as
  * read; a series' seasons, the one open and its episodes; an episode's
@@ -253,6 +217,42 @@ class WorkPage internal constructor(
             libraryId = season.libraryId,
         )
     }
+}
+
+/**
+ * A work's page as its screen shows it ([WorkPage.state]). A season's page
+ * is its series', open on that season.
+ */
+@ConsistentCopyVisibility
+data class WorkPageState internal constructor(
+    /** What shows of the work at once: as read, else as its card or the session knew it; null while nothing is known. */
+    val head: WorkSummary?,
+    /** The work's page, once read. */
+    val work: WorkDetail?,
+    /** Why the page couldn't be read when it last tried; null once it is. */
+    val problem: RequestProblem?,
+    /** A series' seasons as the server orders them; null for any other work. */
+    val seasons: Load<List<WorkSummary>>?,
+    /** The season open on a series' page, once its seasons are read. */
+    val season: WorkSummary?,
+    /**
+     * The open season's episodes, or an episode's own season's; null when
+     * there are none to read. Another season's stay until the next one's
+     * are read, so [episodesOf] says whose they are.
+     */
+    val episodes: Load<List<WorkSummary>>?,
+    /** The season whose episodes [episodes] are. */
+    val episodesOf: String?,
+    /** The work with the version and tracks chosen here for its next play. */
+    val choice: PlayChoice,
+    /** My List's ID, once the lists are read. */
+    val myListId: String?,
+) {
+    /** Whether the work is on My List, once its page and the lists are read. */
+    val onMyList: Boolean = myListId != null && work?.listIds?.contains(myListId) == true
+
+    /** Whether the work is marked played. */
+    val played: Boolean = head?.userState?.played == true
 }
 
 /** What a [WorkPage] reads, from the session's library. */
