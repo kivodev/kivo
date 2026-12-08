@@ -8,11 +8,10 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"golang.org/x/text/language"
 
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users/dbq"
 )
 

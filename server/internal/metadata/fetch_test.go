@@ -8,9 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 const searchPath = "/3/search/movie"

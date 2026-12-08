@@ -9,10 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // castToken creates a cast token as the session of token. It fails the

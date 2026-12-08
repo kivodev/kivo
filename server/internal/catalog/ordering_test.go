@@ -6,11 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // Describe re-describes a root work in place. The work keeps its ID, the

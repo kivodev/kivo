@@ -7,11 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/metadata"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 func TestBooks(t *testing.T) {

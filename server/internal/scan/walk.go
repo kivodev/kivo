@@ -12,12 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/scan/dbq"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // dirState is what a run learned about one listed directory. It is

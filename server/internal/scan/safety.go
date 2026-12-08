@@ -8,12 +8,11 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/scan/dbq"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // reachable is the safety check. A folder that can't be read or is empty is

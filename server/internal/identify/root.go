@@ -6,11 +6,10 @@ import (
 	"database/sql"
 	"errors"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify/dbq"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // root returns the work that a unit's folder stands for, its root work,

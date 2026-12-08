@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/subtitles/dbq"
 	"github.com/mmcdole/kivo/internal/tasks"
 )

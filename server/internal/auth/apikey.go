@@ -7,10 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/auth/dbq"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // NewAPIKey describes an API key to create.

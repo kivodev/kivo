@@ -12,8 +12,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/mmcdole/kivo/internal/activity"
@@ -23,6 +21,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/previews"
+	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
 )
 

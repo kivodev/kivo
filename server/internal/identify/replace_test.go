@@ -7,10 +7,9 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // books is an audiobooks library whose files are on disk as well as in the

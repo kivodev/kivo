@@ -14,9 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // storeFont puts a font in the subtitles store and records it as an

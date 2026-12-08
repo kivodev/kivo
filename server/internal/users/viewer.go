@@ -8,9 +8,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/mmcdole/kivo/internal/users/dbq"
-
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/users/dbq"
 )
 
 // Viewer is what one user may see, built fresh for each request. Its

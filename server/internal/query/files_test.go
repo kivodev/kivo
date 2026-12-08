@@ -5,10 +5,9 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // TestMissingFiles checks that the Missing files list pages newest missing

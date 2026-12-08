@@ -6,11 +6,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/metadata"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // calls counts the provider's searches and episode-list fetches.

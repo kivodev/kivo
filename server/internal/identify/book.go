@@ -10,11 +10,10 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/parse"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // classifyBooks makes a book's folder one book. Every audio file in it,
