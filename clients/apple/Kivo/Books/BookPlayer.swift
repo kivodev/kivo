@@ -119,9 +119,13 @@ final class BookPlayer {
         artworkTask?.cancel()
         artworkTask = nil
         observers.forEach(NotificationCenter.default.removeObserver)
-        for (command, target) in commands { command.removeTarget(target) }
+        for (command, target) in commands {
+            command.isEnabled = false
+            command.removeTarget(target)
+        }
         commands = []
         nowPlaying.nowPlayingInfoCenter.nowPlayingInfo = nil
+        nowPlaying.nowPlayingInfoCenter.playbackState = .stopped
     }
 
     // MARK: State

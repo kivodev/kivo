@@ -93,8 +93,14 @@ struct ListGrid: View {
             if let current { SmartListBuilder(editing: current) }
         }
         .task { await model.run() }
-        .task(id: smart?.query.description) { await readRules() }
-        .onChange(of: current?.sort) { chosenSort = nil }
+        .task(id: smart?.query.description) {
+            prefetcher.stop()
+            await readRules()
+        }
+        .onChange(of: current?.sort) {
+            chosenSort = nil
+            prefetcher.stop()
+        }
         .onDisappear { prefetcher.stop() }
     }
 
@@ -152,7 +158,10 @@ struct ListGrid: View {
                 .padding(.top, KivoTokens.spacing * 2)
                 .padding(.bottom, KivoTokens.spacing * 6)
             }
-            .refreshable { await model.refresh() }
+            .refreshable {
+                prefetcher.stop()
+                await model.refresh()
+            }
             .onScrollTargetVisibilityChange(idType: Int.self) { indices in
                 shown(indices, layout: layout)
             }

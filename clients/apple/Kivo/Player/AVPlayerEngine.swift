@@ -32,6 +32,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     private var pendingOffsetMs: Int64 = 0
     private var playWhenReady = false
     private var loadingPart = false
+    private var itemReady = false
     private var ready = false
     private var failed = false
     /// How the play's subtitle shows, as the controller last said; nil for none.
@@ -140,6 +141,11 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
             } else {
                 pendingOffsetMs = at.offsetMs
                 if let item = player.currentItem, item.status == .readyToPlay {
+                    if !itemReady {
+                        itemReady = true
+                        selectSubtitle(in: item)
+                        selectAudio(in: item)
+                    }
                     finishLoading(item, seeking: true)
                 }
             }
@@ -196,14 +202,16 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     private func clearItem() {
         itemObservation = nil
+        itemReady = false
         notifications.forEach(NotificationCenter.default.removeObserver)
         notifications = []
     }
 
     private func statusChanged(_ item: AVPlayerItem) {
-        guard item === player.currentItem, loadingPart else { return }
+        guard item === player.currentItem, loadingPart, !itemReady else { return }
         switch item.status {
         case .readyToPlay:
+            itemReady = true
             selectSubtitle(in: item)
             selectAudio(in: item)
             finishLoading(item, seeking: false)
@@ -216,7 +224,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     private func finishLoading(_ item: AVPlayerItem, seeking: Bool) {
         let begin = { [weak self] in
-            guard let self, item === self.player.currentItem else { return }
+            guard let self, item === self.player.currentItem, self.loadingPart else { return }
             self.loadingPart = false
             if !self.ready {
                 self.ready = true

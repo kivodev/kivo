@@ -133,7 +133,11 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             if current.request.cellular == request.cellular, current.request.url == request.url { return .none }
             underway[request.id] = Transfer(task: nil, request: request)
             // A move already on its way begins under this request instead.
-            return current.task.map { .move($0) } ?? .none
+            if let task = current.task {
+                cancelling[request.id] = task
+                return .move(task)
+            }
+            return .none
         }
         switch step {
         case .none:
@@ -146,7 +150,11 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             // Under the other rule or from another URL: it stops, and goes on from what it fetched.
             stopped(task)
             task.cancel { [weak self] data in
-                self?.begin(request.id, resuming: data)
+                guard let self else { return }
+                self.lock.withLock {
+                    if self.cancelling[request.id] === task { self.cancelling[request.id] = nil }
+                }
+                self.begin(request.id, resuming: data)
             }
         }
     }
