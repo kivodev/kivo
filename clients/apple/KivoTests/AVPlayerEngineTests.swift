@@ -69,6 +69,40 @@ final class AVPlayerEngineTests: XCTestCase {
         engine.unload()
     }
 
+    func testSeekingWithinTheSamePartWhileLoadingKeepsItsItem() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        let events = Events()
+        engine.load(play: Self.play("p1", url: url.absoluteString), events: events)
+        let firstItem = try XCTUnwrap(engine.player.currentItem)
+        engine.seek(positionMs: 400)
+        XCTAssertTrue(engine.player.currentItem === firstItem, "same-part seek while loading shouldn't replace the AVPlayerItem")
+        try await until("ready at sought offset", seconds: 60) { events.readyCount == 1 }
+        XCTAssertEqual(Double(engine.positionMs), 400, accuracy: 200)
+        engine.unload()
+    }
+
+    func testFailedSubtitleLoadDoesNotRetryForTheSameKey() async throws {
+        let engine = Self.engine()
+        let surface = PlayerSurfaceView(player: engine.player)
+        let overlay = SubtitleOverlayView(surface: surface, engine: engine)
+        var attempts = 0
+        let fail: @Sendable () async throws -> SubtitleRenderer? = {
+            await MainActor.run { attempts += 1 }
+            throw URLError(.cannotFindHost)
+        }
+        overlay.draw("play-1\n/sub.ass", make: fail)
+        try await until("first failed attempt") { attempts == 1 }
+        // Give the load task a tick to finish its failure path.
+        try await Task.sleep(for: .milliseconds(50))
+        overlay.draw("play-1\n/sub.ass", make: fail)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(attempts, 1, "repeated updates with the same failing key must not re-fetch")
+
+        overlay.draw("play-2\n/sub.ass", make: fail)
+        try await until("new play retries") { attempts == 2 }
+    }
+
     private func selected(_ characteristic: AVMediaCharacteristic, in engine: AVPlayerEngine) async -> AVMediaSelectionOption? {
         guard let item = engine.player.currentItem,
               let group = try? await item.asset.loadMediaSelectionGroup(for: characteristic)
@@ -114,7 +148,8 @@ final class AVPlayerEngineTests: XCTestCase {
 }
 
 private final class Events: NSObject, PlayerEngineEvents {
-    func onReady() {}
+    var readyCount = 0
+    func onReady() { readyCount += 1 }
     func onPlay() {}
     func onPause() {}
     func onWaiting() {}

@@ -194,7 +194,10 @@ private struct DownloadEditing: ViewModifier {
                 }
             }
             .onChange(of: rows.isEmpty) {
-                if rows.isEmpty { editMode = .inactive }
+                if rows.isEmpty {
+                    editMode = .inactive
+                    selection = []
+                }
             }
     }
 }

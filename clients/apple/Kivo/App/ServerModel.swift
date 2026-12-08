@@ -166,6 +166,10 @@ final class ServerModel {
 
     /// Signed out: everything stops.
     func close() {
+        state.stop()
+        onDevice?.items.stop()
+        onDevice?.asking.stop()
+        onDevice?.deleted.stop()
         listsTask?.cancel()
         librariesTask?.cancel()
         marksTask?.cancel()

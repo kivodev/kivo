@@ -44,7 +44,8 @@ final class BookPlayer {
     @ObservationIgnored private let audio: BookAudioOutput
     /// Artwork at the server's address in use.
     @ObservationIgnored private let artwork: () -> ArtworkSource
-    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var stateTask: Task<Void, Never>?
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
     /// Now Playing and the remote commands, the book's own, as the video
     /// player has its own: the system sends them to the app's active session,
@@ -67,11 +68,11 @@ final class BookPlayer {
         nowPlaying = MPNowPlayingSession(players: [engine.player])
         model = session.playback.bookPlayer(engine: engine, audio: audio)
         state = model.state.value
-        tasks.append(Task { [weak self, model] in
+        stateTask = Task { [weak self, model] in
             for await state in model.state {
                 self?.changed(state)
             }
-        })
+        }
         setUpCommands()
         observeAudioSession()
     }
@@ -116,7 +117,10 @@ final class BookPlayer {
     /// Signed out: the book stops and the lock screen lets go.
     func close() {
         model.stop()
-        tasks.forEach { $0.cancel() }
+        stateTask?.cancel()
+        stateTask = nil
+        artworkTask?.cancel()
+        artworkTask = nil
         observers.forEach(NotificationCenter.default.removeObserver)
         for (command, target) in commands { command.removeTarget(target) }
         commands = []
@@ -146,14 +150,16 @@ final class BookPlayer {
         if let work = next.work, coverOf != work.id {
             coverOf = work.id
             cover = nil
+            artworkTask?.cancel()
+            artworkTask = nil
             if let image = work.images.poster {
-                tasks.append(Task { [weak self, artwork = artwork()] in
+                artworkTask = Task { [weak self, artwork = artwork()] in
                     let loaded = await artwork.image(id: image.id, pixelWidth: 600)
-                    guard let self, self.coverOf == work.id else { return }
+                    guard !Task.isCancelled, let self, self.coverOf == work.id else { return }
                     self.cover = loaded
                     self.published = nil
                     self.publishNowPlaying()
-                })
+                }
             }
         }
         publishNowPlaying()
@@ -167,6 +173,8 @@ final class BookPlayer {
     /// The book stopped, by Stop listening, a video starting or signing out.
     private func unloaded() {
         expanded = false
+        artworkTask?.cancel()
+        artworkTask = nil
         coverOf = nil
         cover = nil
         published = nil

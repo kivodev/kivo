@@ -189,13 +189,13 @@ private struct PeopleLine: View {
 /// line, and where the chapter is in the book with the time left.
 private struct ChapterSeekBar: View {
     let book: BookPlayer
-    /// While a finger is on the bar: the chapter it spans and how far along it.
-    @State private var drag: (chapter: Int32, fraction: Double)?
+    /// While a finger is on the bar: the chapter it spans, its duration, and how far along it.
+    @State private var drag: (chapter: Int32, durationMs: Int64, fraction: Double)?
 
     var body: some View {
         let progress = book.progress
         let fraction = drag?.fraction ?? progress?.chapterFraction ?? 0
-        let duration = progress?.chapterDurationMs ?? 0
+        let duration = drag?.durationMs ?? progress?.chapterDurationMs ?? 0
         let elapsed = Int64(fraction * Double(duration))
         VStack(spacing: KivoTokens.spacing * 1.5) {
             Text(progress.map(BookWords.chapter) ?? " ")
@@ -216,11 +216,15 @@ private struct ChapterSeekBar: View {
                     .onChanged { value in
                         guard let progress else { return }
                         let at = min(1, max(0, value.location.x / max(1, geometry.size.width)))
-                        drag = (drag?.chapter ?? progress.chapterIndex, Double(at))
+                        drag = (
+                            drag?.chapter ?? progress.chapterIndex,
+                            drag?.durationMs ?? progress.chapterDurationMs,
+                            Double(at)
+                        )
                     }
                     .onEnded { _ in
                         if let drag {
-                            book.seek(chapter: drag.chapter, offsetMs: Int64(drag.fraction * Double(duration)))
+                            book.seek(chapter: drag.chapter, offsetMs: Int64(drag.fraction * Double(drag.durationMs)))
                         }
                         drag = nil
                     })

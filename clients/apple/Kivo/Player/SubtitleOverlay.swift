@@ -23,14 +23,15 @@ struct SubtitleOverlay: UIViewRepresentable {
     func updateUIView(_ view: SubtitleOverlayView, context: Context) {
         let model = model
         let externalSubtitle = externalSubtitle
+        let playId = model.state?.play?.id ?? ""
         switch externalSubtitle.codec {
         case "hdmv_pgs_subtitle":
-            view.draw(externalSubtitle.url) {
+            view.draw("\(playId)\n\(externalSubtitle.url)") {
                 let data = try await model.read(externalSubtitle.url)
                 return try PGSRenderer(PGSSubtitles(data: data))
             }
         case "ass":
-            view.draw(([externalSubtitle.url] + externalSubtitle.fonts).joined(separator: "\n")) {
+            view.draw(([playId, externalSubtitle.url] + externalSubtitle.fonts).joined(separator: "\n")) {
                 async let script = model.read(externalSubtitle.url)
                 // A font that can't be read gives way to the system's.
                 let fonts = await withTaskGroup(of: (name: String, data: Data)?.self) { group in
@@ -129,12 +130,7 @@ final class SubtitleOverlayView: UIView {
         guard key != nil else { return }
         loading = Task { [weak self] in
             let made = try? await make()
-            guard !Task.isCancelled, let self, self.key == key else { return }
-            guard let made else {
-                // A file that can't be read draws nothing, and the next update tries it again.
-                self.key = nil
-                return
-            }
+            guard !Task.isCancelled, let self, self.key == key, let made else { return }
             self.renderer = made
             self.tick()
         }

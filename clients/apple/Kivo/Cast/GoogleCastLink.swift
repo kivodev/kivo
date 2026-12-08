@@ -94,6 +94,11 @@ final class GoogleCastLink: NSObject, KivoCore.CastLink {
         context.sessionManager.remove(self)
         NotificationCenter.default.removeObserver(self)
         client?.remove(self)
+        client = nil
+        if let channel {
+            context.sessionManager.currentCastSession?.remove(channel)
+            self.channel = nil
+        }
         events = nil
     }
 
@@ -110,6 +115,7 @@ final class GoogleCastLink: NSObject, KivoCore.CastLink {
 
     private func attach(_ session: GCKCastSession, resumed: Bool) {
         client?.remove(self)
+        if let existing = channel { session.remove(existing) }
         let channel = KivoChannel(namespace: CAST_NAMESPACE)
         channel.received = { [weak self] in self?.events?.onMessage(message: $0) }
         session.add(channel)

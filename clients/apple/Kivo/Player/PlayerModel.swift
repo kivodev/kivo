@@ -66,12 +66,13 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     @ObservationIgnored private var nowPlayingWork: WorkDetail?
     /// The player went where its end took it.
     @ObservationIgnored private var exited = false
-    @ObservationIgnored private var tasks: [Task<Void, Never>] = []
+    @ObservationIgnored private var artworkTask: Task<Void, Never>?
     @ObservationIgnored private var pictureInPicture: AVPictureInPictureController?
     @ObservationIgnored private let pictureInPictureEvents = PictureInPictureEvents()
     /// Picture in Picture's handler, told once the player's screen is back.
     @ObservationIgnored private var restoring: ((Bool) -> Void)?
     @ObservationIgnored private var nowPlaying: MPNowPlayingSession?
+    @ObservationIgnored private var commands: [(MPRemoteCommand, Any)] = []
     /// Now Playing's artwork, and the image it is.
     @ObservationIgnored private var artwork: (id: String, data: Data?)?
     @ObservationIgnored private var externalObservation: NSKeyValueObservation?
@@ -349,10 +350,18 @@ final class PlayerModel: PlayerChoices, Scrubbable {
 
     /// The player is done: the play stops and everything is released.
     func close() {
-        tasks.forEach { $0.cancel() }
+        artworkTask?.cancel()
+        artworkTask = nil
+        playing?.stop()
+        shown?.stop()
         pictureInPicture?.stopPictureInPicture()
         restoring?(false)
         restoring = nil
+        for (command, target) in commands {
+            command.isEnabled = false
+            command.removeTarget(target)
+        }
+        commands = []
         player?.dispose()
         player = nil
         nowPlaying = nil
@@ -430,7 +439,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     private func setUpNowPlaying() {
         let session = MPNowPlayingSession(players: [engine.player])
         session.automaticallyPublishesNowPlayingInfo = true
-        _ = RemoteCommands.setUp(session.remoteCommandCenter, for: .video) { [weak self] action, event in
+        commands = RemoteCommands.setUp(session.remoteCommandCenter, for: .video) { [weak self] action, event in
             guard let player = self?.player else { return .success }
             switch action {
             case .play: player.resume()
@@ -457,12 +466,13 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         let image = work.images.poster ?? work.images.still
         if let image, artwork?.id != image.id {
             artwork = (image.id, nil)
-            tasks.append(Task { [weak self, source = server.artwork] in
+            artworkTask?.cancel()
+            artworkTask = Task { [weak self, source = server.artwork] in
                 let loaded = await source.image(id: image.id, pixelWidth: 600)
-                guard let self, self.artwork?.id == image.id else { return }
+                guard !Task.isCancelled, let self, self.artwork?.id == image.id else { return }
                 self.artwork = (image.id, loaded?.jpegData(compressionQuality: 0.9))
                 self.updateNowPlaying()
-            })
+            }
         }
         engine.metadata = [
             Self.metadataItem(.commonIdentifierTitle, work.title as NSString),

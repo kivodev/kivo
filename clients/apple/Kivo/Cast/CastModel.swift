@@ -182,6 +182,7 @@ final class CastModel: PlayerChoices, Scrubbable {
 
     /// The app signed out: the TV plays on, and this model stops following it.
     func close() {
+        observed?.stop()
         connections?.cancel()
         remote.close()
     }

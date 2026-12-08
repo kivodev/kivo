@@ -31,6 +31,11 @@ final class Observed<Value> {
         }
     }
 
+    func stop() {
+        following?.cancel()
+        following = nil
+    }
+
     deinit {
         following?.cancel()
     }

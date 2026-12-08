@@ -288,8 +288,13 @@ struct LocalArtwork: View {
             }
             .clipShape(RoundedRectangle(cornerRadius: KivoTokens.Radius.sm, style: .continuous))
             .task(id: path) {
-                guard let path else { return }
-                image = await Task.detached { UIImage(contentsOfFile: path) }.value
+                guard let path else {
+                    image = nil
+                    return
+                }
+                let loaded = await Task.detached { UIImage(contentsOfFile: path) }.value
+                guard !Task.isCancelled else { return }
+                image = loaded
             }
     }
 }

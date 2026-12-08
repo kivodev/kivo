@@ -39,7 +39,9 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
     private var underway: [String: Transfer] = [:]
     /// Tasks stopped here, to move or pause them, whose end isn't the transfer's.
     private var stopping: Set<ObjectIdentifier> = []
-    /// Transfers cancelled, whose resume data, arriving late from a move, isn't kept.
+    /// Transfers whose stop is waiting for `cancel(byProducingResumeData:)` to deliver resume data.
+    private var cancelling: [String: URLSessionDownloadTask] = [:]
+    /// Transfers cancelled, whose resume data, arriving late from a move or stop, isn't kept.
     private var cancelled: Set<String> = []
     private var lastProgress: [String: Date] = [:]
     /// Tasks whose file couldn't be moved into place, with why.
@@ -48,14 +50,23 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
     private var completions: [String: () -> Void] = [:]
     private var sessions: [String: URLSession] = [:]
     private let resumeFolder: URL
+    private let makeSession: ((String, URLSessionDownloadDelegate) -> URLSession)?
 
     private struct Transfer {
         var task: URLSessionDownloadTask?
         let request: TransferRequest
     }
 
-    private override init() {
-        resumeFolder = URL.cachesDirectory.appending(path: "DownloadResume", directoryHint: .isDirectory)
+    private override convenience init() {
+        self.init(
+            resumeFolder: URL.cachesDirectory.appending(path: "DownloadResume", directoryHint: .isDirectory),
+            makeSession: nil
+        )
+    }
+
+    init(resumeFolder: URL, makeSession: ((String, URLSessionDownloadDelegate) -> URLSession)? = nil) {
+        self.resumeFolder = resumeFolder
+        self.makeSession = makeSession
         try? FileManager.default.createDirectory(at: resumeFolder, withIntermediateDirectories: true)
         super.init()
     }
@@ -65,16 +76,21 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
     private func session(_ identifier: String) -> URLSession {
         lock.withLock {
             if let session = sessions[identifier] { return session }
-            let cellular = identifier != Self.wifiIdentifier
-            let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
-            configuration.isDiscretionary = false
-            configuration.sessionSendsLaunchEvents = true
-            configuration.allowsCellularAccess = cellular
-            configuration.allowsExpensiveNetworkAccess = cellular
-            // The core hands over two downloads at a time; this keeps iOS to that too.
-            configuration.httpMaximumConnectionsPerHost = 2
-            configuration.timeoutIntervalForResource = Self.resourceTimeout
-            let session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+            let session: URLSession
+            if let makeSession {
+                session = makeSession(identifier, self)
+            } else {
+                let cellular = identifier != Self.wifiIdentifier
+                let configuration = URLSessionConfiguration.background(withIdentifier: identifier)
+                configuration.isDiscretionary = false
+                configuration.sessionSendsLaunchEvents = true
+                configuration.allowsCellularAccess = cellular
+                configuration.allowsExpensiveNetworkAccess = cellular
+                // The core hands over two downloads at a time; this keeps iOS to that too.
+                configuration.httpMaximumConnectionsPerHost = 2
+                configuration.timeoutIntervalForResource = Self.resourceTimeout
+                session = URLSession(configuration: configuration, delegate: self, delegateQueue: nil)
+            }
             sessions[identifier] = session
             return session
         }
@@ -111,7 +127,8 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             cancelled.remove(request.id)
             guard let current = underway[request.id] else {
                 underway[request.id] = Transfer(task: nil, request: request)
-                return .begin
+                // If an earlier stop is still producing resume data, its callback starts this transfer.
+                return cancelling[request.id] == nil ? .begin : .none
             }
             if current.request.cellular == request.cellular, current.request.url == request.url { return .none }
             underway[request.id] = Transfer(task: nil, request: request)
@@ -135,11 +152,24 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
     }
 
     func stop(id: String) {
-        guard let task = lock.withLock({ underway.removeValue(forKey: id)?.task }) else { return }
+        let task: URLSessionDownloadTask? = lock.withLock {
+            guard let task = underway.removeValue(forKey: id)?.task else { return nil }
+            cancelling[id] = task
+            return task
+        }
+        guard let task else { return }
         stopped(task)
         task.cancel { [weak self] data in
-            guard let self, let data else { return }
-            try? data.write(to: self.resumeFile(id))
+            guard let self else { return }
+            let resumeNow: Bool = self.lock.withLock {
+                if self.cancelling[id] === task { self.cancelling[id] = nil }
+                if self.underway[id] != nil { return true }
+                if !self.cancelled.contains(id), let data { try? data.write(to: self.resumeFile(id)) }
+                return false
+            }
+            if resumeNow {
+                self.begin(id, resuming: data)
+            }
         }
     }
 
@@ -164,10 +194,11 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
     /// when it starts again.
     private func begin(_ id: String, resuming data: Data?) {
         let wifi = session(cellular: false), cellular = session(cellular: true)
-        let task: URLSessionDownloadTask? = lock.withLock {
+        enum Result { case none, start(URLSessionDownloadTask), invalidURL }
+        let result: Result = lock.withLock {
             guard let transfer = underway[id], transfer.task == nil else {
                 if underway[id] == nil, !cancelled.contains(id), let data { try? data.write(to: resumeFile(id)) }
-                return nil
+                return .none
             }
             let request = transfer.request
             let session = request.cellular ? cellular : wifi
@@ -175,7 +206,10 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             if let data, let url = URL(string: request.url), let resuming = ResumeData.pointing(data, to: url) {
                 task = session.downloadTask(withResumeData: resuming)
             } else {
-                guard let url = URL(string: request.url) else { return nil }
+                guard let url = URL(string: request.url) else {
+                    underway[id] = nil
+                    return .invalidURL
+                }
                 var urlRequest = URLRequest(url: url)
                 if let authorization = request.authorization {
                     urlRequest.setValue(authorization, forHTTPHeaderField: "Authorization")
@@ -184,9 +218,14 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             }
             task.taskDescription = Tag(id: id, destination: request.destination).description
             underway[id]?.task = task
-            return task
+            return .start(task)
         }
-        task?.resume()
+        switch result {
+        case .none: break
+        case let .start(task): task.resume()
+        case .invalidURL:
+            events?(TransferEventFailed(id: id, status: 0, message: "Invalid download URL"))
+        }
     }
 
     /// A task stopped here, whose end the delegate doesn't report.
@@ -249,9 +288,6 @@ final class BackgroundTransport: NSObject, DownloadTransport, URLSessionDownload
             // or the app closed from the app switcher, which cancels it.
             if let data = error.userInfo[NSURLSessionDownloadTaskResumeData] as? Data {
                 try? data.write(to: resumeFile(tag.id))
-            }
-            if error.code == NSURLErrorCancelled, error.userInfo[NSURLSessionDownloadTaskResumeData] == nil {
-                return // cancelled by the core
             }
             events?(TransferEventFailed(id: tag.id, status: Int32(status), message: error.localizedDescription))
         } else if let unkeptBecause {
