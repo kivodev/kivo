@@ -294,7 +294,6 @@ private struct TrackChoices: View {
                 if let version {
                     NavigationStack {
                         SubtitleSearchView(
-                            display: server.display,
                             search: { try await server.session.playback.subtitleResults(version: version) },
                             download: { result in
                                 let track = try await server.session.playback.addSubtitle(version: version, resultId: result.id)

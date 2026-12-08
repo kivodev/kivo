@@ -44,6 +44,7 @@ enum ResumeData {
         return try? PropertyListSerialization.data(fromPropertyList: info, format: .binary, options: 0)
     }
 
+    #if DEBUG
     /// The URL [data] resumes from, as it says; nil when it can't be read.
     static func url(of data: Data) -> URL? {
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] else { return nil }
@@ -57,6 +58,7 @@ enum ResumeData {
               let info = plist["$archiver"] != nil ? unarchived(data) as? [String: Any] : plist else { return [] }
         return requestKeys.compactMap { (info[$0] as? Data).flatMap(unarchived) as? URLRequest }
     }
+    #endif
 
     private static func unarchived(_ data: Data) -> Any? {
         guard let unarchiver = try? NSKeyedUnarchiver(forReadingFrom: data) else { return nil }

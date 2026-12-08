@@ -19,7 +19,6 @@ final class AppModel {
     ]
 
     let core: KivoClient
-    let display: Display
     /// The downloads' background transfers, for the app's life.
     let transport: BackgroundTransport
     /// The device's network, told to the downloads.
@@ -76,7 +75,6 @@ final class AppModel {
         transport.events = { event in core.transferChanged(event: event) }
         connectivity = Connectivity(core: core)
         self.core = core
-        display = .app
         deviceSettings = Observed(nil, core.settings.map { $0 as DeviceSettings? })
         _ = state
     }

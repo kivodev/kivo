@@ -22,7 +22,7 @@ struct DownloadButton: View {
         Group {
             if let item = server.download(of: work.id) {
                 Menu {
-                    Text(DownloadWords.line(item, display: server.display))
+                    Text(DownloadWords.line(item))
                     if item.status is DownloadStatusFailed {
                         Button {
                             start { try await $0.retry(id: item.id) }
@@ -111,7 +111,7 @@ struct DownloadButton: View {
 
     /// Asks for a download, or for a failed one again, saying why it couldn't start.
     private func start(_ asking: @escaping (SessionDownloads) async throws -> DownloadStart) {
-        act { [display = server.display] in display.downloadProblem(start: try await asking($0)) }
+        act { Display.app.downloadProblem(start: try await asking($0)) }
     }
 
     /// Changes a download, saying why when it fails.

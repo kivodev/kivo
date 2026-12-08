@@ -121,7 +121,7 @@ final class AVPlayerEngineTests: XCTestCase {
     }
 
     private static func engine() -> AVPlayerEngine {
-        AVPlayerEngine(baseUrl: { "http://127.0.0.1:9" }, subtitleStyle: SubtitleStyle(size: .medium, background: .shadow))
+        AVPlayerEngine(mediaUrl: { "http://127.0.0.1:9/api/v1/\($0)" }, subtitleStyle: SubtitleStyle(size: .medium, background: .shadow))
     }
 
     private static func play(_ id: String, url: String) -> PlayStarted {

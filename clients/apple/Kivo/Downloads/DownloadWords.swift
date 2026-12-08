@@ -12,7 +12,7 @@ enum DownloadWords {
     /// "Paused · 40%". Once it's here, how long it plays and its size,
     /// "47m · 312 MB", a book's authors in its runtime's place. A failed
     /// one says only why.
-    static func line(_ item: DownloadItem, display: Display) -> String {
+    static func line(_ item: DownloadItem, display: Display = .app) -> String {
         if let progress = item.progress { return progress.words }
         if let failed = item.status as? DownloadStatusFailed { return display.downloadFailure(reason: failed.reason) }
         let what = item.kind == .book
@@ -32,7 +32,7 @@ enum DownloadWords {
     /// episode that hasn't failed is here, else one state for the whole
     /// show and how much of it is done, "Downloading · 47%". When every one
     /// failed, why the first did.
-    static func line(show episodes: [DownloadItem], display: Display) -> String {
+    static func line(show episodes: [DownloadItem], display: Display = .app) -> String {
         if let progress = showProgress(episodes: episodes) { return progress.words }
         let ready = episodes.filter { $0.status is DownloadStatusReady }
         if ready.isEmpty, let failed = episodes.lazy.compactMap({ $0.status as? DownloadStatusFailed }).first {

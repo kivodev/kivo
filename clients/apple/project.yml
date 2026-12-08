@@ -93,7 +93,11 @@ targets:
     postBuildScripts:
       - name: Open source licenses
         script: '"$SRCROOT/scripts/licenses.sh"'
-        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(SRCROOT)/project.yml
+          - $(SRCROOT)/scripts/licenses.sh
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Licenses.plist
     preBuildScripts:
       - name: Check the build number
         script: |

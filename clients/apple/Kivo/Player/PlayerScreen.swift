@@ -504,9 +504,9 @@ private struct PlayerErrorView: View {
     /// The failure in words, the capability a file failed, and for the stream limit what plays where.
     private var words: (title: String, sentence: String, limit: String?, plays: [PlaySummary]) {
         guard let failure = state.failure else {
-            return (String(localized: "Couldn't play this."), model.display.problem(code: "internal"), nil, [])
+            return (String(localized: "Couldn't play this."), Display.app.problem(code: "internal"), nil, [])
         }
-        let sentence = model.display.failure(failure: failure)
+        let sentence = Display.app.failure(failure: failure)
         switch onEnum(of: failure) {
         case .ended:
             return (String(localized: "Playback was stopped."), sentence, nil, [])

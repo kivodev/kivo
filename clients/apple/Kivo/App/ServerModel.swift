@@ -59,8 +59,8 @@ final class ServerModel {
         self.session = session
         self.app = app
         state = Observed(session.state)
-        book = BookPlayer(session: session, artwork: { Self.artwork(session, at: session.baseUrl) }, display: app.display)
-        cast = CastModel(session: session, display: app.display)
+        book = BookPlayer(session: session, artwork: { Self.artwork(session) })
+        cast = CastModel(session: session)
         navigation = Navigation(serverId: session.savedServer.value.id)
         if let downloads = session.downloads {
             onDevice = (Observed([], downloads.items), Observed([], downloads.asking), Observed(0, downloads.deleted.map { $0.int32Value }))
@@ -97,7 +97,7 @@ final class ServerModel {
     func startDownload(_ workId: String) {
         Task {
             guard let start = try? await session.downloads?.download(choice: PlayChoice(workId: workId)) else { return }
-            if let sentence = display.downloadProblem(start: start) {
+            if let sentence = Display.app.downloadProblem(start: start) {
                 problem = sentence
             } else {
                 Haptics.success()
@@ -122,14 +122,17 @@ final class ServerModel {
         download(of: workId).flatMap { $0.status is DownloadStatusReady ? $0 : nil }
     }
 
-    var display: Display { app.display }
-
     var artwork: ArtworkSource {
-        Self.artwork(session, at: baseUrl)
+        _ = baseUrl
+        return Self.artwork(session)
     }
 
-    private static func artwork(_ session: KivoSession, at baseUrl: String) -> ArtworkSource {
-        ArtworkSource(baseURL: baseUrl, authorization: { [session] in session.authorization(url: $0) }, serverId: session.savedServer.value.id)
+    private static func artwork(_ session: KivoSession) -> ArtworkSource {
+        ArtworkSource(
+            imageURL: { [session] id, width in session.imageUrl(id: id, width: width) },
+            authorization: { [session] in session.authorization(url: $0) },
+            serverId: session.savedServer.value.id
+        )
     }
 
     var pinnedLibraries: [Library] { libraries.filter(\.pinned) }

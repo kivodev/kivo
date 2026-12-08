@@ -112,7 +112,6 @@ private struct TrackList: View {
                         if section.search {
                             NavigationLink(String(localized: "Search subtitles…")) {
                                 SubtitleSearchView(
-                                    display: model.display,
                                     search: { try await model.searchSubtitles() },
                                     download: { try await model.downloadSubtitle($0) }
                                 )

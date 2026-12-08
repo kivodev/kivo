@@ -14,7 +14,7 @@ struct DownloadSettingsView: View {
                     try await app.core.setDownloadQuality(quality: quality)
                 }) {
                     ForEach(DownloadQuality.allCases, id: \.self) { quality in
-                        Text(app.display.downloadQuality(quality: quality)).tag(quality)
+                        Text(Display.app.downloadQuality(quality: quality)).tag(quality)
                     }
                 }
             } header: {
@@ -35,7 +35,7 @@ struct AppearanceSettingsView: View {
 
     var body: some View {
         @Bindable var app = app
-        SettingsForm(title: String(localized: "Appearance"), device: { _, _ in
+        Form {
             Section {
                 Picker(String(localized: "Theme"), selection: $app.theme) {
                     Text("System").tag(Theme.system)
@@ -45,6 +45,11 @@ struct AppearanceSettingsView: View {
             } header: {
                 DeviceHeading()
             }
-        })
+        }
+        .pickerStyle(.navigationLink)
+        .scrollContentBackground(.hidden)
+        .navigationTitle(String(localized: "Appearance"))
+        .navigationBarTitleDisplayMode(.inline)
+        .kivoPageBackground()
     }
 }

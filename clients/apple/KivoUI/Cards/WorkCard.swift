@@ -146,7 +146,15 @@ public struct WorkCard: View {
             VStack {
                 HStack {
                     Spacer()
-                    if let corner = cornerMark { corner.padding(KivoTokens.spacing * 1.5) }
+                    if let corner = cornerMark {
+                        Group {
+                            switch corner {
+                            case .count(let n): Badge(text: "\(n)")
+                            case .played: PlayedCheck()
+                            }
+                        }
+                        .padding(KivoTokens.spacing * 1.5)
+                    }
                 }
                 Spacer()
                 HStack {
@@ -171,16 +179,16 @@ public struct WorkCard: View {
         }
     }
 
+    private enum CornerMark { case count(Int32), played }
+
     /// Played shows a check; a series its unwatched count, a check once all are played.
-    private var cornerMark: AnyView? {
+    private var cornerMark: CornerMark? {
         if let series = work.series {
-            if series.unplayedCount > 0 { return AnyView(Badge(text: "\(series.unplayedCount)")) }
-            return AnyView(PlayedCheck())
+            return series.unplayedCount > 0 ? .count(series.unplayedCount) : .played
         }
         if let season = work.season {
-            if season.unplayedCount > 0 { return AnyView(Badge(text: "\(season.unplayedCount)")) }
-            return AnyView(PlayedCheck())
+            return season.unplayedCount > 0 ? .count(season.unplayedCount) : .played
         }
-        return work.userState?.played == true ? AnyView(PlayedCheck()) : nil
+        return work.userState?.played == true ? .played : nil
     }
 }

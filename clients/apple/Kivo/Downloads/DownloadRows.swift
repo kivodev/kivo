@@ -20,7 +20,7 @@ struct ShowRow: View {
                 LocalArtwork(path: episodes.lazy.compactMap(\.posterPath).first ?? episodes.first?.artworkPath, title: title)
                     .frame(width: 56, height: 84)
                 DownloadText(
-                    title: title, line: DownloadWords.line(show: episodes, display: server.display),
+                    title: title, line: DownloadWords.line(show: episodes),
                     failed: episodes.allSatisfy { $0.status is DownloadStatusFailed }
                 )
             }
@@ -168,7 +168,7 @@ struct DownloadRow: View {
             LocalArtwork(path: item.artworkPath, title: item.title)
                 .frame(width: item.kind == .episode ? 96 : 56, height: item.kind == .episode ? 54 : (item.kind == .book ? 56 : 84))
             DownloadText(
-                title: DownloadWords.title(item, numbered: numbered), line: DownloadWords.line(item, display: server.display),
+                title: DownloadWords.title(item, numbered: numbered), line: DownloadWords.line(item),
                 failed: item.status is DownloadStatusFailed
             )
         }
@@ -202,7 +202,7 @@ struct DownloadRow: View {
                     Button {
                         act { [server] in
                             guard let start = try await server.session.downloads?.retry(id: item.id) else { return nil }
-                            return server.display.downloadProblem(start: start)
+                            return Display.app.downloadProblem(start: start)
                         }
                     } label: {
                         Image(systemName: "arrow.clockwise")

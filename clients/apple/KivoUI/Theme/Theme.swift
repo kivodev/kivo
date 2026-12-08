@@ -35,8 +35,23 @@ public extension View {
 
     /// The card shadow, or any of the palette's layered shadows.
     func kivoShadow(_ layers: [KivoShadow]) -> some View {
-        layers.reduce(AnyView(self)) { view, layer in
-            AnyView(view.shadow(color: layer.color, radius: layer.radius, x: layer.x, y: layer.y))
+        modifier(KivoShadowModifier(layers: layers))
+    }
+}
+
+private struct KivoShadowModifier: ViewModifier {
+    let layers: [KivoShadow]
+
+    func body(content: Content) -> some View {
+        switch layers.count {
+        case 0:
+            content
+        case 1:
+            content.shadow(color: layers[0].color, radius: layers[0].radius, x: layers[0].x, y: layers[0].y)
+        default:
+            content
+                .shadow(color: layers[0].color, radius: layers[0].radius, x: layers[0].x, y: layers[0].y)
+                .shadow(color: layers[1].color, radius: layers[1].radius, x: layers[1].x, y: layers[1].y)
         }
     }
 }

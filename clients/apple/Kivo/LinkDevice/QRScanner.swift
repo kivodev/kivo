@@ -13,7 +13,11 @@ struct QRScanner: UIViewControllerRepresentable {
     /// What UI tests have the scanner read, by the launch argument
     /// `-KivoScan <text>`, since the Simulator has no camera.
     static var testScan: String? {
+        #if DEBUG
         UserDefaults.standard.string(forKey: "KivoScan")
+        #else
+        nil
+        #endif
     }
 
     func makeUIViewController(context: Context) -> ScannerController {

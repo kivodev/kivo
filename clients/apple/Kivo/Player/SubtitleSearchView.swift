@@ -1,4 +1,5 @@
 import KivoCore
+import KivoUI
 import SwiftUI
 
 /// Search Subtitles, pushed from Subtitles' "Search subtitles…": the
@@ -6,7 +7,6 @@ import SwiftUI
 /// over the release it was made for. Choosing one [download]s it and goes
 /// back, with the subtitle chosen; a failure says why in an alert.
 struct SubtitleSearchView: View {
-    let display: Display
     let search: () async throws -> [SubtitleResult]
     let download: (SubtitleResult) async throws -> Void
     @Environment(\.dismiss) private var dismiss
@@ -41,16 +41,11 @@ struct SubtitleSearchView: View {
                 failure = error.subtitleSearchSentence
             }
         }
-        .alert(
-            downloadFailure ?? "",
-            isPresented: Binding(get: { downloadFailure != nil }, set: { if !$0 { downloadFailure = nil } })
-        ) {
-            Button(String(localized: "OK"), role: .cancel) {}
-        }
+        .problemAlert($downloadFailure)
     }
 
     private func row(_ result: SubtitleResult) -> some View {
-        let name = display.subtitleResultName(result: result, exactMatch: String(localized: "Exact match"))
+        let name = Display.app.subtitleResultName(result: result, exactMatch: String(localized: "Exact match"))
         return Button {
             choose(result)
         } label: {

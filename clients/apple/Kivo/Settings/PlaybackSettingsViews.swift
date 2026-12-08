@@ -181,7 +181,7 @@ struct QualitySettingsView: View {
 
     private var options: some View {
         ForEach(qualities, id: \.self) { option in
-            Text(server.display.quality(option: option, sourceBps: nil)).tag(option.quality)
+            Text(Display.app.quality(option: option, sourceBps: nil)).tag(option.quality)
         }
     }
 

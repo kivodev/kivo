@@ -22,7 +22,7 @@ APP_API_CALLS_MAX := 0
 # The apps building what the core's session builds (its constructors).
 APP_WIRING_MAX    := 0
 # Server URLs the apps build themselves rather than take from the core.
-APP_API_URLS_MAX  := 2
+APP_API_URLS_MAX  := 0
 # Copies of the core's "no answer" rule (502 to 504) outside RequestProblem.
 UNANSWERED_MAX    := 0
 # Swift's references to Kotlin file classes (XxxKt.), which a file rename breaks.
@@ -30,4 +30,4 @@ SWIFT_KT_MAX      := 0
 # Waits in the apps' video players; the core's VideoPlayer runs the timed rules.
 APP_PLAYER_TIMERS_MAX := 3
 # Numbers the apps format themselves rather than through the core's Display.
-APP_FORMATS_MAX       := 5
+APP_FORMATS_MAX       := 3

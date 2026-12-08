@@ -87,7 +87,7 @@ struct PlaybackSettingsSheet: View {
 
     /// A quality as the menu lists it, Original with the file's bitrate: "Original · 20 Mb/s".
     private func qualityLabel(_ option: QualityOption) -> String {
-        model.display.quality(option: option, sourceBps: model.version?.bitrateBps)
+        Display.app.quality(option: option, sourceBps: model.version?.bitrateBps)
     }
 
     /// The quality playing; one the server's ladder doesn't offer plays as Auto.

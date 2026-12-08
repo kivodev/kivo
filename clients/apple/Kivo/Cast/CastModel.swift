@@ -27,7 +27,6 @@ final class CastModel: PlayerChoices, Scrubbable {
     /// Nothing plays on the TV any more, or the session ended.
     @ObservationIgnored var stopped: () -> Void = {}
 
-    let display: Display
     @ObservationIgnored private let session: KivoSession
     @ObservationIgnored private let remote: CastRemote
     /// The system's list of Cast devices to connect to.
@@ -37,9 +36,8 @@ final class CastModel: PlayerChoices, Scrubbable {
     /// Whether the last state had something on the TV.
     @ObservationIgnored private var wasActive = false
 
-    init(session: KivoSession, display: Display) {
+    init(session: KivoSession) {
         self.session = session
-        self.display = display
         let (link, showDevices) = Self.makeLink(session: session)
         self.showDevices = showDevices
         remote = session.cast.remote(link: link)

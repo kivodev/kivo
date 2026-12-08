@@ -33,7 +33,7 @@ enum BookWords {
 
     /// "1.25×".
     static func speed(_ speed: Double) -> String {
-        String(format: "%g×", speed)
+        "\(speed.formatted(.number.precision(.fractionLength(0...2))))×"
     }
 
     /// "15 minutes", or "End of chapter".

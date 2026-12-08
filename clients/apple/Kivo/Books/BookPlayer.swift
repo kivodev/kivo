@@ -57,12 +57,9 @@ final class BookPlayer {
     @ObservationIgnored private var published: (key: NowPlayingKey, elapsedMs: Int64, at: Date)?
     @ObservationIgnored private var resumeAfterInterruption = false
 
-    @ObservationIgnored private let display: Display
-
-    init(session: KivoSession, artwork: @escaping () -> ArtworkSource, display: Display) {
+    init(session: KivoSession, artwork: @escaping () -> ArtworkSource) {
         self.artwork = artwork
-        self.display = display
-        engine = AVPlayerEngine(baseUrl: { session.baseUrl }, subtitleStyle: SubtitleStyle(size: .medium, background: .none))
+        engine = AVPlayerEngine(mediaUrl: { session.mediaUrl(relative: $0) }, subtitleStyle: SubtitleStyle(size: .medium, background: .none))
         engine.pitchAlgorithm = .spectral
         audio = BookAudioOutput(player: engine.player)
         nowPlaying = MPNowPlayingSession(players: [engine.player])
@@ -137,7 +134,7 @@ final class BookPlayer {
         update(\.playing, next.playing)
         update(\.loading, next.player.status == .loading && next.failure == nil)
         update(\.chapterIndex, next.progress?.chapterIndex)
-        update(\.miniLine, next.failure.map { display.failure(failure: $0) } ?? next.progress.map(BookWords.miniLine))
+        update(\.miniLine, next.failure.map { Display.app.failure(failure: $0) } ?? next.progress.map(BookWords.miniLine))
         update(\.fraction, ((next.progress?.fraction ?? 0) * 1000).rounded() / 1000)
         update(\.hasNext, next.progress?.hasNext == true)
         update(\.speed, next.speed)

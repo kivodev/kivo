@@ -14,7 +14,6 @@ import Observation
 final class PlayerModel: PlayerChoices, Scrubbable {
     let engine: AVPlayerEngine
     let surface: PlayerSurfaceView
-    let display: Display
     /// The work playing.
     private(set) var workId: String
     /// The core's player's play.
@@ -80,11 +79,10 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     init(_ choice: PlayChoice, at positionMs: Int64?, downloadId: String?, server: ServerModel) {
         self.server = server
         workId = choice.workId
-        display = server.display
         let app = server.app
         let session = server.session
         engine = AVPlayerEngine(
-            baseUrl: { session.baseUrl },
+            mediaUrl: { session.mediaUrl(relative: $0) },
             subtitleStyle: SubtitleStyle(size: app.subtitleSize, background: app.subtitleBackground)
         )
         surface = PlayerSurfaceView(player: engine.player)

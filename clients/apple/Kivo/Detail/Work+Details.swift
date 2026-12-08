@@ -13,7 +13,7 @@ extension WorkSummary {
     /// The community rating as the details line shows it: "★ 8.2", absent without votes.
     var communityRatingText: String? {
         guard let rating = communityRating?.doubleValue, (communityVotes?.intValue ?? 0) > 0 else { return nil }
-        return String(format: "★ %.1f", rating)
+        return "★ \(rating.formatted(.number.precision(.fractionLength(1))))"
     }
 
     /// Where the user is in it; nil unless it's in progress.
