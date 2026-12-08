@@ -7,8 +7,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// A proof the Go server signed (auth.SignProbe), checked by each platform's
-// own crypto.
+// A proof the Go server signed (auth.Service.ProveServer), checked by each
+// platform's own crypto.
 
 private const val KEY = "BI2ne22wXIhyKuKcWEggOjQHviITw-otwB_GzsSPja5qNN3YgVoz56b9LLk92NZTtdIleYsrl0TvieDiBvcvNnA"
 private const val SIGNATURE = "MEYCIQDtJdxnqhGF_ExiqHNiqC9kaxLHgAdpgKupqoaKwvHVOwIhAM1ai0SXWvqWjqj70VKz_xvwbByB3X2-25egh3S_JsLD"

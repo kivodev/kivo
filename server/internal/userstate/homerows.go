@@ -27,15 +27,14 @@ type RowKind string
 const (
 	// RowContinueWatching is what to keep watching, most recently played
 	// first. It holds the videos in progress other than episodes, and each
-	// series' episode up next. It includes works that can't play right now
-	// (see WorkSummary.Unavailable), and leaves out what the user removed
-	// from it and hasn't played since.
+	// series' episode up next. It includes works that can't play right now,
+	// and leaves out what the user removed from it and hasn't played since.
 	RowContinueWatching RowKind = "continueWatching"
 	// RowList is a list the user keeps, most recently added first.
 	RowList RowKind = "list"
 	// RowRecentlyAdded is one library's newest works that the user
 	// hasn't played. A show's episodes added close together are bundled
-	// into one summary (see bundles).
+	// into one summary.
 	RowRecentlyAdded RowKind = "recentlyAdded"
 	// RowContinueListening is the books in progress, ordered as in Continue
 	// Watching.
