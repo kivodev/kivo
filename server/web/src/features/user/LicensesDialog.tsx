@@ -18,7 +18,7 @@ export function LicensesDialog({ isOpen, onClose }: { isOpen: boolean; onClose: 
   const { t } = useLingui();
   return (
     <ModalDialog isOpen={isOpen} onClose={onClose} title={t`Open source licenses`} width="prose" part="licenses">
-      {isOpen && <LicenseList />}
+      <LicenseList />
       <div className="mt-5 flex justify-end">
         {isTv ? (
           <TvDialogButton focusKey="tv:licenses:close" autoFocus onPress={onClose}>

@@ -595,11 +595,6 @@ msgstr "Still"
 msgid "Kivo is ready"
 msgstr "Kivo is ready"
 
-#. placeholder {0}: formatRuntime(work.durationMs - position)
-#: src/features/detail/BookDetail.tsx
-msgid "{0} left"
-msgstr "{0} left"
-
 #: src/features/admin/AdminLayout.tsx
 msgid "Admin pages"
 msgstr "Admin pages"

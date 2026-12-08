@@ -34,7 +34,7 @@ describe("Audio player", () => {
     serveMockApi();
     const { user } = renderApp(`/works/${bookIds.hailMary}`);
     expect(await screen.findByRole("button", { name: "Resume" })).toBeInTheDocument();
-    expect(screen.getByText("8h 5m left")).toBeInTheDocument();
+    expect(screen.getByText("8 hr 5 min left")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Play from Chapter 2" }));
     await waitFor(() => expect(sent("POST", "/plays")).toHaveLength(1));

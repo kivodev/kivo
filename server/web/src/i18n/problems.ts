@@ -24,7 +24,7 @@ export function describeSubtitleFailure(code: string, time?: string): string {
     case "notConfigured":
       return words.notConfigured;
     case "quotaUsed":
-      return time ? words.quotaUsedUntil.replace("{time}", time) : words.quotaUsed;
+      return time ? words.quotaUsedUntil.replace("{time}", () => time) : words.quotaUsed;
     case "notFound":
       return words.notFound;
     case "providerUnavailable":
@@ -36,7 +36,7 @@ export function describeSubtitleFailure(code: string, time?: string): string {
 
 /** A play stopped elsewhere, by another device or an admin, with the admin's message if there is one. */
 export function describePlayStopped(message?: string): string {
-  return message ? display.adminStopped.replace("{message}", message) : display.playStopped;
+  return message ? display.adminStopped.replace("{message}", () => message) : display.playStopped;
 }
 
 /** Why a play failed. It is the server's reason for a refused play, or else the play's problem. */

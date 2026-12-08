@@ -11,8 +11,8 @@ export function useUpdateSettings() {
   return $api.useMutation("patch", "/api/v1/settings", {
     onSuccess: (settings) => {
       queryClient.setQueryData(settingsQueries.current().queryKey, settings);
-      // The night tasks' next runs follow the maintenance window.
-      void invalidatePaths(queryClient, [apiPaths.tasks]);
+      // The night tasks' next runs follow the maintenance window, and server name shows in /server and /setup.
+      void invalidatePaths(queryClient, [apiPaths.tasks, apiPaths.setup, apiPaths.server]);
     },
   });
 }

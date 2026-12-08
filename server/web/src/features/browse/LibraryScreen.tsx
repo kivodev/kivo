@@ -111,12 +111,10 @@ function LibraryView({ library }: { library: Library }) {
   const chips = filterChips(search, labels, isAdmin, values.narrator);
   // The header's controls take focus once the grid has first shown, so the
   // screen's initial focus is the grid's first card, not a control above it.
-  // A read that failed counts as shown, so the header is still reachable,
-  // and each library waits for its own.
-  const [shownFor, setShownFor] = useState<string>();
+  // A read that failed counts as shown, so the header is still reachable.
+  const [shown, setShown] = useState(false);
   const settled = (first !== undefined || firstRead.isError) && sectionsSettled;
-  if (settled && shownFor !== libraryId) setShownFor(libraryId);
-  const shown = shownFor === libraryId;
+  if (settled && !shown) setShown(true);
 
   // The Collections tab and an audiobooks library's Authors and Series tabs
   // list collections, people and series by name, with no sort, filters or

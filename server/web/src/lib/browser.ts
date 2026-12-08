@@ -114,7 +114,7 @@ export function currentBrowser(): Browser {
  */
 export function browserName(): string {
   const b = currentBrowser();
-  const browser = b.safari ? "Safari" : b.firefox ? "Firefox" : b.chrome || b.edge ? "Chrome" : "Web browser";
+  const browser = b.safari ? "Safari" : b.firefox ? "Firefox" : b.edge ? "Edge" : b.chrome ? "Chrome" : "Web browser";
   const platform =
     (navigator as { userAgentData?: { platform: string } }).userAgentData?.platform || navigator.platform;
   return (platform ? `${browser} on ${platform}` : browser).slice(0, 100);

@@ -42,12 +42,9 @@ export function SettingsScreen() {
         </h1>
         <SettingsLayout>
           <AccountSection />
-          {/* Devices are managed from a browser: a list of them is no use to a remote. */}
-          {!isTv && (
-            <SettingsSection id="devices" title={<Trans>Signed-in devices</Trans>}>
-              <Sessions aria-labelledby="devices-title" />
-            </SettingsSection>
-          )}
+          <SettingsSection id="devices" title={<Trans>Signed-in devices</Trans>}>
+            <Sessions aria-labelledby="devices-title" />
+          </SettingsSection>
           <PlaybackSection />
           <AudioSection {...device} />
           <SubtitlesSection {...device} />
@@ -151,7 +148,6 @@ function SectionEntry({
       type="button"
       {...attributes}
       data-tv-focus="button"
-      data-tv-fill=""
       data-tv-autofocus={first || undefined}
       data-part="settings-section-entry"
       aria-current={shown ? "true" : undefined}

@@ -1,6 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useEffect } from "react";
 import type { Task } from "@/api/schemas";
+import { onSignedOut } from "@/api/session";
 import { toast } from "@/components/Toast";
 import { useAdminLabels } from "./useAdminLabels";
 
@@ -9,6 +10,7 @@ import { useAdminLabels } from "./useAdminLabels";
  * run had finished at the time this run was started.
  */
 const started = new Map<string, string | undefined>();
+onSignedOut(() => started.clear());
 
 /** Watches a run started from Run now, to report it when it ends. */
 export function watchRun(task: Task) {

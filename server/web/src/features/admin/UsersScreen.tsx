@@ -6,6 +6,7 @@ import type { Invite, User } from "@/api/schemas";
 import { useRevokeInvite, userQueries } from "@/api/users";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { FormError } from "@/components/FormError";
 import { Section } from "@/components/Section";
 import { formatDay } from "@/i18n/format";
 import { AddUserButton } from "./AddUserButton";
@@ -107,7 +108,10 @@ function InviteRow({ invite }: { invite: Invite }) {
         </Button>
       }
     >
-      <span className="text-text">{line}</span>
+      <div className="flex flex-col gap-1">
+        <span className="text-text">{line}</span>
+        <FormError error={revoke.error} />
+      </div>
       <ConfirmDialog
         isOpen={confirming}
         title={t`Revoke this invite link?`}

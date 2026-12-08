@@ -131,16 +131,14 @@ function AdjacentLink({
     );
   }
   return (
-    <TvFocusable focusKey={icon === "chevronLeft" ? "previous" : "next"}>
-      <Link
-        to="/works/$workId"
-        params={{ workId: id }}
-        aria-label={label}
-        title={label}
-        className={buttonClass("ghost", "icon")}
-      >
-        <Icon name={icon} />
-      </Link>
-    </TvFocusable>
+    <Link
+      to="/works/$workId"
+      params={{ workId: id }}
+      aria-label={label}
+      title={label}
+      className={buttonClass("ghost", "icon")}
+    >
+      <Icon name={icon} />
+    </Link>
   );
 }

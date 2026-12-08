@@ -50,9 +50,7 @@ function Subtitle({ work }: { work: WorkSummary }) {
       ) : null;
     case "book": {
       const author = work.book?.authors[0]?.name;
-      const position = work.userState?.positionMs;
-      if (position === undefined || !work.durationMs) return <>{author}</>;
-      const left = formatTimeLeft(work.durationMs - position);
+      if (left === undefined) return <>{author}</>;
       return <>{author ? `${author} · ${left}` : left}</>;
     }
     case "episode":

@@ -121,16 +121,14 @@ export function Sessions({ "aria-labelledby": labelledBy, user }: Props) {
                   error={failed ? describeProblem(errorCode(revoke.error)) : undefined}
                   onRetry={() => revoke.variables && revoke.mutate(revoke.variables)}
                 >
-                  {!isTv && (
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      aria-label={t`Rename`}
-                      onPress={() => setRenaming({ id: s.id, name: s.name })}
-                    >
-                      <Icon name="pencil" />
-                    </Button>
-                  )}
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label={t`Rename`}
+                    onPress={() => setRenaming({ id: s.id, name: s.name })}
+                  >
+                    <Icon name="pencil" />
+                  </Button>
                   {!s.current && (
                     <Button
                       size="sm"

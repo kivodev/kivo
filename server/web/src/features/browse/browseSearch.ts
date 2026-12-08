@@ -87,6 +87,7 @@ const filterKeys = [
   "genre",
   "contentRating",
   "yearFrom",
+  "yearTo",
   "resolution",
   "dynamicRange",
   "matchState",
@@ -163,7 +164,6 @@ export function hasFilters(search: BrowseSearch): boolean {
 export function clearFilters(search: BrowseSearch): BrowseSearch {
   const next = { ...search };
   for (const k of filterKeys) delete next[k];
-  delete next.yearTo;
   return next;
 }
 

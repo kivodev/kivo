@@ -36,7 +36,7 @@ export function FolderPicker({ isOpen, chosen, onPick, onClose }: Props) {
   const { t } = useLingui();
   const [path, setPath] = useState<string | undefined>(undefined);
   const [typed, setTyped] = useState("");
-  const folders = useQuery(directoryQueries.list(path));
+  const folders = useQuery({ ...directoryQueries.list(path), enabled: isOpen });
   const go = (to: string | undefined) => {
     setPath(to);
     setTyped(to ?? "");

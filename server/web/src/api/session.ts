@@ -331,6 +331,7 @@ export function useBrowserLink(name: string, onSignedIn: () => void): BrowserLin
         }
         if (expired) return replace();
         if (status === 403 || status === 410) {
+          clearTimeout(expiry);
           setLink(undefined);
           setDenied(status === 403);
           setAttempt((n) => n + 1);

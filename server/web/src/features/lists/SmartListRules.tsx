@@ -191,17 +191,13 @@ function TypedValues({
             </span>
           )}
           <div className={field.type === "text" ? "w-48" : "w-28"}>
-            <TextField
-              aria-label={labels.field(field)}
+            <RuleTextField
+              field={field}
+              label={labels.field(field)}
               placeholder={placeholder}
-              inputMode={field.type === "number" ? "decimal" : undefined}
-              value={typedValue(field, rule.values[i] ?? "")}
-              onChange={(text) =>
-                onChange(
-                  Array.from({ length: arity }, (_, k) =>
-                    k === i ? storedValue(field, text) : (rule.values[k] ?? ""),
-                  ),
-                )
+              stored={rule.values[i] ?? ""}
+              onChange={(stored) =>
+                onChange(Array.from({ length: arity }, (_, k) => (k === i ? stored : (rule.values[k] ?? ""))))
               }
             />
           </div>
@@ -209,6 +205,38 @@ function TypedValues({
       ))}
       {field.unit === "ms" && <span className="text-sm text-text-muted">{t`min`}</span>}
     </>
+  );
+}
+
+function RuleTextField({
+  field,
+  label,
+  placeholder,
+  stored,
+  onChange,
+}: {
+  field: WorkField;
+  label: string;
+  placeholder: string | undefined;
+  stored: string;
+  onChange: (stored: string) => void;
+}) {
+  const formatted = typedValue(field, stored);
+  const [draft, setDraft] = useState<string>();
+  const value = field.unit === "ms" && draft !== undefined && storedValue(field, draft) === stored ? draft : formatted;
+  return (
+    <TextField
+      aria-label={label}
+      placeholder={placeholder}
+      inputMode={field.type === "number" ? "decimal" : undefined}
+      value={value}
+      onChange={(text) => {
+        const next = storedValue(field, text);
+        setDraft(field.unit === "ms" ? text : undefined);
+        onChange(next);
+      }}
+      onBlur={() => setDraft(undefined)}
+    />
   );
 }
 

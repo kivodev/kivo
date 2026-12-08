@@ -55,15 +55,13 @@ function PageOverview({ text, lines = 4, hold = false }: Props) {
         {text}
       </p>
       {expanded || clamped ? (
-        <TvFocusable focusKey="overview-more">
-          <button
-            type="button"
-            className="cursor-pointer text-sm font-semibold text-text hover:text-accent"
-            onClick={() => setExpanded(!expanded)}
-          >
-            {expanded ? <Trans>Less</Trans> : <Trans>More</Trans>}
-          </button>
-        </TvFocusable>
+        <button
+          type="button"
+          className="cursor-pointer text-sm font-semibold text-text hover:text-accent"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded ? <Trans>Less</Trans> : <Trans>More</Trans>}
+        </button>
       ) : hold ? (
         <span aria-hidden="true" className="invisible text-sm">
           <Trans>More</Trans>

@@ -26,7 +26,9 @@ export function SmartSummary({ query, count }: { query: WorkQuery; count: number
       ),
     ),
   });
-  const names = new Map(reads.flatMap((read) => read.data?.items ?? []).map((v) => [v.value, v.name]));
+  const names = new Map(
+    named.flatMap((field, i) => (reads[i]?.data?.items ?? []).map((v) => [`${field}:${v.value}`, v.name] as const)),
+  );
   const or = t` or `;
   const and = t` and `;
 
@@ -37,7 +39,7 @@ export function SmartSummary({ query, count }: { query: WorkQuery; count: number
     if (rule.op === "isNotSet") return t`${label} isn't set`;
     const op = labels.op(rule.op, field.type);
     if (field.valueSource) {
-      const shown = values.map((v) => names.get(v) ?? v);
+      const shown = values.map((v) => names.get(`${field.field}:${v}`) ?? v);
       if (rule.op === "noneOf") return t`no ${shown.join(or)}`;
       return shown.join(rule.op === "allOf" ? and : or);
     }

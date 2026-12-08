@@ -15,8 +15,8 @@ type Props = {
 /**
  * Your libraries in your order, as a settings card. Tick the ones to pin,
  * which the sidebar shows, and drag a library by its handle to
- * reorder them. Dragging works from the keyboard and a TV remote too.
- * Press Enter on the handle, use the arrows, then press Enter to drop.
+ * reorder them. Dragging works from the keyboard too:
+ * press Enter on the handle, use the arrows, then press Enter to drop.
  */
 export function LibraryOrder({ libraries, onChange }: Props) {
   const { t } = useLingui();

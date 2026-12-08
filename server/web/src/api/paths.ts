@@ -43,6 +43,8 @@ export const apiPaths = {
   users: "/api/v1/users",
   user: "/api/v1/users/{id}",
   invites: "/api/v1/invites",
+  setup: "/api/v1/setup",
+  server: "/api/v1/server",
 } as const satisfies Record<string, keyof paths>;
 
 export type ApiPath = (typeof apiPaths)[keyof typeof apiPaths];

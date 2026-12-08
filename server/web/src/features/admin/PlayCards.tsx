@@ -639,12 +639,15 @@ function useLeaving(plays: Play[]): Shown[] {
     setSource(plays);
     setShown(merge(shown, plays));
   }
-  const leaving = shown.some((s) => s.leaving);
+  const leavingIds = shown
+    .filter((s) => s.leaving)
+    .map((s) => s.play.id)
+    .join(",");
   useEffect(() => {
-    if (!leaving) return;
+    if (!leavingIds) return;
     const timer = setTimeout(() => setShown((list) => list.filter((s) => !s.leaving)), leaveMs);
     return () => clearTimeout(timer);
-  }, [leaving]);
+  }, [leavingIds]);
   return shown;
 }
 

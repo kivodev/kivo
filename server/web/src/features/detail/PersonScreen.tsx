@@ -65,7 +65,10 @@ function PersonPage({ person }: { person: Person }) {
   // The first shelf with anything on it has focus first on TV, and a page
   // with nothing hands focus to the rail.
   const firstGroup = groups.find((g) => worksOf(g.kind).length > 0)?.kind;
-  const firstShelf = firstGroup === undefined ? (person.bookSeries[0]?.id ?? "standalone") : undefined;
+  const firstShelf =
+    firstGroup === undefined
+      ? (person.bookSeries[0]?.id ?? (person.standalone.length > 0 ? "standalone" : "narrated"))
+      : undefined;
   useTvEmptyScreen(person.works.length === 0 && !books);
 
   return (
@@ -132,7 +135,7 @@ function PersonPage({ person }: { person: Person }) {
           <h2 className="text-lg font-semibold">
             <Trans>Narrated</Trans>
           </h2>
-          <BookShelf books={person.narrated} focusKey="narrated" />
+          <BookShelf books={person.narrated} focusKey="narrated" autoFocus={firstShelf === "narrated"} />
         </section>
       )}
       <RenameDialog

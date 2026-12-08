@@ -21,7 +21,7 @@ export function PersonCard({ personId, name, image, detail }: Props) {
       to="/people/$personId"
       params={{ personId }}
       data-part="person"
-      className="flex flex-col gap-2 rounded-md hover:[&_[data-part=person-name]]:text-accent"
+      className="group flex flex-col gap-2 rounded-md"
     >
       {isTv ? (
         // The focus ring hugs the photo, with the name below it.
@@ -30,7 +30,7 @@ export function PersonCard({ personId, name, image, detail }: Props) {
         photo
       )}
       <div className="text-center">
-        <div data-part="person-name" className="truncate text-sm font-semibold">
+        <div data-part="person-name" className="truncate text-sm font-semibold group-hover:text-accent">
           {name}
         </div>
         {detail && <div className="truncate text-xs text-text-muted">{detail}</div>}

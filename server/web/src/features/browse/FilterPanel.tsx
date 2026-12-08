@@ -92,7 +92,7 @@ function SingleChoice({
 }) {
   if (isTv) {
     return (
-      <TvGroup label={label}>
+      <Group label={label}>
         {options.map((o) => (
           <TvOption
             key={o.id}
@@ -103,7 +103,7 @@ function SingleChoice({
             {o.label}
           </TvOption>
         ))}
-      </TvGroup>
+      </Group>
     );
   }
   return (
@@ -133,7 +133,7 @@ function MultiChoice({
 }) {
   if (isTv) {
     return (
-      <TvGroup label={label}>
+      <Group label={label}>
         {options.map((o) => (
           <TvOption
             key={o.id}
@@ -144,7 +144,7 @@ function MultiChoice({
             {o.label}
           </TvOption>
         ))}
-      </TvGroup>
+      </Group>
     );
   }
   return (
@@ -158,10 +158,6 @@ function MultiChoice({
       </Group>
     </CheckboxGroup>
   );
-}
-
-function TvGroup({ label, children }: { label: string; children: ReactNode }) {
-  return <Group label={label}>{children}</Group>;
 }
 
 function TvOption({

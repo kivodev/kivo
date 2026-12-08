@@ -6,7 +6,7 @@ import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { useBookPlayer } from "@/features/player/book/useBookPlayer";
-import { formatClock, formatDate, formatRuntime } from "@/i18n/format";
+import { formatClock, formatDate, formatRuntime, formatTimeLeft } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { BookNumber } from "./BookShelf";
@@ -148,7 +148,7 @@ export function BookDetail({ work }: { work: WorkDetail }) {
           </div>
           {playable && position && work.durationMs ? (
             <p data-part="playing" className="text-sm text-text-muted">
-              <Trans>{formatRuntime(work.durationMs - position)} left</Trans>
+              {formatTimeLeft(work.durationMs - position)}
             </p>
           ) : null}
           {work.overview && <Overview text={work.overview} />}
@@ -171,8 +171,9 @@ export function BookDetail({ work }: { work: WorkDetail }) {
               {chapters.map((c, i) => {
                 const title = c.title ?? t`Chapter ${i + 1}`;
                 return (
-                  <li key={c.startMs} className="border-b border-border">
-                    <TvFocusable focusKey={`chapter:${c.startMs}`} kind="row">
+                  // biome-ignore lint/suspicious/noArrayIndexKey: chapters can share a startMs and never reorder.
+                  <li key={`${i}:${c.startMs}`} className="border-b border-border">
+                    <TvFocusable focusKey={`chapter:${i}:${c.startMs}`} kind="row">
                       <button
                         type="button"
                         disabled={!playable}

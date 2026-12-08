@@ -129,7 +129,6 @@ function RailLink({
         }
       }}
       data-tv-focus="button"
-      data-tv-fill=""
       data-part="tv-rail-entry"
       aria-current={current ? "page" : undefined}
       className={itemClass(current, open)}
@@ -158,7 +157,6 @@ function MoreLibraries({
       aria-current={current ? "page" : undefined}
       aria-label={t`More libraries`}
       data-tv-focus="button"
-      data-tv-fill=""
       data-part="more-libraries"
       className={itemClass(current, open)}
     >

@@ -168,6 +168,7 @@ export const workRoute = createRoute({
       () => {},
     );
   },
+  remountDeps: ({ params }) => params.workId,
   pendingComponent: WorkPending,
   component: WorkScreen,
 });

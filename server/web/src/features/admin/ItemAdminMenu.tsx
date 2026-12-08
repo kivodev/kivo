@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactElement, useState } from "react";
+import { type ReactElement, useEffect, useState } from "react";
 import { errorCode } from "@/api/problem";
 import type { WorkDetail } from "@/api/schemas";
 import { useRefreshWorkMetadata, useUnmatchWork, workQueries } from "@/api/works";
@@ -36,10 +36,14 @@ export function ItemAdminMenu({ work, children = [] }: { work: WorkDetail; child
   const refresh = useRefreshWorkMetadata();
   const unmatch = useUnmatchWork();
   const failed = refresh.error ?? unmatch.error;
-  // Refreshing lasts until the work changes. The refresh's result arrives
-  // as a workChanged event, which refetches the work.
+  // Refreshing lasts until the work refetches (via workChanged) or the fallback timeout elapses.
   const updatedAt = useQuery(workQueries.detail(work.id)).dataUpdatedAt;
   const [refreshedAt, setRefreshedAt] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    if (refreshedAt === undefined) return;
+    const timer = setTimeout(() => setRefreshedAt(undefined), 60_000);
+    return () => clearTimeout(timer);
+  }, [refreshedAt]);
   const refreshing = refresh.isPending || (refreshedAt !== undefined && updatedAt <= refreshedAt);
   const close = () => setOpen(undefined);
   const title = work.title;

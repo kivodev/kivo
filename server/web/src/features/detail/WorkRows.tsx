@@ -5,7 +5,7 @@ import { workQueries } from "@/api/works";
 import { Artwork, cardDensity } from "@/components/Artwork";
 import { PersonCard, useRoleLabel } from "@/components/PersonCard";
 import { Row } from "@/components/Row";
-import { markClass } from "@/components/WorkBadges";
+import { markClass, workShape } from "@/components/WorkBadges";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { formatClock } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
@@ -29,14 +29,15 @@ export function WorkRows({ work }: { work: WorkDetail }) {
 export function SimilarRow({ similar = [] }: { similar?: readonly WorkSummary[] }) {
   const { t } = useLingui();
   if (similar.length === 0) return null;
+  const shape = workShape(similar[0]?.kind ?? "movie");
   return (
     <Row
       id="similar"
       title={t`More like this`}
-      shape="poster"
+      shape={shape}
       items={similar}
       itemKey={(w) => w.id}
-      renderItem={(w) => <WorkCard work={w} shape="poster" />}
+      renderItem={(w) => <WorkCard work={w} shape={shape} />}
     />
   );
 }

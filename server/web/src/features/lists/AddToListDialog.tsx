@@ -98,23 +98,27 @@ function ListChoices({ workId, onNewList, onDone }: { workId: string; onNewList:
 export function NewListForm({ workId, onDone }: { workId?: string; onDone: () => void }) {
   const create = useCreateList();
   const setInList = useSetInList();
+  const [createdListId, setCreatedListId] = useState<string>();
   return (
     <ListNameForm
       submitLabel={<Trans>Create</Trans>}
-      isPending={create.isPending}
-      error={create.error}
+      isPending={create.isPending || setInList.isPending}
+      error={create.error ?? setInList.error}
       onCancel={onDone}
-      onSubmit={(name) =>
-        create.mutate(
-          { body: { name } },
-          {
-            onSuccess: (list) => {
-              if (workId) setInList.mutate({ listId: list.id, workId, inList: true });
-              onDone();
-            },
-          },
-        )
-      }
+      onSubmit={async (name) => {
+        try {
+          let listId = createdListId;
+          if (!listId) {
+            const list = await create.mutateAsync({ body: { name } });
+            listId = list.id;
+            setCreatedListId(listId);
+          }
+          if (workId) await setInList.mutateAsync({ listId, workId, inList: true });
+          onDone();
+        } catch {
+          // Shown through create.error or setInList.error.
+        }
+      }}
     />
   );
 }

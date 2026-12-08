@@ -8,7 +8,6 @@ import { workQueries } from "@/api/works";
 import { Button, buttonClass } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
-import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
@@ -238,7 +237,11 @@ function ListActions({ list, onReorder }: { list: WorkList; onReorder: () => voi
         title={t`Delete ${list.name}?`}
         confirmLabel={t`Delete`}
         tone="danger"
-        onCancel={() => setOpen(undefined)}
+        error={remove.error}
+        onCancel={() => {
+          setOpen(undefined);
+          remove.reset();
+        }}
         onConfirm={() =>
           remove.mutate(
             { params: { path: { id: list.id } } },
@@ -248,7 +251,6 @@ function ListActions({ list, onReorder }: { list: WorkList; onReorder: () => voi
       >
         <Trans>The titles stay in your libraries.</Trans>
       </ConfirmDialog>
-      <FormError error={remove.error} />
     </>
   );
 }

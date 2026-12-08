@@ -493,8 +493,6 @@
  * lights its input alone, not its label, and a row lights whole. Each takes the light theme's colours (the lit set,
  * tokens.ts), so its own classes' text and icons stay legible on the
  * white; a control's label and a primary control's fill are dark on it.
- * The rail's and the settings menu's entries keep their own fill
- * (data-tv-fill).
  */
 @layer kivo.utilities {
   :root[data-tv] :is([data-tv-face], [data-tv-focus="button"][data-tv-wrap]:not([data-tv-face]) > :first-child) {

@@ -33,6 +33,7 @@ export function SetupWizard() {
   const navigate = setupRoute.useNavigate();
   useDocumentTitle(undefined);
   const [step, setStep] = useState<Step>("admin");
+  const [metadata, setMetadata] = useState(() => preferredMetadataDefaults(navigator.language));
   const index = steps.indexOf(step);
   const next = () => setStep(steps[Math.min(index + 1, steps.length - 1)] ?? "done");
   const back = () => setStep(steps[Math.max(index - 1, 0)] ?? "admin");
@@ -61,7 +62,15 @@ export function SetupWizard() {
         <h1 className="mt-1 mb-6 text-2xl font-semibold">{titles[step]}</h1>
         {step === "admin" && <AdminStep onDone={next} />}
         {step === "libraries" && <LibrariesStep onBack={back} onNext={next} />}
-        {step === "metadata" && <MetadataStep onBack={back} onDone={next} />}
+        {step === "metadata" && (
+          <MetadataStep
+            language={metadata.language}
+            country={metadata.country}
+            onChange={setMetadata}
+            onBack={back}
+            onDone={next}
+          />
+        )}
         {step === "remote" && (
           <div className="flex flex-col gap-6">
             <p className="text-text-muted">
@@ -195,12 +204,21 @@ function AdminStep({ onDone }: { onDone: () => void }) {
   );
 }
 
-function MetadataStep({ onBack, onDone }: { onBack: () => void; onDone: () => void }) {
+function MetadataStep({
+  language,
+  country,
+  onChange,
+  onBack,
+  onDone,
+}: {
+  language: string;
+  country: string;
+  onChange: (next: { language: string; country: string }) => void;
+  onBack: () => void;
+  onDone: () => void;
+}) {
   const { t } = useLingui();
   const update = useUpdateSettings();
-  const defaults = preferredMetadataDefaults(navigator.language);
-  const [language, setLanguage] = useState(defaults.language);
-  const [country, setCountry] = useState(defaults.country);
 
   return (
     <div className="flex flex-col gap-6">
@@ -212,14 +230,14 @@ function MetadataStep({ onBack, onDone }: { onBack: () => void; onDone: () => vo
         label={t`Language`}
         options={metadataLanguages(language)}
         selected={language}
-        onChange={setLanguage}
+        onChange={(next) => onChange({ language: next, country })}
       />
       <Select
         variant="inline"
         label={t`Certification country`}
         options={contentRatingCountries(country)}
         selected={country}
-        onChange={setCountry}
+        onChange={(next) => onChange({ language, country: next })}
       />
       <FormError error={update.error} />
       <div className="flex justify-between gap-2">
