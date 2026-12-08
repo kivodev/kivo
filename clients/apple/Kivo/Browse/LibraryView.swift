@@ -256,8 +256,7 @@ struct LibraryView: View {
                         .tint(palette.text)
                 }
                 if model.state.tab == .titles {
-                    // FilterStyleTrial: becomes the chosen style's control.
-                    FilterControl(model: model, savingAsSmartList: $savingAsSmartList)
+                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
                 }
             }
         }

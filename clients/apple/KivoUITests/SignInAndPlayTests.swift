@@ -160,12 +160,7 @@ final class SignInAndPlayTests: XCTestCase {
         XCTAssert(app.buttons["Unwatched"].waitForExistence(timeout: 5), "the filters have no Unwatched")
         keep("filter-menu")
         app.buttons["Unwatched"].tap()
-        // The sheet closes with Show; choosing may close the menu, and a tap outside it then would be Back.
-        if app.buttons["filters-show"].exists {
-            app.buttons["filters-show"].tap()
-        } else if !app.buttons["Unwatched"].waitForNonExistence(timeout: 2) {
-            dismissMenu()
-        }
+        app.buttons["filters-show"].tap()
         XCTAssert(app.buttons["filter-played"].waitForExistence(timeout: 5), "an active filter shows no chip")
         sleep(2)
         keep("library-filtered")
