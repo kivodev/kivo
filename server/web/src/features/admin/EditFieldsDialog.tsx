@@ -87,16 +87,8 @@ function EditFieldsForm({ work, onDone }: { work: WorkDetail; onDone: () => void
       onCancel={onDone}
       error={update.error}
     >
+      <TextField label={t`Title`} name="title" defaultValue={work.title} isRequired locked={lock("title")} />
       <TextField
-        variant="form"
-        label={t`Title`}
-        name="title"
-        defaultValue={work.title}
-        isRequired
-        locked={lock("title")}
-      />
-      <TextField
-        variant="form"
         label={t`Sort title`}
         name="sortTitle"
         defaultValue={work.sortTitle ?? work.title}
@@ -104,7 +96,6 @@ function EditFieldsForm({ work, onDone }: { work: WorkDetail; onDone: () => void
         locked={lock("sortTitle")}
       />
       <TextField
-        variant="form"
         label={t`Original title`}
         name="originalTitle"
         defaultValue={work.originalTitle ?? ""}
@@ -112,7 +103,6 @@ function EditFieldsForm({ work, onDone }: { work: WorkDetail; onDone: () => void
       />
       <div className="grid grid-cols-2 gap-4">
         <NumberField
-          variant="form"
           label={t`Year`}
           name="year"
           defaultValue={work.year}
@@ -129,7 +119,6 @@ function EditFieldsForm({ work, onDone }: { work: WorkDetail; onDone: () => void
         />
       </div>
       <TextField
-        variant="form"
         label={t`Overview`}
         name="overview"
         defaultValue={work.overview ?? ""}
@@ -137,7 +126,6 @@ function EditFieldsForm({ work, onDone }: { work: WorkDetail; onDone: () => void
         locked={lock("overview")}
       />
       <TextField
-        variant="form"
         label={t`Genres`}
         name="genres"
         defaultValue={work.genres.join(", ")}
@@ -145,7 +133,6 @@ function EditFieldsForm({ work, onDone }: { work: WorkDetail; onDone: () => void
         locked={lock("genres")}
       />
       <TextField
-        variant="form"
         label={t`Studios`}
         name="studios"
         defaultValue={work.studios.join(", ")}

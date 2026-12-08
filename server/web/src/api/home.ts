@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { $api } from "./client";
-import { type ApiPath, apiPaths, pathKey } from "./paths";
+import { apiPaths, invalidatePaths, pathKey } from "./paths";
 import type { HomeRow, HomeRowInfo } from "./schemas";
 
 /** The row kinds this client shows; it skips kinds it doesn't know. */
@@ -24,7 +24,6 @@ export const homeQueries = {
  */
 export function useSaveHomeRows() {
   const queryClient = useQueryClient();
-  const refetch = (path: ApiPath) => queryClient.invalidateQueries({ queryKey: pathKey(path) });
   const mutation = $api.useMutation("patch", "/api/v1/home/rows", {
     onMutate: async ({ body }) => {
       await queryClient.cancelQueries({ queryKey: pathKey(apiPaths.homeRows) });
@@ -39,7 +38,7 @@ export function useSaveHomeRows() {
         }),
       });
     },
-    onSettled: () => Promise.all([refetch(apiPaths.home), refetch(apiPaths.homeRows)]),
+    onSettled: () => invalidatePaths(queryClient, [apiPaths.home, apiPaths.homeRows]),
   });
   const save = (rows: HomeRowInfo[], onSuccess?: () => void) =>
     mutation.mutate({ body: { items: rows.map(({ id, shown }) => ({ id, shown })) } }, { onSuccess });
@@ -53,12 +52,11 @@ export function useSaveHomeRows() {
 /** Forget Home's order and hidden rows. */
 export function useResetHomeRows() {
   const queryClient = useQueryClient();
-  const refetch = (path: ApiPath) => queryClient.invalidateQueries({ queryKey: pathKey(path) });
   return $api.useMutation("post", "/api/v1/home/rows/reset", {
     onMutate: () => queryClient.cancelQueries({ queryKey: pathKey(apiPaths.homeRows) }),
     onSuccess: (data) => {
       queryClient.setQueryData(homeQueries.layout().queryKey, data);
     },
-    onSettled: () => Promise.all([refetch(apiPaths.home), refetch(apiPaths.homeRows)]),
+    onSettled: () => invalidatePaths(queryClient, [apiPaths.home, apiPaths.homeRows]),
   });
 }

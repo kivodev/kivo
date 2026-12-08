@@ -2,15 +2,15 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import {
   type InfiniteData,
   type UseInfiniteQueryResult,
+  type UseSuspenseInfiniteQueryResult,
   useInfiniteQuery,
-  useQuery,
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useDeferredValue } from "react";
 import { historyQueries } from "@/api/history";
-import type { PlayEvent, PlayEventFeed } from "@/api/schemas";
+import type { PlayEvent, PlayEventFeed, User } from "@/api/schemas";
 import { userQueries } from "@/api/users";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
@@ -42,20 +42,21 @@ export function ServerHistoryScreen() {
   const userId = useDeferredValue(serverHistoryRoute.useSearch().userId);
   // The page stays blank until the plays and users arrive, like other
   // admin pages, rather than showing the list's placeholders.
-  useSuspenseInfiniteQuery(historyQueries.everyone(userId));
-  useSuspenseQuery(userQueries.list());
-  const history = useInfiniteQuery(historyQueries.everyone(userId));
-  return <History history={history} everyone={{ userId }} />;
+  const history = useSuspenseInfiniteQuery(historyQueries.everyone(userId));
+  const users = useSuspenseQuery(userQueries.list()).data.items;
+  return <History history={history} everyone={{ userId, users }} />;
 }
 
 type Props = {
   /** The plays, a page at a time. */
-  history: UseInfiniteQueryResult<InfiniteData<PlayEventFeed>>;
+  history:
+    | UseInfiniteQueryResult<InfiniteData<PlayEventFeed>>
+    | UseSuspenseInfiniteQueryResult<InfiniteData<PlayEventFeed>>;
   /**
    * Whether this is the server-wide history that admins see, with every
    * user's plays, or the plays of the one user it's filtered to.
    */
-  everyone?: { userId: string | undefined };
+  everyone?: { userId: string | undefined; users: User[] };
 };
 
 /**
@@ -75,7 +76,7 @@ function History({ history, everyone }: Props) {
         <h1 id="history-title" className="text-2xl font-semibold">
           <Trans>Watch history</Trans>
         </h1>
-        {everyone && <UserPicker userId={everyone.userId} />}
+        {everyone && <UserPicker userId={everyone.userId} users={everyone.users} />}
       </header>
       {!history.data ? (
         history.isError ? (
@@ -121,10 +122,9 @@ function History({ history, everyone }: Props) {
 }
 
 /** The server-wide history's choice of one user's plays. */
-function UserPicker({ userId }: { userId: string | undefined }) {
+function UserPicker({ userId, users }: { userId: string | undefined; users: User[] }) {
   const { t } = useLingui();
   const navigate = serverHistoryRoute.useNavigate();
-  const users = useQuery(userQueries.list()).data?.items ?? [];
   return (
     <Select
       variant="inline"

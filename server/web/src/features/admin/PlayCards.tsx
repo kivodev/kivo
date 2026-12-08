@@ -233,7 +233,6 @@ function StopForm({ play, onCancel, onStopped }: { play: Play; onCancel: () => v
         <Trans>The viewer can resume from where it stopped.</Trans>
       </p>
       <TextField
-        variant="form"
         label={t`Message to the viewer (optional)`}
         value={message}
         onChange={setMessage}

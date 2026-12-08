@@ -158,7 +158,6 @@ function Builder({ fields, listId, name = "", query, onClose }: Props & { fields
       error={code !== "nameTaken" ? error : null}
     >
       <TextField
-        variant="form"
         label={t`Name`}
         value={draft.name}
         onChange={(value) => setDraft((d) => ({ ...d, name: value }))}

@@ -62,14 +62,17 @@ export function LibrarySwitcher({ title, current }: Props) {
   }
   return (
     <h1 className="min-w-0 flex-1 text-2xl font-semibold">
-      <Menu>
-        <AriaButton
-          data-part="library-switcher"
-          className="-mx-2 inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-2 hover:bg-surface-hover"
-        >
-          <span className="truncate">{title}</span>
-          <Icon name="chevronDown" className="size-5 shrink-0 text-text-muted" />
-        </AriaButton>
+      <Menu
+        trigger={
+          <AriaButton
+            data-part="library-switcher"
+            className="-mx-2 inline-flex max-w-full cursor-pointer items-center gap-1 rounded-md px-2 hover:bg-surface-hover"
+          >
+            <span className="truncate">{title}</span>
+            <Icon name="chevronDown" className="size-5 shrink-0 text-text-muted" />
+          </AriaButton>
+        }
+      >
         <MenuSection aria-label={t`Lists`}>
           <MenuItem id={listsKey} textValue={t`Lists`} href={{ to: "/lists" }}>
             <Icon name="list" className="size-4" />

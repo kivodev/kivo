@@ -1,4 +1,4 @@
-import { Children, type ReactNode, type RefObject, useState } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import {
   Menu as AriaMenu,
   MenuItem as AriaMenuItem,
@@ -13,7 +13,9 @@ const menuWidth = "min-w-56";
 const menuList = "max-h-80 overflow-auto outline-none";
 
 type Props = {
-  /** The trigger, a button that names the menu, then the menu's items. */
+  /** The button that opens and names the menu. */
+  trigger: ReactNode;
+  /** The menu's items. */
   children: ReactNode;
   onAction?: (key: string | number) => void;
 };
@@ -22,8 +24,7 @@ type Props = {
  * A button that opens a menu, named by the button. Menus add no history
  * entry. Escape closes them, and so does a TV remote's Back.
  */
-export function Menu({ children, onAction }: Props) {
-  const [trigger, ...items] = Children.toArray(children);
+export function Menu({ trigger, children, onAction }: Props) {
   const [open, setOpen] = useState(false);
   // Back closes it on TV, and focus returns to the trigger's place.
   useTvDialog(open, () => setOpen(false));
@@ -32,7 +33,7 @@ export function Menu({ children, onAction }: Props) {
       {trigger}
       <Popover className={menuWidth}>
         <AriaMenu className={menuList} onAction={onAction}>
-          {items}
+          {children}
         </AriaMenu>
       </Popover>
     </MenuTrigger>

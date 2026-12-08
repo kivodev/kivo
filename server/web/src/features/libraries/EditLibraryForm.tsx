@@ -11,7 +11,7 @@ import { SubmitForm } from "@/components/SubmitForm";
 import { Switch } from "@/components/Switch";
 import { TextField } from "@/components/TextField";
 import { contentRatingCountries, metadataLanguages } from "@/i18n/metadataLocales";
-import { changes } from "@/lib/draft";
+import { changes, useDraft } from "@/lib/draft";
 import { FoldersField } from "./FoldersField";
 
 type Props = {
@@ -38,25 +38,27 @@ const serverDefault = "server";
 export function EditLibraryForm({ library, onSaved, onCancel }: Props) {
   const { t } = useLingui();
   const update = useUpdateLibrary();
-  const saved = library.folders.map((f) => f.path);
-  const [name, setName] = useState(library.name);
-  const [folders, setFolders] = useState(saved);
+  const savedFolders = library.folders.map((f) => f.path);
+  const { draft, edit } = useDraft({
+    name: library.name,
+    folders: savedFolders,
+    useLocalMetadata: library.useLocalMetadata,
+    previews: library.previews,
+    markers: library.markers,
+    subtitles: library.subtitles,
+    refreshDays: library.refreshDays,
+    language: library.metadataLanguage ?? serverDefault,
+    country: library.contentRatingCountry ?? serverDefault,
+  });
   const [confirming, setConfirming] = useState(false);
-  const [useLocalMetadata, setUseLocalMetadata] = useState(library.useLocalMetadata);
-  const [previews, setPreviews] = useState(library.previews);
-  const [markers, setMarkers] = useState(library.markers);
-  const [subtitles, setSubtitles] = useState(library.subtitles);
-  const [refreshDays, setRefreshDays] = useState(library.refreshDays);
-  const [language, setLanguage] = useState(library.metadataLanguage ?? serverDefault);
-  const [country, setCountry] = useState(library.contentRatingCountry ?? serverDefault);
   const books = library.kind === "audiobooks";
   const shows = library.kind === "shows";
-  const removedFolders = saved.filter((f) => !folders.includes(f));
+  const removedFolders = savedFolders.filter((f) => !draft.folders.includes(f));
   const removed = removedFolders.join(", ");
   const body: LibraryUpdate = changes(
     {
       name: library.name,
-      folders: saved,
+      folders: savedFolders,
       metadataLanguage: library.metadataLanguage ?? "",
       contentRatingCountry: library.contentRatingCountry ?? "",
       useLocalMetadata: library.useLocalMetadata,
@@ -66,15 +68,15 @@ export function EditLibraryForm({ library, onSaved, onCancel }: Props) {
       refreshDays: library.refreshDays,
     },
     {
-      name: name.trim(),
-      folders,
-      metadataLanguage: language === serverDefault ? "" : language,
-      contentRatingCountry: country === serverDefault ? "" : country,
-      useLocalMetadata,
-      ...(!books && { previews }),
-      ...(shows && { markers }),
-      ...(!books && { subtitles }),
-      refreshDays,
+      name: draft.name.trim(),
+      folders: draft.folders,
+      metadataLanguage: draft.language === serverDefault ? "" : draft.language,
+      contentRatingCountry: draft.country === serverDefault ? "" : draft.country,
+      useLocalMetadata: draft.useLocalMetadata,
+      ...(!books && { previews: draft.previews }),
+      ...(shows && { markers: draft.markers }),
+      ...(!books && { subtitles: draft.subtitles }),
+      refreshDays: draft.refreshDays,
     },
   );
   const changed = Object.keys(body).length > 0;
@@ -98,21 +100,21 @@ export function EditLibraryForm({ library, onSaved, onCancel }: Props) {
       onSubmit={() => (removedFolders.length > 0 ? setConfirming(true) : save())}
       submitLabel={<Trans>Save</Trans>}
       isPending={update.isPending}
-      isSubmitDisabled={!changed || folders.length === 0}
+      isSubmitDisabled={!changed || draft.folders.length === 0}
       onCancel={onCancel}
       error={update.error}
     >
-      <TextField variant="form" label={t`Name`} value={name} onChange={setName} isRequired maxLength={100} />
-      <FoldersField folders={folders} onChange={setFolders} />
+      <TextField label={t`Name`} value={draft.name} onChange={(name) => edit({ name })} isRequired maxLength={100} />
+      <FoldersField folders={draft.folders} onChange={(folders) => edit({ folders })} />
       <SettingsCard>
         <SettingsRow label={<Trans>Metadata language</Trans>}>
           <Select
             options={[
               { id: serverDefault, label: t`Server default` },
-              ...metadataLanguages(language === serverDefault ? "" : language),
+              ...metadataLanguages(draft.language === serverDefault ? "" : draft.language),
             ]}
-            selected={language}
-            onChange={setLanguage}
+            selected={draft.language}
+            onChange={(language) => edit({ language })}
           />
         </SettingsRow>
         <SettingsRow
@@ -122,10 +124,10 @@ export function EditLibraryForm({ library, onSaved, onCancel }: Props) {
           <Select
             options={[
               { id: serverDefault, label: t`Server default` },
-              ...contentRatingCountries(country === serverDefault ? "" : country),
+              ...contentRatingCountries(draft.country === serverDefault ? "" : draft.country),
             ]}
-            selected={country}
-            onChange={setCountry}
+            selected={draft.country}
+            onChange={(country) => edit({ country })}
           />
         </SettingsRow>
         <SettingsRow
@@ -138,28 +140,28 @@ export function EditLibraryForm({ library, onSaved, onCancel }: Props) {
             )
           }
         >
-          <Switch isSelected={useLocalMetadata} onChange={setUseLocalMetadata} />
+          <Switch isSelected={draft.useLocalMetadata} onChange={(useLocalMetadata) => edit({ useLocalMetadata })} />
         </SettingsRow>
         {!books && (
           <SettingsRow label={<Trans>Preview thumbnails</Trans>}>
-            <Select options={previewOptions} selected={previews} onChange={setPreviews} />
+            <Select options={previewOptions} selected={draft.previews} onChange={(previews) => edit({ previews })} />
           </SettingsRow>
         )}
         {shows && (
           <SettingsRow label={<Trans>Intro and credits markers</Trans>}>
-            <Select options={previewOptions} selected={markers} onChange={setMarkers} />
+            <Select options={previewOptions} selected={draft.markers} onChange={(markers) => edit({ markers })} />
           </SettingsRow>
         )}
         {!books && (
           <SettingsRow label={<Trans>Subtitles</Trans>} description={<Trans>Prepared ahead of the first play.</Trans>}>
-            <Select options={previewOptions} selected={subtitles} onChange={setSubtitles} />
+            <Select options={previewOptions} selected={draft.subtitles} onChange={(subtitles) => edit({ subtitles })} />
           </SettingsRow>
         )}
         <SettingsRow label={<Trans>Refresh metadata</Trans>}>
           <Select
             options={refreshOptions}
-            selected={`${refreshDays}`}
-            onChange={(days) => setRefreshDays(Number(days) as RefreshDays)}
+            selected={`${draft.refreshDays}`}
+            onChange={(days) => edit({ refreshDays: Number(days) as RefreshDays })}
           />
         </SettingsRow>
       </SettingsCard>

@@ -69,12 +69,15 @@ export function DetailMenu({ work }: { work: WorkDetail }) {
   if (items.length === 0) return null;
   return (
     <span data-part="item-menu">
-      <Menu>
-        <TvFocusable focusKey="more">
-          <Button aria-label={t`More actions for ${work.title}`} variant="secondary" size="icon">
-            <Icon name="more" />
-          </Button>
-        </TvFocusable>
+      <Menu
+        trigger={
+          <TvFocusable focusKey="more">
+            <Button aria-label={t`More actions for ${work.title}`} variant="secondary" size="icon">
+              <Icon name="more" />
+            </Button>
+          </TvFocusable>
+        }
+      >
         {items}
       </Menu>
       {dialog}

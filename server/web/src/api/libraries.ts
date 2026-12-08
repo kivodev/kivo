@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { $api } from "./client";
-import { type ApiPath, apiPaths, invalidatePaths, libraryGridPaths, pathKey } from "./paths";
+import { apiPaths, invalidatePaths, libraryGridPaths, pathKey } from "./paths";
 import type { AdminLibrary, Library } from "./schemas";
 
 export const libraryQueries = {
@@ -52,24 +52,30 @@ function useInvalidateLibraries() {
  */
 export function useSaveLibraries() {
   const queryClient = useQueryClient();
-  const refetch = (path: ApiPath) => queryClient.invalidateQueries({ queryKey: pathKey(path) });
   const mutation = $api.useMutation("patch", "/api/v1/users/me", {
-    onError: () => refetch(apiPaths.libraries),
+    onMutate: async ({ body }) => {
+      const cancel = queryClient.cancelQueries({ queryKey: pathKey(apiPaths.libraries) });
+      const key = libraryQueries.list().queryKey;
+      const page = queryClient.getQueryData<{ items: Library[] }>(key);
+      if (body.libraries && page) {
+        const byId = new Map(page.items.map((l) => [l.id, l]));
+        queryClient.setQueryData(key, {
+          ...page,
+          items: body.libraries.flatMap(({ id, pinned }) => {
+            const library = byId.get(id);
+            return library ? [{ ...library, pinned }] : [];
+          }),
+        });
+      }
+      await cancel;
+    },
+    onSettled: () => invalidatePaths(queryClient, [apiPaths.libraries]),
   });
-  const save = (libraries: Library[]) => {
-    queryClient.setQueryData(libraryQueries.list().queryKey, (page) => page && { ...page, items: libraries });
+  const save = (libraries: Library[]) =>
     mutation.mutate({ body: { libraries: libraries.map(({ id, pinned }) => ({ id, pinned })) } });
-  };
-  // Puts the refused order back on the list of libraries and sends it again.
-  const retry = (libraries: Library[]) => {
-    const wanted = mutation.variables?.body.libraries;
-    if (!wanted) return;
-    save(
-      wanted.flatMap(({ id, pinned }) => {
-        const library = libraries.find((l) => l.id === id);
-        return library ? [{ ...library, pinned }] : [];
-      }),
-    );
+  const retry = () => {
+    const wanted = mutation.variables;
+    if (wanted) mutation.mutate(wanted);
   };
   return { ...mutation, save, retry };
 }
@@ -101,7 +107,11 @@ export function useDeleteLibrary() {
  */
 export function useScanAllLibraries() {
   const onSuccess = useInvalidateLibraries();
-  return $api.useMutation("post", "/api/v1/tasks/{task}/run", { onSuccess });
+  const mutation = $api.useMutation("post", "/api/v1/tasks/{task}/run", { onSuccess });
+  return {
+    ...mutation,
+    mutate: () => mutation.mutate({ params: { path: { task: "scan-libraries" } } }),
+  };
 }
 
 /**

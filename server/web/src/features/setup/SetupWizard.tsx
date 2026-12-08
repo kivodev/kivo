@@ -175,7 +175,6 @@ function AdminStep({ onDone }: { onDone: () => void }) {
       error={complete.error}
     >
       <TextField
-        variant="form"
         label={t`Username`}
         name="username"
         autoComplete="username"
@@ -184,7 +183,6 @@ function AdminStep({ onDone }: { onDone: () => void }) {
         autoFocus
       />
       <TextField
-        variant="form"
         label={t`Password`}
         name="password"
         type="password"

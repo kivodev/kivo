@@ -1,4 +1,5 @@
 import tokens from "@shared/tokens.json";
+import { useQueries } from "@tanstack/react-query";
 import { observeWindowOffset, useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
   Fragment,
@@ -14,6 +15,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { type GridPageQuery, gridPageSize, gridPages } from "@/api/works";
 import { ArtworkLoads } from "@/components/Artwork";
 import { CardSkeleton } from "@/components/Skeleton";
 import { isTv } from "@/tv/flag";
@@ -68,7 +70,7 @@ type Props<T> = {
   shape: "poster" | "landscape" | "square";
   view: "grid" | "list";
   renderCard: (item: T, width: number) => ReactNode;
-  renderListRow: (item: T) => ReactNode;
+  renderListRow?: (item: T) => ReactNode;
   /**
    * Called as the grid settles and as its top row changes, so the pages it
    * needs load, or load again.
@@ -419,8 +421,29 @@ export function VirtualGrid<T extends { id: string }>({
   );
 }
 
+/**
+ * Pages a virtualized grid around its settled range, refetching failed
+ * pages when the grid comes to rest.
+ */
+export function usePagedGrid<P extends { items: readonly unknown[]; total?: number }>(
+  first: P | undefined,
+  page: (index: number) => GridPageQuery<P>,
+) {
+  const total = first ? (first.total ?? first.items.length) : 0;
+  const [range, setRange] = useState<GridRange>({ start: 0, end: 0, top: 0, topEnd: 0, settles: 0 });
+  const indexes = gridPages(range.start, range.end, total);
+  const rest = useQueries({ queries: indexes.map(page) });
+  useRefetchFailed(rest, range.settles);
+  const pages = new Map([[0, first], ...indexes.map((i, k) => [i, rest[k]?.data] as const)]);
+  const items: (P["items"][number] | undefined)[] = Array.from(
+    { length: total },
+    (_, i) => pages.get(Math.floor(i / gridPageSize))?.items[i % gridPageSize],
+  );
+  return { items, total, range, setRange };
+}
+
 /** Fetches the grid's pages that failed again, each time it settles. */
-export function useRefetchFailed(
+function useRefetchFailed(
   pages: readonly { isError: boolean; isFetching: boolean; refetch: () => unknown }[],
   settles: number,
 ) {
@@ -500,7 +523,7 @@ const Cell = memo(function Cell<T extends { id: string }>({
         ) : view === "grid" ? (
           <GridCard item={item} first={index === 0} width={width} renderCard={renderCard} />
         ) : (
-          renderListRow(item)
+          (renderListRow?.(item) ?? null)
         )}
       </Fragment>
     </div>

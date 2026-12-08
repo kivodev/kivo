@@ -45,10 +45,13 @@ export function ListsScreen() {
         <div className="flex min-h-10 items-center justify-between">
           <LibrarySwitcher title={t`Lists`} current={listsKey} />
           {!isTv && (
-            <Menu>
-              <Button size="sm" variant="ghost" aria-label={t`Create`}>
-                <Icon name="plus" className="size-5" />
-              </Button>
+            <Menu
+              trigger={
+                <Button size="sm" variant="ghost" aria-label={t`Create`}>
+                  <Icon name="plus" className="size-5" />
+                </Button>
+              }
+            >
               <MenuItem textValue={t`New List`} onAction={() => setCreating("list")}>
                 <Icon name="list" className="size-4" />
                 {t`New List`}

@@ -32,7 +32,6 @@ export function RenameDialog({ isOpen, name, isPending, error, onRename, onClose
         error={error}
       >
         <TextField
-          variant="form"
           label={t`Name`}
           name="name"
           defaultValue={name}

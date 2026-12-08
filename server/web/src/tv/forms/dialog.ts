@@ -10,11 +10,9 @@ import { currentTvFocus, focusTv } from "@/tv/spatial";
  * was when it closes. Call it from the dialog's own component, so it
  * captures focus before the dialog's buttons take it. `isOpen` is whether
  * the dialog is open at all: focus to return to is taken as it goes from
- * closed to open, and never again while it stays open. `handlesBack` is
- * false while something above it, such as a confirmation it opened, has
- * Back.
+ * closed to open, and never again while it stays open.
  */
-export function useTvDialog(isOpen: boolean, close: () => void, handlesBack = true) {
+export function useTvDialog(isOpen: boolean, close: () => void) {
   const [returnTo, setReturnTo] = useState<string>();
   const [wasOpen, setWasOpen] = useState(false);
   if (isOpen !== wasOpen) {
@@ -24,7 +22,7 @@ export function useTvDialog(isOpen: boolean, close: () => void, handlesBack = tr
   useTvBack(() => {
     close();
     return true;
-  }, isOpen && handlesBack);
+  }, isOpen);
   useEffect(() => {
     if (!isOpen || returnTo === undefined) return;
     return () => focusTv(returnTo);

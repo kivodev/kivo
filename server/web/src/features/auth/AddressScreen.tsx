@@ -3,9 +3,8 @@ import { getRouteApi, useRouter } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { awaitsSetup, type ServerProbe, useProbeServer } from "@/api/server";
 import { revokeKeptSession } from "@/api/session";
-import { TvExitOnBack } from "@/components/ExitDialog";
+import { AuthPanel } from "@/components/AuthPanel";
 import { FormError } from "@/components/FormError";
-import { Logo } from "@/components/Logo";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
@@ -223,44 +222,36 @@ export function AddressScreen() {
   }
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bg p-4 tv:px-(--layout-tv-overscan-x) tv:py-(--layout-tv-overscan-y)">
-      <TvExitOnBack />
-      <div
-        data-part="auth-panel"
-        className="w-full max-w-form rounded-lg border border-border bg-surface p-8 shadow-overlay tv:p-12"
-      >
-        <Logo className="mb-6 h-7" />
-        <h1 className="mb-6 text-2xl font-semibold">
-          <Trans>Your Kivo server's address</Trans>
-        </h1>
-        {/* OK on the field opens the TV's own keyboard. */}
-        <TvFocusGroup focusKey="address:form" part="server-address-form" className="flex flex-col gap-4">
-          <SubmitForm
-            layout="panel"
-            submitLabel={<Trans>Open</Trans>}
-            submitFocusKey="address:open"
-            onSubmit={() => void open()}
-          >
-            <TvFocusable focusKey="address:field" kind="field">
-              <TextField
-                variant="form"
-                label={t`Address`}
-                name="address"
-                inputMode="url"
-                autoComplete="off"
-                autoCorrect="off"
-                spellCheck="false"
-                placeholder="192.168.1.10:8484"
-                value={text}
-                onChange={setText}
-              />
-            </TvFocusable>
-          </SubmitForm>
-          {/* Room for a message is kept, so the field and Open stay put as one shows. */}
-          <div className="flex min-h-15 flex-col gap-4">{message}</div>
-        </TvFocusGroup>
-      </div>
-    </main>
+    <AuthPanel>
+      <h1 className="mb-6 text-2xl font-semibold">
+        <Trans>Your Kivo server's address</Trans>
+      </h1>
+      {/* OK on the field opens the TV's own keyboard. */}
+      <TvFocusGroup focusKey="address:form" part="server-address-form" className="flex flex-col gap-4">
+        <SubmitForm
+          layout="panel"
+          submitLabel={<Trans>Open</Trans>}
+          submitFocusKey="address:open"
+          onSubmit={() => void open()}
+        >
+          <TvFocusable focusKey="address:field" kind="field">
+            <TextField
+              label={t`Address`}
+              name="address"
+              inputMode="url"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck="false"
+              placeholder="192.168.1.10:8484"
+              value={text}
+              onChange={setText}
+            />
+          </TvFocusable>
+        </SubmitForm>
+        {/* Room for a message is kept, so the field and Open stay put as one shows. */}
+        <div className="flex min-h-15 flex-col gap-4">{message}</div>
+      </TvFocusGroup>
+    </AuthPanel>
   );
 }
 

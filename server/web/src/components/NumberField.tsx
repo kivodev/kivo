@@ -4,7 +4,7 @@ import {
   Input,
 } from "react-aria-components";
 import { FieldLabel, FieldNotes, type FieldVariant, fieldHeight, fieldInputClass } from "./FieldLabel";
-import { useRowAria } from "./SettingsLayout";
+import { useInSettingsRow, useRowAria } from "./SettingsLayout";
 
 type Props = Omit<AriaNumberFieldProps, "className" | "children"> & {
   variant?: FieldVariant;
@@ -19,19 +19,14 @@ type Props = Omit<AriaNumberFieldProps, "className" | "children"> & {
 
 /**
  * A number input, formatted for the locale. With `formatOptions` it can
- * show a percentage. In a settings row it is narrow and named by the row's
- * label.
+ * show a percentage. In a settings row it defaults to the narrow `settings`
+ * variant and is named by the row's label; elsewhere it defaults to `form`.
  */
-export function NumberField({
-  variant = "settings",
-  label,
-  description,
-  errorMessage,
-  locked = false,
-  ...props
-}: Props) {
+export function NumberField({ variant, label, description, errorMessage, locked = false, ...props }: Props) {
+  const inRow = useInSettingsRow();
+  const fieldVariant = variant ?? (inRow ? "settings" : "form");
   const { isInvalid, ...row } = useRowAria(label !== undefined || props["aria-label"] !== undefined);
-  const settings = variant === "settings";
+  const settings = fieldVariant === "settings";
   return (
     <AriaNumberField
       {...row}
@@ -42,8 +37,10 @@ export function NumberField({
       className={`flex flex-col gap-1.5 ${settings ? "w-28" : ""}`}
     >
       {label !== undefined && <FieldLabel label={label} locked={locked} />}
-      <Input className={`${fieldHeight[variant]} ${fieldInputClass(variant)} ${settings ? "text-right" : ""}`} />
-      <FieldNotes variant={variant} description={description} errorMessage={errorMessage} />
+      <Input
+        className={`${fieldHeight[fieldVariant]} ${fieldInputClass(fieldVariant)} ${settings ? "text-right" : ""}`}
+      />
+      <FieldNotes variant={fieldVariant} description={description} errorMessage={errorMessage} />
     </AriaNumberField>
   );
 }

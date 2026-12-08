@@ -60,13 +60,17 @@ export function SeriesDetail({ work }: Props) {
       {seasons.length > 1 && (
         // On a phone the seasons are a menu, as in the iPhone app.
         <div className="-ml-4 sm:hidden">
-          <Menu onAction={(id) => openSeasonId(String(id))}>
-            <Button aria-label={t`Season`} variant="ghost">
-              <span data-part="season-menu" className="flex items-center gap-1 text-lg">
-                {open.title}
-                <Icon name="chevronDown" className="size-5 text-text-muted" />
-              </span>
-            </Button>
+          <Menu
+            onAction={(id) => openSeasonId(String(id))}
+            trigger={
+              <Button aria-label={t`Season`} variant="ghost">
+                <span data-part="season-menu" className="flex items-center gap-1 text-lg">
+                  {open.title}
+                  <Icon name="chevronDown" className="size-5 text-text-muted" />
+                </span>
+              </Button>
+            }
+          >
             {seasons.map((s) => (
               <MenuItem key={s.id} id={s.id} textValue={s.title}>
                 <span className="flex-1">{s.title}</span>

@@ -349,7 +349,7 @@ export function LibrariesSection() {
                   {t`Couldn't save. ${problem}`}
                 </span>
                 <TvFocusable focusKey="libraries:retry">
-                  <Button size="sm" variant="ghost" onPress={() => saving.retry(libraries)}>
+                  <Button size="sm" variant="ghost" onPress={() => saving.retry()}>
                     <Trans>Retry</Trans>
                   </Button>
                 </TvFocusable>

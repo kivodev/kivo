@@ -39,7 +39,6 @@ export function ListNameForm({ initialName = "", submitLabel, isPending, error, 
       error={code !== "nameTaken" ? error : null}
     >
       <TextField
-        variant="form"
         label={t`Name`}
         value={name}
         onChange={setName}

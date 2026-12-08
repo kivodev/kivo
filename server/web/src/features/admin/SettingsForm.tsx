@@ -32,20 +32,18 @@ type Props = {
   body: SettingsUpdate;
   /** Puts the form back to the saved settings. */
   onDiscard: () => void;
-  /** Called after the server saved the settings. */
-  onSaved?: () => void;
   children: ReactNode;
 };
 
 /** A server settings page's form, whose Save sends every setting the page has. */
-export function SettingsForm({ save: { update }, body, onDiscard, onSaved, children }: Props) {
+export function SettingsForm({ save: { update }, body, onDiscard, children }: Props) {
   const settings = useSuspenseQuery(settingsQueries.current()).data;
   return (
     <SaveForm
       isDirty={Object.keys(changes(settings, body)).length > 0}
       isPending={update.isPending}
       error={update.error}
-      onSave={() => update.mutate({ body }, { onSuccess: () => onSaved?.() })}
+      onSave={() => update.mutate({ body }, { onSuccess: onDiscard })}
       onDiscard={() => {
         update.reset();
         onDiscard();

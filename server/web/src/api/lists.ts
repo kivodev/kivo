@@ -1,5 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
-import { $api } from "./client";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { $api, client } from "./client";
 import { invalidatePaths, listViewPaths } from "./paths";
 import type { WorkListList } from "./schemas";
 
@@ -51,13 +51,13 @@ type Membership = { listId: string; workId: string; inList: boolean };
 /** Puts a work on a list or takes it off. */
 export function useSetInList() {
   const onSuccess = useListsChanged();
-  const add = $api.useMutation("post", "/api/v1/lists/{id}/works", { onSuccess });
-  const remove = $api.useMutation("delete", "/api/v1/lists/{id}/works/{workId}", { onSuccess });
-  return {
-    error: add.error ?? remove.error,
-    mutate: ({ listId, workId, inList }: Membership) =>
-      inList
-        ? add.mutate({ params: { path: { id: listId } }, body: { workId } })
-        : remove.mutate({ params: { path: { id: listId, workId } } }),
-  };
+  return useMutation({
+    mutationFn: async ({ listId, workId, inList }: Membership) => {
+      const { error } = inList
+        ? await client.POST("/api/v1/lists/{id}/works", { params: { path: { id: listId } }, body: { workId } })
+        : await client.DELETE("/api/v1/lists/{id}/works/{workId}", { params: { path: { id: listId, workId } } });
+      if (error) throw error;
+    },
+    onSuccess,
+  });
 }

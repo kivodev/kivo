@@ -145,19 +145,22 @@ function WebShell() {
         {others.length > 0 && <MoreLibraries libraries={others} />}
         <div className="wide:mt-auto phone:ml-auto phone:flex phone:items-center phone:gap-1" data-part="account-menu">
           <hr className="my-2 border-border phone:hidden" />
-          <Menu>
-            {/* Laid out as the entries above it: the avatar in the icons' column, the name in the text's. */}
-            <RailTooltip label={name}>
-              <AriaButton
-                className={`${navItem} w-full cursor-pointer outline-none phone:w-auto`}
-                aria-label={t`Account menu for ${name}`}
-              >
-                <span className="-mx-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent phone:size-5">
-                  {name.charAt(0).toUpperCase()}
-                </span>
-                <span className={navLabel}>{name}</span>
-              </AriaButton>
-            </RailTooltip>
+          {/* Laid out as the entries above it: the avatar in the icons' column, the name in the text's. */}
+          <Menu
+            trigger={
+              <RailTooltip label={name}>
+                <AriaButton
+                  className={`${navItem} w-full cursor-pointer outline-none phone:w-auto`}
+                  aria-label={t`Account menu for ${name}`}
+                >
+                  <span className="-mx-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent phone:size-5">
+                    {name.charAt(0).toUpperCase()}
+                  </span>
+                  <span className={navLabel}>{name}</span>
+                </AriaButton>
+              </RailTooltip>
+            }
+          >
             <MenuSection>
               <Header className="flex flex-col px-3 pt-2 pb-2">
                 <span className="truncate text-sm font-semibold text-text">{name}</span>
@@ -264,19 +267,22 @@ function MoreLibraries({ libraries }: { libraries: Library[] }) {
   const current = useParams({ strict: false }).libraryId;
   const open = libraries.some((l) => l.id === current);
   return (
-    <Menu>
-      <RailTooltip label={t`More libraries`}>
-        <AriaButton
-          className={`${navItem} cursor-pointer outline-none phone:hidden ${open ? activeNav.className : ""}`}
-          aria-label={t`More libraries`}
-          data-part="more-libraries"
-        >
-          <Icon name="more" className="size-5 shrink-0" />
-          <span className={navLabel}>
-            <Trans>More libraries</Trans>
-          </span>
-        </AriaButton>
-      </RailTooltip>
+    <Menu
+      trigger={
+        <RailTooltip label={t`More libraries`}>
+          <AriaButton
+            className={`${navItem} cursor-pointer outline-none phone:hidden ${open ? activeNav.className : ""}`}
+            aria-label={t`More libraries`}
+            data-part="more-libraries"
+          >
+            <Icon name="more" className="size-5 shrink-0" />
+            <span className={navLabel}>
+              <Trans>More libraries</Trans>
+            </span>
+          </AriaButton>
+        </RailTooltip>
+      }
+    >
       {libraries.map((library) => (
         <MenuItem
           key={library.id}

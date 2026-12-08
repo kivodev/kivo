@@ -140,7 +140,10 @@ function PersonPage({ person }: { person: Person }) {
         name={name}
         isPending={rename.isPending}
         error={rename.error}
-        onClose={() => setRenaming(false)}
+        onClose={() => {
+          setRenaming(false);
+          rename.reset();
+        }}
         onRename={(next) =>
           rename.mutate(
             { params: { path: { id: personId } }, body: { name: next } },

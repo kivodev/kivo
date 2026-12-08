@@ -192,7 +192,6 @@ function TypedValues({
           )}
           <div className={field.type === "text" ? "w-48" : "w-28"}>
             <TextField
-              variant="form"
               aria-label={labels.field(field)}
               placeholder={placeholder}
               inputMode={field.type === "number" ? "decimal" : undefined}
@@ -221,7 +220,6 @@ function DurationValue({ value, onChange }: { value: string; onChange: (values: 
     <>
       <div className="w-20">
         <TextField
-          variant="form"
           aria-label={t`How many`}
           inputMode="numeric"
           value={amount}

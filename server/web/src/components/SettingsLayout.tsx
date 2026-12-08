@@ -112,6 +112,11 @@ type RowLabels = {
 
 const RowContext = createContext<RowLabels | undefined>(undefined);
 
+/** Whether the caller is rendered inside a SettingsRow. */
+export function useInSettingsRow(): boolean {
+  return useContext(RowContext) !== undefined;
+}
+
 /**
  * The ARIA props a control takes from the settings row around it. The
  * control is named by the row's label unless it has a name of its own. It

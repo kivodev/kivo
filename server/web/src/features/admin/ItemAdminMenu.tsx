@@ -46,10 +46,13 @@ export function ItemAdminMenu({ work, children = [] }: { work: WorkDetail; child
 
   return (
     <span data-part="item-menu" className="flex items-center gap-2">
-      <Menu>
-        <Button aria-label={t`More actions for ${title}`} variant="secondary" size="icon">
-          <Icon name="more" />
-        </Button>
+      <Menu
+        trigger={
+          <Button aria-label={t`More actions for ${title}`} variant="secondary" size="icon">
+            <Icon name="more" />
+          </Button>
+        }
+      >
         {children}
         {children.length > 0 && <MenuSeparator />}
         {matchedKinds.has(work.kind) && (

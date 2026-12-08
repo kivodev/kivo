@@ -69,7 +69,7 @@ export function AddLibraryForm({ onAdded, onCancel }: Props) {
           ))}
         </div>
       </RadioGroup>
-      <TextField variant="form" label={t`Name`} value={name} onChange={setTypedName} isRequired maxLength={100} />
+      <TextField label={t`Name`} value={name} onChange={setTypedName} isRequired maxLength={100} />
       <FoldersField folders={folders} onChange={setFolders} />
     </SubmitForm>
   );

@@ -98,16 +98,8 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
       onCancel={onDone}
       error={update.error}
     >
+      <TextField label={t`Title`} name="title" defaultValue={work.title} isRequired locked={lock("title")} />
       <TextField
-        variant="form"
-        label={t`Title`}
-        name="title"
-        defaultValue={work.title}
-        isRequired
-        locked={lock("title")}
-      />
-      <TextField
-        variant="form"
         label={t`Subtitle`}
         name="subtitle"
         defaultValue={book.subtitle ?? ""}
@@ -115,7 +107,6 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
       />
       <div className="grid grid-cols-2 gap-4">
         <TextField
-          variant="form"
           label={t`Authors`}
           name="authors"
           multiline
@@ -124,7 +115,6 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
           locked={lock("book.authors")}
         />
         <TextField
-          variant="form"
           label={t`Narrators`}
           name="narrators"
           multiline
@@ -147,20 +137,10 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are edited in place, by position.
             <div key={i} className="flex items-end gap-2">
               <div className="flex-1">
-                <TextField
-                  variant="form"
-                  label={t`Series name`}
-                  value={s.name}
-                  onChange={(name) => setRow(i, { name })}
-                />
+                <TextField label={t`Series name`} value={s.name} onChange={(name) => setRow(i, { name })} />
               </div>
               <div className="w-24">
-                <TextField
-                  variant="form"
-                  label={t`Book`}
-                  value={s.position}
-                  onChange={(position) => setRow(i, { position })}
-                />
+                <TextField label={t`Book`} value={s.position} onChange={(position) => setRow(i, { position })} />
               </div>
               <Radio value={String(i)} className="group flex h-10 cursor-pointer items-center gap-1 text-sm text-text">
                 <span className="size-4 rounded-full border border-border group-data-selected:border-accent group-data-selected:bg-accent" />
@@ -185,16 +165,8 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
         </Button>
       </fieldset>
       <div className="grid grid-cols-2 gap-4">
+        <TextField label={t`ASIN`} name="asin" defaultValue={asinOf(work)} maxLength={20} locked={lock("book.asin")} />
         <TextField
-          variant="form"
-          label={t`ASIN`}
-          name="asin"
-          defaultValue={asinOf(work)}
-          maxLength={20}
-          locked={lock("book.asin")}
-        />
-        <TextField
-          variant="form"
           label={t`Release date`}
           name="releaseDate"
           defaultValue={book.releaseDate ?? ""}
@@ -204,14 +176,12 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
         />
       </div>
       <TextField
-        variant="form"
         label={t`Publisher`}
         name="publisher"
         defaultValue={book.publisher ?? ""}
         locked={lock("book.publisher")}
       />
       <TextField
-        variant="form"
         label={t`Description`}
         name="overview"
         defaultValue={work.overview ?? ""}
@@ -219,7 +189,6 @@ export function EditBookForm({ work, onDone }: { work: WorkDetail; onDone: () =>
         locked={lock("overview")}
       />
       <TextField
-        variant="form"
         label={t`Genres`}
         name="genres"
         defaultValue={work.genres.join(", ")}

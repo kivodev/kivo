@@ -88,16 +88,15 @@ function FixMatchSearch({ work, stay, onDone }: { work: WorkSummary; stay: boole
         {/* The hint sits under the row, so Search lines up with the boxes. */}
         <div className="flex flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-full sm:basis-0">
-            <TextField variant="form" label={t`Title`} value={query} onChange={setQuery} aria-describedby={hint} />
+            <TextField label={t`Title`} value={query} onChange={setQuery} aria-describedby={hint} />
           </div>
           {isBook ? (
             <div className="min-w-0 flex-1">
-              <TextField variant="form" label={t`Author`} value={author} onChange={setAuthor} />
+              <TextField label={t`Author`} value={author} onChange={setAuthor} />
             </div>
           ) : (
             <div className="w-28">
               <NumberField
-                variant="form"
                 label={t`Year`}
                 value={year ?? Number.NaN}
                 onChange={(y) => setYear(Number.isNaN(y) ? undefined : y)}

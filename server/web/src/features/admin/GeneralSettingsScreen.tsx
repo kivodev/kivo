@@ -52,7 +52,6 @@ export function GeneralSettingsScreen() {
           openSubtitlesPassword,
         }}
         onDiscard={discard}
-        onSaved={() => edit({ password: "" })}
       >
         <SettingsLayout>
           <SettingsSection id="server" title={<Trans>Server</Trans>}>

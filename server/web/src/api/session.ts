@@ -3,7 +3,7 @@ import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { isPackaged } from "@/tv/flag";
 import { packagedClientId, packagedServer, packagedToken, setPackagedServer, setPackagedToken } from "@/tv/packaged";
-import { $api, client, setUnauthorizedHandler } from "./client";
+import { $api, client, markSignedOut, setUnauthorizedHandler } from "./client";
 import { apiPaths, pathKey } from "./paths";
 import type { Session } from "./schemas";
 import { signedIn } from "./users";
@@ -72,6 +72,7 @@ let leaving = false;
 export async function signedOut(router: AnyRouter, queryClient: QueryClient, expired: boolean): Promise<void> {
   if (leaving) return;
   leaving = true;
+  markSignedOut();
   try {
     const here = router.state.location.href;
     if (isPackaged && packagedServer() === undefined) {

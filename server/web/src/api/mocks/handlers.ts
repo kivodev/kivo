@@ -234,8 +234,15 @@ export function createHandlers(api: MockApi) {
       api.signedIn ? response(200).json(api.currentUser) : unauthenticated(),
     ),
     http.patch("/api/v1/users/me", async ({ request, response }) => {
-      const { playback } = await request.json();
+      const { playback, libraries } = await request.json();
       if (playback) Object.assign(api.currentUser.playback, playback);
+      if (libraries) {
+        const byId = new Map(api.libraries.map((l) => [l.id, l]));
+        api.libraries = libraries.flatMap(({ id, pinned }) => {
+          const library = byId.get(id);
+          return library ? [{ ...library, pinned }] : [];
+        });
+      }
       return response(200).json(api.currentUser);
     }),
     http.post("/api/v1/users/me/change-password", ({ response }) => response(204).empty()),

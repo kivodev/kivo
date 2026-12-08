@@ -23,8 +23,16 @@ function useInvalidateTasks() {
 
 /** Run a scheduled task now, outside the maintenance window too. */
 export function useRunTask() {
-  const onSuccess = useInvalidateTasks();
-  return $api.useMutation("post", "/api/v1/tasks/{task}/run", { onSuccess });
+  const queryClient = useQueryClient();
+  return $api.useMutation("post", "/api/v1/tasks/{task}/run", {
+    onSuccess: (_data, { params }) =>
+      invalidatePaths(
+        queryClient,
+        params.path.task === "scan-libraries"
+          ? [apiPaths.tasks, apiPaths.taskFailures, apiPaths.libraries, apiPaths.library]
+          : [apiPaths.tasks, apiPaths.taskFailures],
+      ),
+  });
 }
 
 /** Stop a task. Its items in flight stop, and what's left waits for its next run. */

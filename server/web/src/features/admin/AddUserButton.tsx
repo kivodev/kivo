@@ -58,7 +58,6 @@ function AddUserForm({ onCancel }: { onCancel: () => void }) {
       error={code !== "nameTaken" ? create.error : null}
     >
       <TextField
-        variant="form"
         label={t`Username`}
         value={username}
         onChange={setUsername}
@@ -69,7 +68,6 @@ function AddUserForm({ onCancel }: { onCancel: () => void }) {
         errorMessage={create.isError && code === "nameTaken" ? describeProblem(code) : undefined}
       />
       <TextField
-        variant="form"
         label={t`Password`}
         value={password}
         onChange={setPassword}

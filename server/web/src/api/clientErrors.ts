@@ -1,11 +1,9 @@
 import { browserOf } from "@/lib/browser";
 import { isTv } from "@/tv/flag";
-import { client } from "./client";
+import { client, isSignedIn } from "./client";
 import { clientVersion } from "./identity";
 import { isProblem } from "./problem";
 import type { components } from "./schema";
-
-type Middleware = Parameters<typeof client.use>[0];
 
 // The TV build's uncaught errors go to the server's log, where an admin
 // reads them on the Logs page. On a TV that is the only way to see one
@@ -163,24 +161,7 @@ export function createReporter({ send, signedIn, now = Date.now }: ReporterDeps)
   };
 }
 
-// Whether this page is signed in, as the API's answers say: who is signed
-// in answers 200 only to a session, any 401 means none, and signing out
-// ends it.
-let isSignedIn = false;
-const sessionWatch: Middleware = {
-  onResponse({ request, response, schemaPath }) {
-    if (response.status === 401) isSignedIn = false;
-    else if (request.method === "GET" && schemaPath === "/api/v1/users/me" && response.ok) isSignedIn = true;
-    else if (request.method === "DELETE" && schemaPath === "/api/v1/sessions/current" && response.ok)
-      isSignedIn = false;
-    return undefined;
-  },
-};
-
-const reporter = createReporter({
-  send: (body) => client.POST("/api/v1/client-errors", { body }),
-  signedIn: () => isSignedIn,
-});
+let reporter: ReturnType<typeof createReporter> | undefined;
 
 /**
  * Reports an error to the server's log. `route` is the route's template
@@ -188,6 +169,10 @@ const reporter = createReporter({
  */
 export function reportClientError(kind: ClientErrorKind, error: unknown, route?: string): void {
   if (!isTv || !worthReporting(error)) return;
+  reporter ??= createReporter({
+    send: (body) => client.POST("/api/v1/client-errors", { body }),
+    signedIn: isSignedIn,
+  });
   reporter(() => ({
     ...reportOf(isChunkError(error) ? "chunk" : kind, error, route ?? routeTemplate(location.pathname)),
     version: clientVersion,
@@ -205,7 +190,6 @@ let started = false;
 export function startClientErrorReports(): void {
   if (started) return;
   started = true;
-  client.use(sessionWatch);
   window.addEventListener("unhandledrejection", (event) => reportClientError("unhandledRejection", event.reason));
   // In the capture phase, which also sees a script or stylesheet failing to
   // load: that error doesn't bubble, and has no error object.

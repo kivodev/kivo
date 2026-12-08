@@ -6,7 +6,6 @@ import { historyQueries } from "@/api/history";
 import { homeQueries } from "@/api/home";
 import { libraryQueries } from "@/api/libraries";
 import { listQueries } from "@/api/lists";
-import type { Library } from "@/api/schemas";
 import { serverQueries } from "@/api/server";
 import { sessionQueries } from "@/api/session";
 import { workQueries } from "@/api/works";
@@ -92,14 +91,15 @@ export const libraryRoute = createRoute({
       // libraries has. The collections' first page says whether the
       // Collections tab shows.
       const libraries = libraryQueries.list();
-      void queryClient.prefetchQuery(libraries).then(() => {
-        const library = queryClient
-          .getQueryData<{ items: Library[] }>(libraries.queryKey)
-          ?.items.find((l) => l.id === libraryId);
-        if (!library) return;
-        void queryClient.prefetchQuery(workQueries.browsePage(gridRequest(library, deps.search, user.admin), 0));
-        if (offersCollections(library)) void queryClient.prefetchQuery(workQueries.collectionsPage(libraryId, 0));
-      });
+      void queryClient
+        .ensureQueryData(libraries)
+        .then(({ items }) => {
+          const library = items.find((l) => l.id === libraryId);
+          if (!library) return;
+          void queryClient.prefetchQuery(workQueries.browsePage(gridRequest(library, deps.search, user.admin), 0));
+          if (offersCollections(library)) void queryClient.prefetchQuery(workQueries.collectionsPage(libraryId, 0));
+        })
+        .catch(() => {});
     }
   },
   // Another library is a new page, with fresh state.

@@ -46,7 +46,6 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
       error={code !== "wrongPassword" ? change.error : null}
     >
       <TextField
-        variant="form"
         label={t`Current password`}
         type="password"
         autoComplete="current-password"
@@ -57,7 +56,6 @@ function ChangePasswordForm({ onDone }: { onDone: () => void }) {
         errorMessage={code === "wrongPassword" ? describeProblem(code) : undefined}
       />
       <TextField
-        variant="form"
         label={t`New password`}
         type="password"
         autoComplete="new-password"

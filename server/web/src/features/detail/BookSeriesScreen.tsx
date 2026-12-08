@@ -62,7 +62,10 @@ function BookSeriesPage({ series }: { series: BookSeries }) {
         name={name}
         isPending={rename.isPending}
         error={rename.error}
-        onClose={() => setRenaming(false)}
+        onClose={() => {
+          setRenaming(false);
+          rename.reset();
+        }}
         onRename={(next) =>
           rename.mutate(
             { params: { path: { id: seriesId } }, body: { name: next } },

@@ -128,7 +128,6 @@ function CreateApiKeyForm({ onClose }: { onClose: () => void }) {
       error={create.error}
     >
       <TextField
-        variant="form"
         label={t`Name`}
         description={t`For example, Home Assistant.`}
         value={name}

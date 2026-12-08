@@ -211,7 +211,7 @@ function RenameSessionDialog({ session, onClose }: { session: Pending; onClose: 
         onCancel={onClose}
         error={rename.error}
       >
-        <TextField variant="form" label={t`Name`} name="name" defaultValue={session.name} isRequired maxLength={100} />
+        <TextField label={t`Name`} name="name" defaultValue={session.name} isRequired maxLength={100} />
       </SubmitForm>
     </ModalDialog>
   );

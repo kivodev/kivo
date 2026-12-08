@@ -1,12 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { useLibrary } from "@/api/libraries";
 import type { LetterStart, Library } from "@/api/schemas";
 import { useIsAdmin } from "@/api/users";
-import { type GridPageQuery, gridPageSize, gridPages, workQueries } from "@/api/works";
+import { type GridPageQuery, workQueries } from "@/api/works";
 import type { ArtworkShape } from "@/components/Artwork";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
@@ -41,7 +41,7 @@ import { LetterRail, letterAt, letterOffset, type RailLetter } from "./LetterRai
 import { ListRow, SelectableCard, SelectionBar } from "./LibrarySelection";
 import { LibrarySwitcher } from "./LibrarySwitcher";
 import { useBrowseLabels } from "./useBrowseLabels";
-import { type GridHandle, type GridRange, useRefetchFailed, VirtualGrid } from "./VirtualGrid";
+import { type GridHandle, usePagedGrid, VirtualGrid } from "./VirtualGrid";
 import { WorkCard } from "./WorkCard";
 
 const libraryRoute = getRouteApi("/authed/libraries/$libraryId");
@@ -401,22 +401,11 @@ function LibraryGrid<P extends GridPage>({
   letterSort,
   oneFilter,
   renderCard,
-  renderListRow = () => null,
+  renderListRow,
 }: GridProps<P>) {
   const { t } = useLingui();
   const [search, setSearch] = useBrowseSearch();
-  const [range, setRange] = useState<GridRange>({ start: 0, end: 0, top: 0, topEnd: 0, settles: 0 });
-  const total = totalOf(first);
-  // The pages of the items around where the grid settles.
-  const indexes = gridPages(range.start, range.end, total);
-  const rest = useQueries({ queries: indexes.map(page) });
-  useRefetchFailed(rest, range.settles);
-  const pages = new Map([[0, first], ...indexes.map((i, k) => [i, rest[k]?.data] as const)]);
-  // Every item of the result. An item is undefined until its page loads.
-  const items: (P["items"][number] | undefined)[] = Array.from(
-    { length: total },
-    (_, i) => pages.get(Math.floor(i / gridPageSize))?.items[i % gridPageSize],
-  );
+  const { items, total, range, setRange } = usePagedGrid(first, page);
   const grid = useRef<GridHandle>(null);
   const emptyTitle = useEmptyTitle(library.kind, search.tab, search, oneFilter);
 

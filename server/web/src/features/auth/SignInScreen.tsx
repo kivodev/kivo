@@ -4,9 +4,9 @@ import { type ReactNode, useEffect, useState } from "react";
 import type { KeyboardEvent } from "react-aria-components";
 import { errorCode, isProblem } from "@/api/problem";
 import { packagedSession, useBrowserLink, useSignIn } from "@/api/session";
+import { AuthPanel } from "@/components/AuthPanel";
 import { Button } from "@/components/Button";
 import { groupedCode } from "@/components/deviceCode";
-import { TvExitOnBack } from "@/components/ExitDialog";
 import { FormError } from "@/components/FormError";
 import { Logo } from "@/components/Logo";
 import { QrCode } from "@/components/QrCode";
@@ -54,19 +54,13 @@ export function SignInScreen() {
   );
 
   return (
-    <main className="flex min-h-dvh items-center justify-center bg-bg p-4 tv:px-(--layout-tv-overscan-x) tv:py-(--layout-tv-overscan-y)">
-      <TvExitOnBack />
-      <div
-        data-part="auth-panel"
-        className={`w-full max-w-form rounded-lg border border-border bg-surface p-8 shadow-overlay tv:p-12 ${withCode ? "tv:w-auto tv:max-w-none" : ""}`}
-      >
-        {withCode ? (
-          <CodePanel header={header} onPassword={() => setWithCode(false)} />
-        ) : (
-          <PasswordForm header={header} onCode={() => setWithCode(true)} />
-        )}
-      </div>
-    </main>
+    <AuthPanel logo={false} panelClassName={withCode ? "tv:w-auto tv:max-w-none" : undefined}>
+      {withCode ? (
+        <CodePanel header={header} onPassword={() => setWithCode(false)} />
+      ) : (
+        <PasswordForm header={header} onCode={() => setWithCode(true)} />
+      )}
+    </AuthPanel>
   );
 }
 
@@ -174,7 +168,6 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
       >
         <TvFocusable focusKey="signin:username" kind="field">
           <TextField
-            variant="form"
             label={t`Username`}
             name="username"
             autoComplete="username"
@@ -188,7 +181,6 @@ function PasswordForm({ header, onCode }: { header: ReactNode; onCode: () => voi
         </TvFocusable>
         <TvFocusable focusKey="signin:password" kind="field">
           <TextField
-            variant="form"
             label={t`Password`}
             name="password"
             type="password"

@@ -87,8 +87,8 @@ export function ModalDialog({
     else if (dismissal === "close") onClose();
   };
   // On TV, Back dismisses as Escape does, and focus stays inside while it's
-  // open. While the discard confirmation is up, Back is its.
-  useTvDialog(isOpen, dismiss, !asking);
+  // open. When the discard confirmation opens, its own Back handler sits above this one.
+  useTvDialog(isOpen, dismiss);
   const focusKey = `tv:dialog:${useId()}`;
   return (
     <ModalOverlay

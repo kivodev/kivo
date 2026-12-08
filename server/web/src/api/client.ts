@@ -22,6 +22,17 @@ export function apiBaseUrl(): string {
 
 type UnauthorizedHandler = () => void;
 let onUnauthorized: UnauthorizedHandler = () => {};
+let signedIn = false;
+
+/** Whether the app has an active session, as the API's answers say. */
+export function isSignedIn(): boolean {
+  return signedIn;
+}
+
+/** Clears the tracked sign-in flag when signing out locally. */
+export function markSignedOut(): void {
+  signedIn = false;
+}
 
 /** The app registers what a 401 does, which is to clear the cache and go to sign-in. */
 export function setUnauthorizedHandler(handler: UnauthorizedHandler): void {
@@ -44,6 +55,7 @@ export function sessionToken(): string | undefined {
  * keeps the server's address, so it signs in to the same server again.
  */
 export function unauthorized(): void {
+  signedIn = false;
   if (isPackaged) setPackagedToken(undefined);
   onUnauthorized();
 }
@@ -57,6 +69,20 @@ const selfHandled = new Set<string>(["POST /api/v1/sessions", "POST /api/v1/setu
 
 const sessionExpiry: Middleware = {
   onResponse({ request, response, schemaPath }) {
+    if (request.method === "GET" && schemaPath === "/api/v1/users/me") {
+      if (response.ok) signedIn = true;
+      else if (response.status === 401 && madeWithCurrentToken(request)) signedIn = false;
+      return;
+    }
+    if (
+      request.method === "DELETE" &&
+      schemaPath === "/api/v1/sessions/current" &&
+      response.ok &&
+      madeWithCurrentToken(request)
+    ) {
+      signedIn = false;
+      return;
+    }
     if (response.status !== 401 || selfHandled.has(`${request.method} ${schemaPath}`)) return;
     if (!madeWithCurrentToken(request)) return;
     unauthorized();

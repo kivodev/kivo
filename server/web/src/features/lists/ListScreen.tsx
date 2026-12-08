@@ -1,10 +1,10 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useState } from "react";
 import { listQueries, useDeleteList, useUpdateList } from "@/api/lists";
 import type { ListSort, WorkList, WorkSummary } from "@/api/schemas";
-import { gridPageSize, gridPages, workQueries } from "@/api/works";
+import { workQueries } from "@/api/works";
 import { Button, buttonClass } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EmptyState } from "@/components/EmptyState";
@@ -18,7 +18,7 @@ import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { workShape } from "@/components/WorkBadges";
 import { SortMenu, useSortWords } from "@/features/browse/CountLine";
 import { useBrowseLabels } from "@/features/browse/useBrowseLabels";
-import { type GridRange, useRefetchFailed, VirtualGrid } from "@/features/browse/VirtualGrid";
+import { usePagedGrid, VirtualGrid } from "@/features/browse/VirtualGrid";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, useTvEmptyScreen } from "@/tv/focus";
@@ -56,17 +56,8 @@ export function ListScreen() {
   );
   const read = useQuery(workQueries.listPage(listId, 0));
   const first = read.data;
-  const total = first ? (first.total ?? first.items.length) : 0;
+  const { items, total, setRange } = usePagedGrid(first, (i) => workQueries.listPage(listId, i));
   useTvEmptyScreen(first !== undefined && total === 0);
-  const [range, setRange] = useState<GridRange>({ start: 0, end: 0, top: 0, topEnd: 0, settles: 0 });
-  const indexes = gridPages(range.start, range.end, total);
-  const rest = useQueries({ queries: indexes.map((i) => workQueries.listPage(listId, i)) });
-  useRefetchFailed(rest, range.settles);
-  const pages = new Map([[0, first], ...indexes.map((i, k) => [i, rest[k]?.data] as const)]);
-  const items: (WorkSummary | undefined)[] = Array.from(
-    { length: total },
-    (_, i) => pages.get(Math.floor(i / gridPageSize))?.items[i % gridPageSize],
-  );
 
   if (list.isError && !list.data) {
     return <LoadError error={list.error} onRetry={() => void list.refetch()} />;
@@ -129,14 +120,7 @@ export function ListScreen() {
       ) : reordering && manual ? (
         <ListReorder list={manual} />
       ) : (
-        <VirtualGrid
-          items={items}
-          shape="poster"
-          view="grid"
-          onRangeChange={setRange}
-          renderCard={renderCard}
-          renderListRow={() => null}
-        />
+        <VirtualGrid items={items} shape="poster" view="grid" onRangeChange={setRange} renderCard={renderCard} />
       )}
     </div>
   );
@@ -198,10 +182,13 @@ function ListActions({ list, onReorder }: { list: WorkList; onReorder: () => voi
         </Button>
       )}
       {(!list.smart || !list.builtIn) && (
-        <Menu>
-          <Button aria-label={t`More actions for ${list.name}`} variant="secondary" size="icon">
-            <Icon name="more" />
-          </Button>
+        <Menu
+          trigger={
+            <Button aria-label={t`More actions for ${list.name}`} variant="secondary" size="icon">
+              <Icon name="more" />
+            </Button>
+          }
+        >
           {!list.smart && <MenuItem onAction={onReorder}>{t`Reorder`}</MenuItem>}
           {!list.builtIn && <MenuItem onAction={() => setOpen("rename")}>{t`Rename`}</MenuItem>}
           {!list.builtIn && <MenuItem onAction={() => setOpen("delete")}>{t`Delete`}</MenuItem>}
@@ -217,7 +204,10 @@ function ListActions({ list, onReorder }: { list: WorkList; onReorder: () => voi
       )}
       <ModalDialog
         isOpen={open === "rename"}
-        onClose={() => setOpen(undefined)}
+        onClose={() => {
+          setOpen(undefined);
+          rename.reset();
+        }}
         title={<Trans>Rename List</Trans>}
         width="form"
       >
@@ -226,11 +216,19 @@ function ListActions({ list, onReorder }: { list: WorkList; onReorder: () => voi
           submitLabel={<Trans>Rename</Trans>}
           isPending={rename.isPending}
           error={rename.error}
-          onCancel={() => setOpen(undefined)}
+          onCancel={() => {
+            setOpen(undefined);
+            rename.reset();
+          }}
           onSubmit={(name) =>
             rename.mutate(
               { params: { path: { id: list.id } }, body: { name } },
-              { onSuccess: () => setOpen(undefined) },
+              {
+                onSuccess: () => {
+                  setOpen(undefined);
+                  rename.reset();
+                },
+              },
             )
           }
         />

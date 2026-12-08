@@ -43,10 +43,7 @@ export function ManageLibrariesScreen() {
       actions={
         <div className="flex flex-wrap gap-2">
           {libraries.length > 0 && (
-            <Button
-              isPending={scanAll.isPending}
-              onPress={() => scanAll.mutate({ params: { path: { task: "scan-libraries" } } })}
-            >
+            <Button isPending={scanAll.isPending} onPress={() => scanAll.mutate()}>
               <Trans>Scan all libraries</Trans>
             </Button>
           )}
@@ -173,10 +170,13 @@ function LibraryRow({
         <Button size="sm" aria-label={t`Scan ${name}`} isPending={scan.isPending} onPress={() => scan.mutate(path)}>
           <Trans>Scan</Trans>
         </Button>
-        <Menu>
-          <Button aria-label={t`More actions for ${name}`} variant="ghost" size="sm">
-            <Icon name="more" />
-          </Button>
+        <Menu
+          trigger={
+            <Button aria-label={t`More actions for ${name}`} variant="ghost" size="sm">
+              <Icon name="more" />
+            </Button>
+          }
+        >
           <MenuItem
             textValue={t`Unmatched`}
             onAction={() =>

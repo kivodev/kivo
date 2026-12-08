@@ -304,15 +304,29 @@ export function useRemoveFromContinue() {
  * found.
  */
 function replaceUserState(data: unknown, workId: string, userState: UserState, kinds: Set<string>): unknown {
-  if (Array.isArray(data)) return data.map((x) => replaceUserState(x, workId, userState, kinds));
+  if (Array.isArray(data)) {
+    let changed = false;
+    const out = data.map((x) => {
+      const next = replaceUserState(x, workId, userState, kinds);
+      if (next !== x) changed = true;
+      return next;
+    });
+    return changed ? out : data;
+  }
   if (typeof data !== "object" || data === null) return data;
+  let changed = false;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(data)) out[k] = replaceUserState(v, workId, userState, kinds);
+  for (const [k, v] of Object.entries(data)) {
+    const next = replaceUserState(v, workId, userState, kinds);
+    if (next !== v) changed = true;
+    out[k] = next;
+  }
   if (out.id === workId && typeof out.kind === "string") {
     kinds.add(out.kind);
     out.userState = userState;
+    changed = true;
   }
-  return out;
+  return changed ? out : data;
 }
 
 /**
@@ -324,7 +338,8 @@ export function applyUserState(queryClient: QueryClient, workId: string, userSta
   const kinds = new Set<string>();
   for (const query of queryClient.getQueryCache().getAll()) {
     if (!workViewPaths.some((path) => readsPath(query.queryKey, path)) || query.state.data === undefined) continue;
-    queryClient.setQueryData(query.queryKey, replaceUserState(query.state.data, workId, userState, kinds));
+    const next = replaceUserState(query.state.data, workId, userState, kinds);
+    if (next !== query.state.data) queryClient.setQueryData(query.queryKey, next);
   }
   const cascades = kinds.has("series") || kinds.has("season");
   void invalidatePaths(queryClient, cascades ? workViewPaths : [apiPaths.home]);

@@ -5,7 +5,7 @@ import {
   TextArea,
 } from "react-aria-components";
 import { FieldLabel, FieldNotes, type FieldVariant, fieldHeight, fieldInputClass } from "./FieldLabel";
-import { useRowAria } from "./SettingsLayout";
+import { useInSettingsRow, useRowAria } from "./SettingsLayout";
 
 type Props = Omit<AriaTextFieldProps, "className" | "children"> & {
   variant?: FieldVariant;
@@ -23,11 +23,11 @@ type Props = Omit<AriaTextFieldProps, "className" | "children"> & {
 
 /**
  * A text field, such as a name, a key or an address. In a settings row it
- * has a set width and sits beside the label, or under it when it doesn't
- * fit. It is named by the row's label and described by its help and error.
+ * defaults to the compact `settings` variant and is named by the row's label;
+ * elsewhere it defaults to `form`.
  */
 export function TextField({
-  variant = "settings",
+  variant,
   label,
   description,
   errorMessage,
@@ -36,10 +36,12 @@ export function TextField({
   placeholder,
   ...props
 }: Props) {
+  const inRow = useInSettingsRow();
+  const fieldVariant = variant ?? (inRow ? "settings" : "form");
   const { isInvalid, ...row } = useRowAria(label !== undefined || props["aria-label"] !== undefined);
-  const input = fieldInputClass(variant);
+  const input = fieldInputClass(fieldVariant);
   // The TV's type is large, so its fields are taller.
-  const height = `${fieldHeight[variant]} tv:h-12`;
+  const height = `${fieldHeight[fieldVariant]} tv:h-12`;
   return (
     <AriaTextField
       {...row}
@@ -47,7 +49,7 @@ export function TextField({
       // Undefined rather than false when there's no error, so the field
       // still runs its own validation.
       isInvalid={errorMessage ? true : isInvalid}
-      className={`flex flex-col gap-1.5 ${variant === "settings" ? "w-(--layout-settings-field-width) max-w-full" : ""}`}
+      className={`flex flex-col gap-1.5 ${fieldVariant === "settings" ? "w-(--layout-settings-field-width) max-w-full" : ""}`}
     >
       {label !== undefined && <FieldLabel label={label} locked={locked} />}
       {multiline ? (
@@ -55,7 +57,7 @@ export function TextField({
       ) : (
         <Input placeholder={placeholder} className={`${height} ${input}`} />
       )}
-      <FieldNotes variant={variant} description={description} errorMessage={errorMessage} />
+      <FieldNotes variant={fieldVariant} description={description} errorMessage={errorMessage} />
     </AriaTextField>
   );
 }

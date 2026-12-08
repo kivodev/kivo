@@ -4,16 +4,15 @@ import { useState } from "react";
 // differences are what a save sends.
 
 /**
- * A page's edits to a copy of what's saved. It returns the draft, a way to
- * change part of it, and a discard that resets it to `saved` as it is at
- * that moment.
+ * A page's edits layered over `saved`. Unedited fields track updates to
+ * `saved`, while edited fields keep their local value until `discard()`.
  */
 export function useDraft<T extends object>(saved: T) {
-  const [draft, setDraft] = useState(saved);
+  const [edits, setEdits] = useState<Partial<T>>({});
   return {
-    draft,
-    edit: (change: Partial<T>) => setDraft((d) => ({ ...d, ...change })),
-    discard: () => setDraft(saved),
+    draft: { ...saved, ...edits },
+    edit: (change: Partial<T>) => setEdits((e) => ({ ...e, ...change })),
+    discard: () => setEdits({}),
   };
 }
 

@@ -95,7 +95,7 @@ function UserSettings({ user, locked }: { user: User; locked: string | undefined
   const username = draft.username.trim();
   const body: UserUpdate = changes(user, { ...draft, username });
   const nameTaken = update.isError && errorCode(update.error) === "nameTaken";
-  const save = () => update.mutate({ params: { path: { id: user.id } }, body });
+  const save = () => update.mutate({ params: { path: { id: user.id } }, body }, { onSuccess: discard });
   const setCeiling = (maxAge: number | undefined) => {
     const { maxAge: _, ...parental } = draft.parental;
     edit({ parental: maxAge === undefined ? parental : { ...parental, maxAge } });
@@ -255,7 +255,6 @@ function SetPasswordForm({ user, onDone }: { user: User; onDone: () => void }) {
       error={setPassword.error}
     >
       <TextField
-        variant="form"
         label={t`New password`}
         type="password"
         autoComplete="new-password"
