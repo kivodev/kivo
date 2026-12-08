@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"runtime"
-	"testing"
 	"time"
 )
 
@@ -62,13 +61,11 @@ func (tx *Tx) PrepareContext(ctx context.Context, query string) (*sql.Stmt, erro
 //
 // fn gets a context that marks the write. Pass it on, so that a nested
 // Write returns ErrNestedWrite instead of deadlocking. A nested Write would
-// otherwise wait forever for the connection the outer one holds. Under
-// `go test` a nested Write also panics.
+// otherwise wait forever for the connection the outer one holds. When opened
+// with Options.PanicOnNestedWrite, a nested Write panics instead.
 func (db *DB) Write(ctx context.Context, fn func(ctx context.Context, tx *Tx) error) (err error) {
 	if in, ok := ctx.Value(writeKey{}).(*DB); ok && in == db {
-		// Under go test a nested Write panics, so the test that makes one
-		// fails even where the caller swallows the error.
-		if testing.Testing() {
+		if db.panicOnNestedWrite {
 			panic(ErrNestedWrite)
 		}
 		return ErrNestedWrite

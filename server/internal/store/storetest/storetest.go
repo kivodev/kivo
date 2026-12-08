@@ -29,7 +29,7 @@ func New(t testing.TB) *store.DB {
 	if err := os.WriteFile(path, template, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	db, err := store.Open(context.Background(), path)
+	db, err := store.Open(context.Background(), path, store.Options{PanicOnNestedWrite: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ func buildTemplate() {
 	}
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, "template.db")
-	db, err := store.Open(context.Background(), path)
+	db, err := store.Open(context.Background(), path, store.Options{PanicOnNestedWrite: true})
 	if err != nil {
 		templateErr = err
 		return

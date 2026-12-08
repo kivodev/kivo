@@ -270,7 +270,7 @@ func (o *openSubtitles) login(ctx context.Context, a *account) (string, error) {
 		a.loginRejected = time.Now()
 		since := a.loginRejected
 		a.mu.Unlock()
-		activity.Record(o.problems, ctx, activity.Problem{
+		o.problems.Record(ctx, activity.Problem{
 			Component: "subtitles", Code: "openSubtitlesAccountRejected", Severity: activity.Error, RaisedAt: since,
 			Message: "OpenSubtitles rejected the account's username or password. Subtitle downloads are paused.",
 		})
@@ -359,7 +359,7 @@ func (o *openSubtitles) down() error {
 func (o *openSubtitles) failed(after time.Duration, cause error) error {
 	out := o.limit.Failed(time.Now(), after)
 	slog.Warn("subtitles: OpenSubtitles unavailable", "until", out.Until, "err", cause)
-	activity.Record(o.problems, context.Background(), activity.Problem{
+	o.problems.Record(context.Background(), activity.Problem{
 		Component: "subtitles", Code: "openSubtitlesUnavailable", Severity: activity.Warning, RaisedAt: out.Since,
 		Message: "OpenSubtitles isn't responding. Subtitle search and downloads are paused.",
 	})
@@ -371,7 +371,7 @@ func (o *openSubtitles) failed(after time.Duration, cause error) error {
 func (o *openSubtitles) reject() error {
 	out := o.limit.Rejected(time.Now())
 	slog.Error("subtitles: OpenSubtitles rejected the API key")
-	activity.Record(o.problems, context.Background(), activity.Problem{
+	o.problems.Record(context.Background(), activity.Problem{
 		Component: "subtitles", Code: "openSubtitlesKeyRejected", Severity: activity.Error, RaisedAt: out.Since,
 		Message: "OpenSubtitles rejected the API key. Subtitle search and downloads are paused.",
 	})

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -236,7 +237,10 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 	s.metadata = metadata.New(db, metadata.Deps{
 		Catalog: s.catalog, Imager: s.ffmpeg, Settings: s.settings, Events: bus, Tasks: s.runner,
 		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"), Problems: s.activity.RecordProblem,
-	}, metadata.Options{Audible: os.Getenv("KIVO_AUDIBLE") != "false", TMDbKey: boot.TMDbKey})
+	}, metadata.Options{
+		Audible: os.Getenv("KIVO_AUDIBLE") != "false", // test-only env switch, intentionally outside server.toml
+		TMDbKey: cmp.Or(boot.TMDbKey, metadata.BuiltinTMDbKey),
+	})
 	s.previews = previews.New(db, previews.Deps{Catalog: s.catalog, Media: s.ffmpeg, Tasks: s.runner, CacheDir: boot.CacheDir, Room: cacheRoom})
 	s.subtitles = subtitles.New(db, subtitles.Deps{
 		Catalog: s.catalog, Users: s.users, Userstate: s.userstate, Settings: s.settings, Media: s.ffmpeg, Tasks: s.runner,

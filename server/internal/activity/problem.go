@@ -41,7 +41,7 @@ type Problem struct {
 type ProblemSink func(ctx context.Context, p Problem)
 
 // Record sends p to s when s is non-nil, stamping RaisedAt if zero.
-func Record(s ProblemSink, ctx context.Context, p Problem) {
+func (s ProblemSink) Record(ctx context.Context, p Problem) {
 	if s == nil {
 		return
 	}

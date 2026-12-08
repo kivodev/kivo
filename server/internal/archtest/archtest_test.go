@@ -31,6 +31,9 @@ func TestRepoImports(t *testing.T) {
 	for _, v := range checkPure(files, pure) {
 		t.Error(v)
 	}
+	for _, v := range checkNoTesting(files) {
+		t.Error(v)
+	}
 }
 
 func TestRepoOutbound(t *testing.T) {
@@ -289,6 +292,19 @@ func fixture() { _ = tx.Commit() }`)
 	}
 	if want := []string{"catalog/catalog.go:4", "catalog/catalog.go:5"}; !slices.Equal(got, want) {
 		t.Fatalf("got %v, want %v", vs, want)
+	}
+}
+
+func TestCheckNoTestingFindsImport(t *testing.T) {
+	files := []goFile{
+		{Path: "store/tx.go", Pkg: "store", Imports: []string{"context", "testing"}},
+		{Path: "store/storetest/storetest.go", Pkg: "store/storetest", Imports: []string{"testing"}},
+		{Path: "catalog/catalogtest/catalogtest.go", Pkg: "catalog/catalogtest", Imports: []string{"testing"}},
+		{Path: "metadata/tmdb.go", Pkg: "metadata", Imports: []string{"testing/fstest"}},
+	}
+	vs := checkNoTesting(files)
+	if len(vs) != 2 || vs[0].File != "store/tx.go" || vs[1].File != "metadata/tmdb.go" {
+		t.Fatalf("got %v, want violations in store/tx.go and metadata/tmdb.go only", vs)
 	}
 }
 

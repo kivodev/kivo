@@ -199,7 +199,7 @@ func (w *watcher) add(path string) {
 	switch {
 	case errors.Is(err, syscall.ENOSPC):
 		w.full = true
-		activity.Record(w.s.deps.Problems, context.Background(), activity.Problem{
+		w.s.deps.Problems.Record(context.Background(), activity.Problem{
 			Component: "scan", Code: "watchLimit", Severity: activity.Info, RaisedAt: time.Now(),
 			Message: "The file watch limit (fs.inotify.max_user_watches) is reached. Some folders are only checked by the timed rescan.",
 		})

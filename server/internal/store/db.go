@@ -16,20 +16,28 @@ import (
 //go:embed migrations/*.sql
 var migrations embed.FS
 
+// Options configures a database opened by Open.
+type Options struct {
+	// PanicOnNestedWrite makes a nested Write panic with ErrNestedWrite
+	// instead of returning it, so tests fail even where callers swallow
+	// the error.
+	PanicOnNestedWrite bool
+}
+
 // DB is the server's single SQLite database. It has a writer pool of one
 // connection, which serializes every write, and a read-only pool for
 // everything else.
 type DB struct {
-	path   string
-	writer *sql.DB
-	reader *sql.DB
-
-	networkFS string
+	path               string
+	writer             *sql.DB
+	reader             *sql.DB
+	networkFS          string
+	panicOnNestedWrite bool
 }
 
 // Open opens the database at path, creating it if needed, and applies
 // pending migrations. It warns if path is on a network or FUSE filesystem.
-func Open(ctx context.Context, path string) (*DB, error) {
+func Open(ctx context.Context, path string, opts ...Options) (*DB, error) {
 	sub, err := fs.Sub(migrations, "migrations")
 	if err != nil {
 		return nil, err
@@ -37,6 +45,11 @@ func Open(ctx context.Context, path string) (*DB, error) {
 	db, err := open(ctx, path, sub)
 	if err != nil {
 		return nil, fmt.Errorf("open database %s: %w", path, err)
+	}
+	for _, opt := range opts {
+		if opt.PanicOnNestedWrite {
+			db.panicOnNestedWrite = true
+		}
 	}
 	return db, nil
 }

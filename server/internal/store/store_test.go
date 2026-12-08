@@ -22,6 +22,7 @@ func testDB(t *testing.T, migs fstest.MapFS) (*DB, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	db.panicOnNestedWrite = true
 	t.Cleanup(func() { db.Close() })
 	return db, path
 }
@@ -495,14 +496,14 @@ func TestSearchKeyAndMatchRank(t *testing.T) {
 		{"The Tournament", "nam", 4},
 		{"Rose Name", "name rose", 4},
 	} {
-		if got := MatchRank(tt.text, SearchKey(tt.q), 1); got != tt.want {
-			t.Errorf("MatchRank(%q, %q) = %d, want %d", tt.text, tt.q, got, tt.want)
+		if got := matchRank(tt.text, SearchKey(tt.q), 1); got != tt.want {
+			t.Errorf("matchRank(%q, %q) = %d, want %d", tt.text, tt.q, got, tt.want)
 		}
 	}
-	if got := MatchRank("Garden", "rose", 2|4); got != 5 {
+	if got := matchRank("Garden", "rose", 2|4); got != 5 {
 		t.Errorf("an alternative title's match ranks %d, want 5", got)
 	}
-	if got := MatchRank("Garden", "rose", 4); got != 6 {
+	if got := matchRank("Garden", "rose", 4); got != 6 {
 		t.Errorf("a person's match ranks %d, want 6", got)
 	}
 }

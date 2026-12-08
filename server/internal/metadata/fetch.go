@@ -312,7 +312,7 @@ func (f *fetcher) reject(ctx context.Context, name string, p *egress.Limiter) er
 
 func (f *fetcher) recordOutage(ctx context.Context, name, suffix string, sev activity.Severity, since time.Time, format string) {
 	if label := displayNames[name]; label != "" {
-		activity.Record(f.problems, ctx, activity.Problem{
+		f.problems.Record(ctx, activity.Problem{
 			Component: "metadata", Code: name + suffix, Severity: sev, RaisedAt: since,
 			Message: fmt.Sprintf(format, label, label),
 		})

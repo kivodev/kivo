@@ -183,7 +183,7 @@ func (r *run) readEntries(ctx context.Context, dir string) (dirEntries, bool) {
 			// os.Root refuses links that leave the folder, so those are
 			// skipped.
 			if info, err = fs.Stat(r.fsys, rel); err != nil {
-				activity.Record(r.s.deps.Problems, ctx, activity.Problem{
+				r.s.deps.Problems.Record(ctx, activity.Problem{
 					Component: "scan", Code: "symlinkSkipped", Severity: activity.Info, RaisedAt: time.Now(),
 					Message: fmt.Sprintf("Skipped %s in %s: the symlink points outside the library folder.", rel, r.folder.Path),
 				})

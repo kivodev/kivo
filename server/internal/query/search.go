@@ -14,7 +14,7 @@ import (
 
 // In the search statements, @match is the query's words, each quoted, with
 // the last one a prefix. @key is the query as store.SearchKey makes it.
-// match_rank is store.MatchRank, an FTS5 auxiliary function.
+// match_rank is store's FTS5 auxiliary function.
 
 // searchWorks lists the works with every word of the query in their titles,
 // alternative titles or people, best first. Works whose title matches come

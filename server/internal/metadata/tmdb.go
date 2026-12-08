@@ -11,16 +11,16 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 )
 
-// tmdbKey is Kivo's own TMDb API key, registered with TMDb for the project. It
-// is built in so every server can match media with no setup. A server admin can
-// set their own key with tmdb_key in server.toml or KIVO_TMDB_KEY.
-const tmdbKey = "5afcef223358863e223207a6f2ba14d6"
+// BuiltinTMDbKey is Kivo's own TMDb API key, registered with TMDb for the
+// project. It is built in so every server can match media with no setup. A
+// server admin can set their own key with tmdb_key in server.toml or
+// KIVO_TMDB_KEY.
+const BuiltinTMDbKey = "5afcef223358863e223207a6f2ba14d6"
 
 const (
 	tmdbAPI    = "https://api.themoviedb.org/3"
@@ -49,15 +49,10 @@ func (t *tmdb) with(fr freshness) *tmdb {
 	return &c
 }
 
-// newTMDb returns a provider that uses key, or the built-in key when key is
-// empty. A test binary leaves the built-in key out, so tests never reach
-// TMDb.
+// newTMDb returns a provider that uses key. An empty key leaves TMDb off, so
+// tests never reach it unless a key is passed explicitly.
 func newTMDb(f *fetcher, key string) *tmdb {
-	builtin := tmdbKey
-	if testing.Testing() {
-		builtin = ""
-	}
-	return &tmdb{f: f, apiKey: cmp.Or(key, builtin)}
+	return &tmdb{f: f, apiKey: key}
 }
 
 // owns reports whether u is on TMDb's image server.
