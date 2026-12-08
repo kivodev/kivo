@@ -297,6 +297,56 @@ JOIN work w ON w.id = wl.work_id
 WHERE `+libraryWorks)
 )
 
+// Resolution classes a version's video by its width.
+type Resolution string
+
+// Resolutions.
+const (
+	Resolution4K    Resolution = "4k"    // 3200 pixels wide or more
+	Resolution1080p Resolution = "1080p" // 1700 pixels wide or more
+	Resolution720p  Resolution = "720p"  // 1200 pixels wide or more
+	ResolutionSD    Resolution = "sd"
+)
+
+// ResolutionOf classes a video by its width, not its height, because a
+// widescreen film is shorter than its class's height.
+func ResolutionOf(width int) Resolution {
+	switch {
+	case width >= 3200:
+		return Resolution4K
+	case width >= 1700:
+		return Resolution1080p
+	case width >= 1200:
+		return Resolution720p
+	}
+	return ResolutionSD
+}
+
+// Range is a video's dynamic range. Its values are the API's.
+type Range string
+
+// Ranges a rule can ask for.
+const (
+	HDR         Range = "hdr" // HDR10 or HLG
+	DolbyVision Range = "dolbyVision"
+)
+
+// Resolutions and ranges are stored as bit sets in work_library, a bit for
+// each a work's versions have. The work_browse_keys view sets the bits.
+var (
+	resolutionBits = map[Resolution]int64{ResolutionSD: 1, Resolution720p: 2, Resolution1080p: 4, Resolution4K: 8}
+	rangeBits      = map[Range]int64{HDR: 1, DolbyVision: 2}
+)
+
+// named is a bit set's bits by their values' names, as a rule gives them.
+func named[V ~string](bits map[V]int64) map[string]int64 {
+	out := make(map[string]int64, len(bits))
+	for v, bit := range bits {
+		out[string(v)] = bit
+	}
+	return out
+}
+
 var (
 	allKinds = []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode, catalog.KindVideo, catalog.KindBook}
 	// listKinds are the kinds a manual list holds: any work can be added.
@@ -304,8 +354,8 @@ var (
 	videoKinds  = []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode, catalog.KindVideo}
 	versioned   = []catalog.WorkKind{catalog.KindMovie, catalog.KindEpisode, catalog.KindVideo}
 	booksOnly   = []catalog.WorkKind{catalog.KindBook}
-	rangeValues = []FieldValue{{"hdr", "HDR"}, {"dolbyVision", "Dolby Vision"}}
-	resolutions = []FieldValue{{"4k", "4K"}, {"1080p", "1080p"}, {"720p", "720p"}, {"sd", "SD"}}
+	rangeValues = []FieldValue{{string(HDR), "HDR"}, {string(DolbyVision), "Dolby Vision"}}
+	resolutions = []FieldValue{{string(Resolution4K), "4K"}, {string(Resolution1080p), "1080p"}, {string(Resolution720p), "720p"}, {string(ResolutionSD), "SD"}}
 )
 
 // workFields is the registry: every field a rule or sort key can name, in

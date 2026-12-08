@@ -64,6 +64,17 @@ var visible = catalog.VisibleWork
 var libraryVisible = `-- viewer-filter: libraries
   ` + catalog.Granted("l.id")
 
+// libraryWorks selects a library's top-level works that the Viewer sees,
+// over work_library wl and work w. The Authors and Series lists and the
+// values a library offers its filters read from these works.
+var libraryWorks = `wl.library_id = @library AND wl.is_root
+  AND ` + visible
+
+// notHidden leaves out the episodes a multi-episode version covers after
+// its first episode. Those are part of the first episode's summary.
+const notHidden = `(NOT EXISTS (SELECT 1 FROM media_version_work h WHERE h.work_id = w.id AND h.ord > 0)
+    OR EXISTS (SELECT 1 FROM media_version_work h WHERE h.work_id = w.id AND h.ord = 0))`
+
 // querier runs a statement. It is a read transaction or the reader pool.
 type querier interface {
 	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
@@ -104,13 +105,6 @@ LEFT JOIN image i ON i.trailer_id = t.id AND i.kind = 'thumb'
 WHERE w.id = @work
   AND `+visible+`
 ORDER BY t.ord`)
-
-// visibleTitle is a work's title, if the Viewer may see it, for Titles.
-var visibleTitle = stmt("VisibleTitle", `
-SELECT w.title
-FROM work w
-WHERE w.id = @work
-  AND `+visible)
 
 var genres = stmt("Genres", `
 SELECT g.name
@@ -262,31 +256,6 @@ LEFT JOIN work n ON n.id = coalesce(
     ORDER BY w.number, w.rid LIMIT 1))
 WHERE c.id = @work AND c.kind = 'episode'`)
 
-// Titles returns the titles of the works the Viewer may see, by ID. Works
-// the Viewer may not see are left out.
-func (s *Service) Titles(ctx context.Context, v users.Viewer, works []id.ID) (map[id.ID]string, error) {
-	vw := viewerOf(v)
-	out := map[id.ID]string{}
-	err := s.db.Read(ctx, func(tx *sql.Tx) error {
-		for _, w := range works {
-			var t string
-			err := rowOf(ctx, tx, visibleTitle, vw.args(sql.Named("work", w)), &t)
-			switch {
-			case errors.Is(err, sql.ErrNoRows):
-			case err != nil:
-				return err
-			default:
-				out[w] = t
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return out, nil
-}
-
 // scanString reads a row of one text column.
 func scanString(r scanner, s *string) error { return r.Scan(s) }
 
@@ -433,4 +402,92 @@ func byKind(ctx context.Context, tx *sql.Tx, vw viewer, args []any, d *WorkDetai
 		}
 	}
 	return nil
+}
+
+// seasonEpisodeCounts is how many episodes each of a series' seasons lists,
+// counted the way Children lists a season's episodes.
+var seasonEpisodeCounts = stmt("SeasonEpisodeCounts", `
+SELECT w.parent_id, count(*) AS episodes
+FROM work w
+WHERE w.root_id = @series AND w.kind = 'episode'
+  AND `+notHidden+`
+  AND `+visible+`
+GROUP BY w.parent_id`)
+
+// workKind reads a work's kind if the Viewer sees it.
+var workKind = stmt("WorkKind", `
+SELECT w.kind
+FROM work w
+WHERE w.id = @work
+  AND `+visible)
+
+// children is a series' seasons or a season's episodes, specials last,
+// each with its synopsis.
+var children = stmt("Children", `
+SELECT `+summaryColumns+`, coalesce(w.overview, '')
+FROM work w
+LEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id
+WHERE w.parent_id = @parent AND w.kind IN ('season', 'episode')
+  AND `+notHidden+`
+  AND `+visible+`
+ORDER BY w.kind = 'season' AND coalesce(w.number, 0) = 0, coalesce(w.number, 0), w.id`)
+
+// Children returns all of a series' seasons or a season's episodes, in
+// order with specials last. They aren't paged, because one parent has a
+// bounded number of children. Any other work has no children. An episode
+// that a multi-episode version covers after its first episode is part of
+// the first episode's summary, not listed on its own.
+func (s *Service) Children(ctx context.Context, v users.Viewer, parent id.ID) ([]WorkSummary, error) {
+	vw := viewerOf(v)
+	var items []WorkSummary
+	err := s.db.Read(ctx, func(tx *sql.Tx) error {
+		var kind catalog.WorkKind
+		if err := rowOf(ctx, tx, workKind, vw.args(sql.Named("work", parent)), &kind); err != nil {
+			return notFound(err)
+		}
+		// A season's episodes carry their synopses.
+		items = []WorkSummary{}
+		err := each(ctx, tx, children, vw.args(sql.Named("parent", parent)), func(r scanner) error {
+			var overview string
+			c, err := scanSummary(r, &overview)
+			if err != nil {
+				return err
+			}
+			if kind == catalog.KindSeason {
+				c.Overview = overview
+			}
+			items = append(items, c)
+			return nil
+		})
+		if err != nil {
+			return err
+		}
+		if kind == catalog.KindSeries {
+			if err := withEpisodeCounts(ctx, tx, vw, parent, items); err != nil {
+				return err
+			}
+		}
+		return decorate(ctx, tx, vw, items)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+// withEpisodeCounts gives a series' seasons how many episodes each lists.
+func withEpisodeCounts(ctx context.Context, tx *sql.Tx, vw viewer, series id.ID, seasons []WorkSummary) error {
+	type count struct {
+		season id.ID
+		n      int
+	}
+	counts, err := rowsOf(ctx, tx, seasonEpisodeCounts, vw.args(sql.Named("series", series)), func(r scanner, c *count) error {
+		return r.Scan(&c.season, &c.n)
+	})
+	for _, c := range counts {
+		if i := slices.IndexFunc(seasons, func(s WorkSummary) bool { return s.ID == c.season }); i >= 0 {
+			seasons[i].Episodes = c.n
+		}
+	}
+	return err
 }

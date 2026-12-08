@@ -312,13 +312,12 @@ func (s *Service) runQuery(ctx context.Context, vw viewer, q WorkQuery, seed str
 // its total is 0, and it has no letters.
 func readQuery(ctx context.Context, tx *sql.Tx, vw viewer, q WorkQuery, seed string, only []catalog.WorkKind, rd reading,
 	offset, limit int, now time.Time) (items []WorkSummary, total int, letters []Letter, err error) {
-	page := []any{sql.Named("limit", limit), sql.Named("offset", offset)}
-	if offset == 0 {
-		c := compile(q, vw, now, seed, only, rd)
-		return countedSummaries(ctx, tx, statement{sql: c.counted}, append(c.args, page...), rd.letters)
-	}
 	c := compile(q, vw, now, seed, only, rd)
-	items, err = summaries(ctx, tx, statement{sql: c.page}, append(c.args, page...))
+	args := append(c.args, sql.Named("limit", limit), sql.Named("offset", offset))
+	if offset == 0 {
+		return countedSummaries(ctx, tx, statement{sql: c.counted}, args, rd.letters)
+	}
+	items, err = summaries(ctx, tx, statement{sql: c.page}, args)
 	return items, 0, nil, err
 }
 

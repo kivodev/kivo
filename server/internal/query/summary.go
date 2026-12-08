@@ -337,3 +337,34 @@ func summariesByID(ctx context.Context, q querier, vw viewer, works []id.ID) (ma
 	}
 	return out, nil
 }
+
+// titlesOf reads the titles of a set of works in one statement, for Titles.
+// A work the Viewer may not see has no row.
+var titlesOf = stmt("VisibleTitles", `
+SELECT w.id, w.title
+FROM json_each(@works) j
+JOIN work w ON w.id = unhex(j.value)
+WHERE `+visible)
+
+// Titles returns the titles of the works the Viewer may see, by ID. Works
+// the Viewer may not see are left out.
+func (s *Service) Titles(ctx context.Context, v users.Viewer, works []id.ID) (map[id.ID]string, error) {
+	out := make(map[id.ID]string, len(works))
+	if len(works) == 0 {
+		return out, nil
+	}
+	vw := viewerOf(v)
+	err := each(ctx, s.db.Reader(), titlesOf, vw.args(sql.Named("works", id.Set(works...))), func(r scanner) error {
+		var w id.ID
+		var title string
+		if err := r.Scan(&w, &title); err != nil {
+			return err
+		}
+		out[w] = title
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}

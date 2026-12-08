@@ -94,9 +94,9 @@ func compile(q WorkQuery, vw viewer, now time.Time, seed string, only []catalog.
 		with += played(kinds) + ",\n"
 	}
 	// selected selects the works with columns, reading work_library as
-	// matching does from, and keeping those that also pass and.
-	selected := func(from, columns, and string) string {
-		return "SELECT wl.work_id AS id, w.kind AS kind, " + columns + c.matching(kinds, rd, from) + where + and
+	// matching does from.
+	selected := func(from, columns string) string {
+		return "SELECT wl.work_id AS id, w.kind AS kind, " + columns + c.matching(kinds, rd, from) + where
 	}
 	// capped cuts selected works in the order by at the query's cap.
 	capped := func(works, by string) string {
@@ -129,35 +129,38 @@ JOIN work w ON w.id = p.id
 LEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id
 ORDER BY p.` + strings.ReplaceAll(by, ", ", ", p.")
 	}
-	titled := columns
-	if rd.letters {
-		titled += ", wl.sort_title AS t"
-	}
-	out := compiled{
-		counted: statement("MATERIALIZED (\n"+capped(selected("", titled, ""), by)+"\n)", by, "matched"),
-		page:    statement("(\n"+capped(selected("", columns, ""), by)+"\n)", by, ""),
-		args:    vw.args(append(c.params, sql.Named("only", set(only)), sql.Named("library", rd.library), sql.Named("list", rd.list))...),
-	}
+	args := vw.args(append(c.params, sql.Named("only", set(only)), sql.Named("library", rd.library), sql.Named("list", rd.list))...)
 	if c.placed(q) {
 		// The places order the works by themselves: k0, and id for two
 		// works left at one place.
 		const by = "k0, id"
-		matched := "(\n" + selected(sortListPosition, "lw.position AS k0", "") + "\n)"
-		out.page = statement(matched, by, "")
-		out.counted = statement(matched, by, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")")
-		return out
+		matched := "(\n" + selected(sortListPosition, "lw.position AS k0") + "\n)"
+		return compiled{
+			counted: statement(matched, by, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")"),
+			page:    statement(matched, by, ""),
+			args:    args,
+		}
 	}
-	f := ordered(q, kinds)
-	if f == nil || rd.library.IsZero() {
-		return out
+	titled := columns
+	if rd.letters {
+		titled += ", wl.sort_title AS t"
 	}
-	columns, by = f.walk()
-	matched := capped(selected(f.indexed, columns, ""), by)
-	out.page = statement("(\n"+matched+"\n)", by, "")
-	if limit == "" {
-		out.counted = statement("(\n"+matched+"\n)", by, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")")
+	if f := ordered(q, kinds); f != nil && !rd.library.IsZero() {
+		walkCols, walkBy := f.walk()
+		matched := capped(selected(f.indexed, walkCols), walkBy)
+		var counted string
+		if limit == "" {
+			counted = statement("(\n"+matched+"\n)", walkBy, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")")
+		} else {
+			counted = statement("MATERIALIZED (\n"+capped(selected("", titled), by)+"\n)", by, "matched")
+		}
+		return compiled{counted: counted, page: statement("(\n"+matched+"\n)", walkBy, ""), args: args}
 	}
-	return out
+	return compiled{
+		counted: statement("MATERIALIZED (\n"+capped(selected("", titled), by)+"\n)", by, "matched"),
+		page:    statement("(\n"+capped(selected("", columns), by)+"\n)", by, ""),
+		args:    args,
+	}
 }
 
 // narrowed is the kinds a statement of q selects: q's, or those of them in
@@ -258,16 +261,13 @@ func scope(kinds []catalog.WorkKind, listed bool) (works, libraries string, nest
 // catalog.Granted on the row's library and catalog.RatingVisible, which
 // together are catalog.VisibleWork.
 //
-// CROSS JOIN and INDEXED BY fix the plan: wl by its primary key, which
-// SQLite names sqlite_autoindex_work_library_1, then w, then r. Left to
-// choose, SQLite with statistics scans work for its kinds, or reads wl
-// through an index that has to look every row up again.
+// CROSS JOIN fixes the join order: wl, then w, then r. Left to choose,
+// SQLite with statistics scans work for its kinds, or reads wl through an
+// index that has to look every row up again.
 //
-// A read of one library reads @library's rows alone, and from says where
-// it starts. With a column in sortIndexes, it reads the library's root rows
-// through the column's index, so in its order. With "us" or "pl", it
-// starts from the user's states or from played, and looks up the row of
-// each one's work, so it reads only the works with one.
+// A read of one library reads @library's rows alone. With a column in
+// sortIndexes, INDEXED BY reads the library's root rows through that
+// column's index, so in its order.
 //
 // A read of a list starts from the list's rows lw, if the list is the
 // user's, and looks up the row of each one's work, whatever its library: it
