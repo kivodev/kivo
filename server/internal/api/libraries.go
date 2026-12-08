@@ -255,3 +255,15 @@ func libraryScanStatus(l query.AdminLibrary, scans []tasks.Item, asked []id.ID, 
 	}
 	return s
 }
+
+// authorSummary is a person on an audiobooks library's "Authors" tab. Its
+// WorkCount counts the books in the library that the person wrote.
+func authorSummary(a query.Author) gen.PersonSummary {
+	return gen.PersonSummary{ID: a.ID, Name: a.Name, Photo: imageRef(a.Photo), Role: catalog.RoleAuthor, WorkCount: a.Books}
+}
+
+// seriesSummary is a series on an audiobooks library's "Series" tab, with
+// its first book's cover.
+func seriesSummary(s query.BookSeriesSummary) gen.BookSeriesSummary {
+	return gen.BookSeriesSummary{ID: s.ID, Name: s.Name, BookCount: s.Books, Cover: imageRef(s.Images.Poster)}
+}

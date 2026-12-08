@@ -131,7 +131,7 @@ func (h *handlers) ListWorkFieldValues(ctx context.Context, req gen.ListWorkFiel
 	if err != nil {
 		return nil, err
 	}
-	if req.Field == "contentRating" && !lib.IsZero() {
+	if req.Field == "contentRating" && !lib.IsZero() && len(values) > 0 {
 		// The content ratings of the library's country come first, in that
 		// country's order (G, PG, PG-13, R, NC-17, then the TV ratings).
 		// Other ratings keep query's order.

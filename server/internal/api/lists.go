@@ -136,7 +136,7 @@ func (h *handlers) AddListWork(ctx context.Context, req gen.AddListWorkRequestOb
 
 func (h *handlers) MoveListWorks(ctx context.Context, req gen.MoveListWorksRequestObject) (gen.MoveListWorksResponseObject, error) {
 	if n := len(req.Body.WorkIds); n < 1 || n > 100 {
-		return nil, invalid("workIds: 1 to 100 works", field("workIds", "outOfRange"))
+		return nil, invalid("workIds: 1 to 100 works", field("/workIds", "outOfRange"))
 	}
 	if err := h.deps.Userstate.MoveInList(ctx, callerOf(ctx).viewer, req.ID, req.Body.WorkIds, deref(req.Body.After)); err != nil {
 		return nil, err

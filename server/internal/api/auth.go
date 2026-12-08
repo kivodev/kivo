@@ -101,7 +101,7 @@ func (h *handlers) ListSessions(ctx context.Context, req gen.ListSessionsRequest
 // live-events sockets close at once.
 func (h *handlers) DeleteOtherSessions(ctx context.Context, req gen.DeleteOtherSessionsRequestObject) (gen.DeleteOtherSessionsResponseObject, error) {
 	if !req.Params.Except.Valid() {
-		return nil, invalid("except is current", field("/except", "invalid"))
+		return nil, invalid("except is current", field("except", "invalid"))
 	}
 	if err := h.deps.Auth.SignOutOthers(ctx, callerOf(ctx).Caller); err != nil {
 		return nil, err

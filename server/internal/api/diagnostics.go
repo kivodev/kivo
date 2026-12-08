@@ -133,7 +133,7 @@ func (h *handlers) ReportClientError(ctx context.Context, req gen.ReportClientEr
 		return nil, problem{status: http.StatusTooManyRequests, code: codeRateLimited, detail: "too many client error reports", retryAfter: wait}
 	}
 	if !req.Body.Kind.Valid() {
-		return nil, invalid("unknown kind", field("kind", "invalid"))
+		return nil, invalid("unknown kind", field("/kind", "invalid"))
 	}
 	attrs := append([]any{"request", requestID(ctx), "user", c.User}, clientErrorAttrs(req.Body)...)
 	h.log.WarnContext(ctx, "client: error reported", attrs...)

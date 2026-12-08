@@ -296,6 +296,11 @@ func TestAdminStopAndWatchHistory(t *testing.T) {
 	if w := e.do("GET", "/api/v1/users/me/play-events?after=bogus", token, nil); w.Code != http.StatusBadRequest {
 		t.Fatalf("a bad cursor: %d", w.Code)
 	}
+	for _, path := range []string{"/api/v1/users/me/play-events?limit=0", "/api/v1/play-events?limit=0"} {
+		if w := e.do("GET", path, e.adminToken, nil); w.Code != http.StatusBadRequest {
+			t.Fatalf("%s: got %d, want 400", path, w.Code)
+		}
+	}
 }
 
 func TestAcceleratorsAndNowPlaying(t *testing.T) {

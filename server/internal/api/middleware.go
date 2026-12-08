@@ -20,7 +20,7 @@ import (
 )
 
 // chain wraps h in the middleware. From outermost to innermost, the layers
-// are observe (request ID, log and metrics), recover, security headers,
+// are observe (request ID and log), recover, security headers,
 // the base path, and guard (authentication and access).
 func (s *Server) chain(mux *http.ServeMux) http.Handler {
 	return s.observe(s.recoverer(s.headers(s.strip(s.guard(mux)))))
@@ -51,8 +51,7 @@ func requestOf(ctx context.Context) *request {
 func requestID(ctx context.Context) string { return requestOf(ctx).id }
 func routeOf(r *http.Request) string       { return requestOf(r.Context()).route }
 
-// observe gives the request its ID and context, then logs it and counts it
-// in the metrics.
+// observe gives the request its ID and context, then logs it.
 func (s *Server) observe(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()

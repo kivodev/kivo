@@ -14,7 +14,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
-	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/playback"
@@ -406,8 +405,8 @@ func playInfo(pl playback.Play, w query.WorkSummary) gen.Play {
 			info.Transcode.ExitCode = ptr(j.Diagnostics.ExitCode)
 		}
 	}
-	for _, d := range pl.Seeks {
-		info.SeekToFirstFrameMs = ptr(append(deref(info.SeekToFirstFrameMs), ms(d)))
+	if len(pl.Seeks) > 0 {
+		info.SeekToFirstFrameMs = ptr(each(pl.Seeks, ms))
 	}
 	return info
 }
@@ -459,18 +458,6 @@ func playStarted(st playback.Started) gen.PlayStarted {
 	return out
 }
 
-// clientDevice is an app and its device on the wire. It's nil when the
-// app identified nothing.
-func clientDevice(d auth.Device) *gen.ClientDevice {
-	if d.App == "" && d.AppVersion == "" && d.Platform == "" && d.OSVersion == "" && d.Model == "" {
-		return nil
-	}
-	return &gen.ClientDevice{
-		App: opt(d.App), AppVersion: opt(d.AppVersion), Platform: optAs[gen.ClientPlatform](d.Platform),
-		OsVersion: opt(d.OSVersion), DeviceModel: opt(d.Model),
-	}
-}
-
 // quality is the quality a play applies, on the wire. It is absent for
 // auto.
 func quality(q playback.Quality) *gen.QualityRequest {
@@ -504,8 +491,8 @@ func playTracks(d playback.Decision, externals []playback.ExternalSubtitle, owne
 		pt.Transcode = trackTranscode(t)
 		if i := slices.IndexFunc(externals, func(s playback.ExternalSubtitle) bool { return s.Track == t.Track }); i >= 0 && t.Delivery == playback.DeliverExternal {
 			pt.URL = ptr(mediaURL(owner, of, "subtitles", externals[i].Name))
-			for _, hash := range externals[i].Fonts {
-				pt.Fonts = ptr(append(deref(pt.Fonts), fontURL(hash)))
+			if len(externals[i].Fonts) > 0 {
+				pt.Fonts = ptr(each(externals[i].Fonts, fontURL))
 			}
 		}
 		out = append(out, pt)

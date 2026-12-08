@@ -49,7 +49,7 @@ func (h *handlers) DeleteFile(ctx context.Context, req gen.DeleteFileRequestObje
 
 func (h *handlers) DeleteMissingFiles(ctx context.Context, req gen.DeleteMissingFilesRequestObject) (gen.DeleteMissingFilesResponseObject, error) {
 	if !req.Params.Status.Valid() {
-		return nil, invalid("status is gone", field("/status", "invalid"))
+		return nil, invalid("status is gone", field("status", "invalid"))
 	}
 	if err := h.deps.Catalog.DeleteAllMissing(ctx, deref(req.Params.LibraryID)); err != nil {
 		return nil, err

@@ -8,8 +8,12 @@ import (
 )
 
 func (h *handlers) ListCurrentUserPlayEvents(ctx context.Context, req gen.ListCurrentUserPlayEventsRequestObject) (gen.ListCurrentUserPlayEventsResponseObject, error) {
+	pg, err := pagingOf(req.Params.After, req.Params.Limit)
+	if err != nil {
+		return nil, err
+	}
 	v := callerOf(ctx).viewer
-	p, err := h.deps.Query.History(ctx, v, v.User(), query.Cursor(deref(req.Params.After)), deref(req.Params.Limit))
+	p, err := h.deps.Query.History(ctx, v, v.User(), query.Cursor(pg.after), pg.limit)
 	if err != nil {
 		return nil, err
 	}
@@ -17,7 +21,11 @@ func (h *handlers) ListCurrentUserPlayEvents(ctx context.Context, req gen.ListCu
 }
 
 func (h *handlers) ListPlayEvents(ctx context.Context, req gen.ListPlayEventsRequestObject) (gen.ListPlayEventsResponseObject, error) {
-	p, err := h.deps.Query.History(ctx, callerOf(ctx).viewer, deref(req.Params.UserID), query.Cursor(deref(req.Params.After)), deref(req.Params.Limit))
+	pg, err := pagingOf(req.Params.After, req.Params.Limit)
+	if err != nil {
+		return nil, err
+	}
+	p, err := h.deps.Query.History(ctx, callerOf(ctx).viewer, deref(req.Params.UserID), query.Cursor(pg.after), pg.limit)
 	if err != nil {
 		return nil, err
 	}

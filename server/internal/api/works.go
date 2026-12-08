@@ -246,30 +246,6 @@ func (h *handlers) contentRatings(ctx context.Context, work *id.ID) ([]metadata.
 	return h.deps.Metadata.WorkContentRatings(ctx, callerOf(ctx).viewer, *work)
 }
 
-// collectionSummary is a collection's card on the wire, with its poster.
-func collectionSummary(c query.Collection) gen.CollectionSummary {
-	return gen.CollectionSummary{
-		ID: c.ID, Name: c.Name, WorkCount: c.Items, Source: collectionSource(c.Source),
-		Images: gen.WorkImages{Poster: imageRef(c.Images.Poster)},
-	}
-}
-
-func collectionSource(s query.CollectionSource) *gen.CollectionSource {
-	return opt(gen.CollectionSource(s))
-}
-
-// authorSummary is a person on an audiobooks library's "Authors" tab. Its
-// WorkCount counts the books in the library that the person wrote.
-func authorSummary(a query.Author) gen.PersonSummary {
-	return gen.PersonSummary{ID: a.ID, Name: a.Name, Photo: imageRef(a.Photo), Role: catalog.RoleAuthor, WorkCount: a.Books}
-}
-
-// seriesSummary is a series on an audiobooks library's "Series" tab, with
-// its first book's cover.
-func seriesSummary(s query.BookSeriesSummary) gen.BookSeriesSummary {
-	return gen.BookSeriesSummary{ID: s.ID, Name: s.Name, BookCount: s.Books, Cover: imageRef(s.Images.Poster)}
-}
-
 // workDetail is a detail page on the wire. For each version it carries the
 // tracks the user's play would start with and the markers a play would have.
 func workDetail(d query.WorkDetail, tracks playback.Preferred, marks map[id.ID][]markers.Marker, v users.Viewer) gen.WorkDetail {
@@ -396,8 +372,10 @@ func version(v query.Version, original string) gen.Version {
 	}
 	named(out.Tracks)
 	out.Name = display.VersionName(out)
-	for _, c := range v.ChapterList {
-		out.Chapters = ptr(append(deref(out.Chapters), gen.Chapter{StartMs: ms(c.Start), EndMs: ms(c.End), Title: opt(c.Title)}))
+	if len(v.ChapterList) > 0 {
+		out.Chapters = ptr(each(v.ChapterList, func(c query.Chapter) gen.Chapter {
+			return gen.Chapter{StartMs: ms(c.Start), EndMs: ms(c.End), Title: opt(c.Title)}
+		}))
 	}
 	return out
 }

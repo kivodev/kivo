@@ -4027,6 +4027,7 @@ PATCH /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
+  "detail": "own user",
   "requestId": "<request>",
   "status": 409,
   "title": "Conflict",
@@ -4038,6 +4039,7 @@ PATCH /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
+  "detail": "own user",
   "requestId": "<request>",
   "status": 409,
   "title": "Conflict",
@@ -4049,6 +4051,7 @@ PATCH /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
+  "detail": "own user",
   "requestId": "<request>",
   "status": 409,
   "title": "Conflict",
@@ -4060,6 +4063,7 @@ DELETE /api/v1/users/<id43>
 409
 {
   "code": "ownUser",
+  "detail": "own user",
   "requestId": "<request>",
   "status": 409,
   "title": "Conflict",
