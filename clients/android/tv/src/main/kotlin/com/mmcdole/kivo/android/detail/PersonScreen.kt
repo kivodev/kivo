@@ -53,7 +53,7 @@ import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.Person
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.Heading
+import watch.kivo.player.core.session.Heading
 
 /** A person's page's read, refetched when live events say their root works changed. */
 class PersonViewModel(session: ServerSession, id: String) : ViewModel() {

@@ -8,7 +8,7 @@ import com.mmcdole.kivo.android.mobile.downloads.WorkDownloads
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.SeasonRef
+import watch.kivo.player.core.catalog.SeasonRef
 import watch.kivo.player.core.session.KivoSession
 import watch.kivo.player.core.session.WorkPage
 import watch.kivo.player.core.session.WorkPageState

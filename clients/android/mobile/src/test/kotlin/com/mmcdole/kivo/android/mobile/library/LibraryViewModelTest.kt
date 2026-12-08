@@ -18,10 +18,10 @@ import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkQueryRequest
 import watch.kivo.player.api.models.WorkSummaryPage
-import watch.kivo.player.core.data.FilterGroupKind
-import watch.kivo.player.core.data.GridFilter
-import watch.kivo.player.core.data.GridSort
-import watch.kivo.player.core.data.LibraryTab
+import watch.kivo.player.core.catalog.FilterGroupKind
+import watch.kivo.player.core.catalog.GridFilter
+import watch.kivo.player.core.catalog.GridSort
+import watch.kivo.player.core.catalog.LibraryTab
 import watch.kivo.player.core.session.GridCardShape
 import watch.kivo.player.core.session.OfferRead
 import io.ktor.http.content.OutgoingContent

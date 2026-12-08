@@ -105,11 +105,11 @@ import com.mmcdole.kivo.android.mobile.ui.progressOf
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.SeasonRef
-import watch.kivo.player.core.data.localTrailers
-import watch.kivo.player.core.data.resumeAt
-import watch.kivo.player.core.data.selectedVersion
-import watch.kivo.player.core.data.youTubeTrailers
+import watch.kivo.player.core.catalog.SeasonRef
+import watch.kivo.player.core.catalog.localTrailers
+import watch.kivo.player.core.catalog.resumeAt
+import watch.kivo.player.core.catalog.selectedVersion
+import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode

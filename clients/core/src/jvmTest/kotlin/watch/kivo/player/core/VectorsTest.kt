@@ -7,8 +7,8 @@ import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.api.models.PlayTrack
 import watch.kivo.player.api.models.TrackTranscode
 import watch.kivo.player.api.models.TrackType
-import watch.kivo.player.core.data.SubtitleSearchProblem
-import watch.kivo.player.core.data.problem
+import watch.kivo.player.core.catalog.SubtitleSearchProblem
+import watch.kivo.player.core.catalog.problem
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.bitrate
 import watch.kivo.player.core.display.clock

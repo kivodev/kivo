@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.session
 
 import watch.kivo.player.api.models.BookSeriesSummary
 import watch.kivo.player.api.models.CollectionSummary

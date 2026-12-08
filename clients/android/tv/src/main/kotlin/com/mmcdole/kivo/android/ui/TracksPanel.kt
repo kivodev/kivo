@@ -32,7 +32,7 @@ import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import watch.kivo.player.api.models.Track
 import watch.kivo.player.core.display.pickerName
-import watch.kivo.player.core.data.SubtitleSearch
+import watch.kivo.player.core.catalog.SubtitleSearch
 import watch.kivo.player.core.display.TrackName
 import watch.kivo.player.core.player.SUBTITLES_OFF
 

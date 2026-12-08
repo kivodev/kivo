@@ -28,7 +28,7 @@ import com.mmcdole.kivo.android.mobile.ui.cardCaption
 import com.mmcdole.kivo.android.mobile.ui.cardTitle
 import watch.kivo.player.api.models.ListSort
 import watch.kivo.player.api.models.WorkSummary
-import watch.kivo.player.core.data.GridItem
+import watch.kivo.player.core.session.GridItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints

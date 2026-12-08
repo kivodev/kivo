@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.session
 
 import watch.kivo.player.api.models.BookInfo
 import watch.kivo.player.api.models.BookSeries
@@ -19,6 +19,9 @@ import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.catalog.defaultVersion
+import watch.kivo.player.core.catalog.resumeAt
+import watch.kivo.player.core.catalog.selectedVersion
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

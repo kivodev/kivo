@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.catalog
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import watch.kivo.player.api.models.SubtitleResult

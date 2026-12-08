@@ -37,7 +37,7 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.WorkDetail
-import watch.kivo.player.core.data.selectedVersion
+import watch.kivo.player.core.catalog.selectedVersion
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.pickerName
 import watch.kivo.player.core.display.size

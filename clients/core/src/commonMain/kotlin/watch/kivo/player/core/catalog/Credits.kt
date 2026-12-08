@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.catalog
 
 import watch.kivo.player.api.models.Credit
 import watch.kivo.player.api.models.PersonSummary

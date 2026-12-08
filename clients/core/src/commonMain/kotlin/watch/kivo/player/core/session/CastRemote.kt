@@ -11,7 +11,7 @@ import watch.kivo.player.core.cast.CastLinkState
 import watch.kivo.player.core.cast.CastMedia
 import watch.kivo.player.core.cast.CastMessages
 import watch.kivo.player.core.cast.CastStatus
-import watch.kivo.player.core.data.withTrack
+import watch.kivo.player.core.catalog.withTrack
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.Quality

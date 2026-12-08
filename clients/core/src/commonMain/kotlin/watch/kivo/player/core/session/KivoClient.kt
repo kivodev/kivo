@@ -15,7 +15,6 @@ import watch.kivo.player.core.auth.ServerConnection
 import watch.kivo.player.core.auth.ServerList
 import watch.kivo.player.core.auth.SignIn
 import watch.kivo.player.core.caps.CapabilityReport
-import watch.kivo.player.core.data.SavedGrids
 import watch.kivo.player.core.discovery.Discovery
 import watch.kivo.player.core.discovery.FoundAddress
 import watch.kivo.player.core.discovery.FoundServer

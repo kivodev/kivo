@@ -10,7 +10,7 @@ import watch.kivo.player.api.models.MovieInfo
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.CreditRole
+import watch.kivo.player.core.catalog.CreditRole
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.problem

@@ -12,9 +12,9 @@ import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.GridPager
-import watch.kivo.player.core.data.ListSorts
-import watch.kivo.player.core.data.hasShelf
+import watch.kivo.player.core.session.GridPager
+import watch.kivo.player.core.catalog.ListSorts
+import watch.kivo.player.core.catalog.hasShelf
 import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi

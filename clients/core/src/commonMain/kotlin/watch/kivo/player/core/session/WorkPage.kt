@@ -6,9 +6,9 @@ import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.SeasonRef
-import watch.kivo.player.core.data.Seasons
-import watch.kivo.player.core.data.summary
+import watch.kivo.player.core.catalog.SeasonRef
+import watch.kivo.player.core.catalog.Seasons
+import watch.kivo.player.core.catalog.summary
 import watch.kivo.player.core.player.PlayChoice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job

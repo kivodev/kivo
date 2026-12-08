@@ -9,7 +9,7 @@ import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.answer
-import watch.kivo.player.core.data.withTrack
+import watch.kivo.player.core.catalog.withTrack
 import watch.kivo.player.core.downloads.DownloadSource
 import watch.kivo.player.core.downloads.DownloadStatus
 import watch.kivo.player.core.downloads.OfflinePlay

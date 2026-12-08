@@ -67,8 +67,8 @@ import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.android.ui.rememberCardLight
 import com.mmcdole.kivo.android.ui.rememberOneMovePerFrame
-import watch.kivo.player.core.data.GridItem
-import watch.kivo.player.core.data.GridPager
+import watch.kivo.player.core.session.GridItem
+import watch.kivo.player.core.session.GridPager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

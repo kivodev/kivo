@@ -71,7 +71,7 @@ import watch.kivo.player.api.models.WorkSummary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.clip
-import watch.kivo.player.core.data.GridSort
+import watch.kivo.player.core.catalog.GridSort
 
 /** The gap between a row's cards, and the page's side margin. */
 private val CardGap = 12.dp

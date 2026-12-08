@@ -1,9 +1,9 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.catalog
 
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.PersonRef
 import watch.kivo.player.api.models.Resolution as VideoResolution
-import watch.kivo.player.core.data.DynamicRange as VideoRange
+import watch.kivo.player.core.catalog.DynamicRange as VideoRange
 
 /**
  * The groups a library's filters come in, in the order they show. Of a

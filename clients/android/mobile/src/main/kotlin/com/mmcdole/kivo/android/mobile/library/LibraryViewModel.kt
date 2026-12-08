@@ -3,7 +3,7 @@ package com.mmcdole.kivo.android.mobile.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mmcdole.kivo.android.mobile.ui.CardShape
-import watch.kivo.player.core.data.GridSort
+import watch.kivo.player.core.catalog.GridSort
 import watch.kivo.player.core.session.GridCardShape
 import watch.kivo.player.core.session.KivoSession
 import watch.kivo.player.core.session.LibraryGrid

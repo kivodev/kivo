@@ -15,8 +15,8 @@ import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryList
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.SeasonRef
-import watch.kivo.player.core.data.summary
+import watch.kivo.player.core.catalog.SeasonRef
+import watch.kivo.player.core.catalog.summary
 import watch.kivo.player.core.json
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow

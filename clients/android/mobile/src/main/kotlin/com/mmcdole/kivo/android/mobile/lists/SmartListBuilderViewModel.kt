@@ -13,10 +13,10 @@ import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.data.RuleDraft
-import watch.kivo.player.core.data.SmartListDraft
-import watch.kivo.player.core.data.SmartListRefusal
-import watch.kivo.player.core.data.SmartLists
+import watch.kivo.player.core.catalog.RuleDraft
+import watch.kivo.player.core.catalog.SmartListDraft
+import watch.kivo.player.core.catalog.SmartListRefusal
+import watch.kivo.player.core.catalog.SmartLists
 import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.FlowPreview

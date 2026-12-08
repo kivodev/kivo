@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.session
 
 import watch.kivo.player.api.infrastructure.ApiClient
 import watch.kivo.player.api.models.LetterStart
@@ -15,8 +15,8 @@ import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.Seen
 import watch.kivo.player.core.json
 import watch.kivo.player.core.MemoryPreferences
+import watch.kivo.player.core.catalog.GridQuery
 import watch.kivo.player.core.live.Invalidation
-import watch.kivo.player.core.session.SessionLibrary
 import watch.kivo.player.core.problem
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode

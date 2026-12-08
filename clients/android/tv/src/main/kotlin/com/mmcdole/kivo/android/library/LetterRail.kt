@@ -35,7 +35,7 @@ import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.Lit
 import com.mmcdole.kivo.android.ui.SafeTop
-import watch.kivo.player.core.data.GridPages.Companion.RAIL_LETTERS
+import watch.kivo.player.core.session.GridPages.Companion.RAIL_LETTERS
 
 /**
  * The letter rail: Up and Down move through the letters, OK jumps; the top

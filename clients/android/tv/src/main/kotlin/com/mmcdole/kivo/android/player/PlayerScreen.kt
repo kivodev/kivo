@@ -15,7 +15,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import watch.kivo.player.core.ProblemCode
-import watch.kivo.player.core.data.SubtitleSearch
+import watch.kivo.player.core.catalog.SubtitleSearch
 import watch.kivo.player.core.player.SKIP_BACK_MS
 import watch.kivo.player.core.player.SKIP_FORWARD_MS
 import watch.kivo.player.core.player.SpriteFrame

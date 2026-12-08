@@ -75,10 +75,10 @@ import watch.kivo.player.api.models.WorkFieldValue
 import watch.kivo.player.api.models.WorkFieldValueSource
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkQuery
-import watch.kivo.player.core.data.RuleDraft
-import watch.kivo.player.core.data.SmartListDraft
-import watch.kivo.player.core.data.SmartListRefusal
-import watch.kivo.player.core.data.SmartLists
+import watch.kivo.player.core.catalog.RuleDraft
+import watch.kivo.player.core.catalog.SmartListDraft
+import watch.kivo.player.core.catalog.SmartListRefusal
+import watch.kivo.player.core.catalog.SmartLists
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 

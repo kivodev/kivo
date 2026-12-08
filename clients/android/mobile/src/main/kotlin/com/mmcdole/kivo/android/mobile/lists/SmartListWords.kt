@@ -12,8 +12,8 @@ import watch.kivo.player.api.models.WorkField
 import watch.kivo.player.api.models.WorkFieldType
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkQuery
-import watch.kivo.player.core.data.RuleDraft
-import watch.kivo.player.core.data.SmartLists
+import watch.kivo.player.core.catalog.RuleDraft
+import watch.kivo.player.core.catalog.SmartLists
 import java.text.NumberFormat
 
 /** "42 movies", or "42 titles" over more than one kind. */

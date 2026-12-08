@@ -45,7 +45,7 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.data.GridItem
+import watch.kivo.player.core.session.GridItem
 import kotlinx.coroutines.launch
 
 /** The kinds the TV shows of a list: no books, which aren't on the TV. */

@@ -25,10 +25,10 @@ import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import watch.kivo.player.api.models.SubtitleResult
-import watch.kivo.player.core.data.SubtitleSearch
-import watch.kivo.player.core.data.SubtitleSearchProblem
-import watch.kivo.player.core.data.problem
-import watch.kivo.player.core.data.subtitleResultName
+import watch.kivo.player.core.catalog.SubtitleSearch
+import watch.kivo.player.core.catalog.SubtitleSearchProblem
+import watch.kivo.player.core.catalog.problem
+import watch.kivo.player.core.catalog.subtitleResultName
 import watch.kivo.player.core.display.Display
 import java.util.Date
 import kotlinx.coroutines.CancellationException

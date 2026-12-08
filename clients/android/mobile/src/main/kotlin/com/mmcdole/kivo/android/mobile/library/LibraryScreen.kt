@@ -85,10 +85,10 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.cast.CastButton
 import watch.kivo.player.api.models.LibraryKind
-import watch.kivo.player.core.data.GridItem
-import watch.kivo.player.core.data.GridPager
-import watch.kivo.player.core.data.GridSort
-import watch.kivo.player.core.data.LibraryTab
+import watch.kivo.player.core.session.GridItem
+import watch.kivo.player.core.session.GridPager
+import watch.kivo.player.core.catalog.GridSort
+import watch.kivo.player.core.catalog.LibraryTab
 import watch.kivo.player.core.session.GridEmptyCase
 import watch.kivo.player.core.session.LibraryGridState
 import kotlinx.coroutines.launch

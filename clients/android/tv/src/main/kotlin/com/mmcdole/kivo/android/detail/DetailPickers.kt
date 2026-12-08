@@ -32,9 +32,9 @@ import com.mmcdole.kivo.android.ui.LocalSession
 import watch.kivo.player.api.models.Track
 import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.WorkDetail
-import watch.kivo.player.core.data.SubtitleSearch
-import watch.kivo.player.core.data.selectedVersion
-import watch.kivo.player.core.data.withTrack
+import watch.kivo.player.core.catalog.SubtitleSearch
+import watch.kivo.player.core.catalog.selectedVersion
+import watch.kivo.player.core.catalog.withTrack
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.size
 import watch.kivo.player.core.player.PlayChoice

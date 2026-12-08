@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.catalog
 
 // A library grid's tabs, sort and filter choices.
 

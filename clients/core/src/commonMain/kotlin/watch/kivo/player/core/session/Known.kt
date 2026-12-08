@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.session
 
 import watch.kivo.player.api.models.BookSeries
 import watch.kivo.player.api.models.BookSeriesSummary
@@ -9,9 +9,9 @@ import watch.kivo.player.api.models.ImageRef
 import watch.kivo.player.api.models.Person
 import watch.kivo.player.api.models.PersonSummary
 import watch.kivo.player.api.models.SearchResults
-import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.catalog.summary
 
 /**
  * A person's or book series' page as the lists read so far name it, for the
@@ -19,38 +19,6 @@ import watch.kivo.player.api.models.WorkSummary
  * showed with it, if any.
  */
 data class Heading(val id: String, val name: String, val image: ImageRef? = null)
-
-/** The work's summary: its page's fields that every list shows too. */
-fun WorkDetail.summary(): WorkSummary = WorkSummary(
-    id = id, kind = kind, title = title, matchState = matchState, available = available, images = images,
-    year = year, durationMs = durationMs, communityRating = communityRating, communityVotes = communityVotes,
-    contentRating = contentRating, addedAt = addedAt, userState = userState, movie = movie, series = series,
-    season = season, episode = episode, extra = extra, book = book, libraryId = libraryId,
-)
-
-/**
- * The version the work's page selects before any choice: the one the user
- * last played while the work still has it, else the first. The server
- * lists versions in order and plays this same version when a play names
- * none.
- */
-internal fun WorkDetail.defaultVersion(): Version? = versions.firstOrNull { it.id == userState?.versionId } ?: versions.firstOrNull()
-
-/** The version [versionId] names, else the [defaultVersion]. */
-fun WorkDetail.selectedVersion(versionId: String?): Version? = versions.firstOrNull { it.id == versionId } ?: defaultVersion()
-
-/**
- * Where the work resumes when the version [versionId] selects plays (see
- * [selectedVersion]), or null to start from the beginning. A position
- * belongs to the edition of the version it was saved on, so a version of
- * another edition starts from the beginning.
- */
-fun WorkDetail.resumeAt(versionId: String?): Int? {
-    val position = userState?.positionMs
-    val saved = versions.firstOrNull { it.id == userState?.versionId }
-    val selected = selectedVersion(versionId)
-    return if (saved != null && selected != null && saved.edition != selected.edition) null else position
-}
 
 /**
  * What the session has read lately, so a page shows at once what's already

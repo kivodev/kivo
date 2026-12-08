@@ -60,9 +60,9 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.WorkQuery
-import watch.kivo.player.core.data.FilterGroupKind
-import watch.kivo.player.core.data.GridFilter
-import watch.kivo.player.core.data.WorkPlayState
+import watch.kivo.player.core.catalog.FilterGroupKind
+import watch.kivo.player.core.catalog.GridFilter
+import watch.kivo.player.core.catalog.WorkPlayState
 import watch.kivo.player.core.session.LibraryGridState
 import kotlinx.coroutines.launch
 

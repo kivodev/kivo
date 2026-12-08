@@ -3,7 +3,7 @@ package com.mmcdole.kivo.android.detail
 import androidx.lifecycle.ViewModel
 import com.mmcdole.kivo.android.ServerSession
 import watch.kivo.player.api.models.EpisodeInfo
-import watch.kivo.player.core.data.SeasonRef
+import watch.kivo.player.core.catalog.SeasonRef
 import watch.kivo.player.core.session.WorkPage
 
 /**

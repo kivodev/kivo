@@ -12,7 +12,7 @@ import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.data.subtitleSearchFile
+import watch.kivo.player.core.catalog.subtitleSearchFile
 import watch.kivo.player.core.settings.QualityOption
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.PlayerEngine

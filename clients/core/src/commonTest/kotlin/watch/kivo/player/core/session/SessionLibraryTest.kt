@@ -1,4 +1,4 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.session
 
 import watch.kivo.player.api.infrastructure.ApiClient
 import watch.kivo.player.api.models.BookSeries
@@ -37,8 +37,16 @@ import watch.kivo.player.core.Load
 import watch.kivo.player.core.MemoryPreferences
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
+import watch.kivo.player.core.catalog.DynamicRange
+import watch.kivo.player.core.catalog.GridFilter
+import watch.kivo.player.core.catalog.GridFilters
+import watch.kivo.player.core.catalog.GridQuery
+import watch.kivo.player.core.catalog.GridSort
+import watch.kivo.player.core.catalog.LibraryFilters
+import watch.kivo.player.core.catalog.LibraryTab
+import watch.kivo.player.core.catalog.ListSorts
+import watch.kivo.player.core.catalog.hasShelf
 import watch.kivo.player.core.live.Invalidation
-import watch.kivo.player.core.session.SessionLibrary
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -55,7 +63,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class RepositoriesTest {
+class SessionLibraryTest {
     private fun TestScope.library(server: FakeServer, invalidations: Flow<Invalidation> = MutableSharedFlow()): SessionLibrary {
         val connection = server.connection()
         val prefs = MemoryPreferences()

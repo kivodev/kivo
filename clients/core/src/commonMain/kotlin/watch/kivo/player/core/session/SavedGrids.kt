@@ -1,10 +1,16 @@
-package watch.kivo.player.core.data
+package watch.kivo.player.core.session
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import watch.kivo.player.api.models.Resolution
+import watch.kivo.player.core.catalog.DynamicRange
+import watch.kivo.player.core.catalog.GridFilter
+import watch.kivo.player.core.catalog.GridFilters
+import watch.kivo.player.core.catalog.GridSort
+import watch.kivo.player.core.catalog.LibraryTab
+import watch.kivo.player.core.catalog.WorkPlayState
 import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CoroutineScope

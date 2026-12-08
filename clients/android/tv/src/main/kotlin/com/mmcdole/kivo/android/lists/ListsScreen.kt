@@ -79,7 +79,7 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.data.hasShelf
+import watch.kivo.player.core.catalog.hasShelf
 import kotlinx.coroutines.flow.map
 
 /** A list's shelf: the list and its first works, books left out. */
