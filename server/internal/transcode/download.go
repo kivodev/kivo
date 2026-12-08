@@ -16,7 +16,7 @@ import (
 	"github.com/mmcdole/kivo/internal/media"
 )
 
-// ConvertedFile is one part of a download's conversion, as it's kept.
+// ConvertedFile is a download's converted file, as it's kept.
 type ConvertedFile struct {
 	Path   string
 	Size   int64

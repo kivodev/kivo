@@ -45,8 +45,8 @@ func (f *fixture) downloads() {
 func (f *fixture) runTasks() (stop func()) {
 	f.t.Helper()
 	r := tasks.New(f.b.DB, f.cfg, events.NewBus(), tasks.Options{})
-	f.svc, f.runner = New(f.b.DB, f.deps(r)), r
-	f.dl = NewDownloads(f.svc)
+	f.svc, f.runner = New(f.b.DB, f.deps()), r
+	f.dl = NewDownloads(f.svc, r)
 	for _, t := range f.dl.Tasks() {
 		r.Add(t)
 	}
@@ -413,8 +413,8 @@ func TestAskingAgainWithOtherCapabilitiesReturnsTheSameDownload(t *testing.T) {
 // it was asked for, though its user prefers others by then.
 func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	f := newFixture(t, 0)
-	f.svc = New(f.b.DB, f.deps(discard{})) // the test prepares it by hand below
-	f.dl = NewDownloads(f.svc)
+	f.svc = New(f.b.DB, f.deps()) // the test prepares it by hand below
+	f.dl = NewDownloads(f.svc, discard{})
 	a := f.dualAudioEpisode()
 	f.extract(a.file, "", false)
 	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: a.work, Caps: tv, Quality: "standard"})
@@ -465,8 +465,8 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 // file couldn't be read.
 func TestADownloadWhoseVersionIsGoneFails(t *testing.T) {
 	f := newFixture(t, 0)
-	f.svc = New(f.b.DB, f.deps(discard{}))
-	f.dl = NewDownloads(f.svc)
+	f.svc = New(f.b.DB, f.deps())
+	f.dl = NewDownloads(f.svc, discard{})
 	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
 	f.exec("UPDATE download SET version_id = ?", id.New()) // as if the version was replaced by another
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
@@ -480,8 +480,8 @@ func TestADownloadWhoseVersionIsGoneFails(t *testing.T) {
 func TestADownloadIsAskedForOnceItsRowCommits(t *testing.T) {
 	f := newFixture(t, 0)
 	asked := &asks{f: f}
-	f.svc = New(f.b.DB, f.deps(asked))
-	f.dl = NewDownloads(f.svc)
+	f.svc = New(f.b.DB, f.deps())
+	f.dl = NewDownloads(f.svc, asked)
 	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
 	if got := asked.list(); len(got) != 1 || got[0] != TaskPrepareDownloads+" "+d.ID.String()+" seen" {
 		t.Fatalf("asked %v", got)
@@ -495,8 +495,8 @@ func TestADownloadIsAskedForOnceItsRowCommits(t *testing.T) {
 
 func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
 	f := newFixture(t, 0)
-	f.svc = New(f.b.DB, f.deps(discard{})) // the test runs each pass by hand below
-	f.dl = NewDownloads(f.svc)
+	f.svc = New(f.b.DB, f.deps()) // the test runs each pass by hand below
+	f.dl = NewDownloads(f.svc, discard{})
 	f.media.fail = media.ErrSourceUnreadable
 	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
 	for try := 1; try < downloadAttempts; try++ {
@@ -846,8 +846,8 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	f := newFixture(t, 0)
 	f.media.hold = make(chan struct{})
 	r := tasks.New(f.b.DB, f.cfg, events.NewBus(), tasks.Options{})
-	f.svc, f.runner = New(f.b.DB, f.deps(r)), r
-	f.dl = NewDownloads(f.svc)
+	f.svc, f.runner = New(f.b.DB, f.deps()), r
+	f.dl = NewDownloads(f.svc, r)
 	for _, task := range f.dl.Tasks() {
 		r.Add(task)
 	}

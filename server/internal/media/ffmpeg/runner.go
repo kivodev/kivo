@@ -41,9 +41,6 @@ func (r *Runner) Capabilities() media.Capabilities {
 // device returns the record for d. The CPU always has one. An accelerator
 // has one only once it has passed the accelerator test.
 func (r *Runner) device(d media.Accelerator) (*device, error) {
-	if _, _, err := parseAccelerator(d); err != nil {
-		return nil, err
-	}
 	if hw := r.hw.Load(); hw != nil && hw.devices[d] != nil {
 		return hw.devices[d], nil
 	}

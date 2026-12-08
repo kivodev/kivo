@@ -15,9 +15,10 @@ import (
 )
 
 const (
-	playTimeout    = 2 * time.Minute // an active play with no heartbeat or request for this long expires or goes dormant
-	dormantTimeout = 12 * time.Hour  // a dormant direct-file play with no request for this long ends for good
-	keptSeeks      = 20              // how many seek timings a play keeps for diagnostics
+	playTimeout    = 2 * time.Minute  // an active play with no heartbeat or request for this long expires or goes dormant
+	dormantTimeout = 12 * time.Hour   // a dormant direct-file play with no request for this long ends for good
+	stoppedKept    = 10 * time.Minute // how long an admin-stopped play returns ErrPlayStopped rather than ErrNoPlay; longer than playTimeout
+	keptSeeks      = 20               // how many seek timings a play keeps for diagnostics
 )
 
 // PlayState is what a client's player is doing, as a heartbeat reports it.
@@ -111,6 +112,25 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 	}
 	s.notify()
 	return s.deps.Userstate.Report(ctx, report)
+}
+
+// reportLocked records a play's position and returns the report to write.
+// It does nothing once the play has ended, because a report written after
+// the end would overwrite the progress the end wrote. s.mu is held.
+func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress, bool) {
+	if s.plays[pl.id] != pl {
+		return userstate.Progress{}, false
+	}
+	pl.position, pl.reported, pl.dirty = pos, time.Now(), true
+	return pl.progress(false), true
+}
+
+// progress is the play's report of its last position. s.mu is held.
+func (pl *play) progress(stopped bool) userstate.Progress {
+	return userstate.Progress{
+		Play: pl.id, User: pl.user, Version: pl.version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
+		Client: pl.client, Local: pl.local,
+	}
 }
 
 // owned returns a play the caller's user owns: active (dormant=false, with
@@ -253,25 +273,6 @@ func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid i
 		return s.end(ctx, pl, endFailed, "")
 	}
 	return s.end(ctx, pl, endStopped, "")
-}
-
-// reportLocked records a play's position and returns the report to write.
-// It does nothing once the play has ended, because a report written after
-// the end would overwrite the progress the end wrote. s.mu is held.
-func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress, bool) {
-	if s.plays[pl.id] != pl {
-		return userstate.Progress{}, false
-	}
-	pl.position, pl.reported, pl.dirty = pos, time.Now(), true
-	return pl.progress(false), true
-}
-
-// progress is the play's report of its last position. s.mu is held.
-func (pl *play) progress(stopped bool) userstate.Progress {
-	return userstate.Progress{
-		Play: pl.id, User: pl.user, Version: pl.version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
-		Client: pl.client, Local: pl.local,
-	}
 }
 
 // endAny ends any user's play at the position of its last heartbeat. It's
@@ -513,27 +514,12 @@ func (s *Service) endExpired(ctx context.Context) {
 	}
 }
 
-// stoppedKept is how long a play an admin stopped answers its player with
-// ErrPlayStopped rather than as a play that doesn't exist. It's longer
-// than playTimeout.
-const stoppedKept = 10 * time.Minute
-
 // stoppedPlay is a play an admin stopped.
 type stoppedPlay struct {
 	user    id.ID
 	message string
 	at      time.Time
 }
-
-// StoppedError means a request is about a play an admin stopped. Message
-// is the admin's message to the viewer, if any. It wraps ErrPlayStopped.
-type StoppedError struct {
-	Message string
-}
-
-func (e *StoppedError) Error() string { return ErrPlayStopped.Error() }
-
-func (e *StoppedError) Unwrap() error { return ErrPlayStopped }
 
 // endAll ends every active and dormant play, as the server shuts down.
 func (s *Service) endAll(ctx context.Context) {

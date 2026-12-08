@@ -208,7 +208,7 @@ func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
 		if v.DolbyVisionProfile == 7 {
 			t.Video.HDR = media.StripDolbyVision // falls back to HDR10, because profile 7 can't be rewritten to 8.1
 		}
-		t.Codec, t.HDR = v.Codec, in.deliveredHDR(v.Track, DeliverStream, t.Video)
+		t.Codec, t.HDR = v.Codec, in.deliveredHDR(v.Track, in.targetDelivery(), t.Video)
 		return t
 	case judged.ok:
 		t.Reason, t.Unmet = ReasonStreamCodecUnsupported, &Unmet{Field: "codec", Actual: string(v.Codec)}
@@ -738,11 +738,6 @@ func webmCodecs(src Source) bool {
 		return false
 	}
 	return src.Audio == nil || slices.Contains([]string{"opus", "vorbis"}, string(src.Audio.Codec))
-}
-
-// DialogueBoost describes a play's dialogue boost.
-type DialogueBoost struct {
-	Enabled bool
 }
 
 // boostable reports whether a play can boost its dialogue. Only a stream

@@ -51,7 +51,7 @@ const (
 type JobInfo struct {
 	State      JobState // empty when there's no job
 	From, Next int
-	// Encoded is how far the job's segments reach on the parts' timeline.
+	// Encoded is how far the job's segments reach on the file's timeline.
 	Encoded time.Duration
 	// Speed is how many seconds of media the job makes per second of work,
 	// not counting pauses. 1.8 means 1.8× realtime. It's zero until the
@@ -308,7 +308,7 @@ func (s *Stream) segmentOf(j *job, cur int, seg media.Segment) int {
 // textWriter writes one text track's segments for a job, from the cues
 // its output reads or from the track's file.
 //
-// Cues arrive on the source's copied timestamps, which begin at the part's
+// Cues arrive on the source's copied timestamps, which begin at the file's
 // start time. That isn't zero in many MPEG-TS recordings. So each segment
 // takes the cues in its span, shifted forward by that start, and cuts them
 // to the span (subtitle.Segment). The cues keep their own times, just as
@@ -347,8 +347,8 @@ func (w *textWriter) writeFile(i int) error {
 	return atomicfile.Write(w.s.textPath(w.k, i), subtitle.Segment(w.s.fileCues[w.k], from, to))
 }
 
-// fileCues reads a text track's file and shifts its cues onto the first
-// part's source timestamps, where an embedded track's cues would be. If the
+// fileCues reads a text track's file and shifts its cues onto the file's
+// source timestamps, where an embedded track's cues would be. If the
 // file can't be read, the text track is left empty and the video goes on.
 func fileCues(t TextTrack, start time.Duration) []media.Cue {
 	b, err := subtitle.ReadFile(t.Path)

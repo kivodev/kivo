@@ -17,7 +17,6 @@ import (
 	"github.com/mmcdole/kivo/internal/previews"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
-	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
@@ -50,8 +49,6 @@ type Deps struct {
 	Settings   *config.Store
 	// Markers gives a play its chapters and markers.
 	Markers *markers.Service
-	// Tasks prepares downloads.
-	Tasks tasks.Enqueuer
 	// Activity records each play's start.
 	Activity *activity.Service
 	// Subtitles gives the embedded subtitles the subtitles package
@@ -158,3 +155,21 @@ type RefusedError struct {
 func (e *RefusedError) Error() string { return fmt.Sprintf("%v: %s", e.Err, e.Reason) }
 
 func (e *RefusedError) Unwrap() error { return e.Err }
+
+// StreamLimitError lists the user's active plays, so the user can stop
+// one.
+type StreamLimitError struct{ Plays []Play }
+
+func (e *StreamLimitError) Error() string { return ErrStreamLimit.Error() }
+
+func (e *StreamLimitError) Unwrap() error { return ErrStreamLimit }
+
+// StoppedError means a request is about a play an admin stopped. Message
+// is the admin's message to the viewer, if any. It wraps ErrPlayStopped.
+type StoppedError struct {
+	Message string
+}
+
+func (e *StoppedError) Error() string { return ErrPlayStopped.Error() }
+
+func (e *StoppedError) Unwrap() error { return ErrPlayStopped }

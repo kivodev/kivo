@@ -5,6 +5,7 @@ package playback
 import (
 	"cmp"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -370,4 +371,14 @@ func (s *planner) spec(ctx context.Context, c *choice) (transcode.Spec, error) {
 	}
 	spec.MuxedAudio = c.input.Caps.Stream.MuxedAudio
 	return spec, nil
+}
+
+// probed returns a stored track as the probe described it.
+func probed(t catalog.Track) media.Track {
+	var mt media.Track
+	if err := json.Unmarshal(t.Info, &mt); err != nil {
+		mt = media.Track{Kind: media.TrackKind(t.Type), Codec: media.Codec(t.Codec)}
+	}
+	mt.Index = t.Index
+	return mt
 }

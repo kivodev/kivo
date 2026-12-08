@@ -49,8 +49,9 @@ const (
 // prepares them. Downloads plans the way Service does and holds no play.
 type Downloads struct {
 	*planner
-	db *store.DB
-	q  *dbq.Queries
+	db    *store.DB
+	q     *dbq.Queries
+	tasks tasks.Enqueuer
 
 	// mu guards preparing and the fields of each preparation in it, and
 	// attempts.
@@ -63,10 +64,11 @@ type Downloads struct {
 }
 
 // NewDownloads returns the downloads of the server whose plays s runs.
-// They're planned with the same collaborators as its plays.
-func NewDownloads(s *Service) *Downloads {
+// They're planned with the same collaborators as its plays, and prepared
+// on tasks.
+func NewDownloads(s *Service, tasks tasks.Enqueuer) *Downloads {
 	return &Downloads{
-		planner: s.planner, db: s.db, q: dbq.New(s.db.Reader()),
+		planner: s.planner, db: s.db, q: dbq.New(s.db.Reader()), tasks: tasks,
 		preparing: map[id.ID]*preparation{}, attempts: map[id.ID]int{},
 	}
 }
@@ -319,7 +321,7 @@ func (s *Downloads) store(ctx context.Context, row dbq.Download, r DownloadReque
 
 // enqueue asks for a download's preparation once tx commits.
 func (s *Downloads) enqueue(tx *store.Tx, download id.ID) {
-	tx.AfterCommit(func() { s.deps.Tasks.Enqueue(TaskPrepareDownloads, download) })
+	tx.AfterCommit(func() { s.tasks.Enqueue(TaskPrepareDownloads, download) })
 }
 
 // Retry asks again for a download that failed. It decides the

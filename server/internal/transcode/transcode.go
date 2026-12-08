@@ -108,7 +108,7 @@ var (
 	// floor. The playback package refuses the play with that reason.
 	ErrStorageFull = errors.New("transcode disk is below its free-space floor")
 	// ErrUnsupported means the spec can't be planned. For example, a remux
-	// needs each part's keyframes from RemuxKeyframes.
+	// needs the file's keyframes from RemuxKeyframes.
 	ErrUnsupported = errors.New("can't plan this rendition")
 	// ErrAcceleratorFailed means an accelerator reported busy or failed
 	// before a job's first segment. This package never switches
@@ -171,8 +171,8 @@ type Spec struct {
 // A stream's job reads an embedded track along with the video, so a
 // player has it from the first segment, and after a far seek from the new
 // job's first segment. A subtitle file, next to the video or downloaded
-// for it, or an embedded track's extraction, belongs to the first part. A
-// stream reads the whole file when it opens.
+// for it, or an embedded track's extraction, is read whole when the stream
+// opens.
 type TextTrack struct {
 	ID       string               // the rendition's stable ID, the catalog track's
 	Track    int                  // the source track's Index from Probe

@@ -455,6 +455,33 @@ func TestRenditions(t *testing.T) {
 	if v, _ := d.Selected("video"); v.Video.Codec != media.Copy || v.Video.HDR != media.StripDolbyVision || v.HDR != "hdr10" {
 		t.Fatalf("Dolby Vision 7 copied: %+v as %q", v.Video, v.HDR)
 	}
+	fileOnlyDV := Capabilities{
+		File: &FileCaps{Containers: []string{"mp4"}, TrackSelection: true},
+		Video: []VideoEntry{{
+			Codec: "hevc", Delivery: []Delivery{DeliverFile}, MaxBitDepth: 10,
+			HDR: []media.DynamicRange{media.HDR10}, DolbyVision: []DolbyVisionEntry{{Profile: 5}, {Profile: 8, Compat: []int{1}}}, DoviFallback: true,
+		}},
+		Audio: []AudioEntry{{Codec: "aac", Delivery: []Delivery{DeliverFile}, MaxChannels: 6}},
+	}
+	for _, tc := range []struct {
+		name    string
+		profile int
+		compat  int
+		rng     media.DynamicRange
+	}{
+		{"DV 8.1 file-only download copy", 8, 1, media.HDR10},
+		{"DV 5 file-only download copy", 5, 0, ""},
+	} {
+		v := hevc10()
+		v.DolbyVisionProfile, v.DolbyVisionCompat, v.Range = tc.profile, tc.compat, tc.rng
+		got := decided(Input{Caps: fileOnlyDV, Target: TargetFile, Source: Source{Container: mkv, Video: v, Audio: audio("aac", 2), DefaultAudio: true}})
+		if got.Delivery != DeliverConversion {
+			t.Fatalf("%s: delivery = %q, want conversion", tc.name, got.Delivery)
+		}
+		if vt, _ := got.Selected(media.Video); vt.Video == nil || vt.Video.Codec != media.Copy || vt.HDR != "dolbyVision" {
+			t.Fatalf("%s: video = %+v (HDR=%q), want copy with dolbyVision", tc.name, vt.Video, vt.HDR)
+		}
+	}
 	for _, c := range []struct {
 		name string
 		in   Input

@@ -267,10 +267,10 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 		return nil, fmt.Errorf("set up transcoding: %w", err)
 	}
 	s.playback = playback.New(db, playback.Deps{
-		Catalog: s.catalog, Users: s.users, Auth: s.auth, Userstate: s.userstate, Transcoder: tc, Settings: s.settings, Markers: s.markers, Tasks: s.runner,
+		Catalog: s.catalog, Users: s.users, Auth: s.auth, Userstate: s.userstate, Transcoder: tc, Settings: s.settings, Markers: s.markers,
 		Activity: s.activity, Subtitles: s.subtitles, Previews: s.previews, Accelerators: s.ffmpeg, Events: bus,
 	})
-	s.downloads = playback.NewDownloads(s.playback)
+	s.downloads = playback.NewDownloads(s.playback, s.runner)
 
 	for _, t := range s.tasks() {
 		s.runner.Add(t)

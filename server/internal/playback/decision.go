@@ -329,3 +329,8 @@ func bitrateFor(height, source int) int {
 	}
 	return b
 }
+
+// DialogueBoost describes a play's dialogue boost.
+type DialogueBoost struct {
+	Enabled bool
+}

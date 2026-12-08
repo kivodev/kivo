@@ -98,14 +98,6 @@ func (s *Service) releaseLocked(r reservation) {
 	}
 }
 
-// StreamLimitError lists the user's active plays, so the user can stop
-// one.
-type StreamLimitError struct{ Plays []Play }
-
-func (e *StreamLimitError) Error() string { return ErrStreamLimit.Error() }
-
-func (e *StreamLimitError) Unwrap() error { return ErrStreamLimit }
-
 // reserveTranscode holds one of the server's video transcodes for a play
 // about to start one, and refuses it over the limit. Paused plays count.
 // Direct play, remux and audio transcodes never count.

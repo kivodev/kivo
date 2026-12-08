@@ -66,7 +66,7 @@ type backend struct {
 const toneMapTo = "tonemap=bt2390:desat=0:peak=100:t=bt709:m=bt709:p=bt709"
 
 // The backend table. Some filters exist only in the patched ffmpeg build
-// that the Dockerfile ships: tonemapx, tonemap_cuda, opencl and zscale.
+// that the Dockerfile ships: tonemapx, tonemap_cuda, opencl, zscale,
 // the bt2390 curve and alphasrc. They are the reason Kivo ships that build.
 var (
 	software = &backend{
@@ -219,10 +219,6 @@ var (
 		},
 		forcedIDR: []string{"-forced-idr", "1"},
 	}
-
-	backends = map[media.Backend]*backend{
-		media.Software: software, media.VAAPI: vaapi, media.QSV: qsv, media.NVENC: nvenc,
-	}
 )
 
 // scaleOnDevice builds a device's scale filter, which takes a size and a
@@ -306,20 +302,6 @@ func capped(bitrate int) []string {
 // leaves room for the muxer's overhead and an audio encoder's overshoot
 // under a size worked out from the caps.
 func target(bitrate int) int { return bitrate / 20 * 19 }
-
-// parseAccelerator splits an accelerator into its backend and node. The CPU
-// is the software backend.
-func parseAccelerator(d media.Accelerator) (*backend, string, error) {
-	if d == "" {
-		return software, "", nil
-	}
-	kind, node, _ := strings.Cut(string(d), ":")
-	b, ok := backends[media.Backend(kind)]
-	if !ok || b == software || node == "" {
-		return nil, "", unsupported("no such accelerator %q", d)
-	}
-	return b, node, nil
-}
 
 // acceleratorOf returns the accelerator on b at node, in the form requests
 // carry. For the software backend it returns the CPU.

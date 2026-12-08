@@ -278,10 +278,10 @@ type fixture struct {
 	folder      id.ID
 }
 
-// deps returns the fixture's services, with tasks to prepare downloads.
-func (f *fixture) deps(t tasks.Enqueuer) Deps {
+// deps returns the fixture's services.
+func (f *fixture) deps() Deps {
 	return Deps{
-		Catalog: f.b.Catalog, Users: f.users, Auth: f.auth, Userstate: f.state, Transcoder: f.tc, Settings: f.cfg, Markers: f.markers, Tasks: t,
+		Catalog: f.b.Catalog, Users: f.users, Auth: f.auth, Userstate: f.state, Transcoder: f.tc, Settings: f.cfg, Markers: f.markers,
 		Activity: f.activity, Subtitles: f.subtitles, Previews: f.previews, Accelerators: f.accel, Events: f.bus,
 	}
 }
@@ -341,8 +341,8 @@ func newFixture(t *testing.T, free uint64) *fixture {
 		Catalog: f.b.Catalog, Settings: f.cfg, Media: f.extractions, Tasks: f.requested, CacheDir: f.cache, SubtitleDir: f.subDir,
 	})
 	f.previews = previews.New(f.b.DB, previews.Deps{Catalog: f.b.Catalog, Media: noMedia{}, Tasks: discard{}, CacheDir: f.cache})
-	f.svc = New(f.b.DB, f.deps(discard{}))
-	f.dl = NewDownloads(f.svc)
+	f.svc = New(f.b.DB, f.deps())
+	f.dl = NewDownloads(f.svc, discard{})
 	t.Cleanup(func() { f.svc.endAll(ctx) }) // end every play, as shutdown does
 	f.lib, f.folder = f.b.Library(catalog.Movies)
 	return f
@@ -982,7 +982,7 @@ func TestARestartEndsPlays(t *testing.T) {
 	}
 	// The old process is gone without ending its plays, so the position is
 	// the one the heartbeat wrote.
-	restarted := New(f.b.DB, f.deps(discard{}))
+	restarted := New(f.b.DB, f.deps())
 	if _, err := restarted.File(ctx, s.ID, 0); !errors.Is(err, ErrNoPlay) {
 		t.Fatalf("an old play after a restart: %v", err)
 	}
@@ -2637,7 +2637,7 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.tc = tc
-	f.svc = New(f.b.DB, f.deps(discard{}))
+	f.svc = New(f.b.DB, f.deps())
 	t.Cleanup(func() { f.svc.endAll(ctx) })
 
 	mp4 := f.movie("Direct", "mp4", 8_000_000)

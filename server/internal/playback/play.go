@@ -2,7 +2,6 @@ package playback
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -242,16 +241,6 @@ func (pl *play) transcodesAll() bool {
 		}
 	}
 	return true
-}
-
-// probed returns a stored track as the probe described it.
-func probed(t catalog.Track) media.Track {
-	var mt media.Track
-	if err := json.Unmarshal(t.Info, &mt); err != nil {
-		mt = media.Track{Kind: media.TrackKind(t.Type), Codec: media.Codec(t.Codec)}
-	}
-	mt.Index = t.Index
-	return mt
 }
 
 // open starts the play's transcode, if its decision needs one, before
