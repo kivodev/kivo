@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { libraryQueries } from "@/api/libraries";
 import { Icon } from "@/components/Icon";
 import { LibraryKindIcon } from "@/components/LibraryKindIcon";
-import { AddLibraryButton } from "./AddLibraryButton";
+import { AddLibraryButton } from "@/features/libraries/AddLibraryButton";
 
 /**
  * The setup wizard's libraries step. It lists the libraries added during

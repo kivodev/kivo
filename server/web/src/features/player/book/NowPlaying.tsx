@@ -8,10 +8,9 @@ import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Select } from "@/components/Select";
-import { percent } from "@/features/player/ScrubBar";
-import { SkipControls } from "@/features/player/SkipControls";
 import { useFailureText } from "@/features/player/useFailureText";
 import { formatClock, formatRuntime } from "@/i18n/format";
+import { SkipControls } from "./SkipControls";
 import { useListening } from "./useListening";
 
 /** The speeds offered, from 0.5x to 3x. */
@@ -220,7 +219,11 @@ function ChapterSeekBar({
           <div className="relative h-1 w-full rounded-full bg-progress-track">
             <div
               className="absolute inset-y-0 left-0 w-(--played) rounded-full bg-progress"
-              style={{ "--played": percent(shownMs - chapter.startMs, span) } as CSSProperties}
+              style={
+                {
+                  "--played": `${span > 0 ? ((shownMs - chapter.startMs) / span) * 100 : 0}%`,
+                } as CSSProperties
+              }
             />
           </div>
           <SliderThumb className="top-1/2 size-4 rounded-full bg-accent shadow-card data-dragging:scale-125 data-focus-visible:outline-2 data-focus-visible:outline-focus" />

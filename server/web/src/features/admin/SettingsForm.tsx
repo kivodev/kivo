@@ -6,8 +6,8 @@ import { Form } from "react-aria-components";
 import { isProblem } from "@/api/problem";
 import type { SettingsUpdate } from "@/api/schemas";
 import { settingsQueries, useUpdateSettings } from "@/api/settings";
-import { SaveBar } from "@/components/SaveBar";
 import { changes } from "@/lib/draft";
+import { SaveBar } from "./SaveBar";
 
 /** A settings page's save, and the message for a field the server refused. */
 export function useSettingsSave() {

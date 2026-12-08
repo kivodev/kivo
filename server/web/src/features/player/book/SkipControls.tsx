@@ -2,7 +2,7 @@ import { useLingui } from "@lingui/react/macro";
 import type { ReactNode } from "react";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
-import { backMs, forwardMs } from "./keys";
+import { backMs, forwardMs } from "@/features/player/keys";
 
 type Props = {
   /** Whether the book is playing or paused, so the skips work. */

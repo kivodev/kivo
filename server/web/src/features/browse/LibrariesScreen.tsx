@@ -1,13 +1,51 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
+import { Link, type LinkProps } from "@tanstack/react-router";
+import type { ReactNode } from "react";
 import { libraryQueries } from "@/api/libraries";
 import type { Library } from "@/api/schemas";
 import { Icon } from "@/components/Icon";
 import { LibraryKindIcon } from "@/components/LibraryKindIcon";
 import { settingsCardClass } from "@/components/SettingsLayout";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
-import { TvFocusGroup } from "@/tv/focus";
-import { LibraryRow } from "./LibraryRow";
+import { TvFocusable, TvFocusGroup } from "@/tv/focus";
+
+/** A row of a settings card that opens a place to browse: its icon, its name and how many items it has. */
+function BrowseRow({
+  link,
+  icon,
+  name,
+  count,
+  focusKey,
+  autoFocus = false,
+}: {
+  link: LinkProps;
+  icon: ReactNode;
+  name: string;
+  count?: number;
+  focusKey: string;
+  autoFocus?: boolean;
+}) {
+  const { i18n } = useLingui();
+  return (
+    <li className="first:*:rounded-t-lg last:*:rounded-b-lg">
+      <TvFocusable focusKey={focusKey} autoFocus={autoFocus} kind="row">
+        <Link
+          {...link}
+          data-part="library-row"
+          className="flex min-h-12 items-center gap-3 px-4 py-3 text-text hover:bg-surface-hover"
+        >
+          <span className="shrink-0 text-text-muted">{icon}</span>
+          <span className="flex min-w-0 flex-1 flex-col">
+            <span className="truncate font-medium">{name}</span>
+          </span>
+          {count !== undefined && <span className="text-text-muted">{i18n.number(count)}</span>}
+          <Icon name="chevronRight" className="size-4 shrink-0 text-text-subtle" />
+        </Link>
+      </TvFocusable>
+    </li>
+  );
+}
 
 /**
  * The Libraries tab on phones: Lists, then the pinned libraries in the
@@ -21,7 +59,7 @@ export function LibrariesScreen() {
   const pinned = libraries.filter((l) => l.pinned);
   const others = libraries.filter((l) => !l.pinned);
   const row = (library: Library) => (
-    <LibraryRow
+    <BrowseRow
       key={library.id}
       link={{ to: "/libraries/$libraryId", params: { libraryId: library.id } }}
       icon={<LibraryKindIcon kind={library.kind} className="size-5" />}
@@ -37,7 +75,7 @@ export function LibrariesScreen() {
           <Trans>Libraries</Trans>
         </h1>
         <ul aria-label={t`Lists`} className={settingsCardClass}>
-          <LibraryRow
+          <BrowseRow
             link={{ to: "/lists" }}
             icon={<Icon name="list" className="size-5" />}
             name={t`Lists`}

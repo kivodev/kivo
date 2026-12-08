@@ -9,7 +9,7 @@ import { FormError } from "@/components/FormError";
 import { LoadError } from "@/components/LoadError";
 import { DragHandle, ReorderList } from "@/components/ReorderList";
 import { GridSkeleton } from "@/components/Skeleton";
-import { labelledTitle } from "@/features/browse/WorkCard";
+import { labelledTitle } from "@/components/workLabels";
 
 /**
  * A manual list's works in its custom order, as rows: a small poster, the

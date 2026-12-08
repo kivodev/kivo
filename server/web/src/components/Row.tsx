@@ -13,11 +13,11 @@ import {
 } from "react";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
+import { revealTvCard, revealTvRow, settleTvTrack, tvCardClass } from "@/tv/layout";
 import { useFocusGlow } from "@/tv/useFocusGlow";
 import type { ArtworkShape } from "./Artwork";
 import { Button } from "./Button";
 import { Icon } from "./Icon";
-import { revealTvCard, revealTvRow, settleTvTrack, tvCardClass } from "./tvLayout";
 
 const tvLayout = tokens.tv.web.layout;
 

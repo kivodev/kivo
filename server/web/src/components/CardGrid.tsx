@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
+import { tvCardClass } from "@/tv/layout";
 import type { ArtworkShape } from "./Artwork";
-import { tvCardClass } from "./tvLayout";
 
 type Props<T> = {
   shape: ArtworkShape;

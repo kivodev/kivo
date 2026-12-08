@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
-import { episodeCode } from "@/features/browse/WorkCard";
+import { episodeCode } from "@/components/workLabels";
 import { formatTimeLeft } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";

@@ -10,10 +10,8 @@ import { type GridPageQuery, gridPageSize, gridPages, workQueries } from "@/api/
 import type { ArtworkShape } from "@/components/Artwork";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
-import { Chip } from "@/components/Chip";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
-import { LetterRail, letterAt, letterOffset, type RailLetter } from "@/components/LetterRail";
 import { LoadError } from "@/components/LoadError";
 import { CountSkeleton, GridSkeleton, LibrarySkeleton, NumberSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
@@ -34,10 +32,12 @@ import {
   useBrowseSearch,
   videoSorts,
 } from "./browseSearch";
+import { Chip } from "./Chip";
 import { CountNoun, SortMenu, useEmptyTitle, useSortWords } from "./CountLine";
 import { FilterPanel, useFilterValues } from "./FilterPanel";
 import { filterChips } from "./filterChips";
 import { AuthorCard, BookSeriesCard, CollectionCard } from "./GroupCard";
+import { LetterRail, letterAt, letterOffset, type RailLetter } from "./LetterRail";
 import { ListRow, SelectableCard, SelectionBar } from "./LibrarySelection";
 import { LibrarySwitcher } from "./LibrarySwitcher";
 import { useBrowseLabels } from "./useBrowseLabels";

@@ -5,7 +5,8 @@ import { workQueries } from "@/api/works";
 import { Artwork, cardDensity } from "@/components/Artwork";
 import { PersonCard, useRoleLabel } from "@/components/PersonCard";
 import { Row } from "@/components/Row";
-import { markClass, WorkCard } from "@/features/browse/WorkCard";
+import { markClass } from "@/components/WorkBadges";
+import { WorkCard } from "@/features/browse/WorkCard";
 import { formatClock } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 

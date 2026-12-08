@@ -16,10 +16,10 @@ import {
 } from "react";
 import { ArtworkLoads } from "@/components/Artwork";
 import { CardSkeleton } from "@/components/Skeleton";
-import { tvCardClass } from "@/components/tvLayout";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { pageScrollTarget, scrollPage } from "@/tv/glide";
+import { tvCardClass } from "@/tv/layout";
 import { tvMotion } from "@/tv/motion";
 import { focusTv } from "@/tv/spatial";
 import { useFocusGlow } from "@/tv/useFocusGlow";

@@ -1,6 +1,6 @@
 import { Trans } from "@lingui/react/macro";
-import { Button } from "./Button";
-import { FormError } from "./FormError";
+import { Button } from "@/components/Button";
+import { FormError } from "@/components/FormError";
 
 type Props = {
   /** Whether the page differs from what's saved. The bar shows only then. */

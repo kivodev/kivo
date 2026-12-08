@@ -1,17 +1,19 @@
-import { Plural, Trans, useLingui } from "@lingui/react/macro";
+import { Plural, useLingui } from "@lingui/react/macro";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { mergeProps, useLongPress } from "react-aria";
 import { useSetInList } from "@/api/lists";
-import type { ListRef, UserStateUpdate, WorkKind, WorkSummary } from "@/api/schemas";
+import type { ListRef, UserStateUpdate, WorkSummary } from "@/api/schemas";
 import { useRemoveFromContinue, useUpdateUserState } from "@/api/works";
 import { Artwork, type ArtworkShape, cardDensity } from "@/components/Artwork";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { AnchoredMenu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { ProgressBar } from "@/components/ProgressBar";
+import { Corner, cardStatus, markClass, StatusBadge } from "@/components/WorkBadges";
+import { episodeCode, labelledTitle } from "@/components/workLabels";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
-import { formatEpisodeCode, formatTimeLeft } from "@/i18n/format";
+import { formatTimeLeft } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 
 // TV cards have no touch menu. The build-time flag keeps their hook calls fixed.
@@ -19,62 +21,6 @@ const useCardLongPress = isTv ? () => ({ longPressProps: {} }) : useLongPress;
 
 /** The kinds a Play button can start. The rest open their page. */
 const playableKinds = new Set(["movie", "episode", "video", "extra"]);
-
-type Status = "identifying" | "unmatched";
-
-/** The card's single status badge, if any. Identifying takes precedence over unmatched. */
-export function cardStatus(work: WorkSummary): Status | undefined {
-  if (work.matchState === "identifying") return "identifying";
-  if (work.matchState === "unmatched") return "unmatched";
-  return undefined;
-}
-
-/**
- * The status badge. It sits bottom-left, or bottom-right on a landscape
- * card or on a card with an episode code, because the code sits
- * bottom-left.
- */
-export function StatusBadge({ status, right }: { status: Status; right: boolean }) {
-  return (
-    <span
-      data-part="badge"
-      data-status={status}
-      className={`absolute bottom-2 rounded-sm bg-badge px-1.5 py-0.5 text-xs font-semibold tracking-wide text-on-badge uppercase ${right ? "right-2" : "left-2"}`}
-    >
-      {status === "identifying" && <Trans>Identifying</Trans>}
-      {status === "unmatched" && <Trans>Unmatched</Trans>}
-    </span>
-  );
-}
-
-/** The top-right corner, with a played check or a series' unplayed episode count. */
-export function Corner({ work }: { work: WorkSummary }) {
-  const unplayed = work.series?.unplayedCount ?? work.season?.unplayedCount;
-  if (unplayed !== undefined && unplayed > 0) {
-    return (
-      <span className="absolute top-2 right-2 min-w-6 rounded-full bg-accent px-1.5 text-center text-xs leading-6 font-bold text-on-accent">
-        {unplayed}
-      </span>
-    );
-  }
-  if (!work.userState?.played) return null;
-  return (
-    <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-accent text-on-accent">
-      <Icon name="check" className="size-4" />
-    </span>
-  );
-}
-
-/** A work's title with its edition, "Blade Runner · Final Cut", for a movie whose cut is named. */
-export function labelledTitle(work: Pick<WorkSummary, "title" | "movie">): string {
-  const edition = work.movie?.edition;
-  return edition ? `${work.title} · ${edition}` : work.title;
-}
-
-/** An episode's code, "S3 · E4", or "S1 · E1 to E2" for a multi-episode file. */
-export function episodeCode(work: WorkSummary): string | undefined {
-  return work.episode && formatEpisodeCode(work.episode);
-}
 
 function Subtitle({ work }: { work: WorkSummary }) {
   const left =
@@ -149,22 +95,6 @@ type Props = {
   subtitle?: ReactNode;
 };
 
-/**
- * A card's shape on a row or grid of mixed kinds. An episode uses its
- * series' poster. Other videos are landscape, and books are square.
- */
-export function workShape(kind: WorkKind): ArtworkShape {
-  switch (kind) {
-    case "video":
-    case "extra":
-      return "landscape";
-    case "book":
-      return "square";
-    default:
-      return "poster";
-  }
-}
-
 /** The menu item that takes a card off the list it's shown on. Mounted with the menu, not with every card. */
 function RemoveFromList({ list, workId }: { list: ListRef; workId: string }) {
   const { t } = useLingui();
@@ -175,10 +105,6 @@ function RemoveFromList({ list, workId }: { list: ListRef; workId: string }) {
     </MenuItem>
   );
 }
-
-/** A short mark on a card's artwork, at its bottom left. */
-export const markClass =
-  "absolute bottom-2 left-2 rounded-sm bg-badge px-1.5 py-0.5 text-xs font-semibold text-on-badge";
 
 const aspects: Record<ArtworkShape, string> = {
   poster: "aspect-poster",

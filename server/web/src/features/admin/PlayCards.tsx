@@ -12,11 +12,11 @@ import { Icon } from "@/components/Icon";
 import { ModalDialog, useDismissal } from "@/components/ModalDialog";
 import { SubmitForm } from "@/components/SubmitForm";
 import { TextField } from "@/components/TextField";
-import { TranscodeDiagnostics } from "@/components/TranscodeDiagnostics";
 import { codecName, hdrName, output, trackBrief, trackChange, transcodeOutput } from "@/components/trackLabels";
-import { episodeCode } from "@/features/browse/WorkCard";
+import { episodeCode } from "@/components/workLabels";
 import { formatBitrate, formatClock, formatTimeOfDay, formatTimes } from "@/i18n/format";
 import { describeReason, methodLabel, mismatchLabel, playMethod } from "@/i18n/playback";
+import { TranscodeDiagnostics } from "./TranscodeDiagnostics";
 
 // The Overview's play cards. Each shows the artwork with the play state,
 // the method and the progress over it, then what is playing, who is

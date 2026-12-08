@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { Button as AriaButton } from "react-aria-components";
-import { Icon } from "./Icon";
+import { Icon } from "@/components/Icon";
 
 /** An active filter, removable with one press. */
 export function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { ImageRef, WorkDetail, WorkSummary } from "@/api/schemas";
 import { Artwork } from "@/components/Artwork";
-import { labelledTitle } from "@/features/browse/WorkCard";
+import { labelledTitle } from "@/components/workLabels";
 import { formatCommunityRating, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup } from "@/tv/focus";

@@ -2,7 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { WorkSummary } from "@/api/schemas";
-import { episodeCode, labelledTitle } from "@/features/browse/WorkCard";
+import { episodeCode, labelledTitle } from "@/components/workLabels";
 import { isTv } from "@/tv/flag";
 import { HeroBackdrop } from "./DetailHeader";
 

@@ -5,7 +5,7 @@ import type { QualityRequest, WorkDetail } from "@/api/schemas";
 import { currentUserQueries } from "@/api/users";
 import { workQueries } from "@/api/works";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
-import { labelledTitle } from "@/features/browse/WorkCard";
+import { labelledTitle } from "@/components/workLabels";
 import { useEndsAt } from "@/features/player/useEndsAt";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
 import { focusHandles } from "@/lib/keys";

@@ -2,8 +2,8 @@ import { i18n } from "@lingui/core";
 import { I18nProvider } from "@lingui/react";
 import { render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { revealTvCard } from "@/tv/layout";
 import { Row } from "./Row";
-import { revealTvCard } from "./tvLayout";
 
 // A row's layout, which the test page doesn't have: each card is 90 px wide
 // on a 100 px pitch, and the row shows 300 px of them.

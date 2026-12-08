@@ -50,7 +50,7 @@ msgstr "starts with"
 msgid "In progress"
 msgstr "In progress"
 
-#: src/features/player/SkipControls.tsx
+#: src/features/player/book/SkipControls.tsx
 #: src/features/player/Transport.tsx
 msgid "Back 10 seconds"
 msgstr "Back 10 seconds"
@@ -426,7 +426,7 @@ msgstr "{episodes} of {series} added to {library}"
 msgid "Show files"
 msgstr "Show files"
 
-#: src/features/libraries/LibrarySetup.tsx
+#: src/features/setup/LibrarySetup.tsx
 msgid "A library is a set of folders that hold one kind of media, such as your movies."
 msgstr "A library is a set of folders that hold one kind of media, such as your movies."
 
@@ -643,8 +643,8 @@ msgstr "Show or movie"
 msgid "Warnings"
 msgstr "Warnings"
 
-#: src/components/TranscodeDiagnostics.tsx
 #: src/features/admin/TaskScreen.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Failed"
 msgstr "Failed"
 
@@ -984,7 +984,7 @@ msgstr "Set password"
 msgid "{from}s"
 msgstr "{from}s"
 
-#: src/features/browse/WorkCard.tsx
+#: src/components/WorkBadges.tsx
 #: src/features/detail/EpisodeList.tsx
 msgid "Identifying"
 msgstr "Identifying"
@@ -1066,7 +1066,7 @@ msgid "or"
 msgstr "or"
 
 #: src/components/ModalDialog.tsx
-#: src/components/SaveBar.tsx
+#: src/features/admin/SaveBar.tsx
 msgid "Discard"
 msgstr "Discard"
 
@@ -1296,9 +1296,9 @@ msgstr "Collections"
 msgid "Playback Settings"
 msgstr "Playback Settings"
 
-#: src/components/TranscodeDiagnostics.tsx
 #: src/features/admin/ApiKeysScreen.tsx
 #: src/features/admin/CreateInviteButton.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 #: src/features/lists/AddToListDialog.tsx
 #: src/features/lists/ListScreen.tsx
 msgid "Done"
@@ -1356,7 +1356,7 @@ msgstr "Disabled"
 msgid "is"
 msgstr "is"
 
-#: src/components/TranscodeDiagnostics.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 msgid "exit code {exitCode}"
 msgstr "exit code {exitCode}"
 
@@ -1895,7 +1895,7 @@ msgstr "Required if a username is set."
 msgid "Audio & Subtitles"
 msgstr "Audio & Subtitles"
 
-#: src/components/TranscodeDiagnostics.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Error output"
 msgstr "Error output"
 
@@ -1947,9 +1947,9 @@ msgstr "Folders"
 msgid "Intro and credits markers"
 msgstr "Intro and credits markers"
 
+#: src/components/WorkBadges.tsx
 #: src/features/admin/ManageLibrariesScreen.tsx
 #: src/features/browse/useBrowseLabels.ts
-#: src/features/browse/WorkCard.tsx
 #: src/features/detail/EpisodeList.tsx
 msgid "Unmatched"
 msgstr "Unmatched"
@@ -2130,7 +2130,7 @@ msgstr "Remembered for this show"
 msgid "API key"
 msgstr "API key"
 
-#: src/features/libraries/LibrarySetup.tsx
+#: src/features/setup/LibrarySetup.tsx
 msgid "Add another library"
 msgstr "Add another library"
 
@@ -2382,7 +2382,7 @@ msgstr "Enter a name."
 msgid "{0} available"
 msgstr "{0} available"
 
-#: src/components/TranscodeDiagnostics.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Job"
 msgstr "Job"
 
@@ -2450,7 +2450,7 @@ msgstr "Libraries can override these."
 msgid "Speed"
 msgstr "Speed"
 
-#: src/components/Chip.tsx
+#: src/features/browse/Chip.tsx
 msgid "Remove filter {label}"
 msgstr "Remove filter {label}"
 
@@ -2574,7 +2574,7 @@ msgstr "Connection too slow"
 msgid "Artwork type"
 msgstr "Artwork type"
 
-#: src/features/libraries/LibrarySetup.tsx
+#: src/features/setup/LibrarySetup.tsx
 #: src/features/user/SettingsSections.tsx
 msgid "No libraries yet"
 msgstr "No libraries yet"
@@ -2690,7 +2690,7 @@ msgstr "Add series"
 msgid "Clean up metadata cache"
 msgstr "Clean up metadata cache"
 
-#: src/features/player/SkipControls.tsx
+#: src/features/player/book/SkipControls.tsx
 #: src/features/player/Transport.tsx
 msgid "Forward 30 seconds"
 msgstr "Forward 30 seconds"
@@ -3305,7 +3305,7 @@ msgstr "Nothing unmatched"
 msgid "No libraries yet. Add one from Home when you're ready."
 msgstr "No libraries yet. Add one from Home when you're ready."
 
-#: src/components/TranscodeDiagnostics.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Running"
 msgstr "Running"
 
@@ -3381,7 +3381,7 @@ msgstr "Nothing playing"
 msgid "Started. View progress in <0>Tasks</0>."
 msgstr "Started. View progress in <0>Tasks</0>."
 
-#: src/components/LetterRail.tsx
+#: src/features/browse/LetterRail.tsx
 msgid "Jump to letter"
 msgstr "Jump to letter"
 
@@ -3414,7 +3414,7 @@ msgstr "Searching…"
 msgid "{0} to {years}"
 msgstr "{0} to {years}"
 
-#: src/components/SaveBar.tsx
+#: src/features/admin/SaveBar.tsx
 msgid "Unsaved changes"
 msgstr "Unsaved changes"
 
@@ -3447,7 +3447,7 @@ msgstr "{name} added to {library}"
 msgid "OpenSubtitles password"
 msgstr "OpenSubtitles password"
 
-#: src/components/TranscodeDiagnostics.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Command"
 msgstr "Command"
 
@@ -3565,9 +3565,9 @@ msgstr "Subtitles"
 msgid "Delete {0}?"
 msgstr "Delete {0}?"
 
-#: src/components/SaveBar.tsx
 #: src/features/admin/EditBookForm.tsx
 #: src/features/admin/EditFieldsDialog.tsx
+#: src/features/admin/SaveBar.tsx
 #: src/features/browse/BatchEditDialog.tsx
 #: src/features/libraries/EditLibraryForm.tsx
 #: src/features/lists/SmartListDialog.tsx
@@ -3808,8 +3808,8 @@ msgstr "Local network"
 msgid "Trailers"
 msgstr "Trailers"
 
-#: src/components/TranscodeDiagnostics.tsx
 #: src/features/admin/PlayCards.tsx
+#: src/features/admin/TranscodeDiagnostics.tsx
 #: src/features/player/cast/CastButton.tsx
 msgid "Paused"
 msgstr "Paused"

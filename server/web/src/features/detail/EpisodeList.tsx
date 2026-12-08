@@ -8,7 +8,7 @@ import { Artwork, cardDensity } from "@/components/Artwork";
 import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Row } from "@/components/Row";
-import { Corner, cardStatus, StatusBadge } from "@/features/browse/WorkCard";
+import { Corner, cardStatus, StatusBadge } from "@/components/WorkBadges";
 import { formatRuntime, formatTimeLeft } from "@/i18n/format";
 import { keyName } from "@/lib/keys";
 

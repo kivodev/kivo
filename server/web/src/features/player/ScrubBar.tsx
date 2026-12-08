@@ -12,7 +12,7 @@ import { spriteFrame } from "./previews";
 const stepMs = 10_000;
 
 /** Where `ms` falls along `span`, as a CSS percentage. */
-export const percent = (ms: number, span: number) => `${span > 0 ? (ms / span) * 100 : 0}%`;
+const percent = (ms: number, span: number) => `${span > 0 ? (ms / span) * 100 : 0}%`;
 
 /** What the bar needs from a play. A cast has no previews, because they stay on the TV. */
 type ScrubSource = Pick<PlayStarted, "durationMs" | "chapters"> & Partial<Pick<PlayStarted, "id" | "previews">>;
