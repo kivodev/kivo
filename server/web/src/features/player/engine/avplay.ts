@@ -197,6 +197,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
       seeking = undefined;
       queued = undefined;
       pendingPlay = false;
+      events.onSeeked();
     }
   }
 

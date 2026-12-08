@@ -2,7 +2,7 @@
 // PalmSystem global, which a browser, a Samsung TV and tests don't, and
 // everything here does nothing without it. Leaving the app needs nothing of
 // webOS: closing the window ends it (exit.ts). The remote's Back and media
-// keys arrive unasked (features/player/keys.ts), and webOS keeps its
+// keys arrive unasked (lib/keys.ts), and webOS keeps its
 // screensaver off while a video element plays.
 
 type PalmServiceBridge = { onservicecallback: (response: string) => void; call(uri: string, parameters: string): void };

@@ -473,6 +473,7 @@ export class PlayerController {
     this.#engine = engine;
     attached = engine;
     if (engine && readyFirst) void start(engine);
+    if (this.#shownAudio) engine?.selectAudio?.(this.#shownAudio);
     const subtitle = this.#subtitleShowing();
     engine?.showSubtitle(
       subtitle?.delivery === "stream" || subtitle?.delivery === "file" ? subtitle.trackId : undefined,
