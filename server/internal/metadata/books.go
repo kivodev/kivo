@@ -13,21 +13,11 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 )
-
-// asinPattern matches an ASIN: ten capital letters and digits.
-const asinPattern = `[A-Z0-9]{10}`
-
-var asin = regexp.MustCompile(`^` + asinPattern + `$`)
-
-// IsASIN reports whether s is an ASIN.
-func IsASIN(s string) bool { return asin.MatchString(s) }
 
 // SearchBooks returns the book provider's matches for a "Fix match" search,
 // in the provider's order. It searches the provider's store for the content
@@ -86,27 +76,6 @@ func bookMatch(b providerBook) Match {
 		m.Duration = *b.Duration
 	}
 	return m
-}
-
-// MatchBook is "Fix match" for a book. In one write, it sets and locks the
-// book's ASIN, as an admin's edit does, and asks for the book's refresh.
-func (s *Service) MatchBook(ctx context.Context, work id.ID, asin string) error {
-	if !IsASIN(asin) {
-		return fmt.Errorf("%w: %q is no ASIN", catalog.ErrInvalid, asin)
-	}
-	w, err := s.deps.Catalog.Work(ctx, work)
-	if err != nil {
-		return err
-	}
-	if w.Kind != catalog.KindBook {
-		return fmt.Errorf("%w: a %s isn't a book", catalog.ErrInvalid, w.Kind)
-	}
-	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		if err := s.deps.Catalog.SetASIN(ctx, tx, work, asin); err != nil {
-			return err
-		}
-		return s.due(ctx, tx, []id.ID{work})
-	})
 }
 
 // acceptBook accepts a search result whose running time is within the

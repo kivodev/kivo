@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"maps"
 	"path"
 	"regexp"
 	"slices"
@@ -17,131 +16,9 @@ import (
 	"github.com/mmcdole/kivo/internal/parse"
 )
 
-// bookPath holds what a book's folder names say about it.
-type bookPath struct {
-	title, series, position, narrator, asin string
-	authors                                 []string
-	year                                    int
-}
-
-var (
-	// bracketedASIN matches an ASIN in brackets, alone or between spaces,
-	// such as "[B0CTKSG1VB]".
-	bracketedASIN = regexp.MustCompile(`(?:^| )\[(` + asinPattern + `)\](?: |$)`)
-	// narratorSuffix matches a narrator in braces at the end, such as
-	// "Title {Ray Porter}".
-	narratorSuffix = regexp.MustCompile(`^(.*) \{(.*)\}$`)
-	// positionPart matches one " - " part of a title folder that gives a
-	// series position, such as "Book 2", "Vol. 3", "Volume 12. Title",
-	// "Part 1", "6. Title", "1.5" or "1-3". A bare number followed by more
-	// words needs a label or a dot, so "101 Dalmatians" stays a title.
-	positionPart = regexp.MustCompile(`(?i)^(vol\.? |volume |book |part )?(\d{1,3}(?:\.\d{1,2})?(?:-\d{1,3}(?:\.\d{1,2})?)?)(\.?)(?: (.*))?$`)
-	// leadingYear matches a leading year, such as "1999 - Title" or
-	// "(1999) - Title".
-	leadingYear = regexp.MustCompile(`^ *\(?([0-9]{4})\)? * - *(.+)`)
-)
-
-// parseBookPath reads a book's folder, relative to the library folder. The
-// last folder is the title. With one folder above it, that folder is the
-// author. With two or more above, they are the series and then the
-// author.
-func parseBookPath(folder string) bookPath {
-	var b bookPath
-	if folder == "" {
-		return b
-	}
-	dirs := strings.Split(folder, "/")
-	title := dirs[len(dirs)-1]
-	dirs = dirs[:len(dirs)-1]
-	if len(dirs) > 1 {
-		b.series = dirs[len(dirs)-1]
-		dirs = dirs[:len(dirs)-1]
-	}
-	if len(dirs) > 0 {
-		b.authors = splitAuthors(dirs[len(dirs)-1])
-	}
-
-	if m := bracketedASIN.FindStringSubmatchIndex(title); m != nil {
-		b.asin = title[m[2]:m[3]]
-		title = strings.TrimSpace(title[:m[0]] + " " + title[m[1]:])
-	}
-	if m := narratorSuffix.FindStringSubmatch(title); m != nil {
-		title, b.narrator = m[1], m[2]
-	}
-	if b.series != "" {
-		title, b.position = position(title)
-	}
-	if m := leadingYear.FindStringSubmatch(title); m != nil {
-		b.year, _ = strconv.Atoi(m[1])
-		title = m[2]
-	}
-	b.title = strings.TrimSpace(title)
-	return b
-}
-
-// position takes a series position out of a title folder. The position
-// comes from the first " - " part that gives one.
-func position(title string) (rest, pos string) {
-	parts := strings.Split(title, " - ")
-	for i, p := range parts {
-		m := positionPart.FindStringSubmatch(p)
-		if m == nil || m[4] != "" && m[1] == "" && m[3] == "" {
-			continue
-		}
-		parts = slices.Delete(parts, i, i+1)
-		if m[4] != "" {
-			parts = slices.Insert(parts, i, m[4])
-		}
-		return strings.Join(parts, " - "), positionLabel(m[2])
-	}
-	return title, ""
-}
-
-// positionLabel normalizes a single number ("01" becomes "1", "1.50"
-// becomes "1.5"). A range is returned unchanged.
-func positionLabel(s string) string {
-	if n, err := strconv.ParseFloat(s, 64); err == nil {
-		return strconv.FormatFloat(n, 'f', -1, 64)
-	}
-	return s
-}
-
-// splitAuthors splits a string naming several authors on " & " and ";". It
-// doesn't split on commas, since an author folder may be "Last, First".
-func splitAuthors(s string) []string { return splitNames(s, " & ", ";") }
-
-// splitNarrators splits a string naming several narrators on " & ", ";"
-// and commas ("Kevin R. Free, Jane Doe").
-func splitNarrators(s string) []string { return splitNames(s, " & ", ";", ",") }
-
-// splitNames splits s on each separator, keeping each name once.
-func splitNames(s string, seps ...string) []string {
-	parts := []string{s}
-	for _, sep := range seps {
-		var next []string
-		for _, p := range parts {
-			next = append(next, strings.Split(p, sep)...)
-		}
-		parts = next
-	}
-	var out []string
-	for _, p := range parts {
-		if p = strings.TrimSpace(p); p != "" && !slices.Contains(out, p) {
-			out = append(out, p)
-		}
-	}
-	return out
-}
-
 // tagDate matches a release date as tags write it: a year, optionally
 // followed by a month and day.
 var tagDate = regexp.MustCompile(`^\d{4}(?:-\d{2}(?:-\d{2})?)?`)
-
-// BookTitle returns a book's title. It comes from the book's folder, else
-// its album tag, else its file name.
-func BookTitle(rel string, tags map[string]string) string {
-	return bookOf(rel, tags).Title
-}
 
 // bookOf describes a book from its first file's path and tags.
 //
@@ -152,46 +29,42 @@ func BookTitle(rel string, tags map[string]string) string {
 // used as written.
 func bookOf(rel string, tags map[string]string) catalog.WorkMetadata {
 	folder := parse.BookFolder(rel)
-	p := parseBookPath(folder)
+	p := parse.ParseBookPath(folder)
 	b := &catalog.BookMetadata{Series: []catalog.SeriesRef{}}
 	m := catalog.WorkMetadata{Book: b, Overview: clean(tags["description"], maxOverview), Companies: []string{}}
-	if p := clean(tags["publisher"], maxName); p != "" {
-		m.Companies = []string{p} // the publisher
+	if pub := clean(tags["publisher"], maxName); pub != "" {
+		m.Companies = []string{pub} // the publisher
 	}
 
 	stem := strings.TrimSuffix(path.Base(rel), path.Ext(rel))
-	m.Title = clean(cmp.Or(p.title, tags["album"], stem), maxTitle)
+	m.Title = clean(cmp.Or(p.Title, tags["album"], stem), maxTitle)
 
-	b.Authors = p.authors
+	b.Authors = p.Authors
 	if len(b.Authors) == 0 {
-		b.Authors = splitAuthors(cmp.Or(tags["album_artist"], tags["artist"]))
+		b.Authors = parse.SplitAuthors(cmp.Or(tags["album_artist"], tags["artist"]))
 	}
-	b.Narrators = splitNarrators(cmp.Or(p.narrator, tags["composer"]))
+	b.Narrators = parse.SplitNarrators(cmp.Or(p.Narrator, tags["composer"]))
 
 	date := tagDate.FindString(tags["date"])
-	if p.year != 0 && year(date) != p.year {
-		date = strconv.Itoa(p.year)
+	if p.Year != 0 && year(date) != p.Year {
+		date = strconv.Itoa(p.Year)
 	}
 	m.ReleaseDate, m.Year = date, year(date)
 
-	b.ASIN = p.asin
-	if a := bracketedASIN.FindStringSubmatch(stem); b.ASIN == "" && a != nil {
-		b.ASIN = a[1]
-	}
-	b.ASIN = cmp.Or(b.ASIN, tags["asin"])
+	b.ASIN = cmp.Or(p.ASIN, parse.BracketedASIN(stem), tags["asin"])
 
 	author := ""
 	if len(b.Authors) > 0 {
 		author = b.Authors[0]
 	}
-	series, pos := p.series, p.position
+	series, pos := p.Series, p.Position
 	if series == "" {
 		series = cmp.Or(tags["series"], tags["grouping"])
 		if slices.Contains(b.Authors, series) {
 			series = "" // a grouping tag that names the author isn't a series
 		}
 		if series != "" {
-			pos = positionLabel(tags["part"])
+			pos = parse.PositionLabel(tags["part"])
 		}
 	}
 	if series != "" {
@@ -238,51 +111,4 @@ func (s *Service) fromBook(ctx context.Context, w catalog.Work) (m *catalog.Work
 type embeddedCover struct {
 	file          localFile
 	width, height int
-}
-
-// bookImages lists the names a cover image can have in a book's folder.
-// An image named after the folder also counts.
-var bookImages = []string{"cover", "folder", "poster"}
-
-// bookCovers finds a book's covers in its folder. It looks for an image
-// with a cover name or named after the folder, else any image there. Each
-// one found is offered as a choice. It reads no NFO from a book's folder,
-// because the ones audiobook tools write are plain text.
-func (d *dirs) bookCovers(out *local, files []string) {
-	seen := map[string]bool{}
-	for _, f := range files {
-		folder := cmp.Or(parse.BookFolder(f), ".")
-		if seen[folder] {
-			continue
-		}
-		seen[folder] = true
-		names := append(slices.Clone(bookImages), path.Base(folder))
-		if folder == "." { // a one-file book directly in the library folder
-			_, base := splitMedia(f)
-			names = []string{base}
-		}
-		for _, n := range names {
-			d.artwork(out, artworkPoster, folder, n)
-		}
-		if _, ok := out.artwork[artworkPoster]; !ok && folder != "." {
-			d.anyImage(out, folder)
-		}
-	}
-}
-
-// anyImage picks the first image by name in dir as a book's cover when no
-// named cover was found.
-func (d *dirs) anyImage(out *local, dir string) {
-	d.find(dir, "") // fills d.list[dir]
-	for _, lower := range slices.Sorted(maps.Keys(d.list[dir])) {
-		if !slices.Contains(localArtworkExts, path.Ext(lower)) {
-			continue
-		}
-		f, ok := d.find(dir, lower)
-		if !ok {
-			continue
-		}
-		out.artwork[artworkPoster] = f
-		return
-	}
 }

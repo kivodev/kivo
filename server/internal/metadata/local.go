@@ -1,10 +1,12 @@
 package metadata
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -13,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/parse"
 )
 
 // Local artwork names, as media servers conventionally name them.
@@ -171,23 +174,30 @@ type dirs struct {
 	list   map[string]map[string]string // folder → lowercase name → actual name
 }
 
-// find returns the file named name in dir, ignoring case.
-func (d *dirs) find(dir, name string) (localFile, bool) {
+// entries returns the regular files in dir keyed by lowercase name, reading
+// the folder at most once.
+func (d *dirs) entries(dir string) map[string]string {
 	names, ok := d.list[dir]
-	if !ok {
-		names = map[string]string{}
-		if f, err := d.r.Open(filepath.FromSlash(dir)); err == nil {
-			entries, _ := f.ReadDir(-1)
-			f.Close()
-			for _, e := range entries {
-				if e.Type().IsRegular() {
-					names[strings.ToLower(e.Name())] = e.Name()
-				}
+	if ok {
+		return names
+	}
+	names = map[string]string{}
+	if f, err := d.r.Open(filepath.FromSlash(dir)); err == nil {
+		entries, _ := f.ReadDir(-1)
+		f.Close()
+		for _, e := range entries {
+			if e.Type().IsRegular() {
+				names[strings.ToLower(e.Name())] = e.Name()
 			}
 		}
-		d.list[dir] = names
 	}
-	actual, ok := names[strings.ToLower(name)]
+	d.list[dir] = names
+	return names
+}
+
+// find returns the file named name in dir, ignoring case.
+func (d *dirs) find(dir, name string) (localFile, bool) {
+	actual, ok := d.entries(dir)[strings.ToLower(name)]
 	if !ok {
 		return localFile{}, false
 	}
@@ -197,6 +207,52 @@ func (d *dirs) find(dir, name string) (localFile, bool) {
 		return localFile{}, false
 	}
 	return localFile{folder: d.folder, rel: rel, mtime: info.ModTime()}, true
+}
+
+// bookImages lists the names a cover image can have in a book's folder.
+// An image named after the folder also counts.
+var bookImages = []string{"cover", "folder", "poster"}
+
+// bookCovers finds a book's covers in its folder. It looks for an image
+// with a cover name or named after the folder, else any image there. Each
+// one found is offered as a choice. It reads no NFO from a book's folder,
+// because the ones audiobook tools write are plain text.
+func (d *dirs) bookCovers(out *local, files []string) {
+	seen := map[string]bool{}
+	for _, f := range files {
+		folder := cmp.Or(parse.BookFolder(f), ".")
+		if seen[folder] {
+			continue
+		}
+		seen[folder] = true
+		names := append(slices.Clone(bookImages), path.Base(folder))
+		if folder == "." { // a one-file book directly in the library folder
+			_, base := splitMedia(f)
+			names = []string{base}
+		}
+		for _, n := range names {
+			d.artwork(out, artworkPoster, folder, n)
+		}
+		if _, ok := out.artwork[artworkPoster]; !ok && folder != "." {
+			d.anyImage(out, folder)
+		}
+	}
+}
+
+// anyImage picks the first image by name in dir as a book's cover when no
+// named cover was found.
+func (d *dirs) anyImage(out *local, dir string) {
+	for _, lower := range slices.Sorted(maps.Keys(d.entries(dir))) {
+		if !slices.Contains(localArtworkExts, path.Ext(lower)) {
+			continue
+		}
+		f, ok := d.find(dir, lower)
+		if !ok {
+			continue
+		}
+		out.artwork[artworkPoster] = f
+		return
+	}
 }
 
 // nfo reads the NFO at dir/name, and keeps it if it is the newest so far.

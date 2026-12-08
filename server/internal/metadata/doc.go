@@ -7,5 +7,5 @@
 // series' trailers.
 //
 // It never changes which work a file belongs to. The identify package
-// decides that, using the searches here and BookTitle.
+// decides that, using the searches here.
 package metadata

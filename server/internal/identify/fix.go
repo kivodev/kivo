@@ -17,6 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify/dbq"
 	"github.com/mmcdole/kivo/internal/metadata"
+	"github.com/mmcdole/kivo/internal/parse"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
@@ -51,7 +52,16 @@ func (i *Identifier) FixMatch(ctx context.Context, v users.Viewer, work id.ID, m
 		if match.Provider != catalog.ASIN.Provider || match.Kind != catalog.ASIN.Kind {
 			return id.ID{}, fault.About(ErrBookMatch, fault.Field{Name: "/matchId", Code: "invalid"})
 		}
-		return work, i.deps.Metadata.MatchBook(ctx, work, match.ID)
+		if !parse.IsASIN(match.ID) {
+			return id.ID{}, fmt.Errorf("%w: %q is no ASIN", catalog.ErrInvalid, match.ID)
+		}
+		err := i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			if err := i.deps.Catalog.SetASIN(ctx, tx, work, match.ID); err != nil {
+				return err
+			}
+			return i.deps.Metadata.Refresh(ctx, tx, work)
+		})
+		return work, err
 	}
 	root, err := i.matchable(ctx, w, match)
 	if err != nil {

@@ -127,7 +127,7 @@ func (i *Identifier) bookMatches(ctx context.Context, w catalog.Work, s MatchSea
 	}
 	ctx, cancel := context.WithTimeout(ctx, requestWait)
 	defer cancel()
-	if asin := strings.ToUpper(q.Title); metadata.IsASIN(asin) {
+	if asin := strings.ToUpper(q.Title); parse.IsASIN(asin) {
 		return found(i.deps.Metadata.LookupBook(ctx, w.ID, asin))
 	}
 	matches, err := i.deps.Metadata.SearchBooks(ctx, w.ID, q)

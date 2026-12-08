@@ -10,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/store"
-
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/parse"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // book adds a one-file book at rel in an audiobooks library and returns its
@@ -30,9 +30,19 @@ func (e *env) book(rel string, tags map[string]string, d time.Duration) id.ID {
 	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		return e.b.Catalog.SetProbe(ctx, tx, f, 1, catalog.Probe{Summary: catalog.ProbeSummary{Container: "mov,mp4,m4a", Duration: d, Tags: tags}})
 	})
-	w := e.b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: BookTitle(rel, tags)})
+	w := e.b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: parse.BookTitle(rel, tags)})
 	e.b.Version([]id.ID{f}, w)
 	return w
+}
+
+func (e *env) matchBook(work id.ID, asin string) {
+	e.t.Helper()
+	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
+		if err := e.b.Catalog.SetASIN(ctx, tx, work, asin); err != nil {
+			return err
+		}
+		return e.s.Refresh(ctx, tx, work)
+	})
 }
 
 func (e *env) genres(work id.ID) []string {
@@ -236,9 +246,7 @@ func TestBookMatchDescriptionBeatsTag(t *testing.T) {
 	if e.asin(w) != "" || e.column(w, "overview") != "Chapter 71" {
 		t.Fatalf("before Match: ASIN %q, overview %q", e.asin(w), e.column(w, "overview"))
 	}
-	if err := e.s.MatchBook(ctx, w, "B00B5HZGUG"); err != nil {
-		t.Fatal(err)
-	}
+	e.matchBook(w, "B00B5HZGUG")
 	e.mustRefresh(w)
 	want := "Six days ago, astronaut Mark Watney became one of the first people to walk on Mars."
 	if got := e.column(w, "overview"); got != want {
@@ -271,18 +279,13 @@ func TestBookLockedFields(t *testing.T) {
 		t.Fatalf("overview %q, publisher %q", e.column(w, "overview"), e.publisher(w))
 	}
 
-	if err := e.s.MatchBook(ctx, w, "B00B5HZGUG"); err != nil {
-		t.Fatal(err)
-	}
+	e.matchBook(w, "B00B5HZGUG")
 	if got := e.tasks.take(TaskRefreshMetadata); !slices.Equal(got, []id.ID{w}) || e.column(w, "refreshed_at") != "" {
 		t.Fatalf("Match asked for %v, refreshed_at %q", got, e.column(w, "refreshed_at"))
 	}
 	e.mustRefresh(w)
 	if e.asin(w) != "B00B5HZGUG" || e.publisher(w) != "Podium Audio" || e.column(w, "overview") != "Mine." {
 		t.Errorf("after Match: ASIN %q, publisher %q, overview %q", e.asin(w), e.publisher(w), e.column(w, "overview"))
-	}
-	if err := e.s.MatchBook(ctx, w, "not-an-asin"); !errors.Is(err, catalog.ErrInvalid) {
-		t.Errorf("a bad ASIN: %v", err)
 	}
 }
 

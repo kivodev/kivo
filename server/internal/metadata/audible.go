@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mmcdole/kivo/internal/parse"
 )
 
 const audnexusAPI = "https://api.audnex.us"
@@ -102,7 +104,7 @@ func (a *audible) search(ctx context.Context, country string, q BookQuery, fr fr
 		}
 		for _, s := range r.Series {
 			if s.Title != "" {
-				b.Series = append(b.Series, bookSeries{ID: s.ASIN, Name: clean(s.Title, maxTitle), Position: positionLabel(string(s.Sequence))})
+				b.Series = append(b.Series, bookSeries{ID: s.ASIN, Name: clean(s.Title, maxTitle), Position: parse.PositionLabel(string(s.Sequence))})
 			}
 		}
 		out = append(out, b)
@@ -171,7 +173,7 @@ func (a *audible) book(ctx context.Context, country, asin string, fr freshness) 
 	}
 	for _, s := range []*audnexusSeries{r.SeriesPrimary, r.SeriesSecondary} {
 		if s != nil && s.Name != "" {
-			b.Series = append(b.Series, bookSeries{ID: s.ASIN, Name: clean(s.Name, maxTitle), Position: positionLabel(string(s.Position))})
+			b.Series = append(b.Series, bookSeries{ID: s.ASIN, Name: clean(s.Name, maxTitle), Position: parse.PositionLabel(string(s.Position))})
 		}
 	}
 	if r.Image != "" {
@@ -201,7 +203,7 @@ func (a *audible) author(ctx context.Context, country, asin string, fr freshness
 
 // audnexus GETs a book or an author by ASIN in a region.
 func (a *audible) audnexus(ctx context.Context, what, region, asin string, fr freshness, ttl func([]byte) time.Duration, v any) error {
-	if _, ok := audibleHosts[region]; !ok || !IsASIN(asin) {
+	if _, ok := audibleHosts[region]; !ok || !parse.IsASIN(asin) {
 		return fmt.Errorf("%w: audnexus %s %q in %q", ErrNotFound, what, asin, region)
 	}
 	path := "/" + what + "/" + asin + "?" + url.Values{"region": {region}}.Encode()

@@ -66,7 +66,6 @@ type Metadata interface {
 	EpisodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error)
 	SearchBooks(ctx context.Context, work id.ID, q metadata.BookQuery) ([]metadata.Match, error)
 	LookupBook(ctx context.Context, work id.ID, asin string) (metadata.Match, error)
-	MatchBook(ctx context.Context, work id.ID, asin string) error
 	Locale(ctx context.Context, work id.ID) (lang, country string, err error)
 	ContentRatings(country string) []metadata.ContentRating
 	Refresh(ctx context.Context, tx *store.Tx, work id.ID) error
