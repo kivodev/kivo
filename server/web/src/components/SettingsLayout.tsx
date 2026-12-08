@@ -77,8 +77,10 @@ type CardProps = {
   children: ReactNode;
 };
 
+const settingsCardBase = "divide-y divide-border rounded-lg border bg-surface";
+
 /** The look of a settings card: rounded, with a line between its rows. Also for a list that looks like a card. */
-export const settingsCardClass = "divide-y divide-border rounded-lg border border-border bg-surface";
+export const settingsCardClass = `${settingsCardBase} border-border`;
 
 /** Whether the rows inside are kept on this device, for a TV to mark them. */
 const DeviceRows = createContext(false);
@@ -95,7 +97,7 @@ export function SettingsCard({ title, scope, footer, part, tone = "default", chi
   return (
     <div data-part={part} className="flex flex-col gap-2">
       {heading && <h3 className="text-sm font-medium text-text-muted">{heading}</h3>}
-      <div className={tone === "danger" ? `${settingsCardClass} border-danger` : settingsCardClass}>
+      <div className={`${settingsCardBase} ${tone === "danger" ? "border-danger" : "border-border"}`}>
         <DeviceRows value={scope === "device"}>{children}</DeviceRows>
       </div>
       {footer && <p className="text-sm text-text-muted">{footer}</p>}

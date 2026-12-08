@@ -160,7 +160,7 @@ export function LetterRail({ letters, onJump, onScrub, current }: Props) {
           aria-hidden="true"
           data-current={letter === current || undefined}
           data-picked={letter === pick || undefined}
-          className="flex min-h-0 w-full flex-1 items-center justify-center font-semibold text-text-muted data-current:text-accent data-picked:rounded-sm data-picked:bg-accent data-picked:text-on-accent tv:mx-auto tv:w-10 tv:text-sm tv:leading-none tv:data-current:font-bold tv:data-picked:rounded-full tv:data-picked:bg-text tv:data-picked:text-bg"
+          className="flex min-h-0 w-full flex-1 items-center justify-center font-semibold text-text-muted data-current:text-accent tv:mx-auto tv:w-10 tv:text-sm tv:leading-none tv:data-current:font-bold tv:data-picked:rounded-full tv:data-picked:bg-text tv:data-picked:text-bg"
         >
           {letter}
         </span>
@@ -193,7 +193,11 @@ export function LetterRail({ letters, onJump, onScrub, current }: Props) {
           face="none"
           className="fixed top-(--layout-tv-letter-rail-top) bottom-(--layout-tv-overscan-y) w-12"
           onFocus={() => setPick(current)}
-          onPress={() => pick && onJump(pick)}
+          onBlur={() => setPick(undefined)}
+          onPress={() => {
+            const target = pick ?? current;
+            if (target) onJump(target);
+          }}
           onArrow={(direction) => {
             if (direction === "up" || direction === "down") {
               setPick((p) => stepFrom(p ?? current, direction === "down" ? 1 : -1) ?? p);

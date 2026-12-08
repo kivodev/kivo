@@ -27,6 +27,7 @@ type Props = {
   thumbRef?: RefObject<HTMLInputElement | null>;
   /** "Ends at 9:42 PM", under the time left. Ticks only while active. */
   endsAt?: { rate: number; active: boolean };
+  isDisabled?: boolean;
   onSeek: (positionMs: number) => void;
 };
 
@@ -35,7 +36,7 @@ type Props = {
  * target, it shows the target time, chapter name and preview frame above
  * the bar. A drag's seek happens on release.
  */
-export function ScrubBar({ play, positionMs, target, thumbRef, endsAt, onSeek }: Props) {
+export function ScrubBar({ play, positionMs, target, thumbRef, endsAt, isDisabled = false, onSeek }: Props) {
   const { t } = useLingui();
   const [dragMs, setDragMs] = useState<number | undefined>();
   const durationMs = play.durationMs;
@@ -55,6 +56,7 @@ export function ScrubBar({ play, positionMs, target, thumbRef, endsAt, onSeek }:
           maxValue={durationMs}
           step={stepMs}
           value={shownMs}
+          isDisabled={isDisabled}
           onChange={setDragMs}
           onChangeEnd={(ms) => {
             setDragMs(undefined);

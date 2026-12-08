@@ -102,8 +102,9 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // is pending. Pausing shows them.
   const menus = usePlayerMenus(keys);
   const { menu, searching } = menus;
+  const menuOpen = menu !== undefined || searching;
   const { visible, reveal, hide } = useControlsVisibility(
-    state.status === "playing" && !state.paused && !menu && scrubbing.target === undefined,
+    state.status === "playing" && !state.paused && !menuOpen && scrubbing.target === undefined,
     { remote },
   );
   // A pause shows them however it came: from the controls, the browser's own media keys or the TV.
@@ -155,7 +156,6 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   const overlay = upNext.shows ? "upNext" : marker ? "skip" : undefined;
 
   // Anything that hides the controls, opens a menu over them or takes the media from live cancels a pending scrub.
-  const menuOpen = menu !== undefined || searching;
   const cancelScrub = useEffectEvent(scrubbing.cancel);
   useEffect(() => {
     if (!visible || menuOpen || !live) cancelScrub();
@@ -174,7 +174,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       live,
       overlay,
       stillWatching: upNext.stillWatching,
-      menuOpen: menu !== undefined || searching,
+      menuOpen,
     },
     keys,
   );
@@ -239,7 +239,14 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     fullscreen: toggleFullscreen,
     mute: () => {
       const video = videoRef.current;
-      if (video) video.muted = !video.muted;
+      if (!video) return;
+      reveal();
+      if (video.muted) {
+        video.muted = false;
+        if (video.volume === 0) video.volume = 0.5;
+      } else {
+        video.muted = true;
+      }
     },
     volumeUp: () => stepVolume(videoRef, 0.1, reveal),
     volumeDown: () => stepVolume(videoRef, -0.1, reveal),
@@ -275,7 +282,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   };
   const surface = useSurfacePointer({
     visible,
-    menuOpen: menu !== undefined,
+    menuOpen,
     failed: state.status === "error",
     paused: state.paused,
     onInput,
@@ -309,6 +316,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       audioTrackId,
       subtitleTrackId: subtitle,
       positionMs: state.positionMs,
+      autoplayCount: autoplayRun,
     };
   });
   useEffect(() => {
@@ -349,7 +357,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       previous: previousId ? () => playWork(previousId) : undefined,
       next: nextId ? upNext.playNow : undefined,
     },
-    play ? { positionMs: state.positionMs, durationMs: play.durationMs, paused: state.paused } : undefined,
+    play ? { positionMs: state.positionMs, durationMs: play.durationMs, paused: state.paused, rate: speed } : undefined,
   );
 
   // On TV the player has every key while it's here, except when its play
@@ -367,7 +375,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       data-controls={visible ? "shown" : "hidden"}
       data-subtitle-size={device.subtitleSize}
       data-subtitle-background={device.subtitleBackground}
-      className={`fixed inset-0 z-50 overflow-hidden bg-player text-on-player ${visible ? "" : "cursor-none"}`}
+      className={`fixed inset-0 z-50 overflow-hidden bg-player text-on-player ${visible || menuOpen ? "" : "cursor-none"}`}
       onPointerMove={surface.onPointerMove}
       onPointerDown={surface.onPointerDown}
       onClick={surface.onClick}
@@ -397,6 +405,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
               target={scrubbing.target}
               thumbRef={thumbRef}
               endsAt={{ rate: speed, active: visible }}
+              isDisabled={!live}
               onSeek={(ms) => control((c) => c.seek(ms))}
             />
           ) : (

@@ -10,18 +10,18 @@ type IPhoneVideo = HTMLVideoElement & { webkitEnterFullscreen?: () => void };
  * screen, the video does, with the browser's own controls.
  */
 export function useFullscreen(videoRef: RefObject<HTMLVideoElement | null>) {
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreen, setFullscreen] = useState(() => Boolean(document.fullscreenElement));
   useEffect(() => {
     const onChange = () => setFullscreen(document.fullscreenElement !== null);
     document.addEventListener("fullscreenchange", onChange);
     return () => {
       document.removeEventListener("fullscreenchange", onChange);
-      if (document.fullscreenElement) void document.exitFullscreen();
     };
   }, []);
   const toggle = () => {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else if (document.documentElement.requestFullscreen) void document.documentElement.requestFullscreen();
+    if (document.fullscreenElement) void document.exitFullscreen?.().catch(() => {});
+    else if (document.documentElement.requestFullscreen)
+      void document.documentElement.requestFullscreen()?.catch(() => {});
     else (videoRef.current as IPhoneVideo | null)?.webkitEnterFullscreen?.();
   };
   return { fullscreen, toggle };
@@ -31,5 +31,7 @@ export function useFullscreen(videoRef: RefObject<HTMLVideoElement | null>) {
 export function togglePictureInPicture(videoRef: RefObject<HTMLVideoElement | null>) {
   const video = videoRef.current;
   if (!video) return;
-  void (document.pictureInPictureElement ? document.exitPictureInPicture() : video.requestPictureInPicture());
+  void (
+    document.pictureInPictureElement ? document.exitPictureInPicture?.() : video.requestPictureInPicture?.()
+  )?.catch(() => {});
 }

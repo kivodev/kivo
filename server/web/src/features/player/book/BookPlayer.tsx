@@ -28,6 +28,8 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   const controllerRef = useRef<PlayerController | null>(null);
   // Counts closes and the unmount, so a player whose code loads after one doesn't start.
   const closes = useRef(0);
+  // Counts play calls so a slower dynamic import doesn't start an earlier book over a newer one.
+  const playGen = useRef(0);
   const speed = useSuspenseQuery(currentUserQueries.current()).data.playback.bookSpeed ?? 1;
   const update = useUpdateCurrentUser();
 
@@ -58,11 +60,17 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
       current.resume();
       return;
     }
+    const gen = ++playGen.current;
+    if (book?.id !== next.id) dispatch({ type: "reset" });
     setBook(next);
-    void controller().then((c) => c?.play({ workId: next.id, positionMs }));
+    void controller().then((c) => {
+      if (gen !== playGen.current) return;
+      void c?.play({ workId: next.id, positionMs });
+    });
   };
 
   const close = () => {
+    playGen.current++;
     closes.current++;
     controllerRef.current?.dispose();
     controllerRef.current = null;
@@ -74,6 +82,7 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
 
   // Signing out unmounts the provider, which stops the play and releases listeners.
   const dispose = useEffectEvent(() => {
+    playGen.current++;
     closes.current++;
     controllerRef.current?.dispose();
   });

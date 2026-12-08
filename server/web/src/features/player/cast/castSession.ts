@@ -80,6 +80,7 @@ export class CastLink {
   #handoff: LocalPlay | undefined;
   /** The last cast asked for. Try again uses it before the TV has a play. */
   #last: { request: CastRequest; label: CastLabel } | undefined;
+  #castGeneration = 0;
   #started = false;
 
   readonly #onMessage = (_namespace: string, message: string) => {
@@ -137,13 +138,16 @@ export class CastLink {
     const session = this.#session;
     const device = this.#snapshot.device;
     if (!session || !this.#sdk || device === undefined) return;
+    const generation = ++this.#castGeneration;
     this.#last = { request, label };
     this.#set({ loading: request.workId, failure: undefined, status: undefined });
     try {
-      const load = castLoad(await createCastToken(device), request);
+      const token = await createCastToken(device);
+      if (generation !== this.#castGeneration || this.#session !== session || !this.#sdk) return;
+      const load = castLoad(token, request);
       await session.loadMedia(this.#sdk.loadRequest({ ...load, label }));
     } catch (error) {
-      if (this.#snapshot.loading !== request.workId) return;
+      if (generation !== this.#castGeneration || this.#snapshot.loading !== request.workId) return;
       // A LOAD the TV refused fails without a problem document. Its reason comes in the status.
       this.#set({ loading: undefined, failure: describeProblem(isProblem(error) ? error.code : "network") });
     }
@@ -163,7 +167,7 @@ export class CastLink {
           versionId: status.versionId,
           audioTrackId: status.audioTrackId,
           subtitleTrackId: status.subtitleTrackId,
-          positionMs: positionMs || last.request.positionMs,
+          positionMs: positionMs ?? last.request.positionMs,
         },
         last.label,
       );
@@ -284,6 +288,7 @@ export class CastLink {
   #disconnected(
     connection: CastConnection = this.#snapshot.connection === "unavailable" ? "unavailable" : "disconnected",
   ): void {
+    this.#castGeneration++;
     this.#session?.removeMessageListener(castNamespace, this.#onMessage);
     this.#session = undefined;
     this.#handoff = undefined;

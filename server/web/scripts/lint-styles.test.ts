@@ -32,6 +32,10 @@ describe("lintTsx", () => {
     ['<div style={{ color: "#fff" }} />'],
     ['<div style={{ width: "12px" }} />'],
     ["<div style={{ height: 300 }} />"],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source code under test.
+    ["<div className={`${a} p-[13px]`} />"],
+    // biome-ignore lint/suspicious/noTemplateCurlyInString: source code under test.
+    ["<div className={`${a} bg-[#123456] ${b}`} />"],
   ])("rejects %s", (code) => {
     expect(lintTsx("x.tsx", code)).not.toEqual([]);
   });

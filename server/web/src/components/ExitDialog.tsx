@@ -45,8 +45,11 @@ export function ExitDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () =
  * isn't there to. Outside the TV build it renders nothing.
  */
 export function TvExitOnBack() {
+  return isTv ? <TvExitOnBackInner /> : null;
+}
+
+function TvExitOnBackInner() {
   const [exiting, setExiting] = useState(false);
   useTvShellBack(() => setExiting(true));
-  if (!isTv) return null;
   return <ExitDialog isOpen={exiting} onClose={() => setExiting(false)} />;
 }

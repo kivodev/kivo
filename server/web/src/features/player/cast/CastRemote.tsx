@@ -69,6 +69,7 @@ export function CastRemote() {
       dialogueBoost,
       localQuality: localQuality ?? { mode: "auto" },
       remoteQuality: remoteQuality ?? { mode: "auto" },
+      autoplayCount: handoff?.autoplayCount,
     };
     if (onTv === work.id || now.loading === work.id) return;
     void castLink.cast(request.current, { title: work.title, image });

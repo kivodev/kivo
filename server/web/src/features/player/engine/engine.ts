@@ -174,6 +174,16 @@ function release(media: HTMLMediaElement) {
   media.load();
 }
 
+/**
+ * Seeks a media element. HTMLMediaElement skips firing `seeked` when asked to
+ * seek to its current position while idle, so emit it on a microtask.
+ */
+function seekElement(media: HTMLMediaElement, targetSec: number, onSeeked: () => void) {
+  const same = !media.seeking && media.currentTime === targetSec;
+  media.currentTime = targetSec;
+  if (same) queueMicrotask(onSeeked);
+}
+
 /** Calls onFailure once, ignoring what follows the first failure. */
 function once(events: EngineEvents): EngineEvents {
   let failed = false;
@@ -253,7 +263,7 @@ function fileEngine(media: HTMLMediaElement, play: PlayStarted, events: EngineEv
     positionMs: () => (offsets[index] ?? 0) + (pendingMs ?? media.currentTime * 1000),
     seek: (ms) => {
       const i = partAt(ms);
-      if (i === index && pendingMs === undefined) media.currentTime = (ms - (offsets[i] ?? 0)) / 1000;
+      if (i === index && pendingMs === undefined) seekElement(media, (ms - (offsets[i] ?? 0)) / 1000, events.onSeeked);
       else load(i, ms, !media.paused);
     },
     bandwidthBps: () => undefined,
@@ -298,7 +308,7 @@ function nativeEngine(media: HTMLMediaElement, play: PlayStarted, events: Engine
     ...transport,
     positionMs: () => pendingMs ?? media.currentTime * 1000,
     seek: (ms) => {
-      if (pendingMs === undefined) media.currentTime = ms / 1000;
+      if (pendingMs === undefined) seekElement(media, ms / 1000, events.onSeeked);
       else pendingMs = ms;
     },
     bandwidthBps: () => undefined,
@@ -408,7 +418,7 @@ async function hlsJsEngine(
   };
   hls.subtitleDisplay = false;
   // hls.js picks its own track right after announcing the tracks, so choose after it does.
-  hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => queueMicrotask(applySubtitles));
+  hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, () => queueMicrotask(() => hls.media && applySubtitles()));
   // hls.js also follows whichever of its text tracks shows. A TV's browser
   // shows one of its own accord when a new play adds them, as Tizen does
   // after a track showed in the play before, picking another of the same
@@ -477,7 +487,7 @@ async function hlsJsEngine(
     positionMs: () => pendingMs ?? media.currentTime * 1000,
     seek: (ms) => {
       pendingMs = undefined;
-      media.currentTime = ms / 1000;
+      seekElement(media, ms / 1000, events.onSeeked);
     },
     bandwidthBps: () => (Number.isFinite(hls.bandwidthEstimate) ? Math.round(hls.bandwidthEstimate) : undefined),
     showSubtitle: (trackId) => {

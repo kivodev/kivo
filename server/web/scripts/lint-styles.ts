@@ -57,7 +57,11 @@ export function lintTsx(file: string, text: string): Finding[] {
 
   const visit = (node: ts.Node) => {
     if (
-      (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node)) &&
+      (ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node) ||
+        ts.isTemplateHead(node) ||
+        ts.isTemplateMiddle(node) ||
+        ts.isTemplateTail(node)) &&
       arbitraryRe.test(node.text)
     ) {
       report(node, "Tailwind arbitrary value; use a token");

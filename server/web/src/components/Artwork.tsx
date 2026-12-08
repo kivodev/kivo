@@ -132,8 +132,6 @@ type Props = {
   image: ImageRef | undefined;
   /** Shown on the tile when there is no artwork, and as the image's alt text. */
   title: string;
-  /** The library's kind, for the icon on a TV tile with no artwork. By default the shape's. */
-  kind?: string;
   shape: ArtworkShape;
   /** The displayed width in CSS pixels, to pick the stored size. */
   width: number;
@@ -163,7 +161,6 @@ type Props = {
 export function Artwork({
   image,
   title,
-  kind,
   shape,
   width,
   density,
@@ -175,16 +172,22 @@ export function Artwork({
   children,
 }: Props) {
   const [arrived, setArrived] = useState(false);
-  const placeholderFor = () => !isTv || !image || !loadedImages.has(imageUrl(image, width, density));
-  const [placeholder, setPlaceholder] = useState(placeholderFor);
+  const [errored, setErrored] = useState(false);
+  const isCached = () => Boolean(image && loadedImages.has(imageUrl(image, width, density)));
+  const [cached, setCached] = useState(isCached);
+  const placeholderFor = (hit: boolean) => !isTv || !image || !hit;
+  const [placeholder, setPlaceholder] = useState(() => placeholderFor(isCached()));
   // Artwork given another image, as a hero's backdrop is as focus moves
   // from work to work, starts again: its colour shows until the new image
   // fades in over it. The same image at another size keeps showing.
   const [shown, setShown] = useState(image?.id);
   if (shown !== image?.id) {
+    const hit = isCached();
     setShown(image?.id);
     setArrived(false);
-    setPlaceholder(placeholderFor());
+    setErrored(false);
+    setCached(hit);
+    setPlaceholder(placeholderFor(hit));
   }
   // Once the artwork may load, it keeps loading, or showing, while the grid
   // moves on: hiding it again would blank every card on each arrow press.
@@ -216,7 +219,7 @@ export function Artwork({
         className={`${base} ${tintOf(title)} flex items-center justify-center p-3 text-center`}
       >
         <LibraryKindIcon
-          kind={kind ?? shapeKinds[shape]}
+          kind={shapeKinds[shape]}
           className="absolute right-2 bottom-2 size-1/4 text-on-placeholder opacity-30"
         />
         <span
@@ -233,8 +236,15 @@ export function Artwork({
   const colour = hash && !preview ? averageColour(hash) : undefined;
   const src = imageUrl(image, width, density);
   // The image fades in over its placeholder as it arrives. An image this page
-  // has loaded before, as on returning to a page, shows at once.
-  const opacity = arrived ? "transition-opacity duration-fade ease-out" : loadedImages.has(src) ? "" : "opacity-0";
+  // had already loaded when this artwork mounted shows at once. Failed loads
+  // stay hidden over the placeholder so broken-image icons never appear.
+  const opacity = errored
+    ? "opacity-0"
+    : arrived
+      ? "transition-opacity duration-fade ease-out"
+      : cached
+        ? ""
+        : "opacity-0";
   return (
     <div data-part={part} className={base}>
       {preview && (
@@ -263,9 +273,11 @@ export function Artwork({
           onLoad={() => {
             remember(loadedImages, src);
             loadedImages.add(src);
+            setErrored(false);
             setArrived(true);
             if (isTv && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPlaceholder(false);
           }}
+          onError={() => setErrored(true)}
           onTransitionEnd={(event) => {
             if (isTv && event.propertyName === "opacity") setPlaceholder(false);
           }}

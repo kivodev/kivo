@@ -7,6 +7,7 @@
 
 import { useEffect, useEffectEvent } from "react";
 import { keyName } from "@/lib/keys";
+import { isTv } from "./flag";
 import { isTvPaused } from "./spatial";
 
 /** Handles Back, returning false to leave it to the handler under it. */
@@ -49,11 +50,12 @@ export function stopBackKeys() {
 export function useTvBack(handler: BackHandler, enabled = true) {
   const handle = useEffectEvent(handler);
   useEffect(() => {
-    if (!enabled) return;
+    if (!isTv || !enabled) return;
     const entry = { current: () => handle() };
     handlers.push(entry);
     return () => {
-      handlers.splice(handlers.indexOf(entry), 1);
+      const i = handlers.indexOf(entry);
+      if (i >= 0) handlers.splice(i, 1);
     };
   }, [enabled]);
 }
@@ -62,6 +64,7 @@ export function useTvBack(handler: BackHandler, enabled = true) {
 export function useTvShellBack(handler: () => void) {
   const handle = useEffectEvent(handler);
   useEffect(() => {
+    if (!isTv) return;
     fallback = () => {
       handle();
       return true;

@@ -66,6 +66,8 @@ export class PlayerController {
   /** Bumped by every start, fallback and teardown, so late answers to earlier ones are dropped. */
   #generation = 0;
   #timer: ReturnType<typeof setInterval> | undefined;
+  #bandwidthAbort: AbortController | undefined;
+  #ready = false;
   #seekStartedAt: number | undefined;
   #waiting = false;
   #lastPositionMs = 0;
@@ -151,7 +153,17 @@ export class PlayerController {
     this.#dispatch({ type: "start" });
     try {
       const auto = request.localQuality?.mode === "auto" || request.remoteQuality?.mode === "auto";
-      const bandwidthBps = auto ? (lastBandwidth() ?? (await measureBandwidth())) : undefined;
+      let bandwidthBps: number | undefined;
+      if (auto) {
+        bandwidthBps = lastBandwidth();
+        if (bandwidthBps === undefined) {
+          const abort = new AbortController();
+          this.#bandwidthAbort = abort;
+          bandwidthBps = await measureBandwidth(abort.signal);
+          if (this.#bandwidthAbort === abort) this.#bandwidthAbort = undefined;
+          if (generation !== this.#generation) return;
+        }
+      }
       const localQuality = withBandwidth(request.localQuality, bandwidthBps);
       const remoteQuality = withBandwidth(request.remoteQuality, bandwidthBps);
       const body: PlayCreate = {
@@ -174,7 +186,9 @@ export class PlayerController {
       this.#playInPictureInPicture = pictureInPicture;
       await this.#load(play, generation);
     } catch (error) {
-      if (generation === this.#generation) this.#dispatch({ type: "fail", failure: failureOf(error) });
+      if (generation !== this.#generation) return;
+      this.#end();
+      this.#dispatch({ type: "fail", failure: failureOf(error) });
     }
   }
 
@@ -257,7 +271,7 @@ export class PlayerController {
   seek(positionMs: number): void {
     const engine = this.#engine;
     const duration = this.#play?.durationMs;
-    if (!engine || duration === undefined) return;
+    if (!engine || !this.#ready || duration === undefined) return;
     const target = Math.min(Math.max(0, positionMs), duration);
     this.#seekStartedAt = performance.now();
     this.#dispatch({ type: "seek", positionMs: target });
@@ -372,11 +386,14 @@ export class PlayerController {
 
   /** Releases the engine and the heartbeat timer, keeping the play. */
   #release(): void {
+    this.#bandwidthAbort?.abort();
+    this.#bandwidthAbort = undefined;
     this.positionMs();
     clearInterval(this.#timer);
     this.#timer = undefined;
     const engine = this.#engine;
     this.#engine = undefined;
+    this.#ready = false;
     if (engine) {
       engine.destroy();
       // Nothing plays once the engine is gone, and it reports nothing more.
@@ -389,6 +406,7 @@ export class PlayerController {
   async #load(play: PlayStarted, generation: number): Promise<void> {
     this.#shownSubtitle = undefined;
     this.#shownAudio = undefined;
+    this.#ready = false;
     this.#play = play;
     this.#lastPositionMs = play.startMs;
     this.#dispatch({ type: "started", play });
@@ -400,6 +418,7 @@ export class PlayerController {
     const engine = await attachEngine(this.#media, play, {
       onReady: () => {
         if (!current()) return;
+        this.#ready = true;
         this.#dispatch({ type: "ready" });
         if (this.#startPaused) {
           this.#startPaused = false;

@@ -31,8 +31,11 @@ export function rememberBandwidth(bps: number): void {
  * Times one download of the bandwidth test, for at most `testMs`, and keeps
  * the rate. It returns undefined for a local client, or when nothing arrived.
  */
-export async function measureBandwidth(): Promise<number | undefined> {
+export async function measureBandwidth(signal?: AbortSignal): Promise<number | undefined> {
+  if (signal?.aborted) return undefined;
   const abort = new AbortController();
+  const onAbort = () => abort.abort(signal?.reason);
+  signal?.addEventListener("abort", onAbort, { once: true });
   const timer = setTimeout(() => abort.abort(), testMs);
   const started = performance.now();
   let bytes = 0;
@@ -45,8 +48,9 @@ export async function measureBandwidth(): Promise<number | undefined> {
     // On the deadline or a failure, what arrived still counts.
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener("abort", onAbort);
   }
-  if (bytes === 0) return undefined;
+  if (signal?.aborted || bytes === 0) return undefined;
   const bps = Math.round((bytes * 8 * 1000) / Math.max(1, performance.now() - started));
   rememberBandwidth(bps);
   return bps;

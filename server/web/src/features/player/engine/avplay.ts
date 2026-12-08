@@ -114,6 +114,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
   // A seek under way, and the one asked for while it was, which follows it.
   let seeking: number | undefined;
   let queued: number | undefined;
+  let pendingPlay = false;
   let lastTimeUpdate = 0;
   let audio = play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId;
 
@@ -180,26 +181,39 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     clock = { ms: seeking ?? clock.ms, at: performance.now() };
     seeking = undefined;
     events.onSeeked();
-    if (!paused && !buffering) events.onPlaying();
+    if (pendingPlay) {
+      pendingPlay = false;
+      start();
+    } else if (!paused && !buffering) {
+      events.onPlaying();
+    }
   };
 
   function seekTo(ms: number) {
     seeking = ms;
-    player.seekTo(Math.max(0, ms), seekDone, seekDone);
+    try {
+      player.seekTo(Math.max(0, ms), seekDone, seekDone);
+    } catch {
+      seeking = undefined;
+      queued = undefined;
+      pendingPlay = false;
+    }
   }
 
   const listener: AvplayListener = {
     onbufferingstart: () => {
+      if (destroyed) return;
       buffering = true;
       if (ready) events.onWaiting();
     },
     onbufferingcomplete: () => {
+      if (destroyed) return;
       buffering = false;
       clock = { ms: clock.ms, at: performance.now() };
       if (ready && !paused) events.onPlaying();
     },
     oncurrentplaytime: (ms) => {
-      if (seeking !== undefined) return;
+      if (destroyed || seeking !== undefined) return;
       const now = performance.now();
       clock = { ms, at: now };
       if (now - lastTimeUpdate >= timeUpdateMs) {
@@ -234,6 +248,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
   function load(ms: number) {
     seeking = undefined;
     queued = undefined;
+    pendingPlay = false;
     clock = { ms, at: performance.now() };
     close();
     try {
@@ -289,10 +304,15 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
     ended: () => ended,
     play: () => {
       if (!ready) return Promise.reject(new DOMException("not loaded", "InvalidStateError"));
+      if (seeking !== undefined) {
+        pendingPlay = true;
+        return Promise.resolve();
+      }
       if (paused) start();
       return Promise.resolve();
     },
     pause: () => {
+      pendingPlay = false;
       if (paused || !ready) return;
       try {
         player.pause();
@@ -304,6 +324,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
       events.onPause();
     },
     seek: (ms) => {
+      if (!ready || destroyed) return;
       ended = false;
       const target = Math.min(Math.max(ms, 0), totalMs);
       if (seeking !== undefined) {

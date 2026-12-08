@@ -131,7 +131,7 @@ export function GridSkeleton({ rail, shape = "poster" }: { rail: boolean; shape?
           <CardSkeleton key={i} shape={shape} />
         ))}
       </div>
-      {rail && <div className="w-(--layout-rail-width) shrink-0 pointer-coarse:-mr-3 pointer-coarse:w-11 tv:w-16" />}
+      {rail && <div className="w-(--layout-rail-width) shrink-0 pointer-coarse:-mr-3 pointer-coarse:w-11 tv:w-12" />}
     </Busy>
   );
 }
