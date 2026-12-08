@@ -70,7 +70,7 @@ type household struct {
 
 func newHousehold(t *testing.T) *household {
 	t.Helper()
-	h := &household{t: t, b: catalogtest.New(t), names: map[id.ID]string{{}: "none"}}
+	h := &household{t: t, b: catalogtest.New(t, catalog.Options{OnPersonMerge: userstate.MovePersonInQueries}), names: map[id.ID]string{{}: "none"}}
 	h.q = query.New(h.b.DB)
 	settings, err := config.Open(context.Background(), h.b.DB, config.Options{})
 	if err != nil {

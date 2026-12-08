@@ -111,7 +111,7 @@ func blobID(letter byte, n int) id.ID {
 // generate does.
 func newGenerated(t *testing.T, db *store.DB) *generated {
 	t.Helper()
-	cat := catalog.New(db, events.NewBus())
+	cat := catalog.New(db, events.NewBus(), catalog.Options{})
 	libs := map[string]id.ID{}
 	now := time.Now()
 	err := db.Write(context.Background(), func(ctx context.Context, tx *store.Tx) error {

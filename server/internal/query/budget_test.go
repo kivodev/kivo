@@ -269,7 +269,7 @@ func percentiles(read func() error) (p50, p95 time.Duration, err error) {
 // scanWriter writes batches of 500 new files, as a scan of a large folder
 // does, until stopped.
 func scanWriter(t *testing.T, db *store.DB, folder id.ID) (stop func()) {
-	cat := catalog.New(db, events.NewBus())
+	cat := catalog.New(db, events.NewBus(), catalog.Options{})
 	ctx, cancel := context.WithCancel(context.Background())
 	var wg sync.WaitGroup
 	wg.Go(func() {
@@ -319,7 +319,7 @@ var (
 // catalog one at a time would take minutes.
 func generate(t *testing.T, db *store.DB, s shape) (movies, shows, moviesFolder id.ID) {
 	t.Helper()
-	cat := catalog.New(db, events.NewBus())
+	cat := catalog.New(db, events.NewBus(), catalog.Options{})
 	var showsFolder id.ID
 	// Where the works elsewhere go: the first libraries when there are none.
 	var movies2, shows2, moviesFolder2, showsFolder2 id.ID

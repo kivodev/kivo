@@ -845,7 +845,7 @@ func TestSubjects(t *testing.T) {
 
 func TestCheckInvariantsCatchesDrift(t *testing.T) {
 	db := storetest.New(t)
-	c := catalog.New(db, events.NewBus())
+	c := catalog.New(db, events.NewBus(), catalog.Options{})
 	if err := c.CheckInvariants(ctx); err != nil {
 		t.Fatalf("empty catalog: %v", err)
 	}

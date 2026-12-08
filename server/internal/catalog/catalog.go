@@ -47,6 +47,14 @@ type Catalog struct {
 	personMerged func(ctx context.Context, tx *store.Tx, from, into id.ID) error
 }
 
+// Options configures a Catalog's cross-layer hooks.
+type Options struct {
+	// OnPersonMerge runs inside the transaction of every merge of one person
+	// into another, before the old person is deleted, so records outside the
+	// catalog that name a person follow the merge.
+	OnPersonMerge func(ctx context.Context, tx *store.Tx, from, into id.ID) error
+}
+
 // New returns the catalog over db. Once each write commits, it publishes
 // libraryChanged on bus for the libraries the write changed. A library
 // changes when it is created, edited or starts to be deleted. Editing
@@ -54,16 +62,8 @@ type Catalog struct {
 // changes when its root works change, that is when a movie, series, book
 // or video becomes available in it or stops being available. That happens
 // as a root work is added, matched, unmatched, moved, gone or deleted.
-func New(db *store.DB, bus *events.Bus) *Catalog {
-	return &Catalog{db: db, q: dbq.New(db.Reader()), bus: bus}
-}
-
-// OnPersonMerge sets fn to run inside the transaction of every merge of
-// one person into another, before the old person is deleted, so records
-// outside the catalog that name a person follow the merge. The server sets
-// it once while it starts.
-func (c *Catalog) OnPersonMerge(fn func(ctx context.Context, tx *store.Tx, from, into id.ID) error) {
-	c.personMerged = fn
+func New(db *store.DB, bus *events.Bus, opt Options) *Catalog {
+	return &Catalog{db: db, q: dbq.New(db.Reader()), bus: bus, personMerged: opt.OnPersonMerge}
 }
 
 func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }

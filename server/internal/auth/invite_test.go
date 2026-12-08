@@ -20,7 +20,7 @@ func (f *fixture) library(name string) id.ID {
 	f.t.Helper()
 	var lib id.ID
 	err := f.db.Write(context.Background(), func(ctx context.Context, tx *store.Tx) error {
-		l, err := catalog.New(f.db, events.NewBus()).CreateLibrary(ctx, tx, catalog.LibraryInput{Name: name, Kind: catalog.Movies, Folders: []string{catalogtest.Abs("/media/" + name)}})
+		l, err := catalog.New(f.db, events.NewBus(), catalog.Options{}).CreateLibrary(ctx, tx, catalog.LibraryInput{Name: name, Kind: catalog.Movies, Folders: []string{catalogtest.Abs("/media/" + name)}})
 		lib = l.ID
 		return err
 	})

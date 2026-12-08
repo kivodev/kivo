@@ -219,7 +219,7 @@ func (n newer) Newer() (kivoversion.Release, bool) { return kivoversion.Release(
 
 func newEnv(t *testing.T, o serving) *env {
 	t.Helper()
-	e := &env{t: t, b: catalogtest.New(t), logs: &logBuffer{}}
+	e := &env{t: t, b: catalogtest.New(t, catalog.Options{OnPersonMerge: userstate.MovePersonInQueries}), logs: &logBuffer{}}
 	db := e.b.DB
 	settings, err := config.Open(ctx, db, config.Options{})
 	if err != nil {
@@ -236,7 +236,6 @@ func newEnv(t *testing.T, o serving) *env {
 	e.d.Activity = activity.New(db, events.NewBus())
 	e.d.Auth = auth.New(db, auth.Deps{Users: e.d.Users, Settings: settings, Activity: e.d.Activity, OnUserCreated: userstate.CreateMyList})
 	e.d.Metadata = metadata.New(db, metadata.Deps{Catalog: e.b.Catalog, Imager: fakeImager{}, Settings: e.d.Settings, Events: e.d.Events, Tasks: e.asks, CacheDir: t.TempDir(), ImageDir: t.TempDir()}, metadata.Options{})
-	e.b.Catalog.OnPersonMerge(userstate.MovePersonInQueries)
 	e.d.Userstate = userstate.New(db, userstate.Deps{Catalog: e.b.Catalog, Settings: settings, Activity: e.d.Activity, Events: e.d.Events})
 	e.cache = t.TempDir()
 	e.d.Markers = markers.New(db, markers.Deps{Catalog: e.b.Catalog, Media: noMedia{}, Tasks: e.asks, CacheDir: e.cache})

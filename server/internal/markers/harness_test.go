@@ -59,7 +59,7 @@ func TestMarkersHarness(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	cat := catalog.New(db, events.NewBus())
+	cat := catalog.New(db, events.NewBus(), catalog.Options{})
 	var m Media = ffmpeg.New(filepath.Join(dir, "ffmpeg"), "")
 	if os.Getenv("KIVO_MARKERS_CACHED") != "" {
 		m = keptOnly{m}

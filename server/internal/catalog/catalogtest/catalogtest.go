@@ -30,12 +30,18 @@ type Item struct{ Work, Version, File id.ID }
 
 // New returns a builder over a new database. When the test ends it fails the
 // test if any catalog invariant is broken.
-func New(t testing.TB) *Builder {
+func New(t testing.TB, opts ...catalog.Options) *Builder {
 	t.Helper()
+	var opt catalog.Options
+	for _, o := range opts {
+		if o.OnPersonMerge != nil {
+			opt.OnPersonMerge = o.OnPersonMerge
+		}
+	}
 	db := storetest.New(t)
 	bus := events.NewBus()
 	t.Cleanup(bus.Close)
-	b := &Builder{t: t, DB: db, Bus: bus, Catalog: catalog.New(db, bus)}
+	b := &Builder{t: t, DB: db, Bus: bus, Catalog: catalog.New(db, bus, opt)}
 	t.Cleanup(func() {
 		if err := b.Catalog.CheckInvariants(context.Background()); err != nil {
 			t.Errorf("catalog invariants: %v", err)

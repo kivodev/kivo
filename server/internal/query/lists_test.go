@@ -260,7 +260,6 @@ func TestSmartLists(t *testing.T) {
 	// keep the list, empty and off Home.
 	byPerson := h.smartList(h.admin, "By person", query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindBook},
 		Where: where(query.Rule{Field: "author", Op: "anyOf", Values: []string{h.weir.String()}})})
-	h.b.Catalog.OnPersonMerge(userstate.MovePersonInQueries)
 	into, err := h.b.Catalog.RenamePerson(ctx, h.weir, "James S. A. Corey")
 	if err != nil || into != h.corey {
 		t.Fatalf("merging: %v, %v", into, err)

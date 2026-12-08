@@ -176,6 +176,7 @@ func run(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events
 // A callback is used only where a direct call would close a cycle or go up
 // a layer:
 //   - The runner's callback records a run's end in activity.
+//   - The catalog callback updates smart lists when two people merge.
 //   - The auth callback creates a new user's default list in userstate.
 //   - The settings callback notifies the watcher and the advertisement,
 //     which are built after settings and reached through s.
@@ -206,8 +207,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 	logTool(ctx, boot.FFprobe)
 	s.activity = activity.New(db, bus)
 	s.runner = tasks.New(db, s.settings, bus, tasks.Options{Ended: s.activity.TaskRunEnded})
-	s.catalog = catalog.New(db, bus)
-	s.catalog.OnPersonMerge(userstate.MovePersonInQueries)
+	s.catalog = catalog.New(db, bus, catalog.Options{OnPersonMerge: userstate.MovePersonInQueries})
 	s.users = users.New(db, bus)
 	s.auth = auth.New(db, auth.Deps{Users: s.users, Settings: s.settings, Activity: s.activity, OnUserCreated: userstate.CreateMyList})
 	s.query = query.New(db)
