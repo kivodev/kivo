@@ -1,10 +1,11 @@
-import type { Middleware } from "openapi-fetch";
 import { browserOf } from "@/lib/browser";
 import { isTv } from "@/tv/flag";
 import { client } from "./client";
 import { clientVersion } from "./identity";
 import { isProblem } from "./problem";
 import type { components } from "./schema";
+
+type Middleware = Parameters<typeof client.use>[0];
 
 // The TV build's uncaught errors go to the server's log, where an admin
 // reads them on the Logs page. On a TV that is the only way to see one

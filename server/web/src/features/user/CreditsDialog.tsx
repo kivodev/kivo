@@ -2,8 +2,8 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useState } from "react";
 import { Button } from "@/components/Button";
 import { ModalDialog } from "@/components/ModalDialog";
+import { TvDialogButton } from "@/components/TvDialogButton";
 import { isTv } from "@/tv/flag";
-import { TvDialogButton } from "@/tv/forms/dialog";
 import { TvControl } from "@/tv/forms/TvControl";
 import { LicensesDialog } from "./LicensesDialog";
 

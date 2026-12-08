@@ -20,8 +20,8 @@ import { describeProblem } from "@/i18n/problems";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup } from "@/tv/focus";
 import { TvControl } from "@/tv/forms/TvControl";
-import { GridKeyboard } from "@/tv/keyboard/GridKeyboard";
 import { focusTv } from "@/tv/spatial";
+import { GridKeyboard } from "./GridKeyboard";
 
 // On TV the results sit beside the keyboard, in two thirds of the screen, so
 // a row fits four posters, each the size it is on Home, rather than six.

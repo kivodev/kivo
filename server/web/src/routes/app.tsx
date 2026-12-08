@@ -11,7 +11,6 @@ import type { Library } from "@/api/schemas";
 import { serverQueries } from "@/api/server";
 import { sessionQueries } from "@/api/session";
 import { workQueries } from "@/api/works";
-import { AppShell } from "@/app/AppShell";
 import { LibrarySkeleton, PageSkeleton } from "@/components/Skeleton";
 import { browseSearchSchema, gridRequest, offersCollections, storedBrowse } from "@/features/browse/browseSearch";
 import { LibrariesScreen } from "@/features/browse/LibrariesScreen";
@@ -21,6 +20,7 @@ import { detailSearchSchema } from "@/features/detail/detailSearch";
 import { HomeScreen } from "@/features/home/HomeScreen";
 import { BookPlayerProvider } from "@/features/player/book/BookPlayer";
 import { watchSearchSchema } from "@/features/player/watchSearch";
+import { AppShell } from "@/features/shell/AppShell";
 import { requireSignIn } from "./auth";
 import { rootRoute } from "./root";
 

@@ -4,8 +4,8 @@ import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { ModalDialog } from "@/components/ModalDialog";
+import { TvDialogButton } from "@/components/TvDialogButton";
 import { isTv } from "@/tv/flag";
-import { TvDialogButton } from "@/tv/forms/dialog";
 import { TvControl } from "@/tv/forms/TvControl";
 import { type Credit, loadLicenses } from "./licenses";
 

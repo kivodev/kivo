@@ -1,11 +1,12 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useState } from "react";
 import { Dialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { useTvShellBack } from "./back";
-import { exitApp } from "./exit";
-import { isTv } from "./flag";
-import { TvFocusGroup } from "./focus";
-import { TvDialogButton, useTvDialog } from "./forms/dialog";
+import { useTvShellBack } from "@/tv/back";
+import { exitApp } from "@/tv/exit";
+import { isTv } from "@/tv/flag";
+import { TvFocusGroup } from "@/tv/focus";
+import { useTvDialog } from "@/tv/forms/dialog";
+import { TvDialogButton } from "./TvDialogButton";
 
 /** "Exit Kivo?" with No focused. No, or Back, returns focus to where it was. */
 export function ExitDialog({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {

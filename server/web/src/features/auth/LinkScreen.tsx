@@ -7,6 +7,7 @@ import { serverQueries } from "@/api/server";
 import { deviceCodeQueries, useApproveDeviceCode, useDenyDeviceCode } from "@/api/session";
 import { Button, buttonClass } from "@/components/Button";
 import { usePlatformName } from "@/components/deviceCode";
+import { TvExitOnBack } from "@/components/ExitDialog";
 import { FormError } from "@/components/FormError";
 import { Logo } from "@/components/Logo";
 import { ServerAddress, serverAddress } from "@/components/ServerAddress";
@@ -16,7 +17,6 @@ import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { formatTimeAgo } from "@/i18n/format";
 import { describeProblem } from "@/i18n/problems";
 import { currentBrowser } from "@/lib/browser";
-import { TvExitOnBack } from "@/tv/ExitDialog";
 
 const linkRoute = getRouteApi("/link");
 

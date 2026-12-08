@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { focusHandles, type KeyContext, keyCommand, keyName, scrubStepMs } from "./keys";
+import { focusHandles, keyName } from "@/lib/keys";
+import { type KeyContext, keyCommand, scrubStepMs } from "./keys";
 
 const hidden: KeyContext = {
   remote: true,

@@ -4,15 +4,15 @@ import { useEffect, useState } from "react";
 import { libraryQueries } from "@/api/libraries";
 import { useLiveEvents } from "@/api/live";
 import { workQueries } from "@/api/works";
-import { ConnectionBanner } from "@/app/ConnectionBanner";
+import { ExitDialog } from "@/components/ExitDialog";
 import { BookDock } from "@/features/player/book/BookPlayer";
 import { useBookPlayer } from "@/features/player/book/useBookPlayer";
 import { useTvShellBack } from "@/tv/back";
-import { ExitDialog } from "@/tv/ExitDialog";
 import { TvFocusGroup } from "@/tv/focus";
 import { expectTvScreen, firstTvFocusIn, rememberTvFocus, settleTvFocus } from "@/tv/focusMemory";
 import { useTvPlayerActive } from "@/tv/playerState";
 import { currentTvFocus, focusTv, isTvFocusIn, leaveTvDock, pauseTv, TV_CONTENT, TV_RAIL } from "@/tv/spatial";
+import { ConnectionBanner } from "./ConnectionBanner";
 import { type RailKey, railKeys, TvRail, useGoToDestination } from "./TvRail";
 
 // A history entry's key, which Back returns to with its focus.

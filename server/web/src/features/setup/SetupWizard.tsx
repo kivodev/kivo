@@ -7,6 +7,7 @@ import { useUpdateSettings } from "@/api/settings";
 import { useCompleteSetup } from "@/api/setup";
 import { currentUserQueries, usernameMaxLength } from "@/api/users";
 import { Button, type ButtonVariant } from "@/components/Button";
+import { TvExitOnBack } from "@/components/ExitDialog";
 import { FormError } from "@/components/FormError";
 import { Logo } from "@/components/Logo";
 import { Select } from "@/components/Select";
@@ -16,7 +17,6 @@ import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { LibrarySetup } from "@/features/libraries/LibrarySetup";
 import { contentRatingCountries, metadataLanguages, preferredMetadataDefaults } from "@/i18n/metadataLocales";
 import { browserName } from "@/lib/browser";
-import { TvExitOnBack } from "@/tv/ExitDialog";
 
 const setupRoute = getRouteApi("/setup");
 

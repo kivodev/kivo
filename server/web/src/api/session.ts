@@ -3,10 +3,12 @@ import { type AnyRouter, useRouter } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useState } from "react";
 import { isPackaged } from "@/tv/flag";
 import { packagedClientId, packagedServer, packagedToken, setPackagedServer, setPackagedToken } from "@/tv/packaged";
-import { $api, client } from "./client";
+import { $api, client, setUnauthorizedHandler } from "./client";
 import { apiPaths, pathKey } from "./paths";
 import type { Session } from "./schemas";
 import { signedIn } from "./users";
+
+export { setUnauthorizedHandler };
 
 export const sessionQueries = {
   /** Where you're signed in: your browsers and apps, most recently used first. */

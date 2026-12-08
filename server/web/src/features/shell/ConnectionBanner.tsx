@@ -1,8 +1,6 @@
 import { Trans } from "@lingui/react/macro";
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
-import { client } from "@/api/client";
-import type { LiveState, LiveStatus } from "@/api/live";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { type LiveState, useServerSilent } from "@/api/live";
 import { setupQueries } from "@/api/setup";
 import { Banner } from "@/components/Banner";
 import { Button } from "@/components/Button";
@@ -17,39 +15,6 @@ import { TvControl } from "@/tv/forms/TvControl";
  */
 export function ConnectionBanner({ docked = false, ...live }: LiveState & { docked?: boolean }) {
   return <LiveBanner {...live} docked={docked} />;
-}
-
-/**
- * Whether the server doesn't answer, asked once an outage starts and again
- * at each failed attempt at the socket. The socket can fail while the
- * server answers, as behind a proxy that doesn't pass sockets on, and
- * saying it can't be reached then would be wrong. A question still out
- * when the next attempt fails is waited for, not asked again, as a server
- * that doesn't answer may take the client's whole timeout to say so. It
- * asks even when the browser says it's offline, which may be wrong both
- * ways. Each outage starts with no answer, so one the socket alone has
- * doesn't inherit an earlier one's.
- */
-function useServerSilent(status: LiveStatus): boolean {
-  const outage = status.state === "retrying" ? status.since : undefined;
-  const attempt = status.state === "retrying" ? status.retryAt : undefined;
-  const answer = useQuery({
-    queryKey: ["live", "serverAnswers", outage],
-    queryFn: () =>
-      client.GET("/api/v1/server").then(
-        ({ response }) => response.ok,
-        () => false,
-      ),
-    enabled: outage !== undefined,
-    networkMode: "always",
-    retry: false,
-    gcTime: 0,
-  });
-  const { refetch } = answer;
-  useEffect(() => {
-    if (attempt !== undefined) void refetch({ cancelRefetch: false });
-  }, [attempt, refetch]);
-  return answer.data === false;
 }
 
 function LiveBanner({ status, updateAvailable, retryNow, docked }: LiveState & { docked: boolean }) {

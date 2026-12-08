@@ -2,7 +2,15 @@
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": {
-    "includes": ["**", "!dist", "!mock-public", "!src/api/schema.d.ts", "!src/theme/tokens.css", "!src/i18n/locales"]
+    "includes": [
+      "**",
+      "!dist",
+      "!dist-packaged",
+      "!mock-public",
+      "!src/api/schema.d.ts",
+      "!src/theme/tokens.css",
+      "!src/i18n/locales"
+    ]
   },
   "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 120 },
   "css": { "parser": { "tailwindDirectives": true } },
@@ -36,6 +44,7 @@
                 "importNames": ["useQueryClient"],
                 "message": "The cache is written only in src/api: each mutation there says what it invalidates."
               },
+              "@/api/client": "Only src/api talks to @/api/client; use the query and mutation hooks in @/api.",
               "openapi-fetch": "Only src/api/client.ts talks to openapi-fetch; use the query options in @/api.",
               "openapi-react-query": "Only src/api/client.ts creates the query bindings; use the query options in @/api.",
               "msw": "MSW is for tests and mocks only."
@@ -60,28 +69,14 @@
             "noRestrictedImports": {
               "level": "error",
               "options": {
-                "patterns": [
-                  {
-                    "group": ["@/app/**", "@/routes/**", "@/features/**", "@/components/**", "@/lib/**", "@/api/**"],
-                    "message": "Layering: i18n is the bottom layer and imports no other layer."
-                  },
-                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/api/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
                 "paths": {
+                  "@tanstack/react-query": {
+                    "importNames": ["useQueryClient"],
+                    "message": "The cache is written only in src/api: each mutation there says what it invalidates."
+                  },
+                  "@/api/client": "Only src/api talks to @/api/client.",
+                  "openapi-fetch": "Only src/api/client.ts talks to openapi-fetch.",
+                  "openapi-react-query": "Only src/api/client.ts creates the query bindings.",
                   "msw": "MSW is for tests and mocks only."
                 },
                 "patterns": [
@@ -92,40 +87,10 @@
                       "@/features/**",
                       "@/components/**",
                       "@/lib/**",
-                      "!@/lib/browser"
+                      "@/api/**",
+                      "@/tv/**"
                     ],
-                    "message": "Layering: api imports only i18n, and the user agent's reading in lib/browser."
-                  },
-                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["src/components/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "paths": {
-                  "openapi-fetch": "Components never fetch.",
-                  "openapi-react-query": "Components never fetch.",
-                  "@tanstack/react-query": "Components never fetch: they take data and actions as props.",
-                  "msw": "MSW is for tests and mocks only."
-                },
-                "patterns": [
-                  {
-                    "group": ["@/app/**", "@/routes/**", "@/features/**", "@/lib/**"],
-                    "message": "Layering: components import only api types and i18n."
-                  },
-                  {
-                    "group": ["@/api/*", "!@/api/schemas", "!@/api/images", "!@/api/problem"],
-                    "message": "Components never fetch: only @/api/schemas, @/api/images and @/api/problem may be imported."
+                    "message": "Layering: i18n is the bottom layer and imports no other layer."
                   },
                   { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
                 ]
@@ -144,6 +109,7 @@
               "level": "error",
               "options": {
                 "paths": {
+                  "@/api/client": "lib never fetches.",
                   "openapi-fetch": "lib never fetches.",
                   "openapi-react-query": "lib never fetches.",
                   "@tanstack/react-query": "lib never fetches.",
@@ -151,12 +117,110 @@
                 },
                 "patterns": [
                   {
-                    "group": ["@/app/**", "@/routes/**", "@/features/**", "@/components/**"],
+                    "group": ["@/app/**", "@/routes/**", "@/features/**", "@/components/**", "@/tv/**"],
                     "message": "Layering: lib imports only api types and i18n."
                   },
                   {
-                    "group": ["@/api/*", "!@/api/schemas"],
+                    "group": ["@/api/**", "!@/api/schemas"],
                     "message": "lib never fetches: only @/api/schemas may be imported."
+                  },
+                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/tv/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@/api/client": "tv never fetches.",
+                  "openapi-fetch": "tv never fetches.",
+                  "openapi-react-query": "tv never fetches.",
+                  "@tanstack/react-query": "tv never fetches.",
+                  "msw": "MSW is for tests and mocks only."
+                },
+                "patterns": [
+                  {
+                    "group": ["@/app/**", "@/routes/**", "@/features/**", "@/components/**", "@/api/**", "@/i18n/**"],
+                    "message": "Layering: tv sits below api and components and imports only lib."
+                  },
+                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/api/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "openapi-fetch": "Only src/api/client.ts talks to openapi-fetch; use client from ./client.",
+                  "openapi-react-query": "Only src/api/client.ts creates the query bindings; use $api from ./client.",
+                  "msw": "MSW is for tests and mocks only."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app/**",
+                      "@/routes/**",
+                      "@/features/**",
+                      "@/components/**",
+                      "@/lib/**",
+                      "!@/lib/browser",
+                      "@/tv/**",
+                      "!@/tv/flag",
+                      "!@/tv/packaged",
+                      "!@/tv/versions",
+                      "!@/tv/compatibility"
+                    ],
+                    "message": "Layering: api imports only i18n, lib/browser, and platform flags/info from tv."
+                  },
+                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/components/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@/api/client": "Components never fetch.",
+                  "openapi-fetch": "Components never fetch.",
+                  "openapi-react-query": "Components never fetch.",
+                  "@tanstack/react-query": "Components never fetch: they take data and actions as props.",
+                  "msw": "MSW is for tests and mocks only."
+                },
+                "patterns": [
+                  {
+                    "group": ["@/app/**", "@/routes/**", "@/features/**", "@/lib/**"],
+                    "message": "Layering: components import only api types, tv, and i18n."
+                  },
+                  {
+                    "group": ["@/api/**", "!@/api/schemas", "!@/api/images", "!@/api/problem"],
+                    "message": "Components never fetch: only @/api/schemas, @/api/images and @/api/problem may be imported."
                   },
                   { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
                 ]
@@ -179,6 +243,7 @@
                     "importNames": ["useQueryClient"],
                     "message": "The cache is written only in src/api: each mutation there says what it invalidates."
                   },
+                  "@/api/client": "Only src/api talks to @/api/client; use the query and mutation hooks in @/api.",
                   "openapi-fetch": "Use the query options in @/api.",
                   "openapi-react-query": "Use the query options in @/api.",
                   "react-aria-components": {
@@ -213,11 +278,18 @@
                     "importNames": ["useQueryClient"],
                     "message": "The cache is written only in src/api: each mutation there says what it invalidates."
                   },
+                  "@/api/client": "Only src/api talks to @/api/client; use the query and mutation hooks in @/api.",
                   "openapi-fetch": "Use the query options in @/api.",
                   "openapi-react-query": "Use the query options in @/api.",
                   "msw": "MSW is for tests and mocks only."
                 },
-                "patterns": [{ "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }]
+                "patterns": [
+                  {
+                    "group": ["@/app/**"],
+                    "message": "Layering: routes sit below the app composition root."
+                  },
+                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
+                ]
               }
             }
           }
@@ -226,11 +298,78 @@
     },
     {
       "includes": ["src/api/client.ts"],
-      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "msw": "MSW is for tests and mocks only."
+                },
+                "patterns": [
+                  {
+                    "group": [
+                      "@/app/**",
+                      "@/routes/**",
+                      "@/features/**",
+                      "@/components/**",
+                      "@/lib/**",
+                      "!@/lib/browser",
+                      "@/tv/**",
+                      "!@/tv/flag",
+                      "!@/tv/packaged",
+                      "!@/tv/versions",
+                      "!@/tv/compatibility"
+                    ],
+                    "message": "Layering: api imports only i18n, lib/browser, and platform flags/info from tv."
+                  },
+                  { "group": ["../*", "../**"], "message": "Import across folders with the @/ alias." }
+                ]
+              }
+            }
+          }
+        }
+      }
     },
     {
-      "includes": ["src/api/live.ts", "src/lib/storage.ts"],
-      "linter": { "rules": { "style": { "noRestrictedGlobals": "off" } } }
+      "includes": ["src/api/live.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "No hand-written fetch calls: use the generated client through @/api.",
+                  "XMLHttpRequest": "No hand-written requests: use the generated client through @/api.",
+                  "localStorage": "Keep things in the browser through @/lib/storage.",
+                  "sessionStorage": "Keep things in the browser through @/lib/storage."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/lib/storage.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedGlobals": {
+              "level": "error",
+              "options": {
+                "deniedGlobals": {
+                  "fetch": "No hand-written fetch calls: use the generated client through @/api.",
+                  "XMLHttpRequest": "No hand-written requests: use the generated client through @/api.",
+                  "WebSocket": "The event socket lives in src/api/live.ts."
+                }
+              }
+            }
+          }
+        }
+      }
     },
     {
       "includes": ["src/api/mocks/**", "src/test/**", "**/*.test.ts", "**/*.test.tsx", "scripts/**", "*.config.ts"],

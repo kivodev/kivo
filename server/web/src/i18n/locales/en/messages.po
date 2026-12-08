@@ -285,7 +285,7 @@ msgstr "Dismiss"
 msgid "Open"
 msgstr "Open"
 
-#: src/tv/ExitDialog.tsx
+#: src/components/ExitDialog.tsx
 msgid "No"
 msgstr "No"
 
@@ -450,7 +450,7 @@ msgstr "A library is a set of folders that hold one kind of media, such as your 
 msgid "Extracting subtitles"
 msgstr "Extracting subtitles"
 
-#: src/app/AppShell.tsx
+#: src/features/shell/AppShell.tsx
 msgid "Account menu for {name}"
 msgstr "Account menu for {name}"
 
@@ -577,10 +577,10 @@ msgstr "Metadata"
 msgid "{count, plural, one {Edit # book} other {Edit # books}}"
 msgstr "{count, plural, one {Edit # book} other {Edit # books}}"
 
-#: src/app/AppShell.tsx
 #: src/components/SettingsLayout.tsx
 #: src/features/admin/TaskScreen.tsx
 #: src/features/auth/SignInScreen.tsx
+#: src/features/shell/AppShell.tsx
 #: src/features/user/Sessions.tsx
 #: src/features/user/SettingsSections.tsx
 msgid "Retry"
@@ -859,11 +859,11 @@ msgstr "Choose its rows in Settings."
 msgid "Subtitle"
 msgstr "Subtitle"
 
-#: src/app/AppShell.tsx
-#: src/app/tv/TvRail.tsx
 #: src/features/admin/FixMatchDialog.tsx
 #: src/features/lists/SmartListRules.tsx
 #: src/features/search/SearchScreen.tsx
+#: src/features/shell/AppShell.tsx
+#: src/features/shell/TvRail.tsx
 msgid "Search"
 msgstr "Search"
 
@@ -1057,8 +1057,8 @@ msgstr "Every 90 days"
 msgid "Skip Intro"
 msgstr "Skip Intro"
 
-#: src/app/AppShell.tsx
 #: src/features/auth/LinkScreen.tsx
+#: src/features/shell/AppShell.tsx
 #: src/features/user/Sessions.tsx
 msgid "Link a device"
 msgstr "Link a device"
@@ -1230,8 +1230,8 @@ msgstr "{user} started {name}"
 msgid "{count, plural, one {# series} other {# series}}"
 msgstr "{count, plural, one {# series} other {# series}}"
 
-#: src/app/AppShell.tsx
-#: src/app/tv/TvRail.tsx
+#: src/features/shell/AppShell.tsx
+#: src/features/shell/TvRail.tsx
 msgid "Main"
 msgstr "Main"
 
@@ -1470,10 +1470,10 @@ msgstr "shortest first"
 msgid "The titles stay in your libraries."
 msgstr "The titles stay in your libraries."
 
-#: src/app/AppShell.tsx
-#: src/app/tv/TvRail.tsx
 #: src/features/browse/LibrariesScreen.tsx
 #: src/features/browse/LibrarySwitcher.tsx
+#: src/features/shell/AppShell.tsx
+#: src/features/shell/TvRail.tsx
 msgid "More libraries"
 msgstr "More libraries"
 
@@ -1600,7 +1600,7 @@ msgstr "Started {0}"
 msgid "Quality set on this device"
 msgstr "Quality set on this device"
 
-#: src/app/AppShell.tsx
+#: src/features/shell/AppShell.tsx
 #: src/features/user/Sessions.tsx
 msgid "Sign out"
 msgstr "Sign out"
@@ -1845,13 +1845,13 @@ msgstr "at least"
 msgid "More reference frames than this device plays"
 msgstr "More reference frames than this device plays"
 
-#: src/app/AppShell.tsx
-#: src/app/tv/TvRail.tsx
 #: src/features/browse/LibrariesScreen.tsx
 #: src/features/browse/LibrarySwitcher.tsx
 #: src/features/lists/AddToListDialog.tsx
 #: src/features/lists/ListScreen.tsx
 #: src/features/lists/ListsScreen.tsx
+#: src/features/shell/AppShell.tsx
+#: src/features/shell/TvRail.tsx
 msgid "Lists"
 msgstr "Lists"
 
@@ -1944,7 +1944,7 @@ msgstr "Current"
 msgid "Added"
 msgstr "Added"
 
-#: src/app/ConnectionBanner.tsx
+#: src/features/shell/ConnectionBanner.tsx
 msgid "Reload"
 msgstr "Reload"
 
@@ -2012,9 +2012,9 @@ msgstr "and"
 msgid "Scan"
 msgstr "Scan"
 
-#: src/app/AppShell.tsx
-#: src/app/tv/TvRail.tsx
 #: src/features/home/HomeScreen.tsx
+#: src/features/shell/AppShell.tsx
+#: src/features/shell/TvRail.tsx
 #: src/features/user/SettingsScreen.tsx
 #: src/features/user/SettingsSections.tsx
 msgid "Home"
@@ -2303,7 +2303,7 @@ msgstr "Or an ASIN, such as B08G9PRS1K."
 msgid "Every 30 days"
 msgstr "Every 30 days"
 
-#: src/app/ConnectionBanner.tsx
+#: src/features/shell/ConnectionBanner.tsx
 msgid "Can't reach {server}. Reconnecting…"
 msgstr "Can't reach {server}. Reconnecting…"
 
@@ -2315,7 +2315,7 @@ msgstr "Match Any of These"
 msgid "Expires {expires}"
 msgstr "Expires {expires}"
 
-#: src/app/ConnectionBanner.tsx
+#: src/features/shell/ConnectionBanner.tsx
 msgid "Can't reach the server. Reconnecting…"
 msgstr "Can't reach the server. Reconnecting…"
 
@@ -2544,7 +2544,7 @@ msgstr "Run {name} now"
 msgid "{name} is signed out everywhere and can't sign in until enabled again."
 msgstr "{name} is signed out everywhere and can't sign in until enabled again."
 
-#: src/tv/keyboard/GridKeyboard.tsx
+#: src/features/search/GridKeyboard.tsx
 msgid "Keyboard"
 msgstr "Keyboard"
 
@@ -2855,7 +2855,6 @@ msgstr "Revoke this invite link?"
 msgid "{name} has to sign in again."
 msgstr "{name} has to sign in again."
 
-#: src/app/AppShell.tsx
 #: src/features/admin/AddUserButton.tsx
 #: src/features/admin/AdminLayout.tsx
 #: src/features/admin/CreateInviteButton.tsx
@@ -2864,6 +2863,7 @@ msgstr "{name} has to sign in again."
 #: src/features/browse/LibrariesScreen.tsx
 #: src/features/browse/LibrarySwitcher.tsx
 #: src/features/lists/SmartListDialog.tsx
+#: src/features/shell/AppShell.tsx
 #: src/features/user/LibraryOrder.tsx
 #: src/features/user/SettingsScreen.tsx
 #: src/features/user/SettingsSections.tsx
@@ -2971,10 +2971,10 @@ msgstr "Hardware acceleration"
 msgid "Default"
 msgstr "Default"
 
-#: src/app/AppShell.tsx
 #: src/features/admin/AdminLayout.tsx
 #: src/features/admin/UserScreen.tsx
 #: src/features/history/HistoryScreen.tsx
+#: src/features/shell/AppShell.tsx
 msgid "Watch history"
 msgstr "Watch history"
 
@@ -3068,7 +3068,7 @@ msgstr "Current password"
 msgid "No API keys"
 msgstr "No API keys"
 
-#: src/tv/keyboard/GridKeyboard.tsx
+#: src/features/search/GridKeyboard.tsx
 msgid "Space"
 msgstr "Space"
 
@@ -3691,9 +3691,9 @@ msgstr "Playback was stopped."
 msgid "Recently Added in {name}"
 msgstr "Recently Added in {name}"
 
-#: src/app/AppShell.tsx
-#: src/app/tv/TvRail.tsx
 #: src/features/admin/AdminLayout.tsx
+#: src/features/shell/AppShell.tsx
+#: src/features/shell/TvRail.tsx
 #: src/features/user/SettingsScreen.tsx
 msgid "Settings"
 msgstr "Settings"
@@ -3741,10 +3741,10 @@ msgstr "No artwork available. Upload an image."
 msgid "{0, plural, one {# episode} other {# episodes}}"
 msgstr "{0, plural, one {# episode} other {# episodes}}"
 
-#: src/app/AppShell.tsx
 #: src/features/admin/AdminLayout.tsx
 #: src/features/admin/UserScreen.tsx
 #: src/features/admin/UsersScreen.tsx
+#: src/features/shell/AppShell.tsx
 msgid "Admin"
 msgstr "Admin"
 
@@ -3961,7 +3961,7 @@ msgstr "No results for “{query}”."
 msgid "Box"
 msgstr "Box"
 
-#: src/app/AppShell.tsx
+#: src/features/shell/AppShell.tsx
 msgid "Couldn't sign out. {signOutProblem}"
 msgstr "Couldn't sign out. {signOutProblem}"
 
@@ -4191,7 +4191,7 @@ msgid "Mark season as watched"
 msgstr "Mark season as watched"
 
 #: src/features/browse/BatchEditDialog.tsx
-#: src/tv/keyboard/GridKeyboard.tsx
+#: src/features/search/GridKeyboard.tsx
 msgid "Clear"
 msgstr "Clear"
 
@@ -4299,11 +4299,11 @@ msgstr "Settings sections"
 msgid "Created {created}"
 msgstr "Created {created}"
 
-#: src/app/ConnectionBanner.tsx
+#: src/features/shell/ConnectionBanner.tsx
 msgid "The server was updated. Reload to use the new version."
 msgstr "The server was updated. Reload to use the new version."
 
-#: src/tv/ExitDialog.tsx
+#: src/components/ExitDialog.tsx
 msgid "Exit"
 msgstr "Exit"
 
@@ -4420,7 +4420,7 @@ msgstr "{count} transcoding"
 msgid "Rating"
 msgstr "Rating"
 
-#: src/tv/keyboard/GridKeyboard.tsx
+#: src/features/search/GridKeyboard.tsx
 msgid "Backspace"
 msgstr "Backspace"
 
@@ -4460,7 +4460,7 @@ msgstr "Backing up"
 msgid "Deleted Scenes"
 msgstr "Deleted Scenes"
 
-#: src/app/ConnectionBanner.tsx
+#: src/features/shell/ConnectionBanner.tsx
 msgid "Retry now"
 msgstr "Retry now"
 
@@ -4480,7 +4480,7 @@ msgstr "Stop {title} for {user}"
 msgid "Create invite link"
 msgstr "Create invite link"
 
-#: src/tv/ExitDialog.tsx
+#: src/components/ExitDialog.tsx
 msgid "Exit Kivo?"
 msgstr "Exit Kivo?"
 

@@ -1,8 +1,8 @@
-import { type Query, type QueryClient, queryOptions, skipToken, useQueryClient } from "@tanstack/react-query";
+import { type Query, type QueryClient, queryOptions, skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { isPackaged } from "@/tv/flag";
-import { apiBaseUrl, sessionToken, unauthorized } from "./client";
+import { apiBaseUrl, client, sessionToken, unauthorized } from "./client";
 import { type ApiPath, apiPaths, libraryGridPaths, listViewPaths, readsPath, workViewPaths } from "./paths";
 import type { EventMessage, EventStreamMessage, SnapshotMessage } from "./schemas";
 import { recheckServer } from "./server";
@@ -385,4 +385,37 @@ export function useLiveEvents(): LiveState {
   }, [queryClient, router]);
 
   return { status, updateAvailable, retryNow: () => connectionRef.current?.retryNow() };
+}
+
+/**
+ * Whether the server doesn't answer, asked once an outage starts and again
+ * at each failed attempt at the socket. The socket can fail while the
+ * server answers, as behind a proxy that doesn't pass sockets on, and
+ * saying it can't be reached then would be wrong. A question still out
+ * when the next attempt fails is waited for, not asked again, as a server
+ * that doesn't answer may take the client's whole timeout to say so. It
+ * asks even when the browser says it's offline, which may be wrong both
+ * ways. Each outage starts with no answer, so one the socket alone has
+ * doesn't inherit an earlier one's.
+ */
+export function useServerSilent(status: LiveStatus): boolean {
+  const outage = status.state === "retrying" ? status.since : undefined;
+  const attempt = status.state === "retrying" ? status.retryAt : undefined;
+  const answer = useQuery({
+    queryKey: ["live", "serverAnswers", outage],
+    queryFn: () =>
+      client.GET("/api/v1/server").then(
+        ({ response }) => response.ok,
+        () => false,
+      ),
+    enabled: outage !== undefined,
+    networkMode: "always",
+    retry: false,
+    gcTime: 0,
+  });
+  const { refetch } = answer;
+  useEffect(() => {
+    if (attempt !== undefined) void refetch({ cancelRefetch: false });
+  }, [attempt, refetch]);
+  return answer.data === false;
 }

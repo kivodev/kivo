@@ -1,9 +1,9 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ModalDialog } from "@/components/ModalDialog";
+import { TvDialogButton } from "@/components/TvDialogButton";
 import { isTv } from "@/tv/flag";
 import { TvFocusable } from "@/tv/focus";
-import { TvDialogButton } from "@/tv/forms/dialog";
 import { focusTv } from "@/tv/spatial";
 
 type Props = {

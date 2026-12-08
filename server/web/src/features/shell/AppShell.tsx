@@ -24,7 +24,7 @@ import { describeProblem } from "@/i18n/problems";
 import { readStored, writeStored } from "@/lib/storage";
 import { isTv } from "@/tv/flag";
 import { ConnectionBanner } from "./ConnectionBanner";
-import { TvShell } from "./tv/TvShell";
+import { TvShell } from "./TvShell";
 
 // On the phone's bottom bar, an entry's label sits small under its icon.
 const navItem =
