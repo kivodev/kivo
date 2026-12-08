@@ -7,6 +7,7 @@ import (
 	"log/slog"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
 	"github.com/mmcdole/kivo/internal/store"
@@ -47,6 +48,9 @@ func (s *Service) planPhotos(ctx context.Context, authors []*providerAuthor) ([]
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
+			if errors.Is(err, disk.ErrFull) {
+				return nil, err
+			}
 			if err != nil {
 				slog.WarnContext(ctx, "metadata: author photo skipped", "author", a.ID, "err", err)
 				break
@@ -78,6 +82,9 @@ func (s *Service) planCastPhotos(ctx context.Context, photos []remotePhoto) ([]p
 		img, err := s.encodeRemote(ctx, personPhoto, ph.image)
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		if errors.Is(err, disk.ErrFull) {
+			return nil, err
 		}
 		if err != nil {
 			slog.WarnContext(ctx, "metadata: person photo skipped", "provider", ph.person.Provider, "person", ph.person.ID, "err", err)

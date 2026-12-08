@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
@@ -35,7 +36,7 @@ const maxTries = 3
 // never replaced. Encoding happens here, before the refresh's transaction,
 // because nothing does I/O inside a transaction. On error, whatever was
 // encoded is left for pruneImages.
-func (s *Service) planArtwork(ctx context.Context, w catalog.Work, f *found, l local) (plan artworkPlan, err error) {
+func (s *Service) planArtwork(ctx context.Context, w catalog.Work, remotes map[string][]remoteImage, l local) (plan artworkPlan, err error) {
 	rows, err := s.q.WorkImages(ctx, w.ID)
 	if err != nil {
 		return plan, err
@@ -47,7 +48,7 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, f *found, l l
 	now := time.Now().UnixMilli()
 	for _, kind := range artworkKinds[w.Kind] {
 		c, have := cur[kind]
-		add, remove, err := s.planKindArtwork(ctx, w, kind, c, have, f, l)
+		add, remove, err := s.planKindArtwork(ctx, w, kind, c, have, remotes[kind], l)
 		if err != nil {
 			return plan, err
 		}
@@ -64,8 +65,8 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, f *found, l l
 
 // planKindArtwork picks one artwork kind in precedence order: an admin's
 // choice, a local file next to the media, an embedded book cover (poster
-// only), then the video provider's images.
-func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind string, cur dbq.Image, have bool, f *found, l local) (*dbq.InsertImageParams, bool, error) {
+// only), then the provider's images.
+func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind string, cur dbq.Image, have bool, remotes []remoteImage, l local) (*dbq.InsertImageParams, bool, error) {
 	if have && cur.Chosen {
 		// An admin's choice stays. Its files are only rebuilt if the cache lost them.
 		if s.present(cur) {
@@ -76,7 +77,7 @@ func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind stri
 			p.Source, p.Origin, p.OriginMtime, p.Chosen = cur.Source, cur.Origin, cur.OriginMtime, true
 			return &p, true, nil
 		}
-		if ctx.Err() != nil || errors.Is(err, ErrUnavailable) {
+		if ctx.Err() != nil || errors.Is(err, ErrUnavailable) || errors.Is(err, disk.ErrFull) {
 			return nil, false, err
 		}
 		slog.WarnContext(ctx, "metadata: chosen artwork can't be made again", "work", w.ID, "kind", kind, "err", err)
@@ -113,10 +114,6 @@ func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind stri
 		slog.WarnContext(ctx, "metadata: cover picture skipped", "file", cov.file.origin(), "err", err)
 	}
 
-	var remotes []remoteImage
-	if f != nil {
-		remotes = f.artwork[kind]
-	}
 	p, gone, err := s.remoteArtwork(ctx, kind, remotes, cur, have)
 	if err != nil {
 		return nil, false, err
@@ -144,7 +141,7 @@ func (s *Service) remoteArtwork(ctx context.Context, kind string, remotes []remo
 		if err == nil {
 			return &p, false, nil
 		}
-		if errors.Is(err, ErrUnavailable) || ctx.Err() != nil || errors.Is(err, media.ErrSourceUnreadable) || errors.Is(err, media.ErrTimeout) {
+		if errors.Is(err, ErrUnavailable) || errors.Is(err, disk.ErrFull) || ctx.Err() != nil || errors.Is(err, media.ErrSourceUnreadable) || errors.Is(err, media.ErrTimeout) {
 			return nil, false, err
 		}
 		// One bad image among a provider's images. Try the next one.

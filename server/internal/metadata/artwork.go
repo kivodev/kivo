@@ -70,7 +70,7 @@ type choice struct {
 func (s *Service) Artwork(ctx context.Context, v users.Viewer, work id.ID, kind string) ([]Artwork, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	w, kinds, err := s.artworkWork(ctx, v, work, kind, "type")
+	w, kinds, err := s.artworkWork(ctx, v, work, kind, "type", true)
 	if err != nil {
 		return nil, err
 	}
@@ -136,9 +136,9 @@ func (s *Service) providerChoices(ctx context.Context, w catalog.Work) (map[stri
 }
 
 // artworkWork checks viewer visibility, loads work, and validates kind against
-// the work's choosable artwork kinds. When fieldName is "type" (listing), an
-// empty kind selects all choosable kinds; otherwise kind is required.
-func (s *Service) artworkWork(ctx context.Context, v users.Viewer, work id.ID, kind, fieldName string) (catalog.Work, []string, error) {
+// the work's choosable artwork kinds. When allowEmpty is set, an empty kind
+// selects all choosable kinds; otherwise kind is required.
+func (s *Service) artworkWork(ctx context.Context, v users.Viewer, work id.ID, kind, fieldName string, allowEmpty bool) (catalog.Work, []string, error) {
 	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
 		return catalog.Work{}, nil, err
 	}
@@ -147,7 +147,7 @@ func (s *Service) artworkWork(ctx context.Context, v users.Viewer, work id.ID, k
 		return catalog.Work{}, nil, notFound(err)
 	}
 	kinds := artworkKinds[w.Kind]
-	if kind == "" && fieldName == "type" {
+	if kind == "" && allowEmpty {
 		return w, kinds, nil
 	}
 	if !slices.Contains(kinds, kind) {
@@ -162,7 +162,7 @@ func (s *Service) artworkWork(ctx context.Context, v users.Viewer, work id.ID, k
 func (s *Service) SelectArtwork(ctx context.Context, v users.Viewer, work id.ID, kind, rawURL string) (Artwork, error) {
 	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
-	if _, _, err := s.artworkWork(ctx, v, work, kind, "/type"); err != nil {
+	if _, _, err := s.artworkWork(ctx, v, work, kind, "/type", false); err != nil {
 		return Artwork{}, err
 	}
 	if !s.video.owns(rawURL) {
@@ -186,7 +186,7 @@ func (s *Service) SelectArtwork(ctx context.Context, v users.Viewer, work id.ID,
 // and the original is kept in the image directory so the cache can be
 // rebuilt. The work must be one the Viewer can see.
 func (s *Service) UploadArtwork(ctx context.Context, v users.Viewer, work id.ID, kind string, data []byte) (Artwork, error) {
-	if _, _, err := s.artworkWork(ctx, v, work, kind, "/type"); err != nil {
+	if _, _, err := s.artworkWork(ctx, v, work, kind, "/type", false); err != nil {
 		return Artwork{}, err
 	}
 	ext := map[string]string{"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}[http.DetectContentType(data)]

@@ -236,7 +236,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 	}
 	s.metadata = metadata.New(db, metadata.Deps{
 		Catalog: s.catalog, Imager: s.ffmpeg, Settings: s.settings, Events: bus, Tasks: s.runner,
-		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"), Problems: s.activity.RecordProblem,
+		CacheDir: boot.CacheDir, ImageDir: filepath.Join(boot.DataDir, "images"), Room: cacheRoom, Problems: s.activity.RecordProblem,
 	}, metadata.Options{
 		Audible: os.Getenv("KIVO_AUDIBLE") != "false", // test-only env switch, intentionally outside server.toml
 		TMDbKey: cmp.Or(boot.TMDbKey, metadata.BuiltinTMDbKey),

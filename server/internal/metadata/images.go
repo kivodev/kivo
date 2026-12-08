@@ -171,13 +171,16 @@ func (s *Service) encodeAs(ctx context.Context, img id.ID, kind string, widths [
 	if err != nil {
 		return dbq.InsertImageParams{}, err
 	}
+	if err := s.room.Check(); err != nil {
+		return dbq.InsertImageParams{}, err
+	}
 	tmp, err := s.encodeTemp()
 	if err != nil {
-		return dbq.InsertImageParams{}, err
+		return dbq.InsertImageParams{}, s.room.Err(err)
 	}
 	src := filepath.Join(tmp, id.New().String()+".src") // a unique name, since two requests may encode one preview at once
 	if err := os.WriteFile(src, data, 0o600); err != nil {
-		return dbq.InsertImageParams{}, err
+		return dbq.InsertImageParams{}, s.room.Err(err)
 	}
 	defer os.Remove(src)
 	p, err := s.encodeFile(ctx, img, kind, widths, src)
@@ -199,9 +202,12 @@ func (s *Service) encodeTemp() (string, error) {
 // widths. src is an image, or a media file with an embedded cover. It
 // computes the blurhash and renames the files into the cache under img.
 func (s *Service) encodeFile(ctx context.Context, img id.ID, kind string, widths []int, src string) (dbq.InsertImageParams, error) {
+	if err := s.room.Check(); err != nil {
+		return dbq.InsertImageParams{}, err
+	}
 	tmp, err := s.encodeTemp()
 	if err != nil {
-		return dbq.InsertImageParams{}, err
+		return dbq.InsertImageParams{}, s.room.Err(err)
 	}
 	name := id.New().String()
 
@@ -220,7 +226,7 @@ func (s *Service) encodeFile(ctx context.Context, img id.ID, kind string, widths
 		if errors.Is(err, media.ErrSourceCorrupt) || errors.Is(err, media.ErrUnsupported) {
 			return dbq.InsertImageParams{}, fmt.Errorf("%w: %w", ErrBadImage, err)
 		}
-		return dbq.InsertImageParams{}, err
+		return dbq.InsertImageParams{}, s.room.Err(err)
 	}
 	hash, err := blurhash(tiny)
 	if err != nil {
@@ -231,12 +237,13 @@ func (s *Service) encodeFile(ctx context.Context, img id.ID, kind string, widths
 		dst := s.path(img, o.Width)
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			removeOuts()
-			return dbq.InsertImageParams{}, err
+			s.deleteFiles(img, kind)
+			return dbq.InsertImageParams{}, s.room.Err(err)
 		}
 		if err := os.Rename(o.Path, dst); err != nil {
 			removeOuts()
 			s.deleteFiles(img, kind)
-			return dbq.InsertImageParams{}, err
+			return dbq.InsertImageParams{}, s.room.Err(err)
 		}
 	}
 	return dbq.InsertImageParams{ID: img, Kind: kind, Blurhash: hash}, nil

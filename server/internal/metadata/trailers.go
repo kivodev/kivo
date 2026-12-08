@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
 	"github.com/mmcdole/kivo/internal/store"
@@ -82,7 +83,7 @@ func (s *Service) fetchThumbnail(ctx context.Context, w catalog.Work, t catalog.
 			return nil, false, ctx.Err()
 		case errors.Is(err, ErrNotFound):
 			continue // the video has no thumbnail this large
-		case errors.Is(err, ErrUnavailable):
+		case errors.Is(err, ErrUnavailable), errors.Is(err, disk.ErrFull):
 			return nil, false, err
 		case err != nil:
 			slog.WarnContext(ctx, "metadata: trailer thumbnail skipped", "work", w.ID, "err", err)

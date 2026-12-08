@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/metadata/dbq"
@@ -121,7 +122,7 @@ func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 			}
 		case errors.Is(err, catalog.ErrNotFound):
 			return nil // the work was merged or deleted meanwhile
-		case err == nil || ctx.Err() != nil:
+		case err == nil || ctx.Err() != nil || errors.Is(err, disk.ErrFull):
 			return err
 		}
 		slog.WarnContext(ctx, "metadata: refresh failed", "work", work, "err", err)
@@ -179,40 +180,48 @@ func (s *Service) planRefresh(ctx context.Context, w catalog.Work, fr freshness)
 	if err != nil {
 		return refreshPlan{}, err
 	}
-	f, err := s.fromProviders(ctx, w, lang, country, fr)
-	if err != nil {
-		return refreshPlan{}, err
-	}
 	l, err := s.fromLocal(ctx, w)
 	if err != nil {
 		return refreshPlan{}, err
 	}
-	var out refreshPlan
-	switch w.Kind {
-	case catalog.KindBook:
-		b, err := s.describeBook(ctx, w, country, fr)
-		if err != nil {
+	if w.Kind == catalog.KindBook {
+		return s.planBookRefresh(ctx, w, country, fr, l)
+	}
+	f, err := s.fromProviders(ctx, w, lang, country, fr)
+	if err != nil {
+		return refreshPlan{}, err
+	}
+	out := refreshPlan{meta: merge(w, f, l.nfo, country)}
+	var remotes map[string][]remoteImage
+	if f != nil {
+		remotes = f.artwork
+		if out.photos, err = s.planCastPhotos(ctx, credited(w, out.meta, f.photos)); err != nil {
 			return refreshPlan{}, err
-		}
-		out.meta, l.cover, f, out.later = b.meta, b.cover, b.found, b.later
-		if out.photos, err = s.planPhotos(ctx, b.authors); err != nil {
-			return refreshPlan{}, err
-		}
-	default:
-		out.meta = merge(w, f, l.nfo, country)
-		if f != nil {
-			if out.photos, err = s.planCastPhotos(ctx, credited(w, out.meta, f.photos)); err != nil {
-				return refreshPlan{}, err
-			}
 		}
 	}
 	if out.trailers, err = s.planTrailers(ctx, w, out.meta); err != nil {
 		return refreshPlan{}, err
 	}
-	if out.artwork, err = s.planArtwork(ctx, w, f, l); err != nil {
+	if out.artwork, err = s.planArtwork(ctx, w, remotes, l); err != nil {
 		return refreshPlan{}, err
 	}
 	if out.coll, err = s.planCollectionArt(ctx, f); err != nil {
+		return refreshPlan{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) planBookRefresh(ctx context.Context, w catalog.Work, country string, fr freshness, l local) (refreshPlan, error) {
+	b, err := s.describeBook(ctx, w, country, fr)
+	if err != nil {
+		return refreshPlan{}, err
+	}
+	l.cover = b.cover
+	out := refreshPlan{meta: b.meta, later: b.later}
+	if out.photos, err = s.planPhotos(ctx, b.authors); err != nil {
+		return refreshPlan{}, err
+	}
+	if out.artwork, err = s.planArtwork(ctx, w, b.remotes, l); err != nil {
 		return refreshPlan{}, err
 	}
 	return out, nil

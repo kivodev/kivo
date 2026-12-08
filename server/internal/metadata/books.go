@@ -175,7 +175,7 @@ func plainText(s string) string {
 type bookDescription struct {
 	meta    *catalog.WorkMetadata
 	cover   *embeddedCover
-	found   *found // holds the provider's cover
+	remotes map[string][]remoteImage // holds the provider's cover
 	authors []*providerAuthor
 	// later is the provider's outage, if any. The refresh then writes what
 	// the files say, keeps what the provider gave before, and runs again.
@@ -204,7 +204,7 @@ func (s *Service) describeBook(ctx context.Context, w catalog.Work, country stri
 	}
 	fillBook(m, b, provAudible)
 	if b != nil && b.Cover != nil {
-		out.found = &found{artwork: map[string][]remoteImage{artworkPoster: {{provider: provAudible, url: *b.Cover}}}}
+		out.remotes = map[string][]remoteImage{artworkPoster: {{provider: provAudible, url: *b.Cover}}}
 	}
 	for _, a := range authors {
 		for _, ids := range m.Book.AuthorIDs {
@@ -377,7 +377,7 @@ func (s *Service) keepBook(ctx context.Context, w catalog.Work, out *bookDescrip
 	}
 	for _, r := range rows {
 		if r.Kind == artworkPoster && r.Source == sourceProvider {
-			out.found = &found{artwork: map[string][]remoteImage{artworkPoster: {{provider: provAudible, url: r.Origin}}}}
+			out.remotes = map[string][]remoteImage{artworkPoster: {{provider: provAudible, url: r.Origin}}}
 		}
 	}
 	return nil

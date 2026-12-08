@@ -242,6 +242,7 @@ func newEnvWith(t *testing.T, img Imager) *env {
 		Audible: true, TMDbKey: "tmdb-key",
 	})
 	e.s.fetcher.get = fixtureGetter{e.fx}
+	e.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return e
 }
 

@@ -20,6 +20,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 )
 
@@ -281,5 +282,24 @@ func TestPruneImages(t *testing.T) {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("%s removed: %v", p, err)
 		}
+	}
+}
+
+func TestRefreshFullDiskDoesNotMarkFailed(t *testing.T) {
+	e := newEnv(t)
+	_, folder := e.b.Library(catalog.Movies)
+	w := e.movie(folder, duneRel)
+
+	e.s.room.Free = func(string) (uint64, error) { return 0, nil }
+	err := e.s.refreshWork(ctx, w)
+	if !errors.Is(err, disk.ErrFull) {
+		t.Fatalf("refreshWork err = %v; want disk.ErrFull", err)
+	}
+	failed, err := e.s.failedRefreshes(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(failed) != 0 {
+		t.Fatalf("failedRefreshes = %+v; want none", failed)
 	}
 }
