@@ -13,8 +13,8 @@ import (
 const FingerprintVersion = 1
 
 // Fingerprint is what fingerprinting a file found, as its result keeps it.
-// Head is set if the file is the first part of its version, and Tail if it
-// is the last. Both are nil when the file has no audio to fingerprint.
+// Both Head and Tail are set when the file has audio, and nil when it has
+// none to fingerprint.
 type Fingerprint struct {
 	Head *Window `json:"head,omitempty"`
 	Tail *Window `json:"tail,omitempty"`

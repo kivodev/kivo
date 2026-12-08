@@ -13,6 +13,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/markers/detect"
+	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/tasks"
 )
@@ -39,6 +40,92 @@ func (s *Service) Placed(ctx context.Context, tx *store.Tx, lib catalog.Library,
 	}
 	tx.AfterCommit(func() { s.deps.Tasks.Enqueue(TaskFindMarkers, files...) })
 	return nil
+}
+
+// find finds one episode file's markers. It fingerprints the file, unless
+// its library finds no markers or the file is fingerprinted already. Then
+// it decides the file's season once none of the season's other files is
+// still to be read. A file fingerprinted before is decided at once, because
+// a later read may never have decided its season. A file the media package
+// can't read is recorded as failed. It isn't read again until it changes,
+// and it counts as read for its season.
+func (s *Service) find(ctx context.Context, file id.ID) error {
+	f, err := s.deps.Catalog.File(ctx, file)
+	switch {
+	case errors.Is(err, catalog.ErrNotFound):
+		return nil // deleted, or merged into a gone file by a move
+	case err != nil:
+		return err
+	case !f.Present || f.Probe.Duration <= 0 || !s.deps.Media.Chromaprint(ctx):
+		return nil
+	}
+	if settled, err := s.settled(ctx, f.ID, detect.RulesVersion); settled || err != nil {
+		return err
+	}
+	ep, err := s.q.FileSeason(ctx, f.ID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil // not an episode's
+	}
+	if err != nil {
+		return err
+	}
+	lib, err := s.deps.Catalog.Library(ctx, f.Library)
+	if err != nil || lib.Markers == catalog.Never {
+		return err
+	}
+	if !s.fingerprinted(f.ID, f.Generation) {
+		if err := s.room.Check(); err != nil {
+			return err
+		}
+		fp, err := s.fingerprint(ctx, f, ep.OriginalLanguage)
+		switch {
+		case ctx.Err() != nil:
+			return ctx.Err() // the task stopped or the window closed, which isn't the file's failure
+		case errors.Is(err, media.ErrSourceCorrupt), errors.Is(err, media.ErrUnsupported):
+			err = s.fail(ctx, f, err)
+		case err == nil:
+			err = s.keepFingerprint(ctx, f, fp)
+		}
+		if err != nil {
+			return err
+		}
+		if waiting, err := s.waiting(ctx, ep.SeasonID); waiting || err != nil {
+			return err // the season's last file to be read decides it
+		}
+	}
+	return s.decide(ctx, ep.SeasonID)
+}
+
+// settled reports whether a file's markers are decided at its generation
+// by rules, or failed at it.
+func (s *Service) settled(ctx context.Context, file id.ID, rules int64) (bool, error) {
+	return s.q.Settled(ctx, dbq.SettledParams{ID: file, Rules: rules})
+}
+
+// waiting reports whether any of a season's files is still to be read,
+// meaning it is neither fingerprinted nor failed. It reads the season's file
+// list directly rather than loading full catalog.File records for every
+// episode.
+func (s *Service) waiting(ctx context.Context, season id.ID) (bool, error) {
+	_, rows, err := s.seasonRows(ctx, season)
+	if err != nil || len(rows) == 0 {
+		return false, err
+	}
+	seen := make(map[id.ID]bool, len(rows))
+	for _, row := range rows {
+		if seen[row.ID] {
+			continue
+		}
+		seen[row.ID] = true
+		if s.fingerprinted(row.ID, row.Generation) {
+			continue
+		}
+		failed, err := s.settled(ctx, row.ID, -1) // no rules version is -1, so only a failure counts
+		if err != nil || !failed {
+			return !failed, err
+		}
+	}
+	return false, nil
 }
 
 // fail records that a file's fingerprint failed at its generation, with
@@ -198,24 +285,4 @@ func storeFile(ctx context.Context, q *dbq.Queries, f seasonFile, found []detect
 	return q.SetDecided(ctx, dbq.SetDecidedParams{
 		FileID: f.ID, Generation: f.Generation, Rules: detect.RulesVersion, State: state, UpdatedAt: time.Now().UnixMilli(),
 	})
-}
-
-// pruneMarkers removes the markers and decisions recorded for files at an
-// older generation than the file's current one. It works a batch at a time
-// and returns how many rows it removed.
-func (s *Service) pruneMarkers(ctx context.Context) (int64, error) {
-	var total int64
-	for _, prune := range []func(*dbq.Queries, context.Context, int64) (int64, error){(*dbq.Queries).PruneMarkers, (*dbq.Queries).PruneDecided} {
-		err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
-			n, err := prune(dbq.New(tx), ctx, store.BatchSize)
-			if err == nil {
-				tx.AfterCommit(func() { total += n })
-			}
-			return int(n), err
-		})
-		if err != nil {
-			return total, err
-		}
-	}
-	return total, nil
 }

@@ -12,14 +12,53 @@ import (
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 )
 
-// Markers returns a version's chapters and its markers, for a play of
-// work. For each kind, an episode's
-// markers come from an admin, or else from what detection found in its
-// files, or else from its chapters. Each marker is moved onto the version's
-// timeline. An admin's marker with no end says the episode has no marker
-// of that kind.
+// MarkerKind is the part of a video a marker's "Skip" button skips.
+type MarkerKind string
+
+const (
+	NoMarker      MarkerKind = ""
+	IntroMarker   MarkerKind = "intro"
+	RecapMarker   MarkerKind = "recap"
+	CreditsMarker MarkerKind = "credits"
+)
+
+// MarkerSource is where a marker comes from.
+type MarkerSource string
+
+// A marker comes from the file's own named chapters, from its season's
+// audio and pictures, or from an admin.
+const (
+	ChapterSource     MarkerSource = "chapter"
+	FingerprintSource MarkerSource = "fingerprint"
+	ManualSource      MarkerSource = "manual"
+)
+
+// Marker is a part of a version's timeline a player offers to skip.
+type Marker struct {
+	Kind       MarkerKind
+	Start, End time.Duration
+	Source     MarkerSource
+	// Final is set on final credits. Only a next-episode preview, or
+	// nothing, follows them to the end of the version.
+	Final bool
+}
+
+// Markers returns a version's chapters and its markers, for a play of work.
+// For each kind, an episode's markers come from an admin, or else from what
+// detection found in its file, or else from its chapters. An admin's marker
+// with no end says the episode has no marker of that kind.
 func (s *Service) Markers(ctx context.Context, work id.ID, parts []catalog.File) ([]catalog.Chapter, []Marker) {
 	return s.markersFor(ctx, s.workKind(ctx, work), parts)
+}
+
+// workKind returns a work's kind. It returns "" when the work can't be
+// read, which gives its plays no markers.
+func (s *Service) workKind(ctx context.Context, work id.ID) catalog.WorkKind {
+	w, err := s.deps.Catalog.Work(ctx, work)
+	if err != nil {
+		return ""
+	}
+	return w.Kind
 }
 
 func (s *Service) markersFor(ctx context.Context, kind catalog.WorkKind, parts []catalog.File) ([]catalog.Chapter, []Marker) {

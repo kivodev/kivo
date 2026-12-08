@@ -13,7 +13,7 @@ import (
 )
 
 // seasonFiles is a season and its episodes' files, which the season's
-// detect-markers job decides together.
+// find-markers job decides together.
 type seasonFiles struct {
 	id     id.ID
 	number int

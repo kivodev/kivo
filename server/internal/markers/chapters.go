@@ -1,7 +1,6 @@
 package markers
 
 import (
-	"context"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -9,43 +8,11 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/id"
 )
 
-// MarkerKind is the part of a video a marker's "Skip" button skips.
-type MarkerKind string
-
-const (
-	NoMarker      MarkerKind = ""
-	IntroMarker   MarkerKind = "intro"
-	RecapMarker   MarkerKind = "recap"
-	CreditsMarker MarkerKind = "credits"
-	// previewMarker is a next-episode preview. It gets no marker of its
-	// own. It is tracked so that credits followed only by a preview are
-	// still final.
-	previewMarker MarkerKind = "preview"
-)
-
-// MarkerSource is where a marker comes from.
-type MarkerSource string
-
-// A marker comes from the file's own named chapters, from its season's
-// audio and pictures, or from an admin.
-const (
-	ChapterSource     MarkerSource = "chapter"
-	FingerprintSource MarkerSource = "fingerprint"
-	ManualSource      MarkerSource = "manual"
-)
-
-// Marker is a part of a version's timeline a player offers to skip.
-type Marker struct {
-	Kind       MarkerKind
-	Start, End time.Duration
-	Source     MarkerSource
-	// Final is set on final credits. Only a next-episode preview, or
-	// nothing, follows them to the end of the version.
-	Final bool
-}
+// previewMarker is a next-episode preview. It gets no marker of its own.
+// It is tracked so that credits followed only by a preview are still final.
+const previewMarker MarkerKind = "preview"
 
 // The limits of the chapter-name rule.
 const (
@@ -76,16 +43,6 @@ func kindsFor(work catalog.WorkKind) []MarkerKind {
 		return []MarkerKind{CreditsMarker}
 	}
 	return nil
-}
-
-// workKind returns a work's kind. It returns "" when the work can't be
-// read, which gives its plays no markers.
-func (s *Service) workKind(ctx context.Context, work id.ID) catalog.WorkKind {
-	w, err := s.deps.Catalog.Work(ctx, work)
-	if err != nil {
-		return ""
-	}
-	return w.Kind
 }
 
 // chapters returns a version's chapters on its timeline, and its markers,
