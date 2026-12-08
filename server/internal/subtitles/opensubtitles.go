@@ -2,19 +2,27 @@ package subtitles
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
+
+	"golang.org/x/text/language"
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/fault"
+	"github.com/mmcdole/kivo/internal/media"
 )
 
 const (
@@ -393,8 +401,176 @@ func (o *openSubtitles) refused(st config.Settings) string {
 	return ""
 }
 
-// Refused says what OpenSubtitles refuses of the saved credentials: "key",
-// "account", or "" while it refuses neither.
-func (s *Service) Refused() string {
-	return s.openSubtitles.refused(s.deps.Settings.Get())
+// openSubtitlesRegions are the regional languages OpenSubtitles
+// distinguishes. Any other region searches its base language.
+var openSubtitlesRegions = []string{"pt-br", "pt-pt", "zh-cn", "zh-tw"}
+
+// openSubtitlesLanguage returns the language code OpenSubtitles uses for a
+// tag.
+func openSubtitlesLanguage(tag language.Tag) string {
+	if t := strings.ToLower(tag.String()); slices.Contains(openSubtitlesRegions, t) {
+		return t
+	}
+	return media.BaseLanguage(tag.String())
+}
+
+type osSearch struct {
+	Data []struct {
+		Attributes struct {
+			Language         string `json:"language"`
+			DownloadCount    int    `json:"download_count"`
+			HearingImpaired  bool   `json:"hearing_impaired"`
+			ForeignPartsOnly bool   `json:"foreign_parts_only"`
+			Release          string `json:"release"`
+			MoviehashMatch   bool   `json:"moviehash_match"`
+			Files            []struct {
+				FileID int `json:"file_id"`
+			} `json:"files"`
+		} `json:"attributes"`
+	} `json:"data"`
+}
+
+// search runs one search and caches it, for a week when it found nothing
+// and for a day otherwise. Parameters go in alphabetical order, as
+// OpenSubtitles asks, so equal searches share a cache entry. An expired
+// search is still served while OpenSubtitles is down.
+func (o *openSubtitles) search(ctx context.Context, a *account, params url.Values) ([]SubtitleResult, error) {
+	q := params.Encode()
+	o.mu.Lock()
+	c, cached := o.searches[q]
+	o.mu.Unlock()
+	if cached && time.Now().Before(c.expires) {
+		return slices.Clone(c.results), nil
+	}
+	results, ttl, err := o.searchRemote(ctx, a, q)
+	if errors.Is(err, ErrUnavailable) && cached {
+		return slices.Clone(c.results), nil // while OpenSubtitles is down, an expired answer is better than none
+	}
+	if err != nil {
+		return nil, err
+	}
+	now := time.Now()
+	o.mu.Lock()
+	for k, c := range o.searches {
+		if now.Sub(c.expires) > keepStale {
+			delete(o.searches, k)
+		}
+	}
+	o.searches[q] = cachedSearch{results: results, expires: now.Add(ttl)}
+	o.mu.Unlock()
+	return slices.Clone(results), nil
+}
+
+// searchRemote asks OpenSubtitles for a search, and returns its results
+// and how long to cache them.
+func (o *openSubtitles) searchRemote(ctx context.Context, a *account, q string) ([]SubtitleResult, time.Duration, error) {
+	if err := o.down(); err != nil {
+		return nil, 0, err
+	}
+	if err := o.limit.Wait(ctx); err != nil {
+		return nil, 0, err
+	}
+	resp, err := o.get.Get(ctx, openSubtitlesAPI+"/subtitles?"+q, a.header())
+	switch {
+	case ctx.Err() != nil:
+		return nil, 0, ctx.Err()
+	case errors.Is(err, egress.ErrRefused) || errors.Is(err, egress.ErrTooLarge):
+		return nil, 0, err // the problem is this response, not OpenSubtitles as a whole
+	case err != nil:
+		return nil, 0, o.failed(0, err)
+	}
+	switch {
+	case resp.Status == http.StatusOK:
+		o.limit.Recovered()
+		return searchResults(resp.Body)
+	case resp.Status == http.StatusNotFound:
+		o.limit.Recovered()
+		return nil, ttlNotFound, nil
+	case resp.Status == http.StatusForbidden:
+		return nil, 0, o.reject()
+	case resp.Status == http.StatusTooManyRequests || resp.Status >= 500:
+		return nil, 0, o.failed(resp.RetryAfter(), fmt.Errorf("status %d", resp.Status))
+	}
+	return nil, 0, fmt.Errorf("the OpenSubtitles search answered %d", resp.Status)
+}
+
+// searchResults reads a search's answer, and returns its results and how
+// long to cache them.
+func searchResults(body []byte) ([]SubtitleResult, time.Duration, error) {
+	var r osSearch
+	if err := json.Unmarshal(body, &r); err != nil {
+		return nil, 0, err
+	}
+	var out []SubtitleResult
+	for _, d := range r.Data {
+		a := d.Attributes
+		if len(a.Files) == 0 {
+			continue
+		}
+		tag, err := language.Parse(a.Language)
+		if err != nil {
+			continue
+		}
+		r := SubtitleResult{
+			Language: tag.String(), Release: a.Release, HearingImpaired: a.HearingImpaired, Forced: a.ForeignPartsOnly,
+			Downloads: a.DownloadCount, HashMatch: a.MoviehashMatch,
+		}
+		r.ID = subtitleResultID(a.Files[0].FileID, r)
+		out = append(out, r)
+	}
+	if len(r.Data) == 0 {
+		return out, ttlNoSubtitles, nil
+	}
+	return out, ttlSearch, nil
+}
+
+// subtitleResultID encodes what a later download needs into the result ID
+// the client sends back. It holds the provider's file ID, the language,
+// the flags and the release, in the form "123.en.hi.forced~" followed by
+// the release in unpadded URL-safe base64.
+func subtitleResultID(file int, r SubtitleResult) string {
+	s := strconv.Itoa(file) + "." + r.Language
+	if r.HearingImpaired {
+		s += ".hi"
+	}
+	if r.Forced {
+		s += ".forced"
+	}
+	if r.Release != "" {
+		s += "~" + base64.RawURLEncoding.EncodeToString([]byte(r.Release))
+	}
+	return s
+}
+
+// maxRelease bounds the release a result ID carries back, in bytes.
+const maxRelease = 255
+
+// parseSubtitleResult reads a subtitleResultID back.
+func parseSubtitleResult(s string) (int, SubtitleResult, bool) {
+	head, release, _ := strings.Cut(s, "~")
+	b, err := base64.RawURLEncoding.DecodeString(release)
+	if err != nil || len(b) > maxRelease || !utf8.Valid(b) {
+		return 0, SubtitleResult{}, false
+	}
+	parts := strings.Split(head, ".")
+	file, err := strconv.Atoi(parts[0])
+	if err != nil || file <= 0 || len(parts) < 2 {
+		return 0, SubtitleResult{}, false
+	}
+	tag, err := language.Parse(parts[1])
+	if err != nil {
+		return 0, SubtitleResult{}, false
+	}
+	r := SubtitleResult{ID: s, Language: tag.String(), Release: strings.TrimSpace(string(b))}
+	for _, flag := range parts[2:] {
+		switch flag {
+		case "hi":
+			r.HearingImpaired = true
+		case "forced":
+			r.Forced = true
+		default:
+			return 0, SubtitleResult{}, false
+		}
+	}
+	return file, r, true
 }

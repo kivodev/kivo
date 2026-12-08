@@ -15,6 +15,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/media/subtitle"
+	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/transcode"
 )
 
@@ -87,8 +88,8 @@ func (s *planner) findSubtitleFile(f catalog.File, track id.ID) (catalog.Subtitl
 // styled is a file's styled-subtitle preparation. A play reads it when it
 // starts and keeps it for its whole length.
 type styled struct {
-	ok    bool
-	fonts []string // the fonts' paths in the store
+	subtitles.Extracted
+	ok bool
 }
 
 // styledOf reads a file's styled-subtitle preparation, if it has an
@@ -99,12 +100,12 @@ func (s *planner) styledOf(ctx context.Context, f catalog.File) styled {
 	}) {
 		return styled{}
 	}
-	fonts, ok, err := s.deps.Subtitles.Styled(ctx, f.ID)
+	ex, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: styled subtitles", "file", f.ID, "err", err)
 		return styled{}
 	}
-	return styled{ok: ok, fonts: fonts}
+	return styled{Extracted: ex, ok: ok}
 }
 
 // prepared reports whether an embedded track is ready to be drawn by the
@@ -162,7 +163,7 @@ func (s *planner) burnIn(ctx context.Context, c *choice, t TrackDecision) (*medi
 		return nil, nil, fmt.Errorf("the prepared subtitle track %d of %s is gone", t.Index, f.ID)
 	}
 	if format == media.ASS {
-		return &media.SubtitleRef{Path: p}, c.styled.fonts, nil
+		return &media.SubtitleRef{Path: p}, c.styled.FontPaths, nil
 	}
 	return &media.SubtitleRef{Path: p}, nil, nil
 }
@@ -193,7 +194,7 @@ func (s *planner) externalSubtitles(ctx context.Context, f catalog.File, st styl
 			_, d.Ready = s.extracted(ctx, f.ID, t.Index, format)
 			if format == media.ASS {
 				d.Ready = d.Ready && st.ok
-				d.Fonts = fontHashes(st.fonts)
+				d.Fonts = st.FontHashes
 			}
 		}
 		out = append(out, d)
@@ -227,16 +228,6 @@ func (s *planner) textTracks(ctx context.Context, c *choice) []transcode.TextTra
 		if i >= 0 && formatOf(c.input.Source.Subtitles[i].Codec).Text() {
 			out = append(out, s.textTrack(ctx, c, t.Track))
 		}
-	}
-	return out
-}
-
-// fontHashes returns the SHA-256 hashes of fonts in the store, taken from
-// their paths.
-func fontHashes(paths []string) []string {
-	out := make([]string, len(paths))
-	for i, p := range paths {
-		out[i], _, _ = strings.Cut(filepath.Base(p), ".")
 	}
 	return out
 }

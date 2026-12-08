@@ -78,29 +78,37 @@ func (s *Service) Subtitle(ctx context.Context, file id.ID, track int, format me
 	return p, true, nil
 }
 
-// Styled reports whether a file's ASS tracks are prepared for styled
-// drawing, and returns the paths of the fonts they use. They're prepared
-// when the file's subtitles are extracted at its current generation and
-// every font the result lists is in the store. Each path's last element is
-// the font's SHA-256 and extension, which is the same for every file that
-// has the font. Calling Styled never extracts a file.
-func (s *Service) Styled(ctx context.Context, file id.ID) ([]string, bool, error) {
+// Extracted describes a file's prepared subtitle extraction.
+type Extracted struct {
+	FontHashes []string
+	FontPaths  []string
+}
+
+// Extracted reports whether a file's embedded subtitles are extracted at
+// its current generation with every font they list in the store, and
+// returns those fonts' SHA-256 hashes and stored paths. Calling Extracted
+// never extracts a file.
+func (s *Service) Extracted(ctx context.Context, file id.ID) (Extracted, bool, error) {
 	cur, err := s.deps.Catalog.Generation(ctx, file)
 	if err != nil {
-		return nil, false, err
+		return Extracted{}, false, err
 	}
 	names, ok, err := s.storedFonts(file, cur)
 	if !ok || err != nil {
-		return nil, false, err
+		return Extracted{}, false, err
 	}
 	if len(names) == 0 {
-		return nil, true, nil
+		return Extracted{}, true, nil
 	}
-	paths := make([]string, len(names))
+	out := Extracted{
+		FontHashes: make([]string, len(names)),
+		FontPaths:  make([]string, len(names)),
+	}
 	for i, n := range names {
-		paths[i] = s.fontPath(n)
+		out.FontHashes[i] = fontHash(n)
+		out.FontPaths[i] = s.fontPath(n)
 	}
-	return paths, true, nil
+	return out, true, nil
 }
 
 // complete reports whether a file's subtitles are extracted at a
@@ -177,6 +185,12 @@ func (s *Service) fontFile(hash string) (string, bool) {
 // fontPath is where the store keeps a font, given its name in the store.
 func (s *Service) fontPath(name string) string {
 	return filepath.Join(s.deps.CacheDir, fontStore, name[:2], name)
+}
+
+// fontHash is the SHA-256 hex hash of a font's store name.
+func fontHash(name string) string {
+	hash, _, _ := strings.Cut(name, ".")
+	return hash
 }
 
 // allFontsStored reports whether the store has every font a result lists.

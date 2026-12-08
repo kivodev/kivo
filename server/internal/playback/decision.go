@@ -51,7 +51,7 @@ type SubtitleSource struct {
 	OwnFile bool        // the track is a file next to the video, or one downloaded for it
 	// Prepared means an embedded track's extraction is made and, for ASS,
 	// every font it uses is ready to serve (the subtitles package's
-	// Styled). The client can then draw it from a file. Otherwise a play
+	// Extracted). The client can then draw it from a file. Otherwise a play
 	// carries a text track in the stream as plain WebVTT, and burns in a
 	// PGS track.
 	Prepared bool

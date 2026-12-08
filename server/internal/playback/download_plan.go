@@ -217,14 +217,13 @@ func (s *Downloads) externalSubtitlesToExtract(ctx context.Context, c *choice) b
 		_, embedded := embeddedSubtitle(f, d.Track)
 		return embedded && !d.Ready
 	})
-	return waits && !s.extractedAll(ctx, f)
+	return waits && !c.styled.ok && !s.extractedAll(ctx, f)
 }
 
 // extractedAll reports whether a file's subtitle extraction has run and
-// every font it lists is in the store. It uses Styled's answer, which
-// covers the whole extraction.
+// every font it lists is in the store.
 func (s *Downloads) extractedAll(ctx context.Context, f catalog.File) bool {
-	_, ok, err := s.deps.Subtitles.Styled(ctx, f.ID)
+	_, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "err", err)
 	}

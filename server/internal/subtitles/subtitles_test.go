@@ -242,8 +242,8 @@ func TestSubtitles(t *testing.T) {
 	if _, ok, err := f.s.Subtitle(ctx, f.file, 2, "vtt"); ok || err != nil {
 		t.Fatalf("before extraction: %v %v", ok, err)
 	}
-	if _, ok, err := f.s.Styled(ctx, f.file); ok || err != nil {
-		t.Fatalf("styled before extraction: %v %v", ok, err)
+	if _, ok, err := f.s.Extracted(ctx, f.file); ok || err != nil {
+		t.Fatalf("extracted before extraction: %v %v", ok, err)
 	}
 	if a := f.tk.take(); len(a) != 0 {
 		t.Fatalf("a look asked for %+v", a)
@@ -279,11 +279,11 @@ func TestSubtitles(t *testing.T) {
 			t.Errorf("track %d as %s is there", c.track, c.format)
 		}
 	}
-	fonts, ok, err := f.s.Styled(ctx, f.file)
-	if !ok || err != nil || len(fonts) != 1 || filepath.Base(fonts[0]) != fontSHA+".ttf" {
-		t.Fatalf("styled %v %q %v", ok, fonts, err)
+	ex, ok, err := f.s.Extracted(ctx, f.file)
+	if !ok || err != nil || len(ex.FontPaths) != 1 || filepath.Base(ex.FontPaths[0]) != fontSHA+".ttf" || !slices.Equal(ex.FontHashes, []string{fontSHA}) {
+		t.Fatalf("extracted %v %+v %v", ok, ex, err)
 	}
-	if p, ok := f.s.fontFile(fontSHA); !ok || p != fonts[0] {
+	if p, ok := f.s.fontFile(fontSHA); !ok || p != ex.FontPaths[0] {
 		t.Fatalf("the font by its hash: %q %v", p, ok)
 	}
 	for _, bad := range []string{strings.Repeat("0", 64), "../" + fontSHA[3:], "*", fontSHA[:63]} {
@@ -319,14 +319,14 @@ func TestStyledNeedsEveryFont(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(f.cache, fontStore)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.s.Styled(ctx, f.file); ok || err != nil {
-		t.Fatalf("styled without its font: %v %v", ok, err)
+	if _, ok, err := f.s.Extracted(ctx, f.file); ok || err != nil {
+		t.Fatalf("extracted without its font: %v %v", ok, err)
 	}
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
-	if fonts, ok, _ := f.s.Styled(ctx, f.file); len(f.m.subtitles) != 2 || !ok || len(fonts) != 1 {
-		t.Fatalf("extracted %d times; styled %v %q", len(f.m.subtitles), ok, fonts)
+	if ex, ok, _ := f.s.Extracted(ctx, f.file); len(f.m.subtitles) != 2 || !ok || len(ex.FontPaths) != 1 {
+		t.Fatalf("extracted %d times; got %v %+v", len(f.m.subtitles), ok, ex)
 	}
 	if _, err := os.Stat(f.s.fontPath(fontSHA + ".ttf")); err != nil {
 		t.Fatal(err)
@@ -352,8 +352,8 @@ func TestFontsAreTheRecordedOnes(t *testing.T) {
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
-	if fonts, ok, err := f.s.Styled(ctx, f.file); !ok || err != nil || len(fonts) != 0 {
-		t.Fatalf("styled %v %q %v, want no fonts", ok, fonts, err)
+	if ex, ok, err := f.s.Extracted(ctx, f.file); !ok || err != nil || len(ex.FontPaths) != 0 || len(ex.FontHashes) != 0 {
+		t.Fatalf("extracted %v %+v %v, want no fonts", ok, ex, err)
 	}
 	if _, ok := f.s.fontFile(other); ok {
 		t.Fatal("stored under a hash its bytes don't have")
@@ -374,11 +374,11 @@ func TestFontsAreShared(t *testing.T) {
 	}
 	var want string
 	for _, file := range []id.ID{first, second} {
-		fonts, ok, err := f.s.Styled(ctx, file)
-		if err != nil || !ok || len(fonts) != 1 || (want != "" && fonts[0] != want) {
-			t.Fatalf("fonts %q %v %v, want one shared", fonts, ok, err)
+		ex, ok, err := f.s.Extracted(ctx, file)
+		if err != nil || !ok || len(ex.FontPaths) != 1 || (want != "" && ex.FontPaths[0] != want) {
+			t.Fatalf("fonts %+v %v %v, want one shared", ex, ok, err)
 		}
-		want = fonts[0]
+		want = ex.FontPaths[0]
 		if b, err := os.ReadFile(want); err != nil || fmt.Sprintf("%x", sha256.Sum256(b)) != fontSHA {
 			t.Fatalf("font %q %v", b, err)
 		}
@@ -474,8 +474,8 @@ func TestCorruptFilesFail(t *testing.T) {
 	if _, ok, _ := f.s.Subtitle(ctx, f.file, 2, "vtt"); ok {
 		t.Error("a subtitle of a corrupt file")
 	}
-	if _, ok, err := f.s.Styled(ctx, f.file); ok || err != nil {
-		t.Errorf("styled %v %v, want not prepared", ok, err)
+	if _, ok, err := f.s.Extracted(ctx, f.file); ok || err != nil {
+		t.Errorf("extracted %v %v, want not prepared", ok, err)
 	}
 
 	// The prune keeps its failure, even though it has no result.
@@ -702,9 +702,9 @@ func TestDeletedCacheIsRebuilt(t *testing.T) {
 			if _, ok, _ := f.s.Subtitle(ctx, f.file, 2, "vtt"); !ok {
 				t.Error("subtitles not rebuilt")
 			}
-			if fonts, ok, _ := f.s.Styled(ctx, f.file); !ok || len(fonts) != 1 {
+			if ex, ok, _ := f.s.Extracted(ctx, f.file); !ok || len(ex.FontPaths) != 1 {
 				t.Error("fonts not rebuilt")
-			} else if _, err := os.Stat(fonts[0]); err != nil {
+			} else if _, err := os.Stat(ex.FontPaths[0]); err != nil {
 				t.Error(err)
 			}
 		})
@@ -740,7 +740,7 @@ func TestPrepareReturnsAtOnceWhenPrepared(t *testing.T) {
 	if err := f.s.Prepare(ctx, f.file); err != nil || len(f.m.subtitles) != 1 {
 		t.Fatalf("prepared again: %v, read %d times", err, len(f.m.subtitles))
 	}
-	if _, ok, _ := f.s.Styled(ctx, f.file); !ok {
+	if _, ok, _ := f.s.Extracted(ctx, f.file); !ok {
 		t.Fatal("not prepared in a library that never extracts them ahead")
 	}
 	if err := f.s.Prepare(ctx, id.New()); err != nil {
