@@ -7,6 +7,7 @@ import type { PlayStarted } from "@/api/schemas";
 import { formatClock } from "@/i18n/format";
 import { chapterAt } from "./markers";
 import { spriteFrame } from "./previews";
+import { useEndsAt } from "./useEndsAt";
 
 /** A keyboard's arrows on the bar step this far. */
 const stepMs = 10_000;
@@ -24,8 +25,8 @@ type Props = {
   target?: number;
   /** The slider's thumb, which takes focus. */
   thumbRef?: RefObject<HTMLInputElement | null>;
-  /** "Ends at 9:42 PM", under the time left. */
-  endsAt?: string;
+  /** "Ends at 9:42 PM", under the time left. Ticks only while active. */
+  endsAt?: { rate: number; active: boolean };
   onSeek: (positionMs: number) => void;
 };
 
@@ -89,12 +90,18 @@ export function ScrubBar({ play, positionMs, target, thumbRef, endsAt, onSeek }:
           −{formatClock(Math.max(0, durationMs - shownMs))}
         </span>
       </div>
-      {endsAt && (
-        <p data-part="ends-at" className="text-right text-sm text-on-player-muted tabular-nums">
-          {endsAt}
-        </p>
-      )}
+      {endsAt && <EndsAt remainingMs={durationMs - positionMs} rate={endsAt.rate} active={endsAt.active} />}
     </div>
+  );
+}
+
+function EndsAt({ remainingMs, rate, active }: { remainingMs: number; rate: number; active: boolean }) {
+  const label = useEndsAt(remainingMs, rate, 1000, active);
+  if (!label) return null;
+  return (
+    <p data-part="ends-at" className="text-right text-sm text-on-player-muted tabular-nums">
+      {label}
+    </p>
   );
 }
 

@@ -1,12 +1,12 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { type RefObject, useEffect, useEffectEvent, useRef, useState } from "react";
+import { subtitlesOff } from "@/api/playback";
 import type { QualityRequest, WorkDetail } from "@/api/schemas";
 import { currentUserQueries } from "@/api/users";
 import { workQueries } from "@/api/works";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { labelledTitle } from "@/components/workLabels";
-import { useEndsAt } from "@/features/player/useEndsAt";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
 import { focusHandles } from "@/lib/keys";
 import { isTv } from "@/tv/flag";
@@ -41,7 +41,6 @@ import { usePlayerMenus } from "./usePlayerMenus";
 import { useRemoteFocus } from "./useRemoteFocus";
 import { useScrubTarget } from "./useScrubTarget";
 import { useSurfacePointer } from "./useSurfacePointer";
-import { useAudioChoice, useSubtitleChoice } from "./useTrackChoices";
 import { VolumeControl } from "./VolumeControl";
 import { useWatchNavigation } from "./watchSearch";
 
@@ -121,21 +120,11 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     menus.close();
   };
 
-  // A track choice the play can't show as it is needs a new play at the
-  // same position.
-  const {
-    subtitle,
-    shown,
-    textTrackUrl,
-    track: subtitleTrack,
-    choose: chooseSubtitle,
-    pick: pickSubtitle,
-  } = useSubtitleChoice(play, version, videoRef, run, (trackId) =>
-    control((c) => void c.switchTracks({ subtitleTrackId: trackId })),
-  );
-  const { audioTrackId, choose: chooseAudio } = useAudioChoice(play, run, (trackId) =>
-    control((c) => void c.switchTracks({ audioTrackId: trackId, subtitleTrackId: subtitle })),
-  );
+  const audioTrackId = state.audioTrackId;
+  const subtitle = state.subtitleTrackId ?? subtitlesOff;
+  const shownAudio = play?.tracks.find((t) => t.type === "audio" && t.trackId === audioTrackId);
+  const shownSubtitle = play?.tracks.find((t) => t.type === "subtitle" && t.trackId === subtitle);
+  const subtitleTrack = version?.tracks.find((tr) => tr.type === "subtitle" && tr.id === subtitle);
 
   const upNext = useUpNext({
     nextId,
@@ -299,7 +288,6 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // AVPlay plays only at normal speed, so its play offers no other.
   const atSpeed = play === undefined || playsAtSpeed(play.delivery);
   const speed = atSpeed ? chosenSpeed : 1;
-  const endsAt = useEndsAt(play && play.durationMs - state.positionMs, speed, 1000);
   const tracks =
     play &&
     audioSubtitles(play, version, {
@@ -385,13 +373,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       onClick={surface.onClick}
       onDoubleClick={surface.onDoubleClick}
     >
-      <PlayerVideo
-        videoRef={videoRef}
-        subtitle={subtitle}
-        textTrackUrl={textTrackUrl}
-        subtitleTrack={subtitleTrack}
-        shown={shown}
-      />
+      <PlayerVideo videoRef={videoRef} subtitle={subtitle} subtitleTrack={subtitleTrack} shown={shownSubtitle} />
 
       {(state.status === "loading" || state.status === "buffering" || state.status === "seeking") && <LoadingSpinner />}
 
@@ -414,7 +396,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
               positionMs={state.positionMs}
               target={scrubbing.target}
               thumbRef={thumbRef}
-              endsAt={endsAt}
+              endsAt={{ rate: speed, active: visible }}
               onSeek={(ms) => control((c) => c.seek(ms))}
             />
           ) : (
@@ -448,11 +430,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
                       audioTrackId={audioTrackId}
                       subtitle={subtitle}
                       keepOpen={remote}
-                      onAudio={(trackId) => {
-                        reveal();
-                        chooseAudio(trackId);
-                      }}
-                      onSubtitle={chooseSubtitle}
+                      onAudio={(trackId) => control((c) => void c.chooseAudio(trackId))}
+                      onSubtitle={(trackId) => control((c) => void c.chooseSubtitle(trackId))}
                       onSearchSubtitles={() => menus.setSearching(true)}
                       onDialogueBoost={boostDialogue}
                       isOpen={menu === "tracks"}
@@ -487,7 +466,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
                     play={play}
                     version={version}
                     quality={quality}
-                    subtitle={shown}
+                    audio={shownAudio}
+                    subtitle={shownSubtitle}
                     isOpen={menu === "info"}
                     onOpenChange={menus.openChange("info")}
                     anchorRef={menusRef}
@@ -524,8 +504,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
           onClose={() => menus.setSearching(false)}
           onDownloaded={(trackId) => {
             menus.setSearching(false);
-            pickSubtitle(trackId);
-            control((c) => void c.switchTracks({ subtitleTrackId: trackId }));
+            control((c) => void c.chooseSubtitle(trackId));
           }}
         />
       )}

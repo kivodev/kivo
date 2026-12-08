@@ -1,6 +1,7 @@
-import { fallbackPlay, startPlay, stopPlay, updatePlay } from "@/api/playback";
+import { fallbackPlay, startPlay, stopPlay, subtitlesOff, updatePlay } from "@/api/playback";
 import { isProblem } from "@/api/problem";
 import type { PlayCreate, PlayStarted, PlayTrack, PlayUpdate, QualityRequest } from "@/api/schemas";
+import { isTv } from "@/tv/flag";
 import { lastBandwidth, measureBandwidth, rememberBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
 import { attachEngine } from "./engine";
@@ -72,8 +73,6 @@ export class PlayerController {
   #fallbacks = 0;
   /** Whether a failure is retried as a transcode. Books aren't, because they play directly or not at all. */
   readonly #canFallBack: boolean;
-  /** The subtitle shown from the media itself, kept across fallbacks and reloads. */
-  #mediaSubtitle: string | undefined;
   /** A subtitle shown without a new play, as a track's ID or `off`. The heartbeats report it. */
   #shownSubtitle: string | undefined;
   /** An audio track of the file played without a new play. The heartbeats report it. */
@@ -99,10 +98,31 @@ export class PlayerController {
     for (const type of ["enterpictureinpicture", "leavepictureinpicture"]) {
       media.addEventListener(type, pictureInPicture);
     }
+    // Leaving the page stops the play with a request that outlives the page.
+    // A page restored from the back/forward cache starts again where it was.
+    const onPageHide = () => this.#stopOnExit();
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) this.#restore();
+    };
+    // A TV hides the page without leaving it for standby, its Home key or
+    // another input, and may freeze it there for good. Stopping then saves
+    // the position before the play expires unheard, which would show it
+    // ended elsewhere on return. A browser tab keeps playing hidden, so
+    // only the TV build stops.
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") this.#suspend();
+      else this.#resumeFromSuspend();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    if (isTv) document.addEventListener("visibilitychange", onVisibility);
     this.#removeListeners = () => {
       for (const type of ["enterpictureinpicture", "leavepictureinpicture"]) {
         media.removeEventListener(type, pictureInPicture);
       }
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      if (isTv) document.removeEventListener("visibilitychange", onVisibility);
     };
   }
 
@@ -119,6 +139,7 @@ export class PlayerController {
 
   /** Starts a play, ending the current one first. A play started paused loads and waits. */
   async play(request: PlayRequest, { paused = false }: { paused?: boolean } = {}): Promise<void> {
+    this.#suspended = undefined;
     const generation = this.#end();
     this.#request = request;
     this.#startPaused = paused;
@@ -180,26 +201,52 @@ export class PlayerController {
   }
 
   /**
-   * Records a subtitle the play shows without a new play, as its delivery
-   * says. The heartbeats report it, so the server remembers it as a choice,
-   * and a later switch or retry keeps it.
+   * Switches to a subtitle track (`trackId` or `subtitlesOff`). Tracks the
+   * current play can deliver in place switch without a new play and are
+   * reported on heartbeats; anything else (including burned-in subtitles)
+   * starts a new play at the current position.
    */
-  showSubtitle(trackId: string): void {
-    this.#shownSubtitle = trackId;
-    if (this.#request) this.#request = { ...this.#request, subtitleTrackId: trackId };
-    this.#beat();
-    this.#followPictureInPicture();
+  chooseSubtitle(trackId: string): Promise<void> {
+    const play = this.#play;
+    if (!play) return Promise.resolve();
+    const current = this.#subtitleShowing()?.trackId ?? subtitlesOff;
+    if (trackId === current) return Promise.resolve();
+    const delivery = play.tracks.find((t) => t.type === "subtitle" && t.trackId === trackId)?.delivery;
+    this.#dispatch({ type: "subtitleTrack", trackId });
+    if (delivery === "external" || delivery === "stream" || delivery === "file" || delivery === "none") {
+      this.#shownSubtitle = trackId;
+      if (this.#request) this.#request = { ...this.#request, subtitleTrackId: trackId };
+      this.#engine?.showSubtitle(delivery === "stream" || delivery === "file" ? trackId : undefined);
+      this.#beat();
+      this.#followPictureInPicture();
+      return Promise.resolve();
+    }
+    return this.switchTracks({ subtitleTrackId: trackId });
   }
 
   /**
-   * Plays an audio track of the file without a new play, for a track whose
-   * delivery is `file`. The heartbeats report it, as they do a subtitle.
+   * Switches to an audio track. A track whose delivery is `file` switches in
+   * place and is reported on heartbeats; anything else starts a new play at
+   * the current position.
    */
-  selectAudio(trackId: string): void {
-    this.#shownAudio = trackId;
-    if (this.#request) this.#request = { ...this.#request, audioTrackId: trackId };
-    this.#engine?.selectAudio?.(trackId);
-    this.#beat();
+  chooseAudio(trackId: string): Promise<void> {
+    const play = this.#play;
+    if (!play) return Promise.resolve();
+    const current = this.#shownAudio ?? play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId;
+    if (trackId === current) return Promise.resolve();
+    const delivery = play.tracks.find((t) => t.type === "audio" && t.trackId === trackId)?.delivery;
+    this.#dispatch({ type: "audioTrack", trackId });
+    if (delivery === "file") {
+      this.#shownAudio = trackId;
+      if (this.#request) this.#request = { ...this.#request, audioTrackId: trackId };
+      this.#engine?.selectAudio?.(trackId);
+      this.#beat();
+      return Promise.resolve();
+    }
+    return this.switchTracks({
+      audioTrackId: trackId,
+      subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
+    });
   }
 
   /** Tries the last request again after a failure, from where it stopped. */
@@ -237,12 +284,6 @@ export class PlayerController {
     this.#engine?.pause();
   }
 
-  /** Shows the subtitle track with this ID from the media itself, or none. */
-  showMediaSubtitle(trackId: string | undefined): void {
-    this.#mediaSubtitle = trackId;
-    this.#engine?.showSubtitle(trackId);
-  }
-
   /**
    * Handles a play that the live events say ended elsewhere. If it is this
    * play (an admin or another client stopped it, or it expired), the player
@@ -259,7 +300,7 @@ export class PlayerController {
   }
 
   /** Stops the play as the page goes away, with a request that outlives the page. */
-  stopOnExit(): void {
+  #stopOnExit(): void {
     const play = this.#play;
     if (!play) return;
     stopPlay(play.id, this.positionMs(), { keepalive: true }).catch(() => {});
@@ -268,8 +309,8 @@ export class PlayerController {
     this.#release();
   }
 
-  /** Starts again where it was when the page comes back from the back/forward cache after stopOnExit. */
-  restore(): void {
+  /** Starts again where it was when the page comes back from the back/forward cache after #stopOnExit. */
+  #restore(): void {
     if (this.#request && !this.#play) void this.retry();
   }
 
@@ -278,18 +319,18 @@ export class PlayerController {
    * as a TV's standby, Home key or input switch does. A suspended app sends
    * no heartbeats, so the play would expire on the server after two
    * minutes and the player would show it ended elsewhere. Stopping it here
-   * saves the position, as the stop carries it, and resumeFromSuspend
+   * saves the position, as the stop carries it, and #resumeFromSuspend
    * starts again from there.
    */
-  suspend(): void {
+  #suspend(): void {
     if (!this.#play) return;
     this.#suspended = { paused: this.#engine?.paused() ?? true };
     this.#engine?.pause();
-    this.stopOnExit();
+    this.#stopOnExit();
   }
 
-  /** Starts again where suspend stopped, paused if it was paused, as a play resumes. */
-  resumeFromSuspend(): void {
+  /** Starts again where #suspend stopped, paused if it was paused, as a play resumes. */
+  #resumeFromSuspend(): void {
     const suspended = this.#suspended;
     this.#suspended = undefined;
     if (!suspended || !this.#request || this.#play) return;
@@ -346,6 +387,8 @@ export class PlayerController {
   }
 
   async #load(play: PlayStarted, generation: number): Promise<void> {
+    this.#shownSubtitle = undefined;
+    this.#shownAudio = undefined;
     this.#play = play;
     this.#lastPositionMs = play.startMs;
     this.#dispatch({ type: "started", play });
@@ -411,7 +454,10 @@ export class PlayerController {
     this.#engine = engine;
     attached = engine;
     if (engine && readyFirst) void start(engine);
-    engine?.showSubtitle(this.#mediaSubtitle);
+    const subtitle = this.#subtitleShowing();
+    engine?.showSubtitle(
+      subtitle?.delivery === "stream" || subtitle?.delivery === "file" ? subtitle.trackId : undefined,
+    );
     this.#timer = setInterval(() => this.#beat(), heartbeatMs);
     // Picture-in-picture may have started or ended while the play was on its way.
     this.#followPictureInPicture();

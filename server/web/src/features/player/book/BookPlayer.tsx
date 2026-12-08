@@ -5,7 +5,13 @@ import { currentUserQueries, useUpdateCurrentUser } from "@/api/users";
 import type { PlayerController } from "@/features/player/engine/controller";
 import { initialPlayerState, playerReducer } from "@/features/player/engine/reducer";
 import { useEndedElsewhere } from "@/features/player/useEndedElsewhere";
-import { type BookPlayer, BookPlayerContext, useBookPlayer } from "./useBookPlayer";
+import {
+  type BookPlayback,
+  BookPlaybackContext,
+  type BookPlayer,
+  BookPlayerContext,
+  useBookPlayer,
+} from "./useBookPlayer";
 
 // The audio player for books is one audio element owned by the app shell,
 // so a book keeps playing while you browse. It runs the same play machinery
@@ -66,30 +72,17 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
 
   useEndedElsewhere(state.play?.id, (id, message) => controllerRef.current?.playEnded(id, message));
 
-  // Leaving the page stops the play with a request that outlives the page.
-  // A page restored from the back/forward cache starts again where it was.
-  // Signing out unmounts the provider, which also stops the play.
+  // Signing out unmounts the provider, which stops the play and releases listeners.
   const dispose = useEffectEvent(() => {
     closes.current++;
     controllerRef.current?.dispose();
   });
-  useEffect(() => {
-    const onPageHide = () => controllerRef.current?.stopOnExit();
-    const onPageShow = (e: PageTransitionEvent) => e.persisted && controllerRef.current?.restore();
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("pageshow", onPageShow);
-    return () => {
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("pageshow", onPageShow);
-      dispose();
-    };
-  }, []);
+  useEffect(() => () => dispose(), []);
 
-  const player: BookPlayer = {
-    book,
+  const player: BookPlayer = { book, play, close };
+  const playback: BookPlayback = {
     state,
     speed,
-    play,
     run: (command) => {
       const c = controllerRef.current;
       if (c) command(c);
@@ -102,14 +95,15 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
       }
       update.mutate({ body: { playback: { bookSpeed: next } } });
     },
-    close,
   };
 
   return (
     <BookPlayerContext value={player}>
-      {children}
-      {/* biome-ignore lint/a11y/useMediaCaption: a book has no captions. */}
-      <audio ref={audioRef} preload="auto" hidden />
+      <BookPlaybackContext value={playback}>
+        {children}
+        {/* biome-ignore lint/a11y/useMediaCaption: a book has no captions. */}
+        <audio ref={audioRef} preload="auto" hidden />
+      </BookPlaybackContext>
     </BookPlayerContext>
   );
 }

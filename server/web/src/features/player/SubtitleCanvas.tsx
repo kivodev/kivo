@@ -1,23 +1,29 @@
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect } from "react";
 import { mediaUrl } from "@/api/playback";
 import type { PlayTrack } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
-import { canvasRenderer } from "./useTrackChoices";
 
 type Props = {
   videoRef: RefObject<HTMLVideoElement | null>;
+  layerRef: RefObject<HTMLDivElement | null>;
   /** How the chosen subtitle shows, as the play's tracks say. */
   shown: PlayTrack | undefined;
 };
 
+/** The renderer that draws a subtitle delivered external over the video, for the codecs a text track can't show. */
+export function canvasRenderer(track: PlayTrack | undefined): "ass" | "pgs" | undefined {
+  if (track?.delivery !== "external") return undefined;
+  if (track.codec === "ass") return "ass";
+  return track.codec === "hdmv_pgs_subtitle" ? "pgs" : undefined;
+}
+
 /**
  * SubtitleCanvas draws an ASS or PGS subtitle file over the video. A
  * renderer owns its canvas and hands it to a worker, so each renderer gets a
- * new canvas inside this layer and removes it when it stops. The renderers
- * load only when a play shows one of them.
+ * new canvas inside the subtitle layer and removes it when it stops. The
+ * renderers load only when a play shows one of them.
  */
-export function SubtitleCanvas({ videoRef, shown }: Props) {
-  const layerRef = useRef<HTMLDivElement>(null);
+export function SubtitleCanvas({ videoRef, layerRef, shown }: Props) {
   const kind = canvasRenderer(shown);
   const url = kind && shown?.url;
   const fonts = kind === "ass" ? (shown?.fonts ?? []).join("\n") : "";
@@ -50,7 +56,7 @@ export function SubtitleCanvas({ videoRef, shown }: Props) {
       stop?.();
       canvas.remove();
     };
-  }, [videoRef, kind, url, fonts]);
+  }, [videoRef, layerRef, kind, url, fonts]);
 
-  return <div ref={layerRef} data-part="subtitle-layer" className="pointer-events-none absolute inset-0" />;
+  return null;
 }

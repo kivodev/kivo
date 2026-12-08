@@ -20,6 +20,8 @@ type Props = {
   version: Version | undefined;
   /** The quality the viewer picked. */
   quality: QualityRequest | undefined;
+  /** The audio track playing now, which an in-place switch can change without a new play. */
+  audio?: PlayTrack | undefined;
   /** The subtitle choice showing now, which a choice in the player can change without a new play. */
   subtitle: PlayTrack | undefined;
   isOpen: boolean;
@@ -32,7 +34,7 @@ type Props = {
  * StreamInfo is the stream info overlay. The headline is the play's
  * method, its video's, and every line that isn't direct says why.
  */
-export function StreamInfo({ play, version, quality, subtitle, isOpen, onOpenChange, anchorRef }: Props) {
+export function StreamInfo({ play, version, quality, audio, subtitle, isOpen, onOpenChange, anchorRef }: Props) {
   const { t } = useLingui();
   const sourceOf = (track: PlayTrack) => version?.tracks.find((tr) => tr.id === track.trackId);
   const names: Record<string, string> = { video: t`Video`, audio: t`Audio`, subtitle: t`Subtitles` };
@@ -53,10 +55,11 @@ export function StreamInfo({ play, version, quality, subtitle, isOpen, onOpenCha
   }
   for (const track of selected) {
     if (track.type === "subtitle") continue;
+    const active = track.type === "audio" && audio ? audio : track;
     rows.push({
-      label: names[track.type] ?? track.type,
-      value: trackLine(track, sourceOf(track)),
-      why: track.delivery === "file" ? undefined : whyOf(track),
+      label: names[active.type] ?? active.type,
+      value: trackLine(active, sourceOf(active)),
+      why: active.delivery === "file" ? undefined : whyOf(active),
     });
   }
   // The subtitle showing now, as the play's tracks say it shows.

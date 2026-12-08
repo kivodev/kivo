@@ -3,8 +3,8 @@ import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/queryClient";
 import { createAppRouter } from "@/app/router";
-import { useCast } from "@/features/player/cast/CastButton";
 import { castLink } from "@/features/player/cast/castSession";
+import { useCast } from "@/features/player/cast/useCast";
 
 describe("TV route bundles", () => {
   it("omits admin pages and keeps every other hosted TV route", () => {

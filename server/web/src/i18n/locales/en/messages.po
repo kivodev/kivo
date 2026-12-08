@@ -2152,7 +2152,6 @@ msgid "Every 60 days"
 msgstr "Every 60 days"
 
 #: src/features/player/cast/castProtocol.ts
-#: src/features/player/cast/CastRemote.tsx
 msgid "Can't reach the server."
 msgstr "Can't reach the server."
 

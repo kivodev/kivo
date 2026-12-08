@@ -2,7 +2,7 @@ import { getRouteApi, lazyRouteComponent } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { isTv } from "@/tv/flag";
 import { useBookPlayer } from "./book/useBookPlayer";
-import { useCast } from "./cast/CastButton";
+import { useCast } from "./cast/useCast";
 
 // The player is its own chunk, with hls.js loaded only when a play needs it.
 const PlayerScreen = lazyRouteComponent(() => import("./PlayerScreen"), "PlayerScreen");

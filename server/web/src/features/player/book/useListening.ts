@@ -1,7 +1,7 @@
 import type { WorkDetail } from "@/api/schemas";
 import { isLive } from "@/features/player/engine/reducer";
 import { bookChapters, chapterIndexAt, nextChapterMs, previousChapterMs } from "./chapters";
-import { useBookPlayer } from "./useBookPlayer";
+import { useBookPlayback, useBookPlayer } from "./useBookPlayer";
 
 /**
  * useListening returns the loaded book as the mini player and Now Playing
@@ -10,7 +10,8 @@ import { useBookPlayer } from "./useBookPlayer";
  */
 export function useListening(book: WorkDetail) {
   const player = useBookPlayer();
-  const { state, run } = player;
+  const playback = useBookPlayback();
+  const { state, run } = playback;
   const play = state.play;
   const durationMs = play?.durationMs ?? book.durationMs ?? 0;
   const positionMs = Math.min(state.positionMs, durationMs);
@@ -23,6 +24,7 @@ export function useListening(book: WorkDetail) {
     });
   return {
     ...player,
+    ...playback,
     durationMs,
     positionMs,
     chapters,

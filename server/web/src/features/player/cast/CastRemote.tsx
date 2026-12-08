@@ -19,9 +19,10 @@ import { UpNextCard } from "@/features/player/UpNextCard";
 import { upNextShows } from "@/features/player/upNext";
 import { useWatchNavigation } from "@/features/player/watchSearch";
 import { deviceSettings, saveDeviceSettings } from "@/lib/deviceSettings";
-import { CastButton, CastGlyph, useCast } from "./CastButton";
-import { type CastRequest, castMessages } from "./castProtocol";
+import { CastButton, CastGlyph } from "./CastButton";
+import { type CastRequest, castFailure, castMessages, unreachable } from "./castProtocol";
 import { castLink } from "./castSession";
+import { useCast } from "./useCast";
 
 const watchRoute = getRouteApi("/authed/watch/$workId");
 
@@ -29,8 +30,7 @@ const watchRoute = getRouteApi("/authed/watch/$workId");
  * CastRemote is the player while casting. It shows the work's art with
  * "Casting to Living Room TV", the name and its line, the scrub bar, the
  * transport, and up next as the TV shows it. Audio & Subtitles and Playback
- * Settings act on the TV. The TV's volume is in the Cast menu and on the
- * keyboard.
+ * Settings act on the TV. The TV's volume is in the Cast menu.
  *
  * A spinner replaces play while the TV loads or buffers. When the cast
  * can't go on, the reason and Try again replace the scrub bar and the
@@ -94,7 +94,7 @@ export function CastRemote() {
       })
     : undefined;
   const subtitle = status?.subtitleTrackId ?? "off";
-  const problem = failure ?? (status?.error === "serverUnreachable" ? t`Can't reach the server.` : undefined);
+  const problem = failure ?? (status?.error === unreachable ? castFailure(unreachable) : undefined);
   const [menu, setMenu] = useState<"tracks" | "settings">();
   // Closing a menu leaves alone a menu opened from it, as Audio & Subtitles from Playback Settings.
   const openChange = (name: "tracks" | "settings") => (open: boolean) =>

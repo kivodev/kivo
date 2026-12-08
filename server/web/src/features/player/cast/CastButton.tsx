@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import { type CSSProperties, useEffect, useSyncExternalStore } from "react";
+import type { CSSProperties } from "react";
 import {
   Button as AriaButton,
   Dialog,
@@ -14,23 +14,8 @@ import {
 import { Icon } from "@/components/Icon";
 import { playerButton, playerPanel } from "@/features/player/PlayerMenu";
 import type { CastRequest } from "./castProtocol";
-import { type CastConnection, castLink, unavailableCast } from "./castSession";
-
-/**
- * The page's Cast session. It loads Google's sender library on first use.
- * A TV casts nothing, so its build has none; the flag is read directly
- * rather than isTv, which the bundler wouldn't drop the session for.
- */
-export const useCast = import.meta.env.VITE_KIVO_TV === "1" ? useUnavailableCast : useWebCast;
-
-function useUnavailableCast() {
-  return unavailableCast;
-}
-
-function useWebCast() {
-  useEffect(() => castLink.start(), []);
-  return useSyncExternalStore(castLink.subscribe, castLink.getSnapshot);
-}
+import { type CastConnection, castLink } from "./castSession";
+import { useCast } from "./useCast";
 
 type Props = {
   /** What is cast, for the menu's line. Absent when nothing is playing. */

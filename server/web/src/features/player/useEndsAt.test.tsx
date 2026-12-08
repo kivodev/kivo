@@ -9,9 +9,9 @@ import { useEndsAt } from "./useEndsAt";
 const minute = 60_000;
 const start = new Date(2026, 10, 1, 20, 8, 0).getTime();
 
-function renderEndsAt(remainingMs: number | undefined, rate?: number, everyMs?: number) {
-  return renderHook((props) => useEndsAt(props.remainingMs, rate, everyMs), {
-    initialProps: { remainingMs },
+function renderEndsAt(remainingMs: number | undefined, rate?: number, everyMs?: number, enabled?: boolean) {
+  return renderHook((props) => useEndsAt(props.remainingMs, rate, everyMs, props.enabled), {
+    initialProps: { remainingMs, enabled },
     wrapper: ({ children }: { children: ReactNode }) => <I18nProvider i18n={i18n}>{children}</I18nProvider>,
   });
 }
@@ -44,5 +44,15 @@ describe("useEndsAt", () => {
 
   it("is undefined until what's left is known", () => {
     expect(renderEndsAt(undefined).result.current).toBeUndefined();
+  });
+
+  it("stops ticking while disabled and refreshes when enabled again", async () => {
+    const { result, rerender } = renderEndsAt(10 * minute, 1, minute, false);
+    const initial = result.current;
+    act(() => vi.advanceTimersByTime(5 * minute));
+    expect(result.current).toBe(initial);
+    rerender({ remainingMs: 10 * minute, enabled: true });
+    await act(async () => {});
+    expect(result.current).toBe(`Ends at ${formatEndTime(start + 15 * minute)}`);
   });
 });

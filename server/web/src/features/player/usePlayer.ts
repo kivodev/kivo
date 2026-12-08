@@ -1,6 +1,5 @@
 import { useEffect, useEffectEvent, useReducer, useRef } from "react";
 import { deviceSettings } from "@/lib/deviceSettings";
-import { isTv } from "@/tv/flag";
 import { keepScreenOn } from "@/tv/tizen";
 import { PlayerController } from "./engine/controller";
 import { initialPlayerState, isLive, playerReducer } from "./engine/reducer";
@@ -37,24 +36,7 @@ export function usePlayer(workId: string, search: WatchSearch, onEnded: () => vo
       subtitleTrackId,
       positionMs,
     });
-    // Leaving the page stops the play with a request that outlives the page.
-    // A page restored from the back/forward cache starts again where it was.
-    const onPageHide = () => controller.stopOnExit();
-    const onPageShow = (e: PageTransitionEvent) => e.persisted && controller.restore();
-    // A TV hides the page without leaving it for standby, its Home key or
-    // another input, and may freeze it there for good. Stopping then saves
-    // the position before the play expires unheard, which would show it
-    // ended elsewhere on return. A browser tab keeps playing hidden, so
-    // only the TV build stops.
-    const onVisibility = () =>
-      document.visibilityState === "hidden" ? controller.suspend() : controller.resumeFromSuspend();
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("pageshow", onPageShow);
-    if (isTv) document.addEventListener("visibilitychange", onVisibility);
     return () => {
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("pageshow", onPageShow);
-      if (isTv) document.removeEventListener("visibilitychange", onVisibility);
       controller.dispose();
       controllerRef.current = null;
       dispatch({ type: "reset" });

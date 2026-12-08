@@ -1,3 +1,4 @@
+import { subtitlesOff } from "@/api/playback";
 import type { CapabilityMismatch, PlayStarted, PlaySummary } from "@/api/schemas";
 
 // The player's state is a small reducer over idle, loading, playing,
@@ -21,6 +22,10 @@ export type PlayerState = {
   /** The position on the version's timeline. While seeking, it is the target. */
   positionMs: number;
   ended: boolean;
+  /** The chosen audio track's ID; undefined when the play has none. */
+  audioTrackId?: string;
+  /** The chosen subtitle track's ID, or `subtitlesOff`. */
+  subtitleTrackId?: string;
   failure?: PlayerFailure;
   /** What the media element said when it failed, for diagnostics. */
   detail?: string;
@@ -46,6 +51,8 @@ export type PlayerAction =
   | { type: "seeked" }
   | { type: "time"; positionMs: number }
   | { type: "ended" }
+  | { type: "audioTrack"; trackId: string }
+  | { type: "subtitleTrack"; trackId: string }
   | { type: "fail"; failure: PlayerFailure; detail?: string }
   | { type: "reset" };
 
@@ -70,6 +77,8 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
         status: "loading",
         positionMs: state.positionMs,
         play: state.play,
+        audioTrackId: state.audioTrackId,
+        subtitleTrackId: state.subtitleTrackId,
       };
     case "started":
       return {
@@ -78,6 +87,8 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
         play: action.play,
         positionMs: action.play.startMs,
         ended: false,
+        audioTrackId: action.play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId,
+        subtitleTrackId: action.play.tracks.find((t) => t.type === "subtitle" && t.selected)?.trackId ?? subtitlesOff,
       };
     case "fallback":
       return {
@@ -110,6 +121,10 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
       return isLive(state.status) && state.status !== "seeking" ? { ...state, positionMs: action.positionMs } : state;
     case "ended":
       return isLive(state.status) ? { ...state, status: "playing", paused: true, ended: true } : state;
+    case "audioTrack":
+      return { ...state, audioTrackId: action.trackId };
+    case "subtitleTrack":
+      return { ...state, subtitleTrackId: action.trackId };
     case "fail":
       return {
         ...state,

@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { createQueryClient } from "@/app/queryClient";
 import { createAppRouter } from "@/app/router";
 import { LibrarySkeleton, PageSkeleton } from "@/components/Skeleton";
-import { useCast } from "@/features/player/cast/CastButton";
 import { castLink } from "@/features/player/cast/castSession";
+import { useCast } from "@/features/player/cast/useCast";
 import { listRoute, listsRoute, watchRoute } from "./app";
 import { signInRoute } from "./auth";
 
