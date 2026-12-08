@@ -2,10 +2,10 @@ package com.mmcdole.kivo.android.mobile.books
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.core.session.BookPlayerModel
-import com.mmcdole.kivo.core.session.BookPlayerState
-import com.mmcdole.kivo.core.player.PlayerStatus
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.core.session.BookPlayerModel
+import watch.kivo.player.core.session.BookPlayerState
+import watch.kivo.player.core.player.PlayerStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged

@@ -13,9 +13,9 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mmcdole.kivo.android.theme.KivoTheme
-import com.mmcdole.kivo.api.models.ClientPlatform
-import com.mmcdole.kivo.api.models.PendingDevice
-import com.mmcdole.kivo.core.Done
+import watch.kivo.player.api.models.ClientPlatform
+import watch.kivo.player.api.models.PendingDevice
+import watch.kivo.player.core.Done
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

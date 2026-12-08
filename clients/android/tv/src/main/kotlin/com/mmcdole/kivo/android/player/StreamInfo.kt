@@ -1,16 +1,16 @@
 package com.mmcdole.kivo.android.player
 
-import com.mmcdole.kivo.api.models.CapabilityMismatch
-import com.mmcdole.kivo.api.models.PlayDelivery
-import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.api.models.QualityRequest
-import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.api.models.Version
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.StreamFacts
-import com.mmcdole.kivo.core.display.StreamReason
-import com.mmcdole.kivo.core.display.bitrate
-import com.mmcdole.kivo.core.settings.Quality
+import watch.kivo.player.api.models.CapabilityMismatch
+import watch.kivo.player.api.models.PlayDelivery
+import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.QualityRequest
+import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.api.models.Version
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.StreamFacts
+import watch.kivo.player.core.display.StreamReason
+import watch.kivo.player.core.display.bitrate
+import watch.kivo.player.core.settings.Quality
 
 /** One line of the stream info overlay, with why it isn't direct. */
 data class InfoRow(val label: String, val value: String, val why: String? = null)

@@ -7,10 +7,10 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mmcdole.kivo.android.TestDevice
 import com.mmcdole.kivo.android.theme.KivoTheme
-import com.mmcdole.kivo.core.auth.SavedServer
-import com.mmcdole.kivo.core.session.LinkProgress
-import com.mmcdole.kivo.core.session.KivoClient
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.session.LinkProgress
+import watch.kivo.player.core.session.KivoClient
+import watch.kivo.player.core.session.KivoSession
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode

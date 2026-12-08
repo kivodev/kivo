@@ -30,11 +30,11 @@ import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
-import com.mmcdole.kivo.api.models.Track
-import com.mmcdole.kivo.core.display.pickerName
-import com.mmcdole.kivo.core.data.SubtitleSearch
-import com.mmcdole.kivo.core.display.TrackName
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
+import watch.kivo.player.api.models.Track
+import watch.kivo.player.core.display.pickerName
+import watch.kivo.player.core.data.SubtitleSearch
+import watch.kivo.player.core.display.TrackName
+import watch.kivo.player.core.player.SUBTITLES_OFF
 
 /**
  * A version's audio and subtitle tracks, and which play: a track's ID,

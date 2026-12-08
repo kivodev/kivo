@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.core.data.GridPages.Companion.RAIL_LETTERS
+import watch.kivo.player.core.data.GridPages.Companion.RAIL_LETTERS
 import kotlin.math.roundToInt
 
 /** The letter rail's width. */

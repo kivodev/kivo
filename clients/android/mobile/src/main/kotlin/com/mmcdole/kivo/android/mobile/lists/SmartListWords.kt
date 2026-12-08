@@ -4,16 +4,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.api.models.Rule
-import com.mmcdole.kivo.api.models.RuleGroup
-import com.mmcdole.kivo.api.models.RuleGroupMatch
-import com.mmcdole.kivo.api.models.SortDirection
-import com.mmcdole.kivo.api.models.WorkField
-import com.mmcdole.kivo.api.models.WorkFieldType
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkQuery
-import com.mmcdole.kivo.core.data.RuleDraft
-import com.mmcdole.kivo.core.data.SmartLists
+import watch.kivo.player.api.models.Rule
+import watch.kivo.player.api.models.RuleGroup
+import watch.kivo.player.api.models.RuleGroupMatch
+import watch.kivo.player.api.models.SortDirection
+import watch.kivo.player.api.models.WorkField
+import watch.kivo.player.api.models.WorkFieldType
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkQuery
+import watch.kivo.player.core.data.RuleDraft
+import watch.kivo.player.core.data.SmartLists
 import java.text.NumberFormat
 
 /** "42 movies", or "42 titles" over more than one kind. */

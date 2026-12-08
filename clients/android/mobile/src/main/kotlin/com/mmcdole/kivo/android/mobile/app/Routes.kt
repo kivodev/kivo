@@ -25,12 +25,12 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.ui.WorkAction
 import com.mmcdole.kivo.android.mobile.ui.mark
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
-import com.mmcdole.kivo.api.models.EpisodeInfo
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.downloads.DownloadItem
-import com.mmcdole.kivo.core.player.PlayChoice
-import com.mmcdole.kivo.core.session.WorkMarks
+import watch.kivo.player.api.models.EpisodeInfo
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.downloads.DownloadItem
+import watch.kivo.player.core.player.PlayChoice
+import watch.kivo.player.core.session.WorkMarks
 import kotlinx.serialization.Serializable
 
 // The phone's destinations, type-safe: each tab is a graph with its first

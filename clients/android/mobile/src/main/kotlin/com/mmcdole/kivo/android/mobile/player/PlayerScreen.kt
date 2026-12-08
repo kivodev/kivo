@@ -53,15 +53,15 @@ import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.cast.LocalCast
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.player.LoadedPlayer
-import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.pickerName
-import com.mmcdole.kivo.core.display.quality
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.player.PlayerStatus
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
-import com.mmcdole.kivo.core.session.PlayerExit
-import com.mmcdole.kivo.core.settings.Quality
+import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.pickerName
+import watch.kivo.player.core.display.quality
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.player.PlayerStatus
+import watch.kivo.player.core.player.SUBTITLES_OFF
+import watch.kivo.player.core.session.PlayerExit
+import watch.kivo.player.core.settings.Quality
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
 
 /**

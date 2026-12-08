@@ -2,3 +2,5 @@
 # so the first scrolls and screens don't run interpreted. The libraries ship their own.
 HSPLcom/mmcdole/kivo/**->**(**)**
 Lcom/mmcdole/kivo/**;
+HSPLwatch/kivo/player/**->**(**)**
+Lwatch/kivo/player/**;

@@ -4,9 +4,9 @@ import com.mmcdole.kivo.android.mobile.CoreTest
 import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.android.mobile.refuse
 import com.mmcdole.kivo.android.mobile.reply
-import com.mmcdole.kivo.api.models.ClientPlatform
-import com.mmcdole.kivo.api.models.PendingDevice
-import com.mmcdole.kivo.core.auth.SavedServer
+import watch.kivo.player.api.models.ClientPlatform
+import watch.kivo.player.api.models.PendingDevice
+import watch.kivo.player.core.auth.SavedServer
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.flowOf

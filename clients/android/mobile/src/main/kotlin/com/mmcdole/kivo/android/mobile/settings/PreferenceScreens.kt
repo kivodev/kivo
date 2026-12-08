@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import com.mmcdole.kivo.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeRowInfo
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Headphones
@@ -48,17 +48,17 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.PlaybackPreferences
-import com.mmcdole.kivo.api.models.SubtitleMode
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.bitrate
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.downloads.downloadQuality
-import com.mmcdole.kivo.core.settings.DeviceSettings
-import com.mmcdole.kivo.core.settings.DownloadQuality
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.PlaybackPreferences
+import watch.kivo.player.api.models.SubtitleMode
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.bitrate
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.downloads.downloadQuality
+import watch.kivo.player.core.settings.DeviceSettings
+import watch.kivo.player.core.settings.DownloadQuality
 import java.util.Locale
 
 @Composable

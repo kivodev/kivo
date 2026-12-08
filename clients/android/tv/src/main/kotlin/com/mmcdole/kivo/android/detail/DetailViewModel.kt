@@ -2,9 +2,9 @@ package com.mmcdole.kivo.android.detail
 
 import androidx.lifecycle.ViewModel
 import com.mmcdole.kivo.android.ServerSession
-import com.mmcdole.kivo.api.models.EpisodeInfo
-import com.mmcdole.kivo.core.data.SeasonRef
-import com.mmcdole.kivo.core.session.WorkPage
+import watch.kivo.player.api.models.EpisodeInfo
+import watch.kivo.player.core.data.SeasonRef
+import watch.kivo.player.core.session.WorkPage
 
 /**
  * A detail page: the core's [page], a series' open on the season of the

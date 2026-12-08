@@ -40,9 +40,9 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.api.models.CollectionSummary
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.CollectionSummary
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.api.models.WorkSummary
 
 /** A poster's corners, as the design has them. */
 val CardCorners = RoundedCornerShape(10.dp)

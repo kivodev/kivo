@@ -3,8 +3,8 @@ package com.mmcdole.kivo.android.mobile.detail
 import com.mmcdole.kivo.android.mobile.CoreTest
 import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.android.mobile.work
-import com.mmcdole.kivo.api.models.SearchResults
-import com.mmcdole.kivo.core.ProblemCode
+import watch.kivo.player.api.models.SearchResults
+import watch.kivo.player.core.ProblemCode
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals

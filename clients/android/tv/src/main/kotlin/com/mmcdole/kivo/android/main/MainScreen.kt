@@ -82,8 +82,8 @@ import com.mmcdole.kivo.android.settings.LicenseTextPage
 import com.mmcdole.kivo.android.settings.LicensesPage
 import com.mmcdole.kivo.android.settings.SettingsScreen
 import com.mmcdole.kivo.android.theme.Kivo
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.problem
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.problem
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.Back
@@ -101,8 +101,8 @@ import com.mmcdole.kivo.android.ui.fadeSpec
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.android.ui.panelProperties
 import com.mmcdole.kivo.android.ui.rememberPanelKeys
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.api.models.LibraryKind
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.api.models.LibraryKind
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.withTimeoutOrNull
 

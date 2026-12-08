@@ -52,9 +52,9 @@ import com.mmcdole.kivo.android.ui.LocalCaptionsShown
 import com.mmcdole.kivo.android.ui.LocalCardLight
 import com.mmcdole.kivo.android.ui.LocalContinueWatchingMenu
 import com.mmcdole.kivo.android.ui.LocalWorkMenu
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.core.Load
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.core.Load
 import com.mmcdole.kivo.android.ui.Loader
 import com.mmcdole.kivo.android.ui.with
 import com.mmcdole.kivo.android.ui.Navigator
@@ -75,8 +75,8 @@ import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.android.ui.rememberCardLight
 import com.mmcdole.kivo.android.ui.rememberOneMovePerFrame
-import com.mmcdole.kivo.api.models.HomeRow
-import com.mmcdole.kivo.api.models.Library
+import watch.kivo.player.api.models.HomeRow
+import watch.kivo.player.api.models.Library
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

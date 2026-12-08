@@ -66,16 +66,16 @@ import com.mmcdole.kivo.android.mobile.ui.cardImage
 import com.mmcdole.kivo.android.mobile.ui.progressOf
 import com.mmcdole.kivo.android.mobile.ui.roleName
 import com.mmcdole.kivo.android.mobile.ui.tapAndHold
-import com.mmcdole.kivo.api.models.Credit
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.api.models.Trailer
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.display.timeLeft
+import watch.kivo.player.api.models.Credit
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.display.timeLeft
 
 /** A series' season picker, "Season 1 ▾", then the open season's episodes. */
 internal fun LazyListScope.seasonItems(state: DetailUiState, model: DetailViewModel, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {

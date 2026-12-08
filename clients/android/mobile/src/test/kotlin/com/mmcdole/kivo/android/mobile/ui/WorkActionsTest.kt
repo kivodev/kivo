@@ -1,12 +1,12 @@
 package com.mmcdole.kivo.android.mobile.ui
 
 import com.mmcdole.kivo.android.mobile.work
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.ListRef
-import com.mmcdole.kivo.api.models.EpisodeInfo
-import com.mmcdole.kivo.api.models.UserState
-import com.mmcdole.kivo.api.models.WorkKind
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.ListRef
+import watch.kivo.player.api.models.EpisodeInfo
+import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

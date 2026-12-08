@@ -75,11 +75,11 @@ import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.map
 import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.WorkList
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.data.hasShelf
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.WorkList
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.data.hasShelf
 import kotlinx.coroutines.flow.map
 
 /** A list's shelf: the list and its first works, books left out. */

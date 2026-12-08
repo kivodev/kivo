@@ -2,8 +2,8 @@ package com.mmcdole.kivo.android.books
 
 import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.ServerSession
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.session.BookPlayerModel
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.core.session.BookPlayerModel
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob

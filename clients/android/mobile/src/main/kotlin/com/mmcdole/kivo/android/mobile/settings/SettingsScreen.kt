@@ -59,7 +59,7 @@ import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.ui.Loading
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.settings.AppCredits
-import com.mmcdole.kivo.core.Load
+import watch.kivo.player.core.Load
 
 /**
  * Settings: the user and their server, which opens Account, and Link a

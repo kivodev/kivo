@@ -1,0 +1,72 @@
+package watch.kivo.player.core.player
+
+import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.TrackDelivery
+import watch.kivo.player.api.models.TrackType
+
+// How the player shows each choice of a play. The server says it per track
+// in the play's tracks: a choice with a delivery shows at once as that
+// delivery says, and one without takes a new play at the same position with
+// it. The apps keep no rules of their own about which is which.
+
+/** How the player shows a track chosen of a play. */
+sealed interface TrackShow {
+    /** Select the track inside the played file by its stream [index]. */
+    data class File(val index: Int) : TrackShow
+
+    /**
+     * Select the HLS stream's rendition whose `STABLE-RENDITION-ID` is
+     * [trackId]. A player that can't read that ID takes the rendition at
+     * [position] (from 0) among the play's tracks of the type delivered in
+     * the stream, as the playlist lists them in the same order.
+     */
+    data class Stream(val trackId: String, val position: Int) : TrackShow
+
+    /**
+     * Draw track [trackId]'s subtitle file at [url], relative to the API
+     * root, which is [codec]: `webvtt`, `ass` or `hdmv_pgs_subtitle`. An
+     * ASS file's [fonts], relative to the API root too, load before it's
+     * drawn.
+     */
+    data class External(val trackId: String, val url: String, val codec: String, val fonts: List<String>) : TrackShow
+
+    /** Burned into the picture: nothing shows over it. */
+    data object Burned : TrackShow
+
+    /** No subtitle. */
+    data object Off : TrackShow
+
+    /** Only a new play at the same position, with this track, shows it. */
+    data object NewPlay : TrackShow
+}
+
+/** The subtitle choice that shows none, as plays say it. */
+const val SUBTITLES_OFF = "off"
+
+/** What a play's tracks say: which show, and how a choice shows. */
+internal object PlayTracks {
+    /**
+     * The track of [type] that [play] shows: for subtitles a track's ID
+     * or [SUBTITLES_OFF]; null when it has no track of the type.
+     */
+    fun selected(play: PlayStarted, type: TrackType): String? =
+        play.tracks.firstOrNull { it.type == type && it.selected == true }?.trackId
+            ?: SUBTITLES_OFF.takeIf { type == TrackType.Subtitle }
+
+    /** How the player shows [trackId] of [play], a track's ID or [SUBTITLES_OFF]. */
+    fun show(play: PlayStarted, trackId: String): TrackShow {
+        val track = play.tracks.firstOrNull { it.trackId == trackId } ?: return TrackShow.NewPlay
+        return when (track.delivery) {
+            TrackDelivery.File -> track.index?.let { TrackShow.File(it) } ?: TrackShow.NewPlay
+            TrackDelivery.Stream ->
+                TrackShow.Stream(trackId, play.tracks.filter { it.type == track.type && it.delivery == TrackDelivery.Stream }.indexOf(track))
+            TrackDelivery.External ->
+                track.url?.let { TrackShow.External(trackId, it, track.codec.orEmpty(), track.fonts.orEmpty()) } ?: TrackShow.NewPlay
+            TrackDelivery.Burn -> TrackShow.Burned
+            TrackDelivery.None -> TrackShow.Off
+            TrackDelivery.Unknown, null -> TrackShow.NewPlay
+        }
+    }
+
+    fun delivery(play: PlayStarted, trackId: String): TrackDelivery? = play.tracks.firstOrNull { it.trackId == trackId }?.delivery
+}

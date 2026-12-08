@@ -18,12 +18,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.ServerSession
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.episodeCode
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.episodeCode
 
 /** Opens a work's menu: what a long press of OK, or the Menu key, on its card or row does. */
 val LocalWorkMenu = staticCompositionLocalOf<(WorkSummary) -> Unit> { {} }

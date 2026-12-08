@@ -41,11 +41,11 @@ import com.mmcdole.kivo.android.ui.SkeletonGate
 import com.mmcdole.kivo.android.ui.SkeletonLine
 import com.mmcdole.kivo.android.ui.WorkCard
 import com.mmcdole.kivo.android.ui.cardShapeOf
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkList
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.data.GridItem
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkList
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.data.GridItem
 import kotlinx.coroutines.launch
 
 /** The kinds the TV shows of a list: no books, which aren't on the TV. */

@@ -65,13 +65,13 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.listShapeOf
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.WorkSummary
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.draw.clip
-import com.mmcdole.kivo.core.data.GridSort
+import watch.kivo.player.core.data.GridSort
 
 /** The gap between a row's cards, and the page's side margin. */
 private val CardGap = 12.dp

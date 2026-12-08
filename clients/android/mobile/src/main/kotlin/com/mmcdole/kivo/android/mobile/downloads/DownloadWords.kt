@@ -4,17 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.downloads.DownloadItem
-import com.mmcdole.kivo.core.downloads.DownloadProgress
-import com.mmcdole.kivo.core.downloads.DownloadStage
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.downloads.downloadFailure
-import com.mmcdole.kivo.core.downloads.progress
-import com.mmcdole.kivo.core.downloads.showProgress
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.downloads.DownloadItem
+import watch.kivo.player.core.downloads.DownloadProgress
+import watch.kivo.player.core.downloads.DownloadStage
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.downloads.downloadFailure
+import watch.kivo.player.core.downloads.progress
+import watch.kivo.player.core.downloads.showProgress
 
 /** "Downloading · 52%", or "Queued" with no percent. */
 @Composable

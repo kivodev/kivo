@@ -23,6 +23,6 @@ tasks.register<JavaExec>("swiftTokens") {
     inputs.file(input)
     outputs.file(output)
     classpath = sourceSets.main.get().runtimeClasspath
-    mainClass.set("com.mmcdole.kivo.tokens.MainKt")
+    mainClass.set("watch.kivo.player.tokens.MainKt")
     args("swift", input.path, output.path)
 }

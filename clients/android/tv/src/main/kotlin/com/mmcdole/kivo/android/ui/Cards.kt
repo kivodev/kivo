@@ -38,18 +38,18 @@ import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
-import com.mmcdole.kivo.api.models.CollectionSource
-import com.mmcdole.kivo.api.models.CollectionSummary
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.api.models.MatchState
-import com.mmcdole.kivo.api.models.MovieInfo
-import com.mmcdole.kivo.api.models.Trailer
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.data.CreditRole
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.display.timeLeft
+import watch.kivo.player.api.models.CollectionSource
+import watch.kivo.player.api.models.CollectionSummary
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.api.models.MatchState
+import watch.kivo.player.api.models.MovieInfo
+import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.data.CreditRole
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.timeLeft
 
 /**
  * Whether [WorkCard]s show their captions and played badges yet, for a list whose rows or lines are built as it

@@ -20,7 +20,7 @@ import coil3.size.Size
 import com.mmcdole.kivo.android.Blurhash
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
-import com.mmcdole.kivo.api.models.ImageRef
+import watch.kivo.player.api.models.ImageRef
 
 /** The signed-in server, for the screens' artwork and view models. */
 val LocalSession = staticCompositionLocalOf<ServerSession> { error("no server session") }

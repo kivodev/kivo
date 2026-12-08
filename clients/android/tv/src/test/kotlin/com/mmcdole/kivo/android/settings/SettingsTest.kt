@@ -1,11 +1,11 @@
 package com.mmcdole.kivo.android.settings
 
 import com.mmcdole.kivo.android.main.tvLibraries
-import com.mmcdole.kivo.api.models.HomeRowInfo
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.api.models.LibraryRef
+import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.api.models.LibraryRef
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

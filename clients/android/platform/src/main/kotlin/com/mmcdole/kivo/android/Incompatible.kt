@@ -2,7 +2,7 @@ package com.mmcdole.kivo.android
 
 import android.content.res.Resources
 import com.mmcdole.kivo.android.platform.R
-import com.mmcdole.kivo.core.Compatibility
+import watch.kivo.player.core.Compatibility
 
 /** What the screen for a server the app doesn't work with says: its [title] and a [sentence] under it. */
 data class IncompatibleWords(val title: String, val sentence: String)

@@ -38,8 +38,8 @@ import com.mmcdole.kivo.android.mobile.ui.Failed
 import com.mmcdole.kivo.android.mobile.ui.Loading
 import com.mmcdole.kivo.android.mobile.ui.Message
 import com.mmcdole.kivo.android.mobile.ui.TabTopBar
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.api.models.LibraryKind
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.api.models.LibraryKind
 
 /** A library's icon by its kind. */
 fun libraryIcon(kind: LibraryKind): ImageVector = when (kind) {

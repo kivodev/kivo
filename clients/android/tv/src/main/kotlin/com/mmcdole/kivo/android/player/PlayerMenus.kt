@@ -3,7 +3,7 @@ package com.mmcdole.kivo.android.player
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.platform.LocalDensity
-import com.mmcdole.kivo.core.data.SubtitleSearch
+import watch.kivo.player.core.data.SubtitleSearch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -54,10 +54,10 @@ import com.mmcdole.kivo.android.ui.TrackColumns
 import com.mmcdole.kivo.android.ui.columns
 import com.mmcdole.kivo.android.ui.tracksMenuWidth
 import com.mmcdole.kivo.android.ui.choosable
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.bitrate
-import com.mmcdole.kivo.core.display.quality
-import com.mmcdole.kivo.core.display.size
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.bitrate
+import watch.kivo.player.core.display.quality
+import watch.kivo.player.core.display.size
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.LocalPanelSurface
@@ -65,10 +65,10 @@ import com.mmcdole.kivo.android.ui.LocalSession
 import com.mmcdole.kivo.android.ui.panelProperties
 import com.mmcdole.kivo.android.ui.rememberPanelKeys
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
-import com.mmcdole.kivo.api.models.CapabilityMismatch
-import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.core.settings.Quality
+import watch.kivo.player.api.models.CapabilityMismatch
+import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.core.settings.Quality
 
 /**
  * What the player opens over the video: the menus of Audio & Subtitles and

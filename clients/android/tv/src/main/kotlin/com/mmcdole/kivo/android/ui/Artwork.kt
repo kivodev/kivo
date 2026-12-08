@@ -35,7 +35,7 @@ import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
-import com.mmcdole.kivo.api.models.ImageRef
+import watch.kivo.player.api.models.ImageRef
 
 /** The signed-in server, for artwork and media URLs. */
 val LocalSession = staticCompositionLocalOf<ServerSession> { error("no server session") }

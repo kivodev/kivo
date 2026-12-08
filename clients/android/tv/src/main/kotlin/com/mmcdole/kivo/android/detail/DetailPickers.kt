@@ -29,17 +29,17 @@ import com.mmcdole.kivo.android.ui.choosable
 import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.ValueRow
 import com.mmcdole.kivo.android.ui.LocalSession
-import com.mmcdole.kivo.api.models.Track
-import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.data.SubtitleSearch
-import com.mmcdole.kivo.core.data.selectedVersion
-import com.mmcdole.kivo.core.data.withTrack
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.player.PlayChoice
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
-import com.mmcdole.kivo.core.session.WorkPage
+import watch.kivo.player.api.models.Track
+import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.core.data.SubtitleSearch
+import watch.kivo.player.core.data.selectedVersion
+import watch.kivo.player.core.data.withTrack
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.player.PlayChoice
+import watch.kivo.player.core.player.SUBTITLES_OFF
+import watch.kivo.player.core.session.WorkPage
 
 /** The picker whose choices are open, or the subtitle search Audio & Subtitles opens. */
 private enum class Picker { Version, Tracks, SubtitleSearch }

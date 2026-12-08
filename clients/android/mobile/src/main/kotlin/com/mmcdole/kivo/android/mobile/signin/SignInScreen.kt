@@ -81,7 +81,7 @@ import com.mmcdole.kivo.android.platform.R as PlatformR
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Incompatible
 import com.mmcdole.kivo.android.mobile.ui.sentence
-import com.mmcdole.kivo.core.auth.SavedServer
+import watch.kivo.player.core.auth.SavedServer
 
 /** Whether the system asks before the app reaches the local network: Android 17 and later. */
 private val askForLocalNetwork = Build.VERSION.SDK_INT >= 37

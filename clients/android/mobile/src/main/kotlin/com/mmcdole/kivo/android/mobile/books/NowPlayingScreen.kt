@@ -88,15 +88,15 @@ import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
-import com.mmcdole.kivo.api.models.Chapter
-import com.mmcdole.kivo.core.session.BookPlayerModel
-import com.mmcdole.kivo.core.books.BookProgress
-import com.mmcdole.kivo.core.books.SleepChoice
-import com.mmcdole.kivo.core.books.SleepState
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.player.failure
+import watch.kivo.player.api.models.Chapter
+import watch.kivo.player.core.session.BookPlayerModel
+import watch.kivo.player.core.books.BookProgress
+import watch.kivo.player.core.books.SleepChoice
+import watch.kivo.player.core.books.SleepState
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.player.failure
 
 /**
  * Now Playing, over the app: the large cover, the title and "Author · read

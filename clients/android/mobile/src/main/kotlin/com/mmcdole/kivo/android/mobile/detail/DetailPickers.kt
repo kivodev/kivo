@@ -35,14 +35,14 @@ import kotlinx.coroutines.flow.map
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
-import com.mmcdole.kivo.api.models.TrackType
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.data.selectedVersion
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.pickerName
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.player.PlayChoice
-import com.mmcdole.kivo.core.player.SUBTITLES_OFF
+import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.core.data.selectedVersion
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.pickerName
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.player.PlayChoice
+import watch.kivo.player.core.player.SUBTITLES_OFF
 
 /** Which picker sheet is open. */
 private enum class Picker { Version, Audio, Subtitles }

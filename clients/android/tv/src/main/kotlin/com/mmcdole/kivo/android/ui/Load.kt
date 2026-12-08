@@ -1,6 +1,6 @@
 package com.mmcdole.kivo.android.ui
 
-import com.mmcdole.kivo.core.Load
+import watch.kivo.player.core.Load
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

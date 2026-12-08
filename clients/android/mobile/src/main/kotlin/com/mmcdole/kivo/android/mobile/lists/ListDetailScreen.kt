@@ -26,9 +26,9 @@ import com.mmcdole.kivo.android.mobile.library.SortSheet
 import com.mmcdole.kivo.android.mobile.ui.Artwork
 import com.mmcdole.kivo.android.mobile.ui.cardCaption
 import com.mmcdole.kivo.android.mobile.ui.cardTitle
-import com.mmcdole.kivo.api.models.ListSort
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.data.GridItem
+import watch.kivo.player.api.models.ListSort
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.data.GridItem
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -96,10 +96,10 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.mobile.ui.listShapeOf
-import com.mmcdole.kivo.api.models.ListRef
-import com.mmcdole.kivo.api.models.WorkListSmart
-import com.mmcdole.kivo.api.models.WorkQuery
-import com.mmcdole.kivo.core.RequestProblem
+import watch.kivo.player.api.models.ListRef
+import watch.kivo.player.api.models.WorkListSmart
+import watch.kivo.player.api.models.WorkQuery
+import watch.kivo.player.core.RequestProblem
 import kotlinx.coroutines.launch
 
 /**

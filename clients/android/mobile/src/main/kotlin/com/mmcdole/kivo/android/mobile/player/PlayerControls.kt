@@ -90,23 +90,23 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
 import com.mmcdole.kivo.android.mobile.ui.LocalSession
 import com.mmcdole.kivo.android.mobile.ui.endsAt
-import com.mmcdole.kivo.api.models.Chapter
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.ProblemCode
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.player.PlayerFailure
-import com.mmcdole.kivo.core.player.PlayerState
-import com.mmcdole.kivo.core.player.failure
-import com.mmcdole.kivo.core.player.MarkerKind
-import com.mmcdole.kivo.core.player.SKIP_BACK_MS
-import com.mmcdole.kivo.core.player.SKIP_FORWARD_MS
-import com.mmcdole.kivo.core.player.chapterAt
-import com.mmcdole.kivo.core.player.SkipMarker
-import com.mmcdole.kivo.core.player.SpriteFrame
-import com.mmcdole.kivo.core.player.UpNext
-import com.mmcdole.kivo.core.player.UpNextPhase
+import watch.kivo.player.api.models.Chapter
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.core.ProblemCode
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.player.PlayerFailure
+import watch.kivo.player.core.player.PlayerState
+import watch.kivo.player.core.player.failure
+import watch.kivo.player.core.player.MarkerKind
+import watch.kivo.player.core.player.SKIP_BACK_MS
+import watch.kivo.player.core.player.SKIP_FORWARD_MS
+import watch.kivo.player.core.player.chapterAt
+import watch.kivo.player.core.player.SkipMarker
+import watch.kivo.player.core.player.SpriteFrame
+import watch.kivo.player.core.player.UpNext
+import watch.kivo.player.core.player.UpNextPhase
 
 private val colors = KivoTokens.dark
 

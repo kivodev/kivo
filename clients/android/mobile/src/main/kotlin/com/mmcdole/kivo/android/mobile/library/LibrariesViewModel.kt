@@ -2,9 +2,9 @@ package com.mmcdole.kivo.android.mobile.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine

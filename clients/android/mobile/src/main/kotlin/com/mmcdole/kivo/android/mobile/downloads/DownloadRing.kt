@@ -26,8 +26,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.mmcdole.kivo.core.downloads.DownloadProgress
-import com.mmcdole.kivo.core.downloads.DownloadStage
+import watch.kivo.player.core.downloads.DownloadProgress
+import watch.kivo.player.core.downloads.DownloadStage
 
 /**
  * A download's progress as a ring filling from the top: dashed while the

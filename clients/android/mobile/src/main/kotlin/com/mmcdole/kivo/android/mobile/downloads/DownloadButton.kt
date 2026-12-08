@@ -54,16 +54,16 @@ import androidx.core.content.ContextCompat
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.ActionLabel
-import com.mmcdole.kivo.api.models.DownloadOption
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.downloads.DownloadStage
-import com.mmcdole.kivo.core.downloads.DownloadStart
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.downloads.downloadProblem
-import com.mmcdole.kivo.core.downloads.downloadQuality
-import com.mmcdole.kivo.core.downloads.progress
-import com.mmcdole.kivo.core.settings.DownloadQuality
+import watch.kivo.player.api.models.DownloadOption
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.downloads.DownloadStage
+import watch.kivo.player.core.downloads.DownloadStart
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.downloads.downloadProblem
+import watch.kivo.player.core.downloads.downloadQuality
+import watch.kivo.player.core.downloads.progress
+import watch.kivo.player.core.settings.DownloadQuality
 
 /** What a detail page's Download button does, by its state's own words. */
 class DownloadActions(

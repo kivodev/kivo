@@ -69,11 +69,11 @@ import com.mmcdole.kivo.android.ui.Lit
 import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.android.ui.roleLabel
-import com.mmcdole.kivo.api.models.SearchResults
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.problem
+import watch.kivo.player.api.models.SearchResults
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.problem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay

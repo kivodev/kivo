@@ -8,8 +8,8 @@ import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
-import com.mmcdole.kivo.api.models.EpisodeInfo
-import com.mmcdole.kivo.core.player.PlayChoice
+import watch.kivo.player.api.models.EpisodeInfo
+import watch.kivo.player.core.player.PlayChoice
 
 /** The TV interface's screens: the rail's destinations, an open list, detail pages and the player. */
 sealed interface Screen {

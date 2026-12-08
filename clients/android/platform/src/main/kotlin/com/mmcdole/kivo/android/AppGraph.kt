@@ -8,11 +8,11 @@ import com.mmcdole.kivo.android.downloads.WorkTransport
 import com.mmcdole.kivo.android.discovery.servers
 import com.mmcdole.kivo.android.player.SessionPlayers
 import com.mmcdole.kivo.android.settings.ScreenSettingsStore
-import com.mmcdole.kivo.core.discovery.FoundServer
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.session.AppState
-import com.mmcdole.kivo.core.session.Device
-import com.mmcdole.kivo.core.session.KivoClient
+import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.session.AppState
+import watch.kivo.player.core.session.Device
+import watch.kivo.player.core.session.KivoClient
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.Flow

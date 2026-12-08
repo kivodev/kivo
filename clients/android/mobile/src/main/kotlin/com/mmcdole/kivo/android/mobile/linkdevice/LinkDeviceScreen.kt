@@ -53,8 +53,8 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.app.MobileNav
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
-import com.mmcdole.kivo.api.models.ClientPlatform
-import com.mmcdole.kivo.api.models.PendingDevice
+import watch.kivo.player.api.models.ClientPlatform
+import watch.kivo.player.api.models.PendingDevice
 
 /**
  * Link a device: scan the QR code another device shows with the camera,

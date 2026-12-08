@@ -48,10 +48,10 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
-import com.mmcdole.kivo.api.models.CollectionSource
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.CollectionSource
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
 
 /** A collection: its poster, name and count, then its works. */
 @Composable

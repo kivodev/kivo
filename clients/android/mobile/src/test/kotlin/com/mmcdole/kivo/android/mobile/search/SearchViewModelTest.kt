@@ -3,7 +3,7 @@ package com.mmcdole.kivo.android.mobile.search
 import com.mmcdole.kivo.android.mobile.CoreTest
 import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.android.mobile.work
-import com.mmcdole.kivo.api.models.SearchResults
+import watch.kivo.player.api.models.SearchResults
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull

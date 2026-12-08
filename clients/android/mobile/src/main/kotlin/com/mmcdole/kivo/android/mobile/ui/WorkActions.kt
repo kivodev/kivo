@@ -31,12 +31,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.ListRef
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.session.WorkMarks
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.ListRef
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.session.WorkMarks
 import kotlinx.coroutines.launch
 
 /** What a card's long press offers. */

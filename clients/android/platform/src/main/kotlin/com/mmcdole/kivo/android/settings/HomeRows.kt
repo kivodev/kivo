@@ -1,6 +1,6 @@
 package com.mmcdole.kivo.android.settings
 
-import com.mmcdole.kivo.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeRowInfo
 
 /**
  * [all] with the row [id] swapped with the next one up ([by] -1) or down (1)

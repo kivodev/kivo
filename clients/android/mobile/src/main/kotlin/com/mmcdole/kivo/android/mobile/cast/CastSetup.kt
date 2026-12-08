@@ -6,7 +6,7 @@ import com.google.android.gms.cast.framework.OptionsProvider
 import com.google.android.gms.cast.framework.SessionProvider
 import com.google.android.gms.cast.framework.media.CastMediaOptions
 import com.google.android.gms.cast.framework.media.NotificationOptions
-import com.mmcdole.kivo.core.cast.CAST_APP_ID
+import watch.kivo.player.core.cast.CAST_APP_ID
 
 /**
  * Google Cast's setup, which the framework reads from the manifest as the

@@ -6,14 +6,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.api.models.MovieInfo
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.data.CreditRole
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.display.problem
+import watch.kivo.player.api.models.MovieInfo
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.data.CreditRole
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.problem
 import java.util.Date
 
 /** A problem in a sentence, as the core words it. */

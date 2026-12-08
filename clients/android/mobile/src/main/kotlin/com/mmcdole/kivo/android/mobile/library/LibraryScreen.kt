@@ -84,13 +84,13 @@ import com.mmcdole.kivo.android.mobile.ui.WorkCard
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.cast.CastButton
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.core.data.GridItem
-import com.mmcdole.kivo.core.data.GridPager
-import com.mmcdole.kivo.core.data.GridSort
-import com.mmcdole.kivo.core.data.LibraryTab
-import com.mmcdole.kivo.core.session.GridEmptyCase
-import com.mmcdole.kivo.core.session.LibraryGridState
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.core.data.GridItem
+import watch.kivo.player.core.data.GridPager
+import watch.kivo.player.core.data.GridSort
+import watch.kivo.player.core.data.LibraryTab
+import watch.kivo.player.core.session.GridEmptyCase
+import watch.kivo.player.core.session.LibraryGridState
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

@@ -45,10 +45,10 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.mobile.ui.sentence
-import com.mmcdole.kivo.api.models.SessionKind
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.session.SessionAccount
-import com.mmcdole.kivo.core.session.SignedInDevice
+import watch.kivo.player.api.models.SessionKind
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.session.SessionAccount
+import watch.kivo.player.core.session.SignedInDevice
 
 /**
  * Account: Change password, Signed-in devices and Link a device, then

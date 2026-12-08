@@ -1,15 +1,15 @@
 package com.mmcdole.kivo.android.lists
 
 import com.mmcdole.kivo.android.tv.R
-import com.mmcdole.kivo.api.models.FieldError
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.MatchState
-import com.mmcdole.kivo.api.models.WorkImages
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkList
-import com.mmcdole.kivo.api.models.WorkListSmart
-import com.mmcdole.kivo.api.models.WorkQuery
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.FieldError
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.MatchState
+import watch.kivo.player.api.models.WorkImages
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkList
+import watch.kivo.player.api.models.WorkListSmart
+import watch.kivo.player.api.models.WorkQuery
+import watch.kivo.player.api.models.WorkSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

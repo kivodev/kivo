@@ -105,26 +105,26 @@ import com.mmcdole.kivo.android.ui.rowPlace
 import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.formatRating
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.EpisodeInfo
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.data.CreditRole
-import com.mmcdole.kivo.core.data.knownRole
-import com.mmcdole.kivo.core.data.localTrailers
-import com.mmcdole.kivo.core.data.otherExtras
-import com.mmcdole.kivo.core.data.resumeAt
-import com.mmcdole.kivo.core.data.selectedVersion
-import com.mmcdole.kivo.core.data.youTubeTrailers
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.player.PlayChoice
-import com.mmcdole.kivo.core.session.WorkPageState
+import watch.kivo.player.api.models.EpisodeInfo
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.data.CreditRole
+import watch.kivo.player.core.data.knownRole
+import watch.kivo.player.core.data.localTrailers
+import watch.kivo.player.core.data.otherExtras
+import watch.kivo.player.core.data.resumeAt
+import watch.kivo.player.core.data.selectedVersion
+import watch.kivo.player.core.data.youTubeTrailers
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.player.PlayChoice
+import watch.kivo.player.core.session.WorkPageState
 
 /**
  * A work's page: a movie or video, a series (a season opens its series on

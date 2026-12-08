@@ -17,8 +17,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.mobile.ui.CardShape
 import com.mmcdole.kivo.android.mobile.ui.LocalWide
-import com.mmcdole.kivo.core.data.GridItem
-import com.mmcdole.kivo.core.data.GridPager
+import watch.kivo.player.core.data.GridItem
+import watch.kivo.player.core.data.GridPager
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map

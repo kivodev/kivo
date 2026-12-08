@@ -12,13 +12,13 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import androidx.media3.exoplayer.audio.AudioCapabilities
-import com.mmcdole.kivo.api.models.SubtitleEntry
-import com.mmcdole.kivo.core.caps.AudioAnswer
-import com.mmcdole.kivo.core.caps.AudioSink
-import com.mmcdole.kivo.core.caps.CapabilityProbe
-import com.mmcdole.kivo.core.caps.Measured
-import com.mmcdole.kivo.core.caps.PassthroughFormat
-import com.mmcdole.kivo.core.caps.VideoAnswer
+import watch.kivo.player.api.models.SubtitleEntry
+import watch.kivo.player.core.caps.AudioAnswer
+import watch.kivo.player.core.caps.AudioSink
+import watch.kivo.player.core.caps.CapabilityProbe
+import watch.kivo.player.core.caps.Measured
+import watch.kivo.player.core.caps.PassthroughFormat
+import watch.kivo.player.core.caps.VideoAnswer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

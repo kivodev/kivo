@@ -61,12 +61,12 @@ abstract class DisplayTables : DefaultTask() {
             .replace("\"", "\\\"")
             .replace("\$", "\\\$")
             .replace("\n", "\\n") + "\""
-        val out = output.get().file("com/mmcdole/kivo/core/display/DisplayJson.kt").asFile
+        val out = output.get().file("watch/kivo/player/core/display/DisplayJson.kt").asFile
         out.parentFile.mkdirs()
         out.writeText(
             buildString {
                 appendLine("// Generated from shared/display by :core's displayTables task. Don't edit.")
-                appendLine("package com.mmcdole.kivo.core.display")
+                appendLine("package watch.kivo.player.core.display")
                 appendLine()
                 appendLine("internal object DisplayJson {")
                 appendLine("    const val WORDS: String = ${literal("en.json")}")
@@ -94,7 +94,7 @@ kotlin {
     abiValidation()
     jvm()
     android {
-        namespace = "com.mmcdole.kivo.core"
+        namespace = "watch.kivo.player.core"
         compileSdk = 37
         minSdk = 26
     }
@@ -105,7 +105,7 @@ kotlin {
             // Linked into the app, so there's no framework to embed and sign.
             isStatic = true
             export(project(":openapi"))
-            binaryOption("bundleId", "com.mmcdole.kivo.core")
+            binaryOption("bundleId", "watch.kivo.player.core")
             kivoCore.add(this)
         }
     }
@@ -158,7 +158,7 @@ skie {
 sqldelight {
     databases {
         create("DownloadDatabase") {
-            packageName.set("com.mmcdole.kivo.core.downloads.db")
+            packageName.set("watch.kivo.player.core.downloads.db")
             // For ALTER TABLE … DROP COLUMN in a migration (SQLite 3.35: iOS 15).
             dialect("app.cash.sqldelight:sqlite-3-35-dialect:$sqldelightVersion")
         }

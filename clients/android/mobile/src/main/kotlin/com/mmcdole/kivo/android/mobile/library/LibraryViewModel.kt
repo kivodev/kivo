@@ -3,11 +3,11 @@ package com.mmcdole.kivo.android.mobile.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mmcdole.kivo.android.mobile.ui.CardShape
-import com.mmcdole.kivo.core.data.GridSort
-import com.mmcdole.kivo.core.session.GridCardShape
-import com.mmcdole.kivo.core.session.KivoSession
-import com.mmcdole.kivo.core.session.LibraryGrid
-import com.mmcdole.kivo.core.session.LibraryGridState
+import watch.kivo.player.core.data.GridSort
+import watch.kivo.player.core.session.GridCardShape
+import watch.kivo.player.core.session.KivoSession
+import watch.kivo.player.core.session.LibraryGrid
+import watch.kivo.player.core.session.LibraryGridState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch

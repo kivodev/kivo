@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import com.mmcdole.kivo.core.session.KivoClient
+import watch.kivo.player.core.session.KivoClient
 
 /**
  * Tells the core each time the device's network changes, as to another

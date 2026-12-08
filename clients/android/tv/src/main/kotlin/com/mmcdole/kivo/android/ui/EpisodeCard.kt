@@ -65,10 +65,10 @@ import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.display.timeLeft
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.display.timeLeft
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 

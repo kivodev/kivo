@@ -13,8 +13,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mmcdole.kivo.android.mobile.theme.KivoMobileTheme
-import com.mmcdole.kivo.api.models.ClientPlatform
-import com.mmcdole.kivo.api.models.PendingDevice
+import watch.kivo.player.api.models.ClientPlatform
+import watch.kivo.player.api.models.PendingDevice
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

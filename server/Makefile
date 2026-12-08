@@ -147,7 +147,7 @@ jscpd = rm -rf bin/jscpd && $(JSCPD) --silent --min-tokens 50 --reporters json -
 KOTLIN_ENUMS := TrackType TrackDelivery PlayDelivery DownloadDelivery SubtitleMode WorkKind LibraryKind ListKind ListSort \
 	HomeRowKind MatchState CollectionSource Resolution ClientPlatform SessionKind TrackReason RuleGroupMatch SortDirection \
 	WorkFieldType WorkFieldValueSource
-KOTLIN_ENUM_MAPPINGS := $(subst $(space),$(comma),$(foreach e,$(KOTLIN_ENUMS),$(e)=com.mmcdole.kivo.api.models.$(e)))
+KOTLIN_ENUM_MAPPINGS := $(subst $(space),$(comma),$(foreach e,$(KOTLIN_ENUMS),$(e)=watch.kivo.player.api.models.$(e)))
 
 # sqlc.yaml has a block per package with a queries/ folder; query runs its own
 # statements through database/sql.
@@ -163,7 +163,7 @@ generate: $(OPENAPI_GENERATOR)
 	java -jar $(OPENAPI_GENERATOR) generate -g kotlin --library multiplatform \
 		-i bin/openapi-kotlin.yaml -o $(KOTLIN_API) \
 		--schema-mappings=$(KOTLIN_ENUM_MAPPINGS) \
-		--additional-properties=packageName=com.mmcdole.kivo.api,dateLibrary=kotlinx-datetime,omitGradleWrapper=true
+		--additional-properties=packageName=watch.kivo.player.api,dateLibrary=kotlinx-datetime,omitGradleWrapper=true
 
 $(OPENAPI_GENERATOR):
 	@mkdir -p $(@D)

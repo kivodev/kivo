@@ -7,9 +7,9 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
-import com.mmcdole.kivo.core.downloads.DownloadTransport
-import com.mmcdole.kivo.core.downloads.TransferEvent
-import com.mmcdole.kivo.core.downloads.TransferRequest
+import watch.kivo.player.core.downloads.DownloadTransport
+import watch.kivo.player.core.downloads.TransferEvent
+import watch.kivo.player.core.downloads.TransferRequest
 import kotlinx.coroutines.sync.Mutex
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap

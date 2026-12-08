@@ -2,15 +2,15 @@ package com.mmcdole.kivo.android.mobile.books
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.api.models.Chapter
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.core.session.BookPlayerModel
-import com.mmcdole.kivo.core.session.BookPlayerState
-import com.mmcdole.kivo.core.books.BookProgress
-import com.mmcdole.kivo.core.books.SleepChoice
-import com.mmcdole.kivo.core.books.SleepState
-import com.mmcdole.kivo.core.player.PlayerFailure
-import com.mmcdole.kivo.core.player.PlayerStatus
+import watch.kivo.player.api.models.Chapter
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.core.session.BookPlayerModel
+import watch.kivo.player.core.session.BookPlayerState
+import watch.kivo.player.core.books.BookProgress
+import watch.kivo.player.core.books.SleepChoice
+import watch.kivo.player.core.books.SleepState
+import watch.kivo.player.core.player.PlayerFailure
+import watch.kivo.player.core.player.PlayerStatus
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map

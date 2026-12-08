@@ -69,9 +69,9 @@ import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.problem
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.problem
 
 /** Settings' groups, in the order Settings lists them. */
 enum class SettingsGroup(@param:StringRes val title: Int) {

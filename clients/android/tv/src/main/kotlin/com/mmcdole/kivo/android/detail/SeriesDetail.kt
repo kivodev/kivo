@@ -59,12 +59,12 @@ import com.mmcdole.kivo.android.ui.rowPlace
 import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.formatRating
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.display.timeLeft
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.display.timeLeft
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
 private val SeriesRoomBelow = 300.dp

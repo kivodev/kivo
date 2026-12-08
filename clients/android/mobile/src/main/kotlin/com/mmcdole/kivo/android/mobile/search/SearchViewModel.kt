@@ -2,9 +2,9 @@ package com.mmcdole.kivo.android.mobile.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.api.models.SearchResults
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.api.models.SearchResults
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview

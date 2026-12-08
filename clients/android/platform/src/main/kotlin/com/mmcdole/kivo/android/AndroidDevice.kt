@@ -10,14 +10,14 @@ import androidx.datastore.preferences.core.Preferences
 import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.mmcdole.kivo.android.downloads.WorkTransport
 import com.mmcdole.kivo.android.player.AndroidCapabilityProbe
-import com.mmcdole.kivo.api.models.ClientPlatform
-import com.mmcdole.kivo.core.auth.ClientIdentity
-import com.mmcdole.kivo.core.auth.KeystoreSecureStore
-import com.mmcdole.kivo.core.auth.SecureStore
-import com.mmcdole.kivo.core.caps.CapabilityProbe
-import com.mmcdole.kivo.core.session.Device
-import com.mmcdole.kivo.core.session.DownloadDevice
-import com.mmcdole.kivo.core.session.androidDownloads
+import watch.kivo.player.api.models.ClientPlatform
+import watch.kivo.player.core.auth.ClientIdentity
+import watch.kivo.player.core.auth.KeystoreSecureStore
+import watch.kivo.player.core.auth.SecureStore
+import watch.kivo.player.core.caps.CapabilityProbe
+import watch.kivo.player.core.session.Device
+import watch.kivo.player.core.session.DownloadDevice
+import watch.kivo.player.core.session.androidDownloads
 import java.io.File
 
 /**

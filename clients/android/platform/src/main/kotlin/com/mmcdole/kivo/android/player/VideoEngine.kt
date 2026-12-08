@@ -1,7 +1,7 @@
 package com.mmcdole.kivo.android.player
 
 import androidx.media3.common.MediaMetadata
-import com.mmcdole.kivo.core.player.PlayerEngine
+import watch.kivo.player.core.player.PlayerEngine
 
 /** The [PlayerEngine] the video player plays through: [Media3Engine] on a device. */
 interface VideoEngine : PlayerEngine {

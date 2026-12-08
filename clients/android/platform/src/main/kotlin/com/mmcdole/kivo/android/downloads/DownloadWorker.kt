@@ -12,7 +12,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.mmcdole.kivo.android.HasAppGraph
 import com.mmcdole.kivo.android.platform.R
-import com.mmcdole.kivo.core.downloads.TransferEvent
+import watch.kivo.player.core.downloads.TransferEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withLock
 import java.io.File

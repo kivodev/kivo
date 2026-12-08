@@ -2,15 +2,15 @@ package com.mmcdole.kivo.android.mobile.lists
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.mmcdole.kivo.api.models.Rule
-import com.mmcdole.kivo.api.models.RuleGroup
-import com.mmcdole.kivo.api.models.RuleGroupMatch
-import com.mmcdole.kivo.api.models.WorkField
-import com.mmcdole.kivo.api.models.WorkFieldOp
-import com.mmcdole.kivo.api.models.WorkFieldType
-import com.mmcdole.kivo.api.models.WorkFieldValueSource
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkQuery
+import watch.kivo.player.api.models.Rule
+import watch.kivo.player.api.models.RuleGroup
+import watch.kivo.player.api.models.RuleGroupMatch
+import watch.kivo.player.api.models.WorkField
+import watch.kivo.player.api.models.WorkFieldOp
+import watch.kivo.player.api.models.WorkFieldType
+import watch.kivo.player.api.models.WorkFieldValueSource
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkQuery
 import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals

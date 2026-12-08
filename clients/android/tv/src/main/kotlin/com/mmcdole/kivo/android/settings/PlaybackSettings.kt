@@ -1,9 +1,9 @@
 package com.mmcdole.kivo.android.settings
 
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.api.models.ListKind
-import com.mmcdole.kivo.api.models.SubtitleMode
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.SubtitleMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,19 +35,19 @@ import com.mmcdole.kivo.android.ui.Choice
 import com.mmcdole.kivo.android.ui.IconButton
 import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.KivoIconView
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.RequestProblem
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.RequestProblem
 import com.mmcdole.kivo.android.ui.FocusMemory
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.CurrentUser
-import com.mmcdole.kivo.api.models.HomeRowChange
-import com.mmcdole.kivo.api.models.HomeRowInfo
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.api.models.LibraryChoice
-import com.mmcdole.kivo.api.models.PlaybackPreferences
-import com.mmcdole.kivo.api.models.PlaybackPreferencesUpdate
-import com.mmcdole.kivo.core.caps.PassthroughMode
+import watch.kivo.player.api.models.CurrentUser
+import watch.kivo.player.api.models.HomeRowChange
+import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.api.models.LibraryChoice
+import watch.kivo.player.api.models.PlaybackPreferences
+import watch.kivo.player.api.models.PlaybackPreferencesUpdate
+import watch.kivo.player.core.caps.PassthroughMode
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job

@@ -4,11 +4,11 @@ import com.mmcdole.kivo.android.mobile.CoreTest
 import com.mmcdole.kivo.android.mobile.SERVER
 import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.android.mobile.reply
-import com.mmcdole.kivo.api.models.ServerInfo
-import com.mmcdole.kivo.core.Compatibility
-import com.mmcdole.kivo.core.MIN_SERVER_VERSION
-import com.mmcdole.kivo.core.discovery.FoundServer
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.api.models.ServerInfo
+import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.MIN_SERVER_VERSION
+import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.session.KivoSession
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred

@@ -2,13 +2,13 @@ package com.mmcdole.kivo.android.mobile.signin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.core.Compatibility
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.auth.SavedServer
-import com.mmcdole.kivo.core.discovery.FoundServer
-import com.mmcdole.kivo.core.session.KivoClient
-import com.mmcdole.kivo.core.session.KivoSession
-import com.mmcdole.kivo.core.session.LinkProgress
+import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.session.KivoClient
+import watch.kivo.player.core.session.KivoSession
+import watch.kivo.player.core.session.LinkProgress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow

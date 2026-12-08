@@ -8,7 +8,7 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.mmcdole.kivo.core.session.AppState
+import watch.kivo.player.core.session.AppState
 import com.mmcdole.kivo.android.HasAppGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

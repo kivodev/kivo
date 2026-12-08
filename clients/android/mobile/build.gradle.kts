@@ -33,7 +33,7 @@ dependencies { tokensTool("watch.kivo.player:tokens") }
 
 val composeTokens = tasks.register<ComposeTokens>("composeTokens") {
     classpath = tokensTool
-    mainClass.set("com.mmcdole.kivo.tokens.MainKt")
+    mainClass.set("watch.kivo.player.tokens.MainKt")
     tokens.set(rootDir.resolve("../../shared/tokens.json"))
     output.set(layout.buildDirectory.dir("generated/tokens"))
 }

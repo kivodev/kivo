@@ -41,7 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import com.mmcdole.kivo.api.models.WorkKind
+import watch.kivo.player.api.models.WorkKind
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,14 +74,14 @@ import com.mmcdole.kivo.android.mobile.ui.Message
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.mobile.ui.TabTopBar
 import com.mmcdole.kivo.android.mobile.ui.tapAndHold
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.size
-import com.mmcdole.kivo.core.downloads.DownloadItem
-import com.mmcdole.kivo.core.downloads.DownloadProgress
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.downloads.WaitReason
-import com.mmcdole.kivo.core.downloads.progress
-import com.mmcdole.kivo.core.downloads.showProgress
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.size
+import watch.kivo.player.core.downloads.DownloadItem
+import watch.kivo.player.core.downloads.DownloadProgress
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.downloads.WaitReason
+import watch.kivo.player.core.downloads.progress
+import watch.kivo.player.core.downloads.showProgress
 import java.io.File
 
 /**

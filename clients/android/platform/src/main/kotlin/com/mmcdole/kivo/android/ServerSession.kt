@@ -4,10 +4,10 @@ import coil3.ImageLoader
 import coil3.disk.DiskCache
 import coil3.network.ktor3.KtorNetworkFetcherFactory
 import com.mmcdole.kivo.android.books.BookPlayback
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.core.downloads.DownloadItem
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.core.downloads.DownloadItem
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob

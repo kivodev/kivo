@@ -1,10 +1,10 @@
 package com.mmcdole.kivo.android.mobile.lists
 
-import com.mmcdole.kivo.api.models.WorkField
-import com.mmcdole.kivo.api.models.WorkFieldOp
-import com.mmcdole.kivo.api.models.WorkFieldType
-import com.mmcdole.kivo.api.models.WorkFieldValueSource
-import com.mmcdole.kivo.api.models.WorkKind
+import watch.kivo.player.api.models.WorkField
+import watch.kivo.player.api.models.WorkFieldOp
+import watch.kivo.player.api.models.WorkFieldType
+import watch.kivo.player.api.models.WorkFieldValueSource
+import watch.kivo.player.api.models.WorkKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

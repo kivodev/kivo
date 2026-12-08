@@ -5,7 +5,7 @@ import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import androidx.annotation.RequiresApi
-import com.mmcdole.kivo.core.discovery.SERVICE_TYPE
+import watch.kivo.player.core.discovery.SERVICE_TYPE
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.InetAddress

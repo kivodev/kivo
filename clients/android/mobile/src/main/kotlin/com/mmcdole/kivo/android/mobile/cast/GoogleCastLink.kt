@@ -16,11 +16,11 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.common.ConnectionResult
 import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.common.images.WebImage
-import com.mmcdole.kivo.core.cast.CAST_NAMESPACE
-import com.mmcdole.kivo.core.cast.CastLink
-import com.mmcdole.kivo.core.cast.CastLinkState
-import com.mmcdole.kivo.core.cast.CastLoad
-import com.mmcdole.kivo.core.cast.CastMedia
+import watch.kivo.player.core.cast.CAST_NAMESPACE
+import watch.kivo.player.core.cast.CastLink
+import watch.kivo.player.core.cast.CastLinkState
+import watch.kivo.player.core.cast.CastLoad
+import watch.kivo.player.core.cast.CastMedia
 import org.json.JSONObject
 
 /**

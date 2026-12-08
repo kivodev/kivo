@@ -4,17 +4,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.api.models.Resolution
-import com.mmcdole.kivo.core.data.DynamicRange
-import com.mmcdole.kivo.core.data.FilterGroupKind
-import com.mmcdole.kivo.core.data.GridFilter
-import com.mmcdole.kivo.core.data.GridSort
-import com.mmcdole.kivo.core.data.LibraryTab
-import com.mmcdole.kivo.core.data.WorkPlayState
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.session.GridEmptyCase
-import com.mmcdole.kivo.core.session.LibraryGridState
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.api.models.Resolution
+import watch.kivo.player.core.data.DynamicRange
+import watch.kivo.player.core.data.FilterGroupKind
+import watch.kivo.player.core.data.GridFilter
+import watch.kivo.player.core.data.GridSort
+import watch.kivo.player.core.data.LibraryTab
+import watch.kivo.player.core.data.WorkPlayState
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.session.GridEmptyCase
+import watch.kivo.player.core.session.LibraryGridState
 
 /** A filter that's on, as its chip names it. */
 @Composable

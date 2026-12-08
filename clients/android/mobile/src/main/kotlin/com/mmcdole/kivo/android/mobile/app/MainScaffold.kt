@@ -76,7 +76,7 @@ import com.mmcdole.kivo.android.mobile.cast.CastRemoteScreen
 import com.mmcdole.kivo.android.mobile.cast.CastViewModel
 import com.mmcdole.kivo.android.mobile.cast.GoogleCastLink
 import com.mmcdole.kivo.android.mobile.cast.LocalCast
-import com.mmcdole.kivo.core.session.CastRemote
+import watch.kivo.player.core.session.CastRemote
 import com.mmcdole.kivo.android.mobile.downloads.DownloadsScreen
 import com.mmcdole.kivo.android.mobile.downloads.ShowDownloadsScreen
 import com.mmcdole.kivo.android.mobile.linkdevice.LinkDeviceScreen
@@ -108,10 +108,10 @@ import com.mmcdole.kivo.android.mobile.settings.SettingsScreen
 import com.mmcdole.kivo.android.mobile.ui.Incompatible
 import com.mmcdole.kivo.android.mobile.ui.LocalWide
 import com.mmcdole.kivo.android.mobile.ui.sentence
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.core.Compatibility
-import com.mmcdole.kivo.core.data.GridSort
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.data.GridSort
+import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull

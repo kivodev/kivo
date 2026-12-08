@@ -72,7 +72,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.mmcdole.kivo.api.models.WorkKind
+import watch.kivo.player.api.models.WorkKind
 import kotlinx.coroutines.flow.map
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.R
@@ -102,21 +102,21 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.labelledTitle
 import com.mmcdole.kivo.android.mobile.ui.markPlayedLabel
 import com.mmcdole.kivo.android.mobile.ui.progressOf
-import com.mmcdole.kivo.api.models.WorkDetail
-import com.mmcdole.kivo.api.models.WorkSummary
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.data.SeasonRef
-import com.mmcdole.kivo.core.data.localTrailers
-import com.mmcdole.kivo.core.data.resumeAt
-import com.mmcdole.kivo.core.data.selectedVersion
-import com.mmcdole.kivo.core.data.youTubeTrailers
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.display.runtime
-import com.mmcdole.kivo.core.display.timeLeft
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.player.PlayChoice
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.data.SeasonRef
+import watch.kivo.player.core.data.localTrailers
+import watch.kivo.player.core.data.resumeAt
+import watch.kivo.player.core.data.selectedVersion
+import watch.kivo.player.core.data.youTubeTrailers
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.runtime
+import watch.kivo.player.core.display.timeLeft
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.player.PlayChoice
 
 /**
  * A work's page, as the work's kind has it: a movie, episode, video or

@@ -3,9 +3,9 @@ package com.mmcdole.kivo.android.mobile.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.mmcdole.kivo.android.settings.Credit
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -11,7 +11,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mmcdole.kivo.android.AppGraph
-import com.mmcdole.kivo.core.session.AppState
+import watch.kivo.player.core.session.AppState
 import com.mmcdole.kivo.android.signin.SignInScreen
 import com.mmcdole.kivo.android.signin.UnreachableScreen
 import com.mmcdole.kivo.android.theme.KivoTheme
@@ -19,7 +19,7 @@ import com.mmcdole.kivo.android.ui.FocusMemory
 import com.mmcdole.kivo.android.ui.Incompatible
 import com.mmcdole.kivo.android.ui.Loading
 import com.mmcdole.kivo.android.ui.LocalSession
-import com.mmcdole.kivo.core.Compatibility
+import watch.kivo.player.core.Compatibility
 
 /**
  * The TV interface: sign-in until the app has a server, then its screens,

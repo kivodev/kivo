@@ -33,8 +33,8 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.timeLeft
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.timeLeft
 
 /**
  * The mini player above the navigation bar while a book is loaded: its

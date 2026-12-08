@@ -59,9 +59,9 @@ import com.mmcdole.kivo.android.mobile.ui.CardShape
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
-import com.mmcdole.kivo.api.models.SearchResults
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.SearchResults
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
 
 /**
  * Search: the field, then People, the works by kind and Collections, each

@@ -2,9 +2,9 @@ package com.mmcdole.kivo.android.mobile.player
 
 import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.player.VideoEngine
-import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.core.player.PlayerEngine
-import com.mmcdole.kivo.core.player.TrackShow
+import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.core.player.PlayerEngine
+import watch.kivo.player.core.player.TrackShow
 
 /** An engine that's ready as soon as it loads, and remembers how it was asked to show subtitles. */
 internal class FakeEngine : VideoEngine {

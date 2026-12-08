@@ -7,6 +7,6 @@ settings.gradle.kts
 README.md
 docs/**
 src/test/**
-src/commonMain/kotlin/com/mmcdole/kivo/api/models/EventStreamMessage.kt
-src/commonMain/kotlin/com/mmcdole/kivo/api/models/OpenEnums.kt
-src/commonMain/kotlin/com/mmcdole/kivo/api/ProblemException.kt
+src/commonMain/kotlin/watch/kivo/player/api/models/EventStreamMessage.kt
+src/commonMain/kotlin/watch/kivo/player/api/models/OpenEnums.kt
+src/commonMain/kotlin/watch/kivo/player/api/ProblemException.kt

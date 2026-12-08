@@ -20,7 +20,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.mmcdole.kivo.android.AppGraph
-import com.mmcdole.kivo.core.session.AppState
+import watch.kivo.player.core.session.AppState
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.signin.SignInScreen
 import com.mmcdole.kivo.android.mobile.theme.KivoMobileTheme

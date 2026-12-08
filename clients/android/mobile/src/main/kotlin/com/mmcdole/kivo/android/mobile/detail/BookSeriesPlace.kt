@@ -1,9 +1,9 @@
 package com.mmcdole.kivo.android.mobile.detail
 
-import com.mmcdole.kivo.api.models.BookInfo
-import com.mmcdole.kivo.api.models.BookSeries
-import com.mmcdole.kivo.api.models.BookSeriesRef
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.BookInfo
+import watch.kivo.player.api.models.BookSeries
+import watch.kivo.player.api.models.BookSeriesRef
+import watch.kivo.player.api.models.WorkSummary
 
 /** The series a book is mainly in: the one marked primary, else the first. */
 internal fun BookInfo.primarySeries(): BookSeriesRef? = series.firstOrNull { it.primary } ?: series.firstOrNull()

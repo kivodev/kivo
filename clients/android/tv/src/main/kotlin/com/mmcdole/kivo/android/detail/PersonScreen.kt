@@ -50,10 +50,10 @@ import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.WorkCard
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.Person
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.data.Heading
+import watch.kivo.player.api.models.Person
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.data.Heading
 
 /** A person's page's read, refetched when live events say their root works changed. */
 class PersonViewModel(session: ServerSession, id: String) : ViewModel() {

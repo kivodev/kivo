@@ -58,12 +58,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.api.models.WorkQuery
-import com.mmcdole.kivo.core.data.FilterGroupKind
-import com.mmcdole.kivo.core.data.GridFilter
-import com.mmcdole.kivo.core.data.WorkPlayState
-import com.mmcdole.kivo.core.session.LibraryGridState
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.api.models.WorkQuery
+import watch.kivo.player.core.data.FilterGroupKind
+import watch.kivo.player.core.data.GridFilter
+import watch.kivo.player.core.data.WorkPlayState
+import watch.kivo.player.core.session.LibraryGridState
 import kotlinx.coroutines.launch
 
 /** Sort by: [sorts], each tagged by its [value] and named by [name] with which way it runs, from [direction], under it, and [selected] ticked. */

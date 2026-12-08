@@ -1,15 +1,15 @@
 package com.mmcdole.kivo.android.home
 
 import com.mmcdole.kivo.android.ui.CardShape
-import com.mmcdole.kivo.api.models.HomeRow
-import com.mmcdole.kivo.api.models.HomeRowKind
-import com.mmcdole.kivo.api.models.Library
-import com.mmcdole.kivo.api.models.LibraryKind
-import com.mmcdole.kivo.api.models.LibraryRef
-import com.mmcdole.kivo.api.models.MatchState
-import com.mmcdole.kivo.api.models.WorkImages
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.api.models.WorkSummary
+import watch.kivo.player.api.models.HomeRow
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.Library
+import watch.kivo.player.api.models.LibraryKind
+import watch.kivo.player.api.models.LibraryRef
+import watch.kivo.player.api.models.MatchState
+import watch.kivo.player.api.models.WorkImages
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

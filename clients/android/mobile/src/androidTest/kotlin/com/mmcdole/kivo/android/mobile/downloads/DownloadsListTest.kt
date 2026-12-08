@@ -13,11 +13,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mmcdole.kivo.android.mobile.theme.KivoMobileTheme
-import com.mmcdole.kivo.api.models.WorkKind
-import com.mmcdole.kivo.core.downloads.DownloadItem
-import com.mmcdole.kivo.core.downloads.DownloadStatus
-import com.mmcdole.kivo.core.downloads.DownloadStorage
-import com.mmcdole.kivo.core.settings.DownloadQuality
+import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.downloads.DownloadItem
+import watch.kivo.player.core.downloads.DownloadStatus
+import watch.kivo.player.core.downloads.DownloadStorage
+import watch.kivo.player.core.settings.DownloadQuality
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

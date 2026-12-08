@@ -14,8 +14,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
-import com.mmcdole.kivo.core.player.chapterAt
-import com.mmcdole.kivo.core.player.SpriteFrame
+import watch.kivo.player.core.player.chapterAt
+import watch.kivo.player.core.player.SpriteFrame
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,10 +66,10 @@ import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.Artwork
 import com.mmcdole.kivo.android.ui.endsAt
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.clock
-import com.mmcdole.kivo.core.display.episodeCode
-import com.mmcdole.kivo.core.display.size
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.size
 import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.SafeEdge
@@ -79,13 +79,13 @@ import com.mmcdole.kivo.android.ui.LocalSession
 import com.mmcdole.kivo.android.ui.OkKeys
 import com.mmcdole.kivo.android.ui.focusRing
 import com.mmcdole.kivo.android.ui.Lit
-import com.mmcdole.kivo.api.models.Chapter
-import com.mmcdole.kivo.api.models.PlayStarted
-import com.mmcdole.kivo.core.player.MarkerKind
-import com.mmcdole.kivo.core.player.SkipMarker
-import com.mmcdole.kivo.core.player.UpNext
-import com.mmcdole.kivo.core.player.UpNextPhase
-import com.mmcdole.kivo.core.player.PlayerState
+import watch.kivo.player.api.models.Chapter
+import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.core.player.MarkerKind
+import watch.kivo.player.core.player.SkipMarker
+import watch.kivo.player.core.player.UpNext
+import watch.kivo.player.core.player.UpNextPhase
+import watch.kivo.player.core.player.PlayerState
 
 /**
  * The title and the transport, inside the margins of a TV that crops its

@@ -2,13 +2,13 @@ package com.mmcdole.kivo.android.mobile.detail
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.api.models.BookSeries
-import com.mmcdole.kivo.api.models.Collection
-import com.mmcdole.kivo.api.models.ImageRef
-import com.mmcdole.kivo.api.models.Person
-import com.mmcdole.kivo.core.Load
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.session.KivoSession
+import watch.kivo.player.api.models.BookSeries
+import watch.kivo.player.api.models.Collection
+import watch.kivo.player.api.models.ImageRef
+import watch.kivo.player.api.models.Person
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow

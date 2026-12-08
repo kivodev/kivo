@@ -40,8 +40,8 @@ import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.WorkCard
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import com.mmcdole.kivo.api.models.CollectionSummary
-import com.mmcdole.kivo.core.display.size
+import watch.kivo.player.api.models.CollectionSummary
+import watch.kivo.player.core.display.size
 
 /** The title and line of a collection's hero. */
 @Composable

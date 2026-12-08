@@ -29,7 +29,7 @@ import coil3.transform.Transformation
 import com.mmcdole.kivo.android.Blurhash
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
-import com.mmcdole.kivo.api.models.ImageRef
+import watch.kivo.player.api.models.ImageRef
 import androidx.compose.ui.geometry.Size as DrawSize
 
 /**

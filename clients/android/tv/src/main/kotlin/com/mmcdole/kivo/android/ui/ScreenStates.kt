@@ -27,10 +27,10 @@ import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.words
-import com.mmcdole.kivo.core.Compatibility
-import com.mmcdole.kivo.core.RequestProblem
-import com.mmcdole.kivo.core.display.Display
-import com.mmcdole.kivo.core.display.problem
+import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.problem
 import kotlinx.coroutines.delay
 
 // Every state a screen shows has a title, a sentence and one action.

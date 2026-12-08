@@ -3,8 +3,8 @@ package com.mmcdole.kivo.android.settings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import com.mmcdole.kivo.core.Done
-import com.mmcdole.kivo.core.RequestProblem
+import watch.kivo.player.core.Done
+import watch.kivo.player.core.RequestProblem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
