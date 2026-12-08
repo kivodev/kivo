@@ -8,7 +8,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
-	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
@@ -62,7 +61,7 @@ func TestVisible(t *testing.T) {
 	book := b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Book"})
 	b.Version([]id.ID{b.File(books, "Book/book.m4b")}, book)
 
-	svc := users.New(b.DB, events.NewBus())
+	svc := users.New(b.DB)
 	viewer := func(name string, u users.NewUser) users.Viewer {
 		t.Helper()
 		u.Username = name

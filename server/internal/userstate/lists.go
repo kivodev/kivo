@@ -43,6 +43,9 @@ var (
 	// ErrListAnchor means the work to move others after isn't in the list, or
 	// is one of the works to move.
 	ErrListAnchor = fault.New(fault.Invalid, "no such work to move after")
+	// ErrListName means a list name is empty, too long, padded with spaces
+	// or contains control characters.
+	ErrListName = fault.New(fault.Invalid, "invalid list name")
 )
 
 // ListSort is the order a manual list is shown in.
@@ -175,6 +178,9 @@ func (s *Service) DeleteList(ctx context.Context, v users.Viewer, list id.ID) er
 		}
 		if l.BuiltIn {
 			return ErrListBuiltIn
+		}
+		if err := q.DeleteHomeRow(ctx, dbq.DeleteHomeRowParams{UserID: v.User(), RowID: RowID(RowList, list)}); err != nil {
+			return err
 		}
 		return q.DeleteList(ctx, list)
 	})
@@ -346,7 +352,7 @@ func checkListName(name string) error {
 	n := utf8.RuneCountInString(name)
 	if n == 0 || n > maxListNameLen || !utf8.ValidString(name) || strings.TrimSpace(name) != name ||
 		strings.IndexFunc(name, unicode.IsControl) >= 0 {
-		return fmt.Errorf("list name: %w: %q", users.ErrInvalidName, name)
+		return fmt.Errorf("%w: %q", ErrListName, name)
 	}
 	return nil
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/store"
+	"github.com/mmcdole/kivo/internal/users"
 )
 
 // Library is a library and its folders.
@@ -327,6 +328,32 @@ func (c *Catalog) Library(ctx context.Context, lib id.ID) (Library, error) {
 		return Library{}, notFound(cmp.Or(err, sql.ErrNoRows))
 	}
 	return libraryFrom(ctx, c.q, row)
+}
+
+// VisibleLibraries returns the libraries v may see, oldest first, without
+// their folders. Libraries being deleted are left out. When tx is non-nil
+// it reads in tx.
+func (c *Catalog) VisibleLibraries(ctx context.Context, tx *store.Tx, v users.Viewer) ([]Library, error) {
+	q := c.q
+	if tx != nil {
+		q = dbq.New(tx)
+	}
+	rows, err := q.ListLibraries(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Library, 0, len(rows))
+	for _, r := range rows {
+		if !v.CanSee(r.ID) {
+			continue
+		}
+		out = append(out, Library{
+			ID: r.ID, Name: r.Name, Kind: LibraryKind(r.Kind), UseLocalMetadata: r.UseLocalMetadata,
+			Previews: Schedule(r.Previews), Markers: Schedule(r.Markers), Subtitles: Schedule(r.Subtitles),
+			RefreshDays: int(r.RefreshDays), MetadataLanguage: r.MetadataLanguage.String, ContentRatingCountry: r.ContentRatingCountry.String,
+		})
+	}
+	return out, nil
 }
 
 // Libraries returns every library, oldest first. Libraries being deleted

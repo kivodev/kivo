@@ -54,7 +54,7 @@ func newPasswordServer(t *testing.T) *passwordServer {
 	if err != nil {
 		t.Fatal(err)
 	}
-	u := users.New(db, events.NewBus())
+	u := users.New(db)
 	act := activity.New(db, events.NewBus())
 	s := &passwordServer{t: t, config: cfg, auth: auth.New(db, auth.Deps{Users: u, Settings: settings, Activity: act}), activity: act}
 	home := netip.MustParseAddr("192.168.1.2")

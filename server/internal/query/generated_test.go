@@ -220,7 +220,7 @@ func newGenerated(t *testing.T, db *store.DB) *generated {
 	}
 
 	g := &generated{db: db, libs: libs}
-	svc := users.New(db, events.NewBus())
+	svc := users.New(db)
 	sorted := func(names ...string) []id.ID {
 		out := make([]id.ID, len(names))
 		for i, n := range names {

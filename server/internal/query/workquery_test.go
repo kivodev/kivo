@@ -12,11 +12,11 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
-	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 var queryAllKinds = []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode, catalog.KindVideo, catalog.KindBook}
@@ -325,7 +325,6 @@ func TestQueryIncludesProvisionalWorks(t *testing.T) {
 		}
 	}
 
-	us := users.New(h.b.DB, events.NewBus())
 	list := h.smartList(h.admin, "New", movies(added))
 	p, err := h.q.ListWorks(ctx, h.admin, list, nil, "", query.GridOptions{})
 	if err != nil || !slices.Contains(ids(p.Items), h.unmatched.Work) {
@@ -339,7 +338,7 @@ func TestQueryIncludesProvisionalWorks(t *testing.T) {
 		t.Errorf("the Lists screen counts %v works, and the list's page %d", l.Works, p.Total)
 	}
 	row := "list:" + list.String()
-	h.arrange(us, h.admin, users.HomeRow{ID: row, Shown: true})
+	h.arrange(h.admin, userstate.HomeRow{ID: row, Shown: true})
 	home := h.home(h.admin)
 	i := slices.IndexFunc(home, func(r query.HomeRow) bool { return r.ID == row })
 	if i < 0 || !slices.Equal(ids(home[i].Items), ids(p.Items)) {

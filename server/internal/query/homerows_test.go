@@ -5,10 +5,10 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 func rowIDs(rows []query.HomeRowInfo) []string {
@@ -28,13 +28,9 @@ func (h *household) layout(v users.Viewer) []query.HomeRowInfo {
 	return rows
 }
 
-func (h *household) arrange(us *users.Service, v users.Viewer, changes ...users.HomeRow) []query.HomeRowInfo {
+func (h *household) arrange(v users.Viewer, changes ...userstate.HomeRow) []query.HomeRowInfo {
 	h.t.Helper()
-	rows, err := h.q.ArrangedHomeRows(ctx, v, changes)
-	if err != nil {
-		h.t.Fatal(err)
-	}
-	if err := us.SetHomeRows(ctx, v, rows); err != nil {
+	if err := h.state.SetHomeRows(ctx, v, changes); err != nil {
 		h.t.Fatal(err)
 	}
 	return h.layout(v)
@@ -80,11 +76,10 @@ func TestContinueListeningNeedsAnAudiobooksLibrary(t *testing.T) {
 
 func TestHomeRowsArrange(t *testing.T) {
 	h := newHousehold(t)
-	us := users.New(h.b.DB, events.NewBus())
 	movies, shows := "recentlyAdded:"+h.movies.String(), "recentlyAdded:"+h.shows.String()
 
 	// Listed rows come first in order, and the rest follow, keeping shown.
-	got := h.arrange(us, h.admin, users.HomeRow{ID: shows, Shown: true}, users.HomeRow{ID: movies, Shown: false})
+	got := h.arrange(h.admin, userstate.HomeRow{ID: shows, Shown: true}, userstate.HomeRow{ID: movies, Shown: false})
 	ids := rowIDs(got)
 	if !slices.Equal(ids[:2], []string{shows, movies}) || got[1].Shown || !got[2].Shown {
 		t.Errorf("arranged %v", got)
@@ -125,7 +120,7 @@ func TestHomeRowsArrange(t *testing.T) {
 		t.Errorf("a new built-in row on an arranged Home: %+v", last)
 	}
 
-	if err := us.ResetHomeRows(ctx, h.admin); err != nil {
+	if err := h.state.ResetHomeRows(ctx, h.admin); err != nil {
 		t.Fatal(err)
 	}
 	got = h.layout(h.admin)
@@ -136,7 +131,7 @@ func TestHomeRowsArrange(t *testing.T) {
 
 func TestHomeRowsUnarrangedHidden(t *testing.T) {
 	h := newHousehold(t)
-	us := users.New(h.b.DB, events.NewBus())
+	us := users.New(h.b.DB)
 	lib := "recentlyAdded:" + h.movies.String()
 	// A row stored hidden with no position leaves the Home unarranged, so
 	// nothing else moves and the server's library order still decides.
@@ -175,10 +170,10 @@ func TestHomeRowsEmptyRowKeptInEditor(t *testing.T) {
 	if got := rowIDs(h.layout(h.admin)); !slices.Contains(got, "continueWatching") {
 		t.Errorf("the editor is missing Continue Watching: %v", got)
 	}
-	if got := query.ValidRowID("recentlyAdded:nope"); got {
+	if got := userstate.ValidRowID("recentlyAdded:nope"); got {
 		t.Error("a malformed recentlyAdded id passed")
 	}
-	if !query.ValidRowID("recentlyAdded:"+h.movies.String()) || !query.ValidRowID("continueListening") {
+	if !userstate.ValidRowID("recentlyAdded:"+h.movies.String()) || !userstate.ValidRowID("continueListening") {
 		t.Error("a well-formed id was refused")
 	}
 }

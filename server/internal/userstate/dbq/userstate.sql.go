@@ -133,6 +133,29 @@ func (q *Queries) DeleteCollidingVersionEvents(ctx context.Context, arg DeleteCo
 	return err
 }
 
+const deleteHomeRow = `-- name: DeleteHomeRow :exec
+DELETE FROM user_home_row WHERE user_id = ?1 AND row_id = ?2
+`
+
+type DeleteHomeRowParams struct {
+	UserID id.ID
+	RowID  string
+}
+
+func (q *Queries) DeleteHomeRow(ctx context.Context, arg DeleteHomeRowParams) error {
+	_, err := q.db.ExecContext(ctx, deleteHomeRow, arg.UserID, arg.RowID)
+	return err
+}
+
+const deleteHomeRows = `-- name: DeleteHomeRows :exec
+DELETE FROM user_home_row WHERE user_id = ?1
+`
+
+func (q *Queries) DeleteHomeRows(ctx context.Context, userID id.ID) error {
+	_, err := q.db.ExecContext(ctx, deleteHomeRows, userID)
+	return err
+}
+
 const deleteList = `-- name: DeleteList :exec
 DELETE FROM list WHERE id = ?1
 `
@@ -280,6 +303,39 @@ func (q *Queries) GetTrackChoice(ctx context.Context, arg GetTrackChoiceParams) 
 	return i, err
 }
 
+const homeRowStates = `-- name: HomeRowStates :many
+SELECT row_id, position, shown FROM user_home_row WHERE user_id = ?1
+`
+
+type HomeRowStatesRow struct {
+	RowID    string
+	Position sql.NullInt64
+	Shown    bool
+}
+
+func (q *Queries) HomeRowStates(ctx context.Context, userID id.ID) ([]HomeRowStatesRow, error) {
+	rows, err := q.db.QueryContext(ctx, homeRowStates, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []HomeRowStatesRow
+	for rows.Next() {
+		var i HomeRowStatesRow
+		if err := rows.Scan(&i.RowID, &i.Position, &i.Shown); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insertEvent = `-- name: InsertEvent :exec
 INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
@@ -311,6 +367,27 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.EndedAt,
 		arg.PositionMs,
 		arg.Completed,
+	)
+	return err
+}
+
+const insertHomeRow = `-- name: InsertHomeRow :exec
+INSERT INTO user_home_row (user_id, row_id, position, shown) VALUES (?1, ?2, ?3, ?4)
+`
+
+type InsertHomeRowParams struct {
+	UserID   id.ID
+	RowID    string
+	Position sql.NullInt64
+	Shown    bool
+}
+
+func (q *Queries) InsertHomeRow(ctx context.Context, arg InsertHomeRowParams) error {
+	_, err := q.db.ExecContext(ctx, insertHomeRow,
+		arg.UserID,
+		arg.RowID,
+		arg.Position,
+		arg.Shown,
 	)
 	return err
 }
@@ -832,6 +909,39 @@ func (q *Queries) StatesOfWork(ctx context.Context, workID id.ID) ([]UserState, 
 			&i.VersionID,
 			&i.ContinueRemovedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const userLists = `-- name: UserLists :many
+SELECT id, built_in FROM list WHERE user_id = ?1 ORDER BY built_in DESC, name COLLATE NOCASE, id
+`
+
+type UserListsRow struct {
+	ID      id.ID
+	BuiltIn bool
+}
+
+// Ordered as query's listsOfUser orders them, so default Home layouts match.
+func (q *Queries) UserLists(ctx context.Context, userID id.ID) ([]UserListsRow, error) {
+	rows, err := q.db.QueryContext(ctx, userLists, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UserListsRow
+	for rows.Next() {
+		var i UserListsRow
+		if err := rows.Scan(&i.ID, &i.BuiltIn); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

@@ -48,7 +48,7 @@ func newDownloads(t *testing.T) *downloads {
 	}
 	d.settings = settings
 	d.setOpenSubtitles("os-key", "", "")
-	d.users = users.New(d.b.DB, events.NewBus())
+	d.users = users.New(d.b.DB)
 	d.userstate = userstate.New(d.b.DB, userstate.Deps{Catalog: d.b.Catalog, Settings: settings, Events: events.NewBus()})
 	d.s = New(d.b.DB, Deps{
 		Catalog: d.b.Catalog, Users: d.users, Userstate: d.userstate, Settings: settings, Media: &fakeMedia{}, Tasks: &fakeTasks{},

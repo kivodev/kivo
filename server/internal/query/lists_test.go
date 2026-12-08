@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
-	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
@@ -115,8 +114,7 @@ func TestListWorksLeaveOutWhatTheViewerCantSee(t *testing.T) {
 // A new list stays off an arranged Home, and a reset leaves it off.
 func TestListRowsOnAnArrangedHomeAndReset(t *testing.T) {
 	h := newHousehold(t)
-	us := users.New(h.b.DB, events.NewBus())
-	h.arrange(us, h.friend, users.HomeRow{ID: "continueWatching", Shown: true})
+	h.arrange(h.friend, userstate.HomeRow{ID: "continueWatching", Shown: true})
 	list, err := h.state.CreateList(ctx, h.friend, "Date Night", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -134,11 +132,11 @@ func TestListRowsOnAnArrangedHomeAndReset(t *testing.T) {
 	if shown() {
 		t.Error("a new list is on an arranged Home")
 	}
-	h.arrange(us, h.friend, users.HomeRow{ID: row, Shown: true})
+	h.arrange(h.friend, userstate.HomeRow{ID: row, Shown: true})
 	if !shown() {
 		t.Error("the list wasn't turned on")
 	}
-	if err := us.ResetHomeRows(ctx, h.friend); err != nil {
+	if err := h.state.ResetHomeRows(ctx, h.friend); err != nil {
 		t.Fatal(err)
 	}
 	if shown() {
@@ -150,15 +148,14 @@ func TestListRowsOnAnArrangedHomeAndReset(t *testing.T) {
 }
 
 // A stale list's row, or another user's, is ignored when the layout changes.
-func TestArrangedHomeRowsIgnoreListsNotTheUsers(t *testing.T) {
+func TestSetHomeRowsIgnoreListsNotTheUsers(t *testing.T) {
 	h := newHousehold(t)
 	foreign := "list:" + h.lists(h.admin)[0].ID.String()
 	stale := "list:" + id.New().String()
-	rows, err := h.q.ArrangedHomeRows(ctx, h.friend, []users.HomeRow{{ID: foreign, Shown: true}, {ID: stale, Shown: true}})
-	if err != nil {
+	if err := h.state.SetHomeRows(ctx, h.friend, []userstate.HomeRow{{ID: foreign, Shown: true}, {ID: stale, Shown: true}}); err != nil {
 		t.Fatal(err)
 	}
-	for _, r := range rows {
+	for _, r := range h.layout(h.friend) {
 		if r.ID == foreign || r.ID == stale {
 			t.Errorf("%s is in the layout", r.ID)
 		}
@@ -198,7 +195,6 @@ func (h *household) smartList(v users.Viewer, name string, q query.WorkQuery) id
 
 func TestSmartLists(t *testing.T) {
 	h := newHousehold(t)
-	us := users.New(h.b.DB, events.NewBus())
 	toyStory := movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})
 	list := h.smartList(h.admin, "Toys", toyStory)
 
@@ -249,7 +245,7 @@ func TestSmartLists(t *testing.T) {
 	if err := h.state.UpdateList(ctx, h.admin, list, nil, &saved, nil); err != nil {
 		t.Fatal(err)
 	}
-	h.arrange(us, h.admin, users.HomeRow{ID: row, Shown: true})
+	h.arrange(h.admin, userstate.HomeRow{ID: row, Shown: true})
 	home := h.home(h.admin)
 	i := slices.IndexFunc(home, func(r query.HomeRow) bool { return r.ID == row })
 	if i < 0 || len(home[i].Items) != 1 {
@@ -316,9 +312,8 @@ func TestBrokenSmartLists(t *testing.T) {
 
 func TestHomeSkipsARowThatFails(t *testing.T) {
 	h := newHousehold(t)
-	us := users.New(h.b.DB, events.NewBus())
 	list := h.smartList(h.admin, "Fails", movies(query.Rule{Field: "collection", Op: "anyOf", Values: []string{id.New().String()}}))
-	if err := us.SetHomeRows(ctx, h.admin, []users.HomeRow{{ID: "list:" + list.String(), Shown: true}}); err != nil {
+	if err := h.state.SetHomeRows(ctx, h.admin, []userstate.HomeRow{{ID: "list:" + list.String(), Shown: true}}); err != nil {
 		t.Fatal(err)
 	}
 	rename := func(from, to string) {

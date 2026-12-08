@@ -42,7 +42,7 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	db := storetest.New(t)
-	u := users.New(db, events.NewBus())
+	u := users.New(db)
 	settings, err := config.Open(context.Background(), db, config.Options{})
 	if err != nil {
 		t.Fatal(err)

@@ -2,11 +2,10 @@ package api
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/query"
-	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 func (h *handlers) GetHome(ctx context.Context, req gen.GetHomeRequestObject) (gen.GetHomeResponseObject, error) {
@@ -63,25 +62,13 @@ func (h *handlers) ListHomeRows(ctx context.Context, _ gen.ListHomeRowsRequestOb
 	return gen.ListHomeRows200JSONResponse(rows), nil
 }
 
-// UpdateHomeRows checks the row IDs and arranges the rows here because users
-// saves the layout but only query knows which rows exist, and query imports
-// users, so users can't ask it.
 func (h *handlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHomeRowsRequestObject) (gen.UpdateHomeRowsResponseObject, error) {
 	v := callerOf(ctx).viewer
-	changes := make([]users.HomeRow, len(req.Body.Items))
-	seen := make(map[string]bool, len(changes))
+	changes := make([]userstate.HomeRow, len(req.Body.Items))
 	for i, c := range req.Body.Items {
-		if !query.ValidRowID(c.ID) || seen[c.ID] {
-			return nil, invalid("bad row id", field(fmt.Sprintf("items[%d].id", i), "invalid"))
-		}
-		seen[c.ID] = true
-		changes[i] = users.HomeRow{ID: c.ID, Shown: c.Shown}
+		changes[i] = userstate.HomeRow{ID: c.ID, Shown: c.Shown}
 	}
-	rows, err := h.deps.Query.ArrangedHomeRows(ctx, v, changes)
-	if err != nil {
-		return nil, err
-	}
-	if err := h.deps.Users.SetHomeRows(ctx, v, rows); err != nil {
+	if err := h.deps.Userstate.SetHomeRows(ctx, v, changes); err != nil {
 		return nil, err
 	}
 	infos, err := h.homeRowInfos(ctx)
@@ -93,7 +80,7 @@ func (h *handlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHomeRowsReq
 
 func (h *handlers) ResetHomeRows(ctx context.Context, _ gen.ResetHomeRowsRequestObject) (gen.ResetHomeRowsResponseObject, error) {
 	v := callerOf(ctx).viewer
-	if err := h.deps.Users.ResetHomeRows(ctx, v); err != nil {
+	if err := h.deps.Userstate.ResetHomeRows(ctx, v); err != nil {
 		return nil, err
 	}
 	infos, err := h.homeRowInfos(ctx)

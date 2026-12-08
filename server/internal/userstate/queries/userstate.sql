@@ -190,3 +190,19 @@ UPDATE OR IGNORE list_work SET work_id = @into WHERE work_id = @from;
 
 -- name: DeleteWorkFromLists :exec
 DELETE FROM list_work WHERE work_id = @work_id;
+
+-- name: UserLists :many
+-- Ordered as query's listsOfUser orders them, so default Home layouts match.
+SELECT id, built_in FROM list WHERE user_id = @user_id ORDER BY built_in DESC, name COLLATE NOCASE, id;
+
+-- name: HomeRowStates :many
+SELECT row_id, position, shown FROM user_home_row WHERE user_id = @user_id;
+
+-- name: DeleteHomeRows :exec
+DELETE FROM user_home_row WHERE user_id = @user_id;
+
+-- name: DeleteHomeRow :exec
+DELETE FROM user_home_row WHERE user_id = @user_id AND row_id = @row_id;
+
+-- name: InsertHomeRow :exec
+INSERT INTO user_home_row (user_id, row_id, position, shown) VALUES (@user_id, @row_id, @position, @shown);

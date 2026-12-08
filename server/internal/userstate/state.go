@@ -328,6 +328,8 @@ func union(a, b dbq.UserState, completedEvents int64) dbq.PutStateParams {
 	}
 }
 
+type playDelta struct{ lost, gained int64 }
+
 // FollowVersion moves watch state after catalog.ReassignVersion moved a
 // version between episodes of one series. It runs in the same transaction.
 // The version's plays, the played mark they make, and the resume position
@@ -336,8 +338,6 @@ func union(a, b dbq.UserState, completedEvents int64) dbq.PutStateParams {
 // episode keeps its rating and any played mark set by hand.
 // An episode left with no version (Move.Emptied) that was never an episode
 // of the series' match is then merged into its replacement by MergeEpisode.
-type playDelta struct{ lost, gained int64 }
-
 func (s *Service) FollowVersion(ctx context.Context, tx *store.Tx, r catalog.Reassignment) error {
 	q := dbq.New(tx)
 	for _, m := range r.Moves {

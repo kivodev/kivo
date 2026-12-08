@@ -1,17 +1,15 @@
 package query
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"log/slog"
 	"slices"
-	"strings"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 // rowLimit is how many summaries a Home row holds.
@@ -23,25 +21,14 @@ const rowLimit = 20
 const seriesStaleAfter = 365 * 24 * time.Hour
 
 // RowKind is what a Home row shows.
-type RowKind string
+type RowKind = userstate.RowKind
 
 // The Home rows.
 const (
-	// RowContinueWatching is what to keep watching, most recently played
-	// first. It holds the videos in progress other than episodes, and each
-	// series' episode up next. It includes works that can't play right now
-	// (see WorkSummary.Unavailable), and leaves out what the user removed
-	// from it and hasn't played since.
-	RowContinueWatching RowKind = "continueWatching"
-	// RowList is a list the user keeps, most recently added first.
-	RowList RowKind = "list"
-	// RowRecentlyAdded is one library's newest works that the user
-	// hasn't played. A show's episodes added close together are bundled
-	// into one summary (see bundles).
-	RowRecentlyAdded RowKind = "recentlyAdded"
-	// RowContinueListening is the books in progress, ordered as in Continue
-	// Watching.
-	RowContinueListening RowKind = "continueListening"
+	RowContinueWatching  = userstate.RowContinueWatching
+	RowList              = userstate.RowList
+	RowRecentlyAdded     = userstate.RowRecentlyAdded
+	RowContinueListening = userstate.RowContinueListening
 )
 
 // HomeRow is one Home row. Library is set only on a Recently Added row,
@@ -158,114 +145,6 @@ func notRemoved(u string) string {
 	return "(" + u + ".continue_removed_at IS NULL OR " + u + ".continue_removed_at < " + u + ".last_played_at)"
 }
 
-// rowID is a row's ID: its kind, followed by the library's or the list's
-// ID for a Recently Added row or a list's row.
-func rowID(kind RowKind, target id.ID) string {
-	if target.IsZero() {
-		return string(kind)
-	}
-	return string(kind) + ":" + target.String()
-}
-
-// ValidRowID reports whether s is well formed as a row's ID, whether or
-// not the row exists.
-func ValidRowID(s string) bool {
-	kind, rest, cut := strings.Cut(s, ":")
-	if !cut {
-		return s == string(RowContinueWatching) || s == string(RowContinueListening)
-	}
-	if kind != string(RowRecentlyAdded) && kind != string(RowList) {
-		return false
-	}
-	_, err := id.Parse(rest)
-	return err == nil
-}
-
-// defaultRows lists every row of a user's Home in the default order:
-// Continue Watching, My List, each video library's Recently Added in the
-// server's library order, Continue Listening if the user has an audiobooks
-// library, each audiobooks library's Recently Added, then the other lists.
-// Every row is shown except the other lists.
-func defaultRows(libs []Library, lists []List) []HomeRowInfo {
-	rows := []HomeRowInfo{
-		{ID: rowID(RowContinueWatching, id.ID{}), Kind: RowContinueWatching, Shown: true},
-	}
-	var others []HomeRowInfo
-	for _, l := range lists {
-		row := HomeRowInfo{ID: rowID(RowList, l.ID), Kind: RowList, Shown: l.BuiltIn, List: ListRef{ID: l.ID, Name: l.Name, Smart: l.Smart != nil}, list: l}
-		if l.BuiltIn {
-			rows = append(rows, row)
-		} else {
-			others = append(others, row)
-		}
-	}
-	var books []HomeRowInfo
-	for _, lib := range libs {
-		row := HomeRowInfo{ID: rowID(RowRecentlyAdded, lib.ID), Kind: RowRecentlyAdded, Shown: true,
-			Library: Library{ID: lib.ID, Name: lib.Name, Kind: lib.Kind}}
-		if lib.Kind == catalog.Audiobooks {
-			books = append(books, row)
-		} else {
-			rows = append(rows, row)
-		}
-	}
-	if len(books) > 0 {
-		rows = append(rows, HomeRowInfo{ID: rowID(RowContinueListening, id.ID{}), Kind: RowContinueListening, Shown: true})
-	}
-	rows = append(rows, books...)
-	return append(rows, others...)
-}
-
-// rowState is what the user stored about a row.
-type rowState struct {
-	position sql.NullInt64
-	shown    bool
-}
-
-// arrange applies the user's stored state to the default rows. On a Home
-// not arranged, the rows keep the default order and a stored row its shown.
-// On an arranged Home, rows with a position come first in order. A row with
-// none follows, keeping its stored shown, and with nothing stored it's shown
-// only if it's a library's: a new library joins the end shown, and a row of
-// a new kind joins off.
-func arrange(rows []HomeRowInfo, states map[string]rowState) []HomeRowInfo {
-	arranged := false
-	for _, st := range states {
-		arranged = arranged || st.position.Valid
-	}
-	for i := range rows {
-		st, ok := states[rows[i].ID]
-		switch {
-		case ok:
-			rows[i].Shown = st.shown
-		case arranged:
-			rows[i].Shown = rows[i].Kind == RowRecentlyAdded
-		}
-	}
-	if !arranged {
-		return rows
-	}
-	position := func(r HomeRowInfo) (int64, bool) {
-		st, ok := states[r.ID]
-		return st.position.Int64, ok && st.position.Valid
-	}
-	slices.SortStableFunc(rows, func(a, b HomeRowInfo) int {
-		pa, oka := position(a)
-		pb, okb := position(b)
-		switch {
-		case oka && okb:
-			return cmp.Compare(pa, pb)
-		case oka:
-			return -1
-		case okb:
-			return 1
-		default:
-			return 0
-		}
-	})
-	return rows
-}
-
 // Broken says whether the row is a smart list whose rules no longer run,
 // so it never shows on Home.
 func (r HomeRowInfo) Broken() bool { return r.list.Smart != nil && len(r.list.Smart.Errors) > 0 }
@@ -284,19 +163,45 @@ func layout(ctx context.Context, tx *sql.Tx, vw viewer) ([]HomeRowInfo, error) {
 	}
 	type stored struct {
 		id string
-		rowState
+		userstate.HomeRowState
 	}
 	rows, err := rowsOf(ctx, tx, homeRowStates, vw.args(), func(r scanner, s *stored) error {
-		return r.Scan(&s.id, &s.position, &s.shown)
+		return r.Scan(&s.id, &s.Position, &s.Shown)
 	})
 	if err != nil {
 		return nil, err
 	}
-	states := make(map[string]rowState, len(rows))
+	states := make(map[string]userstate.HomeRowState, len(rows))
 	for _, r := range rows {
-		states[r.id] = r.rowState
+		states[r.id] = r.HomeRowState
 	}
-	return arrange(defaultRows(libs, lists), states), nil
+	homeLibs := make([]userstate.HomeLibrary, len(libs))
+	libByID := make(map[id.ID]Library, len(libs))
+	for i, l := range libs {
+		homeLibs[i] = userstate.HomeLibrary{ID: l.ID, Kind: l.Kind}
+		libByID[l.ID] = l
+	}
+	homeLists := make([]userstate.HomeList, len(lists))
+	listByID := make(map[id.ID]List, len(lists))
+	for i, l := range lists {
+		homeLists[i] = userstate.HomeList{ID: l.ID, BuiltIn: l.BuiltIn}
+		listByID[l.ID] = l
+	}
+	slots := userstate.ArrangeHomeRows(homeLibs, homeLists, states)
+	out := make([]HomeRowInfo, len(slots))
+	for i, sl := range slots {
+		info := HomeRowInfo{ID: sl.ID, Kind: sl.Kind, Shown: sl.Shown}
+		switch sl.Kind {
+		case RowRecentlyAdded:
+			info.Library = libByID[sl.Target]
+		case RowList:
+			l := listByID[sl.Target]
+			info.List = ListRef{ID: l.ID, Name: l.Name, Smart: l.Smart != nil}
+			info.list = l
+		}
+		out[i] = info
+	}
+	return out, nil
 }
 
 // HomeRows returns every row of the user's Home in order, shown or not,
@@ -310,34 +215,6 @@ func (s *Service) HomeRows(ctx context.Context, v users.Viewer) ([]HomeRowInfo, 
 	})
 	if err != nil {
 		return nil, err
-	}
-	return out, nil
-}
-
-// ArrangedHomeRows returns the user's whole layout with changes applied:
-// the listed rows in their order, and the others after them in the order
-// they're in, keeping their shown. A row that no longer exists is left out.
-func (s *Service) ArrangedHomeRows(ctx context.Context, v users.Viewer, changes []users.HomeRow) ([]users.HomeRow, error) {
-	current, err := s.HomeRows(ctx, v)
-	if err != nil {
-		return nil, err
-	}
-	known := make(map[string]bool, len(current))
-	for _, r := range current {
-		known[r.ID] = true
-	}
-	out := make([]users.HomeRow, 0, len(current))
-	listed := make(map[string]bool, len(changes))
-	for _, c := range changes {
-		if known[c.ID] {
-			out = append(out, c)
-			listed[c.ID] = true
-		}
-	}
-	for _, r := range current {
-		if !listed[r.ID] {
-			out = append(out, users.HomeRow{ID: r.ID, Shown: r.Shown})
-		}
 	}
 	return out, nil
 }

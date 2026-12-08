@@ -17,6 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
+	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
@@ -97,7 +98,7 @@ func (f *fixture) setThreshold(v float64) {
 }
 
 func (f *fixture) newUser(name string) id.ID {
-	u := users.New(f.b.DB, events.NewBus())
+	u := users.New(f.b.DB)
 	var p id.ID
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		user, err := u.CreateUser(ctx, tx, users.NewUser{Username: name, Grants: users.Grants{All: true}})
@@ -113,7 +114,7 @@ func (f *fixture) newUser(name string) id.ID {
 // viewer is the Viewer of the fixture's user.
 func (f *fixture) viewer() users.Viewer {
 	f.t.Helper()
-	v, err := users.New(f.b.DB, events.NewBus()).Viewer(ctx, f.user)
+	v, err := users.New(f.b.DB).Viewer(ctx, f.user)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -540,7 +541,7 @@ func TestMergeEpisodeUnionsState(t *testing.T) {
 	f.play(id.New(), b.Version, 99*time.Minute)
 	f.play(id.New(), b.Version, 20*time.Minute) // the latest position
 	second := f.newUser("ben")
-	ben, err := users.New(f.b.DB, events.NewBus()).Viewer(ctx, second)
+	ben, err := users.New(f.b.DB).Viewer(ctx, second)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,7 +596,7 @@ func TestFollowVersionKeepsOtherVersionsResumeAndSkipsUntouchedUsers(t *testing.
 	f.play(id.New(), keep, 35*time.Minute)
 	// ben has a hand-marked played state on a and nothing on a.Version.
 	benID := f.newUser("ben")
-	ben, err := users.New(f.b.DB, events.NewBus()).Viewer(ctx, benID)
+	ben, err := users.New(f.b.DB).Viewer(ctx, benID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -921,5 +922,35 @@ func TestResumeBelowFloorStartsOver(t *testing.T) {
 	f.report(id.New(), m.Version, 3*time.Minute+53*time.Second, time.Now(), false)
 	if pos, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 0 {
 		t.Fatalf("resumes at %v, before the floor", pos)
+	}
+}
+
+func TestHomeRowsDeleteListPrunesRowAndValidatesPointer(t *testing.T) {
+	f := newFixture(t)
+	v := f.viewer()
+	list, err := f.s.CreateList(ctx, v, "Weekend", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := userstate.RowID(userstate.RowList, list)
+	if err := f.s.SetHomeRows(ctx, v, []userstate.HomeRow{{ID: row, Shown: true}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.DeleteList(ctx, v, list); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := f.b.DB.Reader().QueryRow(`SELECT count(*) FROM user_home_row WHERE user_id = ? AND row_id = ?`, f.user, row).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("deleted list left %d user_home_row entries (err=%v)", n, err)
+	}
+	err = f.s.SetHomeRows(ctx, v, []userstate.HomeRow{
+		{ID: string(userstate.RowContinueWatching), Shown: true},
+		{ID: "bad", Shown: true},
+	})
+	if !errors.Is(err, userstate.ErrInvalidHomeRow) {
+		t.Fatalf("malformed row id: %v", err)
+	}
+	if field, ok := fault.FieldOf(err); !ok || field.Name != "/items/1/id" {
+		t.Fatalf("field = %+v (%v), want /items/1/id", field, ok)
 	}
 }

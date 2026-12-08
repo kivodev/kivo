@@ -231,7 +231,7 @@ func TestScanHandsOffToIdentify(t *testing.T) {
 	if err := f.b.DB.Reader().QueryRow(`SELECT w.id FROM work w WHERE w.title = 'Arrival'`).Scan(&arrival); err != nil {
 		t.Fatal(err)
 	}
-	svc := users.New(f.b.DB, events.NewBus())
+	svc := users.New(f.b.DB)
 	var admin users.User
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		admin, err = svc.CreateUser(ctx, tx, users.NewUser{Username: "admin", Admin: true, Grants: users.Grants{All: true}})
