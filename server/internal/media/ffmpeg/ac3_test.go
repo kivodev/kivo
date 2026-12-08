@@ -1,4 +1,4 @@
-package media
+package ffmpeg
 
 import "testing"
 
@@ -44,7 +44,7 @@ func TestEAC3FrameSamples(t *testing.T) {
 		{"frame too small", []byte{0x0B, 0x77, 0, 1, 0x30, 0x80}, 0},
 	}
 	for _, tt := range tests {
-		if got := EAC3FrameSamples(tt.in); got != tt.want {
+		if got := parseEAC3FrameSamples(tt.in); got != tt.want {
 			t.Errorf("%s: %d, want %d", tt.name, got, tt.want)
 		}
 	}
@@ -54,7 +54,7 @@ func FuzzEAC3FrameSamples(f *testing.F) {
 	f.Add(eac3Frame(0, 0, 2, 16, 64))
 	f.Add(append(eac3Frame(1, 0, 3, 16, 32), eac3Frame(0, 0, 1, 16, 64)...))
 	f.Fuzz(func(t *testing.T, data []byte) {
-		switch n := EAC3FrameSamples(data); n {
+		switch n := parseEAC3FrameSamples(data); n {
 		case 0, 256, 512, 768, 1536:
 		default:
 			t.Fatalf("%d samples per frame", n)

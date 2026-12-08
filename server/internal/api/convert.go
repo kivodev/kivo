@@ -218,8 +218,8 @@ func track(trackID id.ID, m media.Track, source string) gen.Track {
 		out.Video = videoInfo(m)
 	case media.Audio:
 		out.Audio = &gen.AudioTrackInfo{
-			Channels: m.Channels, Layout: opt(media.Layout(m.ChannelLayout)),
-			Profile: opt(gen.AudioProfile(media.AudioProfile(m.Profile))),
+			Channels: m.Channels, Layout: opt(m.Layout()),
+			Profile: optAs[gen.AudioProfile](m.AudioProfile()),
 		}
 	case media.Subtitle:
 		out.Subtitle = &gen.SubtitleTrackInfo{Source: gen.SubtitleSource(source)}

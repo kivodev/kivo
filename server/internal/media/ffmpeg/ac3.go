@@ -1,9 +1,9 @@
-package media
+package ffmpeg
 
-// EAC3FrameSamples is the samples per syncframe of the first independent
+// parseEAC3FrameSamples is the samples per syncframe of the first independent
 // substream in raw E-AC-3: 1536, 768, 512 or 256. It's zero when b doesn't
 // start with E-AC-3 syncframes or holds no independent one.
-func EAC3FrameSamples(b []byte) int {
+func parseEAC3FrameSamples(b []byte) int {
 	for len(b) >= 6 {
 		if b[0] != 0x0B || b[1] != 0x77 || b[5]>>3 <= 10 {
 			return 0

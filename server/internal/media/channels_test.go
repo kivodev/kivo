@@ -8,19 +8,19 @@ func TestLayout(t *testing.T) {
 		"5.0(side)": "5.0", "5.1": "5.1", "5.1(side)": "5.1", "hexagonal": "6.0", "6.1(back)": "6.1",
 		"7.1": "7.1", "7.1(wide)": "7.1", "7.1.4": "7.1.4", "octagonal": "8.0", "": "", "22.2": "22.2", "cube": "",
 	} {
-		if got := Layout(in); got != want {
+		if got := (Track{ChannelLayout: in}).Layout(); got != want {
 			t.Errorf("Layout(%q) = %q, want %q", in, got, want)
 		}
 	}
 }
 
 func TestAudioProfile(t *testing.T) {
-	for in, want := range map[string]string{
-		"Dolby TrueHD + Dolby Atmos": "atmos", "Dolby Digital Plus + Dolby Atmos": "atmos",
-		"DTS-HD MA + DTS:X": "dtsX", "DTS-HD MA + DTS:X IMAX": "dtsX", "DTS-HD MA": "dtsHdMa",
-		"DTS-HD HRA": "dtsHdHra", "DTS-ES": "", "DTS": "", "LC": "", "": "",
+	for in, want := range map[string]AudioProfile{
+		"Dolby TrueHD + Dolby Atmos": AudioAtmos, "Dolby Digital Plus + Dolby Atmos": AudioAtmos,
+		"DTS-HD MA + DTS:X": AudioDTSX, "DTS-HD MA + DTS:X IMAX": AudioDTSX, "DTS-HD MA": AudioDTSHDMA,
+		"DTS-HD HRA": AudioDTSHDHRA, "DTS-ES": "", "DTS": "", "LC": "", "": "",
 	} {
-		if got := AudioProfile(in); got != want {
+		if got := (Track{Profile: in}).AudioProfile(); got != want {
 			t.Errorf("AudioProfile(%q) = %q, want %q", in, got, want)
 		}
 	}

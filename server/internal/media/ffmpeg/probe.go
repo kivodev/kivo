@@ -45,7 +45,7 @@ func (r *Runner) eac3FrameSamples(ctx context.Context, path string, index int) (
 	if err != nil {
 		return 0, err
 	}
-	return media.EAC3FrameSamples(out), nil
+	return parseEAC3FrameSamples(out), nil
 }
 
 // probeJSON is the part of ffprobe's JSON output Kivo reads.
