@@ -193,31 +193,10 @@ func (s *Service) SetHomeRows(ctx context.Context, v users.Viewer, changes []Hom
 	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		libs, err := s.deps.Catalog.VisibleLibraries(ctx, tx, v)
+		current, err := s.currentHomeRows(ctx, tx, q, v)
 		if err != nil {
 			return err
 		}
-		homeLibs := make([]HomeLibrary, len(libs))
-		for i, l := range libs {
-			homeLibs[i] = HomeLibrary{ID: l.ID, Kind: l.Kind}
-		}
-		listRows, err := q.UserLists(ctx, v.User())
-		if err != nil {
-			return err
-		}
-		homeLists := make([]HomeList, len(listRows))
-		for i, l := range listRows {
-			homeLists[i] = HomeList{ID: l.ID, BuiltIn: l.BuiltIn}
-		}
-		stored, err := q.HomeRowStates(ctx, v.User())
-		if err != nil {
-			return err
-		}
-		states := make(map[string]HomeRowState, len(stored))
-		for _, r := range stored {
-			states[r.RowID] = HomeRowState{Position: r.Position, Shown: r.Shown}
-		}
-		current := ArrangeHomeRows(homeLibs, homeLists, states)
 		merged := mergeHomeRows(current, changes)
 		if err := q.DeleteHomeRows(ctx, v.User()); err != nil {
 			return err
@@ -233,6 +212,36 @@ func (s *Service) SetHomeRows(ctx context.Context, v users.Viewer, changes []Hom
 		tx.AfterCommit(func() { s.publishHomeChanged(v) })
 		return nil
 	})
+}
+
+// currentHomeRows reads v's visible libraries, lists, and stored row
+// preferences in tx and returns the current arranged Home rows.
+func (s *Service) currentHomeRows(ctx context.Context, tx *store.Tx, q *dbq.Queries, v users.Viewer) ([]HomeRowSlot, error) {
+	libs, err := s.deps.Catalog.VisibleLibraries(ctx, tx, v)
+	if err != nil {
+		return nil, err
+	}
+	homeLibs := make([]HomeLibrary, len(libs))
+	for i, l := range libs {
+		homeLibs[i] = HomeLibrary{ID: l.ID, Kind: l.Kind}
+	}
+	listRows, err := q.UserLists(ctx, v.User())
+	if err != nil {
+		return nil, err
+	}
+	homeLists := make([]HomeList, len(listRows))
+	for i, l := range listRows {
+		homeLists[i] = HomeList{ID: l.ID, BuiltIn: l.BuiltIn}
+	}
+	stored, err := q.HomeRowStates(ctx, v.User())
+	if err != nil {
+		return nil, err
+	}
+	states := make(map[string]HomeRowState, len(stored))
+	for _, r := range stored {
+		states[r.RowID] = HomeRowState{Position: r.Position, Shown: r.Shown}
+	}
+	return ArrangeHomeRows(homeLibs, homeLists, states), nil
 }
 
 // mergeHomeRows applies changes onto current: known rows from changes come

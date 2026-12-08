@@ -349,9 +349,10 @@ func nullableString(s *string) sql.NullString {
 // checkListName refuses a list name that is empty, too long, padded with
 // spaces or contains control characters.
 func checkListName(name string) error {
-	n := utf8.RuneCountInString(name)
-	if n == 0 || n > maxListNameLen || !utf8.ValidString(name) || strings.TrimSpace(name) != name ||
-		strings.IndexFunc(name, unicode.IsControl) >= 0 {
+	if !utf8.ValidString(name) || strings.TrimSpace(name) != name || strings.IndexFunc(name, unicode.IsControl) >= 0 {
+		return fmt.Errorf("%w: %q", ErrListName, name)
+	}
+	if n := utf8.RuneCountInString(name); n == 0 || n > maxListNameLen {
 		return fmt.Errorf("%w: %q", ErrListName, name)
 	}
 	return nil

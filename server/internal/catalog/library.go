@@ -347,11 +347,7 @@ func (c *Catalog) VisibleLibraries(ctx context.Context, tx *store.Tx, v users.Vi
 		if !v.CanSee(r.ID) {
 			continue
 		}
-		out = append(out, Library{
-			ID: r.ID, Name: r.Name, Kind: LibraryKind(r.Kind), UseLocalMetadata: r.UseLocalMetadata,
-			Previews: Schedule(r.Previews), Markers: Schedule(r.Markers), Subtitles: Schedule(r.Subtitles),
-			RefreshDays: int(r.RefreshDays), MetadataLanguage: r.MetadataLanguage.String, ContentRatingCountry: r.ContentRatingCountry.String,
-		})
+		out = append(out, libraryRow(r))
 	}
 	return out, nil
 }
@@ -374,16 +370,22 @@ func (c *Catalog) Libraries(ctx context.Context) ([]Library, error) {
 	return out, nil
 }
 
+// libraryRow copies a library row's columns without its folders.
+func libraryRow(r dbq.Library) Library {
+	return Library{
+		ID: r.ID, Name: r.Name, Kind: LibraryKind(r.Kind), UseLocalMetadata: r.UseLocalMetadata,
+		Previews: Schedule(r.Previews), Markers: Schedule(r.Markers), Subtitles: Schedule(r.Subtitles),
+		RefreshDays: int(r.RefreshDays), MetadataLanguage: r.MetadataLanguage.String, ContentRatingCountry: r.ContentRatingCountry.String,
+	}
+}
+
 // libraryFrom returns a library row with its folders, read through q.
 func libraryFrom(ctx context.Context, q *dbq.Queries, r dbq.Library) (Library, error) {
 	folders, err := q.ListFolders(ctx, r.ID)
 	if err != nil {
 		return Library{}, err
 	}
-	l := Library{
-		ID: r.ID, Name: r.Name, Kind: LibraryKind(r.Kind), UseLocalMetadata: r.UseLocalMetadata,
-		Previews: Schedule(r.Previews), Markers: Schedule(r.Markers), Subtitles: Schedule(r.Subtitles), RefreshDays: int(r.RefreshDays), MetadataLanguage: r.MetadataLanguage.String, ContentRatingCountry: r.ContentRatingCountry.String,
-	}
+	l := libraryRow(r)
 	for _, f := range folders {
 		l.Folders = append(l.Folders, folderFrom(f))
 	}
