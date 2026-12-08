@@ -6,10 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import co.touchlab.sqliter.DatabaseConfiguration
 import watch.kivo.player.api.models.SubtitleEntry
-import watch.kivo.player.core.auth.ClientIdentity
-import watch.kivo.player.core.auth.KeychainSecureStore
-import watch.kivo.player.core.auth.SecureStore
-import watch.kivo.player.core.auth.fixedClientId
+import watch.kivo.player.core.server.ClientIdentity
+import watch.kivo.player.core.server.KeychainSecureStore
+import watch.kivo.player.core.server.SecureStore
+import watch.kivo.player.core.server.fixedClientId
 import watch.kivo.player.core.caps.AppleCapabilityProbe
 import watch.kivo.player.core.caps.CapabilityProbe
 import watch.kivo.player.core.downloads.AppleDownloadDisk

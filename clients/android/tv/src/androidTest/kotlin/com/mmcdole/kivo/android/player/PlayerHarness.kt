@@ -46,7 +46,7 @@ import watch.kivo.player.api.models.VersionPart
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.session.KivoClient
 import watch.kivo.player.core.session.PlayerExit

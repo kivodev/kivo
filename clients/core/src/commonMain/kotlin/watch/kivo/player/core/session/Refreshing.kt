@@ -1,6 +1,6 @@
 package watch.kivo.player.core.session
 
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

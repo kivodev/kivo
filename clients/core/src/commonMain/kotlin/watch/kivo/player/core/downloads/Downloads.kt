@@ -13,12 +13,12 @@ import watch.kivo.player.api.models.DownloadEstimateRequest
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.result
-import watch.kivo.player.core.Backoff
-import watch.kivo.player.core.auth.ServerConnection
-import watch.kivo.player.core.auth.imagePath
+import watch.kivo.player.core.server.Backoff
+import watch.kivo.player.core.server.ServerConnection
+import watch.kivo.player.core.server.imagePath
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.kivoJson
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality

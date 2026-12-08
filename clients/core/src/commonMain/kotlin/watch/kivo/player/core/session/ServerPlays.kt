@@ -8,7 +8,7 @@ import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayStop
 import watch.kivo.player.api.models.PlayUpdate
 import watch.kivo.player.api.result
-import watch.kivo.player.core.Reachability
+import watch.kivo.player.core.server.Reachability
 import watch.kivo.player.core.player.PlaySource
 
 /** The server's plays. */

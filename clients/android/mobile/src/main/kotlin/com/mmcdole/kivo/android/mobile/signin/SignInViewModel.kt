@@ -2,10 +2,10 @@ package com.mmcdole.kivo.android.mobile.signin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.auth.SavedServer
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.SavedServer
+import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.session.KivoClient
 import watch.kivo.player.core.session.KivoSession
 import watch.kivo.player.core.session.LinkProgress

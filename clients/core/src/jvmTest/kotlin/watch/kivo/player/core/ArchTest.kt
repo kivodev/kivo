@@ -22,20 +22,18 @@ class ArchTest {
         "" to setOf(),
         "player" to setOf("", "display"),
         "caps" to setOf(),
-        "auth" to setOf(""),
-        "live" to setOf("", "auth"),
-        "discovery" to setOf("", "auth"),
+        "server" to setOf(""),
         "settings" to setOf("caps"),
         "display" to setOf("", "settings"),
         "cast" to setOf("", "player"),
         "catalog" to setOf("", "display"),
-        "downloads" to setOf("", "auth", "display", "live", "player", "settings"),
+        "downloads" to setOf("", "display", "player", "server", "settings"),
         "books" to setOf("player"),
         "session" to setOf(
-            "", "auth", "books", "caps", "cast", "catalog", "discovery", "downloads", "live", "player",
+            "", "books", "caps", "cast", "catalog", "downloads", "player", "server",
             "settings",
         ),
-        "apple" to setOf("auth", "caps", "downloads", "session"),
+        "apple" to setOf("caps", "downloads", "server", "session"),
     )
 
     /**
@@ -49,8 +47,8 @@ class ArchTest {
         "io.ktor.",
         "watch.kivo.player.api.apis.",
         "watch.kivo.player.api.infrastructure.",
-        "watch.kivo.player.core.auth.ServerConnection",
-        "watch.kivo.player.core.live.",
+        "watch.kivo.player.core.server.ServerConnection",
+        "watch.kivo.player.core.server.",
     )
 
     /**

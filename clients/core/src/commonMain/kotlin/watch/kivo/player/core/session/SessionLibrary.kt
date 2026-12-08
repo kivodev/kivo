@@ -40,9 +40,9 @@ import watch.kivo.player.api.models.WorkSummaryPage
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.Reachability
+import watch.kivo.player.core.server.Reachability
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.catalog.DynamicRange
 import watch.kivo.player.core.catalog.GridQuery
 import watch.kivo.player.core.catalog.GridSort
@@ -52,7 +52,7 @@ import watch.kivo.player.core.catalog.SeasonRef
 import watch.kivo.player.core.catalog.SmartLists
 import watch.kivo.player.core.done
 import watch.kivo.player.core.kivoJson
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope

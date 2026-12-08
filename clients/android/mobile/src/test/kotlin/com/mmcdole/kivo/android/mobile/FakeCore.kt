@@ -13,12 +13,12 @@ import watch.kivo.player.api.models.UserLimits
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
-import watch.kivo.player.core.auth.ClientIdentity
-import watch.kivo.player.core.auth.SecureStore
+import watch.kivo.player.core.server.ClientIdentity
+import watch.kivo.player.core.server.SecureStore
 import watch.kivo.player.core.caps.AudioSink
 import watch.kivo.player.core.caps.CapabilityProbe
 import watch.kivo.player.core.caps.Measured
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.downloads.DownloadTransport
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import watch.kivo.player.core.session.Device

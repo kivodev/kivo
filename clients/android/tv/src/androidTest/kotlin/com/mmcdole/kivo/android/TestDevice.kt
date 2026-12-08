@@ -3,7 +3,7 @@ package com.mmcdole.kivo.android
 import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.mmcdole.kivo.android.player.AndroidCapabilityProbe
-import watch.kivo.player.core.auth.SecureStore
+import watch.kivo.player.core.server.SecureStore
 import watch.kivo.player.core.session.Device
 import java.io.File
 

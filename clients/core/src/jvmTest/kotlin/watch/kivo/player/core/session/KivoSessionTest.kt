@@ -1,5 +1,6 @@
 package watch.kivo.player.core.session
 
+import watch.kivo.player.core.server.compatibility
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
@@ -34,20 +35,20 @@ import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryPage
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.MIN_SERVER_VERSION
+import watch.kivo.player.core.server.MIN_SERVER_VERSION
 import watch.kivo.player.core.MemoryPreferences
 import watch.kivo.player.core.MemoryStore
 import watch.kivo.player.core.ProblemCode
 import watch.kivo.player.core.SERVER_KEY
-import watch.kivo.player.core.auth.ClientIdentity
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.ClientIdentity
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.caps.AudioSink
 import watch.kivo.player.core.caps.CapabilityProbe
 import watch.kivo.player.core.caps.Measured
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.downloads.DownloadDisk
 import watch.kivo.player.core.downloads.DownloadTransport
 import watch.kivo.player.core.downloads.TransferRequest

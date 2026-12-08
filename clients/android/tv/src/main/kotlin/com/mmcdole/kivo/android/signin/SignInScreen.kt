@@ -59,14 +59,14 @@ import com.mmcdole.kivo.android.ui.KivoButton
 import com.mmcdole.kivo.android.ui.Loading
 import com.mmcdole.kivo.android.ui.QrCode
 import com.mmcdole.kivo.android.ui.TextInput
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.problem
 import watch.kivo.player.core.session.LinkProgress
 import watch.kivo.player.core.session.KivoSession
-import watch.kivo.player.core.auth.SavedServer
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.SavedServer
+import watch.kivo.player.core.server.FoundServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch

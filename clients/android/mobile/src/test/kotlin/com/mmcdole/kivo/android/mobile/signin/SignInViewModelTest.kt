@@ -5,9 +5,9 @@ import com.mmcdole.kivo.android.mobile.SERVER
 import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.android.mobile.reply
 import watch.kivo.player.api.models.ServerInfo
-import watch.kivo.player.core.Compatibility
-import watch.kivo.player.core.MIN_SERVER_VERSION
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.Compatibility
+import watch.kivo.player.core.server.MIN_SERVER_VERSION
+import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.session.KivoSession
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode

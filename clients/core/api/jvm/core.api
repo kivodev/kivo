@@ -1,45 +1,3 @@
-public abstract interface class watch/kivo/player/core/Compatibility {
-}
-
-public final class watch/kivo/player/core/Compatibility$AppTooOld : watch/kivo/player/core/Compatibility {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/Compatibility$AppTooOld;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/Compatibility$AppTooOld;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/Compatibility$AppTooOld;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAppVersion ()Ljava/lang/String;
-	public final fun getMinAppVersion ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class watch/kivo/player/core/Compatibility$Compatible : watch/kivo/player/core/Compatibility {
-	public static final field INSTANCE Lwatch/kivo/player/core/Compatibility$Compatible;
-	public fun equals (Ljava/lang/Object;)Z
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class watch/kivo/player/core/Compatibility$ServerTooOld : watch/kivo/player/core/Compatibility {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/Compatibility$ServerTooOld;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/Compatibility$ServerTooOld;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/Compatibility$ServerTooOld;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAppVersion ()Ljava/lang/String;
-	public final fun getMinServerVersion ()Ljava/lang/String;
-	public final fun getServerVersion ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class watch/kivo/player/core/CompatibilityKt {
-	public static final field MIN_SERVER_VERSION Ljava/lang/String;
-}
-
 public abstract class watch/kivo/player/core/Done {
 	public final fun getOrNull ()Ljava/lang/Object;
 	public final fun problemOrNull ()Lwatch/kivo/player/core/RequestProblem;
@@ -181,101 +139,6 @@ public final class watch/kivo/player/core/RequestProblem$Unreachable : watch/kiv
 	public fun getCode ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public abstract interface class watch/kivo/player/core/auth/ClientIdentity {
-	public abstract fun getApp ()Ljava/lang/String;
-	public abstract fun getAppVersion ()Ljava/lang/String;
-	public abstract fun getDeviceModel ()Ljava/lang/String;
-	public abstract fun getOsVersion ()Ljava/lang/String;
-	public abstract fun getPlatform ()Lwatch/kivo/player/api/models/ClientPlatform;
-}
-
-public final class watch/kivo/player/core/auth/LinkCode {
-	public static final field Companion Lwatch/kivo/player/core/auth/LinkCode$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/auth/LinkCode;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/auth/LinkCode;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/auth/LinkCode;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCode ()Ljava/lang/String;
-	public final fun getServer ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class watch/kivo/player/core/auth/LinkCode$Companion {
-	public final fun parseOrNull (Ljava/lang/String;)Lwatch/kivo/player/core/auth/LinkCode;
-}
-
-public final class watch/kivo/player/core/auth/SavedServer {
-	public static final field Companion Lwatch/kivo/player/core/auth/SavedServer$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Ljava/util/List;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lwatch/kivo/player/core/auth/SavedServer;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/auth/SavedServer;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lwatch/kivo/player/core/auth/SavedServer;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAddresses ()Ljava/util/List;
-	public final fun getId ()Ljava/lang/String;
-	public final fun getName ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final synthetic class watch/kivo/player/core/auth/SavedServer$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lwatch/kivo/player/core/auth/SavedServer$$serializer;
-	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lwatch/kivo/player/core/auth/SavedServer;
-	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lwatch/kivo/player/core/auth/SavedServer;)V
-	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
-}
-
-public final class watch/kivo/player/core/auth/SavedServer$Companion {
-	public final fun serializer ()Lkotlinx/serialization/KSerializer;
-}
-
-public abstract interface class watch/kivo/player/core/auth/SecureStore {
-	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun read (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun write (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-}
-
-public final class watch/kivo/player/core/auth/SignedInUser {
-	public static final field Companion Lwatch/kivo/player/core/auth/SignedInUser$Companion;
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Z)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Ljava/lang/String;
-	public final fun component3 ()Z
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Z)Lwatch/kivo/player/core/auth/SignedInUser;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/auth/SignedInUser;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lwatch/kivo/player/core/auth/SignedInUser;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getAdmin ()Z
-	public final fun getId ()Ljava/lang/String;
-	public final fun getInitial ()Ljava/lang/String;
-	public final fun getUsername ()Ljava/lang/String;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final synthetic class watch/kivo/player/core/auth/SignedInUser$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
-	public static final field INSTANCE Lwatch/kivo/player/core/auth/SignedInUser$$serializer;
-	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
-	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
-	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lwatch/kivo/player/core/auth/SignedInUser;
-	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
-	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
-	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lwatch/kivo/player/core/auth/SignedInUser;)V
-	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
-}
-
-public final class watch/kivo/player/core/auth/SignedInUser$Companion {
-	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
 public final class watch/kivo/player/core/books/BookChapters {
@@ -1052,23 +915,6 @@ public final class watch/kivo/player/core/catalog/WorksKt {
 	public static final fun selectedVersion (Lwatch/kivo/player/api/models/WorkDetail;Ljava/lang/String;)Lwatch/kivo/player/api/models/Version;
 	public static final fun summary (Lwatch/kivo/player/api/models/WorkDetail;)Lwatch/kivo/player/api/models/WorkSummary;
 	public static final fun youTubeTrailers (Lwatch/kivo/player/api/models/WorkDetail;)Ljava/util/List;
-}
-
-public final class watch/kivo/player/core/discovery/DiscoveryKt {
-	public static final field SERVICE_TYPE Ljava/lang/String;
-}
-
-public final class watch/kivo/player/core/discovery/FoundServer {
-	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/ServerInfo;)V
-	public final fun component1 ()Ljava/lang/String;
-	public final fun component2 ()Lwatch/kivo/player/api/models/ServerInfo;
-	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/api/models/ServerInfo;)Lwatch/kivo/player/core/discovery/FoundServer;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/discovery/FoundServer;Ljava/lang/String;Lwatch/kivo/player/api/models/ServerInfo;ILjava/lang/Object;)Lwatch/kivo/player/core/discovery/FoundServer;
-	public fun equals (Ljava/lang/Object;)Z
-	public final fun getBaseUrl ()Ljava/lang/String;
-	public final fun getInfo ()Lwatch/kivo/player/api/models/ServerInfo;
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
 }
 
 public final class watch/kivo/player/core/display/Display {
@@ -1904,6 +1750,160 @@ public final class watch/kivo/player/core/player/UpNextPhase : java/lang/Enum {
 	public static fun values ()[Lwatch/kivo/player/core/player/UpNextPhase;
 }
 
+public abstract interface class watch/kivo/player/core/server/ClientIdentity {
+	public abstract fun getApp ()Ljava/lang/String;
+	public abstract fun getAppVersion ()Ljava/lang/String;
+	public abstract fun getDeviceModel ()Ljava/lang/String;
+	public abstract fun getOsVersion ()Ljava/lang/String;
+	public abstract fun getPlatform ()Lwatch/kivo/player/api/models/ClientPlatform;
+}
+
+public abstract interface class watch/kivo/player/core/server/Compatibility {
+}
+
+public final class watch/kivo/player/core/server/Compatibility$AppTooOld : watch/kivo/player/core/server/Compatibility {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/server/Compatibility$AppTooOld;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/server/Compatibility$AppTooOld;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/server/Compatibility$AppTooOld;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppVersion ()Ljava/lang/String;
+	public final fun getMinAppVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/Compatibility$Compatible : watch/kivo/player/core/server/Compatibility {
+	public static final field INSTANCE Lwatch/kivo/player/core/server/Compatibility$Compatible;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/Compatibility$ServerTooOld : watch/kivo/player/core/server/Compatibility {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/server/Compatibility$ServerTooOld;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/server/Compatibility$ServerTooOld;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/server/Compatibility$ServerTooOld;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppVersion ()Ljava/lang/String;
+	public final fun getMinServerVersion ()Ljava/lang/String;
+	public final fun getServerVersion ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/CompatibilityKt {
+	public static final field MIN_SERVER_VERSION Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/DiscoveryKt {
+	public static final field SERVICE_TYPE Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/FoundServer {
+	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/ServerInfo;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lwatch/kivo/player/api/models/ServerInfo;
+	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/api/models/ServerInfo;)Lwatch/kivo/player/core/server/FoundServer;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/server/FoundServer;Ljava/lang/String;Lwatch/kivo/player/api/models/ServerInfo;ILjava/lang/Object;)Lwatch/kivo/player/core/server/FoundServer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getInfo ()Lwatch/kivo/player/api/models/ServerInfo;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/LinkCode {
+	public static final field Companion Lwatch/kivo/player/core/server/LinkCode$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/server/LinkCode;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/server/LinkCode;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/server/LinkCode;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getServer ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/server/LinkCode$Companion {
+	public final fun parseOrNull (Ljava/lang/String;)Lwatch/kivo/player/core/server/LinkCode;
+}
+
+public final class watch/kivo/player/core/server/SavedServer {
+	public static final field Companion Lwatch/kivo/player/core/server/SavedServer$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/util/List;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)Lwatch/kivo/player/core/server/SavedServer;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/server/SavedServer;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lwatch/kivo/player/core/server/SavedServer;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAddresses ()Ljava/util/List;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class watch/kivo/player/core/server/SavedServer$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lwatch/kivo/player/core/server/SavedServer$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lwatch/kivo/player/core/server/SavedServer;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lwatch/kivo/player/core/server/SavedServer;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class watch/kivo/player/core/server/SavedServer$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public abstract interface class watch/kivo/player/core/server/SecureStore {
+	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun read (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun write (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class watch/kivo/player/core/server/SignedInUser {
+	public static final field Companion Lwatch/kivo/player/core/server/SignedInUser$Companion;
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Z)Lwatch/kivo/player/core/server/SignedInUser;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/server/SignedInUser;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lwatch/kivo/player/core/server/SignedInUser;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAdmin ()Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getInitial ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final synthetic class watch/kivo/player/core/server/SignedInUser$$serializer : kotlinx/serialization/internal/GeneratedSerializer {
+	public static final field INSTANCE Lwatch/kivo/player/core/server/SignedInUser$$serializer;
+	public final fun childSerializers ()[Lkotlinx/serialization/KSerializer;
+	public synthetic fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Ljava/lang/Object;
+	public final fun deserialize (Lkotlinx/serialization/encoding/Decoder;)Lwatch/kivo/player/core/server/SignedInUser;
+	public final fun getDescriptor ()Lkotlinx/serialization/descriptors/SerialDescriptor;
+	public synthetic fun serialize (Lkotlinx/serialization/encoding/Encoder;Ljava/lang/Object;)V
+	public final fun serialize (Lkotlinx/serialization/encoding/Encoder;Lwatch/kivo/player/core/server/SignedInUser;)V
+	public fun typeParametersSerializers ()[Lkotlinx/serialization/KSerializer;
+}
+
+public final class watch/kivo/player/core/server/SignedInUser$Companion {
+	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
 public abstract interface class watch/kivo/player/core/session/AppState {
 }
 
@@ -1919,12 +1919,12 @@ public final class watch/kivo/player/core/session/AppState$SignedIn : watch/kivo
 }
 
 public final class watch/kivo/player/core/session/AppState$SignedOut : watch/kivo/player/core/session/AppState {
-	public fun <init> (Lwatch/kivo/player/core/auth/SavedServer;)V
-	public final fun component1 ()Lwatch/kivo/player/core/auth/SavedServer;
-	public final fun copy (Lwatch/kivo/player/core/auth/SavedServer;)Lwatch/kivo/player/core/session/AppState$SignedOut;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/AppState$SignedOut;Lwatch/kivo/player/core/auth/SavedServer;ILjava/lang/Object;)Lwatch/kivo/player/core/session/AppState$SignedOut;
+	public fun <init> (Lwatch/kivo/player/core/server/SavedServer;)V
+	public final fun component1 ()Lwatch/kivo/player/core/server/SavedServer;
+	public final fun copy (Lwatch/kivo/player/core/server/SavedServer;)Lwatch/kivo/player/core/session/AppState$SignedOut;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/AppState$SignedOut;Lwatch/kivo/player/core/server/SavedServer;ILjava/lang/Object;)Lwatch/kivo/player/core/session/AppState$SignedOut;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getServer ()Lwatch/kivo/player/core/auth/SavedServer;
+	public final fun getServer ()Lwatch/kivo/player/core/server/SavedServer;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -1937,12 +1937,12 @@ public final class watch/kivo/player/core/session/AppState$Starting : watch/kivo
 }
 
 public final class watch/kivo/player/core/session/AppState$Unreachable : watch/kivo/player/core/session/AppState {
-	public fun <init> (Lwatch/kivo/player/core/auth/SavedServer;)V
-	public final fun component1 ()Lwatch/kivo/player/core/auth/SavedServer;
-	public final fun copy (Lwatch/kivo/player/core/auth/SavedServer;)Lwatch/kivo/player/core/session/AppState$Unreachable;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/AppState$Unreachable;Lwatch/kivo/player/core/auth/SavedServer;ILjava/lang/Object;)Lwatch/kivo/player/core/session/AppState$Unreachable;
+	public fun <init> (Lwatch/kivo/player/core/server/SavedServer;)V
+	public final fun component1 ()Lwatch/kivo/player/core/server/SavedServer;
+	public final fun copy (Lwatch/kivo/player/core/server/SavedServer;)Lwatch/kivo/player/core/session/AppState$Unreachable;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/AppState$Unreachable;Lwatch/kivo/player/core/server/SavedServer;ILjava/lang/Object;)Lwatch/kivo/player/core/session/AppState$Unreachable;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getServer ()Lwatch/kivo/player/core/auth/SavedServer;
+	public final fun getServer ()Lwatch/kivo/player/core/server/SavedServer;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -2105,11 +2105,11 @@ public final class watch/kivo/player/core/session/CastRemoteState {
 public abstract interface class watch/kivo/player/core/session/Device {
 	public abstract fun getCapabilities ()Lwatch/kivo/player/core/caps/CapabilityProbe;
 	public fun getDownloads ()Lwatch/kivo/player/core/session/DownloadDevice;
-	public abstract fun getIdentity ()Lwatch/kivo/player/core/auth/ClientIdentity;
+	public abstract fun getIdentity ()Lwatch/kivo/player/core/server/ClientIdentity;
 	public abstract fun getName ()Ljava/lang/String;
 	public fun getPlatform ()Lwatch/kivo/player/api/models/ClientPlatform;
 	public abstract fun getPreferences ()Landroidx/datastore/core/DataStore;
-	public abstract fun getSecureStore ()Lwatch/kivo/player/core/auth/SecureStore;
+	public abstract fun getSecureStore ()Lwatch/kivo/player/core/server/SecureStore;
 }
 
 public final class watch/kivo/player/core/session/Device$DefaultImpls {
@@ -2235,14 +2235,14 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public fun <init> (Lwatch/kivo/player/core/session/Device;Lio/ktor/client/engine/HttpClientEngine;)V
 	public fun <init> (Lwatch/kivo/player/core/session/Device;Lio/ktor/client/engine/HttpClientEngine;Lkotlin/coroutines/CoroutineContext;)V
 	public final fun changeServer ()V
-	public final fun compatibility (Lwatch/kivo/player/api/models/ServerInfo;)Lwatch/kivo/player/core/Compatibility;
+	public final fun compatibility (Lwatch/kivo/player/api/models/ServerInfo;)Lwatch/kivo/player/core/server/Compatibility;
 	public final fun confirmDiscovered (Ljava/lang/String;Ljava/util/List;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getServers ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getSettings ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun networkChanged (ZZ)V
-	public final fun reach (Lwatch/kivo/player/core/auth/SavedServer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun restore (Lwatch/kivo/player/core/auth/SavedServer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun reach (Lwatch/kivo/player/core/server/SavedServer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun restore (Lwatch/kivo/player/core/server/SavedServer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun retry ()V
 	public final fun savedServers (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun serverAt (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2253,8 +2253,8 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public final fun setLocalQuality (Lwatch/kivo/player/core/settings/Quality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setMaxAudioChannels (ILkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setRemoteQuality (Lwatch/kivo/player/core/settings/Quality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun signIn (Lwatch/kivo/player/core/discovery/FoundServer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun signInByLink (Lwatch/kivo/player/core/discovery/FoundServer;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
+	public final fun signIn (Lwatch/kivo/player/core/server/FoundServer;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun signInByLink (Lwatch/kivo/player/core/server/FoundServer;Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 	public final fun signedIn (Lwatch/kivo/player/core/session/KivoSession;)V
 	public final fun start ()V
 	public final fun transferChanged (Lwatch/kivo/player/core/downloads/TransferEvent;)V
@@ -2572,20 +2572,20 @@ public final class watch/kivo/player/core/session/SessionPlayback {
 }
 
 public final class watch/kivo/player/core/session/SessionState {
-	public fun <init> (Lwatch/kivo/player/core/auth/SavedServer;Lwatch/kivo/player/core/auth/SignedInUser;ZLwatch/kivo/player/core/Compatibility;Ljava/lang/String;)V
-	public final fun component1 ()Lwatch/kivo/player/core/auth/SavedServer;
-	public final fun component2 ()Lwatch/kivo/player/core/auth/SignedInUser;
+	public fun <init> (Lwatch/kivo/player/core/server/SavedServer;Lwatch/kivo/player/core/server/SignedInUser;ZLwatch/kivo/player/core/server/Compatibility;Ljava/lang/String;)V
+	public final fun component1 ()Lwatch/kivo/player/core/server/SavedServer;
+	public final fun component2 ()Lwatch/kivo/player/core/server/SignedInUser;
 	public final fun component3 ()Z
-	public final fun component4 ()Lwatch/kivo/player/core/Compatibility;
+	public final fun component4 ()Lwatch/kivo/player/core/server/Compatibility;
 	public final fun component5 ()Ljava/lang/String;
-	public final fun copy (Lwatch/kivo/player/core/auth/SavedServer;Lwatch/kivo/player/core/auth/SignedInUser;ZLwatch/kivo/player/core/Compatibility;Ljava/lang/String;)Lwatch/kivo/player/core/session/SessionState;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SessionState;Lwatch/kivo/player/core/auth/SavedServer;Lwatch/kivo/player/core/auth/SignedInUser;ZLwatch/kivo/player/core/Compatibility;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/session/SessionState;
+	public final fun copy (Lwatch/kivo/player/core/server/SavedServer;Lwatch/kivo/player/core/server/SignedInUser;ZLwatch/kivo/player/core/server/Compatibility;Ljava/lang/String;)Lwatch/kivo/player/core/session/SessionState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SessionState;Lwatch/kivo/player/core/server/SavedServer;Lwatch/kivo/player/core/server/SignedInUser;ZLwatch/kivo/player/core/server/Compatibility;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/session/SessionState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAddress ()Ljava/lang/String;
-	public final fun getCompatibility ()Lwatch/kivo/player/core/Compatibility;
-	public final fun getServer ()Lwatch/kivo/player/core/auth/SavedServer;
+	public final fun getCompatibility ()Lwatch/kivo/player/core/server/Compatibility;
+	public final fun getServer ()Lwatch/kivo/player/core/server/SavedServer;
 	public final fun getUnreachable ()Z
-	public final fun getUser ()Lwatch/kivo/player/core/auth/SignedInUser;
+	public final fun getUser ()Lwatch/kivo/player/core/server/SignedInUser;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

@@ -46,7 +46,7 @@ import watch.kivo.player.core.catalog.LibraryFilters
 import watch.kivo.player.core.catalog.LibraryTab
 import watch.kivo.player.core.catalog.ListSorts
 import watch.kivo.player.core.catalog.hasShelf
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode

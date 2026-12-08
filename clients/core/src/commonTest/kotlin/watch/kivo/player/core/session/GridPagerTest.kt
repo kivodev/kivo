@@ -16,7 +16,7 @@ import watch.kivo.player.core.Seen
 import watch.kivo.player.core.json
 import watch.kivo.player.core.MemoryPreferences
 import watch.kivo.player.core.catalog.GridQuery
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.problem
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode

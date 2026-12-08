@@ -4,10 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import watch.kivo.player.api.infrastructure.ApiClient
-import watch.kivo.player.core.auth.ClientIdentity
-import watch.kivo.player.core.auth.NetworkEpoch
-import watch.kivo.player.core.auth.SecureStore
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ClientIdentity
+import watch.kivo.player.core.server.NetworkEpoch
+import watch.kivo.player.core.server.SecureStore
+import watch.kivo.player.core.server.ServerConnection
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockEngineConfig
 import io.ktor.client.engine.mock.MockRequestHandleScope

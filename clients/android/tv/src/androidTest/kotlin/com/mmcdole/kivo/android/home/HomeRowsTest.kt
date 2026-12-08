@@ -37,7 +37,7 @@ import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.session.KivoClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope

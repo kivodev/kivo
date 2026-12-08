@@ -23,9 +23,9 @@ import watch.kivo.player.api.models.UserLimits
 import watch.kivo.player.api.models.UserState
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.FakeServer
-import watch.kivo.player.core.auth.AddressChange
-import watch.kivo.player.core.auth.NetworkEpoch
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.AddressChange
+import watch.kivo.player.core.server.NetworkEpoch
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.player.PlayTracks
 import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.proofOf
@@ -34,7 +34,7 @@ import watch.kivo.player.core.display.StreamFacts
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.player.TrackShow
 import watch.kivo.player.core.problem
 import watch.kivo.player.core.settings.DeviceSettings

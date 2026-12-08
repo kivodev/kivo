@@ -34,7 +34,7 @@ import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.problem
 import watch.kivo.player.api.models.PendingDevice
-import watch.kivo.player.core.auth.LinkCode
+import watch.kivo.player.core.server.LinkCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock

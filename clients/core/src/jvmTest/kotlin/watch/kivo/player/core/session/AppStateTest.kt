@@ -1,17 +1,18 @@
 package watch.kivo.player.core.session
 
+import watch.kivo.player.core.server.compatibility
 import watch.kivo.player.api.models.DownloadDelivery
 import watch.kivo.player.api.models.DownloadList
 import watch.kivo.player.api.models.ServerInfo
-import watch.kivo.player.core.Compatibility
-import watch.kivo.player.core.MIN_SERVER_VERSION
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.Compatibility
+import watch.kivo.player.core.server.MIN_SERVER_VERSION
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.json
 import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.problem
 import watch.kivo.player.core.TestServerKey
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.proofOf
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders

@@ -9,7 +9,7 @@ import kotlin.native.HiddenFromObjC
  * What a client shows of a read from the server: [Loading] until its first
  * answer, the answer ([Loaded]), or why there's none ([Failed]). A read
  * that's kept goes from one answer to the next without [Loading] between
- * ([Reachability.load]).
+ * ([watch.kivo.player.core.server.Reachability.load]).
  */
 sealed class Load<out T : Any> {
     data object Loading : Load<Nothing>()

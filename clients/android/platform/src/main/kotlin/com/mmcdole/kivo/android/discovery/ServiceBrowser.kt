@@ -1,6 +1,6 @@
 package com.mmcdole.kivo.android.discovery
 
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.session.KivoClient
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

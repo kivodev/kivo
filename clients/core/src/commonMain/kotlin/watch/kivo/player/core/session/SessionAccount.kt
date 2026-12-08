@@ -14,9 +14,9 @@ import watch.kivo.player.api.result
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.ProblemCode
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.done
-import watch.kivo.player.core.live.Invalidation
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.player.Autoplay
 import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CancellationException

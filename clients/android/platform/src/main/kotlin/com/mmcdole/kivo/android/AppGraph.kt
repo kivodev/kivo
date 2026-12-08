@@ -8,7 +8,7 @@ import com.mmcdole.kivo.android.downloads.WorkTransport
 import com.mmcdole.kivo.android.discovery.servers
 import com.mmcdole.kivo.android.player.SessionPlayers
 import com.mmcdole.kivo.android.settings.ScreenSettingsStore
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.downloads.DownloadStatus
 import watch.kivo.player.core.session.AppState
 import watch.kivo.player.core.session.Device

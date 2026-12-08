@@ -109,7 +109,7 @@ import com.mmcdole.kivo.android.mobile.ui.Incompatible
 import com.mmcdole.kivo.android.mobile.ui.LocalWide
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import watch.kivo.player.api.models.Library
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.catalog.GridSort
 import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.flow.SharingStarted

@@ -4,8 +4,8 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import app.cash.sqldelight.db.SqlDriver
 import watch.kivo.player.api.models.ClientPlatform
-import watch.kivo.player.core.auth.ClientIdentity
-import watch.kivo.player.core.auth.SecureStore
+import watch.kivo.player.core.server.ClientIdentity
+import watch.kivo.player.core.server.SecureStore
 import watch.kivo.player.core.caps.CapabilityProbe
 import watch.kivo.player.core.downloads.DownloadDisk
 import watch.kivo.player.core.downloads.DownloadTransport

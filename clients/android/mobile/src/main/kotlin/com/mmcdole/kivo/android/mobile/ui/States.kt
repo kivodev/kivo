@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.words
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
 
 /** A spinner in the middle of the screen. */

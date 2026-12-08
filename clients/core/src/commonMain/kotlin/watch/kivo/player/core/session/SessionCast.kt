@@ -3,7 +3,7 @@ package watch.kivo.player.core.session
 import watch.kivo.player.api.models.CastToken
 import watch.kivo.player.api.models.CastTokenCreate
 import watch.kivo.player.api.result
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.cast.CastLink
 import watch.kivo.player.core.cast.CastLoad
 import watch.kivo.player.core.cast.CastMessages

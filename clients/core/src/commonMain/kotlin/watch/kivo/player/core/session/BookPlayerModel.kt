@@ -3,7 +3,7 @@ package watch.kivo.player.core.session
 import watch.kivo.player.api.models.Capabilities
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.result
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.books.BookChapters
 import watch.kivo.player.core.books.BookProgress

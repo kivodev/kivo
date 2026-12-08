@@ -1,8 +1,8 @@
 package watch.kivo.player.core.session
 
-import watch.kivo.player.core.Compatibility
-import watch.kivo.player.core.auth.SavedServer
-import watch.kivo.player.core.auth.SignedInUser
+import watch.kivo.player.core.server.Compatibility
+import watch.kivo.player.core.server.SavedServer
+import watch.kivo.player.core.server.SignedInUser
 
 /** Where the app is ([KivoClient.state]), which its root shows: starting, signing in, unable to reach its server, or signed in to one. */
 sealed interface AppState {

@@ -6,7 +6,7 @@ import com.mmcdole.kivo.android.mobile.refuse
 import com.mmcdole.kivo.android.mobile.reply
 import watch.kivo.player.api.models.ClientPlatform
 import watch.kivo.player.api.models.PendingDevice
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.SavedServer
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.flow.flowOf

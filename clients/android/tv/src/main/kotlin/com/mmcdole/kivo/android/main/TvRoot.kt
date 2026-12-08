@@ -19,7 +19,7 @@ import com.mmcdole.kivo.android.ui.FocusMemory
 import com.mmcdole.kivo.android.ui.Incompatible
 import com.mmcdole.kivo.android.ui.Loading
 import com.mmcdole.kivo.android.ui.LocalSession
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 
 /**
  * The TV interface: sign-in until the app has a server, then its screens,

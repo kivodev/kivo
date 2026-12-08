@@ -13,8 +13,8 @@ import watch.kivo.player.api.models.TrackDelivery
 import watch.kivo.player.api.models.TrackReason
 import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.core.FakeServer
-import watch.kivo.player.core.auth.PICK_REST
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.PICK_REST
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.caps.withoutExternal
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json

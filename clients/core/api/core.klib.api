@@ -311,25 +311,6 @@ final enum class watch.kivo.player.core/ProblemCode : kotlin/Enum<watch.kivo.pla
     }
 }
 
-abstract interface watch.kivo.player.core.auth/ClientIdentity { // watch.kivo.player.core.auth/ClientIdentity|null[0]
-    abstract val app // watch.kivo.player.core.auth/ClientIdentity.app|{}app[0]
-        abstract fun <get-app>(): kotlin/String // watch.kivo.player.core.auth/ClientIdentity.app.<get-app>|<get-app>(){}[0]
-    abstract val appVersion // watch.kivo.player.core.auth/ClientIdentity.appVersion|{}appVersion[0]
-        abstract fun <get-appVersion>(): kotlin/String // watch.kivo.player.core.auth/ClientIdentity.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
-    abstract val deviceModel // watch.kivo.player.core.auth/ClientIdentity.deviceModel|{}deviceModel[0]
-        abstract fun <get-deviceModel>(): kotlin/String // watch.kivo.player.core.auth/ClientIdentity.deviceModel.<get-deviceModel>|<get-deviceModel>(){}[0]
-    abstract val osVersion // watch.kivo.player.core.auth/ClientIdentity.osVersion|{}osVersion[0]
-        abstract fun <get-osVersion>(): kotlin/String // watch.kivo.player.core.auth/ClientIdentity.osVersion.<get-osVersion>|<get-osVersion>(){}[0]
-    abstract val platform // watch.kivo.player.core.auth/ClientIdentity.platform|{}platform[0]
-        abstract fun <get-platform>(): watch.kivo.player.api.models/ClientPlatform // watch.kivo.player.core.auth/ClientIdentity.platform.<get-platform>|<get-platform>(){}[0]
-}
-
-abstract interface watch.kivo.player.core.auth/SecureStore { // watch.kivo.player.core.auth/SecureStore|null[0]
-    abstract suspend fun delete(kotlin/String) // watch.kivo.player.core.auth/SecureStore.delete|delete(kotlin.String){}[0]
-    abstract suspend fun read(kotlin/String): kotlin/String? // watch.kivo.player.core.auth/SecureStore.read|read(kotlin.String){}[0]
-    abstract suspend fun write(kotlin/String, kotlin/String) // watch.kivo.player.core.auth/SecureStore.write|write(kotlin.String;kotlin.String){}[0]
-}
-
 abstract interface watch.kivo.player.core.caps/CapabilityProbe { // watch.kivo.player.core.caps/CapabilityProbe|null[0]
     abstract fun audioSink(): watch.kivo.player.core.caps/AudioSink // watch.kivo.player.core.caps/CapabilityProbe.audioSink|audioSink(){}[0]
     abstract suspend fun measure(): watch.kivo.player.core.caps/Measured // watch.kivo.player.core.caps/CapabilityProbe.measure|measure(){}[0]
@@ -394,6 +375,25 @@ abstract interface watch.kivo.player.core.player/PlayerEngine { // watch.kivo.pl
     }
 }
 
+abstract interface watch.kivo.player.core.server/ClientIdentity { // watch.kivo.player.core.server/ClientIdentity|null[0]
+    abstract val app // watch.kivo.player.core.server/ClientIdentity.app|{}app[0]
+        abstract fun <get-app>(): kotlin/String // watch.kivo.player.core.server/ClientIdentity.app.<get-app>|<get-app>(){}[0]
+    abstract val appVersion // watch.kivo.player.core.server/ClientIdentity.appVersion|{}appVersion[0]
+        abstract fun <get-appVersion>(): kotlin/String // watch.kivo.player.core.server/ClientIdentity.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
+    abstract val deviceModel // watch.kivo.player.core.server/ClientIdentity.deviceModel|{}deviceModel[0]
+        abstract fun <get-deviceModel>(): kotlin/String // watch.kivo.player.core.server/ClientIdentity.deviceModel.<get-deviceModel>|<get-deviceModel>(){}[0]
+    abstract val osVersion // watch.kivo.player.core.server/ClientIdentity.osVersion|{}osVersion[0]
+        abstract fun <get-osVersion>(): kotlin/String // watch.kivo.player.core.server/ClientIdentity.osVersion.<get-osVersion>|<get-osVersion>(){}[0]
+    abstract val platform // watch.kivo.player.core.server/ClientIdentity.platform|{}platform[0]
+        abstract fun <get-platform>(): watch.kivo.player.api.models/ClientPlatform // watch.kivo.player.core.server/ClientIdentity.platform.<get-platform>|<get-platform>(){}[0]
+}
+
+abstract interface watch.kivo.player.core.server/SecureStore { // watch.kivo.player.core.server/SecureStore|null[0]
+    abstract suspend fun delete(kotlin/String) // watch.kivo.player.core.server/SecureStore.delete|delete(kotlin.String){}[0]
+    abstract suspend fun read(kotlin/String): kotlin/String? // watch.kivo.player.core.server/SecureStore.read|read(kotlin.String){}[0]
+    abstract suspend fun write(kotlin/String, kotlin/String) // watch.kivo.player.core.server/SecureStore.write|write(kotlin.String;kotlin.String){}[0]
+}
+
 abstract interface watch.kivo.player.core.session/BookAudio { // watch.kivo.player.core.session/BookAudio|null[0]
     abstract fun fadeOut(kotlin/Long) // watch.kivo.player.core.session/BookAudio.fadeOut|fadeOut(kotlin.Long){}[0]
     abstract fun restoreVolume() // watch.kivo.player.core.session/BookAudio.restoreVolume|restoreVolume(){}[0]
@@ -404,13 +404,13 @@ abstract interface watch.kivo.player.core.session/Device { // watch.kivo.player.
     abstract val capabilities // watch.kivo.player.core.session/Device.capabilities|{}capabilities[0]
         abstract fun <get-capabilities>(): watch.kivo.player.core.caps/CapabilityProbe // watch.kivo.player.core.session/Device.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
     abstract val identity // watch.kivo.player.core.session/Device.identity|{}identity[0]
-        abstract fun <get-identity>(): watch.kivo.player.core.auth/ClientIdentity // watch.kivo.player.core.session/Device.identity.<get-identity>|<get-identity>(){}[0]
+        abstract fun <get-identity>(): watch.kivo.player.core.server/ClientIdentity // watch.kivo.player.core.session/Device.identity.<get-identity>|<get-identity>(){}[0]
     abstract val name // watch.kivo.player.core.session/Device.name|{}name[0]
         abstract fun <get-name>(): kotlin/String // watch.kivo.player.core.session/Device.name.<get-name>|<get-name>(){}[0]
     abstract val preferences // watch.kivo.player.core.session/Device.preferences|{}preferences[0]
         abstract fun <get-preferences>(): androidx.datastore.core/DataStore<androidx.datastore.preferences.core/Preferences> // watch.kivo.player.core.session/Device.preferences.<get-preferences>|<get-preferences>(){}[0]
     abstract val secureStore // watch.kivo.player.core.session/Device.secureStore|{}secureStore[0]
-        abstract fun <get-secureStore>(): watch.kivo.player.core.auth/SecureStore // watch.kivo.player.core.session/Device.secureStore.<get-secureStore>|<get-secureStore>(){}[0]
+        abstract fun <get-secureStore>(): watch.kivo.player.core.server/SecureStore // watch.kivo.player.core.session/Device.secureStore.<get-secureStore>|<get-secureStore>(){}[0]
     open val downloads // watch.kivo.player.core.session/Device.downloads|{}downloads[0]
         open fun <get-downloads>(): watch.kivo.player.core.session/DownloadDevice? // watch.kivo.player.core.session/Device.downloads.<get-downloads>|<get-downloads>(){}[0]
     open val platform // watch.kivo.player.core.session/Device.platform|{}platform[0]
@@ -769,6 +769,49 @@ sealed interface watch.kivo.player.core.player/TrackShow { // watch.kivo.player.
     }
 }
 
+sealed interface watch.kivo.player.core.server/Compatibility { // watch.kivo.player.core.server/Compatibility|null[0]
+    final class AppTooOld : watch.kivo.player.core.server/Compatibility { // watch.kivo.player.core.server/Compatibility.AppTooOld|null[0]
+        constructor <init>(kotlin/String, kotlin/String) // watch.kivo.player.core.server/Compatibility.AppTooOld.<init>|<init>(kotlin.String;kotlin.String){}[0]
+
+        final val appVersion // watch.kivo.player.core.server/Compatibility.AppTooOld.appVersion|{}appVersion[0]
+            final fun <get-appVersion>(): kotlin/String // watch.kivo.player.core.server/Compatibility.AppTooOld.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
+        final val minAppVersion // watch.kivo.player.core.server/Compatibility.AppTooOld.minAppVersion|{}minAppVersion[0]
+            final fun <get-minAppVersion>(): kotlin/String // watch.kivo.player.core.server/Compatibility.AppTooOld.minAppVersion.<get-minAppVersion>|<get-minAppVersion>(){}[0]
+
+        final fun component1(): kotlin/String // watch.kivo.player.core.server/Compatibility.AppTooOld.component1|component1(){}[0]
+        final fun component2(): kotlin/String // watch.kivo.player.core.server/Compatibility.AppTooOld.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ...): watch.kivo.player.core.server/Compatibility.AppTooOld // watch.kivo.player.core.server/Compatibility.AppTooOld.copy|copy(kotlin.String;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/Compatibility.AppTooOld.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/Compatibility.AppTooOld.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // watch.kivo.player.core.server/Compatibility.AppTooOld.toString|toString(){}[0]
+    }
+
+    final class ServerTooOld : watch.kivo.player.core.server/Compatibility { // watch.kivo.player.core.server/Compatibility.ServerTooOld|null[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/String) // watch.kivo.player.core.server/Compatibility.ServerTooOld.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
+
+        final val appVersion // watch.kivo.player.core.server/Compatibility.ServerTooOld.appVersion|{}appVersion[0]
+            final fun <get-appVersion>(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
+        final val minServerVersion // watch.kivo.player.core.server/Compatibility.ServerTooOld.minServerVersion|{}minServerVersion[0]
+            final fun <get-minServerVersion>(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.minServerVersion.<get-minServerVersion>|<get-minServerVersion>(){}[0]
+        final val serverVersion // watch.kivo.player.core.server/Compatibility.ServerTooOld.serverVersion|{}serverVersion[0]
+            final fun <get-serverVersion>(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.serverVersion.<get-serverVersion>|<get-serverVersion>(){}[0]
+
+        final fun component1(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.component1|component1(){}[0]
+        final fun component2(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.component2|component2(){}[0]
+        final fun component3(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.component3|component3(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): watch.kivo.player.core.server/Compatibility.ServerTooOld // watch.kivo.player.core.server/Compatibility.ServerTooOld.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/Compatibility.ServerTooOld.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/Compatibility.ServerTooOld.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // watch.kivo.player.core.server/Compatibility.ServerTooOld.toString|toString(){}[0]
+    }
+
+    final object Compatible : watch.kivo.player.core.server/Compatibility { // watch.kivo.player.core.server/Compatibility.Compatible|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/Compatibility.Compatible.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/Compatibility.Compatible.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // watch.kivo.player.core.server/Compatibility.Compatible.toString|toString(){}[0]
+    }
+}
+
 sealed interface watch.kivo.player.core.session/AppState { // watch.kivo.player.core.session/AppState|null[0]
     final class SignedIn : watch.kivo.player.core.session/AppState { // watch.kivo.player.core.session/AppState.SignedIn|null[0]
         constructor <init>(watch.kivo.player.core.session/KivoSession) // watch.kivo.player.core.session/AppState.SignedIn.<init>|<init>(watch.kivo.player.core.session.KivoSession){}[0]
@@ -784,26 +827,26 @@ sealed interface watch.kivo.player.core.session/AppState { // watch.kivo.player.
     }
 
     final class SignedOut : watch.kivo.player.core.session/AppState { // watch.kivo.player.core.session/AppState.SignedOut|null[0]
-        constructor <init>(watch.kivo.player.core.auth/SavedServer?) // watch.kivo.player.core.session/AppState.SignedOut.<init>|<init>(watch.kivo.player.core.auth.SavedServer?){}[0]
+        constructor <init>(watch.kivo.player.core.server/SavedServer?) // watch.kivo.player.core.session/AppState.SignedOut.<init>|<init>(watch.kivo.player.core.server.SavedServer?){}[0]
 
         final val server // watch.kivo.player.core.session/AppState.SignedOut.server|{}server[0]
-            final fun <get-server>(): watch.kivo.player.core.auth/SavedServer? // watch.kivo.player.core.session/AppState.SignedOut.server.<get-server>|<get-server>(){}[0]
+            final fun <get-server>(): watch.kivo.player.core.server/SavedServer? // watch.kivo.player.core.session/AppState.SignedOut.server.<get-server>|<get-server>(){}[0]
 
-        final fun component1(): watch.kivo.player.core.auth/SavedServer? // watch.kivo.player.core.session/AppState.SignedOut.component1|component1(){}[0]
-        final fun copy(watch.kivo.player.core.auth/SavedServer? = ...): watch.kivo.player.core.session/AppState.SignedOut // watch.kivo.player.core.session/AppState.SignedOut.copy|copy(watch.kivo.player.core.auth.SavedServer?){}[0]
+        final fun component1(): watch.kivo.player.core.server/SavedServer? // watch.kivo.player.core.session/AppState.SignedOut.component1|component1(){}[0]
+        final fun copy(watch.kivo.player.core.server/SavedServer? = ...): watch.kivo.player.core.session/AppState.SignedOut // watch.kivo.player.core.session/AppState.SignedOut.copy|copy(watch.kivo.player.core.server.SavedServer?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/AppState.SignedOut.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/AppState.SignedOut.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // watch.kivo.player.core.session/AppState.SignedOut.toString|toString(){}[0]
     }
 
     final class Unreachable : watch.kivo.player.core.session/AppState { // watch.kivo.player.core.session/AppState.Unreachable|null[0]
-        constructor <init>(watch.kivo.player.core.auth/SavedServer) // watch.kivo.player.core.session/AppState.Unreachable.<init>|<init>(watch.kivo.player.core.auth.SavedServer){}[0]
+        constructor <init>(watch.kivo.player.core.server/SavedServer) // watch.kivo.player.core.session/AppState.Unreachable.<init>|<init>(watch.kivo.player.core.server.SavedServer){}[0]
 
         final val server // watch.kivo.player.core.session/AppState.Unreachable.server|{}server[0]
-            final fun <get-server>(): watch.kivo.player.core.auth/SavedServer // watch.kivo.player.core.session/AppState.Unreachable.server.<get-server>|<get-server>(){}[0]
+            final fun <get-server>(): watch.kivo.player.core.server/SavedServer // watch.kivo.player.core.session/AppState.Unreachable.server.<get-server>|<get-server>(){}[0]
 
-        final fun component1(): watch.kivo.player.core.auth/SavedServer // watch.kivo.player.core.session/AppState.Unreachable.component1|component1(){}[0]
-        final fun copy(watch.kivo.player.core.auth/SavedServer = ...): watch.kivo.player.core.session/AppState.Unreachable // watch.kivo.player.core.session/AppState.Unreachable.copy|copy(watch.kivo.player.core.auth.SavedServer){}[0]
+        final fun component1(): watch.kivo.player.core.server/SavedServer // watch.kivo.player.core.session/AppState.Unreachable.component1|component1(){}[0]
+        final fun copy(watch.kivo.player.core.server/SavedServer = ...): watch.kivo.player.core.session/AppState.Unreachable // watch.kivo.player.core.session/AppState.Unreachable.copy|copy(watch.kivo.player.core.server.SavedServer){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/AppState.Unreachable.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/AppState.Unreachable.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // watch.kivo.player.core.session/AppState.Unreachable.toString|toString(){}[0]
@@ -939,152 +982,21 @@ sealed interface watch.kivo.player.core.session/PlayerExit { // watch.kivo.playe
     }
 }
 
-sealed interface watch.kivo.player.core/Compatibility { // watch.kivo.player.core/Compatibility|null[0]
-    final class AppTooOld : watch.kivo.player.core/Compatibility { // watch.kivo.player.core/Compatibility.AppTooOld|null[0]
-        constructor <init>(kotlin/String, kotlin/String) // watch.kivo.player.core/Compatibility.AppTooOld.<init>|<init>(kotlin.String;kotlin.String){}[0]
-
-        final val appVersion // watch.kivo.player.core/Compatibility.AppTooOld.appVersion|{}appVersion[0]
-            final fun <get-appVersion>(): kotlin/String // watch.kivo.player.core/Compatibility.AppTooOld.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
-        final val minAppVersion // watch.kivo.player.core/Compatibility.AppTooOld.minAppVersion|{}minAppVersion[0]
-            final fun <get-minAppVersion>(): kotlin/String // watch.kivo.player.core/Compatibility.AppTooOld.minAppVersion.<get-minAppVersion>|<get-minAppVersion>(){}[0]
-
-        final fun component1(): kotlin/String // watch.kivo.player.core/Compatibility.AppTooOld.component1|component1(){}[0]
-        final fun component2(): kotlin/String // watch.kivo.player.core/Compatibility.AppTooOld.component2|component2(){}[0]
-        final fun copy(kotlin/String = ..., kotlin/String = ...): watch.kivo.player.core/Compatibility.AppTooOld // watch.kivo.player.core/Compatibility.AppTooOld.copy|copy(kotlin.String;kotlin.String){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core/Compatibility.AppTooOld.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // watch.kivo.player.core/Compatibility.AppTooOld.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // watch.kivo.player.core/Compatibility.AppTooOld.toString|toString(){}[0]
-    }
-
-    final class ServerTooOld : watch.kivo.player.core/Compatibility { // watch.kivo.player.core/Compatibility.ServerTooOld|null[0]
-        constructor <init>(kotlin/String, kotlin/String, kotlin/String) // watch.kivo.player.core/Compatibility.ServerTooOld.<init>|<init>(kotlin.String;kotlin.String;kotlin.String){}[0]
-
-        final val appVersion // watch.kivo.player.core/Compatibility.ServerTooOld.appVersion|{}appVersion[0]
-            final fun <get-appVersion>(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.appVersion.<get-appVersion>|<get-appVersion>(){}[0]
-        final val minServerVersion // watch.kivo.player.core/Compatibility.ServerTooOld.minServerVersion|{}minServerVersion[0]
-            final fun <get-minServerVersion>(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.minServerVersion.<get-minServerVersion>|<get-minServerVersion>(){}[0]
-        final val serverVersion // watch.kivo.player.core/Compatibility.ServerTooOld.serverVersion|{}serverVersion[0]
-            final fun <get-serverVersion>(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.serverVersion.<get-serverVersion>|<get-serverVersion>(){}[0]
-
-        final fun component1(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.component1|component1(){}[0]
-        final fun component2(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.component2|component2(){}[0]
-        final fun component3(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.component3|component3(){}[0]
-        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String = ...): watch.kivo.player.core/Compatibility.ServerTooOld // watch.kivo.player.core/Compatibility.ServerTooOld.copy|copy(kotlin.String;kotlin.String;kotlin.String){}[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core/Compatibility.ServerTooOld.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // watch.kivo.player.core/Compatibility.ServerTooOld.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // watch.kivo.player.core/Compatibility.ServerTooOld.toString|toString(){}[0]
-    }
-
-    final object Compatible : watch.kivo.player.core/Compatibility { // watch.kivo.player.core/Compatibility.Compatible|null[0]
-        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core/Compatibility.Compatible.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // watch.kivo.player.core/Compatibility.Compatible.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // watch.kivo.player.core/Compatibility.Compatible.toString|toString(){}[0]
-    }
-}
-
 final class watch.kivo.player.core.apple/AppleDevice : watch.kivo.player.core.session/Device { // watch.kivo.player.core.apple/AppleDevice|null[0]
-    constructor <init>(kotlin/String, kotlin/String, watch.kivo.player.core.auth/ClientIdentity, kotlin/String?, kotlin.collections/List<watch.kivo.player.api.models/SubtitleEntry>, kotlin/Boolean, watch.kivo.player.core.downloads/DownloadTransport) // watch.kivo.player.core.apple/AppleDevice.<init>|<init>(kotlin.String;kotlin.String;watch.kivo.player.core.auth.ClientIdentity;kotlin.String?;kotlin.collections.List<watch.kivo.player.api.models.SubtitleEntry>;kotlin.Boolean;watch.kivo.player.core.downloads.DownloadTransport){}[0]
+    constructor <init>(kotlin/String, kotlin/String, watch.kivo.player.core.server/ClientIdentity, kotlin/String?, kotlin.collections/List<watch.kivo.player.api.models/SubtitleEntry>, kotlin/Boolean, watch.kivo.player.core.downloads/DownloadTransport) // watch.kivo.player.core.apple/AppleDevice.<init>|<init>(kotlin.String;kotlin.String;watch.kivo.player.core.server.ClientIdentity;kotlin.String?;kotlin.collections.List<watch.kivo.player.api.models.SubtitleEntry>;kotlin.Boolean;watch.kivo.player.core.downloads.DownloadTransport){}[0]
 
     final val capabilities // watch.kivo.player.core.apple/AppleDevice.capabilities|{}capabilities[0]
         final fun <get-capabilities>(): watch.kivo.player.core.caps/CapabilityProbe // watch.kivo.player.core.apple/AppleDevice.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
     final val downloads // watch.kivo.player.core.apple/AppleDevice.downloads|{}downloads[0]
         final fun <get-downloads>(): watch.kivo.player.core.session/DownloadDevice // watch.kivo.player.core.apple/AppleDevice.downloads.<get-downloads>|<get-downloads>(){}[0]
     final val identity // watch.kivo.player.core.apple/AppleDevice.identity|{}identity[0]
-        final fun <get-identity>(): watch.kivo.player.core.auth/ClientIdentity // watch.kivo.player.core.apple/AppleDevice.identity.<get-identity>|<get-identity>(){}[0]
+        final fun <get-identity>(): watch.kivo.player.core.server/ClientIdentity // watch.kivo.player.core.apple/AppleDevice.identity.<get-identity>|<get-identity>(){}[0]
     final val name // watch.kivo.player.core.apple/AppleDevice.name|{}name[0]
         final fun <get-name>(): kotlin/String // watch.kivo.player.core.apple/AppleDevice.name.<get-name>|<get-name>(){}[0]
     final val preferences // watch.kivo.player.core.apple/AppleDevice.preferences|{}preferences[0]
         final fun <get-preferences>(): androidx.datastore.core/DataStore<androidx.datastore.preferences.core/Preferences> // watch.kivo.player.core.apple/AppleDevice.preferences.<get-preferences>|<get-preferences>(){}[0]
     final val secureStore // watch.kivo.player.core.apple/AppleDevice.secureStore|{}secureStore[0]
-        final fun <get-secureStore>(): watch.kivo.player.core.auth/SecureStore // watch.kivo.player.core.apple/AppleDevice.secureStore.<get-secureStore>|<get-secureStore>(){}[0]
-}
-
-final class watch.kivo.player.core.auth/LinkCode { // watch.kivo.player.core.auth/LinkCode|null[0]
-    constructor <init>(kotlin/String, kotlin/String?) // watch.kivo.player.core.auth/LinkCode.<init>|<init>(kotlin.String;kotlin.String?){}[0]
-
-    final val code // watch.kivo.player.core.auth/LinkCode.code|{}code[0]
-        final fun <get-code>(): kotlin/String // watch.kivo.player.core.auth/LinkCode.code.<get-code>|<get-code>(){}[0]
-    final val server // watch.kivo.player.core.auth/LinkCode.server|{}server[0]
-        final fun <get-server>(): kotlin/String? // watch.kivo.player.core.auth/LinkCode.server.<get-server>|<get-server>(){}[0]
-
-    final fun component1(): kotlin/String // watch.kivo.player.core.auth/LinkCode.component1|component1(){}[0]
-    final fun component2(): kotlin/String? // watch.kivo.player.core.auth/LinkCode.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String? = ...): watch.kivo.player.core.auth/LinkCode // watch.kivo.player.core.auth/LinkCode.copy|copy(kotlin.String;kotlin.String?){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.auth/LinkCode.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // watch.kivo.player.core.auth/LinkCode.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // watch.kivo.player.core.auth/LinkCode.toString|toString(){}[0]
-
-    final object Companion { // watch.kivo.player.core.auth/LinkCode.Companion|null[0]
-        final fun parseOrNull(kotlin/String): watch.kivo.player.core.auth/LinkCode? // watch.kivo.player.core.auth/LinkCode.Companion.parseOrNull|parseOrNull(kotlin.String){}[0]
-    }
-}
-
-final class watch.kivo.player.core.auth/SavedServer { // watch.kivo.player.core.auth/SavedServer|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin.collections/List<kotlin/String>) // watch.kivo.player.core.auth/SavedServer.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>){}[0]
-
-    final val addresses // watch.kivo.player.core.auth/SavedServer.addresses|{}addresses[0]
-        final fun <get-addresses>(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.auth/SavedServer.addresses.<get-addresses>|<get-addresses>(){}[0]
-    final val id // watch.kivo.player.core.auth/SavedServer.id|{}id[0]
-        final fun <get-id>(): kotlin/String // watch.kivo.player.core.auth/SavedServer.id.<get-id>|<get-id>(){}[0]
-    final val name // watch.kivo.player.core.auth/SavedServer.name|{}name[0]
-        final fun <get-name>(): kotlin/String // watch.kivo.player.core.auth/SavedServer.name.<get-name>|<get-name>(){}[0]
-
-    final fun component1(): kotlin/String // watch.kivo.player.core.auth/SavedServer.component1|component1(){}[0]
-    final fun component2(): kotlin/String // watch.kivo.player.core.auth/SavedServer.component2|component2(){}[0]
-    final fun component3(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.auth/SavedServer.component3|component3(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ...): watch.kivo.player.core.auth/SavedServer // watch.kivo.player.core.auth/SavedServer.copy|copy(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.auth/SavedServer.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // watch.kivo.player.core.auth/SavedServer.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // watch.kivo.player.core.auth/SavedServer.toString|toString(){}[0]
-
-    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<watch.kivo.player.core.auth/SavedServer> { // watch.kivo.player.core.auth/SavedServer.$serializer|null[0]
-        final val descriptor // watch.kivo.player.core.auth/SavedServer.$serializer.descriptor|{}descriptor[0]
-            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // watch.kivo.player.core.auth/SavedServer.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
-
-        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // watch.kivo.player.core.auth/SavedServer.$serializer.childSerializers|childSerializers(){}[0]
-        final fun deserialize(kotlinx.serialization.encoding/Decoder): watch.kivo.player.core.auth/SavedServer // watch.kivo.player.core.auth/SavedServer.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
-        final fun serialize(kotlinx.serialization.encoding/Encoder, watch.kivo.player.core.auth/SavedServer) // watch.kivo.player.core.auth/SavedServer.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;watch.kivo.player.core.auth.SavedServer){}[0]
-    }
-
-    final object Companion { // watch.kivo.player.core.auth/SavedServer.Companion|null[0]
-        final val $childSerializers // watch.kivo.player.core.auth/SavedServer.Companion.$childSerializers|{}$childSerializers[0]
-
-        final fun serializer(): kotlinx.serialization/KSerializer<watch.kivo.player.core.auth/SavedServer> // watch.kivo.player.core.auth/SavedServer.Companion.serializer|serializer(){}[0]
-    }
-}
-
-final class watch.kivo.player.core.auth/SignedInUser { // watch.kivo.player.core.auth/SignedInUser|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin/Boolean) // watch.kivo.player.core.auth/SignedInUser.<init>|<init>(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
-
-    final val admin // watch.kivo.player.core.auth/SignedInUser.admin|{}admin[0]
-        final fun <get-admin>(): kotlin/Boolean // watch.kivo.player.core.auth/SignedInUser.admin.<get-admin>|<get-admin>(){}[0]
-    final val id // watch.kivo.player.core.auth/SignedInUser.id|{}id[0]
-        final fun <get-id>(): kotlin/String // watch.kivo.player.core.auth/SignedInUser.id.<get-id>|<get-id>(){}[0]
-    final val initial // watch.kivo.player.core.auth/SignedInUser.initial|{}initial[0]
-        final fun <get-initial>(): kotlin/String // watch.kivo.player.core.auth/SignedInUser.initial.<get-initial>|<get-initial>(){}[0]
-    final val username // watch.kivo.player.core.auth/SignedInUser.username|{}username[0]
-        final fun <get-username>(): kotlin/String // watch.kivo.player.core.auth/SignedInUser.username.<get-username>|<get-username>(){}[0]
-
-    final fun component1(): kotlin/String // watch.kivo.player.core.auth/SignedInUser.component1|component1(){}[0]
-    final fun component2(): kotlin/String // watch.kivo.player.core.auth/SignedInUser.component2|component2(){}[0]
-    final fun component3(): kotlin/Boolean // watch.kivo.player.core.auth/SignedInUser.component3|component3(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ...): watch.kivo.player.core.auth/SignedInUser // watch.kivo.player.core.auth/SignedInUser.copy|copy(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.auth/SignedInUser.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // watch.kivo.player.core.auth/SignedInUser.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // watch.kivo.player.core.auth/SignedInUser.toString|toString(){}[0]
-
-    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<watch.kivo.player.core.auth/SignedInUser> { // watch.kivo.player.core.auth/SignedInUser.$serializer|null[0]
-        final val descriptor // watch.kivo.player.core.auth/SignedInUser.$serializer.descriptor|{}descriptor[0]
-            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // watch.kivo.player.core.auth/SignedInUser.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
-
-        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // watch.kivo.player.core.auth/SignedInUser.$serializer.childSerializers|childSerializers(){}[0]
-        final fun deserialize(kotlinx.serialization.encoding/Decoder): watch.kivo.player.core.auth/SignedInUser // watch.kivo.player.core.auth/SignedInUser.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
-        final fun serialize(kotlinx.serialization.encoding/Encoder, watch.kivo.player.core.auth/SignedInUser) // watch.kivo.player.core.auth/SignedInUser.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;watch.kivo.player.core.auth.SignedInUser){}[0]
-    }
-
-    final object Companion { // watch.kivo.player.core.auth/SignedInUser.Companion|null[0]
-        final fun serializer(): kotlinx.serialization/KSerializer<watch.kivo.player.core.auth/SignedInUser> // watch.kivo.player.core.auth/SignedInUser.Companion.serializer|serializer(){}[0]
-    }
+        final fun <get-secureStore>(): watch.kivo.player.core.server/SecureStore // watch.kivo.player.core.apple/AppleDevice.secureStore.<get-secureStore>|<get-secureStore>(){}[0]
 }
 
 final class watch.kivo.player.core.books/BookChapters { // watch.kivo.player.core.books/BookChapters|null[0]
@@ -1531,22 +1443,6 @@ final class watch.kivo.player.core.catalog/SmartListDraft { // watch.kivo.player
     final fun sorted(kotlin.collections/List<watch.kivo.player.api.models/SortKey>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.sorted|sorted(kotlin.collections.List<watch.kivo.player.api.models.SortKey>){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.catalog/SmartListDraft.toString|toString(){}[0]
     final fun withGroupMatch(kotlin/String, watch.kivo.player.api.models/RuleGroupMatch): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.withGroupMatch|withGroupMatch(kotlin.String;watch.kivo.player.api.models.RuleGroupMatch){}[0]
-}
-
-final class watch.kivo.player.core.discovery/FoundServer { // watch.kivo.player.core.discovery/FoundServer|null[0]
-    constructor <init>(kotlin/String, watch.kivo.player.api.models/ServerInfo) // watch.kivo.player.core.discovery/FoundServer.<init>|<init>(kotlin.String;watch.kivo.player.api.models.ServerInfo){}[0]
-
-    final val baseUrl // watch.kivo.player.core.discovery/FoundServer.baseUrl|{}baseUrl[0]
-        final fun <get-baseUrl>(): kotlin/String // watch.kivo.player.core.discovery/FoundServer.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
-    final val info // watch.kivo.player.core.discovery/FoundServer.info|{}info[0]
-        final fun <get-info>(): watch.kivo.player.api.models/ServerInfo // watch.kivo.player.core.discovery/FoundServer.info.<get-info>|<get-info>(){}[0]
-
-    final fun component1(): kotlin/String // watch.kivo.player.core.discovery/FoundServer.component1|component1(){}[0]
-    final fun component2(): watch.kivo.player.api.models/ServerInfo // watch.kivo.player.core.discovery/FoundServer.component2|component2(){}[0]
-    final fun copy(kotlin/String = ..., watch.kivo.player.api.models/ServerInfo = ...): watch.kivo.player.core.discovery/FoundServer // watch.kivo.player.core.discovery/FoundServer.copy|copy(kotlin.String;watch.kivo.player.api.models.ServerInfo){}[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.discovery/FoundServer.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // watch.kivo.player.core.discovery/FoundServer.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // watch.kivo.player.core.discovery/FoundServer.toString|toString(){}[0]
 }
 
 final class watch.kivo.player.core.display/StreamContainer { // watch.kivo.player.core.display/StreamContainer|null[0]
@@ -2069,6 +1965,110 @@ final class watch.kivo.player.core.player/UpNext { // watch.kivo.player.core.pla
     final fun toString(): kotlin/String // watch.kivo.player.core.player/UpNext.toString|toString(){}[0]
 }
 
+final class watch.kivo.player.core.server/FoundServer { // watch.kivo.player.core.server/FoundServer|null[0]
+    constructor <init>(kotlin/String, watch.kivo.player.api.models/ServerInfo) // watch.kivo.player.core.server/FoundServer.<init>|<init>(kotlin.String;watch.kivo.player.api.models.ServerInfo){}[0]
+
+    final val baseUrl // watch.kivo.player.core.server/FoundServer.baseUrl|{}baseUrl[0]
+        final fun <get-baseUrl>(): kotlin/String // watch.kivo.player.core.server/FoundServer.baseUrl.<get-baseUrl>|<get-baseUrl>(){}[0]
+    final val info // watch.kivo.player.core.server/FoundServer.info|{}info[0]
+        final fun <get-info>(): watch.kivo.player.api.models/ServerInfo // watch.kivo.player.core.server/FoundServer.info.<get-info>|<get-info>(){}[0]
+
+    final fun component1(): kotlin/String // watch.kivo.player.core.server/FoundServer.component1|component1(){}[0]
+    final fun component2(): watch.kivo.player.api.models/ServerInfo // watch.kivo.player.core.server/FoundServer.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., watch.kivo.player.api.models/ServerInfo = ...): watch.kivo.player.core.server/FoundServer // watch.kivo.player.core.server/FoundServer.copy|copy(kotlin.String;watch.kivo.player.api.models.ServerInfo){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/FoundServer.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/FoundServer.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.server/FoundServer.toString|toString(){}[0]
+}
+
+final class watch.kivo.player.core.server/LinkCode { // watch.kivo.player.core.server/LinkCode|null[0]
+    constructor <init>(kotlin/String, kotlin/String?) // watch.kivo.player.core.server/LinkCode.<init>|<init>(kotlin.String;kotlin.String?){}[0]
+
+    final val code // watch.kivo.player.core.server/LinkCode.code|{}code[0]
+        final fun <get-code>(): kotlin/String // watch.kivo.player.core.server/LinkCode.code.<get-code>|<get-code>(){}[0]
+    final val server // watch.kivo.player.core.server/LinkCode.server|{}server[0]
+        final fun <get-server>(): kotlin/String? // watch.kivo.player.core.server/LinkCode.server.<get-server>|<get-server>(){}[0]
+
+    final fun component1(): kotlin/String // watch.kivo.player.core.server/LinkCode.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // watch.kivo.player.core.server/LinkCode.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String? = ...): watch.kivo.player.core.server/LinkCode // watch.kivo.player.core.server/LinkCode.copy|copy(kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/LinkCode.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/LinkCode.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.server/LinkCode.toString|toString(){}[0]
+
+    final object Companion { // watch.kivo.player.core.server/LinkCode.Companion|null[0]
+        final fun parseOrNull(kotlin/String): watch.kivo.player.core.server/LinkCode? // watch.kivo.player.core.server/LinkCode.Companion.parseOrNull|parseOrNull(kotlin.String){}[0]
+    }
+}
+
+final class watch.kivo.player.core.server/SavedServer { // watch.kivo.player.core.server/SavedServer|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin.collections/List<kotlin/String>) // watch.kivo.player.core.server/SavedServer.<init>|<init>(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val addresses // watch.kivo.player.core.server/SavedServer.addresses|{}addresses[0]
+        final fun <get-addresses>(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.server/SavedServer.addresses.<get-addresses>|<get-addresses>(){}[0]
+    final val id // watch.kivo.player.core.server/SavedServer.id|{}id[0]
+        final fun <get-id>(): kotlin/String // watch.kivo.player.core.server/SavedServer.id.<get-id>|<get-id>(){}[0]
+    final val name // watch.kivo.player.core.server/SavedServer.name|{}name[0]
+        final fun <get-name>(): kotlin/String // watch.kivo.player.core.server/SavedServer.name.<get-name>|<get-name>(){}[0]
+
+    final fun component1(): kotlin/String // watch.kivo.player.core.server/SavedServer.component1|component1(){}[0]
+    final fun component2(): kotlin/String // watch.kivo.player.core.server/SavedServer.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.server/SavedServer.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin.collections/List<kotlin/String> = ...): watch.kivo.player.core.server/SavedServer // watch.kivo.player.core.server/SavedServer.copy|copy(kotlin.String;kotlin.String;kotlin.collections.List<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/SavedServer.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/SavedServer.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.server/SavedServer.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<watch.kivo.player.core.server/SavedServer> { // watch.kivo.player.core.server/SavedServer.$serializer|null[0]
+        final val descriptor // watch.kivo.player.core.server/SavedServer.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // watch.kivo.player.core.server/SavedServer.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // watch.kivo.player.core.server/SavedServer.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): watch.kivo.player.core.server/SavedServer // watch.kivo.player.core.server/SavedServer.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, watch.kivo.player.core.server/SavedServer) // watch.kivo.player.core.server/SavedServer.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;watch.kivo.player.core.server.SavedServer){}[0]
+    }
+
+    final object Companion { // watch.kivo.player.core.server/SavedServer.Companion|null[0]
+        final val $childSerializers // watch.kivo.player.core.server/SavedServer.Companion.$childSerializers|{}$childSerializers[0]
+
+        final fun serializer(): kotlinx.serialization/KSerializer<watch.kivo.player.core.server/SavedServer> // watch.kivo.player.core.server/SavedServer.Companion.serializer|serializer(){}[0]
+    }
+}
+
+final class watch.kivo.player.core.server/SignedInUser { // watch.kivo.player.core.server/SignedInUser|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Boolean) // watch.kivo.player.core.server/SignedInUser.<init>|<init>(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+
+    final val admin // watch.kivo.player.core.server/SignedInUser.admin|{}admin[0]
+        final fun <get-admin>(): kotlin/Boolean // watch.kivo.player.core.server/SignedInUser.admin.<get-admin>|<get-admin>(){}[0]
+    final val id // watch.kivo.player.core.server/SignedInUser.id|{}id[0]
+        final fun <get-id>(): kotlin/String // watch.kivo.player.core.server/SignedInUser.id.<get-id>|<get-id>(){}[0]
+    final val initial // watch.kivo.player.core.server/SignedInUser.initial|{}initial[0]
+        final fun <get-initial>(): kotlin/String // watch.kivo.player.core.server/SignedInUser.initial.<get-initial>|<get-initial>(){}[0]
+    final val username // watch.kivo.player.core.server/SignedInUser.username|{}username[0]
+        final fun <get-username>(): kotlin/String // watch.kivo.player.core.server/SignedInUser.username.<get-username>|<get-username>(){}[0]
+
+    final fun component1(): kotlin/String // watch.kivo.player.core.server/SignedInUser.component1|component1(){}[0]
+    final fun component2(): kotlin/String // watch.kivo.player.core.server/SignedInUser.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // watch.kivo.player.core.server/SignedInUser.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Boolean = ...): watch.kivo.player.core.server/SignedInUser // watch.kivo.player.core.server/SignedInUser.copy|copy(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.server/SignedInUser.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.server/SignedInUser.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.server/SignedInUser.toString|toString(){}[0]
+
+    final object $serializer : kotlinx.serialization.internal/GeneratedSerializer<watch.kivo.player.core.server/SignedInUser> { // watch.kivo.player.core.server/SignedInUser.$serializer|null[0]
+        final val descriptor // watch.kivo.player.core.server/SignedInUser.$serializer.descriptor|{}descriptor[0]
+            final fun <get-descriptor>(): kotlinx.serialization.descriptors/SerialDescriptor // watch.kivo.player.core.server/SignedInUser.$serializer.descriptor.<get-descriptor>|<get-descriptor>(){}[0]
+
+        final fun childSerializers(): kotlin/Array<kotlinx.serialization/KSerializer<*>> // watch.kivo.player.core.server/SignedInUser.$serializer.childSerializers|childSerializers(){}[0]
+        final fun deserialize(kotlinx.serialization.encoding/Decoder): watch.kivo.player.core.server/SignedInUser // watch.kivo.player.core.server/SignedInUser.$serializer.deserialize|deserialize(kotlinx.serialization.encoding.Decoder){}[0]
+        final fun serialize(kotlinx.serialization.encoding/Encoder, watch.kivo.player.core.server/SignedInUser) // watch.kivo.player.core.server/SignedInUser.$serializer.serialize|serialize(kotlinx.serialization.encoding.Encoder;watch.kivo.player.core.server.SignedInUser){}[0]
+    }
+
+    final object Companion { // watch.kivo.player.core.server/SignedInUser.Companion|null[0]
+        final fun serializer(): kotlinx.serialization/KSerializer<watch.kivo.player.core.server/SignedInUser> // watch.kivo.player.core.server/SignedInUser.Companion.serializer|serializer(){}[0]
+    }
+}
+
 final class watch.kivo.player.core.session/BookPlayerModel { // watch.kivo.player.core.session/BookPlayerModel|null[0]
     final val lastSleep // watch.kivo.player.core.session/BookPlayerModel.lastSleep|{}lastSleep[0]
         final fun <get-lastSleep>(): watch.kivo.player.core.books/SleepChoice? // watch.kivo.player.core.session/BookPlayerModel.lastSleep.<get-lastSleep>|<get-lastSleep>(){}[0]
@@ -2275,33 +2275,33 @@ final class watch.kivo.player.core.session/KivoClient { // watch.kivo.player.cor
     constructor <init>(watch.kivo.player.core.session/Device, io.ktor.client.engine/HttpClientEngine, kotlin.coroutines/CoroutineContext) // watch.kivo.player.core.session/KivoClient.<init>|<init>(watch.kivo.player.core.session.Device;io.ktor.client.engine.HttpClientEngine;kotlin.coroutines.CoroutineContext){}[0]
 
     final val servers // watch.kivo.player.core.session/KivoClient.servers|{}servers[0]
-        final fun <get-servers>(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<watch.kivo.player.core.auth/SavedServer>> // watch.kivo.player.core.session/KivoClient.servers.<get-servers>|<get-servers>(){}[0]
+        final fun <get-servers>(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<watch.kivo.player.core.server/SavedServer>> // watch.kivo.player.core.session/KivoClient.servers.<get-servers>|<get-servers>(){}[0]
     final val settings // watch.kivo.player.core.session/KivoClient.settings|{}settings[0]
         final fun <get-settings>(): kotlinx.coroutines.flow/Flow<watch.kivo.player.core.settings/DeviceSettings> // watch.kivo.player.core.session/KivoClient.settings.<get-settings>|<get-settings>(){}[0]
     final val state // watch.kivo.player.core.session/KivoClient.state|{}state[0]
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.session/AppState> // watch.kivo.player.core.session/KivoClient.state.<get-state>|<get-state>(){}[0]
 
     final fun changeServer() // watch.kivo.player.core.session/KivoClient.changeServer|changeServer(){}[0]
-    final fun compatibility(watch.kivo.player.api.models/ServerInfo): watch.kivo.player.core/Compatibility // watch.kivo.player.core.session/KivoClient.compatibility|compatibility(watch.kivo.player.api.models.ServerInfo){}[0]
+    final fun compatibility(watch.kivo.player.api.models/ServerInfo): watch.kivo.player.core.server/Compatibility // watch.kivo.player.core.session/KivoClient.compatibility|compatibility(watch.kivo.player.api.models.ServerInfo){}[0]
     final fun networkChanged(kotlin/Boolean, kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.networkChanged|networkChanged(kotlin.Boolean;kotlin.Boolean){}[0]
     final fun retry() // watch.kivo.player.core.session/KivoClient.retry|retry(){}[0]
     final fun setForeground(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setForeground|setForeground(kotlin.Boolean){}[0]
-    final fun signInByLink(watch.kivo.player.core.discovery/FoundServer, kotlin/String): kotlinx.coroutines.flow/Flow<watch.kivo.player.core.session/LinkProgress> // watch.kivo.player.core.session/KivoClient.signInByLink|signInByLink(watch.kivo.player.core.discovery.FoundServer;kotlin.String){}[0]
+    final fun signInByLink(watch.kivo.player.core.server/FoundServer, kotlin/String): kotlinx.coroutines.flow/Flow<watch.kivo.player.core.session/LinkProgress> // watch.kivo.player.core.session/KivoClient.signInByLink|signInByLink(watch.kivo.player.core.server.FoundServer;kotlin.String){}[0]
     final fun signedIn(watch.kivo.player.core.session/KivoSession) // watch.kivo.player.core.session/KivoClient.signedIn|signedIn(watch.kivo.player.core.session.KivoSession){}[0]
     final fun start() // watch.kivo.player.core.session/KivoClient.start|start(){}[0]
     final fun transferChanged(watch.kivo.player.core.downloads/TransferEvent) // watch.kivo.player.core.session/KivoClient.transferChanged|transferChanged(watch.kivo.player.core.downloads.TransferEvent){}[0]
-    final suspend fun confirmDiscovered(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin/Int, kotlin/Boolean, kotlin/String): watch.kivo.player.core.discovery/FoundServer? // watch.kivo.player.core.session/KivoClient.confirmDiscovered|confirmDiscovered(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Int;kotlin.Boolean;kotlin.String){}[0]
-    final suspend fun reach(watch.kivo.player.core.auth/SavedServer): watch.kivo.player.core.discovery/FoundServer? // watch.kivo.player.core.session/KivoClient.reach|reach(watch.kivo.player.core.auth.SavedServer){}[0]
-    final suspend fun restore(watch.kivo.player.core.auth/SavedServer): watch.kivo.player.core.session/KivoSession // watch.kivo.player.core.session/KivoClient.restore|restore(watch.kivo.player.core.auth.SavedServer){}[0]
-    final suspend fun savedServers(): kotlin.collections/List<watch.kivo.player.core.auth/SavedServer> // watch.kivo.player.core.session/KivoClient.savedServers|savedServers(){}[0]
-    final suspend fun serverAt(kotlin/String): watch.kivo.player.core.discovery/FoundServer // watch.kivo.player.core.session/KivoClient.serverAt|serverAt(kotlin.String){}[0]
+    final suspend fun confirmDiscovered(kotlin/String, kotlin.collections/List<kotlin/String>, kotlin/Int, kotlin/Boolean, kotlin/String): watch.kivo.player.core.server/FoundServer? // watch.kivo.player.core.session/KivoClient.confirmDiscovered|confirmDiscovered(kotlin.String;kotlin.collections.List<kotlin.String>;kotlin.Int;kotlin.Boolean;kotlin.String){}[0]
+    final suspend fun reach(watch.kivo.player.core.server/SavedServer): watch.kivo.player.core.server/FoundServer? // watch.kivo.player.core.session/KivoClient.reach|reach(watch.kivo.player.core.server.SavedServer){}[0]
+    final suspend fun restore(watch.kivo.player.core.server/SavedServer): watch.kivo.player.core.session/KivoSession // watch.kivo.player.core.session/KivoClient.restore|restore(watch.kivo.player.core.server.SavedServer){}[0]
+    final suspend fun savedServers(): kotlin.collections/List<watch.kivo.player.core.server/SavedServer> // watch.kivo.player.core.session/KivoClient.savedServers|savedServers(){}[0]
+    final suspend fun serverAt(kotlin/String): watch.kivo.player.core.server/FoundServer // watch.kivo.player.core.session/KivoClient.serverAt|serverAt(kotlin.String){}[0]
     final suspend fun setCellularDownloads(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setCellularDownloads|setCellularDownloads(kotlin.Boolean){}[0]
     final suspend fun setDialogueBoost(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setDialogueBoost|setDialogueBoost(kotlin.Boolean){}[0]
     final suspend fun setDownloadQuality(watch.kivo.player.core.settings/DownloadQuality) // watch.kivo.player.core.session/KivoClient.setDownloadQuality|setDownloadQuality(watch.kivo.player.core.settings.DownloadQuality){}[0]
     final suspend fun setLocalQuality(watch.kivo.player.core.settings/Quality) // watch.kivo.player.core.session/KivoClient.setLocalQuality|setLocalQuality(watch.kivo.player.core.settings.Quality){}[0]
     final suspend fun setMaxAudioChannels(kotlin/Int) // watch.kivo.player.core.session/KivoClient.setMaxAudioChannels|setMaxAudioChannels(kotlin.Int){}[0]
     final suspend fun setRemoteQuality(watch.kivo.player.core.settings/Quality) // watch.kivo.player.core.session/KivoClient.setRemoteQuality|setRemoteQuality(watch.kivo.player.core.settings.Quality){}[0]
-    final suspend fun signIn(watch.kivo.player.core.discovery/FoundServer, kotlin/String, kotlin/String, kotlin/String): watch.kivo.player.core.session/KivoSession // watch.kivo.player.core.session/KivoClient.signIn|signIn(watch.kivo.player.core.discovery.FoundServer;kotlin.String;kotlin.String;kotlin.String){}[0]
+    final suspend fun signIn(watch.kivo.player.core.server/FoundServer, kotlin/String, kotlin/String, kotlin/String): watch.kivo.player.core.session/KivoSession // watch.kivo.player.core.session/KivoClient.signIn|signIn(watch.kivo.player.core.server.FoundServer;kotlin.String;kotlin.String;kotlin.String){}[0]
     final suspend fun updateSettings(kotlin/Function1<watch.kivo.player.core.settings/DeviceSettings, watch.kivo.player.core.settings/DeviceSettings>) // watch.kivo.player.core.session/KivoClient.updateSettings|updateSettings(kotlin.Function1<watch.kivo.player.core.settings.DeviceSettings,watch.kivo.player.core.settings.DeviceSettings>){}[0]
 }
 
@@ -2315,7 +2315,7 @@ final class watch.kivo.player.core.session/KivoSession { // watch.kivo.player.co
     final val cast // watch.kivo.player.core.session/KivoSession.cast|{}cast[0]
         final fun <get-cast>(): watch.kivo.player.core.session/SessionCast // watch.kivo.player.core.session/KivoSession.cast.<get-cast>|<get-cast>(){}[0]
     final val compatibility // watch.kivo.player.core.session/KivoSession.compatibility|{}compatibility[0]
-        final fun <get-compatibility>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core/Compatibility> // watch.kivo.player.core.session/KivoSession.compatibility.<get-compatibility>|<get-compatibility>(){}[0]
+        final fun <get-compatibility>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.server/Compatibility> // watch.kivo.player.core.session/KivoSession.compatibility.<get-compatibility>|<get-compatibility>(){}[0]
     final val downloads // watch.kivo.player.core.session/KivoSession.downloads|{}downloads[0]
         final fun <get-downloads>(): watch.kivo.player.core.session/SessionDownloads? // watch.kivo.player.core.session/KivoSession.downloads.<get-downloads>|<get-downloads>(){}[0]
     final val http // watch.kivo.player.core.session/KivoSession.http|{}http[0]
@@ -2329,13 +2329,13 @@ final class watch.kivo.player.core.session/KivoSession { // watch.kivo.player.co
     final val playback // watch.kivo.player.core.session/KivoSession.playback|{}playback[0]
         final fun <get-playback>(): watch.kivo.player.core.session/SessionPlayback // watch.kivo.player.core.session/KivoSession.playback.<get-playback>|<get-playback>(){}[0]
     final val savedServer // watch.kivo.player.core.session/KivoSession.savedServer|{}savedServer[0]
-        final fun <get-savedServer>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.auth/SavedServer> // watch.kivo.player.core.session/KivoSession.savedServer.<get-savedServer>|<get-savedServer>(){}[0]
+        final fun <get-savedServer>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.server/SavedServer> // watch.kivo.player.core.session/KivoSession.savedServer.<get-savedServer>|<get-savedServer>(){}[0]
     final val state // watch.kivo.player.core.session/KivoSession.state|{}state[0]
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.session/SessionState> // watch.kivo.player.core.session/KivoSession.state.<get-state>|<get-state>(){}[0]
     final val unreachable // watch.kivo.player.core.session/KivoSession.unreachable|{}unreachable[0]
         final fun <get-unreachable>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // watch.kivo.player.core.session/KivoSession.unreachable.<get-unreachable>|<get-unreachable>(){}[0]
     final val user // watch.kivo.player.core.session/KivoSession.user|{}user[0]
-        final fun <get-user>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.auth/SignedInUser?> // watch.kivo.player.core.session/KivoSession.user.<get-user>|<get-user>(){}[0]
+        final fun <get-user>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.server/SignedInUser?> // watch.kivo.player.core.session/KivoSession.user.<get-user>|<get-user>(){}[0]
 
     final fun authorization(kotlin/String): kotlin/String? // watch.kivo.player.core.session/KivoSession.authorization|authorization(kotlin.String){}[0]
     final fun close() // watch.kivo.player.core.session/KivoSession.close|close(){}[0]
@@ -2576,25 +2576,25 @@ final class watch.kivo.player.core.session/SessionPlayback { // watch.kivo.playe
 }
 
 final class watch.kivo.player.core.session/SessionState { // watch.kivo.player.core.session/SessionState|null[0]
-    constructor <init>(watch.kivo.player.core.auth/SavedServer, watch.kivo.player.core.auth/SignedInUser?, kotlin/Boolean, watch.kivo.player.core/Compatibility, kotlin/String) // watch.kivo.player.core.session/SessionState.<init>|<init>(watch.kivo.player.core.auth.SavedServer;watch.kivo.player.core.auth.SignedInUser?;kotlin.Boolean;watch.kivo.player.core.Compatibility;kotlin.String){}[0]
+    constructor <init>(watch.kivo.player.core.server/SavedServer, watch.kivo.player.core.server/SignedInUser?, kotlin/Boolean, watch.kivo.player.core.server/Compatibility, kotlin/String) // watch.kivo.player.core.session/SessionState.<init>|<init>(watch.kivo.player.core.server.SavedServer;watch.kivo.player.core.server.SignedInUser?;kotlin.Boolean;watch.kivo.player.core.server.Compatibility;kotlin.String){}[0]
 
     final val address // watch.kivo.player.core.session/SessionState.address|{}address[0]
         final fun <get-address>(): kotlin/String // watch.kivo.player.core.session/SessionState.address.<get-address>|<get-address>(){}[0]
     final val compatibility // watch.kivo.player.core.session/SessionState.compatibility|{}compatibility[0]
-        final fun <get-compatibility>(): watch.kivo.player.core/Compatibility // watch.kivo.player.core.session/SessionState.compatibility.<get-compatibility>|<get-compatibility>(){}[0]
+        final fun <get-compatibility>(): watch.kivo.player.core.server/Compatibility // watch.kivo.player.core.session/SessionState.compatibility.<get-compatibility>|<get-compatibility>(){}[0]
     final val server // watch.kivo.player.core.session/SessionState.server|{}server[0]
-        final fun <get-server>(): watch.kivo.player.core.auth/SavedServer // watch.kivo.player.core.session/SessionState.server.<get-server>|<get-server>(){}[0]
+        final fun <get-server>(): watch.kivo.player.core.server/SavedServer // watch.kivo.player.core.session/SessionState.server.<get-server>|<get-server>(){}[0]
     final val unreachable // watch.kivo.player.core.session/SessionState.unreachable|{}unreachable[0]
         final fun <get-unreachable>(): kotlin/Boolean // watch.kivo.player.core.session/SessionState.unreachable.<get-unreachable>|<get-unreachable>(){}[0]
     final val user // watch.kivo.player.core.session/SessionState.user|{}user[0]
-        final fun <get-user>(): watch.kivo.player.core.auth/SignedInUser? // watch.kivo.player.core.session/SessionState.user.<get-user>|<get-user>(){}[0]
+        final fun <get-user>(): watch.kivo.player.core.server/SignedInUser? // watch.kivo.player.core.session/SessionState.user.<get-user>|<get-user>(){}[0]
 
-    final fun component1(): watch.kivo.player.core.auth/SavedServer // watch.kivo.player.core.session/SessionState.component1|component1(){}[0]
-    final fun component2(): watch.kivo.player.core.auth/SignedInUser? // watch.kivo.player.core.session/SessionState.component2|component2(){}[0]
+    final fun component1(): watch.kivo.player.core.server/SavedServer // watch.kivo.player.core.session/SessionState.component1|component1(){}[0]
+    final fun component2(): watch.kivo.player.core.server/SignedInUser? // watch.kivo.player.core.session/SessionState.component2|component2(){}[0]
     final fun component3(): kotlin/Boolean // watch.kivo.player.core.session/SessionState.component3|component3(){}[0]
-    final fun component4(): watch.kivo.player.core/Compatibility // watch.kivo.player.core.session/SessionState.component4|component4(){}[0]
+    final fun component4(): watch.kivo.player.core.server/Compatibility // watch.kivo.player.core.session/SessionState.component4|component4(){}[0]
     final fun component5(): kotlin/String // watch.kivo.player.core.session/SessionState.component5|component5(){}[0]
-    final fun copy(watch.kivo.player.core.auth/SavedServer = ..., watch.kivo.player.core.auth/SignedInUser? = ..., kotlin/Boolean = ..., watch.kivo.player.core/Compatibility = ..., kotlin/String = ...): watch.kivo.player.core.session/SessionState // watch.kivo.player.core.session/SessionState.copy|copy(watch.kivo.player.core.auth.SavedServer;watch.kivo.player.core.auth.SignedInUser?;kotlin.Boolean;watch.kivo.player.core.Compatibility;kotlin.String){}[0]
+    final fun copy(watch.kivo.player.core.server/SavedServer = ..., watch.kivo.player.core.server/SignedInUser? = ..., kotlin/Boolean = ..., watch.kivo.player.core.server/Compatibility = ..., kotlin/String = ...): watch.kivo.player.core.session/SessionState // watch.kivo.player.core.session/SessionState.copy|copy(watch.kivo.player.core.server.SavedServer;watch.kivo.player.core.server.SignedInUser?;kotlin.Boolean;watch.kivo.player.core.server.Compatibility;kotlin.String){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/SessionState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/SessionState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.session/SessionState.toString|toString(){}[0]
@@ -3273,16 +3273,16 @@ final const val watch.kivo.player.core.cast/CAST_APP_ID // watch.kivo.player.cor
     final fun <get-CAST_APP_ID>(): kotlin/String // watch.kivo.player.core.cast/CAST_APP_ID.<get-CAST_APP_ID>|<get-CAST_APP_ID>(){}[0]
 final const val watch.kivo.player.core.cast/CAST_NAMESPACE // watch.kivo.player.core.cast/CAST_NAMESPACE|{}CAST_NAMESPACE[0]
     final fun <get-CAST_NAMESPACE>(): kotlin/String // watch.kivo.player.core.cast/CAST_NAMESPACE.<get-CAST_NAMESPACE>|<get-CAST_NAMESPACE>(){}[0]
-final const val watch.kivo.player.core.discovery/SERVICE_TYPE // watch.kivo.player.core.discovery/SERVICE_TYPE|{}SERVICE_TYPE[0]
-    final fun <get-SERVICE_TYPE>(): kotlin/String // watch.kivo.player.core.discovery/SERVICE_TYPE.<get-SERVICE_TYPE>|<get-SERVICE_TYPE>(){}[0]
 final const val watch.kivo.player.core.player/SKIP_BACK_MS // watch.kivo.player.core.player/SKIP_BACK_MS|{}SKIP_BACK_MS[0]
     final fun <get-SKIP_BACK_MS>(): kotlin/Long // watch.kivo.player.core.player/SKIP_BACK_MS.<get-SKIP_BACK_MS>|<get-SKIP_BACK_MS>(){}[0]
 final const val watch.kivo.player.core.player/SKIP_FORWARD_MS // watch.kivo.player.core.player/SKIP_FORWARD_MS|{}SKIP_FORWARD_MS[0]
     final fun <get-SKIP_FORWARD_MS>(): kotlin/Long // watch.kivo.player.core.player/SKIP_FORWARD_MS.<get-SKIP_FORWARD_MS>|<get-SKIP_FORWARD_MS>(){}[0]
 final const val watch.kivo.player.core.player/SUBTITLES_OFF // watch.kivo.player.core.player/SUBTITLES_OFF|{}SUBTITLES_OFF[0]
     final fun <get-SUBTITLES_OFF>(): kotlin/String // watch.kivo.player.core.player/SUBTITLES_OFF.<get-SUBTITLES_OFF>|<get-SUBTITLES_OFF>(){}[0]
-final const val watch.kivo.player.core/MIN_SERVER_VERSION // watch.kivo.player.core/MIN_SERVER_VERSION|{}MIN_SERVER_VERSION[0]
-    final fun <get-MIN_SERVER_VERSION>(): kotlin/String // watch.kivo.player.core/MIN_SERVER_VERSION.<get-MIN_SERVER_VERSION>|<get-MIN_SERVER_VERSION>(){}[0]
+final const val watch.kivo.player.core.server/MIN_SERVER_VERSION // watch.kivo.player.core.server/MIN_SERVER_VERSION|{}MIN_SERVER_VERSION[0]
+    final fun <get-MIN_SERVER_VERSION>(): kotlin/String // watch.kivo.player.core.server/MIN_SERVER_VERSION.<get-MIN_SERVER_VERSION>|<get-MIN_SERVER_VERSION>(){}[0]
+final const val watch.kivo.player.core.server/SERVICE_TYPE // watch.kivo.player.core.server/SERVICE_TYPE|{}SERVICE_TYPE[0]
+    final fun <get-SERVICE_TYPE>(): kotlin/String // watch.kivo.player.core.server/SERVICE_TYPE.<get-SERVICE_TYPE>|<get-SERVICE_TYPE>(){}[0]
 
 final val watch.kivo.player.core.catalog/hasShelf // watch.kivo.player.core.catalog/hasShelf|@watch.kivo.player.api.models.WorkList{}hasShelf[0]
     final fun (watch.kivo.player.api.models/WorkList).<get-hasShelf>(): kotlin/Boolean // watch.kivo.player.core.catalog/hasShelf.<get-hasShelf>|<get-hasShelf>@watch.kivo.player.api.models.WorkList(){}[0]

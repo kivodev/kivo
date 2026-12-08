@@ -6,7 +6,7 @@ import watch.kivo.player.api.models.LetterStart
 import watch.kivo.player.api.models.PersonSummary
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.Reachability
+import watch.kivo.player.core.server.Reachability
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CompletableDeferred

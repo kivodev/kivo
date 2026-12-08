@@ -6,8 +6,8 @@ import com.mmcdole.kivo.android.mobile.ui.sentence
 import watch.kivo.player.api.models.PendingDevice
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.auth.LinkCode
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.LinkCode
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow

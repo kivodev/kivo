@@ -11,9 +11,9 @@ import app.cash.sqldelight.driver.android.AndroidSqliteDriver
 import com.mmcdole.kivo.android.downloads.WorkTransport
 import com.mmcdole.kivo.android.player.AndroidCapabilityProbe
 import watch.kivo.player.api.models.ClientPlatform
-import watch.kivo.player.core.auth.ClientIdentity
-import watch.kivo.player.core.auth.KeystoreSecureStore
-import watch.kivo.player.core.auth.SecureStore
+import watch.kivo.player.core.server.ClientIdentity
+import watch.kivo.player.core.server.KeystoreSecureStore
+import watch.kivo.player.core.server.SecureStore
 import watch.kivo.player.core.caps.CapabilityProbe
 import watch.kivo.player.core.session.Device
 import watch.kivo.player.core.session.DownloadDevice

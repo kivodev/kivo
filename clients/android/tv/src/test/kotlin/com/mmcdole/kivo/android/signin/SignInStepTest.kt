@@ -1,8 +1,8 @@
 package com.mmcdole.kivo.android.signin
 
 import watch.kivo.player.api.models.ServerInfo
-import watch.kivo.player.core.Compatibility
-import watch.kivo.player.core.discovery.FoundServer
+import watch.kivo.player.core.server.Compatibility
+import watch.kivo.player.core.server.FoundServer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

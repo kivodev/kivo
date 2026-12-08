@@ -2,15 +2,15 @@ package watch.kivo.player.core.session
 
 import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.result
-import watch.kivo.player.core.Compatibility
+import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.Load
-import watch.kivo.player.core.auth.AddressChange
-import watch.kivo.player.core.auth.SavedServer
-import watch.kivo.player.core.auth.ServerConnection
-import watch.kivo.player.core.auth.SignedInUser
+import watch.kivo.player.core.server.AddressChange
+import watch.kivo.player.core.server.SavedServer
+import watch.kivo.player.core.server.ServerConnection
+import watch.kivo.player.core.server.SignedInUser
 import watch.kivo.player.core.downloads.DownloadServer
-import watch.kivo.player.core.live.Invalidation
-import watch.kivo.player.core.live.LiveEvents
+import watch.kivo.player.core.server.Invalidation
+import watch.kivo.player.core.server.LiveEvents
 import watch.kivo.player.core.quietly
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body

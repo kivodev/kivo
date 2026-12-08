@@ -1,7 +1,7 @@
 package watch.kivo.player.core
 
 import watch.kivo.player.api.models.ServerProof
-import watch.kivo.player.core.auth.message
+import watch.kivo.player.core.server.message
 import io.ktor.client.request.HttpRequestData
 import java.security.KeyPairGenerator
 import java.security.Signature

@@ -43,7 +43,7 @@ import watch.kivo.player.api.models.WorkQueryRequest
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.CollectionSummaryPage
 import watch.kivo.player.api.models.WorkSummaryPage
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.session.GridPages.Companion.RAIL_LETTERS
 import watch.kivo.player.core.session.KivoClient
 import io.ktor.client.engine.mock.MockEngine

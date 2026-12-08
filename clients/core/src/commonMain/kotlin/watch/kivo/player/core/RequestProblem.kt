@@ -9,7 +9,7 @@ import kotlinx.io.IOException
  * on: no answer came ([Unreachable]), the session ended ([SignedOut]), the
  * server answered with a problem ([Refused]), or the app couldn't read what
  * came back ([Unexpected]). Only [Unreachable] is worth asking again for
- * ([Reachability]).
+ * ([watch.kivo.player.core.server.Reachability]).
  */
 sealed class RequestProblem {
     /**

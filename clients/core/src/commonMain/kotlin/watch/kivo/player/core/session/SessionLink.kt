@@ -4,13 +4,13 @@ import watch.kivo.player.api.check
 import watch.kivo.player.api.models.PendingDevice
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Done
-import watch.kivo.player.core.auth.ServerConnection
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.done
 import kotlinx.coroutines.CancellationException
 
 /**
  * Link a device ([KivoSession.link]): answering another device's link code,
- * as [watch.kivo.player.core.auth.LinkCode.parseOrNull] reads it, signing that device
+ * as [watch.kivo.player.core.server.LinkCode.parseOrNull] reads it, signing that device
  * in as this user.
  */
 class SessionLink internal constructor(private val connection: ServerConnection) {

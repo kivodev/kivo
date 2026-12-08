@@ -7,7 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.mmcdole.kivo.android.TestDevice
 import com.mmcdole.kivo.android.theme.KivoTheme
-import watch.kivo.player.core.auth.SavedServer
+import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.session.LinkProgress
 import watch.kivo.player.core.session.KivoClient
 import watch.kivo.player.core.session.KivoSession
