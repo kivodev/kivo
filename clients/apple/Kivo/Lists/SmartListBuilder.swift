@@ -54,9 +54,7 @@ struct SmartListBuilder: View {
                 }
                 .kivoPageBackground()
         }
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) {}
-        }
+        .problemAlert($problem)
         .task { await load() }
     }
 
@@ -69,8 +67,8 @@ struct SmartListBuilder: View {
                     : String(localized: "It uses a rule this version of Kivo doesn't know. It stays as it is.")
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else if let fields, draft != nil {
-            SmartListForm(draft: Binding($draft)!, fields: fields, startingQuery: query)
+        } else if let fields, let draft = Binding($draft) {
+            SmartListForm(draft: draft, fields: fields, startingQuery: query)
         } else if let failure {
             Form {
                 Section { FailureRow(message: failure) { Task { await load() } } }
@@ -201,12 +199,14 @@ private struct SmartListForm: View {
             case .newGroup:
                 FieldsPage(fields: offeredFields(keeping: nil), choose: addGroup)
             case .rule(let id):
-                RulePage(
-                    rule: Binding(get: { draft.rule(id: id)! }, set: { new in draft = draft.changingRule(id: id) { _ in new } }),
-                    fields: offeredFields(keeping: draft.rule(id: id)?.field),
-                    names: $names,
-                    session: server.session
-                )
+                if let current = draft.rule(id: id) {
+                    RulePage(
+                        rule: Binding(get: { draft.rule(id: id) ?? current }, set: { new in draft = draft.changingRule(id: id) { _ in new } }),
+                        fields: offeredFields(keeping: current.field),
+                        names: $names,
+                        session: server.session
+                    )
+                }
             }
         }
         .task {

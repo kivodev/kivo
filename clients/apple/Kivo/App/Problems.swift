@@ -1,6 +1,7 @@
 import Foundation
 import KivoCore
 import KivoUI
+import SwiftUI
 
 extension Error {
     /// The Kotlin exception behind an error thrown through the core, as
@@ -46,5 +47,14 @@ extension RequestProblem {
     /// Why a list's name wasn't saved, in a sentence.
     var listNameSentence: String {
         knownCode == .nameTaken ? String(localized: "You already have a list with that name.") : sentence
+    }
+}
+
+extension View {
+    /// An alert showing an optional problem sentence, clearing it on OK.
+    func problemAlert(_ problem: Binding<String?>, onDismiss: (() -> Void)? = nil) -> some View {
+        alert(problem.wrappedValue ?? "", isPresented: Binding(get: { problem.wrappedValue != nil }, set: { if !$0 { problem.wrappedValue = nil } })) {
+            Button(String(localized: "OK"), role: .cancel) { onDismiss?() }
+        }
     }
 }

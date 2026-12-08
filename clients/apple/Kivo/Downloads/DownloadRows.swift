@@ -140,7 +140,6 @@ struct DownloadRow: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.editMode) private var editMode
-    @State private var problem: String?
 
     var body: some View {
         HStack(spacing: KivoTokens.spacing * 2) {
@@ -161,9 +160,6 @@ struct DownloadRow: View {
             } label: {
                 Label(String(localized: "Delete"), systemImage: "trash")
             }
-        }
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) {}
         }
     }
 
@@ -264,7 +260,7 @@ struct DownloadRow: View {
     /// Runs [action], showing the problem it words, when there's one.
     private func act(_ action: @escaping () async throws -> String?) {
         Task {
-            if let sentence = try? await action() { problem = sentence }
+            if let sentence = try? await action() { server.problem = sentence }
         }
     }
 }

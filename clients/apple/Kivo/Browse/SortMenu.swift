@@ -7,11 +7,23 @@ protocol SortMenuKey: Hashable {
     var short: String? { get }
 }
 
+/// A sort a sort menu offers: a library's [GridSort] or a list's [ListSort].
+struct SortOption<Key: SortMenuKey>: Hashable, Identifiable {
+    let value: Key
+    let label: String
+    /// The direction it sorts in: "A to Z", "Newest first".
+    let direction: String
+    var id: Key { value }
+
+    /// The sort in a word or two, for the count line: "A–Z", "Recently added".
+    var short: String { value.short ?? label }
+}
+
 /// The sort in a word or two ("A–Z", "Recently added"), which opens a menu
 /// of [sorts], each with the direction it sorts in.
 struct SortMenu<Key: SortMenuKey>: View {
-    let sorts: [GridModel.Sort<Key>]
-    @Binding var selection: GridModel.Sort<Key>
+    let sorts: [SortOption<Key>]
+    @Binding var selection: SortOption<Key>
 
     var body: some View {
         Menu {
@@ -43,8 +55,8 @@ struct SortMenu<Key: SortMenuKey>: View {
 /// sort under the count, so the sort's word always shows whole.
 struct CountAndSort<Key: SortMenuKey>: View {
     let count: String
-    let sorts: [GridModel.Sort<Key>]
-    @Binding var selection: GridModel.Sort<Key>
+    let sorts: [SortOption<Key>]
+    @Binding var selection: SortOption<Key>
 
     var body: some View {
         // At its ideal width: offered less, the menu draws its word narrower than it measures and cuts it short.

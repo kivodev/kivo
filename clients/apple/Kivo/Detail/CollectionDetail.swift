@@ -10,9 +10,6 @@ struct CollectionDetail: View {
     let id: String
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
-    @State private var collection: KivoCore.Collection?
-    @State private var failure: RequestProblem?
-    @State private var attempt = 0
 
     private static let headerInsets = EdgeInsets(top: 20, leading: 20, bottom: 12, trailing: 20)
     private static let nameFont = Font.title2.weight(.bold)
@@ -22,56 +19,47 @@ struct CollectionDetail: View {
 
     var body: some View {
         let card = server.session.library.knownCollection(id: id)
-        Group {
+        LoadedDetailView(
+            id: id,
+            knownTitle: card?.name,
+            hasPreview: card != nil,
+            title: \.name,
+            load: { server.session.library.collection(id: id) }
+        ) { collection, failure, retry in
             if let name = collection?.name ?? card?.name {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        header(name, card: card)
+                        header(name, collection: collection, card: card)
                             .detailRow(Self.headerInsets)
                         if let failure {
-                            InlineFailure(title: String(localized: "Couldn't load this collection."), problem: failure) { attempt += 1 }
-                        } else {
+                            InlineFailure(title: String(localized: "Couldn't load this collection."), problem: failure, retry: retry)
+                        }
+                        if let collection {
                             LazyVGrid(columns: Self.columns, spacing: KivoTokens.spacing * 4) {
-                                if let collection {
-                                    ForEach(collection.items, id: \.id) { work in
-                                        WorkLink(work: work) { WorkCard(work, width: Self.cardWidth, caption: .oneLine) }
-                                    }
-                                } else {
-                                    ForEach(0..<min(Int(card?.workCount ?? 6), 12), id: \.self) { _ in
-                                        SkeletonCard(style: .poster, width: Self.cardWidth, caption: .oneLine)
-                                    }
+                                ForEach(collection.items, id: \.id) { work in
+                                    WorkLink(work: work) { WorkCard(work, width: Self.cardWidth, caption: .oneLine) }
+                                }
+                            }
+                            .detailRow()
+                        } else if failure == nil {
+                            LazyVGrid(columns: Self.columns, spacing: KivoTokens.spacing * 4) {
+                                ForEach(0..<min(Int(card?.workCount ?? 6), 12), id: \.self) { _ in
+                                    SkeletonCard(style: .poster, width: Self.cardWidth, caption: .oneLine)
                                 }
                             }
                             .detailRow()
                         }
                     }
                 }
-            } else if let failure {
-                DetailFailed(failure: failure)
-            } else if server.unreachable {
-                UnreachableView()
-            } else {
-                LoadingView(String(localized: "Loading…"))
             }
-        }
-        .navigationTitle(collection?.name ?? card?.name ?? "")
-        .toolbarTitleDisplayMode(.inline)
-        .task(id: "\(id)/\(attempt)") {
-            failure = nil
-            for await load in server.session.library.collection(id: id) {
-                if let collection = load.getOrNull() {
-                    failure = nil
-                    self.collection = collection
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
-            }
+        } skeleton: {
+            LoadingView(String(localized: "Loading…"))
         }
     }
 
     /// The poster when there is one, the name and how many root works, the
     /// count held until it's known.
-    private func header(_ name: String, card: CollectionSummary?) -> some View {
+    private func header(_ name: String, collection: KivoCore.Collection?, card: CollectionSummary?) -> some View {
         VStack(alignment: .leading, spacing: KivoTokens.spacing) {
             if let poster = collection?.images.poster ?? card?.images.poster {
                 ArtworkImage(poster, title: name, pointWidth: Self.posterWidth)

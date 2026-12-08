@@ -159,7 +159,6 @@ struct DetailPage<Rows: View, Actions: View>: View {
                     .font(.system(wide ? .largeTitle : .title, design: .default, weight: .bold))
                     .foregroundStyle(palette.text)
                     .multilineTextAlignment(wide ? .leading : .center)
-                    .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: logo == nil ? nil : 260, maxHeight: logo == nil ? nil : 84, alignment: wide ? .leading : .center)
             .accessibilityElement(children: .ignore)
@@ -190,6 +189,52 @@ extension View {
             frame(maxWidth: width, alignment: .leading)
         } else {
             self
+        }
+    }
+}
+
+/// Loads a secondary detail page (book series, collection or person), sharing
+/// the flow task, retry state, failure fallbacks, navigation title and library
+/// environment while each page draws its own body and skeleton.
+struct LoadedDetailView<Value: AnyObject, Content: View, Skeleton: View>: View {
+    let id: String
+    let knownTitle: String?
+    let hasPreview: Bool
+    let title: (Value) -> String
+    let load: () -> SkieSwiftFlow<Load<Value>>
+    @ViewBuilder let content: (Value?, RequestProblem?, @escaping () -> Void) -> Content
+    @ViewBuilder let skeleton: () -> Skeleton
+
+    @Environment(ServerModel.self) private var server
+    @State private var value: Value?
+    @State private var failure: RequestProblem?
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            if value != nil || hasPreview {
+                content(value, failure) { attempt += 1 }
+            } else if let failure {
+                DetailFailed(failure: failure)
+            } else if server.unreachable {
+                UnreachableView()
+            } else {
+                skeleton()
+            }
+        }
+        .navigationTitle(value.map(title) ?? knownTitle ?? "")
+        .toolbarTitleDisplayMode(.inline)
+        .environment(\.currentLibraryId, nil)
+        .task(id: "\(id)/\(attempt)") {
+            failure = nil
+            for await next in load() {
+                if let value = next.getOrNull() {
+                    failure = nil
+                    self.value = value
+                } else if let problem = next.problemOrNull(), !problem.isUnreachable {
+                    failure = problem
+                }
+            }
         }
     }
 }

@@ -39,7 +39,7 @@ final class DownloadTests: XCTestCase {
         XCTAssert(row(containing: "Downloaded").waitForExistence(timeout: 60), "the book didn't download")
         keep("ios-dl-book-ready")
 
-        // A movie at Standard: its quality menu with sizes, on a long press, then converted on the server.
+        // A movie at Standard: its quality menu on a long press, then converted on the server.
         open(library: "Movies")
         app.buttons["work"].firstMatch.tap()
         XCTAssert(download.waitForExistence(timeout: 20), "the movie's page has no Download")

@@ -109,9 +109,7 @@ struct SignedInView: View {
         .onChange(of: scenePhase) { _, phase in
             if phase == .background, DownloadRefresh.pending(server.downloads) { DownloadRefresh.schedule() }
         }
-        .alert(server.problem ?? "", isPresented: problemShown) {
-            Button(String(localized: "OK"), role: .cancel) {}
-        }
+        .problemAlert(Binding(get: { server.problem }, set: { server.problem = $0 }))
         .fullScreenCover(isPresented: $player.shown, onDismiss: player.dismissed) {
             Group {
                 if let model = player.model {
@@ -145,10 +143,6 @@ struct SignedInView: View {
             .modifier(MiniPlayerBar(book: book))
             .modifier(CompatibilityGate())
         }
-    }
-
-    private var problemShown: Binding<Bool> {
-        Binding(get: { server.problem != nil }, set: { if !$0 { server.problem = nil } })
     }
 
     /// Whether Add to List shows.

@@ -4,13 +4,12 @@ import SwiftUI
 
 /// A detail page's Download button, round beside My List and
 /// Watched. A tap downloads at the download quality setting; a video's
-/// long press lists every quality with its size, "1080p · 8 Mb/s" over
-/// "~3.6 GB", exact where the original goes as it is, the setting's
-/// checked; a book downloads its original. Once asked for, it shows where
-/// the download is: a dashed ring while the server is asked, and taps wait
-/// for its answer, then a ring while it comes, a check when it's ready, a
-/// warning when it failed, and its menu says so, with Pause or Resume
-/// while it comes, Retry when it failed, and Remove Download.
+/// long press lists every quality on offer, the setting's checked; a book
+/// downloads its original. Once asked for, it shows where the download is:
+/// a dashed ring while the server is asked, and taps wait for its answer,
+/// then a ring while it comes, a check when it's ready, a warning when it
+/// failed, and its menu says so, with Pause or Resume while it comes,
+/// Retry when it failed, and Remove Download.
 struct DownloadButton: View {
     let work: WorkSummary
     /// The work with the version and tracks chosen on its page.
@@ -18,7 +17,6 @@ struct DownloadButton: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @State private var estimate: DownloadEstimate?
-    @State private var problem: String?
 
     var body: some View {
         Group {
@@ -58,7 +56,7 @@ struct DownloadButton: View {
                 }
             } else if let estimate, !estimate.playable {
                 Button {
-                    problem = estimate.reason.map { server.display.reason(code: $0) } ?? String(localized: "This can't be downloaded to this device.")
+                    server.problem = estimate.reason.map { Display.app.reason(code: $0) } ?? String(localized: "This can't be downloaded to this device.")
                 } label: {
                     DownloadGlyph(item: nil)
                 }
@@ -90,21 +88,18 @@ struct DownloadButton: View {
         .tint(palette.text)
         .accessibilityIdentifier("download")
         .task(id: choice) {
-            // Without an estimate the menu goes on working out the sizes.
+            // Without an estimate the menu waits for the qualities on offer.
             estimate = try? await server.session.downloads?.estimates(choices: [choice]).first
-        }
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) {}
         }
     }
 
     /// A toggle, for the setting's checkmark; either way it downloads.
     private func optionToggle(_ option: DownloadOption) -> some View {
-        let quality: DownloadQuality? = DownloadQuality.allCases.first { $0.value == option.quality }
-        let isSetting: Bool = option.quality == server.app.settings?.downloadQuality.value
-        let name: String = DownloadQuality.companion.parseOrNull(value: option.quality).map { server.display.downloadQuality(quality: $0) } ?? option.quality
+        let quality = DownloadQuality.companion.parseOrNull(value: option.quality)
+        let isSetting = option.quality == server.app.settings?.downloadQuality.value
+        let name = quality.map { Display.app.downloadQuality(quality: $0) } ?? option.quality
         return Toggle(name, isOn: Binding(get: { isSetting }, set: { _ in download(quality) }))
-        .accessibilityIdentifier("download-\(option.quality)")
+            .accessibilityIdentifier("download-\(option.quality)")
     }
 
     /// Downloads at [quality], or the setting's when nil.
@@ -129,7 +124,7 @@ struct DownloadButton: View {
         guard let downloads = server.session.downloads else { return }
         Haptics.success()
         Task {
-            if let sentence = try? await action(downloads) { problem = sentence }
+            if let sentence = try? await action(downloads) { server.problem = sentence }
         }
     }
 }

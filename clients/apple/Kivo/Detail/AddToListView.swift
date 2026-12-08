@@ -13,19 +13,15 @@ struct AddToListView: View {
     /// The lists that hold the work, as read and as tapped since.
     @State private var held: Set<String> = []
     @State private var read = false
-    @State private var naming = false
-    @State private var newName = ""
+    @State private var namePrompt = ListNamePrompt()
     @State private var problem: String?
-    /// Whether the name prompt comes back, with what was typed, once a taken name is said.
-    @State private var namingAgain = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
                     Button {
-                        newName = ""
-                        naming = true
+                        namePrompt.present()
                     } label: {
                         Label(String(localized: "New List"), systemImage: "plus")
                     }
@@ -48,15 +44,7 @@ struct AddToListView: View {
             .kivoPageBackground()
         }
         .presentationDetents([.medium, .large])
-        .listNameAlert(String(localized: "New List"), isPresented: $naming, name: $newName, confirm: String(localized: "Create"), save: create)
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) {
-                if namingAgain {
-                    namingAgain = false
-                    naming = true
-                }
-            }
-        }
+        .listNamePrompt(String(localized: "New List"), prompt: $namePrompt, problem: $problem, confirm: String(localized: "Create"), save: create)
         .task {
             for await load in server.session.library.work(id: workId) {
                 guard let work = load.getOrNull() else { continue }
@@ -111,8 +99,7 @@ struct AddToListView: View {
         Task {
             guard let made = try? await server.session.library.createList(name: name) else { return }
             guard let list = made.getOrNull() else {
-                namingAgain = made.problemOrNull()?.knownCode == .nameTaken
-                problem = made.problemOrNull()?.listNameSentence
+                if let failed = made.problemOrNull() { problem = namePrompt.fail(failed) }
                 return
             }
             guard let added = try? await server.session.library.addToList(listId: list.id, workId: workId) else { return }

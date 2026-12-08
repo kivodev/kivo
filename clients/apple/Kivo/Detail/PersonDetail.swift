@@ -13,19 +13,23 @@ struct PersonDetail: View {
     var author = false
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
-    @State private var person: Person?
-    @State private var failure: RequestProblem?
-    @State private var attempt = 0
 
     var body: some View {
-        Group {
-            if let heading = person.map({ Heading(id: $0.id, name: $0.name, image: $0.photo) }) ?? server.session.library.knownPerson(id: id) {
+        let known = server.session.library.knownPerson(id: id)
+        LoadedDetailView(
+            id: id,
+            knownTitle: known?.name,
+            hasPreview: known != nil,
+            title: \.name,
+            load: { server.session.library.person(id: id) }
+        ) { person, failure, retry in
+            if let heading = person.map({ Heading(id: $0.id, name: $0.name, image: $0.photo) }) ?? known {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        header(heading)
+                        header(heading, person: person, failure: failure)
                             .detailRow(Self.headerInsets)
                         if let failure {
-                            InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure) { attempt += 1 }
+                            InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure, retry: retry)
                         }
                         if let person {
                             Overview(text: person.overview)
@@ -43,27 +47,9 @@ struct PersonDetail: View {
                         Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
                     }
                 }
-            } else if let failure {
-                DetailFailed(failure: failure)
-            } else if server.unreachable {
-                UnreachableView()
-            } else {
-                skeleton
             }
-        }
-        .navigationTitle(person?.name ?? server.session.library.knownPerson(id: id)?.name ?? "")
-        .toolbarTitleDisplayMode(.inline)
-        .environment(\.currentLibraryId, nil)
-        .task(id: "\(id)/\(attempt)") {
-            failure = nil
-            for await load in server.session.library.person(id: id) {
-                if let person = load.getOrNull() {
-                    failure = nil
-                    self.person = person
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
-            }
+        } skeleton: {
+            skeleton
         }
     }
 
@@ -93,7 +79,7 @@ struct PersonDetail: View {
     }
 
     /// The photo and name, and how many root works and books, its line held until the page is read.
-    private func header(_ heading: Heading) -> some View {
+    private func header(_ heading: Heading, person: Person?, failure: RequestProblem?) -> some View {
         VStack(spacing: Self.headerSpacing) {
             PersonPhoto(heading.image, name: heading.name, size: Self.photoSize)
             Text(heading.name)

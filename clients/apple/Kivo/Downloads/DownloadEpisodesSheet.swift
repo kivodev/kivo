@@ -2,9 +2,8 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Downloads a season's or a series' episodes: each quality
-/// with the episodes' total size, the episodes already here or on their
-/// way left as they are.
+/// Downloads a season's or a series' episodes at the chosen quality, leaving
+/// episodes already here or on their way as they are.
 struct DownloadEpisodesSheet: View {
     let title: String
     /// The episodes to download, read as the sheet opens.
@@ -20,24 +19,36 @@ struct DownloadEpisodesSheet: View {
             List {
                 if let estimates {
                     let wanted = estimates.filter { $0.playable && server.download(of: $0.workId) == nil }
-                    Section {
-                        ForEach(qualities(of: wanted), id: \.quality) { option in
-                            Button {
-                                download(wanted, at: option.quality)
-                            } label: {
-                                HStack {
-                                    Text(DownloadQuality.companion.parseOrNull(value: option.quality).map { server.display.downloadQuality(quality: $0) } ?? option.quality)
-                                        .foregroundStyle(palette.text)
-                                    Spacer()
-                                    if option.quality == server.app.settings?.downloadQuality.value {
-                                        Image(systemName: "checkmark").foregroundStyle(palette.accent)
+                    if wanted.isEmpty {
+                        Section {
+                            Text(
+                                estimates.contains(where: \.playable)
+                                    ? String(localized: "All episodes are already downloaded.")
+                                    : String(localized: "No episodes can be downloaded to this device.")
+                            )
+                            .foregroundStyle(palette.textMuted)
+                        }
+                    } else {
+                        Section {
+                            ForEach(qualities(of: wanted), id: \.quality) { option in
+                                let quality = DownloadQuality.companion.parseOrNull(value: option.quality)
+                                Button {
+                                    download(wanted, at: quality)
+                                } label: {
+                                    HStack {
+                                        Text(quality.map { Display.app.downloadQuality(quality: $0) } ?? option.quality)
+                                            .foregroundStyle(palette.text)
+                                        Spacer()
+                                        if option.quality == server.app.settings?.downloadQuality.value {
+                                            Image(systemName: "checkmark").foregroundStyle(palette.accent)
+                                        }
                                     }
                                 }
+                                .accessibilityIdentifier("download-\(option.quality)")
                             }
-                            .accessibilityIdentifier("download-\(option.quality)")
+                        } footer: {
+                            Text(wanted.count == 1 ? String(localized: "1 episode to download.") : String(localized: "\(wanted.count) episodes to download."))
                         }
-                    } footer: {
-                        Text(wanted.count == 1 ? String(localized: "1 episode to download.") : String(localized: "\(wanted.count) episodes to download."))
                     }
                 } else {
                     ProgressView().frame(maxWidth: .infinity)
@@ -60,9 +71,7 @@ struct DownloadEpisodesSheet: View {
                 problem = error.problemSentence
             }
         }
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil; dismiss() } })) {
-            Button(String(localized: "OK"), role: .cancel) {}
-        }
+        .problemAlert($problem) { dismiss() }
     }
 
     /// The qualities on offer, as the first episode lists them.
@@ -70,15 +79,15 @@ struct DownloadEpisodesSheet: View {
         estimates.first?.options ?? []
     }
 
-    private func download(_ estimates: [DownloadEstimate], at quality: String) {
+    private func download(_ estimates: [DownloadEstimate], at quality: DownloadQuality?) {
         Haptics.success()
         Task {
             for estimate in estimates {
                 guard let start = try? await server.session.downloads?.download(
                     choice: PlayChoice(workId: estimate.workId),
-                    quality: DownloadQuality.allCases.first { $0.value == quality }
+                    quality: quality
                 ) else { break }
-                if let sentence = server.display.downloadProblem(start: start) {
+                if let sentence = Display.app.downloadProblem(start: start) {
                     problem = sentence
                     return
                 }

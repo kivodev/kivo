@@ -11,64 +11,52 @@ struct BookSeriesDetail: View {
     let id: String
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
-    @State private var series: BookSeries?
-    @State private var failure: RequestProblem?
-    @State private var attempt = 0
 
     var body: some View {
-        Group {
-            if let heading = series.map({ Heading(id: $0.id, name: $0.name, image: Self.cover(of: $0)) }) ?? server.session.library.knownBookSeries(id: id) {
+        let known = server.session.library.knownBookSeries(id: id)
+        LoadedDetailView(
+            id: id,
+            knownTitle: known?.name,
+            hasPreview: known != nil,
+            title: \.name,
+            load: { server.session.library.bookSeries(id: id) }
+        ) { series, failure, retry in
+            if let heading = series.map({ Heading(id: $0.id, name: $0.name, image: Self.cover(of: $0)) }) ?? known {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
-                        header(heading)
+                        header(heading, series: series, failure: failure)
                             .detailRow(Self.headerInsets)
                         if let failure {
-                            InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure) { attempt += 1 }
-                        } else {
+                            InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure, retry: retry)
+                        }
+                        if let series {
                             LazyVGrid(columns: Self.columns, spacing: Self.rowSpacing) {
-                                if let series {
-                                    let namesAuthors = series.namesAuthors
-                                    ForEach(series.items, id: \.id) { book in
-                                        WorkLink(work: book) {
-                                            WorkCard(
-                                                book,
-                                                style: .square,
-                                                width: Self.cardWidth,
-                                                overline: series.overline(of: book),
-                                                secondLine: series.authorLine(of: book),
-                                                showsSecondLine: namesAuthors
-                                            )
-                                        }
+                                let namesAuthors = series.namesAuthors
+                                ForEach(series.items, id: \.id) { book in
+                                    WorkLink(work: book) {
+                                        WorkCard(
+                                            book,
+                                            style: .square,
+                                            width: Self.cardWidth,
+                                            overline: series.overline(of: book),
+                                            secondLine: series.authorLine(of: book),
+                                            showsSecondLine: namesAuthors
+                                        )
                                     }
-                                } else {
-                                    ForEach(0..<3, id: \.self) { _ in SkeletonCard(style: .square, width: Self.cardWidth) }
                                 }
+                            }
+                            .detailRow()
+                        } else if failure == nil {
+                            LazyVGrid(columns: Self.columns, spacing: Self.rowSpacing) {
+                                ForEach(0..<3, id: \.self) { _ in SkeletonCard(style: .square, width: Self.cardWidth) }
                             }
                             .detailRow()
                         }
                     }
                 }
-            } else if let failure {
-                DetailFailed(failure: failure)
-            } else if server.unreachable {
-                UnreachableView()
-            } else {
-                skeleton
             }
-        }
-        .navigationTitle(series?.name ?? server.session.library.knownBookSeries(id: id)?.name ?? "")
-        .toolbarTitleDisplayMode(.inline)
-        .environment(\.currentLibraryId, nil)
-        .task(id: "\(id)/\(attempt)") {
-            failure = nil
-            for await load in server.session.library.bookSeries(id: id) {
-                if let series = load.getOrNull() {
-                    failure = nil
-                    self.series = series
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
-            }
+        } skeleton: {
+            skeleton
         }
     }
 
@@ -110,7 +98,7 @@ struct BookSeriesDetail: View {
     }
 
     /// The cover on its stack, the name, and how many books, held until the page is read.
-    private func header(_ heading: Heading) -> some View {
+    private func header(_ heading: Heading, series: BookSeries?, failure: RequestProblem?) -> some View {
         VStack(spacing: Self.headerSpacing) {
             if series?.items.isEmpty != true {
                 ArtworkImage(heading.image, title: heading.name, pointWidth: Self.coverSize)

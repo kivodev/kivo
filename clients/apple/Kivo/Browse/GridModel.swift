@@ -14,18 +14,6 @@ import Observation
 @MainActor
 @Observable
 final class GridModel {
-    /// A sort a sort menu offers: a library's [GridSort] or a list's [ListSort].
-    struct Sort<Key: SortMenuKey>: Hashable, Identifiable {
-        let value: Key
-        let label: String
-        /// The direction it sorts in: "A to Z", "Newest first".
-        let direction: String
-        var id: Key { value }
-
-        /// The sort in a word or two, for the count line: "A–Z", "Recently added".
-        var short: String { value.short ?? label }
-    }
-
     /// A section of the library, one of its chips.
     struct Section: Identifiable {
         let tab: LibraryTab
@@ -98,10 +86,10 @@ final class GridModel {
     }
 
     /// The sorts this library offers, Title first.
-    var sorts: [Sort<GridSort>] { state.sorts.map(Self.sort) }
+    var sorts: [SortOption<GridSort>] { state.sorts.map(Self.sort) }
 
     /// The sort chosen.
-    var sort: Sort<GridSort> { Self.sort(state.sort) }
+    var sort: SortOption<GridSort> { Self.sort(state.sort) }
 
     // MARK: Choosing
 
@@ -204,7 +192,7 @@ final class GridModel {
 
     // MARK: Words
 
-    private static func sort(_ sort: GridSort) -> Sort<GridSort> {
+    private static func sort(_ sort: GridSort) -> SortOption<GridSort> {
         let words: (label: String, direction: String) = switch sort {
         case .title: (String(localized: "Title"), String(localized: "A to Z"))
         case .author: (String(localized: "Author"), String(localized: "A to Z"))
@@ -215,7 +203,7 @@ final class GridModel {
         case .runtime: (String(localized: "Runtime"), String(localized: "Shortest first"))
         case .lastPlayedAt: (String(localized: "Last played"), String(localized: "Most recent first"))
         }
-        return Sort(value: sort, label: words.label, direction: words.direction)
+        return SortOption(value: sort, label: words.label, direction: words.direction)
     }
 
     /// A watch status as the library names it, nil being all of them.

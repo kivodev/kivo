@@ -34,9 +34,7 @@ struct ListOrder: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .alert(model.problem ?? "", isPresented: Binding(get: { model.problem != nil }, set: { if !$0 { model.problem = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) {}
-        }
+        .problemAlert(Binding(get: { model.problem }, set: { model.problem = $0 }))
         .task { await model.load() }
     }
 

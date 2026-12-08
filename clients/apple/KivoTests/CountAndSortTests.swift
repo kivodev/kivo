@@ -12,7 +12,7 @@ final class CountAndSortTests: XCTestCase {
         var short: String? { self == .title ? "A–Z" : "Newest" }
     }
 
-    private static let sorts: [GridModel.Sort<Key>] = [
+    private static let sorts: [SortOption<Key>] = [
         .init(value: .title, label: "Title", direction: "A to Z"),
         .init(value: .releaseDate, label: "Release date", direction: "Newest first"),
     ]

@@ -14,22 +14,22 @@ import SwiftUI
 struct ListGrid: View {
     private let list: ListRef
     @State private var model: PagedGrid
-    @State private var renaming = false
-    @State private var newName = ""
+    @State private var prefetcher = CardPrefetcher()
+    @State private var namePrompt = ListNamePrompt()
     @State private var confirmingDelete = false
     @State private var problem: String?
-    /// Whether the rename prompt comes back, with what was typed, once a taken name is said.
-    @State private var renamingAgain = false
     @State private var editingRules = false
     /// A smart list's rules in a line, once its fields and values are read.
     @State private var rulesLine: String?
     /// The works as rows to drag, while reordering.
     @State private var order: ListOrderModel?
     /// The sort just chosen, until the list is read with it.
-    @State private var chosenSort: GridModel.Sort<ListSort>?
+    @State private var chosenSort: SortOption<ListSort>?
     @Environment(ServerModel.self) private var server
     @Environment(\.wide) private var wide
     @Environment(\.kivoPalette) private var palette
+    @Environment(\.artworkSource) private var artworkSource
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.dismiss) private var dismiss
 
     init(list: ListRef, session: KivoSession) {
@@ -47,15 +47,15 @@ struct ListGrid: View {
 
     /// The sorts of a manual list.
     static let sorts = [
-        GridModel.Sort(value: ListSort.custom, label: String(localized: "Custom order"), direction: ""),
-        GridModel.Sort(value: ListSort.title, label: String(localized: "Title"), direction: String(localized: "A to Z")),
-        GridModel.Sort(value: ListSort.releaseDate, label: String(localized: "Release date"), direction: String(localized: "Newest first")),
-        GridModel.Sort(value: ListSort.rating, label: String(localized: "Rating"), direction: String(localized: "Highest first")),
-        GridModel.Sort(value: ListSort.dateAdded, label: String(localized: "Date added to list"), direction: String(localized: "Newest first")),
+        SortOption(value: ListSort.custom, label: String(localized: "Custom order"), direction: ""),
+        SortOption(value: ListSort.title, label: String(localized: "Title"), direction: String(localized: "A to Z")),
+        SortOption(value: ListSort.releaseDate, label: String(localized: "Release date"), direction: String(localized: "Newest first")),
+        SortOption(value: ListSort.rating, label: String(localized: "Rating"), direction: String(localized: "Highest first")),
+        SortOption(value: ListSort.dateAdded, label: String(localized: "Date added to list"), direction: String(localized: "Newest first")),
     ]
 
     /// A manual list's sort as chosen or as last read, nil for a smart list.
-    private var sort: GridModel.Sort<ListSort>? {
+    private var sort: SortOption<ListSort>? {
         guard let current, let saved = ListSorts.shared.of(list: current) else { return nil }
         return chosenSort ?? Self.sorts.first { $0.value == saved }
     }
@@ -82,20 +82,12 @@ struct ListGrid: View {
                 menus
             }
         }
-        .listNameAlert(String(localized: "Rename List"), isPresented: $renaming, name: $newName, confirm: String(localized: "Rename"), save: rename)
+        .listNamePrompt(String(localized: "Rename List"), prompt: $namePrompt, problem: $problem, confirm: String(localized: "Rename"), save: rename)
         .alert(String(localized: "Delete \(title)?"), isPresented: $confirmingDelete) {
             Button(String(localized: "Delete"), role: .destructive) { delete() }
             Button(String(localized: "Cancel"), role: .cancel) {}
         } message: {
             Text("The titles stay in your libraries.")
-        }
-        .alert(problem ?? "", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button(String(localized: "OK"), role: .cancel) {
-                if renamingAgain {
-                    renamingAgain = false
-                    renaming = true
-                }
-            }
         }
         .sheet(isPresented: $editingRules) {
             if let current { SmartListBuilder(editing: current) }
@@ -103,6 +95,7 @@ struct ListGrid: View {
         .task { await model.run() }
         .task(id: smart?.query.description) { await readRules() }
         .onChange(of: current?.sort) { chosenSort = nil }
+        .onDisappear { prefetcher.stop() }
     }
 
     private var grid: some View {
@@ -141,9 +134,10 @@ struct ListGrid: View {
                                 LazyVGrid(columns: layout.columns, alignment: .leading, spacing: layout.rowSpacing) {
                                     ForEach(0..<total, id: \.self) { index in
                                         ListCell(page: model.page(containing: index), index: index, width: layout.cardWidth, caption: layout.caption)
-                                            .onAppear { model.show(index...index) }
+                                            .id(index)
                                     }
                                 }
+                                .scrollTargetLayout()
                                 .padding(layout.insets)
                                 .environment(\.currentList, ListRef(id: list.id, name: title, kind: list.kind))
                             }
@@ -159,11 +153,25 @@ struct ListGrid: View {
                 .padding(.bottom, KivoTokens.spacing * 6)
             }
             .refreshable { await model.refresh() }
+            .onScrollTargetVisibilityChange(idType: Int.self) { indices in
+                shown(indices, layout: layout)
+            }
+        }
+    }
+
+    /// The cards at [indices] are on screen: their pages load and artwork ahead is prefetched.
+    private func shown(_ indices: [Int], layout: GridLayout) {
+        guard let first = indices.min(), let last = indices.max(), let total = model.total else { return }
+        model.show(first...last)
+        let cards = CardPrefetcher.Cards(pixelWidth: layout.cardWidth * displayScale, source: artworkSource)
+        prefetcher.show(first...last, of: total, cards: cards) { index in
+            guard case .work(let card) = onEnum(of: model.item(at: index)) else { return nil }
+            return CardStyle.listed(card.work).artwork(of: card.work)
         }
     }
 
     /// "12 titles · Custom order", the sort opening the sort menu.
-    private func countLine(_ total: Int, sort: GridModel.Sort<ListSort>) -> some View {
+    private func countLine(_ total: Int, sort: SortOption<ListSort>) -> some View {
         CountAndSort(
             count: total == 1 ? String(localized: "1 title") : String(localized: "\(total.formatted()) titles"),
             sorts: Self.sorts,
@@ -190,6 +198,7 @@ struct ListGrid: View {
                 Menu {
                     if !current.isSmart {
                         Button {
+                            prefetcher.stop()
                             order = ListOrderModel(listId: list.id, session: server.session)
                         } label: {
                             Label(String(localized: "Reorder"), systemImage: "arrow.up.arrow.down")
@@ -198,8 +207,7 @@ struct ListGrid: View {
                     }
                     if !current.builtIn {
                         Button {
-                            newName = current.name
-                            renaming = true
+                            namePrompt.present(initial: current.name)
                         } label: {
                             Label(String(localized: "Rename"), systemImage: "pencil")
                         }
@@ -217,7 +225,7 @@ struct ListGrid: View {
         }
     }
 
-    private func choose(_ sort: GridModel.Sort<ListSort>) {
+    private func choose(_ sort: SortOption<ListSort>) {
         chosenSort = sort
         Task {
             guard let failed = try? await server.session.library.setListSort(id: list.id, sort: sort.value).problemOrNull() else { return }
@@ -273,8 +281,7 @@ struct ListGrid: View {
     private func rename(_ name: String) {
         Task {
             guard let failed = try? await server.session.library.updateList(id: list.id, name: name).problemOrNull() else { return }
-            renamingAgain = failed.knownCode == .nameTaken
-            problem = failed.listNameSentence
+            problem = namePrompt.fail(failed)
         }
     }
 
