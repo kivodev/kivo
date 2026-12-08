@@ -34,7 +34,6 @@ import watch.kivo.player.core.display.StreamFacts
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
-import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.player.TrackShow
 import watch.kivo.player.core.problem
 import watch.kivo.player.core.settings.DeviceSettings
@@ -432,7 +431,7 @@ class DownloadsTest {
         val asked = { h.server.to("GET", "/api/v1/downloads").size }
         h.remote = download(state = "preparing", progress = 0.5, remaining = 240_000)
         // A live event refreshed it moments ago, so the next poll leaves it.
-        h.downloads.invalidated(Invalidation.DownloadsChanged)
+        h.downloads.onServerDownloadsChanged()
         runCurrent()
         val afterEvent = asked()
         h.clock += 1_000
@@ -492,7 +491,7 @@ class DownloadsTest {
         assertEquals(listOf("$id/artwork"), h.transport.started.map { it.id }, "only its artwork comes while it waits")
 
         h.remote = download(state = "preparing", progress = 0.5, remaining = 240_000)
-        h.downloads.invalidated(Invalidation.DownloadsChanged)
+        h.downloads.onServerDownloadsChanged()
         advanceUntilIdle()
         assertEquals(DownloadStatus.Converting(0.5, 240_000), h.item()?.status)
         assertEquals(true, h.item()?.prepared)
@@ -1318,7 +1317,7 @@ class DownloadsTest {
         }
         advanceUntilIdle()
         for (w in listOf("w2", "w3", "w4", "w5")) shelf.ready(w)
-        h.downloads.invalidated(Invalidation.DownloadsChanged)
+        h.downloads.onServerDownloadsChanged()
         advanceUntilIdle()
 
         assertEquals(setOf("w4", "w5"), shelf.underWay(), "S1 E1 and S1 E2 first")

@@ -18,7 +18,6 @@ import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.server.imagePath
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.kivoJson
-import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
@@ -89,7 +88,7 @@ import watch.kivo.player.core.downloads.db.Download_file as FileRow
  * At most [MAX_TRANSFERS] downloads come here at once, each the server
  * has ready waiting its turn in the order they were asked for ([inOrder]).
  *
- * [invalidated] hears the live events, [network] the device's network,
+ * [onServerDownloadsChanged] hears the live events, [network] the device's network,
  * [settingsChanged] the settings, and the app calls [sync] when it reaches
  * the server or returns to the foreground. While the app is in the
  * foreground, [followPreparing] also asks the server every 10 seconds
@@ -231,11 +230,8 @@ internal class Downloads(
     }
 
     /** What the server hears from the live events: the user's downloads moved. */
-    fun invalidated(invalidation: Invalidation) {
-        when (invalidation) {
-            Invalidation.DownloadsChanged, Invalidation.Everything -> scope.launch { quietly { refresh() } }
-            else -> {}
-        }
+    fun onServerDownloadsChanged() {
+        scope.launch { quietly { refresh() } }
     }
 
     /**

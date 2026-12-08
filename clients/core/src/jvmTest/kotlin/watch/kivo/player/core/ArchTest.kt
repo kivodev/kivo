@@ -33,7 +33,6 @@ class ArchTest {
             "", "books", "caps", "cast", "catalog", "downloads", "player", "server",
             "settings",
         ),
-        "apple" to setOf("caps", "downloads", "server", "session"),
     )
 
     /**

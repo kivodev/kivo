@@ -982,23 +982,6 @@ sealed interface watch.kivo.player.core.session/PlayerExit { // watch.kivo.playe
     }
 }
 
-final class watch.kivo.player.core.apple/AppleDevice : watch.kivo.player.core.session/Device { // watch.kivo.player.core.apple/AppleDevice|null[0]
-    constructor <init>(kotlin/String, kotlin/String, watch.kivo.player.core.server/ClientIdentity, kotlin/String?, kotlin.collections/List<watch.kivo.player.api.models/SubtitleEntry>, kotlin/Boolean, watch.kivo.player.core.downloads/DownloadTransport) // watch.kivo.player.core.apple/AppleDevice.<init>|<init>(kotlin.String;kotlin.String;watch.kivo.player.core.server.ClientIdentity;kotlin.String?;kotlin.collections.List<watch.kivo.player.api.models.SubtitleEntry>;kotlin.Boolean;watch.kivo.player.core.downloads.DownloadTransport){}[0]
-
-    final val capabilities // watch.kivo.player.core.apple/AppleDevice.capabilities|{}capabilities[0]
-        final fun <get-capabilities>(): watch.kivo.player.core.caps/CapabilityProbe // watch.kivo.player.core.apple/AppleDevice.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
-    final val downloads // watch.kivo.player.core.apple/AppleDevice.downloads|{}downloads[0]
-        final fun <get-downloads>(): watch.kivo.player.core.session/DownloadDevice // watch.kivo.player.core.apple/AppleDevice.downloads.<get-downloads>|<get-downloads>(){}[0]
-    final val identity // watch.kivo.player.core.apple/AppleDevice.identity|{}identity[0]
-        final fun <get-identity>(): watch.kivo.player.core.server/ClientIdentity // watch.kivo.player.core.apple/AppleDevice.identity.<get-identity>|<get-identity>(){}[0]
-    final val name // watch.kivo.player.core.apple/AppleDevice.name|{}name[0]
-        final fun <get-name>(): kotlin/String // watch.kivo.player.core.apple/AppleDevice.name.<get-name>|<get-name>(){}[0]
-    final val preferences // watch.kivo.player.core.apple/AppleDevice.preferences|{}preferences[0]
-        final fun <get-preferences>(): androidx.datastore.core/DataStore<androidx.datastore.preferences.core/Preferences> // watch.kivo.player.core.apple/AppleDevice.preferences.<get-preferences>|<get-preferences>(){}[0]
-    final val secureStore // watch.kivo.player.core.apple/AppleDevice.secureStore|{}secureStore[0]
-        final fun <get-secureStore>(): watch.kivo.player.core.server/SecureStore // watch.kivo.player.core.apple/AppleDevice.secureStore.<get-secureStore>|<get-secureStore>(){}[0]
-}
-
 final class watch.kivo.player.core.books/BookChapters { // watch.kivo.player.core.books/BookChapters|null[0]
     constructor <init>(watch.kivo.player.api.models/Version) // watch.kivo.player.core.books/BookChapters.<init>|<init>(watch.kivo.player.api.models.Version){}[0]
 
@@ -2067,6 +2050,23 @@ final class watch.kivo.player.core.server/SignedInUser { // watch.kivo.player.co
     final object Companion { // watch.kivo.player.core.server/SignedInUser.Companion|null[0]
         final fun serializer(): kotlinx.serialization/KSerializer<watch.kivo.player.core.server/SignedInUser> // watch.kivo.player.core.server/SignedInUser.Companion.serializer|serializer(){}[0]
     }
+}
+
+final class watch.kivo.player.core.session/AppleDevice : watch.kivo.player.core.session/Device { // watch.kivo.player.core.session/AppleDevice|null[0]
+    constructor <init>(kotlin/String, kotlin/String, watch.kivo.player.core.server/ClientIdentity, kotlin/String?, kotlin.collections/List<watch.kivo.player.api.models/SubtitleEntry>, kotlin/Boolean, watch.kivo.player.core.downloads/DownloadTransport) // watch.kivo.player.core.session/AppleDevice.<init>|<init>(kotlin.String;kotlin.String;watch.kivo.player.core.server.ClientIdentity;kotlin.String?;kotlin.collections.List<watch.kivo.player.api.models.SubtitleEntry>;kotlin.Boolean;watch.kivo.player.core.downloads.DownloadTransport){}[0]
+
+    final val capabilities // watch.kivo.player.core.session/AppleDevice.capabilities|{}capabilities[0]
+        final fun <get-capabilities>(): watch.kivo.player.core.caps/CapabilityProbe // watch.kivo.player.core.session/AppleDevice.capabilities.<get-capabilities>|<get-capabilities>(){}[0]
+    final val downloads // watch.kivo.player.core.session/AppleDevice.downloads|{}downloads[0]
+        final fun <get-downloads>(): watch.kivo.player.core.session/DownloadDevice // watch.kivo.player.core.session/AppleDevice.downloads.<get-downloads>|<get-downloads>(){}[0]
+    final val identity // watch.kivo.player.core.session/AppleDevice.identity|{}identity[0]
+        final fun <get-identity>(): watch.kivo.player.core.server/ClientIdentity // watch.kivo.player.core.session/AppleDevice.identity.<get-identity>|<get-identity>(){}[0]
+    final val name // watch.kivo.player.core.session/AppleDevice.name|{}name[0]
+        final fun <get-name>(): kotlin/String // watch.kivo.player.core.session/AppleDevice.name.<get-name>|<get-name>(){}[0]
+    final val preferences // watch.kivo.player.core.session/AppleDevice.preferences|{}preferences[0]
+        final fun <get-preferences>(): androidx.datastore.core/DataStore<androidx.datastore.preferences.core/Preferences> // watch.kivo.player.core.session/AppleDevice.preferences.<get-preferences>|<get-preferences>(){}[0]
+    final val secureStore // watch.kivo.player.core.session/AppleDevice.secureStore|{}secureStore[0]
+        final fun <get-secureStore>(): watch.kivo.player.core.server/SecureStore // watch.kivo.player.core.session/AppleDevice.secureStore.<get-secureStore>|<get-secureStore>(){}[0]
 }
 
 final class watch.kivo.player.core.session/BookPlayerModel { // watch.kivo.player.core.session/BookPlayerModel|null[0]

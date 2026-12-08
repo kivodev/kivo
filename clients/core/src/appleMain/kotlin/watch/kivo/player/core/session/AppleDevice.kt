@@ -1,4 +1,4 @@
-package watch.kivo.player.core.apple
+package watch.kivo.player.core.session
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -15,8 +15,6 @@ import watch.kivo.player.core.caps.CapabilityProbe
 import watch.kivo.player.core.downloads.AppleDownloadDisk
 import watch.kivo.player.core.downloads.DownloadTransport
 import watch.kivo.player.core.downloads.db.DownloadDatabase
-import watch.kivo.player.core.session.Device
-import watch.kivo.player.core.session.DownloadDevice
 import okio.Path.Companion.toPath
 
 /**

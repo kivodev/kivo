@@ -231,7 +231,9 @@ class KivoSession internal constructor(
         val downloads = core.downloads?.let { d ->
             launch {
                 launch { d.followPreparing() }
-                invalidations.collect { d.invalidated(it) }
+                invalidations.collect {
+                    if (it == Invalidation.DownloadsChanged || it == Invalidation.Everything) d.onServerDownloadsChanged()
+                }
             }
         }
         val user = launch { account.refreshOn(invalidations) }

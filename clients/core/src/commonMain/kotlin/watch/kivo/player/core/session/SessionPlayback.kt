@@ -1,9 +1,15 @@
 package watch.kivo.player.core.session
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
+import watch.kivo.player.api.apis.PlaysApi
+import watch.kivo.player.api.check
 import watch.kivo.player.api.models.FileSubtitleAdd
-import watch.kivo.player.api.models.PlaybackPreferencesUpdate
+import watch.kivo.player.api.models.PlayCreate
+import watch.kivo.player.api.models.PlayFallback
 import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.PlayStop
+import watch.kivo.player.api.models.PlayUpdate
+import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 import watch.kivo.player.api.models.PreviewManifest
 import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.api.models.SubtitleResult
@@ -13,11 +19,13 @@ import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.catalog.subtitleSearchFile
-import watch.kivo.player.core.settings.QualityOption
 import watch.kivo.player.core.player.PlayChoice
+import watch.kivo.player.core.player.PlaySource
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.quietly
+import watch.kivo.player.core.server.Reachability
 import watch.kivo.player.core.settings.DeviceSettings
+import watch.kivo.player.core.settings.QualityOption
 import watch.kivo.player.core.settings.qualityMenu
 import io.ktor.client.call.body
 import io.ktor.client.request.get
@@ -157,3 +165,16 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
 
 /** A play's scrub previews: the manifest, and its URL, which its sheets resolve against. */
 data class ScrubPreviews(val url: String, val manifest: PreviewManifest)
+
+/** The server's plays. */
+internal class ServerPlays(private val api: PlaysApi, private val reachability: Reachability) : PlaySource {
+    override suspend fun start(request: PlayCreate): PlayStarted = api.startPlay(request).result()
+
+    override suspend fun heartbeat(id: String, heartbeat: PlayUpdate) = api.updatePlay(id, heartbeat).check()
+
+    override suspend fun reconnect(id: String, heartbeat: PlayUpdate) = reachability.untilAnswered { heartbeat(id, heartbeat) }
+
+    override suspend fun stop(id: String, stop: PlayStop) = api.stopPlay(id, stop).check()
+
+    override suspend fun fallback(id: String, request: PlayFallback): PlayStarted = api.fallbackPlay(id, request).result()
+}
