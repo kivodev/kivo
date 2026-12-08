@@ -6,7 +6,6 @@ import (
 	"net/netip"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
-	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/playback"
 	kivoversion "github.com/mmcdole/kivo/internal/version"
 )
@@ -53,34 +52,24 @@ func (h *handlers) proof(ctx context.Context, p gen.GetServerParams) (*gen.Serve
 		return nil, nil
 	}
 	challenge, err := base64.RawURLEncoding.DecodeString(*p.Challenge)
-	if err != nil || len(challenge) < 16 || len(challenge) > 64 {
+	if err != nil {
 		return nil, invalid("challenge: 16 to 64 bytes, base64url without padding", field("challenge", "invalid"))
 	}
 	req := requestOf(ctx)
-	if len(req.host) > maxProbeHost {
-		return nil, nil
-	}
-	claim := auth.ProbeClaim{Challenge: challenge, ServerID: h.deps.Settings.ServerID().String(), Host: req.host, Local: h.deps.Settings.Get().IsLocal(req.ip)}
-	sig, err := auth.SignProbe(h.deps.Settings.ServerKey(), claim)
-	if err != nil {
+	proof, ok, err := h.deps.Auth.ProveServer(challenge, req.host, req.ip)
+	if err != nil || !ok {
 		return nil, err
 	}
 	return &gen.ServerProof{
-		Signature: base64.RawURLEncoding.EncodeToString(sig), Host: claim.Host, Local: claim.Local,
+		Signature: base64.RawURLEncoding.EncodeToString(proof.Signature), Host: proof.Host, Local: proof.Local,
 	}, nil
 }
 
 // serverKey is the server's public identity key as an app keeps it: the
 // uncompressed X9.63 point, base64url.
 func (h *handlers) serverKey() string {
-	// A P-256 public key always encodes.
-	b, _ := h.deps.Settings.ServerKey().PublicKey.Bytes()
-	return base64.RawURLEncoding.EncodeToString(b)
+	return base64.RawURLEncoding.EncodeToString(h.deps.Auth.ServerPublicKey())
 }
-
-// maxProbeHost is the longest host a proof names, which is a DNS name and
-// a port.
-const maxProbeHost = 255
 
 // castProtocol is the version of the contract between Cast senders, the
 // Cast receiver and the server, which ServerInfo states.
