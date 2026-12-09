@@ -1,6 +1,7 @@
 package watch.kivo.player.core.session
 
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
+import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.Load
@@ -16,6 +17,7 @@ import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.Quality
 import watch.kivo.player.core.settings.QualityOption
+import watch.kivo.player.core.settings.qualityMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -60,7 +62,8 @@ class CastRemote internal constructor(private val session: KivoSession, private 
     private var ticking: Job? = null
     /** The cast asked for last, on its way to the TV; a newer one replaces it. */
     private var casting: Job? = null
-    private var askedQualities = false
+    private var ladder: List<QualityRung>? = null
+    private var readingQualities: Job? = null
 
     init {
         link.start(
@@ -219,7 +222,8 @@ class CastRemote internal constructor(private val session: KivoSession, private 
             reading = null
             readingNext?.second?.cancel()
             readingNext = null
-            show { it.copy(link = now, media = null, status = null, loading = null, problem = null) }
+            chosenQuality = null
+            show { it.copy(link = now, media = null, status = null, work = null, next = null, positionMs = 0, quality = null, loading = null, problem = null) }
             tick()
             return
         }
@@ -251,6 +255,8 @@ class CastRemote internal constructor(private val session: KivoSession, private 
     private fun statusChanged(status: CastStatus) {
         status.workId?.let(::read)
         readNext(status.nextWorkId)
+        val reportedQuality = status.quality?.let { Quality.of(it) }
+        if (chosenQuality != null && reportedQuality == chosenQuality) chosenQuality = null
         val error = status.error
         show { s ->
             val problem = when {
@@ -259,12 +265,13 @@ class CastRemote internal constructor(private val session: KivoSession, private 
                 s.problem == CastProblem.Unreachable -> null
                 else -> s.problem
             }
-            s.copy(
+            val next = s.copy(
                 status = status,
                 problem = problem,
                 loading = if (error != null && !status.unreachable) null else s.loading,
-                quality = chosenQuality ?: status.quality?.let { Quality.of(it) },
+                quality = chosenQuality ?: reportedQuality,
             )
+            next.copy(qualities = qualitiesFor(next.version))
         }
     }
 
@@ -286,19 +293,34 @@ class CastRemote internal constructor(private val session: KivoSession, private 
         if (id == workId && job?.isActive == true) return
         job?.cancel()
         if (state.value.work?.id != workId) {
+            chosenQuality = null
             readingNext?.second?.cancel()
             readingNext = null
-            show { it.copy(work = null, next = null) }
+            show { it.copy(work = null, next = null, quality = it.status?.quality?.let { q -> Quality.of(q) }) }
         }
         reading = workId to scope.launch {
             session.library.work(workId).collect { load ->
-                if (load is Load.Loaded) show { it.copy(work = load.value) }
+                if (load is Load.Loaded) {
+                    show { s ->
+                        val updated = s.copy(work = load.value)
+                        updated.copy(qualities = qualitiesFor(updated.version))
+                    }
+                }
             }
         }
-        if (!askedQualities) {
-            askedQualities = true
-            scope.launch { quietly { session.playback.qualityMenu() }?.let { menu -> show { it.copy(qualities = menu) } } }
+        if (ladder == null && readingQualities?.isActive != true) {
+            readingQualities = scope.launch {
+                val rungs = quietly { session.playback.qualityLadder() } ?: return@launch
+                ladder = rungs
+                show { it.copy(qualities = qualitiesFor(it.version)) }
+            }
         }
+    }
+
+    private fun qualitiesFor(version: Version?): List<QualityOption> {
+        val rungs = ladder ?: return emptyList()
+        val sourceBps = version?.bitrateBps
+        return qualityMenu(rungs.filter { sourceBps == null || it.bitrateBps < sourceBps })
     }
 
     private fun readNext(nextId: String?) {

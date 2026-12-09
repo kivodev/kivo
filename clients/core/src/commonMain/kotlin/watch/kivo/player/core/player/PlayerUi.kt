@@ -164,14 +164,20 @@ internal class PlayerUiRules(
     /** A menu or panel opened over the player, which shows the controls and holds up next's countdown; or it closed. */
     fun menu(open: Boolean) {
         menuOpen = open
-        if (open) controls = true
+        if (open) {
+            controls = true
+            autoplay.reset()
+        }
         update()
     }
 
     /** A scrub is held, which shows the controls; or it let go. */
     fun scrubbing(held: Boolean) {
         scrubHeld = held
-        if (held) controls = true
+        if (held) {
+            controls = true
+            autoplay.reset()
+        }
         update()
     }
 
@@ -306,7 +312,7 @@ internal class PlayerUiRules(
             while (true) {
                 delay(1.seconds)
                 val state = state.value
-                upNext = upNext.tick(running = state.status == PlayerStatus.Playing && !state.paused && !menuOpen)
+                upNext = upNext.tick(running = state.status == PlayerStatus.Playing && !state.paused && !menuOpen && !scrubHeld)
                 if (upNext.playsNext) {
                     countdown = null
                     playOn()

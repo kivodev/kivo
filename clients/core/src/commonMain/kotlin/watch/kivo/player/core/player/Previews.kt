@@ -12,8 +12,8 @@ data class SpriteFrame(val sheetUrl: String, val x: Int, val y: Int, val width: 
          * the end. Sheet URLs are resolved against the manifest's own URL.
          */
         fun atOrNull(manifest: PreviewManifest, manifestUrl: String, positionMs: Long): SpriteFrame? {
+            if (manifest.columns <= 0 || manifest.rows <= 0 || manifest.width <= 0 || manifest.height <= 0 || manifest.intervalMs <= 0 || manifest.sheets.isEmpty()) return null
             val perSheet = manifest.columns * manifest.rows
-            if (perSheet <= 0 || manifest.intervalMs <= 0 || manifest.sheets.isEmpty()) return null
             val frame = minOf(maxOf(0L, positionMs / manifest.intervalMs), manifest.sheets.size.toLong() * perSheet - 1).toInt()
             val within = frame % perSheet
             return SpriteFrame(

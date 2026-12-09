@@ -53,6 +53,7 @@ internal class SleepTimer {
             !playing -> if (fading) SleepCommand.RestoreVolume.also { fading = false } else null
             remainingMs <= 0 -> SleepCommand.Pause
             remainingMs <= SLEEP_FADE_MS && !fading -> SleepCommand.FadeOut(remainingMs).also { fading = true }
+            remainingMs > SLEEP_FADE_MS && fading -> SleepCommand.RestoreVolume.also { fading = false }
             else -> null
         }
         state = if (command == SleepCommand.Pause) {

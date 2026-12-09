@@ -108,10 +108,12 @@ class VideoPlayer internal constructor(
             }
         }
         scope.launch { followWork() }
-        scope.launch {
-            // Without the ladder, Quality offers Auto and Original.
-            ladder = quietly { session.playback.qualityLadder() }.orEmpty()
-            changeVersion()
+        if (online) {
+            scope.launch {
+                // Without the ladder, Quality offers Auto and Original.
+                ladder = quietly { session.playback.qualityLadder() }.orEmpty()
+                changeVersion()
+            }
         }
         scope.launch { controller.state.map { it.play?.versionId }.distinctUntilChanged().collect { changeVersion() } }
         scope.launch {

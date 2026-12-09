@@ -61,9 +61,11 @@ internal class PlayController(
     private var loaded = false
     private var generation = 0
     private var heartbeat: Job? = null
+    private var reconnecting: Job? = null
     private var seekStartedAt: TimeSource.Monotonic.ValueTimeMark? = null
     private var waiting = false
-    private var lastPositionMs = 0L
+    private var lastPositionMs: Long? = null
+    private var stoppedOnExit = false
 
     /** The fallbacks since the play started: a failure after the last one shows the error. */
     private var fallbacks = 0
@@ -89,7 +91,7 @@ internal class PlayController(
     /** The position on the version's timeline. */
     fun positionMs(): Long {
         if (loaded) lastPositionMs = engine.positionMs
-        return lastPositionMs
+        return lastPositionMs ?: 0L
     }
 
     /**
@@ -99,13 +101,14 @@ internal class PlayController(
      */
     fun play(request: PlayRequest) {
         val generation = end(keepMedia = true)
+        stoppedOnExit = false
         this.request = request
         shownSubtitle = null
         shownAudio = null
         playWithoutExternal = !askExternal
         fallbacks = 0
         reconnected = false
-        request.positionMs?.let { lastPositionMs = it }
+        lastPositionMs = request.positionMs
         dispatch(PlayerAction.Start)
         scope.launch {
             try {
@@ -140,7 +143,7 @@ internal class PlayController(
     /** Plays the current request again from the current position, with [change] applied, such as another audio track. */
     fun switchTo(change: (PlayRequest) -> PlayRequest = { it }) {
         val last = request ?: return
-        play(change(last.copy(positionMs = positionMs())))
+        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)))
     }
 
     /** Plays other tracks from the current position, with [change] applied, on the play's version: a track belongs to one version. */
@@ -242,6 +245,7 @@ internal class PlayController(
      */
     fun playEnded(playId: String, message: String? = null) {
         if (current?.id != playId) return
+        stoppedOnExit = false
         generation++
         release()
         current = null
@@ -254,16 +258,22 @@ internal class PlayController(
      * answer comes.
      */
     fun stopOnExit() {
+        val status = state.value.status
+        stoppedOnExit = request != null && status != PlayerStatus.Error && status != PlayerStatus.Idle
         end()
     }
 
     /** The app came back after [stopOnExit]: start again where it was. */
     fun restore() {
-        if (request != null && current == null) retry()
+        if (stoppedOnExit) {
+            stoppedOnExit = false
+            retry()
+        }
     }
 
     /** Stops the play and releases everything. */
     fun dispose() {
+        stoppedOnExit = false
         end()
     }
 
@@ -273,6 +283,7 @@ internal class PlayController(
      * its play's.
      */
     fun handOver() {
+        stoppedOnExit = false
         end(keepMedia = true)
     }
 
@@ -293,6 +304,8 @@ internal class PlayController(
         positionMs()
         heartbeat?.cancel()
         heartbeat = null
+        reconnecting?.cancel()
+        reconnecting = null
         if (!keepMedia) engine.unload() else if (loaded) engine.pause()
         loaded = false
         startPaused = false
@@ -403,7 +416,7 @@ internal class PlayController(
         release(keepMedia = true)
         reconnected = true
         dispatch(PlayerAction.Waiting)
-        scope.launch {
+        reconnecting = scope.launch {
             try {
                 val update = PlayUpdate(
                     positionMs.toInt(),

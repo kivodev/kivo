@@ -22,7 +22,7 @@ class BookChapters internal constructor(chapters: List<Chapter>, partDurationsMs
     private val parts = PartTimeline(partDurationsMs)
 
     /** The book's length: the parts', or the chapters' end without parts. */
-    internal val durationMs: Long = if (partDurationsMs.isNotEmpty()) parts.durationMs else chapters.maxOfOrNull { it.endMs.toLong() } ?: 0
+    internal val durationMs: Long = (if (partDurationsMs.isNotEmpty()) parts.durationMs else chapters.maxOfOrNull { it.endMs.toLong() } ?: 0).coerceAtLeast(0)
 
     val list: List<Chapter> = when {
         chapters.isNotEmpty() -> chapters.sortedBy { it.startMs }
@@ -62,13 +62,14 @@ class BookChapters internal constructor(chapters: List<Chapter>, partDurationsMs
         val i = indexAt(position)
         val start = startMs(i)
         val end = endMs(i)
+        val chapterDuration = (end - start).coerceAtLeast(0)
         return BookProgress(
             chapterIndex = i,
             chapterCount = list.size,
             chapterTitle = list[i].title,
             chapterStartMs = start,
-            chapterDurationMs = end - start,
-            chapterElapsedMs = (position - start).coerceIn(0, end - start),
+            chapterDurationMs = chapterDuration,
+            chapterElapsedMs = (position - start).coerceIn(0, chapterDuration),
             positionMs = position,
             durationMs = durationMs,
             hasNext = i < list.lastIndex,

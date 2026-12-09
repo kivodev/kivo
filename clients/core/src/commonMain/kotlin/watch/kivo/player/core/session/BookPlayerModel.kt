@@ -148,14 +148,15 @@ class BookPlayerModel internal constructor(
     fun seek(positionMs: Long) {
         val controller = controller ?: return
         controller.seek(positionMs)
-        aimSleep(positionMs.coerceIn(0, state.value.chapters?.durationMs ?: positionMs))
+        val clamped = state.value.chapters?.let { positionMs.coerceIn(0, it.durationMs) } ?: positionMs.coerceAtLeast(0)
+        aimSleep(clamped)
     }
 
     /** The seek bar's seek on release, [offsetMs] into the chapter at [index], the one it spanned. */
     fun seekInChapter(index: Int, offsetMs: Long) {
         val chapters = state.value.chapters ?: return
         val start = chapters.startMs(index)
-        seek(start + offsetMs.coerceIn(0, chapters.endMs(index) - start))
+        seek(start + offsetMs.coerceIn(0, (chapters.endMs(index) - start).coerceAtLeast(0)))
     }
 
     /** Back to the chapter's start, or to the chapter before's within 3 seconds of it. */
@@ -237,6 +238,7 @@ class BookPlayerModel internal constructor(
         controller?.dispose()
         controller = null
         chaptersOf = null
+        chapterEndMs = 0L
         apply(sleep.off())
         sleeping?.cancel()
         sleeping = null
@@ -245,6 +247,7 @@ class BookPlayerModel internal constructor(
     private fun position(): Long = controller?.positionMs() ?: state.value.player.positionMs
 
     private fun follow(player: PlayerState) {
+        var loadedChapters: BookChapters? = null
         mutableState.update { s ->
             val play = player.play
             val chapters = if (play != null && play.id != chaptersOf) {
@@ -253,8 +256,10 @@ class BookPlayerModel internal constructor(
             } else {
                 s.chapters
             }
+            if (s.chapters == null && chapters != null) loadedChapters = chapters
             s.copy(player = player, chapters = chapters, progress = chapters?.progress(player.positionMs), failure = player.failure)
         }
+        if (loadedChapters != null) aimSleep(player.positionMs)
     }
 
     /** The book played to its end: the sleep timer has nothing left to do. */

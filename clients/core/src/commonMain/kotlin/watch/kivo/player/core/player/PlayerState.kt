@@ -123,7 +123,7 @@ internal fun PlayerState.reduce(action: PlayerAction): PlayerState = when (actio
         subtitle = subtitle,
     )
     is PlayerAction.Started ->
-        copy(status = PlayerStatus.Loading, play = action.play, positionMs = action.play.startMs.toLong(), ended = false)
+        copy(status = PlayerStatus.Loading, play = action.play, positionMs = action.play.startMs.toLong(), ended = false, detail = null)
     is PlayerAction.Fallback -> copy(status = PlayerStatus.Loading, detail = action.detail)
     is PlayerAction.Shown -> copy(audioTrackId = action.audioTrackId, subtitleTrackId = action.subtitleTrackId, subtitle = action.subtitle)
     PlayerAction.Ready -> if (status == PlayerStatus.Loading) copy(status = PlayerStatus.Playing) else this
