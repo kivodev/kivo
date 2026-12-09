@@ -86,4 +86,32 @@ class SessionPlayersTest {
         assertNull(players.current.value)
         assertEquals(1, releasedSecond)
     }
+
+    @Test
+    fun attachedFollowerDetachesBeforeDeferredReleaseRuns() {
+        val scope = TestScope()
+        val players = SessionPlayers(scope)
+        val events = mutableListOf<String>()
+        val first = player()
+        val second = player()
+        val detach = players.attach { current ->
+            events += when (current) {
+                first -> "follow:first"
+                second -> "follow:second"
+                null -> "follow:null"
+                else -> "follow:other"
+            }
+        }
+        val withdrawFirst = players.offer(first) { events += "release:first" }
+        withdrawFirst()
+        val withdrawSecond = players.offer(second) { events += "release:second" }
+        withdrawSecond()
+        scope.advanceTimeBy(SessionPlayers.GRACE_MS + 1)
+        scope.runCurrent()
+        detach()
+        assertEquals(
+            listOf("follow:null", "follow:first", "follow:second", "release:first", "follow:null", "release:second"),
+            events,
+        )
+    }
 }

@@ -44,8 +44,16 @@ class WorkTransport(context: Context, private val folder: File) : DownloadTransp
     /** The active requests started in this process, by transfer. */
     private val requests = ConcurrentHashMap<String, TransferRequest>()
 
-    /** Fixed stripe of locks serializing file access per transfer without unbounded map growth. */
-    private val locks = Array(16) { Mutex() }
+    /** Pre-cancel destinations awaiting discard before any subsequent fetch begins. */
+    private val pendingDiscard = ConcurrentHashMap<String, File>()
+
+    private class LockEntry {
+        val mutex = Mutex()
+        var refs = 0
+    }
+
+    /** Per-transfer locks held only while a worker or cancel cleanup is active for that ID. */
+    private val lockEntries = HashMap<String, LockEntry>()
 
     override fun start(request: TransferRequest) {
         val last = requests.put(request.id, request)
@@ -71,10 +79,11 @@ class WorkTransport(context: Context, private val folder: File) : DownloadTransp
     override fun cancel(id: String) {
         val dest = destination(id)
         requests.remove(id)
+        pendingDiscard[id] = dest
         work.cancelUniqueWork(name(id))
         io.launch {
-            lock(id).withLock {
-                if (!requests.containsKey(id)) RangeFetch.discard(dest)
+            withTransferLock(id) {
+                discardPending(id)
             }
         }
     }
@@ -89,7 +98,24 @@ class WorkTransport(context: Context, private val folder: File) : DownloadTransp
         requests.remove(id, request)
     }
 
-    internal fun lock(id: String): Mutex = locks[(id.hashCode() and 0x7fffffff) % locks.size]
+    /** Runs [block] while holding the per-transfer lock for [id]. */
+    internal suspend fun <T> withTransferLock(id: String, block: suspend () -> T): T {
+        val entry = synchronized(lockEntries) {
+            lockEntries.getOrPut(id) { LockEntry() }.also { it.refs++ }
+        }
+        return try {
+            entry.mutex.withLock { block() }
+        } finally {
+            synchronized(lockEntries) {
+                if (--entry.refs == 0) lockEntries.remove(id, entry)
+            }
+        }
+    }
+
+    /** Discards any pre-cancel partial file recorded for [id]; call under [withTransferLock]. */
+    internal fun discardPending(id: String) {
+        pendingDiscard.remove(id)?.let(RangeFetch::discard)
+    }
 
     private fun destination(id: String) = requests[id]?.destination?.let(::File) ?: File(folder, id)
 

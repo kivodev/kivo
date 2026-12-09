@@ -239,7 +239,12 @@ internal fun SettingsPanes(groups: List<SettingsGroup>, pane: @Composable (Setti
                 }
                 .focusGroup(),
         ) {
-            CompositionLocalProvider(LocalPaneActive provides inPane, LocalPaneExit provides { inPane = false }) {
+            val exitPane = {
+                inPane = false
+                sections.requester(shown.name).requestFocus()
+                Unit
+            }
+            CompositionLocalProvider(LocalPaneActive provides inPane, LocalPaneExit provides exitPane) {
                 panes.SaveableStateProvider(shown.name) { pane(shown) }
             }
         }

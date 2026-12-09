@@ -9,7 +9,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
@@ -42,11 +41,8 @@ import io.github.peerless2012.ass.media.factory.AssRenderersFactory
 import io.github.peerless2012.ass.media.kt.withAssMkvSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /** The loaded play's player, for the screen's surface: Media3's and its libass handler. */
@@ -157,7 +153,10 @@ class Media3Engine(
             val forSession = SessionPlayer(built.player, { playPrevious }, { playNext })
             sessionPlayer = forSession
             if (sessions != null) {
-                withdraw = sessions.offer(forSession, onRelease = { built.player.release() })
+                withdraw = sessions.offer(forSession, onRelease = {
+                    built.ass.release()
+                    built.player.release()
+                })
             } else {
                 mediaSession = MediaSession.Builder(context, forSession).build()
             }
@@ -177,9 +176,12 @@ class Media3Engine(
         val releaseNow = withdraw == null
         loaded?.let {
             it.player.stop()
+            it.player.clearMediaItems()
             it.player.clearVideoSurface()
-            it.ass.release()
-            if (releaseNow) it.player.release()
+            if (releaseNow) {
+                it.ass.release()
+                it.player.release()
+            }
         }
         withdraw?.invoke()
         withdraw = null

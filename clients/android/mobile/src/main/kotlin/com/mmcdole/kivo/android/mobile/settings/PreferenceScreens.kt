@@ -61,7 +61,6 @@ import watch.kivo.player.core.display.size
 import watch.kivo.player.core.downloads.downloadQuality
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
-import java.util.Locale
 
 @Composable
 private fun preferences(

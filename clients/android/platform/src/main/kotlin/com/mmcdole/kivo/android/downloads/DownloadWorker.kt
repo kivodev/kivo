@@ -14,7 +14,6 @@ import com.mmcdole.kivo.android.HasAppGraph
 import com.mmcdole.kivo.android.platform.R
 import watch.kivo.player.core.downloads.TransferEvent
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 /**
@@ -39,7 +38,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val title = transport.titleOf(id.substringBefore('/'))
         val began = System.currentTimeMillis()
         var foreground = false
-        return transport.lock(id).withLock {
+        return transport.withTransferLock(id) {
+            transport.discardPending(id)
             val end = RangeFetch(request.url, request.authorization, File(request.destination)) { received, expected ->
                 transport.events(TransferEvent.Progress(id, received, expected))
                 val pct = percent(received, expected)

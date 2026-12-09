@@ -7,28 +7,23 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import com.mmcdole.kivo.android.player.ExoPlayerBridge
 import com.mmcdole.kivo.android.player.SessionPlayer
 import com.mmcdole.kivo.android.player.SessionPlayers
-import com.mmcdole.kivo.android.player.failureCode
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.core.session.BookAudio
 import watch.kivo.player.core.player.SKIP_BACK_MS
 import watch.kivo.player.core.player.SKIP_FORWARD_MS
 import watch.kivo.player.core.player.PartTimeline
-import watch.kivo.player.core.player.PlayerError
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.TrackShow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 /**
@@ -100,6 +95,7 @@ class Media3BookEngine(
         fade?.cancel()
         fade = null
         player?.stop()
+        player?.clearMediaItems()
         if (withdraw == null) player?.release()
         player = null
         withdraw?.invoke()

@@ -88,7 +88,7 @@ class QualityViewModel(private val session: ServerSession) : ViewModel() {
         refresh()
     }
 
-    /** Re-fetches whichever server details haven't loaded yet, cancelling any stale attempt. */
+    /** Fetches whichever server details haven't loaded yet, skipping any already in flight. */
     fun refresh() {
         if (rungs == null && rungsJob?.isActive != true) {
             rungsJob = viewModelScope.launch { quietly { rungs = session.session.playback.qualityLadder() } }

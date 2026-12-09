@@ -257,7 +257,7 @@ private fun Rail(current: Tab, pinned: List<Library>, activeLibraryId: String?, 
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             for (tab in Tab.entries) {
-                val selected = tab == current && !(tab == Tab.Libraries && pinnedSelected)
+                val selected = tab == current && !pinnedSelected
                 NavigationRailItem(
                     selected = selected,
                     onClick = { nav.select(tab) },

@@ -6,9 +6,6 @@ import android.content.Intent
 import androidx.media3.common.Player
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
 
 /**
  * The phone's playback in the background: one media session over the
@@ -20,13 +17,13 @@ import kotlinx.coroutines.launch
  * their own.
  */
 class PlaybackService : MediaSessionService() {
-    private val scope = MainScope()
+    private var detach: (() -> Unit)? = null
     private var session: MediaSession? = null
 
     override fun onCreate() {
         super.onCreate()
         val players = (application as HasAppGraph).graph.sessionPlayers
-        scope.launch { players.current.collect(::follow) }
+        detach = players.attach(::follow)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
@@ -38,7 +35,8 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
-        scope.cancel()
+        detach?.invoke()
+        detach = null
         session?.release()
         session = null
         super.onDestroy()

@@ -123,8 +123,10 @@ internal fun periodWords(value: String): String {
 
 /** A value in milliseconds as minutes, formatted with a dot decimal so typed values parse in every locale. */
 internal fun minutesOf(value: String): String {
-    val ms = value.toDoubleOrNull() ?: return value
-    val thousandths = (ms / 60.0).roundToLong()
+    val ms = value.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return value
+    val scaled = ms / 60.0
+    if (!scaled.isFinite() || abs(scaled) >= Long.MAX_VALUE / 2.0) return value
+    val thousandths = scaled.roundToLong()
     val sign = if (thousandths < 0) "-" else ""
     val abs = abs(thousandths)
     val whole = abs / 1_000

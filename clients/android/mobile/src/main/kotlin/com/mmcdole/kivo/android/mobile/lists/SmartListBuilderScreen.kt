@@ -406,7 +406,14 @@ private fun TypedValue(rule: RuleDraft, field: WorkField, index: Int, model: Sma
         onValueChange = { text ->
             typed = text
             val value = text.trim().let {
-                if (minutes) it.replace(',', '.').toDoubleOrNull()?.let { number -> (number * 60_000).roundToLong().toString() }.orEmpty() else it
+                if (minutes) {
+                    it.replace(',', '.').toDoubleOrNull()
+                        ?.takeIf { n -> n.isFinite() }
+                        ?.let { number -> (number * 60_000).takeIf { ms -> ms.isFinite() }?.roundToLong()?.toString() }
+                        .orEmpty()
+                } else {
+                    it
+                }
             }
             model.changeRule(rule.id) { it.copy(values = it.values.toMutableList().also { values -> values[index] = value }) }
         },

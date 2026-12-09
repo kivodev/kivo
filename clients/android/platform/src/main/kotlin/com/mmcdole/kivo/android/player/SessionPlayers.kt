@@ -25,6 +25,19 @@ class SessionPlayers(private val scope: CoroutineScope) {
 
     private var leaving: Job? = null
     private var pendingRelease: (() -> Unit)? = null
+    private var listener: ((Player?) -> Unit)? = null
+
+    /** Follows [current] synchronously on the main thread so MediaSession detaches before a player is released. */
+    fun attach(onCurrent: (Player?) -> Unit): () -> Unit {
+        listener = onCurrent
+        onCurrent(mutableCurrent.value)
+        return { if (listener === onCurrent) listener = null }
+    }
+
+    private fun setCurrent(player: Player?) {
+        mutableCurrent.value = player
+        listener?.invoke(player)
+    }
 
     /**
      * Makes [player] the session's; returns what withdraws it, which runs [onRelease]
@@ -36,7 +49,7 @@ class SessionPlayers(private val scope: CoroutineScope) {
         leaving = null
         val previousRelease = pendingRelease
         pendingRelease = null
-        mutableCurrent.value = player
+        setCurrent(player)
         previousRelease?.invoke()
         var released = false
         val releaseOnce = {
@@ -58,8 +71,8 @@ class SessionPlayers(private val scope: CoroutineScope) {
         leaving = scope.launch {
             delay(GRACE_MS)
             if (mutableCurrent.value === player) {
-                mutableCurrent.value = null
                 pendingRelease = null
+                setCurrent(null)
                 releaseOnce()
             }
             leaving = null

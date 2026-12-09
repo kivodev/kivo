@@ -8,7 +8,6 @@ import watch.kivo.player.api.models.Library
 import watch.kivo.player.core.downloads.DownloadItem
 import watch.kivo.player.core.downloads.DownloadStatus
 import watch.kivo.player.core.session.KivoSession
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
