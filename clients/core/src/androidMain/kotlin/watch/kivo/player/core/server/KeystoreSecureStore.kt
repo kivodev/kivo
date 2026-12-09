@@ -40,9 +40,11 @@ class KeystoreSecureStore(context: Context) : SecureStore {
     }
 
     override suspend fun write(key: String, value: String) = withContext(Dispatchers.IO) {
-        val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
-        val sealed = cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val sealed = try {
+            encrypt(value, key())
+        } catch (_: GeneralSecurityException) {
+            encrypt(value, resetKey())
+        }
         prefs.edit().putString(key, Base64.encodeToString(sealed, Base64.NO_WRAP)).apply()
     }
 
@@ -50,11 +52,30 @@ class KeystoreSecureStore(context: Context) : SecureStore {
         prefs.edit().remove(key).apply()
     }
 
+    private fun encrypt(value: String, secretKey: SecretKey): ByteArray {
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey)
+        return cipher.iv + cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+    }
+
     /** Synchronized, so two first uses don't each make a key. */
     @Synchronized
     private fun key(): SecretKey {
         val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (keyStore.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        return generateKey()
+    }
+
+    /** Drops a corrupted or invalidated Keystore alias and its unreadable prefs, then makes a fresh key. */
+    @Synchronized
+    private fun resetKey(): SecretKey {
+        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        if (keyStore.containsAlias(ALIAS)) keyStore.deleteEntry(ALIAS)
+        prefs.edit().clear().apply()
+        return generateKey()
+    }
+
+    private fun generateKey(): SecretKey {
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE)
         generator.init(
             KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)

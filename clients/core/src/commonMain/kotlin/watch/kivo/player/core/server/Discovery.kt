@@ -128,7 +128,7 @@ internal fun addressCandidates(address: String): List<String> {
     val trimmed = address.trim().trimEnd('/')
     val named = "://" in trimmed
     val withScheme = if (named) trimmed else "http://$trimmed"
-    val scheme = withScheme.substringBefore("://")
+    val scheme = withScheme.substringBefore("://").lowercase()
     val rest = withScheme.substringAfter("://")
     val host = rest.substringBefore('/')
     val path = rest.removePrefix(host)

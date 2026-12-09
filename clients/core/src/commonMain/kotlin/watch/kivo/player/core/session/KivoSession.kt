@@ -1,5 +1,6 @@
 package watch.kivo.player.core.session
 
+import watch.kivo.player.api.ProblemException
 import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.result
 import watch.kivo.player.core.server.Compatibility
@@ -15,9 +16,11 @@ import watch.kivo.player.core.quietly
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -35,6 +38,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -262,8 +266,12 @@ class KivoSession internal constructor(
     /** Ends this app's session on the server where it can, forgets the token, and deletes this server's downloads. */
     @Throws(Exception::class)
     suspend fun signOut() {
-        core.downloads?.forget(savedServer.value.id)
-        connection.endSession()
+        try {
+            quietly { core.downloads?.forget(savedServer.value.id) }
+            connection.endSession()
+        } finally {
+            withContext(NonCancellable) { connection.signOut() }
+        }
     }
 
     /** Leaves the server, signed in or not, as the app signs out or opens another: what the session runs stops. */
@@ -307,7 +315,11 @@ class KivoSession internal constructor(
 
     /** What's at [url], one the API gave ([mediaUrl]) or an [imageUrl], fetched with this app's session: a font or artwork. */
     @Throws(Exception::class)
-    suspend fun bytes(url: String): ByteArray = connection.http.get(mediaUrl(url)).body()
+    suspend fun bytes(url: String): ByteArray {
+        val response = connection.http.get(mediaUrl(url))
+        if (!response.status.isSuccess()) throw ProblemException(response.status.value, null)
+        return response.body()
+    }
 }
 
 /** How long the device's network is let settle, as it changes in a burst, before the address is picked again. */

@@ -9,6 +9,7 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -96,33 +97,53 @@ internal class LiveEvents(
     }
 
     /** One socket, until it closes: how it closed, or null when it dropped without a close frame or went silent. */
-    private suspend fun connect(onOpen: () -> Unit): CloseReason? {
-        var reason: CloseReason? = null
-        connection.http.webSocket(connection.apiUrl("events").replaceFirst("http", "ws")) {
-            onOpen()
-            var reconnect = opened
-            while (true) {
-                val next = withTimeoutOrNull(silence) { incoming.receiveCatching() } ?: return@webSocket
-                val frame = next.getOrNull() ?: break
-                if (frame !is Frame.Text) continue
-                val message = try {
-                    kivoJson.decodeFromString(EventStreamMessage.serializer(), frame.readText())
-                } catch (_: SerializationException) {
-                    continue
+    private suspend fun connect(onOpen: () -> Unit): CloseReason? = coroutineScope {
+        val openedNow = CompletableDeferred<Boolean>()
+        val job = async {
+            var reason: CloseReason? = null
+            connection.http.webSocket(connection.apiUrl("events").replaceFirst("http", "ws")) {
+                if (!openedNow.complete(true)) return@webSocket
+                onOpen()
+                var reconnect = opened
+                while (true) {
+                    val next = withTimeoutOrNull(silence) { incoming.receiveCatching() } ?: return@webSocket
+                    val frame = next.getOrNull() ?: break
+                    if (frame !is Frame.Text) continue
+                    val message = try {
+                        kivoJson.decodeFromString(EventStreamMessage.serializer(), frame.readText())
+                    } catch (_: SerializationException) {
+                        continue
+                    }
+                    if (message is EventStreamMessage.Snapshot) {
+                        if (reconnect) mutableInvalidations.emit(Invalidation.Everything)
+                        opened = true
+                        reconnect = false
+                        continue
+                    }
+                    invalidationOf(message)?.let { mutableInvalidations.emit(it) }
                 }
-                if (message is EventStreamMessage.Snapshot) {
-                    if (reconnect) mutableInvalidations.emit(Invalidation.Everything)
-                    opened = true
-                    reconnect = false
-                    continue
-                }
-                invalidationOf(message)?.let { mutableInvalidations.emit(it) }
+                reason = closeReason.await()
             }
-            reason = closeReason.await()
+            reason
         }
-        return reason
+        val handshake = launch {
+            if (withTimeoutOrNull(HANDSHAKE_TIMEOUT) { openedNow.await() } == null && openedNow.complete(false)) {
+                job.cancel()
+            }
+        }
+        try {
+            job.await()
+        } catch (e: CancellationException) {
+            ensureActive()
+            if (openedNow.isCompleted && !openedNow.await()) null else throw e
+        } finally {
+            handshake.cancel()
+        }
     }
 }
+
+/** How long a WebSocket connect and HTTP upgrade may take before retrying. */
+private val HANDSHAKE_TIMEOUT = 15.seconds
 
 /** What a screen refetches, from the live events. */
 internal sealed interface Invalidation {

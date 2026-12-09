@@ -177,8 +177,8 @@ internal class ServerAddress(
         val before = mutableCurrent.value
         val asked = done.value
         return lock.withLock {
-            // One done since this was asked has answered it.
-            if (done.value != asked) return@withLock mutableCurrent.value != before
+            // One done on this network epoch since this was asked has answered it.
+            if (done.value != asked && pickedOn.value == network.now) return@withLock mutableCurrent.value != before
             val unproven = change == AddressChange.Untrusted && pickedOn.value != network.now
             if (change != AddressChange.Network && !unproven && lastPick.elapsedNow() < rest) return@withLock false
             val current = mutableCurrent.value
@@ -227,13 +227,16 @@ internal class ServerAddress(
     private fun picked(on: Proven) {
         lastPick = time.markNow()
         done.update { it + 1 }
-        if (tokens.value == on.token) pickedOn.value = on.epoch
+        if (tokens.value == on.token && on.epoch == network.now) pickedOn.value = on.epoch
     }
 
     /** Moves to [to], which answered a pick begun [on] a network, as one trusted there; whether it moved. */
     private fun move(to: String?, on: Proven): Boolean {
         if (to == null) return false
-        if (!isSecure(to) && tokens.value == on.token) proven.value = on.copy(address = to)
+        if (!isSecure(to)) {
+            if (on.epoch != network.now || on.token != tokens.value) return false
+            proven.value = on.copy(address = to)
+        }
         if (to == mutableCurrent.value) return false
         mutableCurrent.value = to
         return true

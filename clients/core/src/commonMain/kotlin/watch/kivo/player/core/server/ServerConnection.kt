@@ -36,6 +36,7 @@ import io.ktor.http.encodedPath
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -250,8 +251,11 @@ internal class ServerConnection(
 
     /** Ends this app's session on the server, where it can be reached, then forgets the token as [signOut] does. */
     suspend fun endSession() {
-        quietly { sessions.deleteCurrentSession() }
-        signOut()
+        try {
+            quietly { sessions.deleteCurrentSession() }
+        } finally {
+            withContext(NonCancellable) { signOut() }
+        }
     }
 
     /** Forgets the token and who it was for: the server said it's no longer valid, or the user signed out. */
@@ -312,10 +316,11 @@ internal class ServerConnection(
                             socketTimeoutMillis = wait.idle?.inWholeMilliseconds ?: HttpTimeoutConfig.INFINITE_TIMEOUT_MS
                         }
                     }
-                    if (header != null && ours) {
+                    val current = bearer
+                    if (header != null && current != null && ours) {
                         // The network may have changed since: it goes nowhere the token may not.
                         if (!address.carries(request.url)) throw UntrustedAddress()
-                        request.headers[HttpHeaders.Authorization] = header
+                        request.headers[HttpHeaders.Authorization] = current
                     }
                 }
                 // Only a 401 to the token held now: a late one to a replaced token, or to a
