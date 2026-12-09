@@ -6,7 +6,9 @@ import watch.kivo.player.api.result
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -36,21 +38,26 @@ internal class Availability(
     private val now: () -> Long,
     /** A download's plan, or null for one stored in a shape this app no longer reads. */
     private val plan: (Row) -> ServerDownload?,
-    private val delete: suspend (id: String) -> Unit,
+    private val delete: suspend (id: String) -> Boolean,
 ) {
+    /** Serializes availability checks so concurrent callers don't double-check or double-count deletions. */
+    private val checking = Mutex()
+
     /** Each download's latest catching up with the server, by download. */
     private val catchingUp = mutableMapOf<String, Job>()
 
     /** Runs the check if it's due. */
-    suspend fun checkIfDue() {
-        val s = server.value ?: return
+    suspend fun checkIfDue() = checking.withLock {
+        val s = server.value ?: return@withLock
         val last = q.serverCheck(s.connection.serverId).executeAsOneOrNull()?.checked_at ?: 0
-        if (now() - last < CHECK_EVERY.inWholeMilliseconds) return
-        checkNow()
+        if (now() - last in 0 until CHECK_EVERY.inWholeMilliseconds) return@withLock
+        checkLocked()
     }
 
     /** Runs the check however recently the server was last asked. */
-    suspend fun checkNow() {
+    suspend fun checkNow() = checking.withLock { checkLocked() }
+
+    private suspend fun checkLocked() {
         val s = server.value ?: return
         val serverId = s.connection.serverId
         val rows = q.downloads(serverId).executeAsList().mapNotNull { row -> plan(row)?.let { row to it } }
@@ -60,8 +67,9 @@ internal class Availability(
             s.connection.downloads.checkDownloads(DownloadCheck(rows.map { (row, plan) -> DownloadRef(workId = row.work_id, versionId = plan.versionId) })).result().items
         }
         val gone = rows.filterIndexed { i, _ -> answers.getOrNull(i)?.available == false }
-        for ((row, _) in gone) delete(row.id)
-        lock.withLock { q.checked(serverId, now(), gone.size.toLong()) }
+        var removed = 0L
+        for ((row, _) in gone) if (delete(row.id)) removed++
+        lock.withLock { q.checked(serverId, now(), removed) }
     }
 
     /**
@@ -72,20 +80,25 @@ internal class Availability(
      */
     fun catchUp(s: DownloadServer, row: Row): Job {
         catchingUp[row.id]?.takeIf { it.isActive }?.let { return it }
-        val job = scope.launch {
-            s.reached()
-            quietly { outbox.send(s) }
-            quietly {
-                val state = s.connection.works.getWork(row.work_id).result().userState ?: return@quietly
-                val position = if (state.played) 0 else state.positionMs?.toLong() ?: return@quietly
-                q.transaction {
-                    val now = q.download(row.id).executeAsOneOrNull() ?: return@transaction
-                    if (now.position_ms == row.position_ms) q.setPosition(position, row.id)
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                s.reached()
+                quietly { outbox.send(s) }
+                quietly {
+                    val state = s.connection.works.getWork(row.work_id).result().userState ?: return@quietly
+                    val position = if (state.played) 0 else state.positionMs?.toLong() ?: return@quietly
+                    q.transaction {
+                        val now = q.download(row.id).executeAsOneOrNull() ?: return@transaction
+                        if (now.position_ms == row.position_ms) q.setPosition(position, row.id)
+                    }
                 }
+                quietly { checkIfDue() }
+            } finally {
+                if (catchingUp[row.id] === currentCoroutineContext()[Job]) catchingUp.remove(row.id)
             }
-            quietly { checkIfDue() }
         }
         catchingUp[row.id] = job
+        job.start()
         return job
     }
 }

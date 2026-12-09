@@ -120,6 +120,9 @@ internal class Downloads(
     /** The works being asked for now, each with the download it's becoming; changed under [lock]. */
     private val inFlight = MutableStateFlow<Map<String, Deferred<String>>>(emptyMap())
 
+    /** Downloads currently being re-asked on the server after a 404 or missing remote copy; changed under [lock]. */
+    private val reasking = mutableMapOf<String, Deferred<Unit>>()
+
     private val transfers = Transfers(
         q, lock, disk, transport, server, settings, scope, now, background,
         reread = ::reread,
@@ -128,7 +131,7 @@ internal class Downloads(
         completed = ::forgetFetched,
     )
     private val outbox = ProgressOutbox(q, now)
-    private val availability = Availability(q, lock, server, outbox, scope, now, ::readablePlan, ::delete)
+    private val availability = Availability(q, lock, server, outbox, scope, now, ::readablePlan, ::deleteRow)
     private val room = Storage(q, disk, server, transfers::received)
 
     /** The attached server's downloads, newest first. */
@@ -214,18 +217,26 @@ internal class Downloads(
      * is preparing goes on there.
      */
     suspend fun pause(id: String) {
-        val row = row(id) ?: return
-        if (row.state != DOWNLOADING) return
-        lock.withLock { q.setState(PAUSED, null, id) }
+        val paused = lock.withLock {
+            val row = row(id) ?: return@withLock false
+            if (row.state != DOWNLOADING) return@withLock false
+            q.setState(PAUSED, null, id)
+            true
+        }
+        if (!paused) return
         transfers.halt(id)
         transfers.release(id)
     }
 
     /** Resumes a paused download, each file from where it stopped, once it has a slot. */
     suspend fun resume(id: String) {
-        val row = row(id) ?: return
-        if (row.state != PAUSED) return
-        lock.withLock { q.setState(DOWNLOADING, null, id) }
+        val resumed = lock.withLock {
+            val row = row(id) ?: return@withLock false
+            if (row.state != PAUSED) return@withLock false
+            q.setState(DOWNLOADING, null, id)
+            true
+        }
+        if (!resumed) return
         transfers.startTransfers(id)
     }
 
@@ -325,7 +336,7 @@ internal class Downloads(
     private suspend fun ask(request: DownloadRequest): String {
         val s = attached()
         val c = s.connection
-        q.downloads(c.serverId).executeAsList().firstOrNull { it.work_id == request.workId }?.let {
+        q.downloadByWork(c.serverId, request.workId).executeAsOneOrNull()?.let {
             if (it.state == FAILED) retry(it.id)
             return it.id
         }
@@ -343,7 +354,7 @@ internal class Downloads(
         val episode = work.episode
         // A download of this work stored meanwhile stays; the server's copy asked for here goes, unless it's the same one.
         val existing = lock.withLock {
-            val stored = q.downloads(c.serverId).executeAsList().firstOrNull { it.work_id == work.id }
+            val stored = q.downloadByWork(c.serverId, work.id).executeAsOneOrNull()
             if (stored != null) return@withLock stored
             q.insertDownload(
                 Row(
@@ -376,7 +387,7 @@ internal class Downloads(
      * the server forgot is asked for afresh.
      */
     suspend fun retry(id: String) {
-        val row = row(id) ?: return
+        val row = lock.withLock { row(id) } ?: return
         if (readablePlan(row) == null) {
             renew(row)
             transfers.startTransfers(id)
@@ -392,7 +403,12 @@ internal class Downloads(
             null
         }
         if (d != null) {
-            lock.withLock { q.setServerState(QUEUED, null, null, null, row.plan, row.size_bytes, id) }
+            val updated = lock.withLock {
+                if (row(id) == null) return@withLock false
+                q.setServerState(QUEUED, null, null, null, row.plan, row.size_bytes, id)
+                true
+            }
+            if (!updated) return
             apply(id, d)
         } else {
             reask(row)
@@ -405,19 +421,25 @@ internal class Downloads(
      * and the server forgets its copy.
      */
     suspend fun delete(id: String) {
-        val row = row(id) ?: return
-        lock.withLock {
+        deleteRow(id)
+    }
+
+    private suspend fun deleteRow(id: String): Boolean {
+        val row = lock.withLock {
+            val existing = row(id) ?: return@withLock null
             transfers.cancel(q.files(id).executeAsList())
             q.transaction {
                 q.deleteFiles(id)
                 q.deleteDownload(id)
             }
             transfers.forget(id)
-        }
+            existing
+        } ?: return false
         transfers.release(id)
         withContext(background) { fs.deleteRecursively(dir(id)) }
-        val remote = row.remote_id ?: return
+        val remote = row.remote_id ?: return true
         quietly { server.value?.takeIf { it.connection.serverId == row.server_id }?.connection?.downloads?.deleteDownload(remote)?.check() }
+        return true
     }
 
     /**
@@ -430,7 +452,7 @@ internal class Downloads(
     }
 
     /** Whether the device keeps downloads of the server [serverId]. */
-    suspend fun has(serverId: String): Boolean = withContext(background) { q.downloads(serverId).executeAsList().isNotEmpty() }
+    suspend fun has(serverId: String): Boolean = withContext(background) { q.hasDownloads(serverId).executeAsOneOrNull() != null }
 
     /** Deletes every download of a server the app signed out of, with its outbox. */
     suspend fun forget(serverId: String) {
@@ -467,11 +489,11 @@ internal class Downloads(
         val s = server.value ?: return@withLock
         val rows = q.downloads(s.connection.serverId).executeAsList().filter { (it.state == QUEUED || it.state == CONVERTING) && readablePlan(it) != null }
         if (rows.isEmpty()) return@withLock
-        refreshedAt = now()
         val listed = s.connection.downloads.listDownloads().result().items.associateBy { it.id }
+        refreshedAt = now()
         for (row in rows) {
             val d = row.remote_id?.let { listed[it] }
-            if (d == null) reask(row) else apply(row.id, d)
+            if (d == null) quietly { reask(row) } else apply(row.id, d)
         }
         // Once all are taken in, so the slots go in order.
         for (row in rows) transfers.startTransfers(row.id)
@@ -520,8 +542,8 @@ internal class Downloads(
     /** [workId] as it was downloaded, when the attached server's download of it is ready; null otherwise. */
     suspend fun storedWork(workId: String): WorkDetail? {
         val s = server.value ?: return null
-        val row = withContext(background) { q.downloads(s.connection.serverId).executeAsList() }
-            .firstOrNull { it.work_id == workId && it.state == READY } ?: return null
+        val row = withContext(background) { q.downloadByWork(s.connection.serverId, workId).executeAsOneOrNull() }
+            ?.takeIf { it.state == READY } ?: return null
         return readableWork(row)
     }
 
@@ -533,8 +555,8 @@ internal class Downloads(
      */
     suspend fun playable(workId: String): OfflinePlay? {
         val s = server.value ?: return null
-        val row = q.downloads(s.connection.serverId).executeAsList()
-            .firstOrNull { it.work_id == workId && it.state == READY && readablePlan(it) != null } ?: return null
+        val row = q.downloadByWork(s.connection.serverId, workId).executeAsOneOrNull()
+            ?.takeIf { it.state == READY && readablePlan(it) != null && readableWork(it) != null } ?: return null
         return try {
             offline(row.id)
         } catch (_: NoSuchElementException) {
@@ -573,22 +595,57 @@ internal class Downloads(
      * after it fails with the server's reason.
      */
     private suspend fun reask(row: Row) {
-        val s = attached()
+        val mine = CompletableDeferred<Unit>()
+        val pending = lock.withLock {
+            val active = reasking[row.id]
+            if (active == null) reasking[row.id] = mine
+            active
+        }
+        if (pending != null) {
+            pending.await()
+            return
+        }
+        try {
+            reaskOnce(row)
+            mine.complete(Unit)
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e)
+            throw e
+        } finally {
+            withContext(NonCancellable) { lock.withLock { reasking.remove(row.id) } }
+        }
+    }
+
+    private suspend fun reaskOnce(row: Row) {
+        val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return
         val d = try {
             create(s, DownloadRequest(row.work_id, row.asked_version, row.asked_audio, row.asked_subtitle), row.quality)
         } catch (e: DownloadRefusedException) {
-            lock.withLock { q.setState(FAILED, e.reason, row.id) }
+            lock.withLock { if (row(row.id) != null) q.setState(FAILED, e.reason, row.id) }
+            transfers.halt(row.id)
+            transfers.release(row.id)
             return
         } catch (e: ProblemException) {
             if (e.status != 404) throw e
             quietly { availability.checkNow() }
-            lock.withLock { q.setState(FAILED, e.problem?.reason ?: e.code, row.id) }
+            lock.withLock { if (row(row.id) != null) q.setState(FAILED, e.problem?.reason ?: e.code, row.id) }
+            transfers.halt(row.id)
+            transfers.release(row.id)
             return
         }
-        lock.withLock {
+        val kept = lock.withLock {
+            val current = row(row.id)
+            if (current == null || current.remote_id != row.remote_id) return@withLock false
             q.setRemote(d.id, row.id)
-            q.setServerState(QUEUED, null, null, null, row.plan, row.size_bytes, row.id)
+            q.setServerState(QUEUED, null, null, null, current.plan, current.size_bytes, row.id)
+            true
         }
+        if (!kept) {
+            quietly { s.connection.downloads.deleteDownload(d.id).check() }
+            return
+        }
+        transfers.halt(row.id, keepArtwork = true)
+        transfers.release(row.id)
         apply(row.id, d)
     }
 
@@ -616,36 +673,44 @@ internal class Downloads(
      * failed, or ready, when its files are listed to fetch, any already
      * here and unchanged kept.
      */
-    private suspend fun apply(id: String, d: ServerDownload) = lock.withLock {
-        val row = q.download(id).executeAsOneOrNull() ?: return@withLock
-        if (row.state == READY || row.state == DOWNLOADING && d.state == "ready" && row.plan == planJson(d)) return@withLock
-        val plan = planJson(d)
-        when (d.state) {
-            "queued" -> q.setServerState(QUEUED, null, null, null, plan, d.sizeBytes, id)
-            "preparing" -> q.setServerState(CONVERTING, d.progress, d.remainingMs?.toLong(), null, plan, d.sizeBytes, id)
-            "failed" -> q.setServerState(FAILED, null, null, d.reason ?: "transcodeFailed", plan, d.sizeBytes, id)
-            "ready" -> {
-                val kept = q.files(id).executeAsList().associateBy { it.name }
-                val files = filesOf(id, d)
-                // A file an earlier plan named that this one doesn't goes, so it neither takes room nor counts as here.
-                val dropped = kept.values.filter { it.role != ARTWORK && files.none { f -> f.name == it.name } }
-                q.transaction {
-                    for (f in dropped) q.deleteFile(id, f.name)
-                    for (f in files) {
-                        val old = kept[f.name]
-                        q.insertFile(if (old != null && old.state == DONE && old.size_bytes == f.size_bytes && old.sha256 == f.sha256) old else f)
+    private suspend fun apply(id: String, d: ServerDownload) {
+        val leftDownloading = lock.withLock {
+            val row = q.download(id).executeAsOneOrNull() ?: return@withLock null
+            if (row.state == READY || row.state == DOWNLOADING && d.state == "ready" && row.plan == planJson(d)) return@withLock null
+            val plan = planJson(d)
+            when (d.state) {
+                "queued" -> q.setServerState(QUEUED, null, null, null, plan, d.sizeBytes, id)
+                "preparing" -> q.setServerState(CONVERTING, d.progress, d.remainingMs?.toLong(), null, plan, d.sizeBytes, id)
+                "failed" -> q.setServerState(FAILED, null, null, d.reason ?: "transcodeFailed", plan, d.sizeBytes, id)
+                "ready" -> {
+                    val kept = q.files(id).executeAsList().associateBy { it.name }
+                    val files = filesOf(id, d)
+                    // A file an earlier plan named that this one doesn't goes, so it neither takes room nor counts as here.
+                    val dropped = kept.values.filter { it.role != ARTWORK && files.none { f -> f.name == it.name } }
+                    q.transaction {
+                        for (f in dropped) q.deleteFile(id, f.name)
+                        for (f in files) {
+                            val old = kept[f.name]
+                            q.insertFile(if (old != null && old.state == DONE && old.size_bytes == f.size_bytes && old.sha256 == f.sha256) old else f)
+                        }
+                        q.setServerState(if (row.state == PAUSED) PAUSED else DOWNLOADING, null, null, null, plan, d.sizeBytes, id)
                     }
-                    q.setServerState(if (row.state == PAUSED) PAUSED else DOWNLOADING, null, null, null, plan, d.sizeBytes, id)
+                    for (f in dropped) transfers.discard(f)
                 }
-                for (f in dropped) transfers.discard(f)
             }
+            if (row.state == DOWNLOADING && d.state != "ready") d.state else null
+        }
+        if (leftDownloading != null) {
+            transfers.halt(id, keepArtwork = leftDownloading != "failed")
+            transfers.release(id)
         }
     }
 
     /** Reads a download again from the server and takes in where it is, as when an original may have changed there. */
     private suspend fun reread(id: String) {
         val row = row(id) ?: return
-        row.remote_id?.let { apply(id, attached().connection.downloads.getDownload(it).result()) }
+        val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return
+        row.remote_id?.let { apply(id, s.connection.downloads.getDownload(it).result()) }
     }
 
     /** A download's row with its stored plan and a book's authors read. */
@@ -751,7 +816,6 @@ internal class Downloads(
 
         // A file's.
         const val WAITING = "waiting"
-        const val TRANSFERRING = "transferring"
         const val DONE = "done"
 
         // Its roles.

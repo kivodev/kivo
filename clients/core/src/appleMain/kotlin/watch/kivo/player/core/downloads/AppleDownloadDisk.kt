@@ -22,6 +22,7 @@ import platform.Foundation.NSNumber
 import platform.Foundation.NSURL
 import platform.Foundation.NSURLIsExcludedFromBackupKey
 import platform.posix.fclose
+import platform.posix.ferror
 import platform.posix.fopen
 import platform.posix.fread
 
@@ -54,6 +55,7 @@ internal class AppleDownloadDisk(override val folder: String) : DownloadDisk {
                     if (read.toLong() == 0L) break
                     CC_SHA256_Update(ctx.ptr, pinned.addressOf(0), read.convert())
                 }
+                if (ferror(file) != 0) throw IllegalStateException("read failed for $path")
             }
         } finally {
             fclose(file)

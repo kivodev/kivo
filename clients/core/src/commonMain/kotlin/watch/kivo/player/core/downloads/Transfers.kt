@@ -9,13 +9,13 @@ import watch.kivo.player.core.downloads.Downloads.Companion.PART
 import watch.kivo.player.core.downloads.Downloads.Companion.PAUSED
 import watch.kivo.player.core.downloads.Downloads.Companion.QUEUED
 import watch.kivo.player.core.downloads.Downloads.Companion.READY
-import watch.kivo.player.core.downloads.Downloads.Companion.TRANSFERRING
 import watch.kivo.player.core.downloads.Downloads.Companion.inOrder
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.DeviceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,6 +76,9 @@ internal class Transfers(
     /** Failed transfers waiting to start again, and how often each has failed, by transfer. */
     private val retries = mutableMapOf<String, Job>()
     private val attempts = mutableMapOf<String, Int>()
+
+    /** Transfers currently being verified by [arrived], guarded by [lock]. */
+    private val checking = mutableSetOf<String>()
 
     /** What transfers wait for: the device's network, and whether cellular downloads are allowed. */
     private val mutableConditions = MutableStateFlow(Conditions())
@@ -189,6 +192,10 @@ internal class Transfers(
                 if (fs.exists(disk.path(f))) arrived(row.id, f.name) else if (f.role == ARTWORK) start(row, f)
             }
         }
+        if (s.connection.transferBase() == null) {
+            holdUntrusted()
+            return
+        }
         val rows = q.downloads(s.connection.serverId).executeAsList().filter { it.state == DOWNLOADING }
         val under = inOrder(rows).filter { row -> q.files(row.id).executeAsList().any { it.role != ARTWORK && it.state != DONE && it.transferId in running } }
         val held = admitting.withLock {
@@ -271,53 +278,71 @@ internal class Transfers(
     }
 
     private suspend fun start(row: Row, f: FileRow) {
-        val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return
-        if (row.state == PAUSED) return
-        // Artwork comes at once; the rest only while the download holds a slot.
-        if (f.role != ARTWORK && row.id !in mutableSlots.value) return
-        // Only where the token may go; with none now, it starts once one is proven.
-        val url = s.connection.apiUrl(s.connection.transferBase() ?: return, f.url)
-        fs.createDirectories(disk.dir(row.id))
-        retries.remove(f.transferId)?.cancel()
-        mutableLive.update { all -> all[row.id]?.let { all + (row.id to it.copy(failing = it.failing - f.name)) } ?: all }
-        q.setFileState(TRANSFERRING, f.received_bytes, f.download_id, f.name)
-        transport.start(
-            TransferRequest(
-                id = f.transferId,
-                url = url,
-                authorization = s.connection.authorization(url),
-                destination = disk.path(f).toString(),
-                cellular = settings().cellularDownloads,
-            ),
-        )
+        val cellular = settings().cellularDownloads
+        lock.withLock {
+            val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return@withLock
+            val latest = row(row.id) ?: return@withLock
+            if (latest.server_id != s.connection.serverId || latest.state == PAUSED) return@withLock
+            if (latest.state != DOWNLOADING && (f.role != ARTWORK || (latest.state != QUEUED && latest.state != CONVERTING))) return@withLock
+            val file = q.files(row.id).executeAsList().firstOrNull { it.name == f.name } ?: return@withLock
+            if (file.state == DONE) return@withLock
+            // Artwork comes at once; the rest only while the download holds a slot.
+            if (file.role != ARTWORK && latest.id !in mutableSlots.value) return@withLock
+            // Only where the token may go; with none now, it starts once one is proven.
+            val url = s.connection.apiUrl(s.connection.transferBase() ?: return@withLock, file.url)
+            fs.createDirectories(disk.dir(latest.id))
+            retries.remove(file.transferId)?.cancel()
+            mutableLive.update { all -> all[latest.id]?.let { all + (latest.id to it.copy(failing = it.failing - file.name)) } ?: all }
+            transport.start(
+                TransferRequest(
+                    id = file.transferId,
+                    url = url,
+                    authorization = s.connection.authorization(url),
+                    destination = disk.path(file).toString(),
+                    cellular = cellular,
+                ),
+            )
+        }
     }
 
     /** A file is here: checked, kept, and with the last, the download is ready; or fetched again. */
     private suspend fun arrived(id: String, name: String) {
-        val f = q.files(id).executeAsList().firstOrNull { it.name == name } ?: return
-        if (f.state == DONE) return
-        val path = disk.path(f)
-        val size = fs.metadataOrNull(path)?.size
-        val sizeOk = size != null && (f.size_bytes?.let { it == size } ?: (size > 0))
-        val hashOk = sizeOk && (f.sha256 == null || withContext(background) { disk.sha256(path.toString()) } == f.sha256)
-        if (sizeOk && hashOk) {
-            attempts.remove(f.transferId)
-            lock.withLock { q.setFileState(DONE, size, id, name) }
-            mutableLive.update { all -> all[id]?.let { all + (id to it.copy(received = it.received - name, failing = it.failing - name)) } ?: all }
-            complete(id)
-            return
+        val key = "$id/$name"
+        val f = lock.withLock {
+            if (!checking.add(key)) return
+            q.files(id).executeAsList().firstOrNull { it.name == name }?.takeUnless { it.state == DONE }
+                ?: run {
+                    checking.remove(key)
+                    return
+                }
         }
-        fs.delete(path, mustExist = false)
-        transport.cancel(f.transferId)
-        lock.withLock { q.rejectFile(id, name) }
-        if (f.rejected + 1 >= CHECKS) {
-            lock.withLock { q.setState(FAILED, DownloadStatus.CHECK_FAILED, id) }
-            release(id)
-            return
+        try {
+            val path = disk.path(f)
+            val size = fs.metadataOrNull(path)?.size
+            val sizeOk = size != null && (f.size_bytes?.let { it == size } ?: (size > 0))
+            val hashOk = sizeOk && (f.sha256 == null || withContext(background) { disk.sha256(path.toString()) } == f.sha256)
+            if (sizeOk && hashOk) {
+                attempts.remove(f.transferId)
+                lock.withLock { q.setFileState(DONE, size, id, name) }
+                mutableLive.update { all -> all[id]?.let { all + (id to it.copy(received = it.received - name, failing = it.failing - name)) } ?: all }
+                complete(id)
+                return
+            }
+            fs.delete(path, mustExist = false)
+            transport.cancel(f.transferId)
+            lock.withLock { q.rejectFile(id, name) }
+            if (f.rejected + 1 >= CHECKS) {
+                lock.withLock { q.setState(FAILED, DownloadStatus.CHECK_FAILED, id) }
+                halt(id)
+                release(id)
+                return
+            }
+            // An original may have changed on the server since: its size and validator are read again.
+            quietly { reread(id) }
+            row(id)?.let { row -> q.files(id).executeAsList().firstOrNull { it.name == name }?.let { start(row, it) } }
+        } finally {
+            withContext(NonCancellable) { lock.withLock { checking.remove(key) } }
         }
-        // An original may have changed on the server since: its size and validator are read again.
-        quietly { reread(id) }
-        row(id)?.let { row -> q.files(id).executeAsList().firstOrNull { it.name == name }?.let { start(row, it) } }
     }
 
     /**
@@ -333,6 +358,7 @@ internal class Transfers(
      */
     private suspend fun failed(id: String, name: String, status: Int) {
         val row = row(id) ?: return
+        if (server.value?.connection?.serverId != row.server_id) return
         if (row.state != DOWNLOADING && row.state != QUEUED && row.state != CONVERTING) return
         val f = q.files(id).executeAsList().firstOrNull { it.name == name } ?: return
         val key = f.transferId
@@ -352,7 +378,12 @@ internal class Transfers(
             416 -> {
                 transport.cancel(key)
                 fs.delete(disk.path(f), mustExist = false)
-                start(row, f)
+                if ((attempts[key] ?: 0) == 0) {
+                    attempts[key] = 1
+                    start(row, f)
+                } else {
+                    later(id, name)
+                }
             }
             401, 403 -> {
                 quietly { checkNow() }
@@ -378,9 +409,9 @@ internal class Transfers(
     }
 
     /** Stops a download's transfers, keeping what they fetched. */
-    fun halt(id: String) {
+    fun halt(id: String, keepArtwork: Boolean = false) {
         for (f in q.files(id).executeAsList()) {
-            if (f.state == DONE) continue
+            if (f.state == DONE || keepArtwork && f.role == ARTWORK) continue
             transport.stop(f.transferId)
             retries.remove(f.transferId)?.cancel()
         }
@@ -392,17 +423,21 @@ internal class Transfers(
         for (f in files) {
             transport.cancel(f.transferId)
             retries.remove(f.transferId)?.cancel()
+            attempts.remove(f.transferId)
         }
     }
 
     /** Forgets a download's progress: it's gone. */
     fun forget(id: String) {
+        attempts.keys.removeAll { it.startsWith("$id/") }
         mutableLive.update { it - id }
     }
 
     /** Cancels a file's transfer and deletes what of it is here, as a file a new plan no longer names. */
     fun discard(f: FileRow) {
         transport.cancel(f.transferId)
+        retries.remove(f.transferId)?.cancel()
+        attempts.remove(f.transferId)
         fs.delete(disk.path(f), mustExist = false)
     }
 
