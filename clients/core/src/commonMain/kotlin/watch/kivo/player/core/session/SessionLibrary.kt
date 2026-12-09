@@ -77,6 +77,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlin.concurrent.Volatile
 
 /**
  * What the session reads of the server's libraries ([KivoSession.library]):
@@ -102,7 +103,12 @@ class SessionLibrary internal constructor(
     private val seen = Known()
 
     /** The user's libraries as last read or kept, for a library's grid to open knowing its kind. */
+    @Volatile
     private var lastLibraries: List<Library> = emptyList()
+
+    init {
+        scope.launch { invalidations.collect(seen::forget) }
+    }
 
     fun home(): Flow<Load<Home>> = reachability.load(
         refreshing(invalidations, { it !is Invalidation.PlayEnded && it != Invalidation.DownloadsChanged }) {
@@ -220,11 +226,11 @@ class SessionLibrary internal constructor(
 
     @Throws(CancellationException::class)
     suspend fun addToList(listId: String, workId: String): Done<Unit> =
-        done { connection.works.addListWork(listId, ListWorkAdd(workId)).check() }
+        done { connection.works.addListWork(listId, ListWorkAdd(workId)).check().also { seen.forgetWork(workId) } }
 
     @Throws(CancellationException::class)
     suspend fun removeFromList(listId: String, workId: String): Done<Unit> =
-        done { connection.works.removeListWork(listId, workId).check() }
+        done { connection.works.removeListWork(listId, workId).check().also { seen.forgetWork(workId) } }
 
     /**
      * The libraries the user sees, in their order, read again as they change
@@ -372,19 +378,29 @@ class SessionLibrary internal constructor(
 
     internal fun libraryFilters(libraryId: String): Flow<LibraryFilters> =
         refreshing(invalidations, { it is Invalidation.WorkChanged || (it is Invalidation.LibraryChanged && libraryId in it.libraryIds) }) {
+            val kind = lastLibraries.firstOrNull { it.id == libraryId }?.kind
             coroutineScope {
-                val values = FILTER_FIELDS.map { field -> async { fieldValues(field, libraryId) } }
-                val narrators = async { connection.works.listWorkFieldValues("narrator", library = libraryId).result().items }
-                val collections = async { connection.libraries.listLibraryCollections(libraryId, null, 1).result().total > 0 }
-                val (genres, years, contentRatings, resolutions, dynamicRanges) = values.map { it.await() }
+                val fields = if (kind == LibraryKind.Audiobooks) AUDIOBOOK_FILTER_FIELDS else FILTER_FIELDS
+                val values = fields.map { field -> async { fieldValues(field, libraryId) } }
+                val narrators = if (kind == null || kind == LibraryKind.Audiobooks) {
+                    async { connection.works.listWorkFieldValues("narrator", library = libraryId).result().items }
+                } else {
+                    null
+                }
+                val collections = if (kind != LibraryKind.Audiobooks) {
+                    async { connection.libraries.listLibraryCollections(libraryId, null, 1).result().total > 0 }
+                } else {
+                    null
+                }
+                val resolved = values.map { it.await() }
                 LibraryFilters(
-                    genres,
-                    years.mapNotNull { it.toIntOrNull() },
-                    contentRatings,
-                    resolutions.map(Resolution::of).filter { it != Resolution.Unknown },
-                    dynamicRanges.mapNotNull(DynamicRange::of),
-                    narrators.await().map { PersonRef(it.value, it.name) },
-                    collections.await(),
+                    resolved[0],
+                    resolved[1].mapNotNull { it.toIntOrNull() },
+                    resolved.getOrElse(2) { emptyList() },
+                    resolved.getOrElse(3) { emptyList() }.map(Resolution::of).filter { it != Resolution.Unknown },
+                    resolved.getOrElse(4) { emptyList() }.mapNotNull(DynamicRange::of),
+                    narrators?.await()?.map { PersonRef(it.value, it.name) }.orEmpty(),
+                    collections?.await() == true,
                 )
             }
         }
@@ -405,12 +421,12 @@ class SessionLibrary internal constructor(
 
     @Throws(CancellationException::class)
     suspend fun setPlayed(workId: String, played: Boolean): Done<UserState> =
-        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result() }
+        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result().also { seen.forgetWork(workId) } }
 
     /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
     @Throws(CancellationException::class)
     suspend fun removeFromContinue(workId: String): Done<Unit> =
-        done { connection.works.removeFromContinue(workId).check() }
+        done { connection.works.removeFromContinue(workId).check().also { seen.forgetWork(workId) } }
 
     /** The marks a card's or a page's actions make, outliving the screen, and the failures among them to show. */
     val marks = WorkMarks(this, scope)
@@ -463,6 +479,9 @@ private const val CUSTOM_ORDER_PAGE = 200
 
 /** The fields of a library's filters, in [LibraryFilters]' order. */
 private val FILTER_FIELDS = listOf("genre", "year", "contentRating", "resolution", "dynamicRange")
+
+/** The non-narrator filter fields an audiobooks library uses. */
+private val AUDIOBOOK_FILTER_FIELDS = listOf("genre", "year")
 
 /**
  * The user's marks on works, for any screen: played, on a list, and out of

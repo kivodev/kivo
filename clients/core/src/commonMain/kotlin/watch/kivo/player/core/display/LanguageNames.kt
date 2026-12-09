@@ -26,8 +26,9 @@ internal data class LanguageNames(
      * or "null" is [unknown].
      */
     fun name(tag: String?, unknown: String): String {
-        if (tag.isNullOrBlank() || tag.trim().equals("null", ignoreCase = true)) return unknown
-        var (language, script, region) = split(tag) ?: return tag
+        val trimmed = tag?.trim()
+        if (trimmed.isNullOrEmpty() || trimmed.equals("null", ignoreCase = true)) return unknown
+        var (language, script, region) = split(trimmed) ?: return trimmed
         aliases[language]?.let { alias ->
             val (l, s, r) = split(alias) ?: return@let
             language = l

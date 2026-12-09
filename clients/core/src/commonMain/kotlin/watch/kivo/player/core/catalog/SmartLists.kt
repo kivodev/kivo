@@ -165,7 +165,10 @@ data class RuleDraft(
             else -> values.all(::validValue)
         }
 
-    internal fun toRule() = Rule(field, op, values.ifEmpty { null })
+    internal fun toRule(): Rule {
+        val normalized = if (type == WorkFieldType.Number) values.map { it.trim() } else values
+        return Rule(field, op, normalized.ifEmpty { null })
+    }
 
     /** A new field keeps the rule's operator if it has it, its first if not; the values start over. */
     fun withField(field: WorkField): RuleDraft {
@@ -184,7 +187,7 @@ data class RuleDraft(
     private fun validValue(value: String): Boolean = when {
         SmartLists.isPeriod(op) -> PERIOD_FORM.matches(value)
         type == WorkFieldType.Number -> NUMBER_FORM.matches(value.trim()) && value.trim().toDouble().isFinite()
-        type == WorkFieldType.Date -> DATE_FORM.matches(value)
+        type == WorkFieldType.Date -> isValidDate(value)
         else -> value.isNotBlank()
     }
 }
@@ -275,6 +278,20 @@ private val NEW_LIST_KINDS = listOf(WorkKind.Movie)
 private val PERIOD_FORM = Regex("P[1-9][0-9]{0,3}[DWMY]")
 private val DATE_FORM = Regex("[0-9]{4}-[0-9]{2}-[0-9]{2}")
 private val NUMBER_FORM = Regex("[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+private fun isValidDate(value: String): Boolean {
+    if (!DATE_FORM.matches(value)) return false
+    val year = value.substring(0, 4).toInt()
+    val month = value.substring(5, 7).toInt()
+    val day = value.substring(8, 10).toInt()
+    val maxDay = when (month) {
+        1, 3, 5, 7, 8, 10, 12 -> 31
+        4, 6, 9, 11 -> 30
+        2 -> if (year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)) 29 else 28
+        else -> return false
+    }
+    return day in 1..maxDay
+}
 
 /** An empty slot for each exact value, none where any number is taken. */
 private fun slots(arity: Int): List<String> = if (arity > 0) List(arity) { "" } else emptyList()

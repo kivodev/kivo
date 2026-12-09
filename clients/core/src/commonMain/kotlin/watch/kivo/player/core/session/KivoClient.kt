@@ -223,6 +223,8 @@ class KivoClient internal constructor(
     fun changeServer() {
         opening?.cancel()
         (state.value as? AppState.SignedIn)?.session?.close()
+        autoplay.enabled = true
+        autoplay.reset()
         mutableState.value = AppState.SignedOut(null)
     }
 
@@ -277,11 +279,15 @@ class KivoClient internal constructor(
     /** Signed in: shows [session]'s server until it's signed out, then signs in to it again. */
     private fun show(session: KivoSession) {
         (state.value as? AppState.SignedIn)?.session?.takeIf { it !== session }?.close()
+        autoplay.enabled = true
+        autoplay.reset()
         mutableState.value = AppState.SignedIn(session)
         // Who the app is signed in as, read as the server opens, or once it answers; the stored user shows until then.
         session.scope.launch { quietly { session.awaitReachable() } }
         session.scope.launch {
             session.awaitSignOut()
+            autoplay.enabled = true
+            autoplay.reset()
             mutableState.value = AppState.SignedOut(session.savedServer.value)
             session.close()
         }

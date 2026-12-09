@@ -37,7 +37,7 @@ class SessionAccount internal constructor(
     private val scope: CoroutineScope,
 ) {
     @Throws(Exception::class)
-    suspend fun currentUser(): CurrentUser = connection.users.getCurrentUser().result().also { connection.keep(it) }
+    suspend fun currentUser(): CurrentUser = connection.users.getCurrentUser().result().also { connection.keep(it) }.also(::follow)
 
     /** Changes the audio and subtitle preferences [update] gives, leaving the rest; up next in every player follows its autoplay. */
     @Throws(CancellationException::class)
@@ -77,7 +77,7 @@ class SessionAccount internal constructor(
 
     /** Reads the user again for up next, as its autoplay may have changed on another device; a failed read keeps the last. */
     internal fun readAutoplay() {
-        scope.launch { quietly { follow(currentUser()) } }
+        scope.launch { quietly { currentUser() } }
     }
 
     /**

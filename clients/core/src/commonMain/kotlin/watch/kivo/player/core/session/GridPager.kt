@@ -182,6 +182,8 @@ class GridPager internal constructor(
     }
 
     private fun answered(page: Int, answer: GridPage) {
+        val currentTotal = total
+        if (page != 0 && currentTotal != null && page * pageSize >= currentTotal) return
         known.readGrid(answer.items)
         if (page == 0) {
             known.readGridStart(key, answer)
@@ -189,6 +191,14 @@ class GridPager internal constructor(
             total = count
             letters = answer.letters.orEmpty()
             pages.keys.removeAll { it * pageSize >= count && it != 0 }
+            for ((p, job) in reading.toList()) {
+                if (p != 0 && p * pageSize >= count) {
+                    job.cancel()
+                    reading.remove(p)
+                }
+            }
+            val lastPage = maxOf(0, (count - 1) / pageSize)
+            window = window.first.coerceIn(0, lastPage)..window.last.coerceIn(0, lastPage)
             firstAnswer.complete(Unit)
         }
         // A page that reads as it was keeps its value, so a client sees nothing new to draw.
@@ -200,6 +210,8 @@ class GridPager internal constructor(
     /** A read failed: the page shows why, unless it has an answer already. */
     private fun failed(page: Int, problem: RequestProblem) {
         if (page == 0) firstAnswer.complete(Unit)
+        val currentTotal = total
+        if (page != 0 && currentTotal != null && page * pageSize >= currentTotal) return
         if (pages[page] is Load.Loaded) return
         pages[page] = Load.Failed(problem)
         publish()

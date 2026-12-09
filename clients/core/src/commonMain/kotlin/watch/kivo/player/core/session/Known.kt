@@ -12,6 +12,7 @@ import watch.kivo.player.api.models.SearchResults
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.catalog.summary
+import watch.kivo.player.core.server.Invalidation
 
 /**
  * A person's or book series' page as the lists read so far name it, for the
@@ -118,6 +119,51 @@ internal class Known {
         read(bookSeries.items)
     }
 
+    /** Drops cached summaries and pages that [invalidation] made stale. */
+    fun forget(invalidation: Invalidation) {
+        when (invalidation) {
+            Invalidation.Everything -> {
+                summaries.clear()
+                works.clear()
+                people.clear()
+                series.clear()
+                collections.clear()
+                collectionCards.clear()
+                gridStarts.clear()
+            }
+            is Invalidation.WorkChanged -> forgetWork(invalidation.workId)
+            is Invalidation.UserStateChanged -> {
+                for (id in invalidation.workIds) {
+                    works.remove(id)
+                    summaries.remove(id)
+                }
+                // An episode's played state can change its series' nextUp and counts.
+                works.removeWhere { _, detail -> detail.series != null }
+                collections.clear()
+                people.clear()
+                series.clear()
+            }
+            Invalidation.ListsChanged -> {
+                works.clear()
+                gridStarts.removeWhere { key, _ -> key.startsWith("list ") }
+            }
+            is Invalidation.LibraryChanged -> {
+                gridStarts.clear()
+                collections.clear()
+                people.clear()
+                series.clear()
+            }
+            Invalidation.HomeChanged, Invalidation.DownloadsChanged, is Invalidation.PlayEnded -> Unit
+        }
+    }
+
+    /** Drops cached detail and summary for [id], plus cached series pages whose nextUp may have shifted. */
+    fun forgetWork(id: String) {
+        works.remove(id)
+        summaries.remove(id)
+        works.removeWhere { _, detail -> detail.series != null }
+    }
+
     /** Keeps names, each with the picture it was last seen with when this read has none. */
     private fun names(people: List<Heading> = emptyList(), series: List<Heading> = emptyList()) {
         personNames.put(people.map { it.id to it }) { old, new -> if (new.image == null && old.image != null) new.copy(image = old.image) else new }
@@ -153,5 +199,21 @@ private class Recent<V : Any>(private val capacity: Int) {
             oldest.next()
             oldest.remove()
         }
+    }
+
+    fun remove(id: String) {
+        values.remove(id)
+    }
+
+    fun removeWhere(predicate: (String, V) -> Boolean) {
+        val it = values.entries.iterator()
+        while (it.hasNext()) {
+            val entry = it.next()
+            if (predicate(entry.key, entry.value)) it.remove()
+        }
+    }
+
+    fun clear() {
+        values.clear()
     }
 }
