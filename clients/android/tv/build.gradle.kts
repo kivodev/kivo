@@ -5,7 +5,6 @@ plugins {
     kotlin("plugin.compose")
 }
 
-val media3Version = "1.11.1"
 val lifecycleVersion = "2.11.0"
 val coilVersion = "3.6.3"
 
@@ -75,8 +74,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:$lifecycleVersion")
     // Sections of a system trace, where a benchmark or Perfetto looks for them.
     implementation("androidx.tracing:tracing-ktx:1.3.0")
-
-    implementation("androidx.media3:media3-ui:$media3Version")
 
     // Watch Next on the Android TV and Google TV home screen, refreshed in the background.
     implementation("androidx.tvprovider:tvprovider:1.1.0")

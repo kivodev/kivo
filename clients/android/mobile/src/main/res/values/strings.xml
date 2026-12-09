@@ -496,12 +496,6 @@
     <string name="mobile_on_home_network">On your home network</string>
     <string name="mobile_not_on_home_network">Not on your home network</string>
     <string name="mobile_just_now">Just now</string>
-    <string name="mobile_platform_android_tv">Android TV</string>
-    <string name="mobile_platform_apple_tv">Apple TV</string>
-    <string name="mobile_platform_iphone">iPhone</string>
-    <string name="mobile_platform_ipad">iPad</string>
-    <string name="mobile_platform_android_phone">Android phone</string>
-    <string name="mobile_platform_browser">Browser</string>
 
     <!-- Settings -->
     <string name="mobile_settings">Settings</string>

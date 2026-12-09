@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.mmcdole.kivo.android.settings.label
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mmcdole.kivo.android.ServerSession
@@ -218,12 +219,4 @@ private fun context(device: PendingDevice): String {
 
 /** The platforms a client says it runs on, for people. */
 @Composable
-fun platformName(platform: ClientPlatform?): String? = when (platform) {
-    ClientPlatform.AndroidTv -> stringResource(R.string.mobile_platform_android_tv)
-    ClientPlatform.AppleTv -> stringResource(R.string.mobile_platform_apple_tv)
-    ClientPlatform.IPhone -> stringResource(R.string.mobile_platform_iphone)
-    ClientPlatform.IPad -> stringResource(R.string.mobile_platform_ipad)
-    ClientPlatform.AndroidPhone -> stringResource(R.string.mobile_platform_android_phone)
-    ClientPlatform.Browser -> stringResource(R.string.mobile_platform_browser)
-    else -> null
-}
+fun platformName(platform: ClientPlatform?): String? = platform.label(LocalContext.current.resources)

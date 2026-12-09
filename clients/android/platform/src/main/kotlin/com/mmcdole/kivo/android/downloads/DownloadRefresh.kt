@@ -10,7 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import watch.kivo.player.core.session.AppState
 import com.mmcdole.kivo.android.HasAppGraph
-import kotlinx.coroutines.CancellationException
+import com.mmcdole.kivo.android.quietly
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -29,14 +29,8 @@ class DownloadRefresh(context: Context, params: WorkerParameters) : CoroutineWor
     override suspend fun doWork(): Result {
         val graph = (applicationContext as HasAppGraph).graph
         val signedIn = withTimeoutOrNull(OPEN_WAIT) { graph.core.state.first { it !is AppState.Starting } } as? AppState.SignedIn ?: return Result.success()
-        val pending = try {
-            // On the main thread, where the downloads run.
-            withContext(Dispatchers.Main) { signedIn.session.downloads?.startReady() } == true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            true
-        }
+        // On the main thread, where the downloads run.
+        val pending = quietly { withContext(Dispatchers.Main) { signedIn.session.downloads?.startReady() } == true } ?: true
         if (pending) schedule(applicationContext)
         return Result.success()
     }

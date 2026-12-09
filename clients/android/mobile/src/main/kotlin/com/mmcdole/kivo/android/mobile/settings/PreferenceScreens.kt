@@ -48,6 +48,8 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize
+import com.mmcdole.kivo.android.settings.languageChoices as platformLanguageChoices
+import com.mmcdole.kivo.android.settings.languageName
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.PlaybackPreferences
@@ -364,11 +366,7 @@ private fun LazyItemScope.OrderedSwitch(
 private fun languageChoices(): List<Choice<String?>> {
     val locale = LocalConfiguration.current.locales[0]
     return remember(locale) {
-        Locale.getISOLanguages()
-            .map { code -> Choice<String?>(Locale.forLanguageTag(code).toLanguageTag(), languageName(code, locale)) }
-            .filter { it.label.isNotBlank() && it.label != it.id }
-            .distinctBy { it.label }
-            .sortedBy { it.label.lowercase(locale) }
+        platformLanguageChoices(locale).map { Choice<String?>(it.tag, it.label) }
     }
 }
 
@@ -379,6 +377,3 @@ private fun withChosen(choices: List<Choice<String?>>, chosen: String?): List<Ch
     val locale = LocalConfiguration.current.locales[0]
     return choices.take(1) + Choice<String?>(chosen, languageName(chosen, locale)) + choices.drop(1)
 }
-
-private fun languageName(tag: String, locale: Locale): String =
-    Locale.forLanguageTag(tag).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }

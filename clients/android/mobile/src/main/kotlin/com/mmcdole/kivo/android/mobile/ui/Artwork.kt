@@ -19,6 +19,7 @@ import coil3.size.Dimension
 import coil3.size.Size
 import com.mmcdole.kivo.android.Blurhash
 import com.mmcdole.kivo.android.ServerSession
+import com.mmcdole.kivo.android.artworkRequest
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import watch.kivo.player.api.models.ImageRef
 
@@ -52,7 +53,9 @@ fun Artwork(image: ImageRef?, width: Dp, modifier: Modifier = Modifier, contentS
     val loading = remember(image.blurhash) { image.blurhash?.let(Blurhash::averageColor)?.let { Color(it) } } ?: placeholder
     val blurred = remember(image.blurhash, blur) { if (blur) image.blurhash?.let(Blurhash::bitmap)?.let { BitmapPainter(it.asImageBitmap()) } else null }
     val request = remember(image.id, px) {
-        ImageRequest.Builder(context).data(session.session.imageUrl(image.id, px)).size(Size(px, Dimension.Undefined)).build()
+        artworkRequest(context, session, image.id, px) {
+            size(Size(px, Dimension.Undefined))
+        }
     }
     AsyncImage(
         model = request,

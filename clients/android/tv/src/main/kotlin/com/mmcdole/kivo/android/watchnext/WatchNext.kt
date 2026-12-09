@@ -20,6 +20,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import watch.kivo.player.core.session.AppState
 import com.mmcdole.kivo.android.HasAppGraph
+import com.mmcdole.kivo.android.quietly
 import watch.kivo.player.core.session.KivoSession
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.WorkKind
@@ -94,13 +95,8 @@ object WatchNext {
                 kept += ref.id
                 val file = File(art, ref.id)
                 if (!file.exists()) {
-                    try {
-                        file.writeBytes(session.bytes(session.imageUrl(ref.id, ARTWORK_WIDTH)))
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        // Without its artwork this time; fetched again at the next refresh.
-                    }
+                    // Without its artwork this time; fetched again at the next refresh.
+                    quietly { file.writeBytes(session.bytes(session.imageUrl(ref.id, ARTWORK_WIDTH))) }
                 }
                 ArtworkProvider.uri(context, ref.id).takeIf { file.exists() }
             }

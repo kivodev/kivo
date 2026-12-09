@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -197,15 +198,7 @@ private fun Answered(answered: LinkStep.Answered, onDone: () -> Unit) {
 
 /** A platform for people, such as "Android TV"; null for one this app doesn't know. */
 @Composable
-internal fun platformName(platform: ClientPlatform?): String? = when (platform) {
-    ClientPlatform.AndroidTv -> stringResource(R.string.platform_android_tv)
-    ClientPlatform.AppleTv -> stringResource(R.string.platform_apple_tv)
-    ClientPlatform.IPhone -> stringResource(R.string.platform_iphone)
-    ClientPlatform.IPad -> stringResource(R.string.platform_ipad)
-    ClientPlatform.AndroidPhone -> stringResource(R.string.platform_android_phone)
-    ClientPlatform.Browser -> stringResource(R.string.platform_browser)
-    else -> null
-}
+internal fun platformName(platform: ClientPlatform?): String? = platform.label(LocalContext.current.resources)
 
 /** When something happened, in words: "5 minutes ago". */
 internal fun relativeTime(at: Instant): String =

@@ -12,4 +12,11 @@
     <!-- The server's name, the oldest app it supports and the app's version. -->
     <string name="app_too_old_title">Update Kivo</string>
     <string name="app_too_old_sentence">%1$s needs Kivo %2$s or newer. You have %3$s.</string>
+    <!-- Client platform names shown when linking devices or listing sessions. -->
+    <string name="platform_android_tv">Android TV</string>
+    <string name="platform_apple_tv">Apple TV</string>
+    <string name="platform_iphone">iPhone</string>
+    <string name="platform_ipad">iPad</string>
+    <string name="platform_android_phone">Android phone</string>
+    <string name="platform_browser">Browser</string>
 </resources>

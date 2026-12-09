@@ -276,12 +276,6 @@
     <string name="device_signed_in">%1$s is signed in</string>
     <string name="device_not_signed_in">%1$s wasn\'t signed in</string>
     <string name="done">Done</string>
-    <string name="platform_android_tv">Android TV</string>
-    <string name="platform_apple_tv">Apple TV</string>
-    <string name="platform_iphone">iPhone</string>
-    <string name="platform_ipad">iPad</string>
-    <string name="platform_android_phone">Android phone</string>
-    <string name="platform_browser">Browser</string>
     <string name="display">Display</string>
     <string name="limited_by_server">Limited to %1$s by the server.</string>
     <string name="home_quality">Local network quality</string>

@@ -37,14 +37,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import androidx.compose.ui.graphics.toArgb
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.settings.ScreenSettings
-import com.mmcdole.kivo.android.settings.SubtitleBackground
-import com.mmcdole.kivo.android.settings.SubtitleSize
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.app.MobileNav
@@ -52,6 +48,8 @@ import com.mmcdole.kivo.android.mobile.app.PlayerRoute
 import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.cast.LocalCast
 import com.mmcdole.kivo.android.mobile.theme.space
+import com.mmcdole.kivo.android.player.applyKivoSubtitleStyle
+import com.mmcdole.kivo.android.player.bindKivoPlayer
 import com.mmcdole.kivo.android.player.LoadedPlayer
 import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.core.display.Display
@@ -62,7 +60,6 @@ import watch.kivo.player.core.player.PlayerStatus
 import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.session.PlayerExit
 import watch.kivo.player.core.settings.Quality
-import io.github.peerless2012.ass.media.widget.AssSubtitleView
 
 /**
  * The video player, full screen and landscape: the video and its
@@ -257,33 +254,12 @@ private fun Video(player: LoadedPlayer?, screen: ScreenSettings) {
             }
         },
         update = { view ->
-            if (view.player !== player?.player) {
-                view.player = player?.player
-                val subtitles = view.subtitleView ?: return@AndroidView
-                for (i in subtitles.childCount - 1 downTo 0) {
-                    if (subtitles.getChildAt(i) is AssSubtitleView) subtitles.removeViewAt(i)
-                }
-                player?.let { subtitles.addView(AssSubtitleView(view.context, it.ass)) }
-            }
-            view.subtitleView?.apply {
-                setFractionalTextSize(
-                    when (screen.subtitleSize) {
-                        SubtitleSize.Small -> 0.045f
-                        SubtitleSize.Large -> 0.07f
-                        SubtitleSize.Medium -> SubtitleView.DEFAULT_TEXT_SIZE_FRACTION
-                    },
-                )
-                setStyle(
-                    CaptionStyleCompat(
-                        AndroidColor.WHITE,
-                        if (screen.subtitleBackground == SubtitleBackground.Box) box else AndroidColor.TRANSPARENT,
-                        AndroidColor.TRANSPARENT,
-                        if (screen.subtitleBackground == SubtitleBackground.Shadow) CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW else CaptionStyleCompat.EDGE_TYPE_NONE,
-                        AndroidColor.BLACK,
-                        null,
-                    ),
-                )
-            }
+            view.bindKivoPlayer(player)
+            view.subtitleView?.applyKivoSubtitleStyle(
+                size = screen.subtitleSize,
+                background = screen.subtitleBackground,
+                boxColor = box,
+            )
         },
     )
 }

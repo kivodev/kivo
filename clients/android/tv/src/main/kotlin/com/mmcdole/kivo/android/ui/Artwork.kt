@@ -32,6 +32,7 @@ import coil3.request.allowHardware
 import coil3.request.crossfade
 import com.mmcdole.kivo.android.Blurhash
 import com.mmcdole.kivo.android.ServerSession
+import com.mmcdole.kivo.android.artworkRequest
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
@@ -91,16 +92,12 @@ internal fun ArtworkImage(image: ImageRef?, title: String, width: Dp) {
     val context = LocalContext.current
     // Over its average colour as it arrives; at once when it's already in memory.
     val request = remember(image.id, pixels) {
-        ImageRequest.Builder(context)
-            .data(session.session.imageUrl(image.id, pixels))
-            // Cached by the image, not its URL, which moves with the server's address.
-            .memoryCacheKey("${image.id}/$pixels")
-            .diskCacheKey("${image.id}/$pixels")
-            .crossfade(KivoTokens.Duration.fadeMs)
+        artworkRequest(context, session, image.id, pixels) {
+            crossfade(KivoTokens.Duration.fadeMs)
             // A screenful of cards draws faster from ordinary bitmaps; a backdrop
             // is one large image, kept in GPU memory rather than the app's heap.
-            .allowHardware(width > CardArtworkMaxWidth)
-            .build()
+            allowHardware(width > CardArtworkMaxWidth)
+        }
     }
     // Once it may load it keeps loading, whatever the list does next.
     val load = remember(request) { mutableStateOf(false) }

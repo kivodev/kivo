@@ -64,15 +64,7 @@ class ServerSession(val graph: AppGraph, val session: KivoSession) {
 
     /** Asks the server what it is again, as Try again does on a server the app doesn't work with. */
     fun checkCompatibility() {
-        scope.launch {
-            try {
-                session.serverInfo()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                // It stays as it last said it is.
-            }
-        }
+        scope.launch { quietly { session.serverInfo() } }
     }
 
     private val bookPlayback = lazy { BookPlayback(this) }

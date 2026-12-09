@@ -25,6 +25,7 @@ import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.session.MediaSession
 import com.mmcdole.kivo.android.ServerSession
+import com.mmcdole.kivo.android.quietly
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayTrack
@@ -111,13 +112,11 @@ class Media3Engine(
             field = value
             sessionPlayer?.episodesChanged()
         }
-    private var events: PlayerEngine.Events? = null
     private var job: Job? = null
-    private var ticker: Job? = null
-    private var ready = false
-    private var seeking = false
-    private var waiting = false
-    private var failed = false
+    private val bridge = ExoPlayerBridge(onTracks = {
+        applySubtitle()
+        applyAudio()
+    })
     private var subtitle: TrackShow = TrackShow.Off
 
     /** The stream index of the file's audio track to play; null for the player's own choice. */
@@ -140,7 +139,7 @@ class Media3Engine(
 
     override fun load(play: PlayStarted, events: PlayerEngine.Events) {
         unload()
-        this.events = events
+        bridge.attach(events)
         val externals = externalTracksOf(play)
         externalTrackIds = externals.map { it.trackId }.toSet()
         subtitle = TrackShow.Off
@@ -166,18 +165,13 @@ class Media3Engine(
             applySubtitle()
             applyAudio()
             onPlayer(built)
-            ticker = scope.launch {
-                while (isActive) {
-                    delay(250)
-                    if (built.player.isPlaying) this@Media3Engine.events?.onTime()
-                }
-            }
+            bridge.startTicker(scope, built.player)
         }
     }
 
     override fun unload() {
         job?.cancel()
-        ticker?.cancel()
+        bridge.reset()
         mediaSession?.release()
         mediaSession = null
         val releaseNow = withdraw == null
@@ -192,11 +186,6 @@ class Media3Engine(
         sessionPlayer = null
         loaded = null
         onPlayer(null)
-        events = null
-        ready = false
-        seeking = false
-        waiting = false
-        failed = false
     }
 
     override fun play() {
@@ -212,7 +201,7 @@ class Media3Engine(
             startMs = positionMs
             return
         }
-        seeking = true
+        bridge.markSeeking()
         player.seekTo(positionMs)
     }
 
@@ -228,14 +217,7 @@ class Media3Engine(
 
     private suspend fun font(url: String): ByteArray? {
         fonts[url]?.let { return it }
-        return try {
-            session.session.bytes(url).also { fonts[url] = it }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            // Drawn in the fallback font instead.
-            null
-        }
+        return quietly { session.session.bytes(url).also { fonts[url] = it } }
     }
 
     private fun build(audio: AudioSettings, frameRateMatching: Boolean): LoadedPlayer {
@@ -268,7 +250,7 @@ class Media3Engine(
         )
         player.setPlaybackSpeed(speed)
         ass.init(player)
-        player.addListener(listener)
+        player.addListener(bridge.listener)
         return LoadedPlayer(player, ass)
     }
 
@@ -336,65 +318,6 @@ class Media3Engine(
             is TrackShow.File -> own.firstOrNull { fileTrack(it, show.index) }
             is TrackShow.Stream -> own.getOrNull(show.position)
             else -> null
-        }
-    }
-
-    private val listener = object : Player.Listener {
-        override fun onPlaybackStateChanged(state: Int) {
-            val events = events ?: return
-            when (state) {
-                Player.STATE_READY -> {
-                    if (!ready) {
-                        ready = true
-                        events.onReady()
-                    } else if (seeking) {
-                        seeking = false
-                        events.onSeeked()
-                    }
-                    if (waiting) {
-                        waiting = false
-                        events.onPlaying()
-                    }
-                }
-                Player.STATE_BUFFERING -> if (ready && !seeking) {
-                    waiting = true
-                    events.onWaiting()
-                }
-                Player.STATE_ENDED -> events.onEnded()
-                else -> Unit
-            }
-        }
-
-        override fun onRenderedFirstFrame() {
-            if (seeking && ready) {
-                seeking = false
-                events?.onSeeked()
-            }
-        }
-
-        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-            val events = events ?: return
-            if (!ready) return
-            if (playWhenReady) {
-                events.onPlay()
-            } else if (reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
-                events.onPause()
-            }
-        }
-
-        override fun onIsPlayingChanged(isPlaying: Boolean) {
-            if (isPlaying) events?.onPlaying()
-        }
-
-        override fun onTracksChanged(tracks: Tracks) {
-            applySubtitle()
-            applyAudio()
-        }
-
-        override fun onPlayerError(error: PlaybackException) {
-            if (failed) return
-            failed = true
-            events?.onFailure(PlayerError(failureCode(error.errorCode, error.cause), "${error.errorCodeName}: ${error.message}"))
         }
     }
 }

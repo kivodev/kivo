@@ -2,9 +2,9 @@ package com.mmcdole.kivo.android.books
 
 import androidx.media3.common.MediaMetadata
 import com.mmcdole.kivo.android.ServerSession
+import com.mmcdole.kivo.android.quietly
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.session.BookPlayerModel
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -35,14 +35,8 @@ class BookPlayback(session: ServerSession) {
             model.state.map { it.work }.distinctUntilChanged { a, b -> a?.id == b?.id }.collectLatest { work ->
                 engine.metadata = work?.let(::metadataOf) ?: MediaMetadata.EMPTY
                 val cover = work?.images?.poster ?: return@collectLatest
-                val bytes = try {
-                    session.session.bytes(session.session.imageUrl(cover.id, COVER_PX))
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    // The notification shows the app's icon instead.
-                    return@collectLatest
-                }
+                val bytes = quietly { session.session.bytes(session.session.imageUrl(cover.id, COVER_PX)) }
+                    ?: return@collectLatest
                 engine.metadata = metadataOf(work).buildUpon().setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
             }
         }

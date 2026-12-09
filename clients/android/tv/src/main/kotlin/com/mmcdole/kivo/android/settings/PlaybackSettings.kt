@@ -128,7 +128,7 @@ internal fun AudioPage(session: ServerSession) {
     var picking by remember { mutableStateOf<Picking?>(null) }
     val pick: (Picking) -> Unit = { picking = it }
     val locale = LocalConfiguration.current.locales[0]
-    val languages = remember(locale) { languageChoices(locale) }
+    val languages = remember(locale) { languageOptions(locale) }
     val state = model.user
 
     SettingsPage(SettingsGroup.Audio, memory, initial = "audioLanguage".takeIf { state is Load.Loaded }) {
@@ -196,7 +196,7 @@ internal fun SubtitlesPage(session: ServerSession) {
     var picking by remember { mutableStateOf<Picking?>(null) }
     val pick: (Picking) -> Unit = { picking = it }
     val locale = LocalConfiguration.current.locales[0]
-    val languages = remember(locale) { languageChoices(locale) }
+    val languages = remember(locale) { languageOptions(locale) }
     val state = model.user
 
     SettingsPage(SettingsGroup.Subtitles, memory, initial = "subtitleMode".takeIf { state is Load.Loaded }) {
@@ -316,18 +316,8 @@ class LibrariesViewModel(private val session: ServerSession) : ViewModel() {
  * down (1) among those the TV lists, the others, such as audiobooks
  * libraries, staying where they are; [all] itself when there's none.
  */
-internal fun moved(all: List<Library>, id: String, by: Int): List<Library> {
-    val listed = tvLibraries(all)
-    val from = listed.indexOfFirst { it.id == id }
-    if (from < 0) return all
-    val other = listed.getOrNull(from + by) ?: return all
-    val a = all.indexOfFirst { it.id == id }
-    val b = all.indexOfFirst { it.id == other.id }
-    return all.toMutableList().apply {
-        this[a] = other
-        this[b] = listed[from]
-    }
-}
+internal fun moved(all: List<Library>, id: String, by: Int): List<Library> =
+    all.moved(tvLibraries(all), by) { it.id == id }
 
 /**
  * Home's rows, kept on the server: every row the user has, in order, though
@@ -487,12 +477,5 @@ internal fun LibrariesPage(session: ServerSession) {
 }
 
 /** Languages by name, from the platform's locale data, as BCP 47 tags. */
-private fun languageChoices(locale: Locale): List<Choice> =
-    Locale.getISOLanguages()
-        .map { code -> Choice(Locale.forLanguageTag(code).toLanguageTag(), languageName(code, locale)) }
-        .filter { it.label.isNotBlank() && it.label != it.id }
-        .distinctBy { it.label }
-        .sortedBy { it.label.lowercase(locale) }
-
-private fun languageName(tag: String, locale: Locale): String =
-    Locale.forLanguageTag(tag).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+private fun languageOptions(locale: Locale): List<Choice> =
+    languageChoices(locale).map { Choice(it.tag, it.label) }

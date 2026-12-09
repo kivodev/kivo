@@ -9,6 +9,7 @@ import com.mmcdole.kivo.android.settings.SubtitleBackground
 import com.mmcdole.kivo.android.settings.SubtitleSize
 import watch.kivo.player.api.models.CurrentUser
 import com.mmcdole.kivo.android.mobile.home.shownKinds
+import com.mmcdole.kivo.android.settings.moved
 import com.mmcdole.kivo.android.settings.movedRow
 import watch.kivo.player.api.models.HomeRowChange
 import watch.kivo.player.api.models.HomeRowInfo
@@ -385,7 +386,7 @@ class LibrariesSettingsViewModel(private val session: KivoSession) : ViewModel()
     fun pin(id: String, pinned: Boolean) = change { all -> all.map { if (it.id == id) it.copy(pinned = pinned) else it } }
 
     /** Moves the library [id] up ([by] -1) or down (1). */
-    fun move(id: String, by: Int) = change { all -> moved(all, all.indexOfFirst { it.id == id }, by) }
+    fun move(id: String, by: Int) = change { all -> all.moved(by = by) { it.id == id } }
 
     fun retry() {
         val again = retrying ?: return
@@ -405,12 +406,6 @@ class LibrariesSettingsViewModel(private val session: KivoSession) : ViewModel()
             mutableState.update { it.copy(failure = problem?.let(::sentence)) }
         }
     }
-}
-
-/** [all] with the item at [from] swapped with its neighbour up ([by] -1) or down (1); [all] itself past either end. */
-private fun <T> moved(all: List<T>, from: Int, by: Int): List<T> {
-    val to = from + by
-    return if (from < 0 || to !in all.indices) all else all.toMutableList().apply { add(to, removeAt(from)) }
 }
 
 /** A quality as Quality's menu names it, by the core's words. */

@@ -3,18 +3,26 @@ package com.mmcdole.kivo.android.settings
 import watch.kivo.player.api.models.HomeRowInfo
 
 /**
- * [all] with the row [id] swapped with the next one up ([by] -1) or down (1)
- * among [listed], the rows the editor lists, the others staying where they
- * are; [all] itself when there's none.
+ * Returns this list with the item matching [match] swapped with its neighbour
+ * up ([by] -1) or down (1) among [listed], leaving items outside [listed] in place.
  */
-fun movedRow(all: List<HomeRowInfo>, listed: List<HomeRowInfo>, id: String, by: Int): List<HomeRowInfo> {
-    val from = listed.indexOfFirst { it.id == id }
-    if (from < 0) return all
-    val other = listed.getOrNull(from + by) ?: return all
-    val a = all.indexOf(listed[from])
-    val b = all.indexOf(other)
-    return all.toMutableList().apply {
+fun <T> List<T>.moved(listed: List<T> = this, by: Int, match: (T) -> Boolean): List<T> {
+    val from = listed.indexOfFirst(match)
+    if (from < 0) return this
+    val other = listed.getOrNull(from + by) ?: return this
+    val a = indexOf(listed[from])
+    val b = indexOf(other)
+    if (a < 0 || b < 0) return this
+    return toMutableList().apply {
         this[a] = other
         this[b] = listed[from]
     }
 }
+
+/**
+ * [all] with the row [id] swapped with the next one up ([by] -1) or down (1)
+ * among [listed], the rows the editor lists, the others staying where they
+ * are; [all] itself when there's none.
+ */
+fun movedRow(all: List<HomeRowInfo>, listed: List<HomeRowInfo>, id: String, by: Int): List<HomeRowInfo> =
+    all.moved(listed, by) { it.id == id }
