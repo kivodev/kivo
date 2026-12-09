@@ -1,7 +1,9 @@
 package com.mmcdole.kivo.android
 
+import android.app.UiModeManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.provider.Settings
 import androidx.datastore.core.DataStore
@@ -38,8 +40,6 @@ class AndroidDevice(context: Context, appVersion: String) : Device {
 
     override val identity: ClientIdentity = AndroidIdentity(context, appVersion)
 
-    /** The language the app shows: the one its strings resolved to. */
-
     override val preferences: DataStore<Preferences> =
         PreferenceDataStoreFactory.create { File(context.filesDir, "datastore/kivo.preferences_pb") }
 
@@ -61,11 +61,19 @@ class AndroidDevice(context: Context, appVersion: String) : Device {
     }
 }
 
+/** Whether this device runs the TV interface: TV UI mode or the leanback feature. */
+fun isTvDevice(television: Boolean, leanback: Boolean): Boolean = television || leanback
+
+/** Whether this device is a TV. */
+fun isTvDevice(context: Context): Boolean = isTvDevice(
+    television = context.getSystemService(UiModeManager::class.java)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION,
+    leanback = context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK),
+)
+
 /** This app on this device, as every request to a server says it, [appVersion] being the version its requests name. */
 class AndroidIdentity(context: Context, override val appVersion: String) : ClientIdentity {
     override val app = "kivo-android"
-    override val platform =
-        if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)) ClientPlatform.AndroidTv else ClientPlatform.AndroidPhone
+    override val platform = if (isTvDevice(context)) ClientPlatform.AndroidTv else ClientPlatform.AndroidPhone
     override val osVersion: String = Build.VERSION.RELEASE
     override val deviceModel: String = Build.MODEL
 }

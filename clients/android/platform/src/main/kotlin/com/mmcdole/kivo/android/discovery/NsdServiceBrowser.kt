@@ -18,9 +18,10 @@ import kotlin.time.Duration.Companion.seconds
  * either way.
  */
 internal class NsdServiceBrowser(private val context: Context) : ServiceBrowser<NsdServiceInfo> {
-    private val nsd = context.getSystemService(NsdManager::class.java)
+    private val nsd: NsdManager? = context.getSystemService(NsdManager::class.java)
 
     override fun start(onFound: (NsdServiceInfo) -> Unit): () -> Unit {
+        val nsd = nsd ?: return {}
         val l = object : NsdManager.DiscoveryListener {
             override fun onServiceFound(service: NsdServiceInfo) = onFound(service)
             override fun onServiceLost(service: NsdServiceInfo) = Unit
@@ -34,13 +35,16 @@ internal class NsdServiceBrowser(private val context: Context) : ServiceBrowser<
         return { runCatching { nsd.stopServiceDiscovery(l) } }
     }
 
-    override suspend fun resolve(service: NsdServiceInfo): ResolvedService? = withTimeoutOrNull(RESOLVE_TIMEOUT) {
-        val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) resolveByCallback(service) else resolveOnce(service)
-        info?.let { ResolvedService(hostsOf(it), it.port, txtOf(it)) }
+    override suspend fun resolve(service: NsdServiceInfo): ResolvedService? {
+        val nsd = nsd ?: return null
+        return withTimeoutOrNull(RESOLVE_TIMEOUT) {
+            val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) resolveByCallback(nsd, service) else resolveOnce(nsd, service)
+            info?.let { ResolvedService(hostsOf(it), it.port, txtOf(it)) }
+        }
     }
 
     @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-    private suspend fun resolveByCallback(service: NsdServiceInfo): NsdServiceInfo? {
+    private suspend fun resolveByCallback(nsd: NsdManager, service: NsdServiceInfo): NsdServiceInfo? {
         val resolved = CompletableDeferred<NsdServiceInfo?>()
         val callback = object : NsdManager.ServiceInfoCallback {
             override fun onServiceInfoCallbackRegistrationFailed(errorCode: Int) {
@@ -64,7 +68,7 @@ internal class NsdServiceBrowser(private val context: Context) : ServiceBrowser<
     }
 
     @Suppress("DEPRECATION") // The service-info callback replaces it from Android 14.
-    private suspend fun resolveOnce(service: NsdServiceInfo): NsdServiceInfo? {
+    private suspend fun resolveOnce(nsd: NsdManager, service: NsdServiceInfo): NsdServiceInfo? {
         val resolved = CompletableDeferred<NsdServiceInfo?>()
         nsd.resolveService(
             service,

@@ -1,6 +1,7 @@
 package com.mmcdole.kivo.benchmark
 
 import android.content.Intent
+import android.os.Build
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyCharacterMap
@@ -15,29 +16,38 @@ import java.util.regex.Pattern
 // BaselineProfileGenerator, which records the code it runs.
 
 internal const val PACKAGE = "watch.kivo.player"
-private const val ACTIVITY = "com.mmcdole.kivo.android.MainActivity"
-private val CARD: Pattern = Pattern.compile("card:.*")
+internal const val ACTIVITY = "com.mmcdole.kivo.android.MainActivity"
+internal val CARD: Pattern = Pattern.compile("card:.*")
 private const val HOLD_MS = 3_000L
 private const val FIRST_REPEAT_MS = 400L
 private const val REPEAT_MS = 50L
 private const val SETTLE_MS = 1_500L
-private const val TIMEOUT_MS = 15_000L
+internal const val TIMEOUT_MS = 15_000L
 private const val FOCUS_WAIT_MS = 1_000L
 private const val PRESS_WAIT_MS = 4_000L
 private const val RAIL_ITEMS = 20
 
+/** Refuses to wipe a device's sign-in below Android 14 unless `-e allowReinstall true` is passed. */
+internal fun checkKeepsSignIn() {
+    val allowReinstall = InstrumentationRegistry.getArguments().getString("allowReinstall") == "true"
+    check(Build.VERSION.SDK_INT >= 34 || allowReinstall) {
+        "Below Android 14 recording a profile reinstalls the app, which signs it out; pass -e allowReinstall true to go ahead"
+    }
+}
+
 /** The library named by the `library` instrumentation argument (its name on the rail), Movies when not given. */
 internal fun libraryArgument(): String = InstrumentationRegistry.getArguments().getString("library") ?: "Movies"
 
-/** Starts Home afresh, signed in to the device's server, and waits for its first card to take focus. */
-internal fun MacrobenchmarkScope.openHome() {
+/** Starts Home afresh, signed in to the device's server, and waits for its first card (focused on TV). */
+internal fun MacrobenchmarkScope.openHome(requireFocus: Boolean = true) {
     startActivityAndWait(
         Intent(Intent.ACTION_MAIN).setClassName(PACKAGE, ACTIVITY)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
     )
-    check(device.wait(Until.hasObject(By.focused(true).res(CARD)), TIMEOUT_MS)) {
+    val selector = if (requireFocus) By.focused(true).res(CARD) else By.res(CARD)
+    check(device.wait(Until.hasObject(selector), TIMEOUT_MS)) {
         device.executeShellCommand("screencap -p /data/local/tmp/kivo-home-failed.png")
-        "Home showed no focused card"
+        if (requireFocus) "Home showed no focused card" else "Home showed no card"
     }
     settle()
 }

@@ -89,6 +89,13 @@ class Media3Engine(
     private var sessionPlayer: SessionPlayer? = null
 
     override var metadata: MediaMetadata = MediaMetadata.EMPTY
+        set(value) {
+            field = value
+            val player = loaded?.player ?: return
+            if (player.mediaItemCount > 0) {
+                player.replaceMediaItem(0, player.getMediaItemAt(0).buildUpon().setMediaMetadata(value).build())
+            }
+        }
     override var speed: Float = 1f
         set(value) {
             field = value
@@ -151,7 +158,7 @@ class Media3Engine(
             val forSession = SessionPlayer(built.player, { playPrevious }, { playNext })
             sessionPlayer = forSession
             if (sessions != null) {
-                withdraw = sessions.offer(forSession)
+                withdraw = sessions.offer(forSession, onRelease = { built.player.release() })
             } else {
                 mediaSession = MediaSession.Builder(context, forSession).build()
             }
@@ -173,13 +180,16 @@ class Media3Engine(
         ticker?.cancel()
         mediaSession?.release()
         mediaSession = null
+        val releaseNow = withdraw == null
+        loaded?.let {
+            it.player.stop()
+            it.player.clearVideoSurface()
+            it.ass.release()
+            if (releaseNow) it.player.release()
+        }
         withdraw?.invoke()
         withdraw = null
         sessionPlayer = null
-        loaded?.let {
-            it.player.release()
-            it.ass.release()
-        }
         loaded = null
         onPlayer(null)
         events = null

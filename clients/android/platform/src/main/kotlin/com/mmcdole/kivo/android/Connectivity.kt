@@ -30,6 +30,7 @@ fun watchNetwork(context: Context, core: KivoClient) {
             }
 
             override fun onLost(network: Network) {
+                if (network != current) return
                 current = null
                 core.networkChanged(online = false, expensive = false)
             }

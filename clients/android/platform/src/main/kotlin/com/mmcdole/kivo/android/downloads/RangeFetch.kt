@@ -45,7 +45,7 @@ class RangeFetch(
             authorization?.let { setRequestProperty("Authorization", it) }
             if (offset > 0) {
                 setRequestProperty("Range", "bytes=$offset-")
-                etag.takeIf { it.exists() }?.readText()?.let { setRequestProperty("If-Range", it) }
+                etag.takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() }?.let { setRequestProperty("If-Range", it) }
             }
         }
         // Cancelling closes the connection, so a read that waits on it ends at once.

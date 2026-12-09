@@ -2,6 +2,7 @@ package com.mmcdole.kivo.android
 
 import android.app.Application
 import com.mmcdole.kivo.android.watchnext.WatchNext
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
@@ -17,18 +18,19 @@ internal fun appBuild() = AppBuild(BuildConfig.VERSION_NAME, BuildConfig.KIVO_VE
  * row up to date.
  */
 class KivoApp : Application(), HasAppGraph {
-    override lateinit var graph: AppGraph
-        private set
+    private val tv: Boolean by lazy { chooseUi(this) == Ui.Tv }
 
-    override fun onCreate() {
-        super.onCreate()
-        val tv = chooseUi(this) == Ui.Tv
-        graph = AppGraph(
+    override val graph: AppGraph by lazy {
+        AppGraph(
             this,
             appBuild(),
             onOpened = { if (tv) WatchNext.refresh(this) },
-            onLeft = { if (tv) WatchNext.clear(this) },
+            onLeft = { if (tv) graph.scope.launch(Dispatchers.IO) { WatchNext.clear(this@KivoApp) } },
         )
+    }
+
+    override fun onCreate() {
+        super.onCreate()
         graph.core.start()
         graph.scope.launch {
             graph.sessionPlayers.current.map { it != null }.distinctUntilChanged().filter { it }.collect { PlaybackService.start(this@KivoApp) }

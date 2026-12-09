@@ -42,9 +42,14 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         return transport.lock(id).withLock {
             val end = RangeFetch(request.url, request.authorization, File(request.destination)) { received, expected ->
                 transport.events(TransferEvent.Progress(id, received, expected))
-                if (!foreground && System.currentTimeMillis() - began >= FOREGROUND_AFTER_MS) foreground = foreground(title, 0)
-                if (foreground) notify(title, percent(received, expected))
+                val pct = percent(received, expected)
+                if (!foreground && System.currentTimeMillis() - began >= FOREGROUND_AFTER_MS) {
+                    foreground = foreground(title, pct)
+                } else if (foreground) {
+                    notify(title, pct)
+                }
             }.run()
+            transport.finish(id, request)
             when (end) {
                 FetchEnd.Whole -> {
                     transport.events(TransferEvent.Finished(id))
@@ -83,11 +88,16 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
     }
 
+    private var channelCreated = false
+
     private fun notification(title: String?, percent: Int): android.app.Notification {
         val context = applicationContext
-        val manager = context.getSystemService(NotificationManager::class.java)
-        if (manager?.getNotificationChannel(CHANNEL) == null) {
-            manager?.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.downloads_channel), NotificationManager.IMPORTANCE_LOW))
+        if (!channelCreated) {
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (manager?.getNotificationChannel(CHANNEL) == null) {
+                manager?.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.downloads_channel), NotificationManager.IMPORTANCE_LOW))
+            }
+            channelCreated = true
         }
         val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
             PendingIntent.getActivity(context, 0, it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

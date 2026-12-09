@@ -10,7 +10,12 @@ import androidx.work.workDataOf
 import watch.kivo.player.core.downloads.DownloadTransport
 import watch.kivo.player.core.downloads.TransferEvent
 import watch.kivo.player.core.downloads.TransferRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 
@@ -28,6 +33,7 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class WorkTransport(context: Context, private val folder: File) : DownloadTransport {
     private val work = WorkManager.getInstance(context)
+    private val io = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Hears each transfer's progress, end or failure: the core. */
     var events: (TransferEvent) -> Unit = {}
@@ -35,11 +41,11 @@ class WorkTransport(context: Context, private val folder: File) : DownloadTransp
     /** A download's title for its notification, by its ID, while it's known. */
     var titleOf: (downloadId: String) -> String? = { null }
 
-    /** The requests started in this process, by transfer. */
+    /** The active requests started in this process, by transfer. */
     private val requests = ConcurrentHashMap<String, TransferRequest>()
 
-    /** One run at a time for each transfer, as one replaced lets go of its file. */
-    private val running = ConcurrentHashMap<String, Mutex>()
+    /** Fixed stripe of locks serializing file access per transfer without unbounded map growth. */
+    private val locks = Array(16) { Mutex() }
 
     override fun start(request: TransferRequest) {
         val last = requests.put(request.id, request)
@@ -58,23 +64,32 @@ class WorkTransport(context: Context, private val folder: File) : DownloadTransp
     }
 
     override fun stop(id: String) {
+        requests.remove(id)
         work.cancelUniqueWork(name(id))
     }
 
     override fun cancel(id: String) {
-        work.cancelUniqueWork(name(id))
-        RangeFetch.discard(destination(id))
+        val dest = destination(id)
         requests.remove(id)
+        work.cancelUniqueWork(name(id))
+        io.launch {
+            lock(id).withLock {
+                if (!requests.containsKey(id)) RangeFetch.discard(dest)
+            }
+        }
     }
 
-    override fun running(): List<String> = work.getWorkInfosByTag(TAG).get()
-        .filterNot { it.state.isFinished }
-        .mapNotNull { info -> info.tags.firstOrNull { it.startsWith(TRANSFER) }?.removePrefix(TRANSFER) }
+    override fun running(): List<String> = requests.keys.toList()
 
     /** The request [id] was started with in this process, with its token; null when it wasn't. */
     internal fun request(id: String): TransferRequest? = requests[id]
 
-    internal fun lock(id: String): Mutex = running.getOrPut(id) { Mutex() }
+    /** Clears [id] as active once [request] reaches a terminal result. */
+    internal fun finish(id: String, request: TransferRequest) {
+        requests.remove(id, request)
+    }
+
+    internal fun lock(id: String): Mutex = locks[(id.hashCode() and 0x7fffffff) % locks.size]
 
     private fun destination(id: String) = requests[id]?.destination?.let(::File) ?: File(folder, id)
 

@@ -50,7 +50,7 @@ object AppCredits {
     suspend fun get(context: Context): List<Credit> = loaded ?: withContext(Dispatchers.IO) {
         val res = context.resources
         val assets = context.assets
-        val libraries = res.openRawResource((context as HasAppGraph).graph.build.libraries).bufferedReader().use { it.readText() }
+        val libraries = res.openRawResource((context.applicationContext as HasAppGraph).graph.build.libraries).bufferedReader().use { it.readText() }
         val read = { name: String -> assets.open("credits/$name").bufferedReader().use { it.readText() } }
         credits(Libs.Builder().withJson(libraries).build().libraries, read("terms.json"), read).also { loaded = it }
     }

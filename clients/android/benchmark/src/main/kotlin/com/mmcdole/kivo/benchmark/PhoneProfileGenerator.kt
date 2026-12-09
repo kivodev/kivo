@@ -1,16 +1,14 @@
 package com.mmcdole.kivo.benchmark
 
-import android.content.Intent
-import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.Until
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.regex.Pattern
 
 /**
  * The phone's share of the release build's profiles, recorded as
@@ -30,14 +28,17 @@ class PhoneProfileGenerator {
 
     private val library = libraryArgument()
 
+    @Before
+    fun keepsTheSignIn() = checkKeepsSignIn()
+
     @Test
     fun startup() = rule.collect(PACKAGE, maxIterations = MAX_ITERATIONS, includeInStartupProfile = true) {
-        openPhoneHome()
+        openHome(requireFocus = false)
     }
 
     @Test
     fun browse() = rule.collect(PACKAGE, maxIterations = MAX_ITERATIONS) {
-        openPhoneHome()
+        openHome(requireFocus = false)
         // Along the first row and back, by its first card's middle, then down Home.
         val y = device.findObject(By.res(CARD)).visibleCenter.y
         val width = device.displayWidth
@@ -70,22 +71,6 @@ class PhoneProfileGenerator {
 
     private companion object {
         const val MAX_ITERATIONS = 8
-        const val TIMEOUT_MS = 15_000L
         const val SWIPE_STEPS = 8
     }
-}
-
-private val CARD: Pattern = Pattern.compile("card:.*")
-
-/** Starts the phone's Home afresh, signed in to the device's server, and waits for its first card. */
-private fun MacrobenchmarkScope.openPhoneHome() {
-    startActivityAndWait(
-        Intent(Intent.ACTION_MAIN).setClassName(PACKAGE, "com.mmcdole.kivo.android.MainActivity")
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
-    )
-    check(device.wait(Until.hasObject(By.res(CARD)), 15_000L)) {
-        device.executeShellCommand("screencap -p /data/local/tmp/kivo-home-failed.png")
-        "Home showed no card"
-    }
-    settle()
 }

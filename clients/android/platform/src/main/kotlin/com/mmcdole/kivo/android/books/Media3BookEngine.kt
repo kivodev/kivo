@@ -94,7 +94,7 @@ class Media3BookEngine(
         failed = false
         val player = player ?: build().also { built ->
             player = built
-            withdraw = sessions.offer(SessionPlayer(built, { previous }, { next }))
+            withdraw = sessions.offer(SessionPlayer(built, { previous }, { next }), onRelease = { built.release() })
         }
         val start = timeline.locate(startMs)
         player.playWhenReady = false
@@ -114,7 +114,8 @@ class Media3BookEngine(
         ticker = null
         fade?.cancel()
         fade = null
-        player?.release()
+        player?.stop()
+        if (withdraw == null) player?.release()
         player = null
         withdraw?.invoke()
         withdraw = null

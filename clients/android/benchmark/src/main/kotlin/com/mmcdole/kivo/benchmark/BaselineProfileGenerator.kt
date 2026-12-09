@@ -1,10 +1,8 @@
 package com.mmcdole.kivo.benchmark
 
-import android.os.Build
 import android.view.KeyEvent
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -33,12 +31,7 @@ class BaselineProfileGenerator {
     private val library = libraryArgument()
 
     @Before
-    fun keepsTheSignIn() {
-        val allowReinstall = InstrumentationRegistry.getArguments().getString("allowReinstall") == "true"
-        check(Build.VERSION.SDK_INT >= 34 || allowReinstall) {
-            "Below Android 14 recording a profile reinstalls the app, which signs it out; pass -e allowReinstall true to go ahead"
-        }
-    }
+    fun keepsTheSignIn() = checkKeepsSignIn()
 
     @Test
     fun startup() = rule.collect(PACKAGE, maxIterations = MAX_ITERATIONS, includeInStartupProfile = true) {

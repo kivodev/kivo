@@ -87,8 +87,13 @@ class ServerSession(val graph: AppGraph, val session: KivoSession) {
 
     /** Signs out as [signOut] does, leaving for the sign-in screens to choose a server rather than for this one's sign-in code. */
     fun signOutAndChangeServer() {
-        graph.changeServer()
-        signOut()
+        graph.scope.launch {
+            try {
+                session.signOut()
+            } finally {
+                graph.changeServer()
+            }
+        }
     }
 
     fun close() {

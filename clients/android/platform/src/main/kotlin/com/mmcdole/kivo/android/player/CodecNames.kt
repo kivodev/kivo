@@ -84,7 +84,7 @@ private val hevcLevels = mapOf(
 fun hdr10Profile(codec: VideoCodec, profile: Int): Boolean = when (codec) {
     VideoCodec.Hevc -> profile == P.HEVCProfileMain10HDR10 || profile == P.HEVCProfileMain10HDR10Plus
     VideoCodec.Av1 -> profile == P.AV1ProfileMain10HDR10 || profile == P.AV1ProfileMain10HDR10Plus
-    VideoCodec.Vp9 -> profile == P.VP9Profile2HDR || profile == P.VP9Profile3HDR || profile == P.VP9Profile2HDR10Plus
+    VideoCodec.Vp9 -> profile == P.VP9Profile2HDR || profile == P.VP9Profile3HDR || profile == P.VP9Profile2HDR10Plus || profile == P.VP9Profile3HDR10Plus
     VideoCodec.H264 -> false
 }
 

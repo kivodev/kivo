@@ -42,7 +42,7 @@ class BrowseBenchmark {
         packageName = PACKAGE,
         metrics = listOf(FrameTimingMetric()),
         // Ignore: any other mode resets compilation by uninstalling the app, which signs it out.
-        // Compile it once beforehand: adb shell cmd package compile -f -m speed-profile com.mmcdole.kivo
+        // Compile it once beforehand: adb shell cmd package compile -f -m speed-profile watch.kivo.player
         compilationMode = CompilationMode.Ignore(),
         iterations = ITERATIONS,
         setupBlock = setup,
