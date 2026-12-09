@@ -83,8 +83,8 @@ import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
-import watch.kivo.player.api.models.Resolution
 import watch.kivo.player.core.catalog.DynamicRange
+import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.session.GridItem
 import watch.kivo.player.core.session.GridPager
 import watch.kivo.player.core.session.GridPages
@@ -206,12 +206,6 @@ private fun emptyFiltered(shown: Shown, library: Library?): String {
     } else {
         stringResource(R.string.empty_filters, noun)
     }
-}
-
-private fun resolutionLabel(r: Resolution) = when (r) {
-    Resolution.FourK -> "4K"
-    Resolution.Sd -> "SD"
-    else -> r.value
 }
 
 private fun dynamicRangeLabel(range: DynamicRange) = if (range == DynamicRange.DolbyVision) "Dolby Vision" else "HDR"
@@ -560,7 +554,7 @@ private fun filterLabel(filter: GridFilter): String = when (filter) {
     is GridFilter.Decade -> stringResource(R.string.decade_label, filter.year)
     is GridFilter.Genre -> filter.name
     is GridFilter.ContentRating -> filter.name
-    is GridFilter.Resolution -> resolutionLabel(filter.resolution)
+    is GridFilter.Resolution -> Display.resolution(filter.resolution)
     is GridFilter.DynamicRange -> dynamicRangeLabel(filter.range)
     is GridFilter.Narrator -> filter.name.orEmpty()
 }

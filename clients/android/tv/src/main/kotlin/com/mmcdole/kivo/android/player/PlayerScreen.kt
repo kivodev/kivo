@@ -321,7 +321,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
                 scrubBar = scrubBar,
                 playButton = playButton,
                 tracksButton = tracksButton,
-                hasTracks = current?.let { tracksPanelShows(model, it) } == true,
+                hasTracks = current?.let { tracksPanelShows(model, it, state) } == true,
                 preview = { at -> model.screen.previews?.let { SpriteFrame.atOrNull(it.manifest, it.url, at) } },
                 onToggle = ::togglePlay,
                 onBack = { skipBy(-SKIP_BACK_MS) },
@@ -361,7 +361,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     if (current != null && !failed) {
         // The menus' windows hand their keys to the player's dispatcher, and stand opaque over the video.
         CompositionLocalProvider(LocalKeyDispatcher provides keys, LocalPanelSurface provides Kivo.colors.playerPanel.copy(alpha = 1f)) {
-            Menus(model, current, menus, anchors, onOpen = ::openMenu, onBack = { menus = menus.dropLast(1) }, onClose = { menus = emptyList() })
+            Menus(model, current, state, menus, anchors, onOpen = ::openMenu, onBack = { menus = menus.dropLast(1) }, onClose = { menus = emptyList() })
         }
     }
 }

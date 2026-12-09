@@ -374,7 +374,9 @@ private fun MovieDetail(model: DetailViewModel, page: Page, navigator: Navigator
             if (work != null) extraRows(work, memory, navigator, firstTop = 24.dp)
         }
     }
-    LaunchedEffect(Unit) { memory.restore(if (playable(head, work, choices)) "play" else "myList") }
+    val canPlay = playable(head, work, choices)
+    LaunchedEffect(Unit) { memory.restore(if (canPlay) "play" else "myList") }
+    if (!canPlay) LaunchedEffect(Unit) { memory.replaced("play", "myList") }
 }
 
 /** Whether the work, in the version selected, can play; before its versions are read, whether its card says it can. */
@@ -640,7 +642,9 @@ private fun EpisodeDetail(model: DetailViewModel, page: Page, navigator: Navigat
             if (work != null) extraRows(work, memory, navigator)
         }
     }
-    LaunchedEffect(Unit) { memory.restore(if (playable(head, work, choices)) "play" else "myList") }
+    val canPlay = playable(head, work, choices)
+    LaunchedEffect(Unit) { memory.restore(if (canPlay) "play" else "myList") }
+    if (!canPlay) LaunchedEffect(Unit) { memory.replaced("play", "myList") }
 }
 
 /** The series' name over an episode's title: its own stop, leading back to the series, lit with focus. */

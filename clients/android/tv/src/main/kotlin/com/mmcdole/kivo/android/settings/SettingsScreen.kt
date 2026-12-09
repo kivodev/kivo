@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,9 +32,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -69,7 +66,6 @@ import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
-import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.problem
 
@@ -131,6 +127,9 @@ private val PaneTitleGap = 10.dp
  * Outside the panes, as in a test of one page, it always may.
  */
 private val LocalPaneActive = compositionLocalOf { true }
+
+/** Leaves the active settings pane when it has nothing focusable to enter. */
+private val LocalPaneExit = compositionLocalOf<() -> Unit> { {} }
 
 /** Settings: its sections, and the settings of the one focused there beside them. */
 @Composable
@@ -240,7 +239,7 @@ internal fun SettingsPanes(groups: List<SettingsGroup>, pane: @Composable (Setti
                 }
                 .focusGroup(),
         ) {
-            CompositionLocalProvider(LocalPaneActive provides inPane) {
+            CompositionLocalProvider(LocalPaneActive provides inPane, LocalPaneExit provides { inPane = false }) {
                 panes.SaveableStateProvider(shown.name) { pane(shown) }
             }
         }
@@ -282,9 +281,11 @@ internal fun SettingsPage(
     group: SettingsGroup,
     memory: FocusMemory,
     initial: String?,
+    empty: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
     val active = LocalPaneActive.current
+    val exitPane = LocalPaneExit.current
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = PanesTop, bottom = SafeEdge),
@@ -295,7 +296,13 @@ internal fun SettingsPage(
         }
         content()
     }
-    LaunchedEffect(initial, active) { if (active) memory.restore(initial) }
+    LaunchedEffect(initial, active, empty) {
+        when {
+            !active -> Unit
+            empty -> exitPane()
+            else -> memory.restore(initial)
+        }
+    }
 }
 
 /** A page opened from a pane, such as Credits: [title] and its rows beside the rail; a setting's choices open in a panel at the right. */
@@ -304,22 +311,18 @@ internal fun SettingsList(
     title: String,
     memory: FocusMemory,
     initial: String?,
-    readOnly: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
-    val page = remember { FocusRequester() }
     LazyColumn(
-        Modifier
-            .fillMaxSize()
-            .then(if (readOnly) Modifier.focusRequester(page).focusable() else Modifier),
+        Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 24.dp, top = SafeTop, end = SafeEdge, bottom = SafeEdge),
         verticalArrangement = Arrangement.spacedBy(Kivo.space(1)),
     ) {
         item { PageTitle(title) }
         content()
     }
-    LaunchedEffect(initial, readOnly) {
-        if (readOnly) focusWhenPlaced(page) else if (initial != null) memory.restore(initial)
+    LaunchedEffect(initial) {
+        if (initial != null) memory.restore(initial)
     }
 }
 
@@ -327,9 +330,6 @@ internal fun SettingsList(
 private fun PageTitle(title: String) {
     Text(title, style = TvType.title, color = Kivo.colors.text, modifier = Modifier.padding(start = Kivo.space(4), bottom = Kivo.space(4)))
 }
-
-/** A setting's row: the page's width. */
-internal fun Modifier.settingWidth(): Modifier = fillMaxWidth()
 
 /** The heading over a page's settings of the account, which follow the user to every device. */
 @Composable
@@ -466,7 +466,7 @@ internal fun SettingRow(label: String, value: String, onClick: () -> Unit, modif
 internal fun SaveFailed(failed: FailedSave?) {
     failed ?: return
     Row(
-        Modifier.settingWidth().padding(horizontal = Kivo.space(4), vertical = Kivo.space(1)),
+        Modifier.fillMaxWidth().padding(horizontal = Kivo.space(4), vertical = Kivo.space(1)),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Kivo.space(3)),
     ) {
@@ -478,21 +478,6 @@ internal fun SaveFailed(failed: FailedSave?) {
         )
         KivoButton(stringResource(R.string.retry), failed.retry, Modifier.testTag("retrySave"))
     }
-}
-
-/** A page's read that failed: "Couldn't load this." with the reason, and Retry, which takes focus while focus belongs in the pane. */
-@Composable
-internal fun LoadFailed(problem: RequestProblem, onRetry: () -> Unit) {
-    val retry = remember { FocusRequester() }
-    Column(Modifier.settingWidth().padding(horizontal = Kivo.space(4)), verticalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
-        Text(stringResource(R.string.couldnt_load), style = TvType.bodyStrong, color = Kivo.colors.text)
-        Text(Display.problem(problem), style = TvType.small, color = Kivo.colors.textMuted)
-        Box(Modifier.padding(top = Kivo.space(1))) {
-            KivoButton(stringResource(R.string.retry), onRetry, Modifier.focusRequester(retry).testTag("retryLoad"))
-        }
-    }
-    val active = LocalPaneActive.current
-    LaunchedEffect(problem, active) { if (active) focusWhenPlaced(retry) }
 }
 
 /** A setting being chosen: its title, choices and what picking one does. */

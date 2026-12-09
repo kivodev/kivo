@@ -45,7 +45,3 @@ fun <A : Any, B : Any, R : Any> Load<A>.with(other: Load<B>, combine: (A, B) -> 
     this is Load.Loaded && other is Load.Loaded -> Load.Loaded(combine(value, other.value))
     else -> Load.Loading
 }
-
-/** Every read's answer, in order, once all are loaded: the first failure, else loading until all are in. */
-fun <T : Any> List<Load<T>>.all(): Load<List<T>> =
-    fold(Load.Loaded(emptyList<T>()) as Load<List<T>>) { all, load -> all.with(load) { list, value -> list + value } }

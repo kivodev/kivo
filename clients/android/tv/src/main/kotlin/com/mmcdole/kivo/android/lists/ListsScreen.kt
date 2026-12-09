@@ -6,14 +6,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -25,20 +22,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -46,16 +35,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.ServerSession
-import com.mmcdole.kivo.android.home.RowCardsBelow
-import com.mmcdole.kivo.android.home.RowGap
-import com.mmcdole.kivo.android.home.RowTitlePadding
 import com.mmcdole.kivo.android.theme.Kivo
-import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.ui.CardRow
 import com.mmcdole.kivo.android.ui.CardShape
-import com.mmcdole.kivo.android.ui.CardSurface
 import com.mmcdole.kivo.android.ui.EmptyState
 import com.mmcdole.kivo.android.ui.Failed
 import com.mmcdole.kivo.android.ui.FocusRail
@@ -63,6 +47,9 @@ import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.KivoIconView
 import com.mmcdole.kivo.android.ui.Loader
 import com.mmcdole.kivo.android.ui.Navigator
+import com.mmcdole.kivo.android.ui.RowCardsBelow
+import com.mmcdole.kivo.android.ui.RowGap
+import com.mmcdole.kivo.android.ui.RowTitlePadding
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.SeeAllCard
@@ -121,10 +108,9 @@ internal fun ListsEmpty(title: String) {
 }
 
 /**
- * Lists: the title, then a shelf for each list, its name over a row of its
- * first works that ends in a See all card, which opens it. An empty list's
- * shelf is one card that opens it. Refreshes in place as lists change,
- * keeping focus and scroll.
+ * Lists: the title, then a shelf for each non-empty list, its name over a
+ * row of its first works that ends in a See all card, which opens it.
+ * Refreshes in place as lists change, keeping focus and scroll.
  */
 @Composable
 fun ListsScreen(session: ServerSession, navigator: Navigator) {
@@ -179,7 +165,7 @@ private fun Shelves(shelves: List<Shelf>, navigator: Navigator) {
     val firstSection = remember { FirstSection() }
     val density = LocalDensity.current
     val spec = remember(density) { with(density) { SectionsSpec(FirstCardsTop.toPx(), FocusedCardsTop.toPx()) { firstSection.focused } } }
-    val first = shelves.first().let { "${it.list.id}/${it.works.firstOrNull()?.id ?: "all"}" }
+    val first = shelves.first().let { "${it.list.id}/${it.works.first().id}" }
     CompositionLocalProvider(LocalBringIntoViewSpec provides spec) {
         LazyColumn(
             state = list,
@@ -192,7 +178,7 @@ private fun Shelves(shelves: List<Shelf>, navigator: Navigator) {
                 val open = { navigator.push(Screen.ListWorks(shelfList.id, shelfList.name)) }
                 // Raised with its focused card, so the card's glow lies over what's below.
                 Column(Modifier.raisedOnFocus().onFocusChanged { if (it.hasFocus) firstSection.focused = index == 0 }) {
-                    ShelfTitle(shelfList, works.isEmpty())
+                    ShelfTitle(shelfList)
                     CardRow {
                         items(works, key = { it.id }, contentType = { cardShapeOf(it) }) { work ->
                             val shape = cardShapeOf(work)
@@ -207,11 +193,7 @@ private fun Shelves(shelves: List<Shelf>, navigator: Navigator) {
                         item(key = "all", contentType = "all") {
                             val shape = CardShape.Poster
                             val modifier = Modifier.focusKey(memory, "${shelfList.id}/all")
-                            if (works.isEmpty()) {
-                                EmptyShelfCard(cardWidth(shape), open, modifier)
-                            } else {
-                                SeeAllCard(detail = null, shape = shape, width = cardWidth(shape), onClick = open, modifier = modifier)
-                            }
+                            SeeAllCard(detail = null, shape = shape, width = cardWidth(shape), onClick = open, modifier = modifier)
                         }
                     }
                 }
@@ -223,7 +205,7 @@ private fun Shelves(shelves: List<Shelf>, navigator: Navigator) {
 
 /** A shelf's heading: the list's name, a smart list's mark, and how many titles it has. */
 @Composable
-private fun ShelfTitle(list: WorkList, empty: Boolean) {
+private fun ShelfTitle(list: WorkList) {
     val colors = Kivo.colors
     Row(
         Modifier.padding(RowTitlePadding).testTag("list:${list.name}"),
@@ -239,42 +221,10 @@ private fun ShelfTitle(list: WorkList, empty: Boolean) {
         }
         val count = list.workCount ?: 0
         Text(
-            if (empty) stringResource(R.string.list_no_titles) else pluralStringResource(R.plurals.titles, count, count),
+            pluralStringResource(R.plurals.titles, count, count),
             style = TvType.small,
             color = colors.textMuted,
             maxLines = 1,
         )
-    }
-}
-
-/** The card in an empty list's shelf, a poster's size, which opens the list. */
-@Composable
-private fun EmptyShelfCard(width: Dp, onClick: () -> Unit, modifier: Modifier) {
-    val colors = Kivo.colors
-    CardSurface(
-        onClick = onClick,
-        onLongClick = null,
-        modifier = modifier.raisedOnFocus().width(width).aspectRatio(CardShape.Poster.aspect).testTag("emptyShelf"),
-    ) {
-        Box(
-            Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val stroke = 1.dp.toPx()
-                    val dash = 4.dp.toPx()
-                    val radius = KivoTokens.Radius.md.toPx()
-                    drawRoundRect(
-                        color = colors.border,
-                        topLeft = Offset(stroke / 2, stroke / 2),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        cornerRadius = CornerRadius(radius, radius),
-                        style = Stroke(stroke, pathEffect = PathEffect.dashPathEffect(floatArrayOf(dash, dash))),
-                    )
-                }
-                .padding(Kivo.space(3)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(stringResource(R.string.list_empty_shelf), style = TvType.small, color = colors.textMuted, textAlign = TextAlign.Center)
-        }
     }
 }

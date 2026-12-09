@@ -3,14 +3,17 @@ package com.mmcdole.kivo.android.settings
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -25,6 +28,7 @@ import com.mmcdole.kivo.android.quietly
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.Choice
+import com.mmcdole.kivo.android.ui.InlineFailed
 import watch.kivo.player.core.Load
 import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.Screen
@@ -40,6 +44,7 @@ import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.Quality
 import watch.kivo.player.core.settings.qualityMenu
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -76,9 +81,21 @@ class QualityViewModel(private val session: ServerSession) : ViewModel() {
     var remoteCapBps by mutableStateOf<Long?>(null)
         private set
 
+    private var rungsJob: Job? = null
+    private var capJob: Job? = null
+
     init {
-        viewModelScope.launch { quietly { rungs = session.session.playback.qualityLadder() } }
-        viewModelScope.launch { quietly { remoteCapBps = session.session.account.currentUser().limits.remoteQualityCapBps } }
+        refresh()
+    }
+
+    /** Re-fetches whichever server details haven't loaded yet, cancelling any stale attempt. */
+    fun refresh() {
+        if (rungs == null && rungsJob?.isActive != true) {
+            rungsJob = viewModelScope.launch { quietly { rungs = session.session.playback.qualityLadder() } }
+        }
+        if (remoteCapBps == null && capJob?.isActive != true) {
+            capJob = viewModelScope.launch { quietly { remoteCapBps = session.session.account.currentUser().limits.remoteQualityCapBps } }
+        }
     }
 }
 
@@ -90,6 +107,7 @@ class QualityViewModel(private val session: ServerSession) : ViewModel() {
 internal fun QualityPage(session: ServerSession) {
     val model = viewModel { ThisDeviceViewModel(session) }
     val server = viewModel { QualityViewModel(session) }
+    LaunchedEffect(Unit) { server.refresh() }
     val settings by model.settings.collectAsStateWithLifecycle()
     val memory = rememberFocusMemory()
     var picking by remember { mutableStateOf<Picking?>(null) }
@@ -152,13 +170,16 @@ private fun List<Choice>.label(quality: Quality) = firstOrNull { it.id == qualit
 class AboutViewModel(private val session: ServerSession) : ViewModel() {
     var server by mutableStateOf<Load<ServerInfo>>(Load.Loading)
         private set
+    private var reading: Job? = null
 
     init {
         load()
     }
 
     fun load() {
-        viewModelScope.launch {
+        reading?.cancel()
+        server = Load.Loading
+        reading = viewModelScope.launch {
             server = try {
                 Load.Loaded(session.session.serverInfo())
             } catch (e: CancellationException) {
@@ -179,11 +200,19 @@ internal fun AboutPage(session: ServerSession, navigator: Navigator) {
     val model = viewModel { AboutViewModel(session) }
     val memory = rememberFocusMemory()
     val server = model.server
-    SettingsPage(SettingsGroup.About, memory, initial = "credits".takeIf { server !is Load.Failed }) {
+    SettingsPage(SettingsGroup.About, memory, initial = if (server is Load.Failed) "retryLoad" else "credits") {
         item { InfoRow(stringResource(R.string.app_version), session.graph.build.versionName) }
         when (server) {
             Load.Loading -> Unit
-            is Load.Failed -> item { LoadFailed(server.problem, model::load) }
+            is Load.Failed -> item {
+                InlineFailed(
+                    server.problem,
+                    session.session.baseUrl,
+                    model::load,
+                    Modifier.fillMaxWidth().padding(horizontal = Kivo.space(4)),
+                    retryModifier = Modifier.focusRequester(memory.requester("retryLoad")),
+                )
+            }
             is Load.Loaded -> item { InfoRow(stringResource(R.string.server_version), server.value.version) }
         }
         item(key = "server") {

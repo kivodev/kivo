@@ -102,12 +102,19 @@ class CardFocus internal constructor(private val scope: CoroutineScope, private 
     internal val scale = Animatable(1f)
     private var focused = false
 
+    /** Whether OK went down on this card while it had focus, so an orphaned release doesn't click it. */
+    internal var pressed = false
+
     /** Whether OK held on the card long-clicked, so its release doesn't click as well. */
     internal var longPressed = false
 
     internal fun focus(on: Boolean) {
         if (on == focused) return
         focused = on
+        if (!on) {
+            pressed = false
+            longPressed = false
+        }
         settle()
     }
 
@@ -173,19 +180,21 @@ internal fun CardSurface(
                 when {
                     key.action == AndroidKeyEvent.ACTION_DOWN && key.repeatCount == 0 -> {
                         // A long press's release goes to the menu it opened, so each press starts afresh.
+                        focus.pressed = true
                         focus.longPressed = false
                         focus.scaleTo(1f, PressMs)
                     }
-                    key.action == AndroidKeyEvent.ACTION_DOWN && key.repeatCount == 1 && onLongClick != null -> {
+                    key.action == AndroidKeyEvent.ACTION_DOWN && key.repeatCount == 1 && focus.pressed && onLongClick != null -> {
                         focus.longPressed = true
                         focus.scaleUp()
                         onLongClick()
                     }
                     key.action == AndroidKeyEvent.ACTION_UP -> {
-                        if (!focus.longPressed) {
+                        if (focus.pressed && !focus.longPressed) {
                             focus.scaleUp()
                             onClick()
                         }
+                        focus.pressed = false
                         focus.longPressed = false
                     }
                 }

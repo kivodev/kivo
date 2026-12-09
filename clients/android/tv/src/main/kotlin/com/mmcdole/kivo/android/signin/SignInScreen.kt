@@ -102,9 +102,12 @@ private fun AppGraph.stepFor(server: FoundServer): Step = stepFor(server, core.c
 @Composable
 fun SignInScreen(graph: AppGraph, server: SavedServer?) {
     var step by remember { mutableStateOf<Step>(Step.Finding) }
-    var reachingSaved by remember { mutableStateOf(server != null) }
+    var reachingSaved by remember(server) { mutableStateOf(server != null) }
     LaunchedEffect(server) {
-        if (server == null) return@LaunchedEffect
+        if (server == null) {
+            step = Step.Finding
+            return@LaunchedEffect
+        }
         val found = graph.core.reach(server)
         reachingSaved = false
         if (found != null) step = graph.stepFor(found)
@@ -231,7 +234,7 @@ private fun Address(graph: AppGraph, onFound: (FoundServer) -> Unit, onBack: () 
     var error by remember { mutableStateOf<RequestProblem?>(null) }
     var busy by remember { mutableStateOf(false) }
     val field = remember { FocusRequester() }
-    BackHandler(onBack = onBack)
+    BackHandler(enabled = !busy, onBack = onBack)
     val connect = {
         if (address.isNotBlank() && !busy) {
             busy = true
@@ -265,7 +268,7 @@ private fun Address(graph: AppGraph, onFound: (FoundServer) -> Unit, onBack: () 
         error?.let { Text(if (it is RequestProblem.Refused && it.problem != null) Display.problem(it) else stringResource(R.string.address_unreachable), style = TvType.body, color = Kivo.colors.danger) }
         Row(horizontalArrangement = Arrangement.spacedBy(Kivo.space(3))) {
             KivoButton(stringResource(if (busy) R.string.connecting else R.string.connect), connect, primary = true, enabled = !busy)
-            KivoButton(stringResource(R.string.back), onBack)
+            KivoButton(stringResource(R.string.back), onBack, enabled = !busy)
         }
     }
     FocusOnOpen(field)
@@ -372,7 +375,7 @@ private fun Password(graph: AppGraph, server: FoundServer, onBack: () -> Unit) {
     var error by remember { mutableStateOf<RequestProblem?>(null) }
     var busy by remember { mutableStateOf(false) }
     val field = remember { FocusRequester() }
-    BackHandler { if (askingPassword) askingPassword = false else onBack() }
+    BackHandler(enabled = !busy) { if (askingPassword) askingPassword = false else onBack() }
     val next = { if (username.isNotBlank()) askingPassword = true }
     val submit = {
         if (username.isNotBlank() && password.isNotEmpty() && !busy) {
@@ -401,7 +404,7 @@ private fun Password(graph: AppGraph, server: FoundServer, onBack: () -> Unit) {
             error?.let { Text(Display.problem(it), style = TvType.body, color = Kivo.colors.danger) }
             Row(horizontalArrangement = Arrangement.spacedBy(Kivo.space(3))) {
                 KivoButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), submit, primary = true, enabled = !busy && password.isNotEmpty())
-                KivoButton(stringResource(R.string.back), { askingPassword = false })
+                KivoButton(stringResource(R.string.back), { askingPassword = false }, enabled = !busy)
             }
         } else {
             TextInput(stringResource(R.string.username), username, { username = it }, Modifier.focusRequester(field), onNext = next)

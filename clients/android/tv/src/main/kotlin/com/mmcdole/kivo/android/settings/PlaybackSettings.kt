@@ -7,6 +7,7 @@ import watch.kivo.player.api.models.SubtitleMode
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -17,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
@@ -33,6 +35,7 @@ import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.Choice
 import com.mmcdole.kivo.android.ui.IconButton
+import com.mmcdole.kivo.android.ui.InlineFailed
 import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.KivoIconView
 import watch.kivo.player.core.Load
@@ -59,13 +62,16 @@ class PlaybackViewModel(private val session: ServerSession) : ViewModel() {
     var user by mutableStateOf<Load<CurrentUser>>(Load.Loading)
         private set
     val saves = Saves(viewModelScope)
+    private var reading: Job? = null
 
     init {
         load()
     }
 
     fun load() {
-        viewModelScope.launch {
+        reading?.cancel()
+        user = Load.Loading
+        reading = viewModelScope.launch {
             user = try {
                 Load.Loaded(session.session.account.currentUser())
             } catch (e: CancellationException) {
@@ -89,8 +95,13 @@ internal fun PlaybackPage(session: ServerSession) {
     val memory = rememberFocusMemory()
     val state = model.user
 
-    SettingsPage(SettingsGroup.Playback, memory, initial = "autoplay".takeIf { state is Load.Loaded }) {
-        accountPart(state, model::load) { playback ->
+    val initial = when (state) {
+        is Load.Loaded -> "autoplay"
+        is Load.Failed -> "retryLoad"
+        Load.Loading -> null
+    }
+    SettingsPage(SettingsGroup.Playback, memory, initial = initial) {
+        accountPart(state, session.session.baseUrl, memory, model::load) { playback ->
             item {
                 Column {
                     Toggle(
@@ -131,8 +142,14 @@ internal fun AudioPage(session: ServerSession) {
     val languages = remember(locale) { languageOptions(locale) }
     val state = model.user
 
-    SettingsPage(SettingsGroup.Audio, memory, initial = "audioLanguage".takeIf { state is Load.Loaded }) {
-        accountPart(state, model::load) { playback ->
+    val initial = when {
+        state is Load.Loaded -> "audioLanguage"
+        state is Load.Failed -> "retryLoad"
+        settings != null -> "passthrough"
+        else -> null
+    }
+    SettingsPage(SettingsGroup.Audio, memory, initial = initial) {
+        accountPart(state, session.session.baseUrl, memory, model::load) { playback ->
             item {
                 val original = stringResource(R.string.audio_language_original)
                 val title = stringResource(R.string.audio_language)
@@ -199,8 +216,14 @@ internal fun SubtitlesPage(session: ServerSession) {
     val languages = remember(locale) { languageOptions(locale) }
     val state = model.user
 
-    SettingsPage(SettingsGroup.Subtitles, memory, initial = "subtitleMode".takeIf { state is Load.Loaded }) {
-        accountPart(state, model::load) { playback ->
+    val initial = when {
+        state is Load.Loaded -> "subtitleMode"
+        state is Load.Failed -> "retryLoad"
+        settings != null -> "subtitleSize"
+        else -> null
+    }
+    SettingsPage(SettingsGroup.Subtitles, memory, initial = initial) {
+        accountPart(state, session.session.baseUrl, memory, model::load) { playback ->
             item {
                 val title = stringResource(R.string.show_subtitles)
                 val modes = listOf(
@@ -263,11 +286,25 @@ internal fun SubtitlesPage(session: ServerSession) {
  * A page's settings of the account, under their heading: [rows] once the
  * user is read ([user]), or why it couldn't be, with Retry ([onRetry]).
  */
-private fun LazyListScope.accountPart(user: Load<CurrentUser>, onRetry: () -> Unit, rows: LazyListScope.(PlaybackPreferences) -> Unit) {
+private fun LazyListScope.accountPart(
+    user: Load<CurrentUser>,
+    server: String,
+    memory: FocusMemory,
+    onRetry: () -> Unit,
+    rows: LazyListScope.(PlaybackPreferences) -> Unit,
+) {
     item { AllDevicesHeading() }
     when (user) {
         Load.Loading -> Unit
-        is Load.Failed -> item { LoadFailed(user.problem, onRetry) }
+        is Load.Failed -> item {
+            InlineFailed(
+                user.problem,
+                server,
+                onRetry,
+                Modifier.fillMaxWidth().padding(horizontal = Kivo.space(4)),
+                retryModifier = Modifier.focusRequester(memory.requester("retryLoad")),
+            )
+        }
         is Load.Loaded -> rows(user.value.playback)
     }
 }
@@ -386,7 +423,7 @@ private fun OrderedRow(
     onMove: (Int) -> Unit,
 ) {
     Column {
-        Row(Modifier.settingWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
             Toggle(name, checked, Modifier.weight(1f).focusKey(memory, "pin/$key"), supporting = supporting, leading = leading, onChange = onCheck)
             IconButton(KivoIcon.ChevronUp, stringResource(R.string.move_up), { onMove(-1) }, Modifier.focusKey(memory, "up/$key"), enabled = canMoveUp)
             IconButton(KivoIcon.ChevronDown, stringResource(R.string.move_down), { onMove(1) }, Modifier.focusKey(memory, "down/$key"), enabled = canMoveDown)
@@ -416,9 +453,24 @@ internal fun HomePage(session: ServerSession) {
     val rowState = rowModel.all
     val rows = rowState.getOrNull()?.let(::tvHomeRows)
 
-    SettingsPage(SettingsGroup.Home, memory, initial = rows?.firstOrNull()?.let { "pin/${it.id}" }) {
+    val initial = when {
+        rowState is Load.Failed -> "retryLoad"
+        rows != null -> rows.firstOrNull()?.let { "pin/${it.id}" } ?: "reset"
+        else -> null
+    }
+    SettingsPage(SettingsGroup.Home, memory, initial = initial) {
         item { AllDevicesHeading() }
-        if (rowState is Load.Failed) item { LoadFailed(rowState.problem, rowModel::load) }
+        if (rowState is Load.Failed) {
+            item {
+                InlineFailed(
+                    rowState.problem,
+                    session.session.baseUrl,
+                    rowModel::load,
+                    Modifier.fillMaxWidth().padding(horizontal = Kivo.space(4)),
+                    retryModifier = Modifier.focusRequester(memory.requester("retryLoad")),
+                )
+            }
+        }
         if (rows != null) {
             itemsIndexed(rows, key = { _, it -> it.id }) { index, row ->
                 OrderedRow(
@@ -454,9 +506,23 @@ internal fun LibrariesPage(session: ServerSession) {
     val libraries = state.getOrNull()?.let(::tvLibraries)
     val listed = libraries.orEmpty()
 
-    SettingsPage(SettingsGroup.Libraries, memory, initial = libraries?.firstOrNull()?.let { "pin/${it.id}" }) {
+    val initial = when {
+        state is Load.Failed -> "retryLoad"
+        else -> libraries?.firstOrNull()?.let { "pin/${it.id}" }
+    }
+    SettingsPage(SettingsGroup.Libraries, memory, initial = initial, empty = libraries != null && libraries.isEmpty()) {
         item { AllDevicesHeading() }
-        if (state is Load.Failed) item { LoadFailed(state.problem, libraryModel::load) }
+        if (state is Load.Failed) {
+            item {
+                InlineFailed(
+                    state.problem,
+                    session.session.baseUrl,
+                    libraryModel::load,
+                    Modifier.fillMaxWidth().padding(horizontal = Kivo.space(4)),
+                    retryModifier = Modifier.focusRequester(memory.requester("retryLoad")),
+                )
+            }
+        }
         if (libraries != null) {
             if (libraries.isEmpty()) item { Text(stringResource(R.string.no_libraries_yet), style = TvType.body, color = Kivo.colors.text, modifier = Modifier.padding(Kivo.space(4))) }
         }

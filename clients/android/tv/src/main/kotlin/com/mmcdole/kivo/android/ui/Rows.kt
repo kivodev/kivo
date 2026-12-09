@@ -6,6 +6,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -57,6 +59,15 @@ fun RowsHoldPlace(pivot: Dp, content: @Composable () -> Unit) {
 
 /** Where a row's cards sit under its title: the title's line, its gap and the room for focus. */
 val RowCardsTop = Dp(22f) + Dp(12f) + FocusBleed
+
+/** Around a row's title on a screen of rows. */
+val RowTitlePadding = PaddingValues(top = 6.dp, end = SafeEdge, bottom = 1.5.dp)
+
+/** How far below a row's top its cards sit: its title with [RowTitlePadding], then the cards' room for focus. */
+val RowCardsBelow = 45.5.dp
+
+/** The gap between rows on a screen of rows. */
+val RowGap = 21.dp
 
 /** Scrolls only as far as it takes to keep what takes focus [start] and [end] clear of the list's ends. */
 internal class Clear(private val start: Float, private val end: Float) : BringIntoViewSpec {

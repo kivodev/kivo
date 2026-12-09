@@ -49,6 +49,7 @@ import com.mmcdole.kivo.android.ui.SafeTop
 import com.mmcdole.kivo.android.ui.Screen
 import com.mmcdole.kivo.android.ui.WorkCard
 import com.mmcdole.kivo.android.ui.focusKey
+import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.Person
 import watch.kivo.player.api.models.WorkKind
@@ -125,7 +126,7 @@ private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, 
             }
             for ((title, works) in rows) {
                 item(key = title) {
-                    Column {
+                    Column(Modifier.raisedOnFocus()) {
                         RowTitle(stringResource(title), Modifier.padding(bottom = Kivo.space(3)))
                         CardRow {
                             items(works, key = { it.id }) { w ->

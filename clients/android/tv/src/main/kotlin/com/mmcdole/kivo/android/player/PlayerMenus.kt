@@ -68,6 +68,7 @@ import com.mmcdole.kivo.android.ui.focusWhenPlaced
 import watch.kivo.player.api.models.CapabilityMismatch
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.core.player.PlayerState
 import watch.kivo.player.core.settings.Quality
 
 /**
@@ -81,19 +82,19 @@ internal enum class PlayerMenu { Tracks, SubtitleSearch, Settings, Quality, Vers
 private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 /** Whether Audio & Subtitles has something for [play]: a track to choose, or the dialogue boost. */
-internal fun tracksPanelShows(model: PlayerViewModel, play: PlayStarted): Boolean =
-    trackChoices(model, play).choosable || play.dialogueBoost != null
+internal fun tracksPanelShows(model: PlayerViewModel, play: PlayStarted, state: PlayerState): Boolean =
+    trackChoices(model, play, state).choosable || play.dialogueBoost != null
 
 /** The play's version's tracks, the ones playing, and whether its subtitles can be searched for. */
-private fun trackChoices(model: PlayerViewModel, play: PlayStarted): TrackChoices {
+private fun trackChoices(model: PlayerViewModel, play: PlayStarted, state: PlayerState): TrackChoices {
     val version = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }
     val tracks = version?.tracks.orEmpty()
     val audio = tracks.filter { it.type == TrackType.Audio }
     return TrackChoices(
         audio = audio,
         subtitles = tracks.filter { it.type == TrackType.Subtitle },
-        audioSelected = model.audio ?: audio.firstOrNull { it.default }?.id ?: audio.firstOrNull()?.id,
-        subtitleSelected = model.subtitle,
+        audioSelected = state.audioTrackId ?: audio.firstOrNull { it.default }?.id ?: audio.firstOrNull()?.id,
+        subtitleSelected = state.subtitleTrackId,
         searchable = SubtitleSearch.offered(version),
     )
 }
@@ -110,6 +111,7 @@ private fun trackChoices(model: PlayerViewModel, play: PlayStarted): TrackChoice
 internal fun Menus(
     model: PlayerViewModel,
     play: PlayStarted,
+    state: PlayerState,
     menus: List<PlayerMenu>,
     anchors: MenuAnchors,
     onOpen: (PlayerMenu) -> Unit,
@@ -129,14 +131,14 @@ internal fun Menus(
             },
             onDismiss = onBack,
         )
-        PlayerMenu.Info -> StreamInfoPanel(model, play, onBack)
+        PlayerMenu.Info -> StreamInfoPanel(model, play, state, onBack)
         else -> {
-            val tracks = trackChoices(model, play)
+            val tracks = trackChoices(model, play, state)
             val boost = play.dialogueBoost?.enabled
             val quality = qualityChoices(model, play)
             val versions = versionChoices(model)
             val speeds = Speeds.map { Choice(it.toString(), speedLabel(it)) }
-            val settings = settingsRows(model, play, quality)
+            val settings = settingsRows(model, play, state, quality)
             // Playback Settings keeps one width through its lists; Audio & Subtitles is as wide as its columns.
             val settingsWidth = menuWidth(
                 settings to ChoiceMarker.None,
@@ -158,7 +160,7 @@ internal fun Menus(
                         PlayerMenu.Tracks -> TrackColumns(
                             tracks = tracks,
                             // The player has no Automatic, so a choice is always a track or Off.
-                            onAudio = { if (it != null && it != model.audio) model.chooseAudio(it) },
+                            onAudio = { if (it != null && it != state.audioTrackId) model.chooseAudio(it) },
                             onSubtitle = { if (it != null && it != tracks.subtitleSelected) model.chooseSubtitle(it) },
                             menu = true,
                             dialogueBoost = boost,
@@ -195,7 +197,7 @@ internal fun Menus(
                             onClose()
                             model.chooseSpeed(id.toFloat())
                         })
-                        else -> Unit
+                        PlayerMenu.SubtitleSearch, PlayerMenu.Info -> Unit
                     }
                 }
             }
@@ -236,10 +238,10 @@ internal class MenuAnchors {
  * info the panel in the menu's place.
  */
 @Composable
-private fun settingsRows(model: PlayerViewModel, play: PlayStarted, quality: QualityChoices): List<Choice> {
+private fun settingsRows(model: PlayerViewModel, play: PlayStarted, state: PlayerState, quality: QualityChoices): List<Choice> {
     val versions = model.screen.work?.versions.orEmpty()
     return buildList {
-        if (tracksPanelShows(model, play)) add(Choice(PlayerMenu.Tracks.name, stringResource(R.string.audio_and_subtitles)))
+        if (tracksPanelShows(model, play, state)) add(Choice(PlayerMenu.Tracks.name, stringResource(R.string.audio_and_subtitles)))
         add(Choice(PlayerMenu.Quality.name, stringResource(R.string.quality), value = quality.choices.firstOrNull { it.id == quality.selected }?.label, opens = true))
         if (versions.size > 1) {
             add(Choice(PlayerMenu.Version.name, stringResource(R.string.version), value = versions.firstOrNull { it.id == play.versionId }?.name, opens = true))
@@ -317,9 +319,9 @@ private fun limitWords(): (CapabilityMismatch) -> String {
 }
 
 @Composable
-private fun StreamInfoPanel(model: PlayerViewModel, play: PlayStarted, onClose: () -> Unit) {
+private fun StreamInfoPanel(model: PlayerViewModel, play: PlayStarted, state: PlayerState, onClose: () -> Unit) {
     val version = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }
-    val subtitle = model.subtitle
+    val subtitle = state.subtitleTrackId
     val words = StreamInfoWords(
         playback = stringResource(R.string.info_playback),
         container = stringResource(R.string.info_container),

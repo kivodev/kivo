@@ -281,6 +281,7 @@ private fun ScrubBar(
                     Box(Modifier.fillMaxWidth()) {
                         for (chapter in chapters.drop(1)) {
                             val at = chapter.startMs.toFloat() / durationMs
+                            if (at <= 0f || at >= 1f) continue
                             Box(Modifier.fillMaxWidth(at).height(height), contentAlignment = Alignment.CenterEnd) {
                                 Box(Modifier.width(2.dp).height(height).background(colors.onPlayerMuted))
                             }

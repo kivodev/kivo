@@ -8,11 +8,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.key
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -21,11 +19,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.ServerSession
+import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.CardGap
 import com.mmcdole.kivo.android.ui.CardRow
 import com.mmcdole.kivo.android.ui.CardShape
+import com.mmcdole.kivo.android.ui.EmptyState
 import com.mmcdole.kivo.android.ui.collectionCount
 import com.mmcdole.kivo.android.ui.Failed
 import com.mmcdole.kivo.android.ui.InlineFailed
@@ -41,7 +41,6 @@ import com.mmcdole.kivo.android.ui.WorkCard
 import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.CollectionSummary
-import watch.kivo.player.core.display.size
 
 /** The title and line of a collection's hero. */
 @Composable
@@ -91,6 +90,7 @@ fun CollectionScreen(session: ServerSession, id: String, navigator: Navigator) {
                 }
                 item {
                     when {
+                        members != null && members.isEmpty() -> EmptyState(stringResource(R.string.empty_nothing_yet), null, Modifier.padding(top = Kivo.space(8)))
                         members != null -> CardRow(Modifier.padding(top = Kivo.space(8))) {
                             items(members, key = { it.id }) { w ->
                                 WorkCard(w, CardShape.Poster, PosterWidth, { navigator.push(Screen.Work(w.id)) }, Modifier.focusKey(memory, w.id))

@@ -42,14 +42,14 @@ import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.tv.R
 import com.mmcdole.kivo.android.main.RailWidth
 import com.mmcdole.kivo.android.ServerSession
-import com.mmcdole.kivo.android.home.RowCardsBelow
-import com.mmcdole.kivo.android.home.RowTitlePadding
 import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.KivoTokens
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.CardRow
 import com.mmcdole.kivo.android.ui.CardShape
 import com.mmcdole.kivo.android.ui.CollectionCard
+import com.mmcdole.kivo.android.ui.RowCardsBelow
+import com.mmcdole.kivo.android.ui.RowTitlePadding
 import com.mmcdole.kivo.android.ui.RowsHoldPlace
 import com.mmcdole.kivo.android.ui.EmptyState
 import com.mmcdole.kivo.android.ui.FocusMemory

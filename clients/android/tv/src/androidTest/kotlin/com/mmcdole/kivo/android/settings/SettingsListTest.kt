@@ -10,7 +10,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isFocused
@@ -33,9 +32,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import kotlin.test.assertEquals
 
-// Settings' list and its panels: a row's line shows under it, a page with
-// nothing to press keeps its rows out of focus, switches flip, a setting's
-// choices mark the current one, a sign-out asks first, and the credits show.
+// Settings' list and its panels: a row's line shows under it, switches flip,
+// a setting's choices mark the current one, a sign-out asks first, and the credits show.
 
 @RunWith(AndroidJUnit4::class)
 class SettingsListTest {
@@ -63,20 +61,6 @@ class SettingsListTest {
         compose.onNodeWithText("Sends Dolby and DTS audio to the TV or receiver to decode.").assertExists()
         compose.onNodeWithText("Dialogue boost").requestFocus()
         compose.onNodeWithText("Sends Dolby and DTS audio to the TV or receiver to decode.").assertExists()
-    }
-
-    @Test
-    fun aPageWithNothingToPressTakesFocus() {
-        compose.setContent {
-            KivoTheme {
-                SettingsList("About", rememberFocusMemory(), initial = null, readOnly = true) {
-                    item { InfoRow("App version", "0.1.0") }
-                }
-            }
-        }
-        compose.onNodeWithText("App version").requestFocus()
-        compose.onNodeWithText("App version").assertIsNotFocused()
-        compose.onNode(isFocused()).assertExists()
     }
 
     @Test

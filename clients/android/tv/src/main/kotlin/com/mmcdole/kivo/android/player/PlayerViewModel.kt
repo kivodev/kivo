@@ -14,7 +14,6 @@ import watch.kivo.player.api.models.SubtitleResult
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.player.PlayChoice
-import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.session.PlayerScreenState
 import watch.kivo.player.core.settings.Quality
 import kotlinx.coroutines.channels.Channel
@@ -62,14 +61,6 @@ class PlayerViewModel(
     var screenSettings by mutableStateOf<ScreenSettings?>(null)
         private set
 
-    /** The subtitle track showing, or [SUBTITLES_OFF], as the core's player says. */
-    var subtitle by mutableStateOf(SUBTITLES_OFF)
-        private set
-
-    /** The audio track playing, as the core's player says. */
-    var audio by mutableStateOf<String?>(null)
-        private set
-
     /** How fast this video plays, chosen in the player; every play of it keeps it, and the next video starts at normal. */
     var speed by mutableStateOf(1f)
         private set
@@ -91,13 +82,6 @@ class PlayerViewModel(
                     .build()
                 engine.playPrevious = ::playPrevious.takeIf { e?.previousId != null }
                 engine.playNext = video::playNext.takeIf { e?.nextId != null }
-            }
-        }
-        // The tracks showing, which the core's player shows on the engine itself.
-        viewModelScope.launch {
-            video.playback.collect {
-                subtitle = it.subtitleTrackId
-                audio = it.audioTrackId
             }
         }
     }

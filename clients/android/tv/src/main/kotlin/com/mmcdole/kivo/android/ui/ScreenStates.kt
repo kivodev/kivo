@@ -114,7 +114,14 @@ fun Incompatible(problem: Compatibility, server: String, onRetry: () -> Unit, on
  * on a screen with nothing else to focus; else focus stays where it is.
  */
 @Composable
-fun InlineFailed(problem: RequestProblem, server: String, onRetry: () -> Unit, modifier: Modifier = Modifier, focus: Boolean = false) {
+fun InlineFailed(
+    problem: RequestProblem,
+    server: String,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
+    focus: Boolean = false,
+    retryModifier: Modifier = Modifier,
+) {
     val retry = remember { FocusRequester() }
     val unreachable = problem is RequestProblem.Unreachable
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
@@ -129,7 +136,11 @@ fun InlineFailed(problem: RequestProblem, server: String, onRetry: () -> Unit, m
             color = Kivo.colors.textMuted,
         )
         Box(Modifier.padding(top = Kivo.space(1))) {
-            KivoButton(stringResource(if (unreachable) R.string.retry_now else R.string.try_again), onRetry, Modifier.focusRequester(retry).testTag("retryLoad"))
+            KivoButton(
+                stringResource(if (unreachable) R.string.retry_now else R.string.try_again),
+                onRetry,
+                retryModifier.focusRequester(retry).testTag("retryLoad"),
+            )
         }
     }
     if (focus) LaunchedEffect(problem) { focusWhenPlaced(retry) }

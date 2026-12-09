@@ -24,7 +24,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -63,7 +62,6 @@ import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode
-import watch.kivo.player.core.display.size
 import watch.kivo.player.core.display.timeLeft
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
@@ -101,8 +99,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val episodesState = state.episodes
     // The season on screen keeps its row until the chosen one's episodes are ready.
     val shown = episodesState?.getOrNull()?.let { episodes -> seasons?.firstOrNull { it.id == state.episodesOf }?.let { it to episodes } }
-    var confirming by remember { mutableStateOf(false) }
-    var confirmingSeason by remember { mutableStateOf<WorkSummary?>(null) }
+    var confirming by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
     val series = work?.series ?: head.series
     val years = series?.lastAirYear?.takeIf { it != head.year }
@@ -122,7 +119,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val strip = seasons != null && seasons.size > 1
     val current = shown
     // Focus can be sent to the cards only while they're there, as a failure may stand in their place.
-    val cardsShown = current != null && episodesState?.problemOrNull() == null
+    val cardsShown = current != null && episodesState.problemOrNull() == null
     val toCards = { if (cardsShown) cards else FocusRequester.Default }
     hero.below = if (strip) pills else cards.takeIf { cardsShown }
 
@@ -151,7 +148,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                         }
                         HeroIconButton(if (onMyList) KivoIcon.ListCheck else KivoIcon.ListPlus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
                         HeroIconButton(KivoIcon.Check, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
-                            if (played) model.setPlayed(head.id, false) else confirming = true
+                            if (played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
                         }
                         MoreButton(head, hero, navigator)
                     }
@@ -191,7 +188,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                         SeasonHeading(heading, strip, memory, pills, toCards) { season ->
                             when {
                                 season.userState?.played == true -> model.setPlayed(season.id, false)
-                                (season.season?.unplayedCount ?: 0) > 1 -> confirmingSeason = season
+                                (season.season?.unplayedCount ?: 0) > 1 -> confirming = season.id to (season.season?.unplayedCount ?: 0)
                                 else -> model.setPlayed(season.id, true)
                             }
                         }
@@ -217,30 +214,16 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
             if (work != null) extraRows(work, memory, navigator)
         }
     }
-    if (confirming) {
-        val count = series?.unplayedCount ?: 0
+    confirming?.let { (targetId, count) ->
         ChoicePanel(
             title = pluralStringResource(R.plurals.mark_episodes_played, count, count),
             choices = listOf(Choice("no", stringResource(R.string.cancel)), Choice("yes", stringResource(R.string.mark_played))),
             selected = "no",
             onSelect = {
-                confirming = false
-                if (it == "yes") model.setPlayed(head.id, true)
+                confirming = null
+                if (it == "yes") model.setPlayed(targetId, true)
             },
-            onDismiss = { confirming = false },
-        )
-    }
-    confirmingSeason?.let { season ->
-        val count = season.season?.unplayedCount ?: 0
-        ChoicePanel(
-            title = pluralStringResource(R.plurals.mark_episodes_played, count, count),
-            choices = listOf(Choice("no", stringResource(R.string.cancel)), Choice("yes", stringResource(R.string.mark_played))),
-            selected = "no",
-            onSelect = {
-                confirmingSeason = null
-                if (it == "yes") model.setPlayed(season.id, true)
-            },
-            onDismiss = { confirmingSeason = null },
+            onDismiss = { confirming = null },
         )
     }
     LaunchedEffect(Unit) { memory.restore(if (nextUp != null || work == null) "play" else "myList") }

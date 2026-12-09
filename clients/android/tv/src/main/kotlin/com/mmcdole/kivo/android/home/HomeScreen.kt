@@ -58,7 +58,10 @@ import watch.kivo.player.core.Load
 import com.mmcdole.kivo.android.ui.Loader
 import com.mmcdole.kivo.android.ui.with
 import com.mmcdole.kivo.android.ui.Navigator
+import com.mmcdole.kivo.android.ui.RowCardsBelow
+import com.mmcdole.kivo.android.ui.RowGap
 import com.mmcdole.kivo.android.ui.RowTitle
+import com.mmcdole.kivo.android.ui.RowTitlePadding
 import com.mmcdole.kivo.android.ui.RowsHoldPlace
 import com.mmcdole.kivo.android.ui.SafeEdge
 import com.mmcdole.kivo.android.ui.SeeAllCard
@@ -153,15 +156,6 @@ fun HomeScreen(session: ServerSession, navigator: Navigator) {
         }
     }
 }
-
-/** Around a row's title, on a screen of rows, for the title's line and the cards below it to sit as on the Samsung TV app. */
-val RowTitlePadding = PaddingValues(top = 6.dp, end = SafeEdge, bottom = 1.5.dp)
-
-/** How far below a row's top its cards sit: its title with [RowTitlePadding], then the cards' room for focus. */
-val RowCardsBelow = 45.5.dp
-
-/** The gap between rows: one row to the next is about 270 dp, and the row above a focused one leaves the screen, captions and all. */
-val RowGap = 21.dp
 
 /** How far below the screen's top the rows start. */
 private val RowsTop = 37.dp
