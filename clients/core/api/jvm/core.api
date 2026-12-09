@@ -928,10 +928,12 @@ public final class watch/kivo/player/core/display/Display {
 public final class watch/kivo/player/core/display/FormatsKt {
 	public static final fun bitrate (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
 	public static final fun clock (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
+	public static final fun count (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
 	public static final fun episodeCode (Lwatch/kivo/player/core/display/Display;Lwatch/kivo/player/api/models/EpisodeInfo;)Ljava/lang/String;
 	public static final fun problem (Lwatch/kivo/player/core/display/Display;Ljava/lang/String;)Ljava/lang/String;
 	public static final fun problem (Lwatch/kivo/player/core/display/Display;Lwatch/kivo/player/core/RequestProblem;)Ljava/lang/String;
 	public static final fun quality (Lwatch/kivo/player/core/display/Display;Lwatch/kivo/player/core/settings/QualityOption;Ljava/lang/Long;)Ljava/lang/String;
+	public static final fun rating (Lwatch/kivo/player/core/display/Display;D)Ljava/lang/String;
 	public static final fun runtime (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
 	public static final fun size (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
 	public static final fun timeLeft (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
@@ -1690,13 +1692,6 @@ public final class watch/kivo/player/core/player/TrackShow$File : watch/kivo/pla
 	public static synthetic fun copy$default (Lwatch/kivo/player/core/player/TrackShow$File;IILjava/lang/Object;)Lwatch/kivo/player/core/player/TrackShow$File;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getIndex ()I
-	public fun hashCode ()I
-	public fun toString ()Ljava/lang/String;
-}
-
-public final class watch/kivo/player/core/player/TrackShow$NewPlay : watch/kivo/player/core/player/TrackShow {
-	public static final field INSTANCE Lwatch/kivo/player/core/player/TrackShow$NewPlay;
-	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

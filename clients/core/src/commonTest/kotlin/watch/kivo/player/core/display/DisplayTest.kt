@@ -51,4 +51,23 @@ class DisplayTest {
         )
         assertEquals(listOf(null, null) + ladder, menu.map { it.rung })
     }
+
+    @Test
+    fun formatsCountsAndRatings() {
+        assertEquals("0", en.count(0))
+        assertEquals("999", en.count(999))
+        assertEquals("1,234", en.count(1_234))
+        assertEquals("-123", en.count(-123))
+        assertEquals("-1,234", en.count(-1_234))
+        assertEquals("-9,223,372,036,854,775,808", en.count(Long.MIN_VALUE))
+
+        assertEquals("8.2", en.rating(8.2))
+        assertEquals("8.0", en.rating(8.0))
+        assertEquals("8.3", en.rating(8.25))
+        assertEquals("10.0", en.rating(9.96))
+        assertEquals("0.0", en.rating(0.0))
+        assertEquals("0.0", en.rating(-0.04))
+        assertEquals("0.0", en.rating(Double.NaN))
+        assertEquals("0.0", en.rating(Double.POSITIVE_INFINITY))
+    }
 }

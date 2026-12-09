@@ -691,8 +691,8 @@ class DownloadsTest {
         ) { it }
         val play = PlayStarted("p", "w1", "v1", 0, 1, true, PlayDelivery.File, "file:///0.mp4", tracks, emptyList(), emptyList())
         assertEquals(TrackShow.Burned, PlayTracks.show(play, "t3"))
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(play, "t4"))
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(play, "off"))
+        assertNull(PlayTracks.show(play, "t4"))
+        assertNull(PlayTracks.show(play, "off"))
     }
 
     @Test

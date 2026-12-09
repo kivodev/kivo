@@ -35,9 +35,6 @@ sealed interface TrackShow {
 
     /** No subtitle. */
     data object Off : TrackShow
-
-    /** Only a new play at the same position, with this track, shows it. */
-    data object NewPlay : TrackShow
 }
 
 /** The subtitle choice that shows none, as plays say it. */
@@ -53,18 +50,18 @@ internal object PlayTracks {
         play.tracks.firstOrNull { it.type == type && it.selected == true }?.trackId
             ?: SUBTITLES_OFF.takeIf { type == TrackType.Subtitle }
 
-    /** How the player shows [trackId] of [play], a track's ID or [SUBTITLES_OFF]. */
-    fun show(play: PlayStarted, trackId: String): TrackShow {
-        val track = play.tracks.firstOrNull { it.trackId == trackId } ?: return TrackShow.NewPlay
+    /** How the player shows [trackId] of [play], a track's ID or [SUBTITLES_OFF]; null when showing it takes a new play. */
+    fun show(play: PlayStarted, trackId: String): TrackShow? {
+        val track = play.tracks.firstOrNull { it.trackId == trackId } ?: return null
         return when (track.delivery) {
-            TrackDelivery.File -> track.index?.let { TrackShow.File(it) } ?: TrackShow.NewPlay
+            TrackDelivery.File -> track.index?.let { TrackShow.File(it) }
             TrackDelivery.Stream ->
                 TrackShow.Stream(trackId, play.tracks.filter { it.type == track.type && it.delivery == TrackDelivery.Stream }.indexOf(track))
             TrackDelivery.External ->
-                track.url?.let { TrackShow.External(trackId, it, track.codec.orEmpty(), track.fonts.orEmpty()) } ?: TrackShow.NewPlay
+                track.url?.let { TrackShow.External(trackId, it, track.codec.orEmpty(), track.fonts.orEmpty()) }
             TrackDelivery.Burn -> TrackShow.Burned
             TrackDelivery.None -> TrackShow.Off
-            TrackDelivery.Unknown, null -> TrackShow.NewPlay
+            TrackDelivery.Unknown, null -> null
         }
     }
 

@@ -54,7 +54,7 @@ internal class OfflinePlay internal constructor(
             val started = request.positionMs?.let { play.copy(startMs = it) } ?: play
             val chosen = request.subtitleTrackId ?: return started
             return when (PlayTracks.show(play, chosen)) {
-                TrackShow.NewPlay, TrackShow.Burned -> started
+                null, TrackShow.Burned -> started
                 else -> started.copy(
                     tracks = started.tracks.map { track ->
                         if (track.type != TrackType.Subtitle) track else track.copy(selected = true.takeIf { track.trackId == chosen })

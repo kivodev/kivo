@@ -5,10 +5,23 @@ import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.settings.Quality
 import watch.kivo.player.core.settings.QualityOption
+import kotlin.math.abs
+import kotlin.math.floor
 
 // Numbers the API sends as integers (bitrates in bits per second, sizes in
 // bytes, durations in milliseconds) in the display table's words. Every value is
 // rounded half up in integers, a decimal shown only under 10.
+
+/** A whole number, grouped by thousands: "1,234", "-1,234". */
+fun Display.count(n: Long): String = number(n)
+
+/** A rating out of ten, rounded half up to one decimal place: "8.2", "8.0". */
+fun Display.rating(rating: Double): String {
+    val clamped = if (rating.isFinite()) rating else 0.0
+    val tenths = floor(abs(clamped) * 10.0 + 0.5).toLong()
+    val sign = if (clamped < 0.0 && tenths > 0L) "-" else ""
+    return "$sign${number(tenths / 10)}${table.numbers.decimal}${tenths % 10}"
+}
 
 /** A bitrate in megabits per second: "9.8 Mb/s", "20 Mb/s". */
 fun Display.bitrate(bps: Long): String = table.bitrate.fill("n" to scaled(bps, 1_000_000))
@@ -106,10 +119,13 @@ private fun rounded(n: Long, d: Long): Long = (n + d / 2) / d
 private fun Display.decimal(tenths: Long): String =
     if (tenths % 10 == 0L) number(tenths / 10) else number(tenths / 10) + table.numbers.decimal + tenths % 10
 
-/** A whole number, at least zero, grouped by thousands: "1,234". */
+/** A whole number, grouped by thousands: "1,234", "-1,234". */
 private fun Display.number(n: Long): String {
-    val digits = n.toString()
-    return buildString {
+    val raw = n.toString()
+    val negative = raw.startsWith('-')
+    val digits = if (negative) raw.substring(1) else raw
+    return buildString(raw.length + digits.length / 3) {
+        if (negative) append('-')
         digits.forEachIndexed { i, digit ->
             if (i > 0 && (digits.length - i) % 3 == 0) append(table.numbers.group)
             append(digit)

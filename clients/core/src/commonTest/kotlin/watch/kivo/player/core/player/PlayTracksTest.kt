@@ -51,13 +51,13 @@ class PlayTracksTest {
 
     @Test
     fun aChoiceWithoutADeliveryOrUnknownTakesANewPlay() {
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(stream, "t5"))
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(stream, "a2"))
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(stream, "t9"), "a track the play doesn't list")
+        assertNull(PlayTracks.show(stream, "t5"))
+        assertNull(PlayTracks.show(stream, "a2"))
+        assertNull(PlayTracks.show(stream, "t9"), "a track the play doesn't list")
         val later = kivoJson.decodeFromString(PlayTrack.serializer(), """{"trackId":"t1","type":"lyrics","delivery":"hologram"}""")
         assertEquals(PlayTrack("t1", TrackType.Unknown, delivery = TrackDelivery.Unknown), later, "a later server's type and delivery")
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(play(later), "t1"), "a delivery this version doesn't know")
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(play(PlayTrack("t1", TrackType.Subtitle, delivery = TrackDelivery.File)), "t1"), "a file track without its index")
+        assertNull(PlayTracks.show(play(later), "t1"), "a delivery this version doesn't know")
+        assertNull(PlayTracks.show(play(PlayTrack("t1", TrackType.Subtitle, delivery = TrackDelivery.File)), "t1"), "a file track without its index")
     }
 
     @Test
@@ -68,7 +68,7 @@ class PlayTracksTest {
             PlayTrack("off", TrackType.Subtitle),
         )
         assertEquals(TrackShow.Burned, PlayTracks.show(burned, "t1"))
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(burned, "t2"))
-        assertEquals(TrackShow.NewPlay, PlayTracks.show(burned, SUBTITLES_OFF))
+        assertNull(PlayTracks.show(burned, "t2"))
+        assertNull(PlayTracks.show(burned, SUBTITLES_OFF))
     }
 }

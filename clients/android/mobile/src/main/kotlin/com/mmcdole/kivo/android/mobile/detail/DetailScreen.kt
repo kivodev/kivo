@@ -113,6 +113,7 @@ import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.runtime
 import watch.kivo.player.core.display.timeLeft
 import watch.kivo.player.core.downloads.DownloadStatus
@@ -283,7 +284,7 @@ private fun metaLine(head: WorkSummary, work: WorkDetail?): String {
         years ?: head.year?.toString(),
         series?.seasonCount?.let { pluralStringResource(R.plurals.mobile_count_seasons, it, it) },
         head.durationMs?.takeIf { head.kind != WorkKind.Series }?.let { Display.runtime(it.toLong()) },
-        head.communityRating?.takeIf { (head.communityVotes ?: 0) > 0 }?.let { stringResource(R.string.mobile_rating, it) },
+        head.communityRating?.takeIf { (head.communityVotes ?: 0) > 0 }?.let { stringResource(R.string.mobile_rating, Display.rating(it)) },
         head.contentRating,
         work?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null },
     ).joinToString(" · ")

@@ -163,7 +163,7 @@ internal class PlayController(
         val play = current ?: return
         if (trackId == state.value.subtitleTrackId) return
         val show = PlayTracks.show(play, trackId)
-        if (show == TrackShow.NewPlay) {
+        if (show == null) {
             switchTracks { it.copy(subtitleTrackId = trackId, audioTrackId = state.value.audioTrackId ?: it.audioTrackId) }
             return
         }
@@ -336,7 +336,7 @@ internal class PlayController(
     private fun showTracks(play: PlayStarted) {
         val subtitle = shownSubtitle ?: PlayTracks.selected(play, TrackType.Subtitle) ?: SUBTITLES_OFF
         val audio = shownAudio ?: PlayTracks.selected(play, TrackType.Audio)
-        val show = PlayTracks.show(play, subtitle)
+        val show = PlayTracks.show(play, subtitle) ?: TrackShow.Off
         dispatch(PlayerAction.Shown(audio, subtitle, show))
         engine.showSubtitle(show)
         val audioShow = audio?.let { PlayTracks.show(play, it) }

@@ -284,7 +284,7 @@ class Media3Engine(
         val player = loaded?.player ?: return
         val params = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
         when (val show = subtitle) {
-            TrackShow.Off, TrackShow.Burned, TrackShow.NewPlay -> params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            TrackShow.Off, TrackShow.Burned -> params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             else -> {
                 // Its track isn't known yet: chosen once the tracks are in.
                 val wanted = textGroup(player.currentTracks, show) ?: return

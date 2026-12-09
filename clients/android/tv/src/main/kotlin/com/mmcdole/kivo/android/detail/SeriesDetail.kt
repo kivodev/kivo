@@ -56,12 +56,12 @@ import com.mmcdole.kivo.android.ui.FocusBleed
 import com.mmcdole.kivo.android.ui.rowEntry
 import com.mmcdole.kivo.android.ui.rowPlace
 import com.mmcdole.kivo.android.ui.raisedOnFocus
-import com.mmcdole.kivo.android.ui.formatRating
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.timeLeft
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
@@ -107,7 +107,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val meta = listOfNotNull(
         head.year?.let { if (years != null) stringResource(R.string.years_range, it, years) else it.toString() },
         seasonCount?.let { pluralStringResource(R.plurals.seasons, it, it) },
-        head.communityRating?.let { "★ ${formatRating(it)}" },
+        head.communityRating?.let { "★ ${Display.rating(it)}" },
         head.contentRating,
     ).joinToString(" · ")
     val played = state.played

@@ -103,7 +103,6 @@ import com.mmcdole.kivo.android.ui.rememberCardLight
 import com.mmcdole.kivo.android.ui.rememberOneMovePerFrame
 import com.mmcdole.kivo.android.ui.rowPlace
 import com.mmcdole.kivo.android.ui.raisedOnFocus
-import com.mmcdole.kivo.android.ui.formatRating
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.EpisodeInfo
 import watch.kivo.player.api.models.ImageRef
@@ -121,6 +120,7 @@ import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.runtime
 import watch.kivo.player.core.display.size
 import watch.kivo.player.core.player.PlayChoice
@@ -340,7 +340,7 @@ internal fun OverviewSlot(
 private fun metaLine(head: WorkSummary, work: WorkDetail?): String = listOfNotNull(
     head.year?.toString(),
     head.durationMs?.let { Display.runtime(it.toLong()) },
-    head.communityRating?.let { "★ ${formatRating(it)}" },
+    head.communityRating?.let { "★ ${Display.rating(it)}" },
     head.contentRating,
     work?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null },
 ).joinToString(" · ")
@@ -682,7 +682,7 @@ private fun EpisodeLine(head: WorkSummary) {
             e?.let(Display::episodeCode),
             e?.airDate?.let { java.time.LocalDate.parse(it.toString()).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.MEDIUM)) },
             head.durationMs?.let { Display.runtime(it.toLong()) },
-            head.communityRating?.let { "★ ${formatRating(it)}" },
+            head.communityRating?.let { "★ ${Display.rating(it)}" },
             head.contentRating,
         ).joinToString(" · "),
     )

@@ -93,12 +93,12 @@ import watch.kivo.player.core.catalog.GridFilter
 import watch.kivo.player.core.catalog.GridSort
 import watch.kivo.player.core.catalog.LibraryTab
 import watch.kivo.player.core.catalog.WorkPlayState
+import watch.kivo.player.core.display.count
 import watch.kivo.player.core.session.GridCardShape
 import watch.kivo.player.core.session.GridEmptyCase
 import watch.kivo.player.core.session.LibraryGrid
 import watch.kivo.player.core.session.LibraryGridState
 import watch.kivo.player.core.session.OfferRead
-import java.text.NumberFormat
 import kotlinx.coroutines.launch
 
 /**
@@ -180,7 +180,7 @@ private fun countNoun(count: Int, tab: LibraryTab, library: Library?): String {
         library?.kind == LibraryKind.Shows -> R.plurals.count_shows
         else -> R.plurals.count_videos
     }
-    return pluralStringResource(plural, count, NumberFormat.getIntegerInstance().format(count))
+    return pluralStringResource(plural, count, Display.count(count.toLong()))
 }
 
 /** "No unwatched movies" for the watch status alone, else "No movies match these filters". */
