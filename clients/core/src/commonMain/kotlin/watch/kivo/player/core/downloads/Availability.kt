@@ -49,8 +49,8 @@ internal class Availability(
     /** Runs the check if it's due. */
     suspend fun checkIfDue() = checking.withLock {
         val s = server.value ?: return@withLock
-        val last = q.serverCheck(s.connection.serverId).executeAsOneOrNull()?.checked_at ?: 0
-        if (now() - last in 0 until CHECK_EVERY.inWholeMilliseconds) return@withLock
+        val last = q.serverCheck(s.connection.serverId).executeAsOneOrNull()?.checked_at
+        if (last != null && now() - last in 0 until CHECK_EVERY.inWholeMilliseconds) return@withLock
         checkLocked()
     }
 

@@ -104,10 +104,11 @@ class BookPlayerModel internal constructor(
             }
             val version = source.work.versions.firstOrNull()
             val position = positionMs ?: source.work.userState?.positionMs?.toLong() ?: 0
+            val chapters = version?.let { BookChapters(it) }
             mutableState.update { s ->
-                val chapters = version?.let { BookChapters(it) }
                 s.copy(work = source.work, downloaded = source.downloaded, chapters = chapters, progress = chapters?.progress(position))
             }
+            if (chapters != null) aimSleep(position)
             val controller = PlayController(
                 plays = source.plays,
                 engine = engine,
@@ -247,7 +248,7 @@ class BookPlayerModel internal constructor(
     private fun position(): Long = controller?.positionMs() ?: state.value.player.positionMs
 
     private fun follow(player: PlayerState) {
-        var loadedChapters: BookChapters? = null
+        val hadChapters = mutableState.value.chapters != null
         mutableState.update { s ->
             val play = player.play
             val chapters = if (play != null && play.id != chaptersOf) {
@@ -256,10 +257,9 @@ class BookPlayerModel internal constructor(
             } else {
                 s.chapters
             }
-            if (s.chapters == null && chapters != null) loadedChapters = chapters
             s.copy(player = player, chapters = chapters, progress = chapters?.progress(player.positionMs), failure = player.failure)
         }
-        if (loadedChapters != null) aimSleep(player.positionMs)
+        if (!hadChapters && mutableState.value.chapters != null) aimSleep(player.positionMs)
     }
 
     /** The book played to its end: the sleep timer has nothing left to do. */

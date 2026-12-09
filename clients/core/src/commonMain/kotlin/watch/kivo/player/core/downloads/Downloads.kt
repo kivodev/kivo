@@ -637,7 +637,9 @@ internal class Downloads(
             val current = row(row.id)
             if (current == null || current.remote_id != row.remote_id) return@withLock false
             q.setRemote(d.id, row.id)
-            q.setServerState(QUEUED, null, null, null, current.plan, current.size_bytes, row.id)
+            if (current.state != PAUSED) {
+                q.setServerState(QUEUED, null, null, null, current.plan, current.size_bytes, row.id)
+            }
             true
         }
         if (!kept) {
@@ -698,7 +700,11 @@ internal class Downloads(
                     for (f in dropped) transfers.discard(f)
                 }
             }
-            if (row.state == DOWNLOADING && d.state != "ready") d.state else null
+            when (d.state) {
+                "queued", "preparing" -> if (row.state == DOWNLOADING) d.state else null
+                "failed" -> "failed"
+                else -> null
+            }
         }
         if (leftDownloading != null) {
             transfers.halt(id, keepArtwork = leftDownloading != "failed")

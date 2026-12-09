@@ -9,6 +9,7 @@ import watch.kivo.player.api.models.Session
 import watch.kivo.player.api.models.SessionCreate
 import watch.kivo.player.api.models.SessionKind
 import watch.kivo.player.api.result
+import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -86,7 +87,7 @@ internal class SignIn(
         return try {
             connection.users.getCurrentUser().result().also { connection.keep(it) }
         } catch (t: Throwable) {
-            withContext(NonCancellable) { connection.signOut() }
+            withContext(NonCancellable) { quietly { connection.signOut() } }
             throw t
         }
     }

@@ -270,7 +270,7 @@ class KivoSession internal constructor(
             quietly { core.downloads?.forget(savedServer.value.id) }
             connection.endSession()
         } finally {
-            withContext(NonCancellable) { connection.signOut() }
+            if (connection.signedIn.value) withContext(NonCancellable) { connection.signOut() }
         }
     }
 
