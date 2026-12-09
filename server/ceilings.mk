@@ -30,4 +30,4 @@ SWIFT_KT_MAX      := 0
 # Waits in the apps' video players; the core's VideoPlayer runs the timed rules.
 APP_PLAYER_TIMERS_MAX := 3
 # Numbers the apps format themselves rather than through the core's Display.
-APP_FORMATS_MAX       := 3
+APP_FORMATS_MAX       := 2

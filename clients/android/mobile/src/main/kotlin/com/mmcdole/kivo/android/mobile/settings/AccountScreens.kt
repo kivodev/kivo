@@ -57,17 +57,16 @@ import watch.kivo.player.core.session.SignedInDevice
  */
 @Composable
 fun AccountScreen(session: ServerSession, nav: MobileNav) {
-    val model = settingsModel(session)
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     SettingsList(stringResource(R.string.mobile_account), nav, "accountPage") {
         item { SettingRow(stringResource(R.string.mobile_change_password), "changePassword") { nav.open(SettingsPageRoute(SettingsPage.ChangePassword)) } }
         item { SettingRow(stringResource(R.string.mobile_signed_in_devices), "devices") { nav.open(SettingsPageRoute(SettingsPage.Devices)) } }
         item { SettingRow(stringResource(R.string.mobile_link_device), "linkDevice") { nav.open(LinkDeviceRoute()) } }
         item { HorizontalDivider(Modifier.padding(vertical = space(2))) }
-        item { SettingRow(stringResource(R.string.mobile_change_server), "changeServer") { model.changeServer() } }
+        item { SettingRow(stringResource(R.string.mobile_change_server), "changeServer") { session.graph.changeServer() } }
         item { SettingRow(stringResource(R.string.mobile_sign_out), "signOut", danger = true) { confirmSignOut = true } }
     }
-    if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onSignOut = model::signOut)
+    if (confirmSignOut) SignOutDialog(onDismiss = { confirmSignOut = false }, onSignOut = session::signOut)
 }
 
 @Composable

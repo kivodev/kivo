@@ -52,7 +52,6 @@ import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.app.ListRoute
 import com.mmcdole.kivo.android.mobile.app.MobileNav
 import com.mmcdole.kivo.android.mobile.app.SmartListBuilderRoute
-import com.mmcdole.kivo.android.mobile.downloads.Swipeable
 import com.mmcdole.kivo.android.mobile.settings.Choice
 import com.mmcdole.kivo.android.mobile.settings.ChoiceRow
 import com.mmcdole.kivo.android.mobile.settings.FailureRow
@@ -64,8 +63,10 @@ import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Loading
 import com.mmcdole.kivo.android.mobile.ui.Message
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
+import com.mmcdole.kivo.android.mobile.ui.Swipeable
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
+import kotlin.math.roundToLong
 import watch.kivo.player.api.models.RuleGroupMatch
 import watch.kivo.player.api.models.SortDirection
 import watch.kivo.player.api.models.SortKey
@@ -404,7 +405,9 @@ private fun TypedValue(rule: RuleDraft, field: WorkField, index: Int, model: Sma
         value = typed,
         onValueChange = { text ->
             typed = text
-            val value = text.trim().let { if (minutes) it.toDoubleOrNull()?.let { number -> (number * 60_000).toInt().toString() }.orEmpty() else it }
+            val value = text.trim().let {
+                if (minutes) it.replace(',', '.').toDoubleOrNull()?.let { number -> (number * 60_000).roundToLong().toString() }.orEmpty() else it
+            }
             model.changeRule(rule.id) { it.copy(values = it.values.toMutableList().also { values -> values[index] = value }) }
         },
         label = {

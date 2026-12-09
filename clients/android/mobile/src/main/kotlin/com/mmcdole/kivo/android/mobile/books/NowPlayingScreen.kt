@@ -2,8 +2,6 @@ package com.mmcdole.kivo.android.mobile.books
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +14,6 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -68,12 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -88,6 +80,7 @@ import com.mmcdole.kivo.android.mobile.app.WorkRoute
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Artwork
+import com.mmcdole.kivo.android.mobile.ui.SeekBar
 import watch.kivo.player.api.models.Chapter
 import watch.kivo.player.core.session.BookPlayerModel
 import watch.kivo.player.core.books.BookProgress
@@ -216,11 +209,9 @@ private fun credit(state: NowPlayingUiState): String? {
 @Composable
 private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek: (index: Int, offsetMs: Long) -> Unit) {
     var target by remember { mutableStateOf<Pair<Int, Long>?>(null) }
-    val seek by rememberUpdatedState(onSeek)
     val index = target?.first ?: progress?.chapterIndex ?: 0
     val duration = progress?.chapterDurationMs ?: 0
     val elapsed = target?.second ?: progress?.chapterElapsedMs ?: 0
-    val fraction = if (duration > 0) (elapsed.toFloat() / duration).coerceIn(0f, 1f) else 0f
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             progress?.let { chapterName(it.chapterTitle, it.chapterIndex) } ?: " ",
@@ -230,49 +221,20 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
         )
         val label = stringResource(R.string.mobile_chapter_position)
         val value = Display.clock(elapsed)
-        BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .testTag("chapterSeek")
-                // TalkBack's one control for the bar: swiping up or down moves it ten seconds through the chapter.
-                .clearAndSetSemantics {
-                    contentDescription = label
-                    stateDescription = value
-                    if (progress != null && duration > 0) {
-                        progressBarRangeInfo = ProgressBarRangeInfo(elapsed.toFloat(), 0f..duration.toFloat(), steps = (duration / 10_000).toInt().coerceAtLeast(0))
-                        setProgress { ms ->
-                            seek(progress.chapterIndex, ms.toLong().coerceIn(0, duration))
-                            true
-                        }
-                    }
-                }
-                .pointerInput(progress?.chapterIndex, duration) {
-                    if (progress == null || duration <= 0) return@pointerInput
-                    val chapter = progress.chapterIndex
-                    fun at(x: Float) = (x / size.width * duration).toLong().coerceIn(0, duration)
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        down.consume()
-                        target = chapter to at(down.position.x)
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            change.consume()
-                            target = chapter to at(change.position.x)
-                        }
-                        target?.let { (i, offset) -> seek(i, offset) }
-                        target = null
-                    }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            val track = LocalKivo.current.progressTrack
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(track))
-            Box(Modifier.fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-            val thumb = if (target != null) 18.dp else 12.dp
-            Box(Modifier.offset(x = maxWidth * fraction - thumb / 2).size(thumb).clip(CircleShape).background(MaterialTheme.colorScheme.onSurface))
-        }
+        SeekBar(
+            positionMs = progress?.chapterElapsedMs ?: 0L,
+            durationMs = duration,
+            enabled = progress != null,
+            contentDescription = label,
+            stateDescription = value,
+            trackColor = LocalKivo.current.progressTrack,
+            progressColor = MaterialTheme.colorScheme.primary,
+            thumbColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth().testTag("chapterSeek"),
+            dragKey = progress?.chapterIndex,
+            onTarget = { ms -> target = ms?.let { (progress?.chapterIndex ?: 0) to it } },
+            onSeek = { ms -> progress?.let { onSeek(it.chapterIndex, ms) } },
+        )
         Row(Modifier.fillMaxWidth()) {
             val muted = MaterialTheme.colorScheme.onSurfaceVariant
             Text(Display.clock(elapsed), Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.labelMedium, color = muted)

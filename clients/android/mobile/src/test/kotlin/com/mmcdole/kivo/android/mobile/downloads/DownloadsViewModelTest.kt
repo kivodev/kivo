@@ -6,6 +6,7 @@ import com.mmcdole.kivo.android.mobile.awaitValue
 import com.mmcdole.kivo.android.mobile.detail.DetailViewModel
 import com.mmcdole.kivo.android.mobile.player.FakeEngine
 import com.mmcdole.kivo.android.mobile.player.PlayerViewModel
+import com.mmcdole.kivo.android.mobile.refuse
 import com.mmcdole.kivo.android.mobile.reply
 import watch.kivo.player.api.models.Download
 import watch.kivo.player.api.models.DownloadDelivery
@@ -19,6 +20,8 @@ import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.api.models.WorkSummaryList
 import watch.kivo.player.core.downloads.DownloadStart
 import watch.kivo.player.core.downloads.DownloadStatus
 import watch.kivo.player.core.downloads.DownloadTransport
@@ -35,6 +38,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.content.TextContent
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import java.io.File
@@ -90,6 +97,7 @@ class DownloadsViewModelTest : CoreTest() {
     /** What the server says of the download it makes; the episodes' are by work. */
     private val asked = CopyOnWriteArrayList<String>()
     private var gate: CompletableDeferred<Unit>? = null
+    private var refusedWork: String? = null
 
     private fun detail(id: String, kind: WorkKind = WorkKind.Movie, episode: EpisodeInfo? = null) = WorkDetail(
         id = id, kind = kind, title = if (kind == WorkKind.Movie) "Charade" else "Episode $id", matchState = MatchState.Matched, available = true, images = WorkImages(),
@@ -111,11 +119,17 @@ class DownloadsViewModelTest : CoreTest() {
                 detail("e$n", WorkKind.Episode, EpisodeInfo(seasonNumber = 1, number = n, seriesId = "show", seriesTitle = "Show"))
             }
         }
-        server.on("POST", "/api/v1/downloads/estimate") {
+        server.on("POST", "/api/v1/downloads/estimate") { request ->
+            val body = when (val content = request.body) {
+                is TextContent -> content.text
+                is OutgoingContent.ByteArrayContent -> content.bytes().decodeToString()
+                else -> ""
+            }
+            val ids = Regex("\"workId\":\"([^\"]+)\"").findAll(body).map { it.groupValues[1] }.toList().ifEmpty { listOf("m1") }
             reply(
                 DownloadEstimateList.serializer(),
                 DownloadEstimateList(
-                    listOf("m1", "e1", "e2").map { work ->
+                    ids.map { work ->
                         DownloadEstimate(
                             work, playable = true,
                             options = listOf(
@@ -124,7 +138,7 @@ class DownloadsViewModelTest : CoreTest() {
                                 DownloadOption("standard", movie.size.toLong(), false, DownloadDelivery.Conversion),
                             ),
                         )
-                    }.take(1),
+                    },
                 ),
             )
         }
@@ -137,7 +151,11 @@ class DownloadsViewModelTest : CoreTest() {
             }
             val work = Regex("\"workId\":\"([^\"]+)\"").find(body)!!.groupValues[1]
             asked += body
-            reply(Download.serializer(), download(work), HttpStatusCode.Created)
+            if (work == refusedWork) {
+                refuse(HttpStatusCode.Conflict, "notDownloadable")
+            } else {
+                reply(Download.serializer(), download(work), HttpStatusCode.Created)
+            }
         }
         server.get("/api/v1/downloads", DownloadList.serializer()) { DownloadList(emptyList()) }
         server.on("POST", "/api/v1/downloads/d-m1/retry") { reply(Download.serializer(), download("m1")) }
@@ -223,5 +241,33 @@ class DownloadsViewModelTest : CoreTest() {
         // Made alone: held would hand back the player above, its kind's one.
         val gone = held { PlayerViewModel(session, PlayerRoute("m1", downloadId = "nothing")) { FakeEngine() } }
         assertEquals(PlayerExit.Back, awaitValue(gone.state) { it.screen.exit != null }.screen.exit)
+    }
+
+    @Test
+    fun episodeBatchContinuesPastPerEpisodeRefusalAndReportsFirstProblem() {
+        val season = WorkSummary("s1", WorkKind.Season, "Season 1", MatchState.Matched, available = true, images = WorkImages())
+        server.get("/api/v1/works/s1/children", WorkSummaryList.serializer()) {
+            WorkSummaryList(
+                listOf(
+                    WorkSummary("e1", WorkKind.Episode, "Episode 1", MatchState.Matched, available = true, images = WorkImages()),
+                    WorkSummary("e2", WorkKind.Episode, "Episode 2", MatchState.Matched, available = true, images = WorkImages()),
+                ),
+            )
+        }
+        refusedWork = "e1"
+        val session = signIn()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val work = WorkDownloads(session.downloads!!, session.library, flowOf(null), flowOf(DownloadQuality.Standard), scope)
+            work.chooseEpisodes(season, listOf(season))
+            awaitValue(work.state) { it.episodes?.estimates?.size == 2 }
+
+            work.downloadEpisodes("standard")
+            val reported = awaitValue(work.state) { it.problem != null && "e2" in it.downloaded }
+            assertNotNull(reported.problem)
+            assertTrue("e2" in reported.downloaded, "remaining episode still downloaded after e1 was refused")
+        } finally {
+            scope.cancel()
+        }
     }
 }

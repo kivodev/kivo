@@ -118,9 +118,10 @@ fun PictureInPicture(playing: Boolean, aspect: Rational?, onToggle: () -> Unit, 
 }
 
 /** Shrinks the player into picture in picture now, as its button does. */
-fun enterPictureInPicture(activity: ComponentActivity?, aspect: Rational?) {
+fun enterPictureInPicture(activity: ComponentActivity?, playing: Boolean, aspect: Rational?) {
     if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-    activity.enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(aspect ?: Rational(16, 9)).build())
+    val label = activity.getString(if (playing) R.string.mobile_pause else R.string.mobile_play)
+    activity.enterPictureInPictureMode(pictureInPictureParams(activity, playing, aspect, label))
 }
 
 @RequiresApi(Build.VERSION_CODES.O)

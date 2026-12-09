@@ -14,7 +14,8 @@ import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.core.catalog.RuleDraft
 import watch.kivo.player.core.catalog.SmartLists
-import java.text.NumberFormat
+import kotlin.math.abs
+import kotlin.math.roundToLong
 
 /** "42 movies", or "42 titles" over more than one kind. */
 @Composable
@@ -120,13 +121,16 @@ internal fun periodWords(value: String): String {
     return pluralStringResource(plural, amount, amount)
 }
 
-/** A value in milliseconds as minutes. */
+/** A value in milliseconds as minutes, formatted with a dot decimal so typed values parse in every locale. */
 internal fun minutesOf(value: String): String {
     val ms = value.toDoubleOrNull() ?: return value
-    return NumberFormat.getNumberInstance().apply {
-        isGroupingUsed = false
-        maximumFractionDigits = 3
-    }.format(ms / 60_000)
+    val thousandths = (ms / 60.0).roundToLong()
+    val sign = if (thousandths < 0) "-" else ""
+    val abs = abs(thousandths)
+    val whole = abs / 1_000
+    val frac = abs % 1_000
+    if (frac == 0L) return "$sign$whole"
+    return "$sign$whole.${frac.toString().padStart(3, '0').trimEnd('0')}"
 }
 
 /**

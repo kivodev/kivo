@@ -115,7 +115,7 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
         }
     }
     LaunchedEffect(Unit) {
-        for (id in model.previous) nav.replacePlayer(PlayerRoute(id))
+        for (id in model.previous) nav.replacePlayer(PlayerRoute(id, downloadId = session.readyDownload(id)?.id))
     }
 
     val menus = remember { MenuState() }
@@ -153,7 +153,7 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
             PlayerTopRow(
                 state.screen.work,
                 onClose = nav::back,
-                onPictureInPicture = if (pictureInPicture) ({ enterPictureInPicture(activity, aspect) }) else null,
+                onPictureInPicture = if (pictureInPicture) ({ enterPictureInPicture(activity, live && !playback.paused, aspect) }) else null,
                 modifier = Modifier.align(Alignment.TopCenter).then(inset),
             )
             PlayerBottomBar(

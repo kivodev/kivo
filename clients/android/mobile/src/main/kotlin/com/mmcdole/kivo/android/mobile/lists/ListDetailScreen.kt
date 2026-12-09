@@ -168,8 +168,9 @@ fun ListScreen(session: ServerSession, id: String, name: String, nav: MobileNav)
                 val cardWidth = gridCardWidth(width, columns, wide)
                 val problem = pages.problem
                 val total = pages.total
+                val serverName = session.session.savedServer.collectAsStateWithLifecycle().value.name
                 when {
-                    problem != null -> Failed(problem, stringResource(R.string.mobile_couldnt_load_lists), "", { scope.launch { model.refresh() } })
+                    problem != null -> Failed(problem, stringResource(R.string.mobile_couldnt_load_lists), serverName, { scope.launch { model.refresh() } })
                     total == null -> Loading()
                     else -> PullToRefreshBox(refreshing, { scope.launch { refreshing = true; model.refresh(); refreshing = false } }, Modifier.fillMaxSize()) {
                         if (total == 0) {

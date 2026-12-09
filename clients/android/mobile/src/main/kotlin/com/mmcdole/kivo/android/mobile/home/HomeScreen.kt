@@ -30,6 +30,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
@@ -174,10 +175,12 @@ private fun Rows(rows: List<HomeRowUi>, nav: MobileNav, openMenu: (WorkMenu) -> 
 private fun rowState(first: String?): LazyListState {
     val state = rememberLazyListState()
     val seen = remember { FirstCard(first) }
-    if (first != seen.id) {
-        seen.id = first
-        val atStart = Snapshot.withoutReadObservation { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }
-        if (atStart) state.requestScrollToItem(0)
+    SideEffect {
+        if (first != seen.id) {
+            seen.id = first
+            val atStart = Snapshot.withoutReadObservation { state.firstVisibleItemIndex == 0 && state.firstVisibleItemScrollOffset == 0 }
+            if (atStart) state.requestScrollToItem(0)
+        }
     }
     return state
 }

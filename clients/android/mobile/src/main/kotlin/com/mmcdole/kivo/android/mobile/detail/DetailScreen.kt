@@ -166,7 +166,11 @@ private fun DetailPage(head: WorkSummary, state: DetailUiState, model: DetailVie
             item(key = "actions") {
                 if (head.kind == WorkKind.Series) SeriesActions(head, state, model, nav) else PlayActions(head, state, model, nav)
             }
-            if (head.kind != WorkKind.Series) item(key = "tracks") { state.page.work?.let { TrackRows(it, state.page.choice, model) } }
+            if (head.kind != WorkKind.Series) {
+                item(key = "tracks") {
+                    state.page.work?.let { TrackRows(it, state.page.choice, model, downloaded = state.download?.item?.status == DownloadStatus.Ready) }
+                }
+            }
             item(key = "overview") { Overview(head.episode?.overview ?: state.page.work?.overview) }
             when (head.kind) {
                 WorkKind.Series -> seasonItems(state, model, nav, openMenu)
@@ -382,7 +386,7 @@ private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailView
         val cell = Modifier.weight(1f, fill = false)
         if (head.kind != WorkKind.Series) {
             RoundAction(Icons.Default.Replay, stringResource(R.string.mobile_start_over), "startOver", cell, enabled = startOver != null) { startOver?.invoke() }
-            if (download != null && downloads != null && state.page.work?.available == true) {
+            if (download != null && downloads != null && (state.page.work?.available == true || download.item != null)) {
                 DownloadButton(
                     download,
                     book = head.kind == WorkKind.Book,

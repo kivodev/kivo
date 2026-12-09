@@ -8,11 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,7 +58,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -70,12 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.progressBarRangeInfo
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -83,6 +73,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import coil3.compose.rememberAsyncImagePainter
 import coil3.request.ImageRequest
+import com.mmcdole.kivo.android.mobile.ui.SeekBar
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.cast.CastButton
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
@@ -251,66 +242,32 @@ private fun ScrubBar(
 ) {
     var target by remember { mutableStateOf<Long?>(null) }
     val shown = target ?: positionMs
-    val fraction = if (durationMs > 0) (shown.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
-    val scrubbing by rememberUpdatedState(onScrubbing)
-    val seek by rememberUpdatedState(onSeek)
     val label = stringResource(R.string.mobile_playback_position)
     val value = stringResource(R.string.mobile_time_of, Display.clock(shown), Display.clock(durationMs))
+    val ticks = remember(chapters, durationMs) {
+        if (durationMs > 0) chapters.drop(1).map { it.startMs.toFloat() / durationMs } else emptyList()
+    }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(Display.clock(shown), style = MaterialTheme.typography.labelMedium, color = colors.onPlayer, modifier = Modifier.widthIn(min = 44.dp).clearAndSetSemantics {})
-        BoxWithConstraints(
-            Modifier
-                .weight(1f)
-                .height(48.dp)
-                .testTag("scrub")
-                // TalkBack's one control for the bar: swiping up or down moves it ten seconds.
-                .clearAndSetSemantics {
-                    contentDescription = label
-                    stateDescription = value
-                    if (enabled && durationMs > 0) {
-                        progressBarRangeInfo = ProgressBarRangeInfo(shown.toFloat(), 0f..durationMs.toFloat(), steps = (durationMs / SKIP_BACK_MS).toInt().coerceAtLeast(0))
-                        setProgress { ms ->
-                            seek(ms.toLong().coerceIn(0, durationMs))
-                            true
-                        }
-                    }
-                }
-                .pointerInput(durationMs, enabled) {
-                    if (!enabled || durationMs <= 0) return@pointerInput
-                    fun at(x: Float) = (x / size.width * durationMs).toLong().coerceIn(0, durationMs)
-                    awaitEachGesture {
-                        val down = awaitFirstDown()
-                        down.consume()
-                        scrubbing(true)
-                        target = at(down.position.x)
-                        while (true) {
-                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                            change.consume()
-                            target = at(change.position.x)
-                        }
-                        target?.let(seek)
-                        target = null
-                        scrubbing(false)
-                    }
-                },
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            val held = target != null
-            val height = if (held) 6.dp else 4.dp
-            Box(Modifier.fillMaxWidth().height(height).clip(CircleShape).background(colors.playerTrack))
-            Box(Modifier.fillMaxWidth(fraction).height(height).clip(CircleShape).background(colors.progress))
-            if (durationMs > 0) {
-                for (chapter in chapters.drop(1)) {
-                    Box(Modifier.offset(x = maxWidth * (chapter.startMs.toFloat() / durationMs)).width(2.dp).height(height).background(colors.onPlayerMuted))
-                }
-                val thumb = if (held) 18.dp else 12.dp
-                Box(Modifier.offset(x = maxWidth * fraction - thumb / 2).size(thumb).clip(CircleShape).background(colors.onPlayer))
-            }
-            val at = target
-            if (at != null) {
-                ScrubTarget(at, chapters, preview(at), maxWidth * fraction)
-            }
+        SeekBar(
+            positionMs = positionMs,
+            durationMs = durationMs,
+            enabled = enabled,
+            contentDescription = label,
+            stateDescription = value,
+            trackColor = colors.playerTrack,
+            progressColor = colors.progress,
+            thumbColor = colors.onPlayer,
+            modifier = Modifier.weight(1f).testTag("scrub"),
+            stepMs = SKIP_BACK_MS,
+            tickFractions = ticks,
+            tickColor = colors.onPlayerMuted,
+            growTrackOnDrag = true,
+            onScrubbing = onScrubbing,
+            onTarget = { target = it },
+            onSeek = onSeek,
+        ) { at, thumbX ->
+            ScrubTarget(at, chapters, preview(at), thumbX)
         }
         Text(
             "−" + Display.clock(durationMs - shown),

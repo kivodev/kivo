@@ -39,6 +39,10 @@ import kotlin.time.Instant
 class SettingsViewModelsTest : CoreTest() {
     private val sent = CopyOnWriteArrayList<String>()
     private var user = anna
+    private var libraries = listOf(
+        Library("l1", "Movies", pinned = true, kind = LibraryKind.Movies, workCount = 1),
+        Library("l2", "Shows", pinned = false, kind = LibraryKind.Shows, workCount = 1),
+    )
 
     init {
         server.get("/api/v1/server", ServerInfo.serializer()) {
@@ -46,8 +50,17 @@ class SettingsViewModelsTest : CoreTest() {
         }
         server.get("/api/v1/users/me", CurrentUser.serializer()) { user }
         server.on("PATCH", "/api/v1/users/me") { request ->
-            sent += request.text()
-            user = user.copy(playback = user.playback.copy(autoplayNext = !user.playback.autoplayNext))
+            val body = request.text()
+            sent += body
+            if (body.contains("\"libraries\"")) {
+                val byId = libraries.associateBy { it.id }
+                val updated = Regex("""\{"id":"([^"]+)","pinned":(true|false)\}""").findAll(body).mapNotNull { match ->
+                    byId[match.groupValues[1]]?.copy(pinned = match.groupValues[2].toBoolean())
+                }.toList()
+                if (updated.isNotEmpty()) libraries = updated
+            } else {
+                user = user.copy(playback = user.playback.copy(autoplayNext = !user.playback.autoplayNext))
+            }
             reply(CurrentUser.serializer(), user)
         }
         val now = Instant.fromEpochMilliseconds(0)
@@ -62,7 +75,7 @@ class SettingsViewModelsTest : CoreTest() {
             if (request.text().contains("\"currentPassword\":\"wrong\"")) refuse(HttpStatusCode.BadRequest, "wrongPassword") else respond("", HttpStatusCode.NoContent)
         }
         server.get("/api/v1/libraries", LibraryList.serializer()) {
-            LibraryList(listOf(Library("l1", "Movies", pinned = true, kind = LibraryKind.Movies, workCount = 1), Library("l2", "Shows", pinned = false, kind = LibraryKind.Shows, workCount = 1)))
+            LibraryList(libraries)
         }
     }
 
@@ -88,7 +101,7 @@ class SettingsViewModelsTest : CoreTest() {
         model.setRemoteQuality(Quality.Limit(3_000_000))
         model.setCellularDownloads(true)
         model.setSubtitleSize(SubtitleSize.Large)
-        val after = awaitValue(model.state) { it.device?.cellularDownloads == true && it.device?.remoteQuality == Quality.Limit(3_000_000) && it.screen.subtitleSize == SubtitleSize.Large }
+        val after = awaitValue(model.state) { it.device?.cellularDownloads == true && it.device.remoteQuality == Quality.Limit(3_000_000) && it.screen.subtitleSize == SubtitleSize.Large }
         assertEquals(null, after.failure)
     }
 

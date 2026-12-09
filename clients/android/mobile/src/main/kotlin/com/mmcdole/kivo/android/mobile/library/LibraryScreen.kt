@@ -282,11 +282,11 @@ private fun Grid(state: LibraryGridState, model: LibraryViewModel, nav: MobileNa
         }
         if (rail && total != null) {
             // A letter tapped stays lit, wherever the grid can scroll to, until the grid is scrolled by hand.
-            var tapped by remember(pages) { mutableStateOf<String?>(null) }
+            var tapped by remember(grid, pages.letters) { mutableStateOf<String?>(null) }
             LaunchedEffect(list) {
                 list.interactionSource.interactions.collect { if (it is DragInteraction.Start) tapped = null }
             }
-            val current by remember(pages) { derivedStateOf { tapped ?: pages.letterAt(list.firstVisibleItemIndex) } }
+            val current by remember(grid, pages.letters) { derivedStateOf { tapped ?: pages.letterAt(list.firstVisibleItemIndex) } }
             LetterRail(
                 letters,
                 current,

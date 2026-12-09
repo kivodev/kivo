@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -145,9 +146,10 @@ class MobileNav(
     private val playBook: (workId: String, fromStart: Boolean) -> Unit = { _, _ -> },
     private val readyDownload: (workId: String) -> String? = { null },
     private val cast: (PlayerRoute) -> Boolean = { false },
+    tabState: MutableState<Tab> = mutableStateOf(Tab.Home),
 ) {
     /** The tab showing: the one chosen last, or the one whose first screen back has come to. */
-    var tab by mutableStateOf(Tab.Home)
+    var tab by tabState
         private set
 
     /** The work whose Add to List chooser is open. */

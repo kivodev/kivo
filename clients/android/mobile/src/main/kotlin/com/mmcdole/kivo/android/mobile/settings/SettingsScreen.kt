@@ -70,18 +70,19 @@ import watch.kivo.player.core.Load
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(session: ServerSession, nav: MobileNav) {
-    val model = settingsModel(session)
-    val state by model.state.collectAsStateWithLifecycle()
+    val user by session.session.user.collectAsStateWithLifecycle()
+    val server by session.session.savedServer.collectAsStateWithLifecycle()
+    val username = user?.username.orEmpty()
     fun page(page: SettingsPage) = nav.open(SettingsPageRoute(page))
     Scaffold(topBar = { PageTopBar(stringResource(R.string.mobile_settings), nav::back) }) { padding ->
         LazyColumn(Modifier.wideWidth().fillMaxSize().testTag("settings"), contentPadding = padding) {
             item {
                 ListItem(
-                    headlineContent = { Text(state.username, style = MaterialTheme.typography.titleMedium) },
-                    supportingContent = { Text(state.serverName) },
+                    headlineContent = { Text(username, style = MaterialTheme.typography.titleMedium) },
+                    supportingContent = { Text(server.name) },
                     leadingContent = {
                         Box(Modifier.size(56.dp).background(MaterialTheme.colorScheme.primary, CircleShape), contentAlignment = Alignment.Center) {
-                            Text(state.username.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineSmall)
+                            Text(username.take(1).uppercase(), color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineSmall)
                         }
                     },
                     colors = clear(),
@@ -123,7 +124,7 @@ fun AboutScreen(session: ServerSession, nav: MobileNav) {
 }
 
 @Composable
-internal fun settingsModel(session: ServerSession) = viewModel {
+private fun settingsModel(session: ServerSession) = viewModel {
     SettingsViewModel(session.session, session.graph.build.versionName, session::signOut, session.graph::changeServer)
 }
 
@@ -132,7 +133,7 @@ internal fun settingsModel(session: ServerSession) = viewModel {
 @Composable
 fun CreditsScreen(nav: MobileNav) {
     Scaffold(topBar = { PageTopBar(stringResource(R.string.mobile_credits), nav::back) }) { padding ->
-        Column(Modifier.padding(padding).verticalScroll(rememberScrollState())) {
+        Column(Modifier.padding(padding).wideWidth().fillMaxSize().verticalScroll(rememberScrollState())) {
             Column(Modifier.padding(space(4)), verticalArrangement = Arrangement.spacedBy(space(3))) {
                 Image(painterResource(R.drawable.mobile_tmdb_logo), stringResource(R.string.mobile_tmdb), Modifier.height(space(5)))
                 Text(stringResource(R.string.mobile_tmdb_notice), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

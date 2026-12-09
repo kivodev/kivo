@@ -64,8 +64,13 @@ import watch.kivo.player.core.settings.DownloadQuality
 import java.util.Locale
 
 @Composable
-private fun preferences(session: ServerSession) = viewModel {
-    PreferencesViewModel(session.session, session.graph.core, session.graph.screenSettings)
+private fun preferences(
+    session: ServerSession,
+    loadAccount: Boolean = false,
+    loadQualities: Boolean = false,
+    loadStorage: Boolean = false,
+) = viewModel {
+    PreferencesViewModel(session.session, session.graph.core, session.graph.screenSettings, loadAccount, loadQualities, loadStorage)
 }
 
 /**
@@ -77,12 +82,11 @@ private fun preferences(session: ServerSession) = viewModel {
 private fun PreferencesPage(
     title: String,
     tag: String,
-    session: ServerSession,
     nav: MobileNav,
+    model: PreferencesViewModel,
     account: (LazyListScope.(PlaybackPreferences, PreferencesViewModel) -> Unit)? = null,
     device: LazyListScope.(DeviceSettings, PreferencesUiState, PreferencesViewModel) -> Unit = { _, _, _ -> },
 ) {
-    val model = preferences(session)
     val state by model.state.collectAsStateWithLifecycle()
     val accountHeading = stringResource(R.string.mobile_your_account)
     val accountNote = stringResource(R.string.mobile_your_account_note)
@@ -113,18 +117,20 @@ private fun Spinner() {
 /** Playback: whether up next plays the next episode by itself, and whether a show remembers the tracks last chosen. */
 @Composable
 fun PlaybackSettingsScreen(session: ServerSession, nav: MobileNav) {
+    val model = preferences(session, loadAccount = true)
     val autoplay = stringResource(R.string.mobile_autoplay_next)
     val remember = stringResource(R.string.mobile_remember_tracks)
     val rememberNote = stringResource(R.string.mobile_remember_tracks_note)
-    PreferencesPage(stringResource(R.string.mobile_settings_playback), "playbackSettings", session, nav, account = { playback, model ->
-        item { Toggle(autoplay, playback.autoplayNext, "autoplayNext") { model.setAutoplayNext(it) } }
-        item { Toggle(remember, playback.rememberTracks, "rememberTracks", detail = rememberNote) { model.setRememberTracks(it) } }
+    PreferencesPage(stringResource(R.string.mobile_settings_playback), "playbackSettings", nav, model, account = { playback, vm ->
+        item { Toggle(autoplay, playback.autoplayNext, "autoplayNext") { vm.setAutoplayNext(it) } }
+        item { Toggle(remember, playback.rememberTracks, "rememberTracks", detail = rememberNote) { vm.setRememberTracks(it) } }
     })
 }
 
 /** Audio: the audio language, on the account; the most channels this device is sent, and dialogue boost. */
 @Composable
 fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
+    val model = preferences(session, loadAccount = true)
     val languageLabel = stringResource(R.string.mobile_audio_language)
     val languages = listOf(Choice<String?>(null, stringResource(R.string.mobile_original_language))) + languageChoices()
     val channelsLabel = stringResource(R.string.mobile_max_channels)
@@ -140,15 +146,15 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
     PreferencesPage(
         stringResource(R.string.mobile_audio),
         "audioSettings",
-        session,
         nav,
-        account = { playback, model ->
-            item { ChoiceRow(languageLabel, withChosen(languages, playback.audioLanguage), playback.audioLanguage, "audioLanguage") { model.setAudioLanguage(it) } }
+        model,
+        account = { playback, vm ->
+            item { ChoiceRow(languageLabel, withChosen(languages, playback.audioLanguage), playback.audioLanguage, "audioLanguage") { vm.setAudioLanguage(it) } }
         },
-        device = { settings, _, model ->
-            item { ChoiceRow(channelsLabel, channels, settings.audio.maxChannels ?: 0, "maxChannels") { model.setMaxAudioChannels(it) } }
+        device = { settings, _, vm ->
+            item { ChoiceRow(channelsLabel, channels, settings.audio.maxChannels ?: 0, "maxChannels") { vm.setMaxAudioChannels(it) } }
             item { Footnote(channelsNote) }
-            item { Toggle(boost, settings.dialogueBoost, "dialogueBoost", detail = boostNote) { model.setDialogueBoost(it) } }
+            item { Toggle(boost, settings.dialogueBoost, "dialogueBoost", detail = boostNote) { vm.setDialogueBoost(it) } }
         },
     )
 }
@@ -156,6 +162,7 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
 /** Subtitles: when they show and in which language, on the account; the size and background of plain ones on this device. */
 @Composable
 fun SubtitleSettingsScreen(session: ServerSession, nav: MobileNav) {
+    val model = preferences(session, loadAccount = true)
     val modeLabel = stringResource(R.string.mobile_show_subtitles)
     val modes = listOf(
         Choice(SubtitleMode.None, stringResource(R.string.mobile_off)),
@@ -181,19 +188,19 @@ fun SubtitleSettingsScreen(session: ServerSession, nav: MobileNav) {
     PreferencesPage(
         stringResource(R.string.mobile_subtitles),
         "subtitleSettings",
-        session,
         nav,
-        account = { playback, model ->
-            item { ChoiceRow(modeLabel, modes, playback.subtitleMode, "subtitleMode") { model.setSubtitleMode(it) } }
+        model,
+        account = { playback, vm ->
+            item { ChoiceRow(modeLabel, modes, playback.subtitleMode, "subtitleMode") { vm.setSubtitleMode(it) } }
             item {
                 ChoiceRow(languageLabel, withChosen(languages, playback.subtitleLanguage), playback.subtitleLanguage, "subtitleLanguage", enabled = playback.subtitleMode != SubtitleMode.None) {
-                    model.setSubtitleLanguage(it)
+                    vm.setSubtitleLanguage(it)
                 }
             }
         },
-        device = { _, state, model ->
-            item { ChoiceRow(sizeLabel, sizes, state.screen.subtitleSize, "subtitleSize") { model.setSubtitleSize(it) } }
-            item { ChoiceRow(backgroundLabel, backgrounds, state.screen.subtitleBackground, "subtitleBackground") { model.setSubtitleBackground(it) } }
+        device = { _, state, vm ->
+            item { ChoiceRow(sizeLabel, sizes, state.screen.subtitleSize, "subtitleSize") { vm.setSubtitleSize(it) } }
+            item { ChoiceRow(backgroundLabel, backgrounds, state.screen.subtitleBackground, "subtitleBackground") { vm.setSubtitleBackground(it) } }
             item { Footnote(styledNote) }
         },
     )
@@ -206,21 +213,22 @@ fun SubtitleSettingsScreen(session: ServerSession, nav: MobileNav) {
  */
 @Composable
 fun QualitySettingsScreen(session: ServerSession, nav: MobileNav) {
+    val model = preferences(session, loadAccount = true, loadQualities = true)
     val local = stringResource(R.string.mobile_local_quality)
     val remote = stringResource(R.string.mobile_remote_quality)
-    PreferencesPage(stringResource(R.string.mobile_quality), "qualitySettings", session, nav, device = { settings, state, model ->
+    PreferencesPage(stringResource(R.string.mobile_quality), "qualitySettings", nav, model, device = { settings, state, vm ->
         val qualities = state.qualities
         when {
             qualities.isNotEmpty() -> {
                 val choices = qualities.map { Choice(it.quality, qualityName(it)) }
                 val rungs = qualities.mapNotNull { it.rung }
-                item { ChoiceRow(local, choices, settings.localQuality.onLadder(rungs), "localQuality") { model.setLocalQuality(it) } }
-                item { ChoiceRow(remote, choices, settings.remoteQuality.onLadder(rungs), "remoteQuality") { model.setRemoteQuality(it) } }
+                item { ChoiceRow(local, choices, settings.localQuality.onLadder(rungs), "localQuality") { vm.setLocalQuality(it) } }
+                item { ChoiceRow(remote, choices, settings.remoteQuality.onLadder(rungs), "remoteQuality") { vm.setRemoteQuality(it) } }
                 state.user.getOrNull()?.limits?.remoteQualityCapBps?.let { cap ->
                     item { RemoteCap(cap) }
                 }
             }
-            state.qualitiesFailed != null -> item { FailureRow(state.qualitiesFailed, model::load) }
+            state.qualitiesFailed != null -> item { FailureRow(state.qualitiesFailed, vm::load) }
             else -> item { Spinner() }
         }
     })
@@ -236,16 +244,16 @@ private fun RemoteCap(bps: Long) = Footnote(stringResource(R.string.mobile_remot
  */
 @Composable
 fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
+    val model = preferences(session, loadStorage = true)
     val qualityLabel = stringResource(R.string.mobile_download_quality)
     val qualities = DownloadQuality.entries.map { Choice(it, Display.downloadQuality(it)) }
     val cellular = stringResource(R.string.mobile_cellular_downloads)
     val cellularNote = stringResource(R.string.mobile_cellular_downloads_note)
     val usedLabel = stringResource(R.string.mobile_storage_used)
     var confirm by rememberSaveable { mutableStateOf(false) }
-    val model = preferences(session)
-    PreferencesPage(stringResource(R.string.mobile_tab_downloads), "downloadSettings", session, nav, device = { settings, state, model ->
-        item { ChoiceRow(qualityLabel, qualities, settings.downloadQuality, "downloadQuality") { model.setDownloadQuality(it) } }
-        item { Toggle(cellular, settings.cellularDownloads, "cellularDownloads", detail = cellularNote) { model.setCellularDownloads(it) } }
+    PreferencesPage(stringResource(R.string.mobile_tab_downloads), "downloadSettings", nav, model, device = { settings, state, vm ->
+        item { ChoiceRow(qualityLabel, qualities, settings.downloadQuality, "downloadQuality") { vm.setDownloadQuality(it) } }
+        item { Toggle(cellular, settings.cellularDownloads, "cellularDownloads", detail = cellularNote) { vm.setCellularDownloads(it) } }
         state.storage?.let { storage ->
             item { Info(usedLabel, Display.size(storage.usedBytes)) }
         }
@@ -316,6 +324,7 @@ fun LibrariesSettingsScreen(session: ServerSession, nav: MobileNav) {
     val note = stringResource(R.string.mobile_libraries_note)
     SettingsList(stringResource(R.string.mobile_tab_libraries), nav, "librariesSettings") {
         item { Label(note) }
+        state.librariesFailure?.let { item { FailureRow(it, model::load) } }
         itemsIndexed(state.libraries, key = { _, library -> library.id }) { index, library ->
             OrderedSwitch(
                 name = library.name,

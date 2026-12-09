@@ -271,8 +271,17 @@ fun CastRemoteScreen(cast: CastRemote, onClose: () -> Unit, onContinueHere: (Pla
                 }
             }
             Row(Modifier.fillMaxWidth().padding(top = space(6)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(3))) {
+                var draggingVolume by remember { mutableStateOf<Float?>(null) }
                 Icon(Icons.AutoMirrored.Filled.VolumeUp, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Slider(value = state.volume, onValueChange = cast::setVolume, modifier = Modifier.weight(1f).testTag("castVolume"))
+                Slider(
+                    value = draggingVolume ?: state.volume,
+                    onValueChange = {
+                        draggingVolume = it
+                        cast.setVolume(it)
+                    },
+                    onValueChangeFinished = { draggingVolume = null },
+                    modifier = Modifier.weight(1f).testTag("castVolume"),
+                )
             }
         }
         Spacer(Modifier.height(space(4)))

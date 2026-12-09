@@ -48,6 +48,7 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
+import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import watch.kivo.player.api.models.CollectionSource
 import watch.kivo.player.api.models.ImageRef
 import watch.kivo.player.api.models.WorkKind
@@ -88,7 +89,7 @@ fun BookSeriesScreen(session: ServerSession, id: String, nav: MobileNav) {
             openMenu,
             captionLines = if (namesAuthors) 2 else 1,
             overline = { book -> series?.takeIf { positions }?.let { s -> book.book?.positionIn(s.id)?.let { bookPosition.format(it) }.orEmpty() } },
-            detail = { book -> "".takeIf { namesAuthors && series?.byCommonAuthor(book) == true } },
+            detail = { book -> "".takeIf { namesAuthors && series.byCommonAuthor(book) } },
         ) {
             Heading(series?.name ?: state.name, series?.items?.firstOrNull()?.images?.poster ?: state.image, round = false) {
                 series?.items?.size?.let { pluralStringResource(R.plurals.mobile_count_books, it, it) }
@@ -119,7 +120,7 @@ fun PersonScreen(session: ServerSession, id: String, nav: MobileNav) {
             item(key = "heading") {
                 Heading(person?.name ?: state.name, person?.photo ?: state.image, round = true) { null }
                 person?.overview?.let {
-                    Text(it, Modifier.padding(horizontal = space(4), vertical = space(2)), style = MaterialTheme.typography.bodyMedium, maxLines = 6)
+                    Text(it, Modifier.wideWidth().padding(horizontal = space(4), vertical = space(2)), style = MaterialTheme.typography.bodyMedium, maxLines = 6)
                 }
             }
             if (person != null) {

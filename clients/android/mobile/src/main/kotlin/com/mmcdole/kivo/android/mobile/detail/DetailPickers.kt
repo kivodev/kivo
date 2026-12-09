@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.map
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
@@ -53,8 +52,8 @@ private enum class Picker { Version, Audio, Subtitles }
  * server's track names; Automatic names the track a play starts with.
  */
 @Composable
-internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewModel) {
-    if (!work.available) return
+internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewModel, downloaded: Boolean = false) {
+    if (!work.available && !downloaded) return
     val version = work.selectedVersion(choices.versionId) ?: return
     val audio = version.tracks.filter { it.type == TrackType.Audio }
     val subtitles = version.tracks.filter { it.type == TrackType.Subtitle }
@@ -64,8 +63,8 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
     fun audioName(id: String?) = audio.firstOrNull { it.id == id }?.name
     fun subtitleName(id: String?) = if (id == SUBTITLES_OFF) off else subtitles.firstOrNull { it.id == id }?.name
     Column(Modifier.padding(bottom = space(2)).wideWidth()) {
-        if (work.versions.size > 1) TrackRow(stringResource(R.string.mobile_version), version.name, "version") { open = Picker.Version }
-        if (audio.size > 1) {
+        if (!downloaded && work.versions.size > 1) TrackRow(stringResource(R.string.mobile_version), version.name, "version") { open = Picker.Version }
+        if (!downloaded && audio.size > 1) {
             TrackRow(stringResource(R.string.mobile_audio), audioName(choices.audioTrackId) ?: automatic, "audio") { open = Picker.Audio }
         }
         if (subtitles.isNotEmpty()) {

@@ -1,7 +1,6 @@
 package com.mmcdole.kivo.android.mobile.lists
 
 import androidx.compose.foundation.clickable
-import androidx.compose.ui.input.key.key
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding

@@ -8,6 +8,7 @@ import watch.kivo.player.core.Load
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.downloads.DownloadItem
+import watch.kivo.player.core.downloads.DownloadStart
 import watch.kivo.player.core.downloads.downloadProblem
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.session.SessionDownloads
@@ -149,9 +150,17 @@ class WorkDownloads(
         val downloaded = state.value.downloaded
         sheet.value = null
         act {
-            estimates.filter { it.playable && it.workId !in downloaded }.firstNotNullOfOrNull { estimate ->
-                Display.downloadProblem(downloads.download(PlayChoice(estimate.workId), DownloadQuality.parseOrNull(quality)))
+            var firstProblem: String? = null
+            for (estimate in estimates) {
+                if (!estimate.playable || estimate.workId in downloaded) continue
+                val start = downloads.download(PlayChoice(estimate.workId), DownloadQuality.parseOrNull(quality))
+                val message = Display.downloadProblem(start) ?: continue
+                if (firstProblem == null) firstProblem = message
+                if (start is DownloadStart.NoRoom || (start is DownloadStart.Failed && start.problem is RequestProblem.Unreachable)) {
+                    break
+                }
             }
+            firstProblem
         }
     }
 

@@ -26,6 +26,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -51,9 +52,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraphBuilder
@@ -111,19 +110,7 @@ import com.mmcdole.kivo.android.mobile.ui.sentence
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.catalog.GridSort
-import watch.kivo.player.core.session.KivoSession
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-
-/** The signed-in shell's state: the pinned libraries the rail lists. */
-class MainViewModel(session: KivoSession) : ViewModel() {
-    val pinned: StateFlow<List<Library>> = session.library.libraries()
-        .map { load -> load.getOrNull()?.filter { it.pinned }.orEmpty() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-}
 
 /**
  * Signed in: the navigation suite, a bottom bar on a phone and a rail with
@@ -144,8 +131,15 @@ fun MainScaffold(session: ServerSession) {
     val context = LocalContext.current
     val mini = viewModel { MiniPlayerViewModel(session.books.model) }
     val cast = viewModel { CastViewModel(session.session, GoogleCastLink.available(context.applicationContext)) }.remote
+    val tabState = rememberSaveable { mutableStateOf(Tab.Home) }
     val nav = remember(controller) {
-        MobileNav(controller, playBook = mini::play, readyDownload = { session.readyDownload(it)?.id }, cast = { cast?.cast(it.choice, it.startMs) == true })
+        MobileNav(
+            controller,
+            playBook = mini::play,
+            readyDownload = { session.readyDownload(it)?.id },
+            cast = { cast?.cast(it.choice, it.startMs) == true },
+            tabState = tabState,
+        )
     }
     val entry by controller.currentBackStackEntryAsState()
     LaunchedEffect(entry) { nav.follow(entry) }
@@ -168,10 +162,11 @@ fun MainScaffold(session: ServerSession) {
     }
     val casting = cast?.state?.collectAsStateWithLifecycle()?.value
     val current = nav.tab
-    val model = viewModel { MainViewModel(session.session) }
-    val pinned by model.pinned.collectAsStateWithLifecycle()
+    val libraries by session.libraryList.collectAsStateWithLifecycle()
+    val pinned = remember(libraries) { libraries?.filter { it.pinned }.orEmpty() }
     val book by mini.state.collectAsStateWithLifecycle()
     val destination = entry?.destination
+    val activeLibraryId = if (destination?.hasRoute(LibraryRoute::class) == true) entry?.toRoute<LibraryRoute>()?.id else null
     val fullScreen = destination != null &&
         (destination.hasRoute(PlayerRoute::class) || destination.hasRoute(NowPlayingRoute::class) || destination.hasRoute(CastRemoteRoute::class) ||
             destination.hasRoute(SmartListBuilderRoute::class))
@@ -186,7 +181,7 @@ fun MainScaffold(session: ServerSession) {
         layoutType = type,
         navigationSuite = {
             if (type == NavigationSuiteType.NavigationRail) {
-                Rail(current, pinned, nav)
+                Rail(current, pinned, activeLibraryId, nav)
             } else {
                 Bar(current, nav, type)
             }
@@ -198,14 +193,15 @@ fun MainScaffold(session: ServerSession) {
             NavigationSuiteType.None -> WindowInsets(0)
             else -> WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
         }
-        CompositionLocalProvider(LocalCast provides cast,LocalWide provides (suite == NavigationSuiteType.NavigationRail)) {
-            if (blocked) {
-                Incompatible(compatibility, session.session.savedServer.collectAsStateWithLifecycle().value.name, session::checkCompatibility, session.graph::changeServer)
-            } else Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalCast provides cast, LocalWide provides (suite == NavigationSuiteType.NavigationRail)) {
+            Box(Modifier.fillMaxSize()) {
                 Column(Modifier.fillMaxSize()) {
-                    NavHost(controller, startDestination = HomeTab, modifier = Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(suiteInsets)) {
-                        tabs(session, nav)
-                        pages(session, nav, cast)
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        NavHost(controller, startDestination = HomeTab, modifier = Modifier.fillMaxSize().consumeWindowInsets(suiteInsets)) {
+                            tabs(session, nav)
+                            pages(session, nav, cast)
+                        }
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).consumeWindowInsets(suiteInsets).safeDrawingPadding())
                     }
                     when {
                         fullScreen -> Unit
@@ -213,7 +209,16 @@ fun MainScaffold(session: ServerSession) {
                         book.shown -> MiniPlayer(book, onOpen = { nav.open(NowPlayingRoute) }, onBack = mini::skipBack, onToggle = mini::togglePlay)
                     }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).consumeWindowInsets(suiteInsets).safeDrawingPadding())
+                if (blocked) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        Incompatible(
+                            compatibility,
+                            session.session.savedServer.collectAsStateWithLifecycle().value.name,
+                            session::checkCompatibility,
+                            session.graph::changeServer,
+                        )
+                    }
+                }
             }
             nav.addingToList?.let { AddToListSheet(session, it, nav::closeAddToList) }
         }
@@ -245,16 +250,18 @@ private fun Bar(current: Tab, nav: MobileNav, type: NavigationSuiteType) {
 
 /** The tablet's rail: the destinations, then a divider and the pinned libraries, each opening its grid. */
 @Composable
-private fun Rail(current: Tab, pinned: List<Library>, nav: MobileNav) {
+private fun Rail(current: Tab, pinned: List<Library>, activeLibraryId: String?, nav: MobileNav) {
     val colors = NavigationRailItemDefaults.colors(indicatorColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f))
+    val pinnedSelected = activeLibraryId != null && pinned.any { it.id == activeLibraryId }
     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow, modifier = Modifier.testTag("navRail")) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Spacer(Modifier.height(8.dp))
             for (tab in Tab.entries) {
+                val selected = tab == current && !(tab == Tab.Libraries && pinnedSelected)
                 NavigationRailItem(
-                    selected = tab == current,
+                    selected = selected,
                     onClick = { nav.select(tab) },
-                    icon = { Icon(if (tab == current) tab.selectedIcon else tab.icon, null) },
+                    icon = { Icon(if (selected) tab.selectedIcon else tab.icon, null) },
                     label = { BarLabel(stringResource(tab.label)) },
                     colors = colors,
                     modifier = Modifier.testTag("tab:${tab.name}"),
@@ -264,7 +271,7 @@ private fun Rail(current: Tab, pinned: List<Library>, nav: MobileNav) {
                 HorizontalDivider(Modifier.width(56.dp).padding(vertical = 12.dp))
                 for (library in pinned) {
                     NavigationRailItem(
-                        selected = false,
+                        selected = library.id == activeLibraryId,
                         onClick = { nav.openLibrary(library.id) },
                         icon = { Icon(libraryIcon(library.kind), null) },
                         label = { BarLabel(library.name) },

@@ -2,8 +2,6 @@ package com.mmcdole.kivo.android.mobile.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.mmcdole.kivo.android.mobile.ui.WorkAction
-import com.mmcdole.kivo.android.mobile.ui.mark
 import watch.kivo.player.api.models.HomeRow
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.Library
@@ -86,6 +84,4 @@ class HomeViewModel(private val session: KivoSession) : ViewModel() {
         session.retryNow()
         refreshes.value++
     }
-
-    fun apply(action: WorkAction, work: WorkSummary) = marks.mark(action, work)
 }

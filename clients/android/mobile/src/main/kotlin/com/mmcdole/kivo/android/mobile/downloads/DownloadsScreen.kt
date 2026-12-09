@@ -28,21 +28,16 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import watch.kivo.player.api.models.WorkKind
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +62,7 @@ import com.mmcdole.kivo.android.mobile.app.MobileNav
 import com.mmcdole.kivo.android.mobile.app.ShowDownloadsRoute
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
 import com.mmcdole.kivo.android.mobile.theme.space
+import com.mmcdole.kivo.android.mobile.ui.Swipeable
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.ui.CardCorners
 import com.mmcdole.kivo.android.mobile.ui.Loading
@@ -347,27 +343,6 @@ private fun ShowRow(show: ShowDownloads, onOpen: () -> Unit, onDelete: () -> Uni
             dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.mobile_cancel)) } },
         )
     }
-}
-
-/** A row that swipes from the end to [onDelete], over a red Delete. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun Swipeable(onDelete: () -> Unit, content: @Composable () -> Unit) {
-    val state = rememberSwipeToDismissBoxState()
-    val scope = rememberCoroutineScope()
-    SwipeToDismissBox(
-        state = state,
-        enableDismissFromStartToEnd = false,
-        onDismiss = { value ->
-            if (value == SwipeToDismissBoxValue.EndToStart) onDelete()
-            scope.launch { state.reset() }
-        },
-        backgroundContent = {
-            Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error).padding(horizontal = space(6)), contentAlignment = Alignment.CenterEnd) {
-                Icon(Icons.Default.Delete, stringResource(R.string.mobile_delete), tint = MaterialTheme.colorScheme.onError)
-            }
-        },
-    ) { content() }
 }
 
 @Composable
