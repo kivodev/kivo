@@ -3227,6 +3227,15 @@ sealed class watch.kivo.player.core/RequestProblem { // watch.kivo.player.core/R
         final fun hashCode(): kotlin/Int // watch.kivo.player.core/RequestProblem.Unreachable.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // watch.kivo.player.core/RequestProblem.Unreachable.toString|toString(){}[0]
     }
+
+    final object Untrusted : watch.kivo.player.core/RequestProblem { // watch.kivo.player.core/RequestProblem.Untrusted|null[0]
+        final val code // watch.kivo.player.core/RequestProblem.Untrusted.code|{}code[0]
+            final fun <get-code>(): kotlin/String // watch.kivo.player.core/RequestProblem.Untrusted.code.<get-code>|<get-code>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core/RequestProblem.Untrusted.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // watch.kivo.player.core/RequestProblem.Untrusted.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // watch.kivo.player.core/RequestProblem.Untrusted.toString|toString(){}[0]
+    }
 }
 
 final object watch.kivo.player.core.catalog/ListSorts { // watch.kivo.player.core.catalog/ListSorts|null[0]

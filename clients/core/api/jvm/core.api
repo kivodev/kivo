@@ -141,6 +141,14 @@ public final class watch/kivo/player/core/RequestProblem$Unreachable : watch/kiv
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class watch/kivo/player/core/RequestProblem$Untrusted : watch/kivo/player/core/RequestProblem {
+	public static final field INSTANCE Lwatch/kivo/player/core/RequestProblem$Untrusted;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCode ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class watch/kivo/player/core/books/BookChapters {
 	public fun <init> (Lwatch/kivo/player/api/models/Version;)V
 	public final fun getCount ()I

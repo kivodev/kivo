@@ -580,6 +580,42 @@ class KivoSessionTest {
     }
 
     @Test
+    fun signingInByLinkOverUntrustedPlainHttpFailsInsteadOfRotatingCodes() = runTest {
+        val h = Harness(this)
+        val serverInfo = info("server-1", "Basement")
+        h.servers.server("home.test", serverInfo)
+        // Server answers probes without a local proof (e.g., VPN range outside Local Networks).
+        h.servers.on("home.test", "GET", "/api/v1/server") { json(ServerInfo.serializer(), serverInfo) }
+        val at = Instant.fromEpochMilliseconds(0)
+        val codes = AtomicInteger()
+        h.servers.on("home.test", "POST", "/api/v1/device-codes") {
+            val n = codes.incrementAndGet()
+            json(DeviceCode.serializer(), DeviceCode("ABC23$n", "secret-$n", at, 2, "http://home.test/link?code=ABC23$n"), HttpStatusCode.Created)
+        }
+        val polls = AtomicInteger()
+        h.servers.on("home.test", "POST", "/api/v1/device-codes/poll") {
+            if (polls.incrementAndGet() == 1) {
+                json(Session.serializer(), Session("s1", SessionKind.App, "Living Room", at, at, current = true, token = "tok", serverKey = SERVER_KEY.encoded), HttpStatusCode.Created)
+            } else {
+                problem(HttpStatusCode.Gone, "expired")
+            }
+        }
+
+        val progress = h.core.signInByLink(FoundServer("http://home.test", serverInfo), "Living Room").toList()
+
+        assertEquals(
+            listOf(
+                LinkProgress.Waiting("ABC231", "http://home.test/link?code=ABC231"),
+                LinkProgress.Failed(watch.kivo.player.core.RequestProblem.Untrusted),
+            ),
+            progress,
+        )
+        assertEquals(1, codes.get(), "does not silently rotate to a new device code")
+        assertEquals(1, polls.get(), "does not poll the consumed secret again")
+        assertNull(h.core.lastSignedIn())
+    }
+
+    @Test
     fun signingOutEndsTheSessionOnTheServerAndHere() = runTest {
         val h = Harness(this, withDownloads = true)
         h.servers.server("home.test", info("server-1"))
