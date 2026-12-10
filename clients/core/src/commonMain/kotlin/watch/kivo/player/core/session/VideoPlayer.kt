@@ -321,7 +321,7 @@ class VideoPlayer internal constructor(
     fun chooseVersion(versionId: String) =
         controller.switchTo { it.copy(versionId = versionId, audioTrackId = null, subtitleTrackId = null) }
 
-    /** Stops the play and releases the engine, keeping the download rate it measured away from home; the player is done. */
+    /** Stops the play and releases the engine; the player is done. */
     fun dispose() {
         close()
         controller.dispose()
@@ -338,8 +338,6 @@ class VideoPlayer internal constructor(
     }
 
     private fun close() {
-        val measured = engine.bandwidthBps?.takeIf { online && controller.current?.local == false }
-        if (measured != null) core.scope.launch { quietly { core.bandwidth.remember(measured) } }
         job.cancel()
         if (online) session.connection.address.streaming(this, false)
         rules.dispose()
