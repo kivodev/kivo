@@ -55,14 +55,34 @@ class SignInViewModelTest : CoreTest() {
     }
 
     @Test
-    fun aLoneServerFoundGoesStraightToItsPassword() {
+    fun aLoneServerFoundStaysListedUntilChosen() {
         val den = FoundServer(SERVER, ServerInfo("s1", "Den", "1.0"))
         val model = model(listOf(den))
         model.search()
+        val found = awaitValue(model.state) { it.found.started && !it.found.searching }
+        assertEquals(SignInStep.Find, found.step)
+        assertEquals(listOf(den), found.found.servers)
+        model.choose(den)
         val state = awaitValue(model.state) { it.step is SignInStep.Password }
         assertEquals(den, (state.step as SignInStep.Password).server)
         assertTrue(model.back())
         assertEquals(SignInStep.Find, awaitValue(model.state) { it.step == SignInStep.Find }.step)
+    }
+
+    @Test
+    fun searchAgainLooksForServersAgain() {
+        val den = FoundServer(SERVER, ServerInfo("s1", "Den", "1.0"))
+        var attempt = 0
+        val model = held {
+            SignInViewModel(client, { if (++attempt == 1) emptyFlow() else flowOf(den) }, "Phone", null) { opened.complete(it) }
+        }
+        model.search()
+        val first = awaitValue(model.state) { it.found.started && !it.found.searching }
+        assertTrue(first.found.servers.isEmpty())
+
+        model.searchAgain()
+        val second = awaitValue(model.state) { it.found.servers == listOf(den) && !it.found.searching }
+        assertEquals(SignInStep.Find, second.step)
     }
 
     @Test
@@ -111,6 +131,8 @@ class SignInViewModelTest : CoreTest() {
         val old = FoundServer(SERVER, ServerInfo("s1", "Den", "0.2.0"))
         val model = model(listOf(old))
         model.search()
+        awaitValue(model.state) { it.found.servers == listOf(old) }
+        model.choose(old)
         assertTrue(awaitValue(model.state) { it.step is SignInStep.Incompatible }.step is SignInStep.Incompatible)
     }
 
