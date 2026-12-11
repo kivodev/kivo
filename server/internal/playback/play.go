@@ -301,7 +301,7 @@ type Play struct {
 	Started                 time.Time
 	State                   PlayState // what the player is doing, as its last heartbeat said
 	Decision                delivery.Decision
-	// Tracks and Subtitles are the selected source tracks. mediaplan.Tracks are the
+	// Tracks and Subtitles are the selected source tracks. Tracks are the
 	// first part's embedded tracks, and Subtitles holds a subtitle file.
 	Tracks    []catalog.Track
 	Subtitles []catalog.SubtitleFile
