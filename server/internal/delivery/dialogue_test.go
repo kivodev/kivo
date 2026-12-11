@@ -1,4 +1,4 @@
-package playback
+package delivery
 
 import (
 	"math/rand/v2"
@@ -97,7 +97,7 @@ func TestDialogueBoostCopiesVideo(t *testing.T) {
 		}
 		v0, _ := plain.Selected(media.Video)
 		v, _ := d.Selected(media.Video)
-		inStream := judgeVideo(in.Caps.Video, videoCase{track: in.Source.Video.Track, delivery: DeliverStream}).ok
+		inStream := judgeVideo(in.Caps.Video, videoCase{track: in.Source.Video.Track, delivery: Stream}).ok
 		if !v0.Transcoded() && v.Transcoded() && inStream {
 			t.Fatalf("a boost encoded the video: %+v for %+v", v, in)
 		}

@@ -1,4 +1,4 @@
-package playback
+package delivery
 
 import (
 	"fmt"
@@ -46,7 +46,7 @@ type StreamCaps struct {
 // VideoEntry is one kind of video a client decodes.
 type VideoEntry struct {
 	Codec        media.Codec          `json:"codec"`
-	Delivery     []Delivery           `json:"delivery,omitempty"`   // file, stream
+	Delivery     []Mode               `json:"delivery,omitempty"`   // file, stream
 	Containers   []string             `json:"containers,omitempty"` // for file delivery, the containers it decodes this in
 	Tags         []string             `json:"tags,omitempty"`       // for file delivery, the codec tags it takes: hvc1, hev1, dvh1, dvhe
 	Profiles     []string             `json:"profiles,omitempty"`   // as ffprobe prints them
@@ -76,7 +76,7 @@ type DolbyVisionEntry struct {
 // AudioEntry is one kind of audio a client plays.
 type AudioEntry struct {
 	Codec         media.Codec `json:"codec"`
-	Delivery      []Delivery  `json:"delivery,omitempty"`    // file, stream
+	Delivery      []Mode      `json:"delivery,omitempty"`    // file, stream
 	Containers    []string    `json:"containers,omitempty"`  // for file delivery
 	MaxChannels   int         `json:"maxChannels,omitempty"` // what reaches the output
 	MaxSampleRate int         `json:"maxSampleRate,omitempty"`
@@ -91,7 +91,7 @@ type AudioEntry struct {
 // played file, as a WebVTT rendition of the stream, or as its own file.
 type SubtitleEntry struct {
 	Codec      media.Codec `json:"codec"`
-	Delivery   []Delivery  `json:"delivery,omitempty"`   // file, stream, external
+	Delivery   []Mode      `json:"delivery,omitempty"`   // file, stream, external
 	Containers []string    `json:"containers,omitempty"` // for file delivery, the containers it reads this from
 }
 
@@ -104,16 +104,16 @@ type Settings struct {
 
 // The kinds of entry each say which codec they're for, and how it's
 // delivered.
-func (e VideoEntry) codec() (media.Codec, []Delivery)    { return e.Codec, e.Delivery }
-func (e AudioEntry) codec() (media.Codec, []Delivery)    { return e.Codec, e.Delivery }
-func (e SubtitleEntry) codec() (media.Codec, []Delivery) { return e.Codec, e.Delivery }
+func (e VideoEntry) codec() (media.Codec, []Mode)    { return e.Codec, e.Delivery }
+func (e AudioEntry) codec() (media.Codec, []Mode)    { return e.Codec, e.Delivery }
+func (e SubtitleEntry) codec() (media.Codec, []Mode) { return e.Codec, e.Delivery }
 
 type entry interface {
-	codec() (media.Codec, []Delivery)
+	codec() (media.Codec, []Mode)
 }
 
 // isFor reports whether an entry is for codec delivered as d.
-func isFor(e entry, codec media.Codec, d Delivery) bool {
+func isFor(e entry, codec media.Codec, d Mode) bool {
 	c, ds := e.codec()
 	return strings.EqualFold(string(c), string(codec)) && slices.Contains(ds, d)
 }
@@ -121,11 +121,11 @@ func isFor(e entry, codec media.Codec, d Delivery) bool {
 // streams reports whether the client plays HLS: whether any of its video
 // entries is for a stream.
 func (c Capabilities) streams() bool {
-	return slices.ContainsFunc(c.Video, func(e VideoEntry) bool { return slices.Contains(e.Delivery, DeliverStream) })
+	return slices.ContainsFunc(c.Video, func(e VideoEntry) bool { return slices.Contains(e.Delivery, Stream) })
 }
 
 // shows reports whether the client shows a subtitle codec delivered as d.
-func (c Capabilities) shows(codec media.Codec, d Delivery) bool {
+func (c Capabilities) shows(codec media.Codec, d Mode) bool {
 	return slices.ContainsFunc(c.Subtitles, func(e SubtitleEntry) bool { return isFor(e, codec, d) })
 }
 
@@ -133,7 +133,7 @@ func (c Capabilities) shows(codec media.Codec, d Delivery) bool {
 // played file in containers. Only entries for file delivery count, and an
 // entry that lists containers matches only a file in one of them.
 func (c Capabilities) readsFromFile(codec media.Codec, containers []string) verdict {
-	return judge(c.Subtitles, codec, DeliverFile, ReasonSubtitleCodecUnsupported, func(e SubtitleEntry) []check {
+	return judge(c.Subtitles, codec, File, ReasonSubtitleCodecUnsupported, func(e SubtitleEntry) []check {
 		return []check{inContainers(true, e.Containers, containers)}
 	})
 }
@@ -178,7 +178,7 @@ type check func() verdict
 // entry for the codec and delivery, the verdict is why, or
 // streamCodecUnsupported when an entry lists the codec for a file, since
 // then only the stream can't carry it.
-func judge[E entry](entries []E, codec media.Codec, d Delivery, why Reason, checks func(E) []check) verdict {
+func judge[E entry](entries []E, codec media.Codec, d Mode, why Reason, checks func(E) []check) verdict {
 	best, depth := codecVerdict(entries, codec, d, why), -1
 	for _, e := range entries {
 		if !isFor(e, codec, d) {
@@ -206,7 +206,7 @@ func judge[E entry](entries []E, codec media.Codec, d Delivery, why Reason, chec
 // in which containers, and at what bitrate.
 type videoCase struct {
 	track      media.Track
-	delivery   Delivery
+	delivery   Mode
 	containers []string // the file's container names, for file delivery
 	bitrate    int      // the video's bitrate, or the file's when the video's isn't known
 }
@@ -218,7 +218,7 @@ func judgeVideo(entries []VideoEntry, vc videoCase) verdict {
 
 // videoChecks are a video entry's fields in the order they're checked.
 func videoChecks(e VideoEntry, vc videoCase) []check {
-	v, file := vc.track, vc.delivery == DeliverFile
+	v, file := vc.track, vc.delivery == File
 	return []check{
 		inContainers(file, e.Containers, vc.containers),
 		listed(file, ReasonVideoCodecTagUnsupported, "tags", e.Tags, v.Tag),
@@ -367,10 +367,10 @@ func dolbyVisionList(entries []DolbyVisionEntry) string {
 }
 
 // judgeAudio judges an audio track against a client's audio entries.
-func judgeAudio(entries []AudioEntry, a media.Track, d Delivery, containers []string) verdict {
+func judgeAudio(entries []AudioEntry, a media.Track, d Mode, containers []string) verdict {
 	return judge(entries, a.Codec, d, ReasonAudioCodecUnsupported, func(e AudioEntry) []check {
 		return []check{
-			inContainers(d == DeliverFile, e.Containers, containers),
+			inContainers(d == File, e.Containers, containers),
 			listed(true, ReasonAudioProfileUnsupported, "profiles", e.Profiles, a.Profile),
 			atMost(ReasonAudioSampleRateUnsupported, "maxSampleRate", e.MaxSampleRate, a.SampleRate),
 			atMost(ReasonAudioBitDepthUnsupported, "maxBitDepth", e.MaxBitDepth, a.BitDepth),
@@ -386,7 +386,7 @@ func judgeAudio(entries []AudioEntry, a media.Track, d Delivery, containers []st
 }
 
 // codecVerdict is the verdict for a codec no entry lists for delivery d.
-func codecVerdict[E entry](entries []E, codec media.Codec, d Delivery, why Reason) verdict {
+func codecVerdict[E entry](entries []E, codec media.Codec, d Mode, why Reason) verdict {
 	var listed []string
 	inFile := false
 	for _, e := range entries {
@@ -394,9 +394,9 @@ func codecVerdict[E entry](entries []E, codec media.Codec, d Delivery, why Reaso
 		if slices.Contains(ds, d) {
 			listed = append(listed, string(c))
 		}
-		inFile = inFile || isFor(e, codec, DeliverFile)
+		inFile = inFile || isFor(e, codec, File)
 	}
-	if d == DeliverStream && inFile {
+	if d == Stream && inFile {
 		why = ReasonStreamCodecUnsupported
 	}
 	slices.Sort(listed)
@@ -405,7 +405,7 @@ func codecVerdict[E entry](entries []E, codec media.Codec, d Delivery, why Reaso
 
 // maxChannels is the most channels of a codec a client plays delivered as
 // d. It's zero if the client doesn't play the codec so.
-func maxChannels(entries []AudioEntry, codec media.Codec, d Delivery) int {
+func maxChannels(entries []AudioEntry, codec media.Codec, d Mode) int {
 	n := 0
 	for _, e := range entries {
 		if isFor(e, codec, d) {
@@ -435,13 +435,13 @@ func list[T ~string](xs []T) string {
 // number writes a declared number for an Unmet, such as "4.1" or "23.976".
 func number(f float64) string { return strconv.FormatFloat(f, 'f', -1, 64) }
 
-// capsSummary is the client's capability report in one line, for the play
+// Summary is the client's capability report in one line, for the play
 // start's log: where it plays HEVC (as a file, in a stream, or neither),
 // the HDR formats, audio codecs and subtitle codecs it reported, its
 // largest picture, and whether it selects tracks inside a file. It tells a
 // decision's reasons apart from a client that reported less than it can
 // do.
-func capsSummary(c Capabilities) string {
+func (c Capabilities) Summary() string {
 	var hevc, ranges, audio, subs []string
 	maxW, maxH := 0, 0
 	for _, v := range c.Video {

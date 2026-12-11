@@ -51,7 +51,7 @@ var layers = []layer{
 	// No database, no settings, no domain services.
 	{"leaves", []string{
 		"fault", "id", "events", "disk", "keylock", "atomicfile", "cachedir", "egress",
-		"media", "parse", "version",
+		"media", "parse", "version", "delivery",
 	}},
 
 	// Runtime: SQLite access, typed settings, background task runner, admin activity log, and LAN discovery.
@@ -75,8 +75,8 @@ var layers = []layer{
 		"scan", "metadata", "identify", "previews", "markers", "subtitles",
 	}},
 
-	// Delivery: transcoding jobs, live playback sessions, and offline downloads.
-	{"delivery", []string{
+	// Serving: transcoding jobs, live playback sessions, and offline downloads.
+	{"serving", []string{
 		"transcode", "playback",
 	}},
 
@@ -98,6 +98,7 @@ var outbound = map[string][]string{
 // files, so they import none of impure either.
 var pure = map[string][]string{
 	"markers/detect": {"id", "media"},
+	"delivery":       {"id", "media"},
 	"parse":          {},
 }
 

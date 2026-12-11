@@ -16,6 +16,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers"
@@ -74,16 +75,16 @@ func NewDownloads(s *Service, tasks tasks.Enqueuer) *Downloads {
 }
 
 // DownloadRequest is what a client asks to download. A video's quality is
-// one of the names in DownloadQualities, or DefaultDownloadQuality when
+// one of the names in delivery.DownloadQualities, or delivery.DefaultDownloadQuality when
 // empty. A book is always downloaded as its original.
 type DownloadRequest struct {
-	Work          id.ID        `json:"work"`
-	Version       id.ID        `json:"version,omitzero"`   // zero means the same version a play would pick
-	AudioTrack    *id.ID       `json:"audio,omitempty"`    // nil means choose by preference
-	SubtitleTrack *id.ID       `json:"subtitle,omitempty"` // nil means choose by preference; the zero ID means off
-	Caps          Capabilities `json:"capabilities"`       // what the client plays offline
-	Settings      Settings     `json:"settings"`
-	Quality       string       `json:"quality"`
+	Work          id.ID                 `json:"work"`
+	Version       id.ID                 `json:"version,omitzero"`   // zero means the same version a play would pick
+	AudioTrack    *id.ID                `json:"audio,omitempty"`    // nil means choose by preference
+	SubtitleTrack *id.ID                `json:"subtitle,omitempty"` // nil means choose by preference; the zero ID means off
+	Caps          delivery.Capabilities `json:"capabilities"`       // what the client plays offline
+	Settings      delivery.Settings     `json:"settings"`
+	Quality       string                `json:"quality"`
 }
 
 // DownloadState is where a download is on the server.
@@ -101,12 +102,12 @@ type DownloadStatus struct {
 	ID, Work, Version id.ID
 	Quality           string
 	State             DownloadState
-	Progress          float64       // when preparing, a fraction from 0 to 1
-	Remaining         time.Duration // when preparing, about how long is left; zero until known
-	Reason            Refusal       // when failed, why
+	Progress          float64          // when preparing, a fraction from 0 to 1
+	Remaining         time.Duration    // when preparing, about how long is left; zero until known
+	Reason            delivery.Refusal // when failed, why
 	// Decision says how each choice is in the download: a track inside its
 	// file, with its stream index there, or its own file fetched with it.
-	Decision Decision
+	Decision delivery.Decision
 	Duration time.Duration
 	Parts    []DownloadPart
 	// Size is the total bytes of every part. It's exact (SizeExact) once
@@ -210,8 +211,8 @@ func (s *Downloads) changed(user id.ID) {
 // anew each time it asks, and differently after an update.
 func (r DownloadRequest) asksFor(o DownloadRequest) bool {
 	same := func(a, b *id.ID) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
-	quality := func(name string) DownloadQuality {
-		q, _ := DownloadQualityNamed(cmp.Or(name, DefaultDownloadQuality))
+	quality := func(name string) delivery.DownloadQuality {
+		q, _ := delivery.DownloadQualityNamed(cmp.Or(name, delivery.DefaultDownloadQuality))
 		return q
 	}
 	return r.Work == o.Work && r.Version == o.Version && same(r.AudioTrack, o.AudioTrack) && same(r.SubtitleTrack, o.SubtitleTrack) &&
@@ -416,13 +417,13 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 	out := DownloadStatus{ID: d.ID, Work: d.WorkID, Version: d.VersionID, Quality: dl.Quality, State: DownloadState(d.State), Decision: dl.decision()}
 	out.ExternalSubtitles = s.externalSubtitles(ctx, files[0], s.styledOf(ctx, files[0]), out.Decision.Tracks)
 	for i, t := range out.Decision.Tracks {
-		if t.Delivery == DeliverExternal && out.State == DownloadReady &&
+		if t.Delivery == delivery.External && out.State == DownloadReady &&
 			!slices.ContainsFunc(out.ExternalSubtitles, func(x ExternalSubtitle) bool { return x.Track == t.Track && x.Ready }) {
-			out.Decision.Tracks[i] = TrackDecision{Type: t.Type, Track: t.Track, Index: t.Index, Selected: t.Selected, Reason: ReasonSubtitlePreparing}
+			out.Decision.Tracks[i] = delivery.TrackDecision{Type: t.Type, Track: t.Track, Index: t.Index, Selected: t.Selected, Reason: delivery.ReasonSubtitlePreparing}
 		}
 	}
 	if d.Reason.Valid {
-		out.Reason = Refusal(d.Reason.String)
+		out.Reason = delivery.Refusal(d.Reason.String)
 	}
 	if d.SettledAt.Valid {
 		out.Expires = time.UnixMilli(d.SettledAt.Int64).Add(keepDownload)
@@ -431,7 +432,7 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 	out.Duration = duration(files)
 	for i, f := range files {
 		part := DownloadPart{Duration: f.Probe.Duration, Type: "video/mp4"}
-		if dl.Delivery == DeliverFile {
+		if dl.Delivery == delivery.File {
 			part.Size, part.Type = f.Size, mimeType(f.Probe.Container, f.RelPath)
 			if fi, err := os.Stat(f.Path()); err == nil {
 				part.Size, part.ETag = fi.Size(), fileETag(fi)
@@ -442,7 +443,7 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 		out.Size += part.Size
 		out.Parts = append(out.Parts, part)
 	}
-	out.SizeExact = out.State == DownloadReady || dl.Delivery == DeliverFile
+	out.SizeExact = out.State == DownloadReady || dl.Delivery == delivery.File
 	if out.State != DownloadReady {
 		out.Size = dl.Size
 	}
@@ -584,7 +585,7 @@ func (s *Downloads) File(ctx context.Context, v users.Viewer, download id.ID, pa
 	if part < 0 || part >= len(files) {
 		return Media{}, fmt.Errorf("%w: part %d of download %s", ErrNotFound, part, download)
 	}
-	if dl.Delivery == DeliverFile {
+	if dl.Delivery == delivery.File {
 		f := files[part]
 		fi, err := os.Stat(f.Path())
 		if err != nil {

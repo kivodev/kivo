@@ -12,6 +12,7 @@ import (
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media"
@@ -27,8 +28,8 @@ type StartRequest struct {
 	Position      *time.Duration // nil means the resume position
 	AudioTrack    *id.ID         // nil means choose by preference
 	SubtitleTrack *id.ID         // nil means choose by preference; the zero ID means off
-	Caps          Capabilities
-	Settings      Settings
+	Caps          delivery.Capabilities
+	Settings      delivery.Settings
 	Quality       Quality     // the client's quality setting
 	RemoteQuality *Quality    // the client's separate setting for remote viewing, if it has one
 	DialogueBoost bool        // the client's dialogue boost switch (Input.DialogueBoost)
@@ -71,11 +72,11 @@ type Started struct {
 	ID, Work, Version id.ID
 	Start, Duration   time.Duration
 	Local             bool
-	Quality           Quality // the client's quality the play applies (StartRequest.Quality or RemoteQuality)
-	MaxBitrate        int     // the lowest cap that applies, including the client's own; zero means none
-	Cap               Limit   // the cap the server sets regardless of the quality the client picks
-	Bitrate           int     // the stream's bitrate, as "Now playing" shows it
-	Decision          Decision
+	Quality           Quality        // the client's quality the play applies (StartRequest.Quality or RemoteQuality)
+	MaxBitrate        int            // the lowest cap that applies, including the client's own; zero means none
+	Cap               delivery.Limit // the cap the server sets regardless of the quality the client picks
+	Bitrate           int            // the stream's bitrate, as "Now playing" shows it
+	Decision          delivery.Decision
 	Parts             []time.Duration // the durations of the version's parts, in order
 	Chapters          []catalog.Chapter
 	Markers           []markers.Marker
@@ -123,7 +124,7 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 	}
 	prefs := s.prefsFor(ctx, user, r.Work)
 	cpu := failed != nil && failed.fallbackOnCPU()
-	base := Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local), Encoders: s.encoders(cpu),
+	base := delivery.Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local), Encoders: s.encoders(cpu),
 		Fallback: failed != nil, DialogueBoost: r.DialogueBoost}
 	c, err := s.choose(ctx, p.User, r, prefs, base)
 	if err != nil {
@@ -142,7 +143,7 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 	pl.position = pl.start
 	if pl.transcodesVideo() {
 		if err := s.reserveTranscode(); err != nil {
-			pl.logStart("playback: refused", "reason", RefuseTranscodeLimit)
+			pl.logStart("playback: refused", "reason", delivery.RefuseTranscodeLimit)
 			return Started{}, err
 		}
 		held.transcode = true
@@ -161,7 +162,7 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 	published = true
 	s.notify()
 	if failed != nil {
-		pl.logStart("playback: play started", "reason", ReasonFallback)
+		pl.logStart("playback: play started", "reason", delivery.ReasonFallback)
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
 		s.remember(ctx, pl, prefs, chosen{audio: r.AudioTrack, subtitle: r.SubtitleTrack}) // a fallback reuses the failed play's tracks, so it isn't a new choice
@@ -194,7 +195,7 @@ type play struct {
 	client   string       // the name of the session or API key that started the play
 	username string       // the user's name when the play started
 	local    bool
-	cap      Limit // the cap the server sets regardless of the quality the client picks
+	cap      delivery.Limit // the cap the server sets regardless of the quality the client picks
 	start    time.Duration
 	tc       *transcode.Stream
 	started  time.Time
@@ -214,7 +215,7 @@ type play struct {
 // directFile reports whether the play serves a file directly without a
 // transcode, so it can stay dormant past playTimeout.
 func (pl *play) directFile() bool {
-	return pl.decision.Delivery == DeliverFile && pl.tc == nil
+	return pl.decision.Delivery == delivery.File && pl.tc == nil
 }
 
 // transcodesVideo reports whether the play counts against the server's
@@ -245,7 +246,7 @@ func (pl *play) transcodesAll() bool {
 // open starts the play's transcode, if its decision needs one, before
 // the play is published.
 func (s *Service) open(ctx context.Context, pl *play) error {
-	if pl.decision.Delivery == DeliverFile {
+	if pl.decision.Delivery == delivery.File {
 		return nil
 	}
 	var tc *transcode.Stream
@@ -256,11 +257,11 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 	})
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
-		return &RefusedError{Err: ErrTranscodeBusy, Reason: RefuseStorageFull}
+		return &RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseStorageFull}
 	case errors.Is(err, transcode.ErrUnsupported):
-		return &RefusedError{Err: ErrNotPlayable, Reason: RefuseKeyframeIndex}
+		return &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseKeyframeIndex}
 	case errors.Is(err, transcode.ErrJobFailed), errors.Is(err, media.ErrSourceUnreadable), errors.Is(err, media.ErrSourceCorrupt):
-		return &RefusedError{Err: ErrNotPlayable, Reason: RefuseTranscodeFailed}
+		return &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseTranscodeFailed}
 	case err != nil:
 		return err
 	}
@@ -306,7 +307,7 @@ type Play struct {
 	Device                  auth.Device // the app and device that started it
 	Started                 time.Time
 	State                   PlayState // what the player is doing, as its last heartbeat said
-	Decision                Decision
+	Decision                delivery.Decision
 	// Tracks and Subtitles are the selected source tracks. Tracks are the
 	// first part's embedded tracks, and Subtitles holds a subtitle file.
 	Tracks    []catalog.Track
@@ -378,7 +379,7 @@ func (pl *play) logStart(msg string, extra ...any) {
 		"app", dev.App, "app_version", dev.AppVersion, "platform", dev.Platform, "os_version", dev.OSVersion,
 		"device_model", dev.Model,
 		"delivery", pl.decision.Delivery, "summary", pl.decision.Summary(), "start", pl.start.Round(time.Second),
-		"caps", capsSummary(pl.input.Caps)}
+		"caps", pl.input.Caps.Summary()}
 	for _, t := range pl.decision.Tracks {
 		if !t.Selected || t.Track.IsZero() {
 			continue
@@ -395,14 +396,14 @@ func (pl *play) logStart(msg string, extra ...any) {
 }
 
 // transcodeSuffix marks an encoded track in the log.
-func transcodeSuffix(t TrackDecision) string {
+func transcodeSuffix(t delivery.TrackDecision) string {
 	if t.Transcoded() {
 		return " transcode"
 	}
 	return ""
 }
 
-func reasonSuffix(r Reason) string {
+func reasonSuffix(r delivery.Reason) string {
 	if r == "" {
 		return ""
 	}

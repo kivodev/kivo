@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/playback"
@@ -414,7 +415,7 @@ func playInfo(pl playback.Play, w query.WorkSummary) gen.Play {
 // videoProcessing is where a play's video is transcoded: on the
 // accelerator encoding it, or on the CPU. It's nil when the video isn't
 // transcoded.
-func videoProcessing(d playback.Decision) *gen.ProcessedOn {
+func videoProcessing(d delivery.Decision) *gen.ProcessedOn {
 	v, ok := d.Selected(media.Video)
 	switch {
 	case !ok || !v.Transcoded():
@@ -438,7 +439,7 @@ func playStarted(st playback.Started) gen.PlayStarted {
 	if st.Previews {
 		out.Previews.URL = ptr(mediaURL(playMedia, st.ID, "previews", playback.PreviewManifest))
 	}
-	if st.Decision.Delivery == playback.DeliverStream {
+	if st.Decision.Delivery == delivery.Stream {
 		out.Delivery, out.URL = gen.PlayDeliveryStream, mediaURL(playMedia, st.ID, "hls", transcode.PlaylistName)
 	} else {
 		out.Delivery, out.URL = gen.PlayDeliveryFile, mediaURL(playMedia, st.ID, "files", "0")
@@ -474,7 +475,7 @@ func quality(q playback.Quality) *gen.QualityRequest {
 // subtitle delivered external takes its URL and fonts from externals,
 // which belong to the play or the download (owner). Without externals, as
 // for "Now playing", it has neither.
-func playTracks(d playback.Decision, externals []playback.ExternalSubtitle, owner string, of id.ID) []gen.PlayTrack {
+func playTracks(d delivery.Decision, externals []playback.ExternalSubtitle, owner string, of id.ID) []gen.PlayTrack {
 	out := []gen.PlayTrack{}
 	for _, t := range d.Tracks {
 		pt := gen.PlayTrack{
@@ -485,11 +486,11 @@ func playTracks(d playback.Decision, externals []playback.ExternalSubtitle, owne
 		if t.Selected {
 			pt.Selected = ptr(true)
 		}
-		if t.Delivery == playback.DeliverFile && t.Index >= 0 {
+		if t.Delivery == delivery.File && t.Index >= 0 {
 			pt.Index = ptr(t.Index)
 		}
 		pt.Transcode = trackTranscode(t)
-		if i := slices.IndexFunc(externals, func(s playback.ExternalSubtitle) bool { return s.Track == t.Track }); i >= 0 && t.Delivery == playback.DeliverExternal {
+		if i := slices.IndexFunc(externals, func(s playback.ExternalSubtitle) bool { return s.Track == t.Track }); i >= 0 && t.Delivery == delivery.External {
 			pt.URL = ptr(mediaURL(owner, of, "subtitles", externals[i].Name))
 			if len(externals[i].Fonts) > 0 {
 				pt.Fonts = ptr(each(externals[i].Fonts, fontURL))
@@ -510,7 +511,7 @@ func offOr(track id.ID) string {
 
 // trackTranscode is what an encoded track becomes. It's nil for a track
 // that isn't encoded.
-func trackTranscode(t playback.TrackDecision) *gen.TrackTranscode {
+func trackTranscode(t delivery.TrackDecision) *gen.TrackTranscode {
 	switch {
 	case !t.Transcoded():
 		return nil
@@ -523,7 +524,7 @@ func trackTranscode(t playback.TrackDecision) *gen.TrackTranscode {
 }
 
 // capabilityMismatch is a failed capability on the wire.
-func capabilityMismatch(u *playback.Unmet) *gen.CapabilityMismatch {
+func capabilityMismatch(u *delivery.Unmet) *gen.CapabilityMismatch {
 	if u == nil {
 		return nil
 	}

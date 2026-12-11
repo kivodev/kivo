@@ -14,6 +14,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
@@ -26,8 +27,8 @@ import (
 
 // iPhone is what an iPhone plays offline: MP4, H.264 and HEVC with HDR,
 // AAC and Dolby Digital. It draws WebVTT and ASS itself.
-var iPhone = alike([]string{"mp4"}, true, []VideoEntry{safari.Video[0], safari.Video[1]},
-	[]AudioEntry{{Codec: "aac", MaxChannels: 2}, {Codec: "ac3", MaxChannels: 2}, {Codec: "eac3", MaxChannels: 2}},
+var iPhone = alike([]string{"mp4"}, true, []delivery.VideoEntry{safari.Video[0], safari.Video[1]},
+	[]delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}, {Codec: "ac3", MaxChannels: 2}, {Codec: "eac3", MaxChannels: 2}},
 	vttFile, assFile)
 
 // downloads gives the fixture's service a task runner that prepares
@@ -131,7 +132,7 @@ func TestADownloadIsTheOriginalOrAConversion(t *testing.T) {
 	small := f.movie("Heat", "mp4", 3_000_000)
 	f.onDisk(small.File, "the movie")
 	d := f.mustDownload(small.Work, "high")
-	if d.State != DownloadReady || d.Decision.Delivery != DeliverFile || d.Quality != "high" {
+	if d.State != DownloadReady || d.Decision.Delivery != delivery.File || d.Quality != "high" {
 		t.Fatalf("an mp4 smaller than the estimate: %+v", d)
 	}
 	// Its size and ETag come from the file on disk.
@@ -151,7 +152,7 @@ func TestADownloadIsTheOriginalOrAConversion(t *testing.T) {
 
 	mkv := f.movie("Ronin", "mkv", 3_000_000)
 	d = f.mustDownload(mkv.Work, "high")
-	if d.Decision.Delivery != DeliverConversion || d.Decision.Summary() != DirectStream {
+	if d.Decision.Delivery != delivery.Conversion || d.Decision.Summary() != delivery.DirectStream {
 		t.Fatalf("an mkv for AVPlayer: %+v", d.Decision)
 	}
 	if _, err := f.dl.File(ctx, f.v, d.ID, 0); err != nil && !errors.Is(err, ErrNotReady) {
@@ -357,7 +358,7 @@ func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
 	f.downloads()
 	f.media.fail = media.ErrEncoderFailed
 	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseTranscodeFailed {
+	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseTranscodeFailed {
 		t.Fatalf("failed: %+v", got)
 	}
 	if _, err := f.dl.File(ctx, f.v, d.ID, 0); !errors.Is(err, ErrNotReady) {
@@ -376,7 +377,7 @@ func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
 	f.tc = mustTranscoder(t, f.media, 1<<20)
 	f.downloads()
 	d = f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseStorageFull {
+	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseStorageFull {
 		t.Fatalf("a full disk: %+v", got)
 	}
 }
@@ -392,7 +393,7 @@ func TestAskingAgainWithOtherCapabilitiesReturnsTheSameDownload(t *testing.T) {
 	m, sub := f.subtitled()
 	d := f.mustDownload(m.Work, "standard")
 	updated := iPhone
-	updated.Audio = append(slices.Clone(iPhone.Audio), AudioEntry{Codec: "flac", MaxChannels: 2})
+	updated.Audio = append(slices.Clone(iPhone.Audio), delivery.AudioEntry{Codec: "flac", MaxChannels: 2})
 	again, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, Caps: updated, Quality: "standard"})
 	if err != nil || again.ID != d.ID {
 		t.Fatalf("asked again after an update: %s, then %s %v", d.ID, again.ID, err)
@@ -400,7 +401,7 @@ func TestAskingAgainWithOtherCapabilitiesReturnsTheSameDownload(t *testing.T) {
 	for name, r := range map[string]DownloadRequest{
 		"quality":  {Work: m.Work, Caps: iPhone, Quality: "high"},
 		"subtitle": {Work: m.Work, Caps: iPhone, Quality: "standard", SubtitleTrack: &sub},
-		"settings": {Work: m.Work, Caps: iPhone, Quality: "standard", Settings: Settings{BurnSubtitles: true}},
+		"settings": {Work: m.Work, Caps: iPhone, Quality: "standard", Settings: delivery.Settings{BurnSubtitles: true}},
 	} {
 		if other, err := f.dl.Request(ctx, f.p, f.v, r); err != nil || other.ID == d.ID {
 			t.Errorf("asked with another %s: %s, then %s %v", name, d.ID, other.ID, err)
@@ -471,7 +472,7 @@ func TestADownloadWhoseVersionIsGoneFails(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseSourceUnreadable {
+	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseSourceUnreadable {
 		t.Fatalf("its version gone: %+v", got)
 	}
 }
@@ -512,7 +513,7 @@ func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatalf("the last try: %v", err)
 	}
-	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadFailed || got.Reason != RefuseSourceUnreadable {
+	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadFailed || got.Reason != delivery.RefuseSourceUnreadable {
 		t.Fatalf("after the last try: %+v", got)
 	}
 	if open, _ := f.dl.q.OpenDownloads(ctx); slices.Contains(open, d.ID) {
@@ -593,7 +594,7 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Decision.Delivery != DeliverFile || d.State == DownloadReady || selectedOf(d.Decision, media.Subtitle) != sub {
+	if d.Decision.Delivery != delivery.File || d.State == DownloadReady || selectedOf(d.Decision, media.Subtitle) != sub {
 		t.Fatalf("the original, its subtitle to extract: %+v", d)
 	}
 	f.await(d.ID, DownloadPreparing)
@@ -641,7 +642,7 @@ func TestADownloadOfUnextractableSubtitlesDoesntWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadFailed); got.Reason != RefuseSubtitlesUnavailable {
+	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseSubtitlesUnavailable {
 		t.Fatalf("its own subtitle unextractable: %+v", got)
 	}
 
@@ -708,16 +709,16 @@ func TestDownloadRefusals(t *testing.T) {
 	f.probeWith(file, "flac", 20*time.Hour, 900_000, media.Track{Index: 0, Kind: media.Audio, Codec: "flac", Channels: 2, Default: true})
 	_, err := f.download(book, "")
 	var refused *RefusedError
-	if !errors.As(err, &refused) || !errors.Is(err, ErrNotPlayable) || refused.Reason != RefuseFileUnplayable ||
-		refused.Unmet == nil || *refused.Unmet != (Unmet{Field: "codec", Limit: "aac,ac3,eac3", Actual: "flac"}) {
-		var unmet *Unmet
+	if !errors.As(err, &refused) || !errors.Is(err, ErrNotPlayable) || refused.Reason != delivery.RefuseFileUnplayable ||
+		refused.Unmet == nil || *refused.Unmet != (delivery.Unmet{Field: "codec", Limit: "aac,ac3,eac3", Actual: "flac"}) {
+		var unmet *delivery.Unmet
 		if refused != nil {
 			unmet = refused.Unmet
 		}
 		t.Fatalf("a book AVPlayer can't play: %v %+v", err, unmet)
 	}
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: book, Caps: alike([]string{"flac"}, false, nil, []AudioEntry{{Codec: "flac", MaxChannels: 2}}), Quality: "standard"})
-	if err != nil || d.Decision.Delivery != DeliverFile || d.State != DownloadReady || d.Quality != "original" {
+	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: book, Caps: alike([]string{"flac"}, false, nil, []delivery.AudioEntry{{Codec: "flac", MaxChannels: 2}}), Quality: "standard"})
+	if err != nil || d.Decision.Delivery != delivery.File || d.State != DownloadReady || d.Quality != "original" {
 		t.Fatalf("a book the device plays is its original: %+v %v", d, err)
 	}
 }
@@ -735,20 +736,20 @@ func TestEstimates(t *testing.T) {
 	f.sized(bookFile, 576_000_000)
 	gone := id.New()
 
-	got, err := f.dl.Estimate(ctx, f.p, f.v, iPhone, Settings{}, []EstimateRequest{{Work: heat.Work}, {Work: book}, {Work: gone}})
+	got, err := f.dl.Estimate(ctx, f.p, f.v, iPhone, delivery.Settings{}, []EstimateRequest{{Work: heat.Work}, {Work: book}, {Work: gone}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	stereo := int64(2*time.Hour/time.Second) * 128_000 / 8
 	want := []EstimateOption{
-		{Quality: "original", Size: 4_500_000_000, AsIs: true, Delivery: DeliverFile},
-		{Quality: "high", Size: 4_500_000_000, AsIs: true, Delivery: DeliverFile},
-		{Quality: "standard", Size: int64(2*time.Hour/time.Second)*3_000_000/8 + stereo, Delivery: DeliverConversion},
+		{Quality: "original", Size: 4_500_000_000, AsIs: true, Delivery: delivery.File},
+		{Quality: "high", Size: 4_500_000_000, AsIs: true, Delivery: delivery.File},
+		{Quality: "standard", Size: int64(2*time.Hour/time.Second)*3_000_000/8 + stereo, Delivery: delivery.Conversion},
 	}
 	if e := got[0]; !e.Playable || e.Version != heat.Version || !slices.Equal(e.Options, want) {
 		t.Fatalf("a movie:\n got %+v\nwant %+v", e, want)
 	}
-	if e := got[1]; !e.Playable || !slices.Equal(e.Options, []EstimateOption{{Quality: "original", Size: 576_000_000, AsIs: true, Delivery: DeliverFile}}) {
+	if e := got[1]; !e.Playable || !slices.Equal(e.Options, []EstimateOption{{Quality: "original", Size: 576_000_000, AsIs: true, Delivery: delivery.File}}) {
 		t.Fatalf("a book: %+v", e)
 	}
 	if e := got[2]; e.Playable || len(e.Options) != 0 {
@@ -758,7 +759,7 @@ func TestEstimates(t *testing.T) {
 	// The Standard estimate is what a Standard download says before it's
 	// ready: the most it can come to.
 	d := f.mustDownload(heat.Work, "standard")
-	if d.Decision.Delivery != DeliverConversion || d.Size != want[2].Size || d.SizeExact {
+	if d.Decision.Delivery != delivery.Conversion || d.Size != want[2].Size || d.SizeExact {
 		t.Fatalf("a Standard download: %+v", d)
 	}
 }
@@ -770,7 +771,7 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 	f.setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })
 	f.downloads()
 	d := f.mustDownload(f.hdrMovie("Dune").Work, "high")
-	if v, _ := d.Decision.Selected("video"); v.Method() != Transcode || v.Video.Codec != media.HEVC || v.Video.Bitrate != 8_000_000 {
+	if v, _ := d.Decision.Selected("video"); v.Method() != delivery.Transcode || v.Video.Codec != media.HEVC || v.Video.Bitrate != 8_000_000 {
 		t.Fatalf("decided %+v", v)
 	}
 	d = f.await(d.ID, DownloadReady)
@@ -817,7 +818,7 @@ func TestAvailability(t *testing.T) {
 }
 
 // selectedOf is the track of a kind a decision selected, or the zero ID.
-func selectedOf(d Decision, kind media.TrackKind) id.ID {
+func selectedOf(d delivery.Decision, kind media.TrackKind) id.ID {
 	t, _ := d.Selected(kind)
 	return t.Track
 }

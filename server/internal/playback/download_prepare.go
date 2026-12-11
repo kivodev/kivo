@@ -10,6 +10,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/playback/dbq"
@@ -48,7 +49,7 @@ func (s *Downloads) prepare(ctx context.Context, download id.ID) error {
 	}
 	c, err := s.replan(ctx, d)
 	if _, refused := errors.AsType[*RefusedError](err); refused || errors.Is(err, ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
-		return s.settle(ctx, d, nil, nil, RefuseSourceUnreadable, err)
+		return s.settle(ctx, d, nil, nil, delivery.RefuseSourceUnreadable, err)
 	}
 	if err != nil {
 		return err
@@ -120,13 +121,13 @@ func (s *Downloads) attempt(download id.ID) int {
 // prepareFiles extracts a download's subtitles when it needs them, then
 // converts it if its decision says so. It returns the converted file, or
 // why it failed.
-func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *choice, p *preparation) (*transcode.ConvertedFile, Refusal, error) {
+func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *choice, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
 	if s.subtitlesToExtract(ctx, c) {
 		if err := s.extractSubtitles(ctx, c); err != nil {
-			return nil, RefuseSubtitlesUnavailable, err
+			return nil, delivery.RefuseSubtitlesUnavailable, err
 		}
 	}
-	if c.decision.Delivery != DeliverConversion {
+	if c.decision.Delivery != delivery.Conversion {
 		return nil, "", nil
 	}
 	s.mu.Lock()
@@ -153,11 +154,11 @@ func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *choice,
 	})
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
-		return nil, RefuseStorageFull, err
+		return nil, delivery.RefuseStorageFull, err
 	case errors.Is(err, media.ErrSourceUnreadable):
-		return nil, RefuseSourceUnreadable, err
+		return nil, delivery.RefuseSourceUnreadable, err
 	case err != nil:
-		return nil, RefuseTranscodeFailed, err
+		return nil, delivery.RefuseTranscodeFailed, err
 	}
 	return &file, "", nil
 }
@@ -205,7 +206,7 @@ func (s *Downloads) requeue(ctx context.Context, download id.ID) {
 // settle records a download as ready, delivering what c made with its
 // converted file, or as failed with the reason. If the app removed the
 // download in the meantime, the converted file is deleted instead.
-func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *choice, file *transcode.ConvertedFile, why Refusal, cause error) error {
+func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *choice, file *transcode.ConvertedFile, why delivery.Refusal, cause error) error {
 	state, reason, made := DownloadReady, sql.NullString{}, sql.NullString{}
 	if cause != nil {
 		state, reason = DownloadFailed, sql.NullString{String: string(why), Valid: true}

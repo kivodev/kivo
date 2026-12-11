@@ -1,4 +1,4 @@
-package playback
+package delivery
 
 import (
 	"flag"
@@ -70,12 +70,12 @@ func TestDolbyVision(t *testing.T) {
 			d := decided(Input{Caps: c.caps, Source: Source{Container: "matroska,webm", Video: c.video, Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}})
 			v, _ := d.Selected(media.Video)
 			if c.unmet == nil {
-				if v.Delivery != DeliverFile || v.HDR != c.hdr {
+				if v.Delivery != File || v.HDR != c.hdr {
 					t.Fatalf("got %+v, want it from the file as %q", v, c.hdr)
 				}
 				return
 			}
-			if v.Delivery == DeliverFile || v.Reason != ReasonVideoHdrUnsupported || v.Unmet == nil || *v.Unmet != *c.unmet {
+			if v.Delivery == File || v.Reason != ReasonVideoHdrUnsupported || v.Unmet == nil || *v.Unmet != *c.unmet {
 				t.Fatalf("got %+v (%+v), want videoHdrUnsupported %+v", v, v.Unmet, *c.unmet)
 			}
 		})
@@ -126,7 +126,7 @@ func TestVideoLimits(t *testing.T) {
 	}
 	// Without a limit, everything plays.
 	caps := alike([]string{"mkv"}, false, []VideoEntry{{Codec: "h264"}}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
-	if d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: interlaced(anamorphic(video())), Audio: audio("aac", 2), DefaultAudio: true}}); d.Delivery != DeliverFile {
+	if d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: interlaced(anamorphic(video())), Audio: audio("aac", 2), DefaultAudio: true}}); d.Delivery != File {
 		t.Fatalf("no limits: %+v", d)
 	}
 	// The entry that gets furthest gives the reason: here the 4.1 entry
@@ -168,10 +168,10 @@ func TestAudioLimits(t *testing.T) {
 		e := c.entry
 		e.Codec = "truehd"
 		caps := withAudio(alike([]string{"mkv", "mp4"}, true, []VideoEntry{{Codec: "h264"}}, []AudioEntry{{Codec: "aac", MaxChannels: 6}}), "aac", 6)
-		caps.Audio = append(caps.Audio, AudioEntry{Codec: e.Codec, Delivery: []Delivery{DeliverFile}, Containers: e.Containers, MaxChannels: e.MaxChannels,
+		caps.Audio = append(caps.Audio, AudioEntry{Codec: e.Codec, Delivery: []Mode{File}, Containers: e.Containers, MaxChannels: e.MaxChannels,
 			MaxSampleRate: e.MaxSampleRate, MaxBitDepth: e.MaxBitDepth, Profiles: e.Profiles})
 		d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: h264(), Audio: truehd(), DefaultAudio: true, Remuxable: true}})
-		if v, _ := d.Selected(media.Video); d.Delivery != DeliverStream || v.Reason != c.why || v.Unmet == nil || *v.Unmet != c.unmet {
+		if v, _ := d.Selected(media.Video); d.Delivery != Stream || v.Reason != c.why || v.Unmet == nil || *v.Unmet != c.unmet {
 			t.Errorf("%+v: video %+v (%+v), want %s %+v", c.entry, v, v.Unmet, c.why, c.unmet)
 		}
 	}
@@ -180,7 +180,7 @@ func TestAudioLimits(t *testing.T) {
 // TestContainerScoping checks that an entry's containers limit it to
 // those containers of a file, and don't apply to a stream.
 func TestContainerScoping(t *testing.T) {
-	both := []Delivery{DeliverFile, DeliverStream}
+	both := []Mode{File, Stream}
 	caps := Capabilities{
 		File: &FileCaps{Containers: []string{"mp4", "mkv"}},
 		Video: []VideoEntry{
@@ -191,17 +191,17 @@ func TestContainerScoping(t *testing.T) {
 		Subtitles: []SubtitleEntry{vttStream},
 	}
 	mp4 := decided(Input{Caps: caps, Source: Source{Container: "mov,mp4,m4a,3gp,3g2,mj2", Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}})
-	if mp4.Delivery != DeliverFile {
+	if mp4.Delivery != File {
 		t.Fatalf("HEVC in an MP4: %+v", mp4)
 	}
 	mkv := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}})
 	v, _ := mkv.Selected(media.Video)
-	if mkv.Delivery != DeliverStream || v.Method() != DirectStream || v.Reason != ReasonContainerUnsupported ||
+	if mkv.Delivery != Stream || v.Method() != DirectStream || v.Reason != ReasonContainerUnsupported ||
 		*v.Unmet != (Unmet{Field: "containers", Limit: "mp4,mov", Actual: "mkv"}) {
 		t.Fatalf("HEVC in an MKV, copied into the stream: %+v (%+v)", v, v.Unmet)
 	}
 	mov := decided(Input{Caps: caps, Source: Source{Container: "mov,mp4,m4a,3gp,3g2,mj2", Ext: ".mov", Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true}})
-	if mov.Delivery != DeliverFile {
+	if mov.Delivery != File {
 		t.Fatalf("HEVC in a MOV: %+v", mov)
 	}
 	// The file's own containers apply too.
@@ -216,22 +216,22 @@ func TestContainerScoping(t *testing.T) {
 // track it doesn't read names the containers.
 func TestSubtitleContainerScoping(t *testing.T) {
 	caps := noExternal(androidTV)
-	caps.Subtitles = append(cloned(caps.Subtitles), SubtitleEntry{Codec: pgsCodec, Delivery: []Delivery{DeliverFile}, Containers: []string{"mkv"}},
-		SubtitleEntry{Codec: "subrip", Delivery: []Delivery{DeliverFile}, Containers: []string{"mkv"}})
+	caps.Subtitles = append(cloned(caps.Subtitles), SubtitleEntry{Codec: pgsCodec, Delivery: []Mode{File}, Containers: []string{"mkv"}},
+		SubtitleEntry{Codec: "subrip", Delivery: []Mode{File}, Containers: []string{"mkv"}})
 	pgs, srt := sub(2, pgsCodec), sub(3, "subrip")
 	src := func(container string, selected *SubtitleSource) Source {
 		return Source{Container: container, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true,
 			Subtitle: selected, Subtitles: []SubtitleSource{*pgs, *srt}}
 	}
 	mkv := decided(Input{Caps: caps, Source: src("matroska,webm", pgs)})
-	if s, _ := mkv.Selected(media.Subtitle); mkv.Delivery != DeliverFile || s.Delivery != DeliverFile || choiceIn(mkv, srt.Track).Delivery != DeliverFile {
+	if s, _ := mkv.Selected(media.Subtitle); mkv.Delivery != File || s.Delivery != File || choiceIn(mkv, srt.Track).Delivery != File {
 		t.Fatalf("subtitles in an MKV: %+v", mkv.Tracks)
 	}
 
 	const mp4 = "mov,mp4,m4a,3gp,3g2,mj2"
 	want := Unmet{Field: "containers", Limit: "mkv", Actual: "mp4"}
 	d := decided(Input{Caps: caps, Source: src(mp4, nil)})
-	if c := choiceIn(d, pgs.Track); d.Delivery != DeliverFile || c.Delivery != "" || c.Reason != ReasonContainerUnsupported || c.Unmet == nil || *c.Unmet != want {
+	if c := choiceIn(d, pgs.Track); d.Delivery != File || c.Delivery != "" || c.Reason != ReasonContainerUnsupported || c.Unmet == nil || *c.Unmet != want {
 		t.Fatalf("PGS in an MP4 during its play: %+v (%+v)", c, c.Unmet)
 	}
 	// The selected SubRip goes in the stream, and the video copied
@@ -239,13 +239,13 @@ func TestSubtitleContainerScoping(t *testing.T) {
 	d = decided(Input{Caps: caps, Source: src(mp4, srt)})
 	s, _ := d.Selected(media.Subtitle)
 	v, _ := d.Selected(media.Video)
-	if d.Delivery != DeliverStream || s.Delivery != DeliverStream || v.Method() != DirectStream || v.Reason != ReasonContainerUnsupported ||
+	if d.Delivery != Stream || s.Delivery != Stream || v.Method() != DirectStream || v.Reason != ReasonContainerUnsupported ||
 		v.Unmet == nil || *v.Unmet != want {
 		t.Fatalf("SubRip selected in an MP4: %+v, video %+v (%+v)", s, v, v.Unmet)
 	}
 	// Without containers, any container the client plays qualifies.
 	caps.Subtitles = readsSubtitles(noExternal(androidTV)).Subtitles
-	if d = decided(Input{Caps: caps, Source: src(mp4, srt)}); d.Delivery != DeliverFile {
+	if d = decided(Input{Caps: caps, Source: src(mp4, srt)}); d.Delivery != File {
 		t.Fatalf("SubRip in an MP4 for an entry without containers: %+v", d.Tracks)
 	}
 }
@@ -275,20 +275,20 @@ func TestExternalTextCodec(t *testing.T) {
 			for s, want := range c.want {
 				d := decided(Input{Caps: caps, Source: src(s)})
 				got, _ := d.Selected(media.Subtitle)
-				if d.Delivery != DeliverFile || got.Delivery != DeliverExternal || got.Codec != want {
+				if d.Delivery != File || got.Delivery != External || got.Codec != want {
 					t.Errorf("track %d (%s): %+v, want %s", s.Index, s.Codec, got, want)
 				}
-				if o := choiceIn(decided(Input{Caps: caps, Source: src(nil)}), s.Track); o.Delivery != DeliverExternal || o.Codec != want {
+				if o := choiceIn(decided(Input{Caps: caps, Source: src(nil)}), s.Track); o.Delivery != External || o.Codec != want {
 					t.Errorf("track %d (%s) not selected: %+v, want %s", s.Index, s.Codec, o, want)
 				}
 			}
 			d := decided(Input{Caps: caps, Settings: Settings{DisableDirectPlay: true}, Source: src(srt)})
 			for _, tr := range d.Tracks {
-				if tr.Delivery == DeliverStream && tr.Type == media.Subtitle && tr.Codec != webVTT {
+				if tr.Delivery == Stream && tr.Type == media.Subtitle && tr.Codec != webVTT {
 					t.Errorf("track %d in the stream as %s", tr.Index, tr.Codec)
 				}
 			}
-			if s, _ := d.Selected(media.Subtitle); d.Delivery != DeliverStream || s.Delivery != DeliverStream {
+			if s, _ := d.Selected(media.Subtitle); d.Delivery != Stream || s.Delivery != Stream {
 				t.Errorf("SubRip selected in a stream: %+v", s)
 			}
 		})
@@ -309,11 +309,11 @@ func TestTrackSelection(t *testing.T) {
 	selecting.File = &FileCaps{Containers: androidTV.File.Containers, TrackSelection: true}
 
 	d := decided(Input{Caps: selecting, Source: src(jpn, false)})
-	if a, _ := d.Selected(media.Audio); d.Delivery != DeliverFile || a.Track != jpn.ID || a.Index != 2 {
+	if a, _ := d.Selected(media.Audio); d.Delivery != File || a.Track != jpn.ID || a.Index != 2 {
 		t.Fatalf("another track, selected in the file: %+v", d)
 	}
 	want := map[*SourceTrack]TrackDecision{
-		audio("aac", 2): {Delivery: DeliverFile, Codec: "aac", Index: 1},
+		audio("aac", 2): {Delivery: File, Codec: "aac", Index: 1},
 		dts:             {Reason: ReasonAudioCodecUnsupported, Index: 3},
 	}
 	for track, w := range want {
@@ -324,16 +324,16 @@ func TestTrackSelection(t *testing.T) {
 	}
 
 	d = decided(Input{Caps: androidTV, Source: src(jpn, false)})
-	if v, _ := d.Selected(media.Video); d.Delivery != DeliverStream || v.Reason != ReasonTrackSelectionUnsupported {
+	if v, _ := d.Selected(media.Video); d.Delivery != Stream || v.Reason != ReasonTrackSelectionUnsupported {
 		t.Fatalf("another track, without track selection: %+v", d)
 	}
 	d = decided(Input{Caps: androidTV, Source: src(audio("aac", 2), true)})
-	if c := choiceIn(d, jpn.ID); d.Delivery != DeliverFile || c.Delivery != "" || c.Reason != ReasonTrackSelectionUnsupported {
+	if c := choiceIn(d, jpn.ID); d.Delivery != File || c.Delivery != "" || c.Reason != ReasonTrackSelectionUnsupported {
 		t.Fatalf("the default track without track selection, then another: %+v", c)
 	}
 	// In a stream, only the selected track is carried.
 	d = decided(Input{Caps: selecting, Settings: Settings{DisableDirectPlay: true}, Source: src(audio("aac", 2), true)})
-	if c := choiceIn(d, jpn.ID); d.Delivery != DeliverStream || c.Delivery != "" {
+	if c := choiceIn(d, jpn.ID); d.Delivery != Stream || c.Delivery != "" {
 		t.Fatalf("another track in a stream: %+v", c)
 	}
 }
@@ -365,7 +365,7 @@ func TestBurnedInMakesEveryChoiceANewPlay(t *testing.T) {
 			in.Source = Source{Container: "matroska,webm", Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true,
 				Subtitle: prepared(pgs), Subtitles: []SubtitleSource{*pgs, *srt, *ext}}
 			d := decided(in)
-			if s, _ := d.Selected(media.Subtitle); s.Delivery != DeliverBurn {
+			if s, _ := d.Selected(media.Subtitle); s.Delivery != Burn {
 				t.Fatalf("not burned in: %+v", s)
 			}
 			for _, tr := range d.Tracks {
@@ -386,7 +386,7 @@ func TestOtherSubtitles(t *testing.T) {
 	srt, srtReady, ass, assReady := sub(2, "subrip"), prepared(sub(3, "subrip")), sub(4, "ass"), prepared(sub(5, "ass"))
 	pgs, pgsReady, ext, extSup := sub(6, pgsCodec), prepared(sub(7, pgsCodec)), external(sub(8, "subrip")), external(sub(9, pgsCodec))
 	all := []SubtitleSource{*srt, *srtReady, *ass, *assReady, *pgs, *pgsReady, *ext, *extSup}
-	type shows map[*SubtitleSource]Delivery
+	type shows map[*SubtitleSource]Mode
 	for _, c := range []struct {
 		name string
 		in   Input
@@ -394,16 +394,16 @@ func TestOtherSubtitles(t *testing.T) {
 	}{
 		{"a stream: every text track a rendition but the prepared ASS the client draws",
 			Input{Caps: browser, Settings: Settings{DisableDirectPlay: true}},
-			shows{srt: DeliverStream, srtReady: DeliverStream, ass: DeliverStream, assReady: DeliverExternal, pgs: "", pgsReady: "", ext: DeliverStream, extSup: ""}},
+			shows{srt: Stream, srtReady: Stream, ass: Stream, assReady: External, pgs: "", pgsReady: "", ext: Stream, extSup: ""}},
 		{"a stream on AVPlayer: prepared ASS is burned in by a new play",
 			Input{Caps: safari, Settings: Settings{DisableDirectPlay: true}},
-			shows{srt: DeliverStream, srtReady: DeliverStream, ass: DeliverStream, assReady: "", pgs: "", pgsReady: "", ext: DeliverStream, extSup: ""}},
+			shows{srt: Stream, srtReady: Stream, ass: Stream, assReady: "", pgs: "", pgsReady: "", ext: Stream, extSup: ""}},
 		{"a file: ready subtitles external",
 			Input{Caps: androidTV},
-			shows{srt: "", srtReady: DeliverExternal, ass: "", assReady: "", pgs: "", pgsReady: DeliverExternal, ext: DeliverExternal, extSup: DeliverExternal}},
+			shows{srt: "", srtReady: External, ass: "", assReady: "", pgs: "", pgsReady: External, ext: External, extSup: External}},
 		{"a file on a client that reads subtitles from it",
 			Input{Caps: readsSubtitles(androidTV)},
-			shows{srt: DeliverFile, srtReady: DeliverFile, ass: DeliverFile, assReady: DeliverFile, pgs: DeliverFile, pgsReady: DeliverFile, ext: DeliverExternal, extSup: DeliverExternal}},
+			shows{srt: File, srtReady: File, ass: File, assReady: File, pgs: File, pgsReady: File, ext: External, extSup: External}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			in := c.in
@@ -414,11 +414,11 @@ func TestOtherSubtitles(t *testing.T) {
 					t.Errorf("track %d (%s): %+v, want %q", s.Index, s.Codec, got, want)
 				}
 			}
-			if off := choiceIn(d, [16]byte{}); !off.Selected || off.Delivery != DeliverNone {
+			if off := choiceIn(d, [16]byte{}); !off.Selected || off.Delivery != None {
 				t.Errorf("off: %+v", off)
 			}
 			for _, tr := range d.Tracks {
-				if tr.Delivery == DeliverFile && tr.Type == media.Subtitle && tr.Index < 0 {
+				if tr.Delivery == File && tr.Type == media.Subtitle && tr.Index < 0 {
 					t.Errorf("a subtitle file in the file: %+v", tr)
 				}
 			}
@@ -429,8 +429,8 @@ func TestOtherSubtitles(t *testing.T) {
 // readsSubtitles adds subtitle entries for what a player reads from the
 // file itself.
 func readsSubtitles(c Capabilities) Capabilities {
-	c.Subtitles = append(cloned(c.Subtitles), SubtitleEntry{Codec: "subrip", Delivery: []Delivery{DeliverFile}},
-		SubtitleEntry{Codec: "ass", Delivery: []Delivery{DeliverFile}}, SubtitleEntry{Codec: pgsCodec, Delivery: []Delivery{DeliverFile}})
+	c.Subtitles = append(cloned(c.Subtitles), SubtitleEntry{Codec: "subrip", Delivery: []Mode{File}},
+		SubtitleEntry{Codec: "ass", Delivery: []Mode{File}}, SubtitleEntry{Codec: pgsCodec, Delivery: []Mode{File}})
 	return c
 }
 
@@ -442,7 +442,7 @@ func TestSelectedSubtitleFromTheFile(t *testing.T) {
 	for _, codec := range []media.Codec{"subrip", "ass", pgsCodec} {
 		d := decided(Input{Caps: readsSubtitles(androidTV), Source: Source{Container: "matroska,webm", Video: h264(), Audio: audio("aac", 2),
 			DefaultAudio: true, Remuxable: true, Subtitle: sub(2, codec)}})
-		if s, _ := d.Selected(media.Subtitle); d.Delivery != DeliverFile || s.Delivery != DeliverFile || s.Index != 2 || s.Codec != codec {
+		if s, _ := d.Selected(media.Subtitle); d.Delivery != File || s.Delivery != File || s.Index != 2 || s.Codec != codec {
 			t.Errorf("%s: %+v", codec, s)
 		}
 	}

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/store"
@@ -14,7 +15,7 @@ import (
 
 // tv is what the TV plays offline: MP4 and MKV, and it draws WebVTT, ASS
 // and PGS itself.
-var tv = alike([]string{"mp4", "mkv"}, true, []VideoEntry{safari.Video[0], safari.Video[1]}, []AudioEntry{{Codec: "aac", MaxChannels: 2}},
+var tv = alike([]string{"mp4", "mkv"}, true, []delivery.VideoEntry{safari.Video[0], safari.Video[1]}, []delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}},
 	vttFile, assFile, pgsFile)
 
 // anime is an episode of a Japanese series. It has these tracks:
@@ -107,7 +108,7 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 	if selectedOf(d.Decision, media.Audio) != a.jpn || selectedOf(d.Decision, media.Subtitle) != a.pgs {
 		t.Fatalf("audio %v and subtitle %v, want the Japanese %v and the English PGS %v", selectedOf(d.Decision, media.Audio), selectedOf(d.Decision, media.Subtitle), a.jpn, a.pgs)
 	}
-	if d.Decision.Delivery != DeliverConversion {
+	if d.Decision.Delivery != delivery.Conversion {
 		t.Fatalf("the Japanese audio isn't the file's default, so it's converted: %+v", d.Decision)
 	}
 	// The embedded tracks aren't extracted yet, so the preparation
@@ -161,13 +162,13 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 func TestADownloadCarriesTheTextTracksItDoesntDeliverAsFiles(t *testing.T) {
 	tests := []struct {
 		name      string
-		subtitles []SubtitleEntry
+		subtitles []delivery.SubtitleEntry
 		files     int // how many subtitles are delivered as files
 		text      []string
 		burned    bool
 	}{
 		{"draws none", nil, 0, []string{"en", "fr", "es", "de"}, true},
-		{"draws PGS and ASS", []SubtitleEntry{pgsFile, assFile}, 3, []string{"fr", "es", "de"}, false},
+		{"draws PGS and ASS", []delivery.SubtitleEntry{pgsFile, assFile}, 3, []string{"fr", "es", "de"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -203,7 +204,7 @@ func TestADownloadCarriesTheTextTracksItDoesntDeliverAsFiles(t *testing.T) {
 			// audio, at its stream index there.
 			var indexes []int
 			for _, tr := range d.Decision.Tracks {
-				if tr.Type == media.Subtitle && tr.Delivery == DeliverFile {
+				if tr.Type == media.Subtitle && tr.Delivery == delivery.File {
 					indexes = append(indexes, tr.Index)
 				}
 			}

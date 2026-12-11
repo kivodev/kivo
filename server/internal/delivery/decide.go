@@ -1,4 +1,4 @@
-package playback
+package delivery
 
 import (
 	"slices"
@@ -51,14 +51,14 @@ func decide(in Input) Decision {
 	var d Decision
 	var sub TrackDecision
 	if direct.ok {
-		d, sub = Decision{Delivery: DeliverFile, Playable: true}, fileSub
+		d, sub = Decision{Delivery: File, Playable: true}, fileSub
 		if src.Video != nil {
 			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
-				Delivery: DeliverFile, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, DeliverFile, nil)})
+				Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
 		}
 		if src.Audio != nil {
 			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Audio, Track: src.Audio.ID, Index: src.Audio.Index, Selected: true,
-				Delivery: DeliverFile, Codec: src.Audio.Codec})
+				Delivery: File, Codec: src.Audio.Codec})
 		}
 	} else {
 		// The transcoder only makes video streams and files, so audio alone
@@ -67,11 +67,11 @@ func decide(in Input) Decision {
 		if src.Video == nil || !in.hasTarget() {
 			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
 		}
-		d, sub = Decision{Delivery: DeliverStream, Playable: true}, targetSub
+		d, sub = Decision{Delivery: Stream, Playable: true}, targetSub
 		if in.Target == TargetFile {
-			d.Delivery = DeliverConversion
+			d.Delivery = Conversion
 		}
-		d.Tracks = append(d.Tracks, in.decideVideo(targetVideo, direct, targetSub.Delivery == DeliverBurn))
+		d.Tracks = append(d.Tracks, in.decideVideo(targetVideo, direct, targetSub.Delivery == Burn))
 		if src.Audio != nil {
 			d.Tracks = append(d.Tracks, in.decideAudio(targetAudio, direct))
 		}
@@ -86,21 +86,21 @@ func (in Input) judgeTracks() (fileVideo, targetVideo, fileAudio, targetAudio ve
 	src := in.Source
 	fileVideo, targetVideo = holds, holds
 	if src.Video != nil {
-		fileVideo, targetVideo = in.judgeVideo(DeliverFile, containerNames(src)), in.judgeVideo(in.targetDelivery(), in.targetContainers())
+		fileVideo, targetVideo = in.judgeVideo(File, containerNames(src)), in.judgeVideo(in.targetDelivery(), in.targetContainers())
 		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
 			fileVideo.refuse(in.Limit.Reason)
 			targetVideo.refuse(in.Limit.Reason)
 		}
 		// Don't waste space. The original is sent unchanged only when it's
 		// no larger than the quality's conversion would be.
-		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+in.audioBitrate() {
+		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+in.AudioBitrate() {
 			fileVideo.refuse(ReasonDownloadQuality)
 			targetVideo.refuse(ReasonDownloadQuality)
 		}
 	}
 	fileAudio, targetAudio = holds, holds
 	if src.Audio != nil {
-		fileAudio, targetAudio = judgeAudio(in.Caps.Audio, src.Audio.Track, DeliverFile, containerNames(src)), judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
+		fileAudio, targetAudio = judgeAudio(in.Caps.Audio, src.Audio.Track, File, containerNames(src)), judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
 		if in.boosts() {
 			fileAudio.refuse(ReasonDialogueBoost)
 			targetAudio.refuse(ReasonDialogueBoost)
@@ -111,10 +111,10 @@ func (in Input) judgeTracks() (fileVideo, targetVideo, fileAudio, targetAudio ve
 		}
 	}
 	fileSub, targetSub = in.decideSubtitle()
-	if fileSub.Delivery == DeliverBurn {
+	if fileSub.Delivery == Burn {
 		fileVideo = verdict{why: fileSub.Reason, unmet: fileSub.Unmet}
 	}
-	if targetSub.Delivery == DeliverBurn {
+	if targetSub.Delivery == Burn {
 		targetVideo = verdict{why: targetSub.Reason}
 	}
 	if in.Fallback {
@@ -132,11 +132,11 @@ func (in Input) judgeTracks() (fileVideo, targetVideo, fileAudio, targetAudio ve
 
 // targetDelivery is how a play that isn't the original file carries its
 // tracks: a stream, or a download's conversion, which is an MP4 file.
-func (in Input) targetDelivery() Delivery {
+func (in Input) targetDelivery() Mode {
 	if in.Target == TargetFile {
-		return DeliverFile
+		return File
 	}
-	return DeliverStream
+	return Stream
 }
 
 // targetContainers are the containers of a play that isn't the original
@@ -158,7 +158,7 @@ func (in Input) hasTarget() bool {
 }
 
 // judgeVideo judges the selected video delivered as d in containers.
-func (in Input) judgeVideo(d Delivery, containers []string) verdict {
+func (in Input) judgeVideo(d Mode, containers []string) verdict {
 	v := in.Source.Video
 	rate := v.Bitrate
 	if rate == 0 {
@@ -190,7 +190,7 @@ func (in Input) directPlayable(video, audio verdict, sub TrackDecision) verdict 
 	switch {
 	case in.Source.Audio != nil && !in.Source.DefaultAudio && !in.Caps.File.TrackSelection:
 		return failed(ReasonTrackSelectionUnsupported, "trackSelection", "false", "true")
-	case sub.Delivery == DeliverBurn, sub.Delivery == DeliverStream:
+	case sub.Delivery == Burn, sub.Delivery == Stream:
 		return verdict{why: sub.Reason, unmet: sub.Unmet} // an unprepared subtitle goes in the stream, so a remux carries it
 	}
 	return holds
@@ -198,7 +198,7 @@ func (in Input) directPlayable(video, audio verdict, sub TrackDecision) verdict 
 
 func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
 	v := in.Source.Video
-	t := TrackDecision{Type: media.Video, Track: v.ID, Index: v.Index, Selected: true, Delivery: DeliverStream}
+	t := TrackDecision{Type: media.Video, Track: v.ID, Index: v.Index, Selected: true, Delivery: Stream}
 	switch {
 	case judged.ok && !in.Source.Remuxable && in.Target == TargetStream: // a conversion copies the whole file, so it needs no segments
 		t.Reason = ReasonKeyframeIndexMissing
@@ -223,7 +223,7 @@ func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
 // deliveredHDR is how a video's HDR reaches the client: Dolby Vision when
 // the client shows its profile, else its base layer's range. Profile 7
 // copied into a stream loses its Dolby Vision, and an encoded video is SDR.
-func (in Input) deliveredHDR(v media.Track, d Delivery, r *media.VideoRendition) string {
+func (in Input) deliveredHDR(v media.Track, d Mode, r *media.VideoRendition) string {
 	switch {
 	case r != nil && r.Codec != media.Copy:
 		return ""
@@ -254,7 +254,7 @@ const maxTranscodeHeight = 1080
 // and is at most 1080p.
 func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 	r := &media.VideoRendition{Codec: media.H264, Profile: "high", BitDepth: 8}
-	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.does(media.HEVC, v.HDR(), burnIn) }) && in.playsHEVC() {
+	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, v.HDR(), burnIn) }) && in.playsHEVC() {
 		r.Codec, r.Profile = media.HEVC, "main"
 	}
 	w, h := v.Width, v.Height
@@ -283,7 +283,7 @@ func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 	// A cap is for the whole stream, so the audio's share comes out of it
 	// first, as Jellyfin budgets it. A download's quality is its video's.
 	if cap := in.Limit.MaxBitrate; cap > 0 {
-		r.Bitrate = min(r.Bitrate, max(cap-in.audioBitrate(), minVideoBitrate))
+		r.Bitrate = min(r.Bitrate, max(cap-in.AudioBitrate(), minVideoBitrate))
 	}
 	if qb := in.Quality.Bitrate; qb > 0 {
 		r.Bitrate = min(r.Bitrate, qb)
@@ -345,7 +345,7 @@ func (in Input) playsHEVC() bool {
 
 func (in Input) decideAudio(judged, direct verdict) TrackDecision {
 	a := in.Source.Audio
-	t := TrackDecision{Type: media.Audio, Track: a.ID, Index: a.Index, Selected: true, Delivery: DeliverStream}
+	t := TrackDecision{Type: media.Audio, Track: a.ID, Index: a.Index, Selected: true, Delivery: Stream}
 	if judged.ok && slices.Contains(hlsAudio, a.Codec) {
 		t.Reason, t.Unmet, t.Codec = direct.why, direct.unmet, a.Codec
 		t.Audio = &media.AudioRendition{Codec: media.Copy}
@@ -369,7 +369,7 @@ func (in Input) decideAudio(judged, direct verdict) TrackDecision {
 func (in Input) audioTarget(a media.Track) *media.AudioRendition {
 	codec, ch := media.AAC, in.aacChannels(a)
 	for _, dolby := range []media.Codec{media.EAC3, media.AC3} {
-		if n := min(sourceChannels(a), 6, maxChannels(in.Caps.Audio, dolby, in.targetDelivery())); n > ch && !in.stereo() {
+		if n := min(SourceChannels(a), 6, maxChannels(in.Caps.Audio, dolby, in.targetDelivery())); n > ch && !in.stereo() {
 			codec, ch = dolby, n
 			break
 		}
@@ -391,10 +391,10 @@ type subtitleCaps struct {
 func (in Input) subtitleCaps(s SubtitleSource) subtitleCaps {
 	c := subtitleCaps{
 		fromFile:     verdict{why: ReasonSubtitleCodecUnsupported},
-		stream:       in.Target == TargetStream && in.Caps.shows(webVTT, DeliverStream),
-		externalText: in.Caps.drawsTextFiles(),
-		externalASS:  in.Caps.shows("ass", DeliverExternal) || in.Caps.shows("ssa", DeliverExternal),
-		externalPGS:  in.Caps.shows(pgsCodec, DeliverExternal),
+		stream:       in.Target == TargetStream && in.Caps.shows(webVTT, Stream),
+		externalText: in.Caps.DrawsTextFiles(),
+		externalASS:  in.Caps.shows("ass", External) || in.Caps.shows("ssa", External),
+		externalPGS:  in.Caps.shows(pgsCodec, External),
 	}
 	if !s.OwnFile {
 		c.fromFile = in.Caps.readsFromFile(s.Codec, containerNames(in.Source))
@@ -413,9 +413,9 @@ func (c subtitleCaps) unread() (Reason, *Unmet) {
 	return ReasonSubtitleCodecUnsupported, nil
 }
 
-// drawsTextFiles reports whether a client draws text tracks as WebVTT
+// DrawsTextFiles reports whether a client draws text tracks as WebVTT
 // files of their own.
-func (c Capabilities) drawsTextFiles() bool { return c.shows(webVTT, DeliverExternal) }
+func (c Capabilities) DrawsTextFiles() bool { return c.shows(webVTT, External) }
 
 // decideSubtitle decides the selected subtitle track twice: as a play of
 // the original file shows it, and as a stream or a download's conversion
@@ -429,25 +429,26 @@ func (in Input) decideSubtitle() (forFile, forTarget TrackDecision) {
 		return TrackDecision{}, TrackDecision{}
 	}
 	base := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index, Selected: true}
+	f, _ := s.Codec.SubtitleFormat()
 	switch {
-	case (in.Settings.BurnSubtitles || in.Fallback) && formatOf(s.Codec).Text() && !s.ready(in.Target):
-		base.Delivery, base.Codec, base.Reason = DeliverStream, webVTT, ReasonSubtitlePreparing
+	case (in.Settings.BurnSubtitles || in.Fallback) && f.Text() && !s.ready(in.Target):
+		base.Delivery, base.Codec, base.Reason = Stream, webVTT, ReasonSubtitlePreparing
 		return base, base
 	case in.Settings.BurnSubtitles:
-		base.Delivery, base.Reason = DeliverBurn, ReasonBurnSubtitlesEnabled
+		base.Delivery, base.Reason = Burn, ReasonBurnSubtitlesEnabled
 		return base, base
 	case in.Fallback:
-		base.Delivery, base.Reason = DeliverBurn, ReasonFallback
+		base.Delivery, base.Reason = Burn, ReasonFallback
 		return base, base
 	}
-	target := DeliverStream
+	target := Stream
 	if in.Target == TargetFile {
-		target = DeliverConversion
+		target = Conversion
 	}
-	forFile = in.subtitle(DeliverFile, *s, true)
-	if forFile.Delivery == DeliverStream && in.Target == TargetStream && !in.Caps.streams() {
-		forFile.Delivery = DeliverExternal // with no stream to carry it, the extraction is served as a file once it's made
-		if in.Caps.drawsTextFiles() {
+	forFile = in.subtitle(File, *s, true)
+	if forFile.Delivery == Stream && in.Target == TargetStream && !in.Caps.streams() {
+		forFile.Delivery = External // with no stream to carry it, the extraction is served as a file once it's made
+		if in.Caps.DrawsTextFiles() {
 			forFile.Codec = webVTT
 		}
 	}
@@ -466,14 +467,15 @@ func (in Input) decideSubtitle() (forFile, forTarget TrackDecision) {
 // play, it's burned in, or carried as plain WebVTT while it's prepared or
 // when the client can't draw it from a file. Another track says why it
 // takes a new play.
-func (in Input) subtitle(play Delivery, s SubtitleSource, selected bool) TrackDecision {
+func (in Input) subtitle(play Mode, s SubtitleSource, selected bool) TrackDecision {
 	t := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index, Selected: selected}
-	c, ready, f := in.subtitleCaps(s), s.ready(in.Target), formatOf(s.Codec)
+	c, ready := in.subtitleCaps(s), s.ready(in.Target)
+	f, _ := s.Codec.SubtitleFormat()
 	why, unmet := ReasonSubtitleCodecUnsupported, (*Unmet)(nil)
-	if play == DeliverFile {
+	if play == File {
 		why, unmet = c.unread()
 	}
-	deliver := func(d Delivery, codec media.Codec, r Reason) TrackDecision {
+	deliver := func(d Mode, codec media.Codec, r Reason) TrackDecision {
 		t.Delivery, t.Codec, t.Reason = d, codec, r
 		return t
 	}
@@ -481,24 +483,24 @@ func (in Input) subtitle(play Delivery, s SubtitleSource, selected bool) TrackDe
 	// burned in, and another says why.
 	newPlay := func(r Reason, u *Unmet) TrackDecision {
 		if selected {
-			t.Delivery = DeliverBurn
+			t.Delivery = Burn
 		}
 		t.Reason, t.Unmet = r, u
 		return t
 	}
 	switch {
-	case play == DeliverFile && c.inFile:
-		return deliver(DeliverFile, s.Codec, "")
+	case play == File && c.inFile:
+		return deliver(File, s.Codec, "")
 	case f == media.ASS && c.externalASS && ready:
-		return deliver(DeliverExternal, codecOf(media.ASS), "")
+		return deliver(External, codecOf(media.ASS), "")
 	case f == media.ASS && !s.OwnFile && ready:
 		return newPlay(why, unmet) // styled, on a client that doesn't draw it
 	case f == media.ASS && !s.OwnFile && selected:
-		return deliver(DeliverStream, webVTT, ReasonSubtitlePreparing)
+		return deliver(Stream, webVTT, ReasonSubtitlePreparing)
 	case f.Text():
 		return in.textSubtitle(t, play, c, ready, why, unmet)
 	case f == media.PGS && c.externalPGS && ready:
-		return deliver(DeliverExternal, pgsCodec, "")
+		return deliver(External, pgsCodec, "")
 	case f == media.PGS && c.externalPGS:
 		return newPlay(ReasonSubtitlePreparing, nil)
 	}
@@ -509,31 +511,31 @@ func (in Input) subtitle(play Delivery, s SubtitleSource, selected bool) TrackDe
 // keep styled: a WebVTT rendition of a stream, or a plain text file of its
 // own once it's ready. The selected track can always be carried as plain
 // WebVTT, except in a stream that's ready to burn it in.
-func (in Input) textSubtitle(t TrackDecision, play Delivery, c subtitleCaps, ready bool, why Reason, unmet *Unmet) TrackDecision {
-	deliver := func(d Delivery, codec media.Codec, r Reason) TrackDecision {
+func (in Input) textSubtitle(t TrackDecision, play Mode, c subtitleCaps, ready bool, why Reason, unmet *Unmet) TrackDecision {
+	deliver := func(d Mode, codec media.Codec, r Reason) TrackDecision {
 		t.Delivery, t.Codec, t.Reason = d, codec, r
 		return t
 	}
 	switch {
-	case play == DeliverStream && c.stream:
-		return deliver(DeliverStream, webVTT, "")
-	case c.externalText && (ready || t.Selected && play != DeliverFile):
-		return deliver(DeliverExternal, webVTT, "")
+	case play == Stream && c.stream:
+		return deliver(Stream, webVTT, "")
+	case c.externalText && (ready || t.Selected && play != File):
+		return deliver(External, webVTT, "")
 	case !t.Selected && !ready:
 		t.Reason = ReasonSubtitlePreparing
 		return t
 	case !t.Selected:
 		return t
-	case play == DeliverFile && !c.externalText:
-		t = deliver(DeliverStream, webVTT, why)
+	case play == File && !c.externalText:
+		t = deliver(Stream, webVTT, why)
 		t.Unmet = unmet
 		return t
-	case play == DeliverFile || !ready:
-		return deliver(DeliverStream, webVTT, ReasonSubtitlePreparing)
-	case play == DeliverConversion:
-		return deliver(DeliverStream, webVTT, ReasonSubtitleCodecUnsupported) // carried as a text track of the download's file
+	case play == File || !ready:
+		return deliver(Stream, webVTT, ReasonSubtitlePreparing)
+	case play == Conversion:
+		return deliver(Stream, webVTT, ReasonSubtitleCodecUnsupported) // carried as a text track of the download's file
 	}
-	return deliver(DeliverBurn, "", ReasonSubtitleCodecUnsupported)
+	return deliver(Burn, "", ReasonSubtitleCodecUnsupported)
 }
 
 // withOthers completes a decision with every choice of the version. The
@@ -557,7 +559,7 @@ func (in Input) withOthers(d Decision, sub TrackDecision) Decision {
 		}
 		d.Tracks = append(d.Tracks, other)
 	}
-	burned := sub.Delivery == DeliverBurn
+	burned := sub.Delivery == Burn
 	for _, s := range in.Source.Subtitles {
 		if sub.Selected && s.Track == sub.Track {
 			d.Tracks = append(d.Tracks, sub)
@@ -576,7 +578,7 @@ func (in Input) withOthers(d Decision, sub TrackDecision) Decision {
 	}
 	off := TrackDecision{Type: media.Subtitle, Index: -1, Selected: in.Source.Subtitle == nil}
 	if !burned {
-		off.Delivery = DeliverNone
+		off.Delivery = None
 	}
 	d.Tracks = append(d.Tracks, off)
 	return d
@@ -586,16 +588,16 @@ func (in Input) withOthers(d Decision, sub TrackDecision) Decision {
 // client that selects tracks inside a file plays it there, during a play
 // of the file, when it would play the track from the file. Anything else
 // needs a new play.
-func (in Input) otherAudio(play Delivery, a SourceTrack) TrackDecision {
+func (in Input) otherAudio(play Mode, a SourceTrack) TrackDecision {
 	t := TrackDecision{Type: media.Audio, Track: a.ID, Index: a.Index}
-	if play != DeliverFile || in.Target != TargetStream {
+	if play != File || in.Target != TargetStream {
 		return t
 	}
 	if !in.Caps.File.TrackSelection {
 		t.Reason = ReasonTrackSelectionUnsupported
 		return t
 	}
-	v := judgeAudio(in.Caps.Audio, a.Track, DeliverFile, containerNames(in.Source))
+	v := judgeAudio(in.Caps.Audio, a.Track, File, containerNames(in.Source))
 	if in.DialogueBoost {
 		v.refuse(ReasonDialogueBoost)
 	}
@@ -603,7 +605,7 @@ func (in Input) otherAudio(play Delivery, a SourceTrack) TrackDecision {
 		t.Reason, t.Unmet = v.why, v.unmet
 		return t
 	}
-	t.Delivery, t.Codec = DeliverFile, a.Codec
+	t.Delivery, t.Codec = File, a.Codec
 	return t
 }
 
@@ -627,7 +629,7 @@ func downloadCaps(caps Capabilities, stereo bool) Capabilities {
 	}
 	caps.Audio = slices.Clone(caps.Audio)
 	for i, a := range caps.Audio {
-		if slices.Contains(a.Delivery, DeliverFile) {
+		if slices.Contains(a.Delivery, File) {
 			caps.Audio[i].MaxChannels = max(a.MaxChannels, downloadChannels)
 		}
 	}
@@ -642,14 +644,14 @@ func (in Input) stereo() bool {
 // stereoAAC reports whether a track is already the audio a stereo download
 // sends: AAC, in no more than two channels, at no more than stereoBitrate.
 func stereoAAC(a media.Track) bool {
-	return a.Codec == media.AAC && sourceChannels(a) <= 2 && a.Bitrate <= stereoBitrate
+	return a.Codec == media.AAC && SourceChannels(a) <= 2 && a.Bitrate <= stereoBitrate
 }
 
-// audioBitrate is the bitrate of the audio a stream or a conversion sends,
+// AudioBitrate is the bitrate of the audio a stream or a conversion sends,
 // which comes out of a cap and sizes a download. It's the track's own
 // bitrate when the track is copied and the container records one.
 // Otherwise it's the bitrate of its transcode.
-func (in Input) audioBitrate() int {
+func (in Input) AudioBitrate() int {
 	a := in.Source.Audio
 	if a == nil {
 		return 0
@@ -666,15 +668,15 @@ func (in Input) audioBitrate() int {
 // delivers it. The client caps that number at what its audio output
 // accepts.
 func (in Input) aacChannels(a media.Track) int {
-	n := min(sourceChannels(a), 6, maxChannels(in.Caps.Audio, media.AAC, in.targetDelivery()))
+	n := min(SourceChannels(a), 6, maxChannels(in.Caps.Audio, media.AAC, in.targetDelivery()))
 	if in.stereo() {
 		return min(n, 2)
 	}
 	return n
 }
 
-// sourceChannels is a track's channels, taken as stereo when unknown.
-func sourceChannels(a media.Track) int {
+// SourceChannels is a track's channels, taken as stereo when unknown.
+func SourceChannels(a media.Track) int {
 	if a.Channels == 0 {
 		return 2
 	}

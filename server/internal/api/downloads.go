@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/users"
@@ -22,7 +23,7 @@ func (h *handlers) CreateDownload(ctx context.Context, req gen.CreateDownloadReq
 		Work: b.WorkID, Version: deref(b.VersionID), AudioTrack: b.AudioTrackID, Caps: parseCapabilities(b.Capabilities),
 		Settings: parseSettings(b.Settings), Quality: string(deref(b.Quality)),
 	}
-	if _, ok := playback.DownloadQualityNamed(r.Quality); r.Quality != "" && !ok {
+	if _, ok := delivery.DownloadQualityNamed(r.Quality); r.Quality != "" && !ok {
 		return nil, invalid("quality: original, high or standard", field("/quality", "invalid"))
 	}
 	var err error

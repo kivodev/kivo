@@ -6,7 +6,7 @@ import (
 	"net/netip"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
-	"github.com/mmcdole/kivo/internal/playback"
+	"github.com/mmcdole/kivo/internal/delivery"
 	kivoversion "github.com/mmcdole/kivo/internal/version"
 )
 
@@ -29,7 +29,7 @@ func (h *handlers) GetServer(ctx context.Context, req gen.GetServerRequestObject
 		out.PublicURL = &public
 	}
 	ladder := []gen.QualityRung{}
-	for _, r := range playback.Ladder() {
+	for _, r := range delivery.Ladder() {
 		ladder = append(ladder, gen.QualityRung{BitrateBps: int64(r.Bitrate), Height: r.Height})
 	}
 	out.QualityLadder = &ladder

@@ -12,6 +12,7 @@ import (
 	"golang.org/x/text/language"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/media/subtitle"
@@ -48,16 +49,16 @@ func subtitleFileCodec(x catalog.SubtitleFile) media.Codec {
 }
 
 // subtitleSources lists a file's subtitle tracks, embedded and then its
-// subtitle files, as Decide sees them before they're looked up as prepared.
-func subtitleSources(f catalog.File) []SubtitleSource {
-	var out []SubtitleSource
+// subtitle files, as delivery.Decide sees them before they're looked up as prepared.
+func subtitleSources(f catalog.File) []delivery.SubtitleSource {
+	var out []delivery.SubtitleSource
 	for _, t := range f.Tracks {
 		if media.TrackKind(t.Type) == media.Subtitle {
-			out = append(out, SubtitleSource{Track: t.ID, Index: t.Index, Codec: media.Codec(t.Codec)})
+			out = append(out, delivery.SubtitleSource{Track: t.ID, Index: t.Index, Codec: media.Codec(t.Codec)})
 		}
 	}
 	for _, x := range f.SubtitleFiles {
-		out = append(out, SubtitleSource{Track: x.ID, Index: -1, Codec: subtitleFileCodec(x), OwnFile: true})
+		out = append(out, delivery.SubtitleSource{Track: x.ID, Index: -1, Codec: subtitleFileCodec(x), OwnFile: true})
 	}
 	return out
 }
@@ -112,7 +113,7 @@ func (s *planner) styledOf(ctx context.Context, f catalog.File) styled {
 // client or burned in. An ASS track is ready once the file is styled and
 // the track is extracted. Another text track is ready once it's extracted
 // as WebVTT. A PGS track is ready once it's extracted.
-func (s *planner) prepared(ctx context.Context, f catalog.File, sub SubtitleSource, st styled) bool {
+func (s *planner) prepared(ctx context.Context, f catalog.File, sub delivery.SubtitleSource, st styled) bool {
 	if sub.OwnFile {
 		return false
 	}
@@ -135,11 +136,11 @@ func (s *planner) prepared(ctx context.Context, f catalog.File, sub SubtitleSour
 // from a file, never the source: either the subtitle file, or the
 // extraction the subtitles package prepared. A prepared ASS track comes
 // with the paths of the fonts it uses.
-func (s *planner) burnIn(ctx context.Context, c *choice, t TrackDecision) (*media.SubtitleRef, []string, error) {
+func (s *planner) burnIn(ctx context.Context, c *choice, t delivery.TrackDecision) (*media.SubtitleRef, []string, error) {
 	f := c.files[0]
 	if x, p, ok := s.findSubtitleFile(f, t.Track); ok {
 		if !formatOf(subtitleFileCodec(x)).Text() {
-			return nil, nil, &RefusedError{Err: ErrNotPlayable, Reason: RefuseSubtitleUnplayable} // an image subtitle file can't be burned in
+			return nil, nil, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseSubtitleUnplayable} // an image subtitle file can't be burned in
 		}
 		return &media.SubtitleRef{Path: p}, nil, nil
 	}
@@ -158,7 +159,7 @@ func (s *planner) burnIn(ctx context.Context, c *choice, t TrackDecision) (*medi
 	}
 	p, ok := s.extracted(ctx, f.ID, t.Index, format)
 	if !ok {
-		// Decide only burns in a text track once it's prepared, so the
+		// delivery.Decide only burns in a text track once it's prepared, so the
 		// extraction was removed after the decision.
 		return nil, nil, fmt.Errorf("the prepared subtitle track %d of %s is gone", t.Index, f.ID)
 	}
@@ -182,10 +183,10 @@ func (s *planner) extracted(ctx context.Context, file id.ID, track int, format m
 // externalSubtitles lists the subtitle tracks of f that tracks deliver
 // external, as their own files, with whether each file is there to fetch.
 // An embedded ASS track lists the fonts it uses, from f's styled subtitles.
-func (s *planner) externalSubtitles(ctx context.Context, f catalog.File, st styled, tracks []TrackDecision) []ExternalSubtitle {
+func (s *planner) externalSubtitles(ctx context.Context, f catalog.File, st styled, tracks []delivery.TrackDecision) []ExternalSubtitle {
 	var out []ExternalSubtitle
 	for _, t := range tracks {
-		if t.Type != media.Subtitle || t.Delivery != DeliverExternal {
+		if t.Type != media.Subtitle || t.Delivery != delivery.External {
 			continue
 		}
 		format := formatOf(t.Codec)
@@ -211,20 +212,20 @@ func (s *planner) externalSubtitles(ctx context.Context, f catalog.File, st styl
 func (s *planner) textTracks(ctx context.Context, c *choice) []transcode.TextTrack {
 	var out []transcode.TextTrack
 	for _, t := range c.decision.Tracks {
-		if t.Type == media.Subtitle && t.Delivery == DeliverStream {
+		if t.Type == media.Subtitle && t.Delivery == delivery.Stream {
 			tt := s.textTrack(ctx, c, t.Track)
 			tt.Default = t.Selected
 			out = append(out, tt)
 		}
 	}
-	if c.decision.Delivery != DeliverConversion || c.input.Caps.drawsTextFiles() {
+	if c.decision.Delivery != delivery.Conversion || c.input.Caps.DrawsTextFiles() {
 		return out
 	}
 	for _, t := range c.decision.Tracks {
-		if t.Type != media.Subtitle || t.Track.IsZero() || t.Delivery == DeliverExternal || t.Delivery == DeliverStream || t.Selected {
+		if t.Type != media.Subtitle || t.Track.IsZero() || t.Delivery == delivery.External || t.Delivery == delivery.Stream || t.Selected {
 			continue
 		}
-		i := slices.IndexFunc(c.input.Source.Subtitles, func(src SubtitleSource) bool { return src.Track == t.Track })
+		i := slices.IndexFunc(c.input.Source.Subtitles, func(src delivery.SubtitleSource) bool { return src.Track == t.Track })
 		if i >= 0 && formatOf(c.input.Source.Subtitles[i].Codec).Text() {
 			out = append(out, s.textTrack(ctx, c, t.Track))
 		}
@@ -255,7 +256,7 @@ func (s *planner) textTrack(ctx context.Context, c *choice, track id.ID) transco
 	}
 	out.Title = cmp.Or(t.Title, out.Title)
 	out.Forced, out.SDH = t.Forced, t.HearingImpaired
-	if c.decision.Delivery == DeliverStream && len(c.files) == 1 {
+	if c.decision.Delivery == delivery.Stream && len(c.files) == 1 {
 		if p, ok := s.extracted(ctx, f.ID, t.Index, media.VTT); ok {
 			out.Path, out.Format = p, media.VTT
 		}

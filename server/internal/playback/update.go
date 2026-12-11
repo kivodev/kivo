@@ -396,7 +396,7 @@ type FailReport struct {
 // Fallback replaces one of the caller's plays whose playback failed,
 // either in the client or in the server's transcode. The failed play ends.
 // A new play starts at the client's position with the same version and
-// tracks, and transcodes every track (Input.Fallback). A video transcode
+// tracks, and transcodes every track (delivery.Input.Fallback). A video transcode
 // that ran on an accelerator runs on the CPU in the new play. A play that
 // already transcoded every track on the CPU has nothing else to try, so it
 // ends and Fallback returns ErrNoFallback.

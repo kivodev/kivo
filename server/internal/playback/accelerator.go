@@ -9,6 +9,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/media"
 )
 
@@ -22,7 +23,7 @@ type Accelerators interface {
 // accelerators returns the accelerators plays may use under the
 // accelerator setting, best first. When there are none, it also returns
 // why the CPU is used.
-func (s *planner) accelerators(cpu bool) ([]media.Caps, Reason) {
+func (s *planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
 	caps := s.deps.Accelerators.Capabilities()
 	accel := slices.Clone(caps.Accelerators)
 	setting := s.deps.Settings.Get().Accelerator
@@ -30,14 +31,14 @@ func (s *planner) accelerators(cpu bool) ([]media.Caps, Reason) {
 	case len(accel) == 0 && len(caps.Problems) == 0:
 		return nil, "" // there's no accelerator, so the CPU is the only choice
 	case setting == config.AcceleratorNone:
-		return nil, ReasonNoAccelerator
+		return nil, delivery.ReasonNoAccelerator
 	case cpu:
-		return nil, ReasonAcceleratorFailed
+		return nil, delivery.ReasonAcceleratorFailed
 	case setting != config.AcceleratorAuto:
 		accel = slices.DeleteFunc(accel, func(a media.Caps) bool { return string(a.Accelerator) != setting })
 	}
 	if len(accel) == 0 {
-		return nil, ReasonAcceleratorUnsupported
+		return nil, delivery.ReasonAcceleratorUnsupported
 	}
 	return accel, ""
 }
@@ -45,8 +46,8 @@ func (s *planner) accelerators(cpu bool) ([]media.Caps, Reason) {
 // encoders lists what a video transcode may be encoded on: the CPU's
 // H.264, and each accelerator's codecs. The CPU's HEVC isn't listed,
 // because it's too slow for playback.
-func (s *planner) encoders(cpu bool) []Encoder {
-	out := []Encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
+func (s *planner) encoders(cpu bool) []delivery.Encoder {
+	out := []delivery.Encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
 	accel, _ := s.accelerators(cpu)
 	for _, a := range accel {
 		for _, e := range a.Encoders {
@@ -57,8 +58,8 @@ func (s *planner) encoders(cpu bool) []Encoder {
 }
 
 // encoderOn is codec as accelerator a encodes it.
-func encoderOn(a media.Caps, codec media.Codec) Encoder {
-	return Encoder{Codec: codec, ToneMap: a.ToneMap != "", BurnIn: a.BurnIn != ""}
+func encoderOn(a media.Caps, codec media.Codec) delivery.Encoder {
+	return delivery.Encoder{Codec: codec, ToneMap: a.ToneMap != "", BurnIn: a.BurnIn != ""}
 }
 
 // chooseAccelerator names the device for a play's or a download's video
@@ -68,20 +69,20 @@ func encoderOn(a media.Caps, codec media.Codec) Encoder {
 // the reason when the server has an accelerator. It reports false when
 // the CPU would have to encode a codec other than H.264.
 func (s *planner) chooseAccelerator(c *choice) bool {
-	i := slices.IndexFunc(c.decision.Tracks, func(t TrackDecision) bool { return t.Type == media.Video && t.Selected && t.Transcoded() })
+	i := slices.IndexFunc(c.decision.Tracks, func(t delivery.TrackDecision) bool { return t.Type == media.Video && t.Selected && t.Transcoded() })
 	if i < 0 {
 		return true
 	}
 	t, v := &c.decision.Tracks[i], c.decision.Tracks[i].Video
 	accel, why := s.accelerators(c.cpu)
 	for _, a := range accel {
-		if _, ok := a.Encoder(v.Codec); ok && encoderOn(a, v.Codec).does(v.Codec, v.HDR == media.ToneMap, c.decision.burned()) {
+		if _, ok := a.Encoder(v.Codec); ok && encoderOn(a, v.Codec).Supports(v.Codec, v.HDR == media.ToneMap, c.decision.BurnedIn()) {
 			t.Accelerator, t.Encoder, t.SoftwareReason = a.Accelerator, a.Name, ""
 			return true
 		}
 	}
 	if why == "" && len(accel) > 0 {
-		why = ReasonAcceleratorUnsupported
+		why = delivery.ReasonAcceleratorUnsupported
 	}
 	t.Accelerator, t.Encoder, t.SoftwareReason = "", "CPU", why
 	return v.Codec == media.H264

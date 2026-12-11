@@ -26,6 +26,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
@@ -420,10 +421,12 @@ func subtitleOf(s Started) id.ID {
 
 // choiceOf is how a play shows one of its choices: a track, or the zero ID
 // for subtitles off.
-func choiceOf(s Started, track id.ID) TrackDecision {
-	i := slices.IndexFunc(s.Decision.Tracks, func(t TrackDecision) bool { return t.Track == track && (!track.IsZero() || t.Type == media.Subtitle) })
+func choiceOf(s Started, track id.ID) delivery.TrackDecision {
+	i := slices.IndexFunc(s.Decision.Tracks, func(t delivery.TrackDecision) bool {
+		return t.Track == track && (!track.IsZero() || t.Type == media.Subtitle)
+	})
 	if i < 0 {
-		return TrackDecision{}
+		return delivery.TrackDecision{}
 	}
 	return s.Decision.Tracks[i]
 }
@@ -447,7 +450,7 @@ func TestDirectPlayAndRemux(t *testing.T) {
 	f := newFixture(t, 0)
 	mp4 := f.movie("Heat", "mp4", 8_000_000)
 	s := f.mustStart(mp4.Work)
-	if s.Decision.Delivery != DeliverFile || s.Decision.Summary() != DirectPlay || s.Duration != 2*time.Hour {
+	if s.Decision.Delivery != delivery.File || s.Decision.Summary() != delivery.DirectPlay || s.Duration != 2*time.Hour {
 		t.Fatalf("mp4: %+v", s)
 	}
 	if m, err := f.svc.File(ctx, s.ID, 0); err != nil || filepath.Base(m.Path) == "" || m.Type != "video/mp4" {
@@ -456,7 +459,7 @@ func TestDirectPlayAndRemux(t *testing.T) {
 
 	mkv := f.movie("Ronin", "mkv", 8_000_000)
 	s = f.mustStart(mkv.Work)
-	if s.Decision.Delivery != DeliverStream || s.Decision.Summary() != DirectStream {
+	if s.Decision.Delivery != delivery.Stream || s.Decision.Summary() != delivery.DirectStream {
 		t.Fatalf("mkv: %+v", s.Decision)
 	}
 	pl, err := f.svc.HLS(ctx, s.ID, "main.m3u8")
@@ -482,7 +485,7 @@ func TestMuxedAudioStream(t *testing.T) {
 	caps := browser
 	caps.Stream.MuxedAudio = true
 	s, err := f.svc.Start(ctx, f.p, f.v, StartRequest{Work: mkv.Work, Caps: caps, ClientIP: lan})
-	if err != nil || s.Decision.Delivery != DeliverStream {
+	if err != nil || s.Decision.Delivery != delivery.Stream {
 		t.Fatalf("start: %+v %v", s.Decision, err)
 	}
 	if !f.media.last().MuxedAudio {
@@ -1060,10 +1063,10 @@ func TestServerRemoteCap(t *testing.T) {
 	f := newFixture(t, 0)
 	f.setting(func(s *config.Settings) { s.RemoteQualityCap = 8_000_000 })
 	over := f.movie("Ronin", "mp4", 30_000_000)
-	if s, err := f.start(over.Work, remote); err != nil || s.Cap != (Limit{MaxBitrate: 8_000_000, Reason: ReasonRemoteQualityLimit}) {
+	if s, err := f.start(over.Work, remote); err != nil || s.Cap != (delivery.Limit{MaxBitrate: 8_000_000, Reason: delivery.ReasonRemoteQualityLimit}) {
 		t.Fatalf("the server's cap: %+v %v", s, err)
 	}
-	if s, err := f.start(over.Work, lan); err != nil || s.Cap != (Limit{}) {
+	if s, err := f.start(over.Work, lan); err != nil || s.Cap != (delivery.Limit{}) {
 		t.Fatalf("on the LAN: %+v %v", s, err)
 	}
 	f.exec(`UPDATE user SET remote_quality_cap = 20000000 WHERE id = ?`, f.p.User)
@@ -1077,7 +1080,7 @@ func TestRemoteCap(t *testing.T) {
 	f.exec(`UPDATE user SET remote_quality_cap = 10000000 WHERE id = ?`, f.p.User)
 	under := f.movie("Heat", "mp4", 8_000_000)
 	s, err := f.start(under.Work, remote)
-	if err != nil || s.Local || s.MaxBitrate != 10_000_000 || s.Decision.Summary() != DirectPlay {
+	if err != nil || s.Local || s.MaxBitrate != 10_000_000 || s.Decision.Summary() != delivery.DirectPlay {
 		t.Fatalf("under the cap: %+v %v", s, err)
 	}
 	over := f.movie("Ronin", "mp4", 30_000_000)
@@ -1085,13 +1088,13 @@ func TestRemoteCap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := s.Decision.Selected("video"); v.Method() != Transcode || v.Reason != ReasonRemoteQualityLimit || v.Video.Bitrate > 10_000_000 {
+	if v, _ := s.Decision.Selected("video"); v.Method() != delivery.Transcode || v.Reason != delivery.ReasonRemoteQualityLimit || v.Video.Bitrate > 10_000_000 {
 		t.Fatalf("over the cap: %+v", v)
 	}
-	if s.Cap != (Limit{MaxBitrate: 10_000_000, Reason: ReasonRemoteQualityLimit}) {
+	if s.Cap != (delivery.Limit{MaxBitrate: 10_000_000, Reason: delivery.ReasonRemoteQualityLimit}) {
 		t.Errorf("the server's cap: %+v", s.Cap)
 	}
-	if s, err := f.start(over.Work, lan); err != nil || s.MaxBitrate != 0 || s.Cap != (Limit{}) {
+	if s, err := f.start(over.Work, lan); err != nil || s.MaxBitrate != 0 || s.Cap != (delivery.Limit{}) {
 		t.Fatalf("on the LAN the remote cap doesn't apply: %+v %v", s, err)
 	}
 	// A lower quality the client picks caps the play, but isn't the
@@ -1106,7 +1109,7 @@ func TestBelowTheFloorRemuxIsRefusedDirectPlayWorks(t *testing.T) {
 	f := newFixture(t, 1<<20)
 	_, err := f.start(f.movie("Ronin", "mkv", 1).Work, lan)
 	var refused *RefusedError
-	if !errors.As(err, &refused) || !errors.Is(err, ErrTranscodeBusy) || refused.Reason != RefuseStorageFull {
+	if !errors.As(err, &refused) || !errors.Is(err, ErrTranscodeBusy) || refused.Reason != delivery.RefuseStorageFull {
 		t.Fatalf("remux below the floor: %v", err)
 	}
 	if _, err := f.start(f.movie("Heat", "mp4", 1).Work, lan); err != nil {
@@ -1128,7 +1131,7 @@ func TestAReplacedFileIsDecidedAnew(t *testing.T) {
 		t.Fatalf("the playing play: %v", err)
 	}
 	next := f.mustStart(m.Work)
-	if next.Duration != 90*time.Minute || next.Decision.Delivery != DeliverStream {
+	if next.Duration != 90*time.Minute || next.Decision.Delivery != delivery.Stream {
 		t.Fatalf("the next play: %+v", next)
 	}
 }
@@ -1141,11 +1144,11 @@ func TestFallbackRetriesAsATranscode(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s2.ID == s.ID || s2.Version != s.Version || s2.Decision.Delivery != DeliverStream || s2.Start != 10*time.Minute {
+	if s2.ID == s.ID || s2.Version != s.Version || s2.Decision.Delivery != delivery.Stream || s2.Start != 10*time.Minute {
 		t.Fatalf("after a direct-play failure: %+v", s2)
 	}
 	for _, typ := range []media.TrackKind{media.Video, media.Audio} {
-		if tr, _ := s2.Decision.Selected(typ); tr.Method() != Transcode || tr.Reason != ReasonFallback {
+		if tr, _ := s2.Decision.Selected(typ); tr.Method() != delivery.Transcode || tr.Reason != delivery.ReasonFallback {
 			t.Fatalf("the fallback's %s: %+v", typ, tr)
 		}
 	}
@@ -1291,7 +1294,7 @@ func TestDialogueBoostEncodesTheAudio(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Decision.Delivery != DeliverStream || s.Decision.Summary() != DirectStream || s.Decision.DialogueBoost == nil || !s.Decision.DialogueBoost.Enabled {
+	if s.Decision.Delivery != delivery.Stream || s.Decision.Summary() != delivery.DirectStream || s.Decision.DialogueBoost == nil || !s.Decision.DialogueBoost.Enabled {
 		t.Fatalf("a boosted play: %+v", s.Decision)
 	}
 	if _, err := f.svc.HLS(ctx, s.ID, "3.m4s"); err != nil {
@@ -1405,7 +1408,7 @@ func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 	s := f.mustStart(m.Work)
 	v, _ := s.Decision.Selected("video")
 	want := media.VideoRendition{Codec: media.H264, Profile: "high", BitDepth: 8, Width: 1920, Height: 1080, Bitrate: 20_000_000, HDR: media.ToneMap}
-	if v.Method() != Transcode || v.Reason != ReasonVideoCodecUnsupported || *v.Video != want || v.Accelerator != qsv.Accelerator || v.SoftwareReason != "" {
+	if v.Method() != delivery.Transcode || v.Reason != delivery.ReasonVideoCodecUnsupported || *v.Video != want || v.Accelerator != qsv.Accelerator || v.SoftwareReason != "" {
 		t.Fatalf("4K HDR HEVC in a browser: %+v %+v", v, v.Video)
 	}
 	if r := f.media.last(); r.Accelerator != qsv.Accelerator || r.Source.Codec != "hevc" || r.Video != want || r.SegmentDuration != 2*time.Second {
@@ -1417,7 +1420,7 @@ func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 
 	// A client that plays 8-bit HEVC gets HEVC from the GPU.
 	hevc8 := browser
-	hevc8.Video = append(slices.Clone(browser.Video), VideoEntry{Codec: "hevc", Delivery: []Delivery{DeliverFile, DeliverStream}, Profiles: []string{"Main"}})
+	hevc8.Video = append(slices.Clone(browser.Video), delivery.VideoEntry{Codec: "hevc", Delivery: []delivery.Mode{delivery.File, delivery.Stream}, Profiles: []string{"Main"}})
 	s, err := f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: hevc8, ClientIP: lan})
 	if v, _ := s.Decision.Selected("video"); err != nil || v.Video.Codec != media.HEVC || v.Video.Profile != "main" {
 		t.Fatalf("HEVC out: %+v %v", v, err)
@@ -1427,7 +1430,7 @@ func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 	// included.
 	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: browser, ClientIP: remote,
 		Quality: Quality{MaxBitrate: 20_000_000}, RemoteQuality: &Quality{MaxBitrate: 4_000_000}})
-	if v, _ := s.Decision.Selected("video"); err != nil || v.Video.Height != 720 || v.Video.Bitrate != 4_000_000-128_000 || v.Reason != ReasonVideoCodecUnsupported || s.MaxBitrate != 4_000_000 {
+	if v, _ := s.Decision.Selected("video"); err != nil || v.Video.Height != 720 || v.Video.Bitrate != 4_000_000-128_000 || v.Reason != delivery.ReasonVideoCodecUnsupported || s.MaxBitrate != 4_000_000 {
 		t.Fatalf("remote at 4 Mbps: %+v %v", v.Video, err)
 	}
 }
@@ -1437,7 +1440,7 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{qsv}, CPU: cpu}
 	f.setting(func(s *config.Settings) { s.Accelerator = config.AcceleratorNone })
 	s := f.mustStart(f.hdrMovie("Dune").Work)
-	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonNoAccelerator || f.media.last().Accelerator != "" {
+	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonNoAccelerator || f.media.last().Accelerator != "" {
 		t.Fatalf("no accelerator: %+v", v)
 	}
 	f.svc.ReportAcceleratorProblems(ctx)
@@ -1450,7 +1453,7 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	f.setting(func(s *config.Settings) { s.Accelerator = "nvenc:0" })
 	s = f.mustStart(f.hdrMovie("Arrival").Work)
 	f.svc.ReportAcceleratorProblems(ctx)
-	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonAcceleratorUnsupported || !hasProblem(f, "acceleratorMissing") {
+	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorUnsupported || !hasProblem(f, "acceleratorMissing") {
 		t.Fatalf("set to a missing accelerator: %+v", v)
 	}
 }
@@ -1460,7 +1463,7 @@ func TestABusyAcceleratorFallsBackToTheCPU(t *testing.T) {
 	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{qsv}, CPU: cpu}
 	f.media.busy[qsv.Accelerator] = true
 	s := f.mustStart(f.hdrMovie("Dune").Work)
-	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != ReasonAcceleratorFailed || v.Video.Codec != media.H264 {
+	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorFailed || v.Video.Codec != media.H264 {
 		t.Fatalf("busy GPU: %+v", v)
 	}
 	if f.media.last().Accelerator != "" || !hasProblem(f, "gpuFailed") {
@@ -1475,7 +1478,7 @@ func TestAnH264TranscodeIsSizedForH264(t *testing.T) {
 	noToneMap := qsv
 	noToneMap.ToneMap = ""
 	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{noToneMap}, CPU: cpu}
-	caps := alike([]string{"mp4"}, true, []VideoEntry{
+	caps := alike([]string{"mp4"}, true, []delivery.VideoEntry{
 		{Codec: "h264", Profiles: []string{"High"}, MaxBitDepth: 8, MaxWidth: 1280, MaxHeight: 720, MaxBitrate: 5_000_000},
 		{Codec: "hevc", Profiles: []string{"Main"}, MaxBitDepth: 8, MaxWidth: 3840, MaxHeight: 2160},
 	}, browser.Audio)
@@ -1490,7 +1493,7 @@ func TestAnH264TranscodeIsSizedForH264(t *testing.T) {
 	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{qsv}, CPU: cpu}
 	f.media.busy[qsv.Accelerator] = true
 	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: f.hdrMovie("Arrival").Work, Caps: caps, ClientIP: lan})
-	if v, _ := s.Decision.Selected("video"); err != nil || *v.Video != want || v.Codec != media.H264 || v.SoftwareReason != ReasonAcceleratorFailed || f.media.last().Video != want {
+	if v, _ := s.Decision.Selected("video"); err != nil || *v.Video != want || v.Codec != media.H264 || v.SoftwareReason != delivery.ReasonAcceleratorFailed || f.media.last().Video != want {
 		t.Fatalf("busy accelerator: %+v %+v %v; the job %+v", v, v.Video, err, f.media.last().Video)
 	}
 
@@ -1509,7 +1512,7 @@ func TestUnreadableSourceIsRefused(t *testing.T) {
 	f.media.fail = media.ErrSourceUnreadable
 	_, err := f.start(f.hdrMovie("Dune").Work, lan)
 	var refused *RefusedError
-	if !errors.As(err, &refused) || !errors.Is(err, ErrNotPlayable) || refused.Reason != RefuseTranscodeFailed {
+	if !errors.As(err, &refused) || !errors.Is(err, ErrNotPlayable) || refused.Reason != delivery.RefuseTranscodeFailed {
 		t.Fatalf("an unreadable source: %v", err)
 	}
 }
@@ -1523,7 +1526,7 @@ func TestTranscodeLimit(t *testing.T) {
 	}
 	_, err := f.start(f.hdrMovie("Arrival").Work, lan)
 	var refused *RefusedError
-	if !errors.As(err, &refused) || !errors.Is(err, ErrTranscodeBusy) || refused.Reason != RefuseTranscodeLimit {
+	if !errors.As(err, &refused) || !errors.Is(err, ErrTranscodeBusy) || refused.Reason != delivery.RefuseTranscodeLimit {
 		t.Fatalf("over the limit, paused or not: %v", err)
 	}
 	if _, err := f.start(f.movie("Heat", "mp4", 1).Work, lan); err != nil {
@@ -1567,10 +1570,10 @@ func TestMidStreamFailureFallsBackToTheCPU(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, _ := s2.Decision.Selected("video"); v.Method() != Transcode || v.Accelerator != "" || v.SoftwareReason != ReasonAcceleratorFailed || s2.Start != 40*time.Second {
+	if v, _ := s2.Decision.Selected("video"); v.Method() != delivery.Transcode || v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorFailed || s2.Start != 40*time.Second {
 		t.Fatalf("after a GPU failure mid-stream: %+v at %v", v, s2.Start)
 	}
-	if a, _ := s2.Decision.Selected("audio"); a.Method() != Transcode || a.Reason != ReasonFallback {
+	if a, _ := s2.Decision.Selected("audio"); a.Method() != delivery.Transcode || a.Reason != delivery.ReasonFallback {
 		t.Fatalf("the fallback's audio: %+v", a)
 	}
 	if !hasProblem(f, "gpuFailed") {
@@ -1667,15 +1670,15 @@ func TestSubtitles(t *testing.T) {
 	// extracted and this browser can't draw PGS, so choosing either starts
 	// a new play.
 	s := f.mustStart(m.Work)
-	if s.Decision.Summary() != DirectPlay {
+	if s.Decision.Summary() != delivery.DirectPlay {
 		t.Fatalf("decision %+v", s.Decision)
 	}
-	for track, want := range map[id.ID]Delivery{srt: "", pgs: "", forced: DeliverExternal, fr: DeliverExternal, {}: DeliverNone} {
+	for track, want := range map[id.ID]delivery.Mode{srt: "", pgs: "", forced: delivery.External, fr: delivery.External, {}: delivery.None} {
 		if got := choiceOf(s, track); got.Delivery != want {
 			t.Errorf("%v: %+v, want %q", track, got, want)
 		}
 	}
-	if c := choiceOf(s, srt); c.Reason != ReasonSubtitlePreparing {
+	if c := choiceOf(s, srt); c.Reason != delivery.ReasonSubtitlePreparing {
 		t.Errorf("the SRT's reason: %q", c.Reason)
 	}
 	if d, ok := externalOf(s, fr); len(s.ExternalSubtitles) != 2 || !ok || d.Name != fr.String()+".vtt" || !d.Ready || d.Format != media.VTT {
@@ -1699,18 +1702,18 @@ func TestSubtitles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != DeliverBurn || f.media.last().BurnIn == nil || f.media.last().BurnIn.Track != 3 {
+	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != delivery.Burn || f.media.last().BurnIn == nil || f.media.last().BurnIn.Track != 3 {
 		t.Fatalf("PGS burned in: %+v %+v", sub, f.media.last().BurnIn)
 	}
 	// The external SRT, burned in on request, is drawn from its file.
-	_, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: browser, ClientIP: lan, SubtitleTrack: &forced, Settings: Settings{BurnSubtitles: true}})
+	_, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: browser, ClientIP: lan, SubtitleTrack: &forced, Settings: delivery.Settings{BurnSubtitles: true}})
 	if b := f.media.last().BurnIn; err != nil || b == nil || b.Path != catalogtest.Abs("/media/movies1/Heat (1995)/Heat.en.forced.srt") {
 		t.Fatalf("an external SRT burned in: %+v %v", b, err)
 	}
 	// The embedded SRT, burned in on request before it's extracted, goes
 	// plain in the stream of a remux, with the reason. The direct play
 	// becomes that remux. The track is never burned in from the source.
-	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: browser, ClientIP: lan, SubtitleTrack: &srt, Settings: Settings{BurnSubtitles: true}})
+	s, err = f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: browser, ClientIP: lan, SubtitleTrack: &srt, Settings: delivery.Settings{BurnSubtitles: true}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1721,14 +1724,14 @@ func TestSubtitles(t *testing.T) {
 	}
 	sub, _ := s.Decision.Selected("subtitle")
 	video, _ := s.Decision.Selected("video")
-	if sub.Delivery != DeliverStream || sub.Reason != ReasonSubtitlePreparing || video.Method() != DirectStream || video.Reason != ReasonSubtitlePreparing ||
+	if sub.Delivery != delivery.Stream || sub.Reason != delivery.ReasonSubtitlePreparing || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitlePreparing ||
 		f.media.last().BurnIn != nil || len(f.media.last().Text) != 1 || f.media.last().Text[0].Track != 2 {
 		t.Fatalf("burning in a track not extracted yet: %+v %+v %+v", sub, video, f.media.last())
 	}
 	// While it's in the stream to be burned in, the play carries only it.
 	// Choosing another track starts a play that burns that one in, and
 	// choosing off needs none.
-	for track, want := range map[id.ID]Delivery{pgs: "", forced: "", fr: "", {}: DeliverNone} {
+	for track, want := range map[id.ID]delivery.Mode{pgs: "", forced: "", fr: "", {}: delivery.None} {
 		if c := choiceOf(s, track); c.Delivery != want {
 			t.Errorf("%v while burning in: %+v, want %q", track, c, want)
 		}
@@ -1749,14 +1752,14 @@ func TestSubtitles(t *testing.T) {
 	}
 	sub, _ = s.Decision.Selected("subtitle")
 	video, _ = s.Decision.Selected("video")
-	if sub.Delivery != DeliverStream || sub.Reason != "" || video.Method() != DirectStream || video.Reason != ReasonSubtitleCodecUnsupported ||
+	if sub.Delivery != delivery.Stream || sub.Reason != "" || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitleCodecUnsupported ||
 		len(f.media.last().Text) != 1 || f.media.last().Text[0].Track != 2 {
 		t.Fatalf("a downloaded subtitle on the app: %+v %+v %+v", sub, video, f.media.last())
 	}
 	if b, err := os.ReadFile(seg.Path); err != nil || !strings.Contains(string(b), "00:00:01.000 --> 00:00:02.000\nBonjour") {
 		t.Fatalf("its first text segment: %q %v", b, err)
 	}
-	for track, want := range map[id.ID]Delivery{srt: DeliverStream, pgs: "", forced: DeliverStream, fr: DeliverStream, {}: DeliverNone} {
+	for track, want := range map[id.ID]delivery.Mode{srt: delivery.Stream, pgs: "", forced: delivery.Stream, fr: delivery.Stream, {}: delivery.None} {
 		if got := choiceOf(s, track); got.Delivery != want {
 			t.Errorf("%v on the app: %+v, want %q", track, got, want)
 		}
@@ -1892,10 +1895,10 @@ func TestTextTracksStreamInHLS(t *testing.T) {
 	s := start(2)
 	sub, _ := s.Decision.Selected("subtitle")
 	text := f.media.last().Text
-	if sub.Delivery != DeliverStream || sub.Reason != "" || len(text) != 2 || text[0].Track != 2 || text[1].Track != 3 {
+	if sub.Delivery != delivery.Stream || sub.Reason != "" || len(text) != 2 || text[0].Track != 2 || text[1].Track != 3 {
 		t.Fatalf("SubRip in a remux: %+v, job's text %+v", sub, text)
 	}
-	if c := choiceOf(s, ass); c.Delivery != DeliverStream || c.Codec != webVTT || len(s.ExternalSubtitles) != 0 {
+	if c := choiceOf(s, ass); c.Delivery != delivery.Stream || c.Codec != webVTT || len(s.ExternalSubtitles) != 0 {
 		t.Fatalf("the ASS track %+v, external subtitles %+v", c, s.ExternalSubtitles)
 	}
 	pl, err := f.svc.HLS(ctx, s.ID, transcode.PlaylistName)
@@ -1916,12 +1919,12 @@ func TestTextTracksStreamInHLS(t *testing.T) {
 		}
 		s = start(3)
 		text := f.media.last().Text
-		if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != DeliverStream || sub.Reason != ReasonSubtitlePreparing ||
+		if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != delivery.Stream || sub.Reason != delivery.ReasonSubtitlePreparing ||
 			len(text) != map[bool]int{false: 2, true: 0}[extracted] {
 			t.Fatalf("ASS not prepared (extracted %v): %+v, job's text %+v", extracted, sub, text)
 		}
 		requested := f.requested.take()
-		if _, ok := externalOf(s, ass); ok || choiceOf(s, srt).Delivery != DeliverStream || len(requested) != 0 || f.extractions.count() != 0 {
+		if _, ok := externalOf(s, ass); ok || choiceOf(s, srt).Delivery != delivery.Stream || len(requested) != 0 || f.extractions.count() != 0 {
 			t.Fatalf("external subtitles %+v, requested %v", s.ExternalSubtitles, requested)
 		}
 	}
@@ -1930,7 +1933,7 @@ func TestTextTracksStreamInHLS(t *testing.T) {
 	// hashes, and only the SubRip track is in the stream.
 	f.extract(m.File, font, true)
 	s = start(3)
-	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != DeliverExternal || sub.Codec != "ass" || len(f.media.last().Text) != 0 || len(f.requested.take()) != 0 {
+	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != delivery.External || sub.Codec != "ass" || len(f.media.last().Text) != 0 || len(f.requested.take()) != 0 {
 		t.Fatalf("ASS once prepared: %+v, job's text %+v", sub, f.media.last().Text)
 	}
 	if d, ok := externalOf(s, ass); !ok || !d.Ready || d.Name != ass.String()+".ass" || !slices.Equal(d.Fonts, []string{strings.Repeat("ab", 32)}) {
@@ -1970,8 +1973,8 @@ func TestStyledSubtitles(t *testing.T) {
 	srt, ass := f.stream(m.File, 2), f.stream(m.File, 3)
 	tv := alike([]string{"mkv"}, true, browser.Video, browser.Audio, vttFile, assFile)
 	phone := tv
-	phone.Subtitles = []SubtitleEntry{vttStream, vttFile}
-	start := func(caps Capabilities, track id.ID) Started {
+	phone.Subtitles = []delivery.SubtitleEntry{vttStream, vttFile}
+	start := func(caps delivery.Capabilities, track id.ID) Started {
 		t.Helper()
 		s, err := f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, SubtitleTrack: &track})
 		if err != nil {
@@ -1979,7 +1982,7 @@ func TestStyledSubtitles(t *testing.T) {
 		}
 		// An HLS play's job starts in the background. Fetching its first
 		// segment waits until it has.
-		if s.Decision.Delivery == DeliverStream {
+		if s.Decision.Delivery == delivery.Stream {
 			if _, err := f.svc.HLS(ctx, s.ID, "0.m4s"); err != nil {
 				t.Fatal(err)
 			}
@@ -1992,25 +1995,25 @@ func TestStyledSubtitles(t *testing.T) {
 	s := start(tv, ass)
 	video, _ := s.Decision.Selected("video")
 	sub, _ := s.Decision.Selected("subtitle")
-	if s.Decision.Delivery != DeliverStream || video.Method() != DirectStream || video.Reason != ReasonSubtitlePreparing || sub.Delivery != DeliverStream {
+	if s.Decision.Delivery != delivery.Stream || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitlePreparing || sub.Delivery != delivery.Stream {
 		t.Fatalf("not prepared: %+v", s.Decision)
 	}
 	// The same happens on a client that doesn't draw ASS. With SubRip
 	// chosen, the ASS track is plain in the stream too, so switching to it
 	// needs no new play.
 	s = start(phone, ass)
-	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != DeliverStream || sub.Reason != ReasonSubtitlePreparing || f.media.last().BurnIn != nil {
+	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != delivery.Stream || sub.Reason != delivery.ReasonSubtitlePreparing || f.media.last().BurnIn != nil {
 		t.Fatalf("not prepared, on a phone: %+v", s.Decision)
 	}
 	s = start(phone, srt)
-	if c := choiceOf(s, ass); c.Delivery != DeliverStream {
+	if c := choiceOf(s, ass); c.Delivery != delivery.Stream {
 		t.Fatalf("the ASS track %+v", c)
 	}
 
 	// Once prepared, it's a direct play with the styled file and its fonts.
 	dir := f.extract(m.File, strings.Repeat("cd", 32)+".otf", true)
 	s = start(tv, ass)
-	if sub, _ := s.Decision.Selected("subtitle"); s.Decision.Summary() != DirectPlay || sub.Delivery != DeliverExternal || sub.Codec != "ass" {
+	if sub, _ := s.Decision.Selected("subtitle"); s.Decision.Summary() != delivery.DirectPlay || sub.Delivery != delivery.External || sub.Codec != "ass" {
 		t.Fatalf("prepared: %+v", s.Decision)
 	}
 	if d, ok := externalOf(s, ass); !ok || !d.Ready || !slices.Equal(d.Fonts, []string{strings.Repeat("cd", 32)}) {
@@ -2020,13 +2023,13 @@ func TestStyledSubtitles(t *testing.T) {
 	// the prepared file, with its fonts gathered for the job.
 	s = start(phone, ass)
 	b := f.media.last().BurnIn
-	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != DeliverBurn || b == nil || b.Path != filepath.Join(dir, "3.ass") || b.Fonts == "" {
+	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != delivery.Burn || b == nil || b.Path != filepath.Join(dir, "3.ass") || b.Fonts == "" {
 		t.Fatalf("prepared, on a phone: %+v, burn-in %+v", sub, b)
 	}
 	// On that client, with SubRip chosen, the prepared ASS track isn't
 	// offered as a file. Choosing it starts a play that burns it in.
 	s = start(phone, srt)
-	if c := choiceOf(s, ass); c.Delivery != "" || c.Reason != ReasonSubtitleCodecUnsupported {
+	if c := choiceOf(s, ass); c.Delivery != "" || c.Reason != delivery.ReasonSubtitleCodecUnsupported {
 		t.Fatalf("the prepared ASS track %+v", c)
 	}
 }
@@ -2078,7 +2081,7 @@ func TestTextAsListed(t *testing.T) {
 		{webVTT, media.VTT, "text/vtt; charset=utf-8", "WEBVTT" + cue},
 	} {
 		caps := browser
-		caps.Subtitles = []SubtitleEntry{vttStream, {Codec: c.codec, Delivery: []Delivery{DeliverExternal}}}
+		caps.Subtitles = []delivery.SubtitleEntry{vttStream, {Codec: c.codec, Delivery: []delivery.Mode{delivery.External}}}
 		for name, track := range tracks {
 			s, err := f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, SubtitleTrack: &track})
 			if err != nil {
@@ -2086,7 +2089,7 @@ func TestTextAsListed(t *testing.T) {
 			}
 			sub, _ := s.Decision.Selected(media.Subtitle)
 			x, ok := externalOf(s, track)
-			if sub.Delivery != DeliverExternal || sub.Codec != c.codec || !ok || x.Format != c.format || x.Name != subtitleName(track, c.format) || !x.Ready {
+			if sub.Delivery != delivery.External || sub.Codec != c.codec || !ok || x.Format != c.format || x.Name != subtitleName(track, c.format) || !x.Ready {
 				t.Errorf("%s as %s: %+v, %+v", name, c.codec, sub, x)
 				continue
 			}
@@ -2117,17 +2120,17 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	// starts a new play. No previews are made yet.
 	srt := f.stream(m.File, 2)
 	caps := browser
-	caps.Subtitles = []SubtitleEntry{vttStream, vttFile, pgsFile}
+	caps.Subtitles = []delivery.SubtitleEntry{vttStream, vttFile, pgsFile}
 	s, err := f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, SubtitleTrack: &srt})
 	if err != nil {
 		t.Fatal(err)
 	}
 	sub, _ := s.Decision.Selected("subtitle")
 	video, _ := s.Decision.Selected("video")
-	if s.Decision.Summary() != DirectStream || sub.Delivery != DeliverStream || video.Reason != ReasonSubtitlePreparing {
+	if s.Decision.Summary() != delivery.DirectStream || sub.Delivery != delivery.Stream || video.Reason != delivery.ReasonSubtitlePreparing {
 		t.Fatalf("decision %+v", s.Decision)
 	}
-	if c := choiceOf(s, f.stream(m.File, 3)); c.Delivery != "" || c.Reason != ReasonSubtitlePreparing || len(s.ExternalSubtitles) != 0 || s.Previews {
+	if c := choiceOf(s, f.stream(m.File, 3)); c.Delivery != "" || c.Reason != delivery.ReasonSubtitlePreparing || len(s.ExternalSubtitles) != 0 || s.Previews {
 		t.Fatalf("the PGS track %+v, external subtitles %+v, previews %v", c, s.ExternalSubtitles, s.Previews)
 	}
 	if _, err := f.svc.Subtitle(ctx, s.ID, srt.String()+".vtt"); !errors.Is(err, ErrNotReady) {
@@ -2144,7 +2147,7 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != DeliverBurn || sub.Reason != ReasonSubtitlePreparing {
+	if sub, _ := s.Decision.Selected("subtitle"); sub.Delivery != delivery.Burn || sub.Reason != delivery.ReasonSubtitlePreparing {
 		t.Fatalf("PGS not extracted: %+v", s.Decision)
 	}
 	if requested := f.requested.take(); len(requested) != 0 || f.extractions.count() != 0 {
@@ -2158,7 +2161,7 @@ func TestSubtitlesOnDemand(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Decision.Summary() != DirectPlay {
+	if s.Decision.Summary() != delivery.DirectPlay {
 		t.Errorf("extracted: %+v", s.Decision)
 	}
 	if sf, err := f.svc.Subtitle(ctx, s.ID, srt.String()+".vtt"); err != nil || sf.Path != filepath.Join(dir, "2.vtt") {
@@ -2653,7 +2656,7 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Decision.Delivery != DeliverFile {
+	if st.Decision.Delivery != delivery.File {
 		t.Fatalf("direct play delivery = %s, want file", st.Decision.Delivery)
 	}
 	if n := keys.count(); n != 0 {
@@ -2682,7 +2685,7 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := st.Decision.Selected(media.Video); !ok || st.Decision.Delivery != DeliverStream || v.Video == nil || v.Video.Codec != media.Copy {
+	if v, ok := st.Decision.Selected(media.Video); !ok || st.Decision.Delivery != delivery.Stream || v.Video == nil || v.Video.Codec != media.Copy {
 		t.Fatalf("remux decision = %s %+v, want stream copy", st.Decision.Delivery, v)
 	}
 	if n := keys.count(); n != 1 {
@@ -2713,7 +2716,7 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 		t.Errorf("copy with no index read keyframes %d times, want 1", n)
 	}
 	v, ok := st.Decision.Selected(media.Video)
-	if !ok || st.Decision.Delivery != DeliverStream || !v.Transcoded() || v.Reason != ReasonKeyframeIndexMissing {
-		t.Fatalf("copy with no index video = %+v, want transcoded with %s", v, ReasonKeyframeIndexMissing)
+	if !ok || st.Decision.Delivery != delivery.Stream || !v.Transcoded() || v.Reason != delivery.ReasonKeyframeIndexMissing {
+		t.Fatalf("copy with no index video = %+v, want transcoded with %s", v, delivery.ReasonKeyframeIndexMissing)
 	}
 }

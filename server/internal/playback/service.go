@@ -10,6 +10,7 @@ import (
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
@@ -148,8 +149,8 @@ var (
 // and Unmet the capability the file failed, for RefuseFileUnplayable.
 type RefusedError struct {
 	Err    error
-	Reason Refusal
-	Unmet  *Unmet
+	Reason delivery.Refusal
+	Unmet  *delivery.Unmet
 }
 
 func (e *RefusedError) Error() string { return fmt.Sprintf("%v: %s", e.Err, e.Reason) }

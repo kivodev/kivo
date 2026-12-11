@@ -1,4 +1,4 @@
-package playback
+package delivery
 
 import (
 	"math/rand/v2"
@@ -11,20 +11,20 @@ import (
 
 // The subtitle entries a client lists for its own files.
 var (
-	vttFile = SubtitleEntry{Codec: webVTT, Delivery: []Delivery{DeliverExternal}}
-	assFile = SubtitleEntry{Codec: "ass", Delivery: []Delivery{DeliverExternal}}
-	pgsFile = SubtitleEntry{Codec: pgsCodec, Delivery: []Delivery{DeliverExternal}}
+	vttFile = SubtitleEntry{Codec: webVTT, Delivery: []Mode{External}}
+	assFile = SubtitleEntry{Codec: "ass", Delivery: []Mode{External}}
+	pgsFile = SubtitleEntry{Codec: pgsCodec, Delivery: []Mode{External}}
 	// vttStream is the WebVTT rendition every HLS player shows.
-	vttStream = SubtitleEntry{Codec: webVTT, Delivery: []Delivery{DeliverStream}}
+	vttStream = SubtitleEntry{Codec: webVTT, Delivery: []Mode{Stream}}
 )
 
 // alike returns capabilities that play the same codecs from a file and in
 // a stream, as a native player does. Without hls, there's no stream. A
 // player with a stream shows its WebVTT renditions.
 func alike(containers []string, hls bool, video []VideoEntry, audio []AudioEntry, subtitles ...SubtitleEntry) Capabilities {
-	d := []Delivery{DeliverFile}
+	d := []Mode{File}
 	if hls {
-		d = append(d, DeliverStream)
+		d = append(d, Stream)
 		subtitles = append([]SubtitleEntry{vttStream}, subtitles...)
 	}
 	c := Capabilities{File: &FileCaps{Containers: containers}, Subtitles: subtitles}
@@ -71,11 +71,11 @@ var assTV = alike([]string{"mkv"}, true, []VideoEntry{{Codec: "h264", MaxBitDept
 func noHLS(c Capabilities) Capabilities {
 	out := Capabilities{File: c.File, Subtitles: slices.DeleteFunc(slices.Clone(c.Subtitles), func(e SubtitleEntry) bool { return slices.Equal(e.Delivery, vttStream.Delivery) })}
 	for _, v := range c.Video {
-		v.Delivery = []Delivery{DeliverFile}
+		v.Delivery = []Mode{File}
 		out.Video = append(out.Video, v)
 	}
 	for _, a := range c.Audio {
-		a.Delivery = []Delivery{DeliverFile}
+		a.Delivery = []Mode{File}
 		out.Audio = append(out.Audio, a)
 	}
 	return out
@@ -92,13 +92,13 @@ var stereoPhone = alike([]string{"mp4"}, true, []VideoEntry{safari.Video[0], saf
 var castReceiver = Capabilities{
 	File: &FileCaps{Containers: []string{"mp4", "webm"}},
 	Video: []VideoEntry{
-		{Codec: "h264", Delivery: []Delivery{DeliverFile, DeliverStream}, MaxBitDepth: 8},
-		{Codec: "hevc", Delivery: []Delivery{DeliverFile, DeliverStream}, MaxBitDepth: 10},
+		{Codec: "h264", Delivery: []Mode{File, Stream}, MaxBitDepth: 8},
+		{Codec: "hevc", Delivery: []Mode{File, Stream}, MaxBitDepth: 10},
 	},
 	Audio: []AudioEntry{
-		{Codec: "aac", Delivery: []Delivery{DeliverFile, DeliverStream}, MaxChannels: 6},
-		{Codec: "ac3", Delivery: []Delivery{DeliverFile}, MaxChannels: 6},
-		{Codec: "eac3", Delivery: []Delivery{DeliverFile}, MaxChannels: 6},
+		{Codec: "aac", Delivery: []Mode{File, Stream}, MaxChannels: 6},
+		{Codec: "ac3", Delivery: []Mode{File}, MaxChannels: 6},
+		{Codec: "eac3", Delivery: []Mode{File}, MaxChannels: 6},
 	},
 	Subtitles: []SubtitleEntry{vttStream, vttFile},
 }
@@ -106,14 +106,14 @@ var castReceiver = Capabilities{
 // noExternal takes away the subtitle files a client draws, leaving what it
 // shows in a stream.
 func noExternal(c Capabilities) Capabilities {
-	c.Subtitles = slices.DeleteFunc(slices.Clone(c.Subtitles), func(e SubtitleEntry) bool { return slices.Contains(e.Delivery, DeliverExternal) })
+	c.Subtitles = slices.DeleteFunc(slices.Clone(c.Subtitles), func(e SubtitleEntry) bool { return slices.Contains(e.Delivery, External) })
 	return c
 }
 
 // withAudio adds an audio entry for a file and a stream, as a client lists
 // a codec it passes through.
 func withAudio(c Capabilities, codec media.Codec, channels int) Capabilities {
-	c.Audio = append(slices.Clone(c.Audio), AudioEntry{Codec: codec, Delivery: []Delivery{DeliverFile, DeliverStream}, MaxChannels: channels})
+	c.Audio = append(slices.Clone(c.Audio), AudioEntry{Codec: codec, Delivery: []Mode{File, Stream}, MaxChannels: channels})
 	return c
 }
 
@@ -199,9 +199,9 @@ func decided(in Input) Decision {
 }
 
 type want struct {
-	delivery           Delivery
+	delivery           Mode
 	video, audio       Method
-	sub                Delivery
+	sub                Mode
 	videoWhy, audioWhy Reason
 	playable           bool
 }
@@ -216,139 +216,139 @@ func TestDecide(t *testing.T) {
 	}{
 		{"mp4 H.264 AAC in a browser: direct play",
 			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"mkv in a browser: remux for the container",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"DTS in a browser: video copied, audio to AAC",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
 		{"7.1 AAC to a 5.1 browser: audio downmixed",
 			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 8), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioChannelsUnsupported, audioWhy: ReasonAudioChannelsUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioChannelsUnsupported, audioWhy: ReasonAudioChannelsUnsupported, playable: true}},
 		{"HEVC Main 10 HDR in a browser: needs a video transcode",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, videoWhy: ReasonVideoCodecUnsupported, audioWhy: ReasonVideoCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, videoWhy: ReasonVideoCodecUnsupported, audioWhy: ReasonVideoCodecUnsupported, playable: true}},
 		{"HEVC Main 10 HDR on Android TV: direct play",
 			Input{Caps: androidTV, Source: Source{Container: mkv, Video: hevc10(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"E-AC-3 in an MP4 on a Cast receiver: direct play, passed through",
 			Input{Caps: castReceiver, Source: Source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"E-AC-3 in an MKV on a Cast receiver: video copied, audio to AAC for its HLS",
 			Input{Caps: castReceiver, Source: Source{Container: mkv, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonStreamCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonStreamCodecUnsupported, playable: true}},
 		{"TrueHD passed through to a receiver",
 			Input{Caps: withAudio(androidTV, "truehd", 8), Source: Source{Container: mkv, Video: h264(), Audio: audio("truehd", 8), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"TrueHD without passthrough can't go in HLS",
 			Input{Caps: androidTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("truehd", 8), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
 		{"PGS on a client that can't draw it: burned in",
 			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "hdmv_pgs_subtitle")}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, sub: DeliverBurn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"prepared PGS on Android TV: external",
 			Input{Caps: androidTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "hdmv_pgs_subtitle"))}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, sub: DeliverExternal, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, sub: External, playable: true}},
 		{"PGS not extracted on Android TV: burned in",
 			Input{Caps: androidTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "hdmv_pgs_subtitle")}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, sub: DeliverBurn, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
 		{"embedded SubRip in a remux: in the stream",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"extracted embedded SubRip in direct play: external",
 			Input{Caps: androidTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, sub: DeliverExternal, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, sub: External, playable: true}},
 		{"embedded SubRip not extracted, where the file would play: a remux carries it",
 			Input{Caps: androidTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
 		{"a SubRip file next to the video in a remux: in the stream",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: external(sub(4, "subrip"))}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"prepared ASS in a remux, drawn by the client: styled, external",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "ass"))}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverExternal, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: External, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"ASS not prepared in a remux: plain in the stream",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "ass")}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"prepared ASS in a direct play, drawn by the client: styled, external",
 			Input{Caps: assTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "ass"))}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, sub: DeliverExternal, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, sub: External, playable: true}},
 		{"ASS not prepared in what would be a direct play: a remux carries it plain",
 			Input{Caps: assTV, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "ass")}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
 		{"ASS not prepared on a client without HLS: a direct play, the extraction as a file",
 			Input{Caps: noHLS(assTV), Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "ass")}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, sub: DeliverExternal, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, sub: External, playable: true}},
 		{"prepared ASS on AVPlayer, which draws only WebVTT: burned in",
 			Input{Caps: safari, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "ass"))}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, sub: DeliverBurn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"ASS not prepared on AVPlayer: plain in the stream",
 			Input{Caps: safari, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "ass")}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"an ASS file next to the video on AVPlayer: WebVTT in the stream, needing no preparation",
 			Input{Caps: safari, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: external(sub(-1, "ass"))}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"a downloaded SubRip on the iPhone app, which draws no subtitle files: in the stream",
 			Input{Caps: noExternal(safari), Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true, Remuxable: true, Subtitle: external(sub(-1, "subrip"))}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, sub: DeliverStream, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, sub: Stream, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
 		{"a SubRip file next to a video the iPhone app would play: a remux carries it",
 			Input{Caps: noExternal(safari), Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: external(sub(-1, "subrip"))}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"extracted embedded SubRip where the iPhone app would play the file: a remux carries it",
 			Input{Caps: noExternal(safari), Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"embedded SubRip burned in on request, not extracted yet: in the stream",
 			Input{Caps: androidTV, Settings: Settings{BurnSubtitles: true}, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
 		{"embedded SubRip burned in on request once extracted",
 			Input{Caps: androidTV, Settings: Settings{BurnSubtitles: true}, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, sub: DeliverBurn, videoWhy: ReasonBurnSubtitlesEnabled, audioWhy: ReasonBurnSubtitlesEnabled, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonBurnSubtitlesEnabled, audioWhy: ReasonBurnSubtitlesEnabled, playable: true}},
 		{"a long-GOP source with no index can't remux",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: false}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, videoWhy: ReasonKeyframeIndexMissing, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, videoWhy: ReasonKeyframeIndexMissing, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"a remote cap below the source's bitrate",
 			Input{Caps: browser, Limit: Limit{MaxBitrate: 4_000_000, Reason: ReasonRemoteQualityLimit}, Source: Source{Container: mp4, Bitrate: 20_000_000, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, videoWhy: ReasonRemoteQualityLimit, audioWhy: ReasonRemoteQualityLimit, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, videoWhy: ReasonRemoteQualityLimit, audioWhy: ReasonRemoteQualityLimit, playable: true}},
 		{"a second audio track: a plain file plays only the default",
 			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: false, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, videoWhy: ReasonTrackSelectionUnsupported, audioWhy: ReasonTrackSelectionUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, videoWhy: ReasonTrackSelectionUnsupported, audioWhy: ReasonTrackSelectionUnsupported, playable: true}},
 		{"direct play turned off on the client",
 			Input{Caps: browser, Settings: Settings{DisableDirectPlay: true}, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, videoWhy: ReasonDirectPlayDisabled, audioWhy: ReasonDirectPlayDisabled, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, videoWhy: ReasonDirectPlayDisabled, audioWhy: ReasonDirectPlayDisabled, playable: true}},
 		{"DTS to Apple HLS: audio to AAC",
 			Input{Caps: safari, Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
 		{"PGS on AVPlayer: burned in",
 			Input{Caps: safari, Source: Source{Container: mp4, Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "hdmv_pgs_subtitle")}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, sub: DeliverBurn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"Dolby Vision 7 in mkv on AVPlayer: remuxed",
 			Input{Caps: safari, Source: Source{Container: mkv, Video: dv7(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"HEVC 10-bit without an accelerator: H.264 on the CPU",
 			Input{Caps: browser, Encoders: cpuOnly, Source: Source{Container: mkv, Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: Transcode, audio: DirectStream, videoWhy: ReasonVideoCodecUnsupported, audioWhy: ReasonVideoCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, videoWhy: ReasonVideoCodecUnsupported, audioWhy: ReasonVideoCodecUnsupported, playable: true}},
 		{"a fallback from direct play: everything transcoded",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: Transcode, audio: Transcode, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
 		{"a fallback keeps a transcoded track's own reason",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: Transcode, audio: Transcode, videoWhy: ReasonVideoCodecUnsupported, audioWhy: ReasonFallback, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, videoWhy: ReasonVideoCodecUnsupported, audioWhy: ReasonFallback, playable: true}},
 		{"a fallback burns in prepared ASS the client would draw",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "ass"))}},
-			want{delivery: DeliverStream, video: Transcode, audio: Transcode, sub: DeliverBurn, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Burn, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
 		{"a fallback with SubRip not extracted yet: in the stream",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: DeliverStream, video: Transcode, audio: Transcode, sub: DeliverStream, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Stream, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
 		{"a fallback on a client without HLS: not playable",
 			Input{Caps: noHLS(assTV), Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
 			want{}},
 		{"an m4b book in a browser: direct play",
 			Input{Caps: browser, Source: Source{Container: mp4, Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverFile, audio: DirectPlay, playable: true}},
+			want{delivery: File, audio: DirectPlay, playable: true}},
 		{"an MP3 book on a client that plays MP3 files: direct play",
 			Input{Caps: alike([]string{"mp4", "mp3"}, true, nil, browser.Audio), Source: Source{Container: "mp3", Audio: audio("mp3", 2), DefaultAudio: true}},
-			want{delivery: DeliverFile, audio: DirectPlay, playable: true}},
+			want{delivery: File, audio: DirectPlay, playable: true}},
 		{"audio the client can't play is never transcoded: not playable",
 			Input{Caps: browser, Source: Source{Container: mp4, Audio: audio("alac", 2), DefaultAudio: true}},
 			want{}},
@@ -360,19 +360,19 @@ func TestDecide(t *testing.T) {
 			want{}},
 		{"a download of an mp4 AVPlayer plays: the original",
 			Input{Caps: safari, Target: TargetFile, Source: Source{Container: mp4, Video: hevc10(), Audio: audio("eac3", 6), DefaultAudio: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"a download of an mkv to AVPlayer: remuxed into MP4, with or without a keyframe index",
 			Input{Caps: safari, Target: TargetFile, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverConversion, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Conversion, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"a download with DTS to AVPlayer: audio to AAC",
 			Input{Caps: safari, Target: TargetFile, Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true}},
-			want{delivery: DeliverConversion, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
+			want{delivery: Conversion, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
 		{"a download with PGS to AVPlayer: burned in",
 			Input{Caps: safari, Target: TargetFile, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Subtitle: prepared(sub(2, "hdmv_pgs_subtitle"))}},
-			want{delivery: DeliverConversion, video: Transcode, audio: DirectStream, sub: DeliverBurn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Conversion, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"a download with SubRip not extracted yet: the original, the subtitle as a file once it's made",
 			Input{Caps: androidTV, Target: TargetFile, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, sub: DeliverExternal, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, sub: External, playable: true}},
 		{"a download of a book the device can't play: not playable",
 			Input{Caps: safari, Target: TargetFile, Source: Source{Container: "flac", Audio: audio("flac", 2), DefaultAudio: true}},
 			want{}},
@@ -381,43 +381,43 @@ func TestDecide(t *testing.T) {
 			want{}},
 		{"a High download of an mp4 no larger than its ceiling: the original",
 			Input{Caps: safari, Target: TargetFile, Quality: qHigh, Source: Source{Container: mp4, Bitrate: 8_100_000, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"a High download of a larger mp4: converted",
 			Input{Caps: safari, Target: TargetFile, Quality: qHigh, Source: Source{Container: mp4, Bitrate: 12_000_000, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverConversion, video: Transcode, audio: DirectStream, videoWhy: ReasonDownloadQuality, audioWhy: ReasonDownloadQuality, playable: true}},
+			want{delivery: Conversion, video: Transcode, audio: DirectStream, videoWhy: ReasonDownloadQuality, audioWhy: ReasonDownloadQuality, playable: true}},
 		{"a Standard download of an mkv no larger than its ceiling: remuxed",
 			Input{Caps: safari, Target: TargetFile, Quality: qStandard, Source: Source{Container: mkv, Bitrate: 1_800_000, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverConversion, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
+			want{delivery: Conversion, video: DirectStream, audio: DirectStream, videoWhy: ReasonContainerUnsupported, audioWhy: ReasonContainerUnsupported, playable: true}},
 		{"a Standard download of 5.1 under the cap: video copied, audio to stereo",
 			Input{Caps: stereoPhone, Target: TargetFile, Quality: qStandard, Source: Source{Container: mp4, Bitrate: 2_000_000, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true}},
-			want{delivery: DeliverConversion, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioChannelsUnsupported, audioWhy: ReasonAudioChannelsUnsupported, playable: true}},
+			want{delivery: Conversion, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioChannelsUnsupported, audioWhy: ReasonAudioChannelsUnsupported, playable: true}},
 		{"an Original download of a large mp4: the original",
 			Input{Caps: safari, Target: TargetFile, Quality: DownloadQuality{Name: "original"}, Source: Source{Container: mp4, Bitrate: 40_000_000, Video: hevc10(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"a download with SubRip to a device that draws no subtitle files: in the file, remuxed",
 			Input{Caps: noExternal(stereoPhone), Target: TargetFile, Quality: qHigh, Source: Source{Container: mp4, Bitrate: 2_000_000, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: DeliverConversion, video: DirectStream, audio: DirectStream, sub: DeliverStream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
+			want{delivery: Conversion, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
 		{"a High download keeps 5.1 on a device whose speakers are stereo",
 			Input{Caps: stereoPhone, Target: TargetFile, Quality: qHigh, Source: Source{Container: mp4, Bitrate: 2_000_000, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"a dialogue boost on a direct play: video copied, audio to AAC",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonDialogueBoost, audioWhy: ReasonDialogueBoost, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonDialogueBoost, audioWhy: ReasonDialogueBoost, playable: true}},
 		{"a dialogue boost on TrueHD passed through: audio to AAC",
 			Input{Caps: withAudio(androidTV, "truehd", 8), DialogueBoost: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("truehd", 8), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonDialogueBoost, audioWhy: ReasonDialogueBoost, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonDialogueBoost, audioWhy: ReasonDialogueBoost, playable: true}},
 		{"a dialogue boost on audio transcoded anyway keeps its reason",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true, Remuxable: true}},
-			want{delivery: DeliverStream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
+			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
 		{"a dialogue boost without a keyframe index: the video encoded too",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverStream, video: Transcode, audio: Transcode, videoWhy: ReasonKeyframeIndexMissing, audioWhy: ReasonDialogueBoost, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, videoWhy: ReasonKeyframeIndexMissing, audioWhy: ReasonDialogueBoost, playable: true}},
 		{"a dialogue boost on a book: ignored",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: DeliverFile, audio: DirectPlay, playable: true}},
+			want{delivery: File, audio: DirectPlay, playable: true}},
 		{"a dialogue boost on a download: ignored",
 			Input{Caps: safari, DialogueBoost: true, Target: TargetFile, Source: Source{Container: mp4, Video: h264(), Audio: audio("eac3", 6), DefaultAudio: true}},
-			want{delivery: DeliverFile, video: DirectPlay, audio: DirectPlay, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := decided(c.in)
@@ -458,10 +458,10 @@ func TestRenditions(t *testing.T) {
 	fileOnlyDV := Capabilities{
 		File: &FileCaps{Containers: []string{"mp4"}, TrackSelection: true},
 		Video: []VideoEntry{{
-			Codec: "hevc", Delivery: []Delivery{DeliverFile}, MaxBitDepth: 10,
+			Codec: "hevc", Delivery: []Mode{File}, MaxBitDepth: 10,
 			HDR: []media.DynamicRange{media.HDR10}, DolbyVision: []DolbyVisionEntry{{Profile: 5}, {Profile: 8, Compat: []int{1}}}, DoviFallback: true,
 		}},
-		Audio: []AudioEntry{{Codec: "aac", Delivery: []Delivery{DeliverFile}, MaxChannels: 6}},
+		Audio: []AudioEntry{{Codec: "aac", Delivery: []Mode{File}, MaxChannels: 6}},
 	}
 	for _, tc := range []struct {
 		name    string
@@ -475,7 +475,7 @@ func TestRenditions(t *testing.T) {
 		v := hevc10()
 		v.DolbyVisionProfile, v.DolbyVisionCompat, v.Range = tc.profile, tc.compat, tc.rng
 		got := decided(Input{Caps: fileOnlyDV, Target: TargetFile, Source: Source{Container: mkv, Video: v, Audio: audio("aac", 2), DefaultAudio: true}})
-		if got.Delivery != DeliverConversion {
+		if got.Delivery != Conversion {
 			t.Fatalf("%s: delivery = %q, want conversion", tc.name, got.Delivery)
 		}
 		if vt, _ := got.Selected(media.Video); vt.Video == nil || vt.Video.Codec != media.Copy || vt.HDR != "dolbyVision" {
@@ -665,19 +665,19 @@ func randomInput(r *rand.Rand) Input {
 		in.Source.Subtitle = s
 	}
 	// A file and a stream, each with its own random codecs.
-	entries := func(d Delivery) {
+	entries := func(d Mode) {
 		for _, v := range []media.Codec{"h264", "hevc", "vp9"} {
 			if r.IntN(2) == 0 {
-				in.Caps.Video = append(in.Caps.Video, VideoEntry{Codec: v, Delivery: []Delivery{d}, MaxBitDepth: []int{8, 10}[r.IntN(2)]})
+				in.Caps.Video = append(in.Caps.Video, VideoEntry{Codec: v, Delivery: []Mode{d}, MaxBitDepth: []int{8, 10}[r.IntN(2)]})
 			}
 		}
 		for _, a := range []media.Codec{"aac", "ac3", "dts", "opus"} {
 			if r.IntN(2) == 0 {
-				in.Caps.Audio = append(in.Caps.Audio, AudioEntry{Codec: a, Delivery: []Delivery{d}, MaxChannels: []int{2, 6, 8}[r.IntN(3)]})
+				in.Caps.Audio = append(in.Caps.Audio, AudioEntry{Codec: a, Delivery: []Mode{d}, MaxChannels: []int{2, 6, 8}[r.IntN(3)]})
 			}
 		}
 	}
-	entries(DeliverFile)
+	entries(File)
 	in.Caps.File = &FileCaps{TrackSelection: r.IntN(2) == 0}
 	for _, c := range []string{"mp4", "mkv", "webm"} {
 		if r.IntN(2) == 0 {
@@ -685,7 +685,7 @@ func randomInput(r *rand.Rand) Input {
 		}
 	}
 	if r.IntN(4) > 0 {
-		entries(DeliverStream)
+		entries(Stream)
 		in.Caps.Subtitles = append(in.Caps.Subtitles, vttStream)
 	}
 	for _, e := range []SubtitleEntry{vttFile, assFile, pgsFile} {
@@ -707,17 +707,21 @@ func TestAddingACapabilityNeverWorsens(t *testing.T) {
 		more := in
 		more.Caps = Capabilities{File: &FileCaps{TrackSelection: true,
 			Containers: append(slices.Clone(in.Caps.File.Containers), "mp4", "mkv")}}
-		more.Caps.Video = append(slices.Clone(in.Caps.Video), VideoEntry{Codec: in.Source.Video.Codec, Delivery: []Delivery{DeliverFile}, MaxBitDepth: 10,
+		more.Caps.Video = append(slices.Clone(in.Caps.Video), VideoEntry{Codec: in.Source.Video.Codec, Delivery: []Mode{File}, MaxBitDepth: 10,
 			HDR: []media.DynamicRange{media.HDR10}})
-		more.Caps.Audio = append(slices.Clone(in.Caps.Audio), AudioEntry{Codec: in.Source.Audio.Codec, Delivery: []Delivery{DeliverFile}, MaxChannels: 8})
+		more.Caps.Audio = append(slices.Clone(in.Caps.Audio), AudioEntry{Codec: in.Source.Audio.Codec, Delivery: []Mode{File}, MaxChannels: 8})
 		more.Caps.Subtitles = append(slices.Clone(in.Caps.Subtitles), pgsFile, assFile)
 		// HLS lets a play carry a text subtitle in its stream that a direct
 		// play would need as a file, prepared and in a format the client
 		// draws. That trade is intended.
-		if sub := in.Source.Subtitle; streams(in) || sub == nil || !formatOf(sub.Codec).Text() {
-			more.Caps.Video = append(more.Caps.Video, VideoEntry{Codec: in.Source.Video.Codec, Delivery: []Delivery{DeliverStream}, MaxBitDepth: 10,
+		var format media.SubtitleFormat
+		if sub := in.Source.Subtitle; sub != nil {
+			format, _ = sub.Codec.SubtitleFormat()
+		}
+		if streams(in) || !format.Text() {
+			more.Caps.Video = append(more.Caps.Video, VideoEntry{Codec: in.Source.Video.Codec, Delivery: []Mode{Stream}, MaxBitDepth: 10,
 				HDR: []media.DynamicRange{media.HDR10}})
-			more.Caps.Audio = append(more.Caps.Audio, AudioEntry{Codec: in.Source.Audio.Codec, Delivery: []Delivery{DeliverStream}, MaxChannels: 8})
+			more.Caps.Audio = append(more.Caps.Audio, AudioEntry{Codec: in.Source.Audio.Codec, Delivery: []Mode{Stream}, MaxChannels: 8})
 			more.Caps.Subtitles = append(more.Caps.Subtitles, vttStream)
 		}
 		if after := methodRank(decided(more)); worse(after, before) {
@@ -731,13 +735,13 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 	for range 5000 {
 		in := randomInput(r)
 		if !streams(in) {
-			in.Caps.Video = append(in.Caps.Video, VideoEntry{Codec: "h264", Delivery: []Delivery{DeliverStream}})
+			in.Caps.Video = append(in.Caps.Video, VideoEntry{Codec: "h264", Delivery: []Mode{Stream}})
 			in.Caps.Subtitles = append(in.Caps.Subtitles, vttStream)
 		}
 		before := decided(in)
 		in.Fallback = true
 		d := decided(in)
-		if !d.Playable || d.Delivery != DeliverStream || d.Summary() != Transcode {
+		if !d.Playable || d.Delivery != Stream || d.Summary() != Transcode {
 			t.Fatalf("a fallback: %+v for %+v", d, in)
 		}
 		for _, tr := range d.Tracks {
@@ -750,7 +754,7 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 				// The subtitle is burned in, or carried in the stream while
 				// an embedded text track to burn in is extracted.
 				sub := in.Source.Subtitle
-				if tr.Delivery != DeliverBurn && (tr.Delivery != DeliverStream || sub.Prepared || sub.Codec == pgsCodec) {
+				if tr.Delivery != Burn && (tr.Delivery != Stream || sub.Prepared || sub.Codec == pgsCodec) {
 					t.Fatalf("a fallback's subtitle: %+v for %+v", tr, sub)
 				}
 			case tr.Method() != Transcode:

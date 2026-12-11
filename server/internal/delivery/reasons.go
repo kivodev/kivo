@@ -1,4 +1,4 @@
-package playback
+package delivery
 
 // Reason is a code for why a track isn't delivered unchanged in the file,
 // or why choosing it starts a new play. Clients translate it into a

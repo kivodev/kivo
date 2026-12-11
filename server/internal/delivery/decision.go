@@ -1,6 +1,6 @@
 // A play's inputs, its decision and the download qualities and stream ladder.
 
-package playback
+package delivery
 
 import (
 	"cmp"
@@ -91,9 +91,9 @@ type Encoder struct {
 	BurnIn  bool
 }
 
-// does reports whether the encoder makes codec with the tone mapping and
+// Supports reports whether the encoder makes codec with the tone mapping and
 // subtitle drawing a job needs.
-func (e Encoder) does(codec media.Codec, toneMap, burnIn bool) bool {
+func (e Encoder) Supports(codec media.Codec, toneMap, burnIn bool) bool {
 	return e.Codec == codec && (e.ToneMap || !toneMap) && (e.BurnIn || !burnIn)
 }
 
@@ -166,20 +166,20 @@ func DownloadQualityNamed(name string) (DownloadQuality, bool) {
 // speakers than the ones it reports now.
 const downloadChannels = 6
 
-// Delivery is how a play or one of its tracks reaches the client.
-type Delivery string
+// Mode is how a play or one of its tracks reaches the client.
+type Mode string
 
 const (
-	DeliverFile Delivery = "file" // the original, or a track inside it
-	// DeliverStream is HLS, or a track inside it. A subtitle in the stream
+	File Mode = "file" // the original, or a track inside it
+	// Stream is HLS, or a track inside it. A subtitle in the stream
 	// is a WebVTT rendition, which the play's job reads along with the
 	// video or the stream reads from a file. For a download, it's a track
 	// inside the conversion's file.
-	DeliverStream     Delivery = "stream"
-	DeliverExternal   Delivery = "external"   // a subtitle sent to the client as its own file
-	DeliverBurn       Delivery = "burn"       // a subtitle rendered into the video
-	DeliverNone       Delivery = "none"       // the subtitle choice off
-	DeliverConversion Delivery = "conversion" // a download's MP4, once it's converted
+	Stream     Mode = "stream"
+	External   Mode = "external"   // a subtitle sent to the client as its own file
+	Burn       Mode = "burn"       // a subtitle rendered into the video
+	None       Mode = "none"       // the subtitle choice off
+	Conversion Mode = "conversion" // a download's MP4, once it's converted
 )
 
 // Method is how a play is shown: Direct Play, Direct Stream or Transcode.
@@ -202,7 +202,7 @@ type TrackDecision struct {
 	Track    id.ID // the catalog track, which clients identify it by; zero for off
 	Index    int   // an embedded track's stream index; -1 for a subtitle file and for off
 	Selected bool
-	Delivery Delivery    // empty means choosing it starts a new play
+	Delivery Mode        // empty means choosing it starts a new play
 	Codec    media.Codec // as delivered
 	HDR      string      // a video's HDR as delivered: hdr10, hlg or dolbyVision; empty for SDR
 	Reason   Reason
@@ -239,7 +239,7 @@ func (t TrackDecision) Method() Method {
 
 // Decision is the whole play's plan.
 type Decision struct {
-	Delivery Delivery // file, stream, or for a download conversion
+	Delivery Mode // file, stream, or for a download conversion
 	// Tracks are every choice: the version's video, audio and subtitle
 	// tracks in order, then subtitles off.
 	Tracks   []TrackDecision
@@ -275,10 +275,10 @@ func (d Decision) Summary() Method {
 	return DirectPlay
 }
 
-// burned reports whether the play burns in its subtitle.
-func (d Decision) burned() bool {
+// BurnedIn reports whether the play burns in its subtitle.
+func (d Decision) BurnedIn() bool {
 	s, ok := d.Selected(media.Subtitle)
-	return ok && s.Delivery == DeliverBurn
+	return ok && s.Delivery == Burn
 }
 
 // Rung is one of the quality menu's fixed qualities: a bitrate cap, and

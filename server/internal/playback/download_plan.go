@@ -11,6 +11,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/playback/dbq"
@@ -24,7 +25,7 @@ import (
 // are only ever added to, each under the JSON name it has, so a stored one
 // always reads.
 type delivered struct {
-	Delivery Delivery         `json:"delivery"`
+	Delivery delivery.Mode    `json:"delivery"`
 	Quality  string           `json:"quality"`
 	Size     int64            `json:"size"` // an estimate in bytes, shown until the download is ready
 	Parts    []deliveredPart  `json:"parts"`
@@ -40,7 +41,7 @@ type deliveredPart struct {
 	SHA256 string `json:"sha256,omitempty"`
 }
 
-// deliveredTrack is one choice of a download, as a TrackDecision is of a
+// deliveredTrack is one choice of a download, as a delivery.TrackDecision is of a
 // play: a track inside its file, at its stream index there, or its own
 // file fetched with it.
 type deliveredTrack struct {
@@ -48,11 +49,11 @@ type deliveredTrack struct {
 	Track    id.ID               `json:"track,omitzero"`
 	Index    int                 `json:"index"`
 	Selected bool                `json:"selected,omitempty"`
-	Delivery Delivery            `json:"delivery,omitempty"`
+	Delivery delivery.Mode       `json:"delivery,omitempty"`
 	Codec    media.Codec         `json:"codec,omitempty"`
 	HDR      string              `json:"hdr,omitempty"`
-	Reason   Reason              `json:"reason,omitempty"`
-	Unmet    *Unmet              `json:"unmet,omitempty"`
+	Reason   delivery.Reason     `json:"reason,omitempty"`
+	Unmet    *delivery.Unmet     `json:"unmet,omitempty"`
 	Made     *deliveredRendition `json:"made,omitempty"`
 	Encoder  string              `json:"encoder,omitempty"`
 }
@@ -71,18 +72,18 @@ type deliveredRendition struct {
 // plan chooses a download's version and decides its delivery the
 // same way a play does, but for whole files.
 func (s *Downloads) plan(ctx context.Context, user id.ID, prefs trackPrefs, r DownloadRequest) (*choice, error) {
-	q, ok := DownloadQualityNamed(cmp.Or(r.Quality, DefaultDownloadQuality))
+	q, ok := delivery.DownloadQualityNamed(cmp.Or(r.Quality, delivery.DefaultDownloadQuality))
 	if !ok {
 		return nil, fmt.Errorf("unknown download quality %q", r.Quality)
 	}
 	sr := StartRequest{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack, Caps: r.Caps, Settings: r.Settings}
-	base := Input{Caps: r.Caps, Settings: r.Settings, Encoders: s.encoders(false), Target: TargetFile, Quality: q}
+	base := delivery.Input{Caps: r.Caps, Settings: r.Settings, Encoders: s.encoders(false), Target: delivery.TargetFile, Quality: q}
 	c, err := s.choose(ctx, user, sr, prefs, base)
 	if err != nil {
 		return nil, err
 	}
 	if c.input.Source.Video == nil {
-		c.input.Quality = DownloadQuality{Name: "original"} // a book is always its original
+		c.input.Quality = delivery.DownloadQuality{Name: "original"} // a book is always its original
 	}
 	return &c, nil
 }
@@ -153,10 +154,10 @@ func (s *Downloads) deliveredBy(ctx context.Context, c *choice, converted *trans
 }
 
 // decision is what a download delivers, as the decision its status shows.
-func (dl delivered) decision() Decision {
-	d := Decision{Delivery: dl.Delivery, Playable: true}
+func (dl delivered) decision() delivery.Decision {
+	d := delivery.Decision{Delivery: dl.Delivery, Playable: true}
 	for _, t := range dl.Tracks {
-		td := TrackDecision{
+		td := delivery.TrackDecision{
 			Type: t.Type, Track: t.Track, Index: t.Index, Selected: t.Selected, Delivery: t.Delivery, Codec: t.Codec, HDR: t.HDR,
 			Reason: t.Reason, Unmet: t.Unmet, Encoder: t.Encoder,
 		}
@@ -196,7 +197,7 @@ func (s *Downloads) kept(ctx context.Context, d dbq.Download) (delivered, []cata
 // needsPreparing reports whether the server must work on a download
 // before it's ready, either to convert it or to extract subtitles.
 func (s *Downloads) needsPreparing(ctx context.Context, c *choice) bool {
-	return c.decision.Delivery == DeliverConversion || s.subtitlesToExtract(ctx, c)
+	return c.decision.Delivery == delivery.Conversion || s.subtitlesToExtract(ctx, c)
 }
 
 // subtitlesToExtract reports whether a download needs its file's subtitles
@@ -239,8 +240,8 @@ func (s *Downloads) extractedAll(ctx context.Context, f catalog.File) bool {
 func (s *Downloads) subtitleToExtract(ctx context.Context, c *choice) bool {
 	sub := c.input.Source.Subtitle
 	t, ok := c.decision.Selected(media.Subtitle)
-	if sub == nil || !ok || sub.OwnFile || t.Delivery == DeliverStream || t.Delivery == DeliverFile ||
-		t.Delivery == DeliverBurn && !formatOf(sub.Codec).Text() {
+	if sub == nil || !ok || sub.OwnFile || t.Delivery == delivery.Stream || t.Delivery == delivery.File ||
+		t.Delivery == delivery.Burn && !formatOf(sub.Codec).Text() {
 		return false
 	}
 	return !s.prepared(ctx, c.files[0], *sub, c.styled)
@@ -250,23 +251,23 @@ func (s *Downloads) subtitleToExtract(ctx context.Context, c *choice) bool {
 // conversion's tracks are inside its file, the video first, then the
 // audio, then each text track it carries, so each has its stream index
 // there.
-func (s *Downloads) downloaded(ctx context.Context, c *choice) []TrackDecision {
+func (s *Downloads) downloaded(ctx context.Context, c *choice) []delivery.TrackDecision {
 	tracks := slices.Clone(c.decision.Tracks)
-	if c.decision.Delivery != DeliverConversion {
+	if c.decision.Delivery != delivery.Conversion {
 		return tracks
 	}
 	next := 0
-	inFile := func(t *TrackDecision) {
-		t.Delivery, t.Index = DeliverFile, next
+	inFile := func(t *delivery.TrackDecision) {
+		t.Delivery, t.Index = delivery.File, next
 		next++
 	}
 	for _, kind := range []media.TrackKind{media.Video, media.Audio} {
-		if i := slices.IndexFunc(tracks, func(t TrackDecision) bool { return t.Type == kind && t.Selected }); i >= 0 {
+		if i := slices.IndexFunc(tracks, func(t delivery.TrackDecision) bool { return t.Type == kind && t.Selected }); i >= 0 {
 			inFile(&tracks[i])
 		}
 	}
 	for _, text := range s.textTracks(ctx, c) {
-		if i := slices.IndexFunc(tracks, func(t TrackDecision) bool { return t.Track.String() == text.ID }); i >= 0 {
+		if i := slices.IndexFunc(tracks, func(t delivery.TrackDecision) bool { return t.Track.String() == text.ID }); i >= 0 {
 			inFile(&tracks[i])
 			tracks[i].Codec = "mov_text"
 		}
@@ -289,7 +290,7 @@ type Estimate struct {
 	// the user can't see, a work with no file present, or a work refused
 	// with Reason.
 	Playable bool
-	Reason   Refusal
+	Reason   delivery.Refusal
 	Options  []EstimateOption // one per quality, in the download menu's order; a book has only its original
 }
 
@@ -298,13 +299,13 @@ type EstimateOption struct {
 	Quality  string
 	Size     int64 // in bytes; exact when AsIs, otherwise an estimate from the quality's cap
 	AsIs     bool  // the original file is sent unchanged
-	Delivery Delivery
+	Delivery delivery.Mode
 }
 
 // Estimate says what downloading each work would produce at each quality,
 // on a client with the given capabilities. It decides the same way
 // Request does.
-func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, caps Capabilities, settings Settings, items []EstimateRequest) ([]Estimate, error) {
+func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, caps delivery.Capabilities, settings delivery.Settings, items []EstimateRequest) ([]Estimate, error) {
 	user, err := s.deps.Users.User(ctx, p.User)
 	if err != nil {
 		return nil, err
@@ -332,16 +333,16 @@ func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer,
 			return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)
 		}
 		out[i].Version, out[i].Playable = c.version.ID, true
-		qualities := DownloadQualities
+		qualities := delivery.DownloadQualities
 		if c.input.Source.Video == nil {
-			qualities = []DownloadQuality{{Name: "original"}}
+			qualities = []delivery.DownloadQuality{{Name: "original"}}
 		}
 		for _, q := range qualities {
 			in := c.input
 			in.Quality = q
-			d := Decide(in)
+			d := delivery.Decide(in)
 			out[i].Options = append(out[i].Options, EstimateOption{
-				Quality: q.Name, Size: estimateBytes(in, d, c.files), AsIs: d.Delivery == DeliverFile, Delivery: d.Delivery,
+				Quality: q.Name, Size: estimateBytes(in, d, c.files), AsIs: d.Delivery == delivery.File, Delivery: d.Delivery,
 			})
 		}
 	}
@@ -354,14 +355,14 @@ func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer,
 // cap and the audio's bitrate. A conversion that aims at its quality
 // usually comes in under that, and a hard title on an encoder whose
 // quality mode has no cap can come in over it.
-func estimateBytes(in Input, d Decision, files []catalog.File) int64 {
+func estimateBytes(in delivery.Input, d delivery.Decision, files []catalog.File) int64 {
 	var original int64
 	for _, f := range files {
 		original += f.Size
 	}
 	length := duration(files)
 	v, ok := d.Selected(media.Video)
-	if d.Delivery == DeliverFile || !ok || !v.Transcoded() {
+	if d.Delivery == delivery.File || !ok || !v.Transcoded() {
 		return original
 	}
 	bitrate := v.Video.Bitrate
@@ -369,7 +370,7 @@ func estimateBytes(in Input, d Decision, files []catalog.File) int64 {
 		if a.Transcoded() {
 			bitrate += a.Audio.Bitrate
 		} else {
-			bitrate += in.audioBitrate()
+			bitrate += in.AudioBitrate()
 		}
 	}
 	return int64(length.Seconds() * float64(bitrate) / 8)

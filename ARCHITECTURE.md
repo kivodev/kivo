@@ -64,13 +64,13 @@ The server's packages live under `server/internal`, one component per package, a
 ```
  cmd/kivo   builds every component, wires them together, runs them
  api        HTTP, WebSocket, authentication, access, diagnostics
- delivery   transcode  playback
+ serving    transcode  playback
  pipeline   scan  metadata  identify  previews  markers  subtitles
  domain     catalog  userstate  query
  accounts   users  auth
  runtime    store  config  tasks  activity  discovery
  leaves     fault  id  events  disk  keylock  atomicfile  cachedir  egress
-            media  parse  version
+            media  parse  version  delivery
 ```
 
 The main components:
@@ -83,7 +83,8 @@ The main components:
 - **`metadata`** fetches provider data and artwork through `egress`, reads NFO files and local artwork, and normalizes it all into the catalog.
 - **`media`** is the typed interface to media work: probing, keyframe indexes, artwork re-encoding, transcodes and conversions. Its `ffmpeg` subpackage turns those requests into command lines and its `container` subpackage parses MP4 and Matroska.
 - **`transcode`** writes HLS playlists, runs one ffmpeg job per play, handles seeks, paces jobs and stores segments. It also runs download conversions.
-- **`playback`** decides how each track of a play is delivered, runs plays, enforces stream limits, authorizes media requests, and plans and prepares downloads.
+- **`delivery`** decides how to deliver each track from the source, client capabilities, quality limits and available encoders. It depends only on `media` and `id` inside the server.
+- **`playback`** chooses versions and tracks, runs plays, enforces stream limits, authorizes media requests, and plans and prepares downloads.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions and sidebar library pins, credentials and sessions, and watch state, lists and each account's Home layout.
 - **`query`** answers every read the UI needs, filtered by the caller's permissions.
@@ -192,7 +193,7 @@ sequenceDiagram
 
 **The capability report.** A client starts a play by reporting what the device can decode, measured on the device: each codec it plays, with ceilings such as profile, level, bit depth, resolution, channels and HDR formats, and whether it works in a whole file, inside an HLS stream, or (for subtitles) as a separate file. The report is facts, never policy. User choices (allow direct play, burn subtitles, quality) travel separately, so a decision can tell "can't" apart from "chose not to".
 
-**The decision.** The server decides each track separately with a pure function, `playback`'s decision ladder, covered by golden tests. The first rung that works wins:
+**The decision.** The server decides each track separately with `delivery.Decide`, a pure function covered by golden tests. The first rung that works wins:
 
 1. **Direct play.** The file as it is, over HTTP range requests.
 2. **Direct stream.** The same tracks repackaged into fragmented MP4 over HLS by an ffmpeg copy job. This needs a usable keyframe index in the container.
