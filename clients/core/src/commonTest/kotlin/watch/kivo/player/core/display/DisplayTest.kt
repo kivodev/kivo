@@ -2,8 +2,10 @@ package watch.kivo.player.core.display
 
 import watch.kivo.player.api.models.PlayTrack
 import watch.kivo.player.api.models.QualityRung
+import watch.kivo.player.api.models.Resolution
 import watch.kivo.player.api.models.TrackDelivery
 import watch.kivo.player.api.models.TrackType
+import watch.kivo.player.api.models.Version
 import watch.kivo.player.core.settings.Quality
 import watch.kivo.player.core.settings.qualityMenu
 import kotlin.test.Test
@@ -69,5 +71,27 @@ class DisplayTest {
         assertEquals("0.0", en.rating(-0.04))
         assertEquals("0.0", en.rating(Double.NaN))
         assertEquals("0.0", en.rating(Double.POSITIVE_INFINITY))
+    }
+
+    private fun version(resolution: Resolution?, hdr: String?) = Version(
+        id = "v", available = true, durationMs = 1, sizeBytes = 1, parts = emptyList(), tracks = emptyList(), workIds = listOf("w"), name = "v",
+        resolution = resolution, hdr = hdr,
+    )
+
+    @Test
+    fun qualityBadgesAreTheResolutionThenTheHdr() {
+        assertEquals(listOf("4K", "Dolby Vision"), en.qualityBadges(version(Resolution.FourK, "dolbyVision")))
+        assertEquals(listOf("4K", "HDR"), en.qualityBadges(version(Resolution.FourK, "hdr10")))
+        assertEquals(listOf("1080p", "HDR"), en.qualityBadges(version(Resolution.P1080, "hlg")))
+        assertEquals(listOf("SD"), en.qualityBadges(version(Resolution.Sd, null)))
+    }
+
+    @Test
+    fun anSdrOrAudioVersionHasNoHdrBadge() {
+        assertEquals(listOf("1080p"), en.qualityBadges(version(Resolution.P1080, null)))
+        assertEquals(listOf("720p"), en.qualityBadges(version(Resolution.P720, "somethingNew")))
+        assertEquals(emptyList(), en.qualityBadges(version(null, null)))
+        assertEquals(emptyList(), en.qualityBadges(version(Resolution.Unknown, null)))
+        assertEquals(emptyList(), en.qualityBadges(null))
     }
 }

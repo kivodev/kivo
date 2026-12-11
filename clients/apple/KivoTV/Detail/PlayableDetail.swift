@@ -18,6 +18,8 @@ struct PlayableDetail: View {
     /// Subtitles downloaded here, by version, shown until the work is read again with them.
     @State private var downloaded: [(versionId: String, track: Track)] = []
     @State private var searching = false
+    /// File info, open over the page.
+    @State private var showingFileInfo = false
     /// Whether Play has focus, which it takes as the page opens.
     @FocusState private var playFocused: Bool
 
@@ -37,7 +39,7 @@ struct PlayableDetail: View {
                         .buttonStyle(.borderless)
                         .font(.headline)
                 }
-                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres), overview: page.work.map { $0.overview } ?? " ")
+                HeroTitle(work: work, details: DetailWords.details(work, genres: page.work?.genres), badges: Display.app.qualityBadges(version: version), overview: page.work.map { $0.overview } ?? " ")
                 actions
             }
         } rows: {
@@ -62,6 +64,16 @@ struct PlayableDetail: View {
                 )
             }
         }
+        .sheet(isPresented: $showingFileInfo) {
+            if let version {
+                FileInfoPanel(facts: FileFacts.companion.of(version: version))
+            }
+        }
+    }
+
+    /// Opens File info while there's a version to describe.
+    private var fileInfo: (() -> Void)? {
+        version == nil ? nil : { showingFileInfo = true }
     }
 
     @ViewBuilder private var actions: some View {
@@ -72,7 +84,7 @@ struct PlayableDetail: View {
                     .foregroundStyle(palette.danger)
                 HStack(spacing: KivoTokens.spacing * 6) {
                     UserStateButtons(work: work, page: page)
-                    MoreMenu(work: work)
+                    MoreMenu(work: work, fileInfo: fileInfo)
                 }
             }
         } else {
@@ -97,7 +109,7 @@ struct PlayableDetail: View {
                 if let read = page.work {
                     TrackChoices(work: read, version: version, choice: page.choice, model: model) { searching = true }
                 }
-                MoreMenu(work: work)
+                MoreMenu(work: work, fileInfo: fileInfo)
             }
         }
     }
