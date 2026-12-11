@@ -454,7 +454,7 @@ func (c *compiler) setRule(f *fieldDef, r workquery.Rule) string {
 	case "isNotSet":
 		return "NOT " + exists("")
 	case "allOf":
-		wanted := distinct(r.Values)
+		wanted := f.distinct(r.Values)
 		return "(SELECT count(DISTINCT " + f.value + ") FROM " + f.from + " WHERE " + f.on + " AND " + f.value +
 			" IN " + c.members(f, wanted) + ") = " + c.bind(len(wanted))
 	case "noneOf":
@@ -480,8 +480,15 @@ func parsed(values []string) []id.ID {
 	return ids
 }
 
-func distinct(values []string) []string {
+// distinct counts IDs the way SQLite compares their binary values.
+// UUID hex digits can use either case. Text fields keep their spelling.
+func (f *fieldDef) distinct(values []string) []string {
 	out := slices.Clone(values)
+	if f.IDs {
+		for i, v := range out {
+			out[i] = strings.ToLower(v)
+		}
+	}
 	slices.Sort(out)
 	return slices.Compact(out)
 }

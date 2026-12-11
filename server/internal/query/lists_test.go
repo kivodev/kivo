@@ -258,9 +258,14 @@ func TestSmartLists(t *testing.T) {
 	byPerson := h.smartList(h.admin, "By person", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindBook},
 		Where: where(workquery.Rule{Field: "author", Op: "anyOf", Values: []string{h.weir.String()}},
 			workquery.Rule{Field: "title", Op: "contains", Values: []string{h.weir.String()}})})
+	both := h.smartList(h.admin, "Both authors", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindBook},
+		Where: where(workquery.Rule{Field: "author", Op: "allOf", Values: []string{h.weir.String(), strings.ToUpper(h.corey.String())}})})
 	into, err := h.b.Catalog.RenamePerson(ctx, h.weir, "James S. A. Corey")
 	if err != nil || into != h.corey {
 		t.Fatalf("merging: %v, %v", into, err)
+	}
+	if page, err := h.q.ListWorks(ctx, h.admin, both, nil, "", query.GridOptions{}); err != nil || page.Total == 0 {
+		t.Errorf("allOf counted the merged author twice: total %d, err %v", page.Total, err)
 	}
 	moved, err := h.q.List(ctx, h.admin, byPerson)
 	if err != nil {
