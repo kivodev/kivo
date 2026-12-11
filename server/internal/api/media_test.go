@@ -32,11 +32,22 @@ func (e *env) startPlayback() map[string]any {
 	return decode[map[string]any](e.t, w)
 }
 
+func (e *env) checkMediaParameters(owner, key, token string) {
+	e.t.Helper()
+	for _, path := range []string{"invalid/files/0", "invalid/subtitles/en.vtt", key + "/files/-1", key + "/files/x"} {
+		url := "/api/v1/" + owner + "/" + path
+		if w := e.do("GET", url, token, nil); w.Code != http.StatusNotFound || problemCode(w) != codeNotFound {
+			e.t.Errorf("%s: %d %s", url, w.Code, w.Body.String())
+		}
+	}
+}
+
 // TestMediaCrossOrigin fetches a direct-play file the way Google Cast
 // would, from another origin without cookies or a token.
 func TestMediaCrossOrigin(t *testing.T) {
 	e := newEnv(t, serving{})
 	ps := e.startPlayback()
+	e.checkMediaParameters("plays", ps["id"].(string), "")
 	if ps["delivery"] != "file" {
 		t.Fatalf("play %v", ps)
 	}

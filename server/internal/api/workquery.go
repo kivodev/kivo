@@ -12,7 +12,7 @@ import (
 	"github.com/mmcdole/kivo/internal/workquery"
 )
 
-func (h *handlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequestObject) (gen.QueryWorksResponseObject, error) {
+func (h *catalogHandlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequestObject) (gen.QueryWorksResponseObject, error) {
 	o, err := gridOptionsOf(req.Body.Offset, req.Body.Limit)
 	if err != nil {
 		return nil, err
@@ -20,7 +20,7 @@ func (h *handlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequestObje
 	v := callerOf(ctx).viewer
 	// Only admins read the unmatched works alone.
 	in := query.Scope{Library: deref(req.Body.Library), Unmatched: deref(req.Body.Unmatched) && v.Admin()}
-	page, err := h.deps.Query.QueryWorks(ctx, v, workQuery(req.Body.Query), in, o)
+	page, err := h.query.QueryWorks(ctx, v, workQuery(req.Body.Query), in, o)
 	var bad *workquery.InvalidError
 	if errors.As(err, &bad) {
 		return nil, invalid("invalid query", problemFields("/query", bad.Problems)...)
@@ -106,7 +106,7 @@ func ruleGroup(g gen.RuleGroup) workquery.RuleGroup {
 	return out
 }
 
-func (h *handlers) ListWorkFields(_ context.Context, _ gen.ListWorkFieldsRequestObject) (gen.ListWorkFieldsResponseObject, error) {
+func (h *catalogHandlers) ListWorkFields(_ context.Context, _ gen.ListWorkFieldsRequestObject) (gen.ListWorkFieldsResponseObject, error) {
 	return gen.ListWorkFields200JSONResponse{Items: each(workquery.Fields(), workField)}, nil
 }
 
@@ -126,9 +126,9 @@ func workField(f workquery.Field) gen.WorkField {
 	return out
 }
 
-func (h *handlers) ListWorkFieldValues(ctx context.Context, req gen.ListWorkFieldValuesRequestObject) (gen.ListWorkFieldValuesResponseObject, error) {
+func (h *catalogHandlers) ListWorkFieldValues(ctx context.Context, req gen.ListWorkFieldValuesRequestObject) (gen.ListWorkFieldValuesResponseObject, error) {
 	lib := deref(req.Params.Library)
-	values, err := h.deps.Query.FieldValues(ctx, callerOf(ctx).viewer, req.Field, lib, deref(req.Params.Q), deref(req.Params.Ids))
+	values, err := h.query.FieldValues(ctx, callerOf(ctx).viewer, req.Field, lib, deref(req.Params.Q), deref(req.Params.Ids))
 	if err != nil {
 		return nil, err
 	}
@@ -136,12 +136,12 @@ func (h *handlers) ListWorkFieldValues(ctx context.Context, req gen.ListWorkFiel
 		// The content ratings of the library's country come first, in that
 		// country's order (G, PG, PG-13, R, NC-17, then the TV ratings).
 		// Other ratings keep query's order.
-		l, err := h.deps.Catalog.Library(ctx, lib)
+		l, err := h.catalog.Library(ctx, lib)
 		if err != nil {
 			return nil, err
 		}
 		order := map[string]int{}
-		for i, r := range h.deps.Metadata.ContentRatings(l.ContentRatingCountry) {
+		for i, r := range h.metadata.ContentRatings(l.ContentRatingCountry) {
 			order[r.Name] = i + 1
 		}
 		slices.SortStableFunc(values, func(a, b workquery.FieldValue) int {

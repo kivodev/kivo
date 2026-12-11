@@ -13,7 +13,7 @@ import (
 // GetServer returns the server's info. Anyone may see the basics. A
 // signed-in client also gets what it needs to reach the server and play,
 // and an admin gets the newer release, if one is out.
-func (h *handlers) GetServer(ctx context.Context, req gen.GetServerRequestObject) (gen.GetServerResponseObject, error) {
+func (h *identityHandlers) GetServer(ctx context.Context, req gen.GetServerRequestObject) (gen.GetServerResponseObject, error) {
 	out := h.serverInfo()
 	proof, err := h.proof(ctx, req.Params)
 	if err != nil {
@@ -33,7 +33,7 @@ func (h *handlers) GetServer(ctx context.Context, req gen.GetServerRequestObject
 		ladder = append(ladder, gen.QualityRung{BitrateBps: int64(r.Bitrate), Height: r.Height})
 	}
 	out.QualityLadder = &ladder
-	if r, ok := h.deps.Release.Newer(); ok {
+	if r, ok := h.release.Newer(); ok {
 		v, err := h.viewerOf(ctx, callerOf(ctx).Caller)
 		if err != nil {
 			return nil, err
@@ -47,7 +47,7 @@ func (h *handlers) GetServer(ctx context.Context, req gen.GetServerRequestObject
 
 // proof is the server's answer to a probe's challenge, signed by its
 // identity key. It is nil if the probe has no challenge.
-func (h *handlers) proof(ctx context.Context, p gen.GetServerParams) (*gen.ServerProof, error) {
+func (h *identityHandlers) proof(ctx context.Context, p gen.GetServerParams) (*gen.ServerProof, error) {
 	if p.Challenge == nil {
 		return nil, nil
 	}
@@ -56,7 +56,7 @@ func (h *handlers) proof(ctx context.Context, p gen.GetServerParams) (*gen.Serve
 		return nil, invalid("challenge: 16 to 64 bytes, base64url without padding", field("challenge", "invalid"))
 	}
 	req := requestOf(ctx)
-	proof, ok, err := h.deps.Auth.ProveServer(challenge, req.host, req.ip)
+	proof, ok, err := h.auth.ProveServer(challenge, req.host, req.ip)
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -67,8 +67,8 @@ func (h *handlers) proof(ctx context.Context, p gen.GetServerParams) (*gen.Serve
 
 // serverKey is the server's public identity key as an app keeps it: the
 // uncompressed X9.63 point, base64url.
-func (h *handlers) serverKey() string {
-	return base64.RawURLEncoding.EncodeToString(h.deps.Auth.ServerPublicKey())
+func (h *identityHandlers) serverKey() string {
+	return base64.RawURLEncoding.EncodeToString(h.auth.ServerPublicKey())
 }
 
 // castProtocol is the version of the contract between Cast senders, the
@@ -78,9 +78,9 @@ const castProtocol = 3
 // serverInfo is the server as anyone may see it, even signed out. It
 // gives the server's ID, name, version, the oldest app it supports and
 // its cast protocol.
-func (s *Server) serverInfo() gen.ServerInfo {
+func (h *identityHandlers) serverInfo() gen.ServerInfo {
 	return gen.ServerInfo{
-		ID: s.deps.Settings.ServerID(), Name: s.deps.Settings.Get().ServerName, Version: s.deps.Version,
+		ID: h.settings.ServerID(), Name: h.settings.Get().ServerName, Version: h.version,
 		MinAppVersion: ptr(kivoversion.MinApp), CastProtocol: ptr(castProtocol),
 	}
 }
@@ -88,11 +88,11 @@ func (s *Server) serverInfo() gen.ServerInfo {
 // addresses lists the server's URLs for a client at ip. The local URLs
 // come first, with the client's own network ahead of the others. The
 // public URL comes last, if one is set.
-func (s *Server) addresses(ip netip.Addr) (local []string, public string) {
-	return s.deps.Discovery.LocalURLs(ip), s.deps.Settings.Get().PublicURL
+func (h *identityHandlers) addresses(ip netip.Addr) (local []string, public string) {
+	return h.discovery.LocalURLs(ip), h.settings.Get().PublicURL
 }
 
-func (h *handlers) GetHealth(context.Context, gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
+func (h *identityHandlers) GetHealth(context.Context, gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
 	if h.stopping.Load() {
 		return gen.GetHealth503JSONResponse{Status: "stopping"}, nil
 	}

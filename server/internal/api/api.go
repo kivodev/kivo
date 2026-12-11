@@ -61,13 +61,15 @@ type Deps struct {
 	// Version is the server's version, as the server info reports it.
 	Version string
 	// Release has the newer release, if one is out, for admins' server info.
-	Release interface {
-		Newer() (kivoversion.Release, bool)
-	}
+	Release releaseChecker
 	// BasePath serves everything under a subpath, such as /kivo, behind a
 	// reverse proxy. It is empty for the root. Otherwise it has a leading
 	// slash and no trailing one, as config normalizes it.
 	BasePath string
+}
+
+type releaseChecker interface {
+	Newer() (kivoversion.Release, bool)
 }
 
 // Options are the HTTP layer's optional settings.
@@ -86,16 +88,15 @@ type Options struct {
 // Server is Kivo's HTTP handler: the API, media, the live-events socket and
 // the web client, behind one middleware chain.
 type Server struct {
-	deps    Deps
-	proxies []netip.Prefix
-	log     *slog.Logger
-	routes  map[string]route // by mux pattern
-	mux     *http.ServeMux
-	handler http.Handler
-	web     *webApp
-	// errorReports holds the client error reports' rate limits.
-	errorReports errorReports
-
+	identity  identityHandlers
+	events    *events.Bus
+	metadata  *metadata.Service
+	subtitles *subtitles.Service
+	proxies   []netip.Prefix
+	log       *slog.Logger
+	routes    map[string]route // by mux pattern
+	mux       *http.ServeMux
+	handler   http.Handler
 	// Live-event sockets, closed on Close.
 	sockMu   sync.Mutex // orders adding a socket with Close
 	sockets  sync.WaitGroup
@@ -105,7 +106,6 @@ type Server struct {
 
 // New builds the server.
 func New(d Deps, opt Options) (*Server, error) {
-	routes := specRoutes
 	if opt.Logger == nil {
 		opt.Logger = slog.Default()
 	}
@@ -114,11 +114,15 @@ func New(d Deps, opt Options) (*Server, error) {
 		return nil, fmt.Errorf("load the web app: %w", err)
 	}
 	s := &Server{
-		deps: d, proxies: opt.TrustedProxies,
-		log: opt.Logger, routes: routes, mux: http.NewServeMux(), web: web,
+		events: d.Events, metadata: d.Metadata, subtitles: d.Subtitles, proxies: opt.TrustedProxies,
+		log: opt.Logger, routes: specRoutes, mux: http.NewServeMux(),
 		closing: make(chan struct{}),
 	}
-	s.register()
+	s.identity = identityHandlers{
+		auth: d.Auth, users: d.Users, settings: d.Settings, discovery: d.Discovery,
+		version: d.Version, release: d.Release, basePath: d.BasePath, stopping: &s.stopping,
+	}
+	s.register(d, web)
 	s.handler = s.chain(s.mux)
 	return s, nil
 }
@@ -141,8 +145,9 @@ func (s *Server) Close() {
 // register puts every route on the mux. These are the generated API
 // routes, the hand-written ones (media, images and events), the API's 404
 // and the web app.
-func (s *Server) register() {
-	strict := gen.NewStrictHandlerWithOptions(&handlers{s}, nil, gen.StrictHTTPServerOptions{
+func (s *Server) register(d Deps, web http.Handler) {
+	h := s.newHandlers(d)
+	strict := gen.NewStrictHandlerWithOptions(h, nil, gen.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  s.requestError,
 		ResponseErrorHandlerFunc: s.writeError,
 	})
@@ -153,22 +158,12 @@ func (s *Server) register() {
 	s.mux.HandleFunc("GET /api/v1/images/{id}", s.serveImage)
 	s.mux.HandleFunc("GET /api/v1/fonts/{sha256}", s.serveFont)
 	s.mux.HandleFunc(eventsRoute, s.serveEvents)
-	s.mux.HandleFunc("GET /api/v1/plays/{id}/hls/{name}", s.serveHLS)
-	s.mux.HandleFunc("GET /api/v1/plays/{id}/files/{part}", s.serveFile)
-	s.mux.HandleFunc("GET /api/v1/plays/{id}/subtitles/{name}", s.serveSubtitle)
-	s.mux.HandleFunc("GET /api/v1/plays/{id}/previews/{name}", s.servePreview)
-	s.mux.HandleFunc("GET /api/v1/downloads/{id}/files/{part}", s.serveDownloadFile)
-	s.mux.HandleFunc("GET /api/v1/downloads/{id}/subtitles/{name}", s.serveDownloadSubtitle)
+	s.registerMedia(d.Playback, d.Downloads)
 	s.mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		s.writeProblem(w, r, problem{status: http.StatusNotFound, code: codeNotFound})
 	})
-	s.mux.Handle("/", s.web)
+	s.mux.Handle("/", web)
 }
-
-// handlers implements the generated strict server interface.
-type handlers struct{ *Server }
-
-var _ gen.StrictServerInterface = (*handlers)(nil)
 
 // ctxKey keys this package's values in a request context.
 type ctxKey int

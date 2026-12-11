@@ -17,13 +17,13 @@ import (
 // libraries lists the libraries the caller sees, each with its count of
 // visible items. For admins, each library also has its folders, settings,
 // unmatched works and scan status.
-func (h *handlers) libraries(ctx context.Context, v users.Viewer) ([]gen.Library, error) {
+func (h *libraryHandlers) libraries(ctx context.Context, v users.Viewer) ([]gen.Library, error) {
 	return h.librariesOf(ctx, v, nil)
 }
 
 // visibleLibrary returns one library the caller sees. A library the caller
 // can't see is not found.
-func (h *handlers) visibleLibrary(ctx context.Context, v users.Viewer, lib id.ID) (gen.Library, error) {
+func (h *libraryHandlers) visibleLibrary(ctx context.Context, v users.Viewer, lib id.ID) (gen.Library, error) {
 	libs, err := h.librariesOf(ctx, v, &lib)
 	if err != nil {
 		return gen.Library{}, err
@@ -35,22 +35,22 @@ func (h *handlers) visibleLibrary(ctx context.Context, v users.Viewer, lib id.ID
 }
 
 // librariesOf is libraries limited to one library when only is set.
-func (h *handlers) librariesOf(ctx context.Context, v users.Viewer, only *id.ID) ([]gen.Library, error) {
+func (h *libraryHandlers) librariesOf(ctx context.Context, v users.Viewer, only *id.ID) ([]gen.Library, error) {
 	other := func(lib id.ID) bool { return only != nil && lib != *only }
 	if !v.Admin() {
-		libs, err := h.deps.Query.Libraries(ctx, v)
+		libs, err := h.query.Libraries(ctx, v)
 		if err != nil {
 			return nil, err
 		}
 		libs = slices.DeleteFunc(libs, func(l query.Library) bool { return other(l.ID) })
 		return each(libs, library), nil
 	}
-	libs, err := h.deps.Query.AdminLibraries(ctx, v)
+	libs, err := h.query.AdminLibraries(ctx, v)
 	if err != nil {
 		return nil, err
 	}
 	libs = slices.DeleteFunc(libs, func(l query.AdminLibrary) bool { return other(l.ID) })
-	scans, asked, now := h.deps.Tasks.Items(scan.TaskScanLibraries), h.deps.Tasks.Asked(scan.TaskScanLibraries), time.Now()
+	scans, asked, now := h.tasks.Items(scan.TaskScanLibraries), h.tasks.Asked(scan.TaskScanLibraries), time.Now()
 	out := make([]gen.Library, len(libs))
 	for i, l := range libs {
 		out[i] = adminLibrary(l, libraryScanStatus(l, scans, asked, now))
@@ -58,7 +58,7 @@ func (h *handlers) librariesOf(ctx context.Context, v users.Viewer, only *id.ID)
 	return out, nil
 }
 
-func (h *handlers) ListLibraries(ctx context.Context, _ gen.ListLibrariesRequestObject) (gen.ListLibrariesResponseObject, error) {
+func (h *libraryHandlers) ListLibraries(ctx context.Context, _ gen.ListLibrariesRequestObject) (gen.ListLibrariesResponseObject, error) {
 	all, err := h.libraries(ctx, callerOf(ctx).viewer)
 	if err != nil {
 		return nil, err
@@ -66,7 +66,7 @@ func (h *handlers) ListLibraries(ctx context.Context, _ gen.ListLibrariesRequest
 	return gen.ListLibraries200JSONResponse{Items: all}, nil
 }
 
-func (h *handlers) GetLibrary(ctx context.Context, req gen.GetLibraryRequestObject) (gen.GetLibraryResponseObject, error) {
+func (h *libraryHandlers) GetLibrary(ctx context.Context, req gen.GetLibraryRequestObject) (gen.GetLibraryResponseObject, error) {
 	l, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID)
 	if err != nil {
 		return nil, err
@@ -75,8 +75,8 @@ func (h *handlers) GetLibrary(ctx context.Context, req gen.GetLibraryRequestObje
 }
 
 // ListLibraryCollections is a page of a library's collections.
-func (h *handlers) ListLibraryCollections(ctx context.Context, req gen.ListLibraryCollectionsRequestObject) (gen.ListLibraryCollectionsResponseObject, error) {
-	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.deps.Query.Collections)
+func (h *libraryHandlers) ListLibraryCollections(ctx context.Context, req gen.ListLibraryCollectionsRequestObject) (gen.ListLibraryCollectionsResponseObject, error) {
+	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.query.Collections)
 	if err != nil {
 		return nil, err
 	}
@@ -84,8 +84,8 @@ func (h *handlers) ListLibraryCollections(ctx context.Context, req gen.ListLibra
 }
 
 // ListLibraryAuthors is a page of an audiobooks library's authors.
-func (h *handlers) ListLibraryAuthors(ctx context.Context, req gen.ListLibraryAuthorsRequestObject) (gen.ListLibraryAuthorsResponseObject, error) {
-	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.deps.Query.Authors)
+func (h *libraryHandlers) ListLibraryAuthors(ctx context.Context, req gen.ListLibraryAuthorsRequestObject) (gen.ListLibraryAuthorsResponseObject, error) {
+	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.query.Authors)
 	if err != nil {
 		return nil, err
 	}
@@ -93,8 +93,8 @@ func (h *handlers) ListLibraryAuthors(ctx context.Context, req gen.ListLibraryAu
 }
 
 // ListLibraryBookSeries is a page of an audiobooks library's book series.
-func (h *handlers) ListLibraryBookSeries(ctx context.Context, req gen.ListLibraryBookSeriesRequestObject) (gen.ListLibraryBookSeriesResponseObject, error) {
-	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.deps.Query.BookSeriesList)
+func (h *libraryHandlers) ListLibraryBookSeries(ctx context.Context, req gen.ListLibraryBookSeriesRequestObject) (gen.ListLibraryBookSeriesResponseObject, error) {
+	g, err := libraryGrid(ctx, req.ID, req.Params.Offset, req.Params.Limit, h.query.BookSeriesList)
 	if err != nil {
 		return nil, err
 	}
@@ -112,13 +112,13 @@ func libraryGrid[T any](ctx context.Context, lib id.ID, offset, limit *int,
 	return list(ctx, callerOf(ctx).viewer, lib, o)
 }
 
-func (h *handlers) CreateLibrary(ctx context.Context, req gen.CreateLibraryRequestObject) (gen.CreateLibraryResponseObject, error) {
+func (h *libraryHandlers) CreateLibrary(ctx context.Context, req gen.CreateLibraryRequestObject) (gen.CreateLibraryResponseObject, error) {
 	b := req.Body
 	in := catalog.NewLibrary(catalog.LibraryKind(b.Kind), catalog.LibraryChange{
 		Name: &b.Name, Folders: &b.Folders, UseLocalMetadata: b.UseLocalMetadata, Previews: parseSchedule(b.Previews), Markers: parseSchedule(b.Markers),
 		Subtitles: parseSchedule(b.Subtitles), RefreshDays: (*int)(b.RefreshDays), MetadataLanguage: b.MetadataLanguage, ContentRatingCountry: b.ContentRatingCountry,
 	})
-	lib, err := h.deps.Scan.AddLibrary(ctx, in)
+	lib, err := h.scan.AddLibrary(ctx, in)
 	if err != nil {
 		return nil, err
 	}
@@ -129,13 +129,13 @@ func (h *handlers) CreateLibrary(ctx context.Context, req gen.CreateLibraryReque
 	return gen.CreateLibrary201JSONResponse(l), nil
 }
 
-func (h *handlers) UpdateLibrary(ctx context.Context, req gen.UpdateLibraryRequestObject) (gen.UpdateLibraryResponseObject, error) {
+func (h *libraryHandlers) UpdateLibrary(ctx context.Context, req gen.UpdateLibraryRequestObject) (gen.UpdateLibraryResponseObject, error) {
 	b := req.Body
 	ch := catalog.LibraryChange{
 		Name: b.Name, Folders: b.Folders, UseLocalMetadata: b.UseLocalMetadata, Previews: parseSchedule(b.Previews), Markers: parseSchedule(b.Markers),
 		Subtitles: parseSchedule(b.Subtitles), RefreshDays: (*int)(b.RefreshDays), MetadataLanguage: b.MetadataLanguage, ContentRatingCountry: b.ContentRatingCountry,
 	}
-	if err := h.deps.Scan.EditLibrary(ctx, req.ID, ch); err != nil {
+	if err := h.scan.EditLibrary(ctx, req.ID, ch); err != nil {
 		return nil, err
 	}
 	l, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID)
@@ -145,33 +145,33 @@ func (h *handlers) UpdateLibrary(ctx context.Context, req gen.UpdateLibraryReque
 	return gen.UpdateLibrary200JSONResponse(l), nil
 }
 
-func (h *handlers) DeleteLibrary(ctx context.Context, req gen.DeleteLibraryRequestObject) (gen.DeleteLibraryResponseObject, error) {
-	if err := h.deps.Scan.DeleteLibrary(ctx, req.ID); err != nil {
+func (h *libraryHandlers) DeleteLibrary(ctx context.Context, req gen.DeleteLibraryRequestObject) (gen.DeleteLibraryResponseObject, error) {
+	if err := h.scan.DeleteLibrary(ctx, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteLibrary202JSONResponse{}, nil
 }
 
-func (h *handlers) ScanLibrary(ctx context.Context, req gen.ScanLibraryRequestObject) (gen.ScanLibraryResponseObject, error) {
+func (h *libraryHandlers) ScanLibrary(ctx context.Context, req gen.ScanLibraryRequestObject) (gen.ScanLibraryResponseObject, error) {
 	full := req.Body != nil && deref(req.Body.Full)
-	if err := h.deps.Scan.ScanLibrary(ctx, req.ID, full); err != nil {
+	if err := h.scan.ScanLibrary(ctx, req.ID, full); err != nil {
 		return nil, err
 	}
 	return gen.ScanLibrary202JSONResponse{}, nil
 }
 
-func (h *handlers) StopLibraryScan(ctx context.Context, req gen.StopLibraryScanRequestObject) (gen.StopLibraryScanResponseObject, error) {
+func (h *libraryHandlers) StopLibraryScan(ctx context.Context, req gen.StopLibraryScanRequestObject) (gen.StopLibraryScanResponseObject, error) {
 	if _, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID); err != nil {
 		return nil, err
 	}
-	if err := h.deps.Tasks.Stop(ctx, scan.TaskScanLibraries, req.ID); err != nil {
+	if err := h.tasks.Stop(ctx, scan.TaskScanLibraries, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.StopLibraryScan204Response{}, nil
 }
 
-func (h *handlers) RefreshLibraryMetadata(ctx context.Context, req gen.RefreshLibraryMetadataRequestObject) (gen.RefreshLibraryMetadataResponseObject, error) {
-	n, err := h.deps.Identify.RefreshLibrary(ctx, req.ID)
+func (h *libraryHandlers) RefreshLibraryMetadata(ctx context.Context, req gen.RefreshLibraryMetadataRequestObject) (gen.RefreshLibraryMetadataResponseObject, error) {
+	n, err := h.identify.RefreshLibrary(ctx, req.ID)
 	if err != nil {
 		return nil, err
 	}

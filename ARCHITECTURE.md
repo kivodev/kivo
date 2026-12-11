@@ -55,7 +55,7 @@ flowchart TB
 
 ### The server
 
-The server is one Go process (`server/cmd/kivo`). It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
+The server is one Go process (`server/cmd/kivo`). `wiring.go` constructs the services and registers background tasks in display order. `server.go` starts workers and listeners, drains HTTP requests and stops the workers before closing the database. It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
 
 State lives in SQLite, opened by the pure-Go `ncruces/go-sqlite3` driver, so the server builds without cgo and cross-compiles easily. Queries are SQL files compiled by sqlc. Everything that can be rebuilt (artwork, preview thumbnails, extracted subtitles, transcode segments) lives in the cache directory and can be deleted at any time.
 
@@ -95,7 +95,7 @@ The main components:
 - **`query`** compiles work queries into SQL and answers UI reads, applying the caller's permissions, ordering and pagination. Invalid smart lists stay off Home and return no works.
 - **`tasks`** runs all background work, and **`events`** fans out live-update hints.
 - **`version`** holds the server's version and checks once a day whether a newer Kivo release is out, for the admin's notice.
-- **`api`** exposes it all over HTTP and WebSocket. It runs no SQL and holds no domain rules, though a handler may combine reads from several services into one response.
+- **`api`** exposes it all over HTTP and WebSocket. In `internal/api`, `api.go` registers routes and `handlers.go` groups the generated operations by the services they call. Handlers may combine reads from several services. They run no SQL and hold no domain rules. `media.go` serves live and offline files through the same HTTP range and cache handling. Playback checks the play ID and current grants. Downloads also require the requesting session.
 
 Tests in `internal/archtest` enforce the layers and check the imports of pure packages such as `delivery`. They also check that only `egress` makes outbound requests, each component writes only the tables and columns it owns, and only `store` begins and ends transactions.
 
