@@ -15,9 +15,11 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
+	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
@@ -38,7 +40,7 @@ type Deps struct {
 	Activity  *activity.Service
 	Query     *query.Service
 	Playback  *playback.Service
-	Downloads *playback.Downloads
+	Downloads *downloads.Service
 	Scan      *scan.Scanner
 	Identify  *identify.Identifier
 	Metadata  *metadata.Service
@@ -55,7 +57,7 @@ type Deps struct {
 	Discovery *discovery.Responder
 	// Accelerators is what the startup accelerator test found, for the
 	// transcoding settings.
-	Accelerators playback.Accelerators
+	Accelerators mediaplan.Accelerators
 	// Version is the server's version, as the server info reports it.
 	Version string
 	// Release has the newer release, if one is out, for admins' server info.

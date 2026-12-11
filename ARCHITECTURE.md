@@ -64,7 +64,9 @@ The server's packages live under `server/internal`, one component per package, a
 ```
  cmd/kivo   builds every component, wires them together, runs them
  api        HTTP, WebSocket, authentication, access, diagnostics
- serving    transcode  playback
+ serving    playback  downloads
+ planning   mediaplan
+ transcoding transcode
  pipeline   scan  metadata  identify  previews  markers  subtitles
  domain     catalog  userstate  query
  accounts   users  auth
@@ -84,7 +86,9 @@ The main components:
 - **`media`** is the typed interface to media work: probing, keyframe indexes, artwork re-encoding, transcodes and conversions. Its `ffmpeg` subpackage turns those requests into command lines and its `container` subpackage parses MP4 and Matroska.
 - **`transcode`** writes HLS playlists, runs one ffmpeg job per play, handles seeks, paces jobs and stores segments. It also runs download conversions.
 - **`delivery`** decides how to deliver each track from the source, client capabilities, quality limits and available encoders. It depends only on `media` and `id` inside the server.
-- **`playback`** chooses versions and tracks, runs plays, enforces stream limits, authorizes media requests, and plans and prepares downloads.
+- **`mediaplan`** chooses versions and tracks, checks available encoders and prepared subtitles, and builds transcode requests for both live and offline use.
+- **`playback`** runs live plays, enforces stream limits, authorizes media requests and saves progress.
+- **`downloads`** owns the download table and its background tasks. It queues, prepares, serves and prunes offline files. Neither serving package imports the other in production.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions and sidebar library pins, credentials and sessions, and watch state, lists and each account's Home layout.
 - **`query`** answers every read the UI needs, filtered by the caller's permissions.
@@ -193,7 +197,7 @@ sequenceDiagram
 
 **The capability report.** A client starts a play by reporting what the device can decode, measured on the device: each codec it plays, with ceilings such as profile, level, bit depth, resolution, channels and HDR formats, and whether it works in a whole file, inside an HLS stream, or (for subtitles) as a separate file. The report is facts, never policy. User choices (allow direct play, burn subtitles, quality) travel separately, so a decision can tell "can't" apart from "chose not to".
 
-**Selecting media.** Plays, downloads and download estimates use the same planner in `playback`. A `Selection` identifies the work and any requested version and tracks. A track can select its version. With neither specified, the planner prefers the last version played when available. An omitted subtitle follows preferences, while an explicit zero ID disables subtitles. A queued download keeps its original selections when prepared, even if preferences change.
+**Selecting media.** Plays, downloads and download estimates use the same planner in `mediaplan`. A `Selection` identifies the work and any requested version and tracks. A track can select its version. With neither specified, the planner prefers the last version played when available. An omitted subtitle follows preferences, while an explicit zero ID disables subtitles. A queued download keeps its original selections when prepared, even if preferences change.
 
 **The decision.** The server decides each track separately with `delivery.Decide`, a pure function covered by golden tests. The first rung that works wins:
 
@@ -254,7 +258,7 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
-`transcode` and `media` never choose an accelerator; `playback` does, and names the exact device in each request. Plays and downloads share `runTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
+The planner chooses an accelerator and names the device in the transcode request. Plays and downloads share `mediaplan.RunTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
 
 HDR sources are tone-mapped to SDR for transcodes, on the GPU when the accelerator supports it and on the CPU otherwise, all to the same target. A Dolby Vision file plays as Dolby Vision on a device that lists its profile, and otherwise by its base layer where that layer is HDR10, HLG or SDR. Profile 7, which can't be rewritten to a single-layer profile, is stripped to HDR10 when its video is copied.
 

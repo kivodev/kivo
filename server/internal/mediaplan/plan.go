@@ -1,4 +1,4 @@
-package playback
+package mediaplan
 
 import (
 	"cmp"
@@ -21,16 +21,21 @@ import (
 	"github.com/mmcdole/kivo/internal/userstate"
 )
 
-// planner resolves versions and tracks for plays and downloads. It reads
-// the available media and encoder capabilities without starting a job.
-type planner struct {
-	catalog    *catalog.Catalog
-	state      *userstate.Service
-	settings   *config.Store
-	subtitles  *subtitles.Service
-	transcoder *transcode.Transcoder
-	devices    Accelerators
+// Deps provides the catalog, user preferences and media capabilities used during planning.
+type Deps struct {
+	Catalog      *catalog.Catalog
+	Userstate    *userstate.Service
+	Settings     *config.Store
+	Subtitles    *subtitles.Service
+	Transcoder   *transcode.Transcoder
+	Accelerators Accelerators
 }
+
+// Planner resolves versions and tracks without starting a play or a conversion.
+type Planner struct{ deps Deps }
+
+// New returns a planner shared by live plays and offline downloads.
+func New(d Deps) *Planner { return &Planner{deps: d} }
 
 // Selection identifies the requested media. A zero Version lets the planner
 // choose a version that contains the tracks. An omitted track follows
@@ -40,42 +45,43 @@ type Selection struct {
 	AudioTrack, SubtitleTrack *id.ID
 }
 
-type planRequest struct {
-	user      id.ID
-	selection Selection
-	prefs     trackPrefs
-	input     delivery.Input // delivery constraints, before loading the source and encoders
-	cpu       bool           // the previous play failed on an accelerator
+// Request combines a media selection with the constraints of one play or download.
+type Request struct {
+	User      id.ID
+	Selection Selection
+	Prefs     Preferences
+	Input     delivery.Input // delivery constraints, before loading the source and encoders
+	CPU       bool           // the previous play failed on an accelerator
 }
 
-// A plan binds a version and its files to a delivery decision. Keep the
+// Plan binds a version and its files to a delivery decision. Keep the
 // input so the decision can be recalculated if an encoder fails.
-type plan struct {
-	work     id.ID
-	version  catalog.Version
-	files    []catalog.File
-	input    delivery.Input
-	decision delivery.Decision
+type Plan struct {
+	Work     id.ID
+	Version  catalog.Version
+	Files    []catalog.File
+	Input    delivery.Input
+	Decision delivery.Decision
 	styled   styled // the first part's styled subtitles, as last looked up
-	// cpu means the video transcode runs on the CPU, because an
+	// CPU means the video transcode runs on the CPU, because an
 	// accelerator failed it or failed the play it replaces.
-	cpu bool
+	CPU bool
 	// keyframes holds the file's keyframes, where a remux cuts it, read
 	// when the plan was made. It's nil when the file can't be remuxed
 	// or the plan wasn't made for a stream.
 	keyframes []media.Keyframe
 }
 
-// plan picks the version and decides it from the stored probe results.
+// Plan picks the version and decides it from the stored probe results.
 // Starting a play never runs ffprobe, and a file replaced since its last
 // probe is decided again. A version that doesn't belong to the work
 // returns ErrNotFound. A request that names no version plays the version
 // its chosen track belongs to, or with no track chosen, the work's default
 // version (see defaultVersion).
-func (s *planner) plan(ctx context.Context, req planRequest) (*plan, error) {
-	req.input.Encoders = s.encoders(req.cpu)
-	r := req.selection
-	versions, err := s.catalog.VersionsOf(ctx, r.Work)
+func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
+	req.Input.Encoders = s.encoders(req.CPU)
+	r := req.Selection
+	versions, err := s.deps.Catalog.VersionsOf(ctx, r.Work)
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +89,7 @@ func (s *planner) plan(ctx context.Context, req planRequest) (*plan, error) {
 	case !r.Version.IsZero():
 		versions = slices.DeleteFunc(versions, func(ver catalog.Version) bool { return ver.ID != r.Version })
 	case r.AudioTrack == nil && (r.SubtitleTrack == nil || r.SubtitleTrack.IsZero()):
-		last, err := s.state.LastVersion(ctx, req.user, r.Work)
+		last, err := s.deps.Userstate.LastVersion(ctx, req.User, r.Work)
 		if err != nil {
 			return nil, err
 		}
@@ -97,45 +103,45 @@ func (s *planner) plan(ctx context.Context, req planRequest) (*plan, error) {
 		if c == nil {
 			continue
 		}
-		if !c.decision.Playable {
-			return nil, &RefusedError{Err: ErrNotPlayable, Reason: c.decision.Refusal, Unmet: c.decision.Unmet}
+		if !c.Decision.Playable {
+			return nil, &RefusedError{Err: ErrNotPlayable, Reason: c.Decision.Refusal, Unmet: c.Decision.Unmet}
 		}
 		return c, nil
 	}
 	return nil, fmt.Errorf("%w: no version of work %s to play", ErrNotFound, r.Work) // no file is present, or no version has the chosen tracks
 }
 
-// visible reports whether a viewer may see a work.
-func (s *planner) visible(ctx context.Context, v users.Viewer, work id.ID) (bool, error) {
-	err := s.catalog.Visible(ctx, v, work)
+// Visible reports whether a viewer may see a work.
+func (s *Planner) Visible(ctx context.Context, v users.Viewer, work id.ID) (bool, error) {
+	err := s.deps.Catalog.Visible(ctx, v, work)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return false, nil
 	}
 	return err == nil, err
 }
 
-// selectedSubtitle is the subtitle track the plan selected, or the zero
+// SelectedSubtitle is the subtitle track the plan selected, or the zero
 // ID for none.
-func (c *plan) selectedSubtitle() id.ID {
-	if sub := c.input.Source.Subtitle; sub != nil {
+func (c *Plan) SelectedSubtitle() id.ID {
+	if sub := c.Input.Source.Subtitle; sub != nil {
 		return sub.Track
 	}
 	return id.ID{}
 }
 
-// selectedAudio is the audio track the plan selected, or the zero ID for
+// SelectedAudio is the audio track the plan selected, or the zero ID for
 // none.
-func (c *plan) selectedAudio() id.ID {
-	if a := c.input.Source.Audio; a != nil {
+func (c *Plan) SelectedAudio() id.ID {
+	if a := c.Input.Source.Audio; a != nil {
 		return a.ID
 	}
 	return id.ID{}
 }
 
-// accelerator is the accelerator encoding the plan's video. It's empty
+// Accelerator is the accelerator encoding the plan's video. It's empty
 // when the video isn't encoded on an accelerator.
-func (c *plan) accelerator() media.Accelerator {
-	if v, ok := c.decision.Selected(media.Video); ok && v.Transcoded() {
+func (c *Plan) Accelerator() media.Accelerator {
+	if v, ok := c.Decision.Selected(media.Video); ok && v.Transcoded() {
 		return v.Accelerator
 	}
 	return ""
@@ -156,36 +162,36 @@ func defaultVersion(versions []catalog.Version, last id.ID) []catalog.Version {
 // it would play, and their deliveries. It returns nil for a version with a
 // missing file, or without a track the request chooses. That way a chosen
 // track's ID selects its version when the request names none.
-func (s *planner) decideVersion(ctx context.Context, v catalog.Version, req planRequest) (*plan, error) {
+func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Request) (*Plan, error) {
 	files, ok, err := s.loadVersionFiles(ctx, v)
 	if err != nil || !ok {
 		return nil, err
 	}
-	src, audio, st, ok := s.buildSource(ctx, files[0], req.selection, req.prefs, req.input.Target)
+	src, audio, st, ok := s.buildSource(ctx, files[0], req.Selection, req.Prefs, req.Input.Target)
 	if !ok {
 		return nil, nil
 	}
-	c := &plan{work: req.selection.Work, version: v, files: files, styled: st, input: req.input, cpu: req.cpu}
-	c.input.Source = src
-	c.decision = delivery.Decide(c.input)
-	if req.selection.AudioTrack == nil && c.decision.Delivery != delivery.File {
+	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, Input: req.Input, CPU: req.CPU}
+	c.Input.Source = src
+	c.Decision = delivery.Decide(c.Input)
+	if req.Selection.AudioTrack == nil && c.Decision.Delivery != delivery.File {
 		c.playableAudio(audio)
 	}
 	if c.copiesVideoStream() {
-		f := c.files[0]
-		c.keyframes = s.transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
+		f := c.Files[0]
+		c.keyframes = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
 		if c.keyframes == nil {
-			c.input.Source.Remuxable = false
-			c.decision = delivery.Decide(c.input)
+			c.Input.Source.Remuxable = false
+			c.Decision = delivery.Decide(c.Input)
 		}
 	}
 	return c, nil
 }
 
-func (s *planner) loadVersionFiles(ctx context.Context, v catalog.Version) ([]catalog.File, bool, error) {
+func (s *Planner) loadVersionFiles(ctx context.Context, v catalog.Version) ([]catalog.File, bool, error) {
 	files := make([]catalog.File, 0, len(v.Parts))
 	for _, part := range v.Parts {
-		f, err := s.catalog.File(ctx, part)
+		f, err := s.deps.Catalog.File(ctx, part)
 		if err != nil {
 			return nil, false, err
 		}
@@ -197,7 +203,7 @@ func (s *planner) loadVersionFiles(ctx context.Context, v catalog.Version) ([]ca
 	return files, true, nil
 }
 
-func (s *planner) buildSource(ctx context.Context, first catalog.File, r Selection, prefs trackPrefs, target delivery.Target) (delivery.Source, []delivery.SourceTrack, styled, bool) {
+func (s *Planner) buildSource(ctx context.Context, first catalog.File, r Selection, prefs Preferences, target delivery.Target) (delivery.Source, []delivery.SourceTrack, styled, bool) {
 	src := delivery.Source{Container: first.Probe.Container, Ext: strings.ToLower(filepath.Ext(first.RelPath)), Bitrate: first.Probe.Bitrate}
 	var audio []delivery.SourceTrack
 	for _, t := range first.Tracks {
@@ -257,11 +263,11 @@ func (s *planner) buildSource(ctx context.Context, first catalog.File, r Selecti
 // copiesVideoStream reports whether the decision streams HLS with copied
 // video, which is the only path that needs container keyframes to cut
 // segments.
-func (c *plan) copiesVideoStream() bool {
-	if c.decision.Delivery != delivery.Stream {
+func (c *Plan) copiesVideoStream() bool {
+	if c.Decision.Delivery != delivery.Stream {
 		return false
 	}
-	v, ok := c.decision.Selected(media.Video)
+	v, ok := c.Decision.Selected(media.Video)
 	return ok && v.Video != nil && v.Video.Codec == media.Copy
 }
 
@@ -273,8 +279,8 @@ func (c *plan) copiesVideoStream() bool {
 // channels, up to the 5.1 a transcode would make anyway. Of several, the
 // one with the most channels wins, then E-AC-3 over AC-3, then the first
 // in the file.
-func (c *plan) playableAudio(audio []delivery.SourceTrack) {
-	in := c.input
+func (c *Plan) playableAudio(audio []delivery.SourceTrack) {
+	in := c.Input
 	a := in.Source.Audio
 	if a == nil {
 		return
@@ -295,7 +301,7 @@ func (c *plan) playableAudio(audio []delivery.SourceTrack) {
 		try := in
 		try.Source.Audio, try.Source.DefaultAudio = &audio[i], i == def
 		if d := delivery.Decide(try); d.Delivery == delivery.File {
-			c.input, c.decision = try, d
+			c.Input, c.Decision = try, d
 			return
 		}
 	}
@@ -321,9 +327,9 @@ func mediaTracks(t *delivery.SourceTrack) *media.Track {
 }
 
 // redecide updates a plan for the encoders available now.
-func (s *planner) redecide(c *plan) {
-	c.input.Encoders = s.encoders(c.cpu)
-	c.decision = delivery.Decide(c.input)
+func (s *Planner) redecide(c *Plan) {
+	c.Input.Encoders = s.encoders(c.CPU)
+	c.Decision = delivery.Decide(c.Input)
 }
 
 // spec builds a play's or a download's transcode from its decision. The
@@ -331,34 +337,34 @@ func (s *planner) redecide(c *plan) {
 // accelerator), and the audio. It may also have a subtitle to burn in, or
 // one to carry in the stream or, for a download, in the file. A download
 // also carries its other text tracks in the file.
-func (s *planner) spec(ctx context.Context, c *plan) (transcode.Spec, error) {
-	f := c.files[0]
+func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
+	f := c.Files[0]
 	spec := transcode.Spec{
 		File: transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration, Start: f.Probe.Start, Bitrate: f.Probe.Bitrate, Keyframes: c.keyframes},
 	}
-	if t, ok := c.decision.Selected(media.Subtitle); ok && t.Delivery == delivery.Burn {
+	if t, ok := c.Decision.Selected(media.Subtitle); ok && t.Delivery == delivery.Burn {
 		ref, fonts, err := s.burnIn(ctx, c, t)
 		if err != nil {
 			return spec, err
 		}
 		spec.BurnIn, spec.Fonts = ref, fonts
 	}
-	spec.Text = s.textTracks(ctx, c)
-	if t, ok := c.decision.Selected(media.Video); ok {
+	spec.Text = s.TextTracks(ctx, c)
+	if t, ok := c.Decision.Selected(media.Video); ok {
 		if t.Transcoded() {
 			spec.Accelerator = t.Accelerator
 		}
-		spec.Source, spec.VideoTrack, spec.Video = c.input.Source.Video.Track, t.Index, *t.Video
+		spec.Source, spec.VideoTrack, spec.Video = c.Input.Source.Video.Track, t.Index, *t.Video
 	}
-	if audio, ok := c.decision.Selected(media.Audio); ok {
+	if audio, ok := c.Decision.Selected(media.Audio); ok {
 		out := media.AudioOut{Track: audio.Index, Out: *audio.Audio}
-		if src := c.input.Source.Audio; src != nil {
+		if src := c.Input.Source.Audio; src != nil {
 			out.Source, out.SourceChannels, out.Language = src.Codec, src.Channels, src.Language
 			spec.AudioTitle = cmp.Or(src.Title, src.Language)
 		}
 		spec.Audio = []media.AudioOut{out}
 	}
-	spec.MuxedAudio = c.input.Caps.Stream.MuxedAudio
+	spec.MuxedAudio = c.Input.Caps.Stream.MuxedAudio
 	return spec, nil
 }
 

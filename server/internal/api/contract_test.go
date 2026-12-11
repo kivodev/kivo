@@ -16,6 +16,7 @@ import (
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
 )
@@ -119,7 +120,7 @@ func TestPlayTracksOnTheWire(t *testing.T) {
 		{Type: media.Subtitle, Track: ass, Index: 4, Selected: true, Delivery: delivery.External, Codec: "ass"},
 		{Type: media.Subtitle, Index: -1, Delivery: delivery.None},
 	}}
-	externals := []playback.ExternalSubtitle{{Track: ass, Format: media.ASS, Name: ass.String() + ".ass", Fonts: []string{"ab"}, Ready: true}}
+	externals := []mediaplan.ExternalSubtitle{{Track: ass, Format: media.ASS, Name: ass.String() + ".ass", Fonts: []string{"ab"}, Ready: true}}
 	got := playTracks(d, externals, playMedia, play)
 	want := []gen.PlayTrack{
 		{TrackID: video.String(), Type: gen.TrackTypeVideo, Selected: ptr(true), Delivery: ptr(gen.TrackDeliveryStream), Codec: ptr("h264"),

@@ -5,6 +5,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
@@ -107,7 +108,7 @@ func (s *Service) reserveTranscode() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if limit > 0 && s.videoTranscodesLocked() >= limit {
-		return &RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseTranscodeLimit}
+		return &mediaplan.RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseTranscodeLimit}
 	}
 	s.reserved++
 	return nil

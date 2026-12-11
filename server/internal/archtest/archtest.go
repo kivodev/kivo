@@ -75,10 +75,10 @@ var layers = []layer{
 		"scan", "metadata", "identify", "previews", "markers", "subtitles",
 	}},
 
-	// Serving: transcoding jobs, live playback sessions, and offline downloads.
-	{"serving", []string{
-		"transcode", "playback",
-	}},
+	// Media planning and job execution shared by plays and downloads.
+	{"transcoding", []string{"transcode"}},
+	{"planning", []string{"mediaplan"}},
+	{"serving", []string{"playback", "downloads"}},
 
 	// API: HTTP and WebSocket transport, authentication/access checks, and wire conversion.
 	{"api", []string{
@@ -128,7 +128,7 @@ var owns = map[string][]string{
 	"markers":   {"media_marker", "marker_file"},
 	"previews":  {"preview_file"},
 	"subtitles": {"subtitle_file"},
-	"playback":  {"download"},
+	"downloads": {"download"},
 }
 
 // violation is one broken rule, printed as "file: message".
@@ -317,6 +317,11 @@ func checkImport(file, imp string, layers []layer, at int) (violation, bool) {
 	rest, ok := internal(imp)
 	if !ok {
 		return violation{}, false
+	}
+	// Live plays and offline downloads have independent lifecycles.
+	from, to := component(file), component(rest)
+	if (from == "playback" && to == "downloads") || (from == "downloads" && to == "playback") {
+		return violation{file, fmt.Sprintf("%s may not import %s", from, imp)}, true
 	}
 	if rest == ffmpeg && !strings.HasPrefix(file, ffmpeg+"/") {
 		return violation{file, fmt.Sprintf("only cmd/kivo may import %s", imp)}, true

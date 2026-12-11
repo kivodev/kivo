@@ -1,4 +1,4 @@
-package playback
+package downloads
 
 import (
 	"context"
@@ -18,6 +18,8 @@ import (
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
+	"github.com/mmcdole/kivo/internal/mediaplan/plantest"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/tasks"
@@ -25,28 +27,59 @@ import (
 	"github.com/mmcdole/kivo/internal/users"
 )
 
+var ctx = context.Background()
+
+type fixture struct {
+	Viewer users.Viewer
+	*plantest.Fixture
+	dl     *Service
+	runner *tasks.Runner
+}
+
+func (f *fixture) currentViewer() users.Viewer {
+	f.T.Helper()
+	v, err := f.Users.Viewer(ctx, f.Caller.User)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	return v
+}
+
+func newFixture(t *testing.T, free uint64) *fixture {
+	t.Helper()
+	f := &fixture{Fixture: plantest.New(t, free)}
+	f.Viewer = f.currentViewer()
+	f.dl = f.service(plantest.Discard{})
+	return f
+}
+
+func (f *fixture) service(r tasks.Enqueuer) *Service {
+	return New(f.Builder.DB, Deps{Planner: f.Planner(), Users: f.Users, Events: f.Bus, Catalog: f.Builder.Catalog,
+		Activity: f.Activity, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Markers: f.Markers, Tasks: r})
+}
+
 // iPhone is what an iPhone plays offline: MP4, H.264 and HEVC with HDR,
 // AAC and Dolby Digital. It draws WebVTT and ASS itself.
-var iPhone = alike([]string{"mp4"}, true, []delivery.VideoEntry{safari.Video[0], safari.Video[1]},
+var iPhone = plantest.Alike([]string{"mp4"}, true, []delivery.VideoEntry{plantest.Safari.Video[0], plantest.Safari.Video[1]},
 	[]delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}, {Codec: "ac3", MaxChannels: 2}, {Codec: "eac3", MaxChannels: 2}},
-	vttFile, assFile)
+	plantest.VTTFile, plantest.ASSFile)
 
 // downloads gives the fixture's service a task runner that prepares
 // downloads and runs until the test ends.
 func (f *fixture) downloads() {
-	f.t.Helper()
+	f.T.Helper()
 	stop := f.runTasks()
-	f.t.Cleanup(stop)
+	f.T.Cleanup(stop)
 }
 
 // runTasks gives the fixture a new service and a task runner with its
 // tasks. It returns a function that stops the runner and waits for it,
 // the way a stopping server does.
 func (f *fixture) runTasks() (stop func()) {
-	f.t.Helper()
-	r := tasks.New(f.b.DB, f.cfg, events.NewBus(), tasks.Options{})
-	f.svc, f.runner = New(f.b.DB, f.deps()), r
-	f.dl = NewDownloads(f.svc, r)
+	f.T.Helper()
+	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
+	f.runner = r
+	f.dl = f.service(r)
 	for _, t := range f.dl.Tasks() {
 		r.Add(t)
 	}
@@ -62,7 +95,7 @@ func (f *fixture) heardDownloads(user id.ID) bool {
 	deadline := time.After(3 * time.Second)
 	for {
 		select {
-		case e := <-f.sub.C():
+		case e := <-f.Sub.C():
 			if e.Kind == events.DownloadsChanged && e.Scope.User == user {
 				return true
 			}
@@ -72,32 +105,32 @@ func (f *fixture) heardDownloads(user id.ID) bool {
 	}
 }
 
-func (f *fixture) download(work id.ID, quality string) (DownloadStatus, error) {
-	return f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: work, Caps: iPhone, Quality: quality})
+func (f *fixture) download(work id.ID, quality string) (Status, error) {
+	return f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: work, Caps: iPhone, Quality: quality})
 }
 
-func (f *fixture) mustDownload(work id.ID, quality string) DownloadStatus {
-	f.t.Helper()
+func (f *fixture) mustDownload(work id.ID, quality string) Status {
+	f.T.Helper()
 	d, err := f.download(work, quality)
 	if err != nil {
-		f.t.Fatal(err)
+		f.T.Fatal(err)
 	}
 	return d
 }
 
 // await waits for a download to reach a state.
-func (f *fixture) await(download id.ID, want DownloadState) DownloadStatus {
-	f.t.Helper()
+func (f *fixture) await(download id.ID, want State) Status {
+	f.T.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-		d, err := f.dl.Status(ctx, f.p, download)
+		d, err := f.dl.Status(ctx, f.Caller, download)
 		if err != nil {
-			f.t.Fatal(err)
+			f.T.Fatal(err)
 		}
 		if d.State == want {
 			return d
 		}
 		if time.Now().After(deadline) {
-			f.t.Fatalf("download %+v, want %s", d, want)
+			f.T.Fatalf("download %+v, want %s", d, want)
 		}
 	}
 }
@@ -105,41 +138,41 @@ func (f *fixture) await(download id.ID, want DownloadState) DownloadStatus {
 // onDisk writes a file's content where the catalog says it is, after
 // moving its library's folder to a temporary one.
 func (f *fixture) onDisk(file id.ID, content string) {
-	f.t.Helper()
-	f.exec("UPDATE library_folder SET path = ? WHERE id = (SELECT folder_id FROM media_file WHERE id = ?)", f.t.TempDir(), file)
-	cf, err := f.b.Catalog.File(ctx, file)
+	f.T.Helper()
+	f.Exec("UPDATE library_folder SET path = ? WHERE id = (SELECT folder_id FROM media_file WHERE id = ?)", f.T.TempDir(), file)
+	cf, err := f.Builder.Catalog.File(ctx, file)
 	if err != nil {
-		f.t.Fatal(err)
+		f.T.Fatal(err)
 	}
 	p := cf.Path()
 	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-		f.t.Fatal(err)
+		f.T.Fatal(err)
 	}
 	if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-		f.t.Fatal(err)
+		f.T.Fatal(err)
 	}
 }
 
 // sized sets a file's size, the way a scan records it.
 func (f *fixture) sized(file id.ID, size int64) {
-	f.exec("UPDATE media_file SET size = ? WHERE id = ?", size, file)
+	f.Exec("UPDATE media_file SET size = ? WHERE id = ?", size, file)
 }
 
 func TestADownloadIsTheOriginalOrAConversion(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
 	// 3 Mbps over two hours is under 1080p's estimate.
-	small := f.movie("Heat", "mp4", 3_000_000)
+	small := f.Movie("Heat", "mp4", 3_000_000)
 	f.onDisk(small.File, "the movie")
 	d := f.mustDownload(small.Work, "high")
-	if d.State != DownloadReady || d.Decision.Delivery != delivery.File || d.Quality != "high" {
+	if d.State != Ready || d.Decision.Delivery != delivery.File || d.Quality != "high" {
 		t.Fatalf("an mp4 smaller than the estimate: %+v", d)
 	}
 	// Its size and ETag come from the file on disk.
 	if p := d.Parts[0]; p.Size != int64(len("the movie")) || p.ETag == "" || p.SHA256 != "" || d.Size != p.Size || !d.SizeExact {
 		t.Fatalf("the original's part: %+v", d.Parts)
 	}
-	file, err := f.dl.File(ctx, f.v, d.ID, 0)
+	file, err := f.dl.File(ctx, f.Viewer, d.ID, 0)
 	if err != nil || file.Type != "video/mp4" || file.ETag != d.Parts[0].ETag {
 		t.Fatalf("the original: %+v %v", file, err)
 	}
@@ -150,56 +183,56 @@ func TestADownloadIsTheOriginalOrAConversion(t *testing.T) {
 		t.Fatalf("asked again: %s, then %s", d.ID, again.ID)
 	}
 
-	mkv := f.movie("Ronin", "mkv", 3_000_000)
+	mkv := f.Movie("Ronin", "mkv", 3_000_000)
 	d = f.mustDownload(mkv.Work, "high")
 	if d.Decision.Delivery != delivery.Conversion || d.Decision.Summary() != delivery.DirectStream {
 		t.Fatalf("an mkv for AVPlayer: %+v", d.Decision)
 	}
-	if _, err := f.dl.File(ctx, f.v, d.ID, 0); err != nil && !errors.Is(err, ErrNotReady) {
+	if _, err := f.dl.File(ctx, f.Viewer, d.ID, 0); err != nil && !errors.Is(err, mediaplan.ErrNotReady) {
 		t.Fatalf("before it's ready: %v", err)
 	}
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, Ready)
 	p := d.Parts[0]
 	if p.Size == 0 || len(p.SHA256) != 64 || p.ETag != `"`+p.SHA256+`"` || d.Size != p.Size || !d.SizeExact || d.Expires.Before(time.Now().Add(6*24*time.Hour)) {
 		t.Fatalf("ready: %+v", d)
 	}
-	file, err = f.dl.File(ctx, f.v, d.ID, 0)
+	file, err = f.dl.File(ctx, f.Viewer, d.ID, 0)
 	if err != nil || file.Type != "video/mp4" || file.ETag != p.ETag {
 		t.Fatalf("file: %+v %v", file, err)
 	}
 	if b, _ := os.ReadFile(file.Path); !strings.HasSuffix(string(b), " as copy") {
 		t.Fatalf("converted %q", b)
 	}
-	if entries, _ := os.ReadDir(f.tcDir); len(entries) != 0 {
+	if entries, _ := os.ReadDir(f.TranscodeDir); len(entries) != 0 {
 		t.Fatalf("a conversion touched the plays' segments: %v", entries)
 	}
-	if _, err := f.dl.File(ctx, f.v, d.ID, 1); !errors.Is(err, ErrNotFound) {
+	if _, err := f.dl.File(ctx, f.Viewer, d.ID, 1); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("no second part: %v", err)
 	}
 }
 
 func TestDownloadsArePreparedOneAtATimeInLine(t *testing.T) {
 	f := newFixture(t, 0)
-	f.media.hold = make(chan struct{})
+	f.Media.Hold = make(chan struct{})
 	f.downloads()
-	a := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
-	b := f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
-	c := f.mustDownload(f.movie("Thief", "mkv", 1).Work, "high")
-	f.await(a.ID, DownloadPreparing)
-	if got := f.await(b.ID, DownloadQueued); got.Progress != 0 || got.Remaining != 0 {
+	a := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	b := f.mustDownload(f.Movie("Ronin", "mkv", 1).Work, "high")
+	c := f.mustDownload(f.Movie("Thief", "mkv", 1).Work, "high")
+	f.await(a.ID, Preparing)
+	if got := f.await(b.ID, Queued); got.Progress != 0 || got.Remaining != 0 {
 		t.Fatalf("second in line: %+v", got)
 	}
-	f.await(c.ID, DownloadQueued)
-	if !f.heardDownloads(f.p.User) {
+	f.await(c.ID, Queued)
+	if !f.heardDownloads(f.Caller.User) {
 		t.Fatal("the user didn't hear its downloads move")
 	}
-	if _, err := f.start(f.hdrMovie("Arrival").Work, lan); err != nil {
+	if err := f.streamMovie(t, "Arrival"); err != nil {
 		t.Fatalf("a stream beside a converting download: %v", err)
 	}
 
 	// Removing the first download stops it, and the next one takes its
 	// place. Its conversion has stopped by the time Delete returns.
-	if err := f.dl.Delete(ctx, f.p, a.ID); err != nil {
+	if err := f.dl.Delete(ctx, f.Caller, a.ID); err != nil {
 		t.Fatal(err)
 	}
 	f.dl.mu.Lock()
@@ -208,22 +241,22 @@ func TestDownloadsArePreparedOneAtATimeInLine(t *testing.T) {
 	if still {
 		t.Fatal("removed, its preparation is still running")
 	}
-	if _, err := f.dl.Status(ctx, f.p, a.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.dl.Status(ctx, f.Caller, a.ID); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("removed: %v", err)
 	}
-	f.await(b.ID, DownloadPreparing)
-	f.await(c.ID, DownloadQueued)
-	close(f.media.hold)
-	f.await(b.ID, DownloadReady)
-	f.await(c.ID, DownloadReady)
+	f.await(b.ID, Preparing)
+	f.await(c.ID, Queued)
+	close(f.Media.Hold)
+	f.await(b.ID, Ready)
+	f.await(c.ID, Ready)
 	var converted []string
-	for _, r := range f.media.converts {
+	for _, r := range f.Media.Converts {
 		converted = append(converted, filepath.Base(filepath.Dir(r.Path)))
 	}
 	if !slices.Equal(converted, []string{"Heat (2000)", "Ronin (2000)", "Thief (2000)"}) {
 		t.Fatalf("converted in the order %v", converted)
 	}
-	if names, _ := f.tc.Downloads(); len(names) != 2 {
+	if names, _ := f.Transcoder.Downloads(); len(names) != 2 {
 		t.Fatalf("cache/downloads holds %v", names)
 	}
 }
@@ -232,36 +265,36 @@ func TestDownloadsArePreparedOneAtATimeInLine(t *testing.T) {
 // starts next, but not another user whose download is still in line.
 func TestASettledDownloadTellsOnlyItsUser(t *testing.T) {
 	f := newFixture(t, 0)
-	f.media.hold = make(chan struct{})
-	defer close(f.media.hold)
+	f.Media.Hold = make(chan struct{})
+	defer close(f.Media.Hold)
 	f.downloads()
 	m, sub := f.subtitled()
 	hold := make(chan struct{})
-	f.extractions.set(nil, hold)
-	a, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
+	f.Extractions.Set(nil, hold)
+	a, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
-	f.await(a.ID, DownloadPreparing)
-	f.await(b.ID, DownloadQueued)
+	b := f.mustDownload(f.Movie("Ronin", "mkv", 1).Work, "high")
+	f.await(a.ID, Preparing)
+	f.await(b.ID, Queued)
 
 	// Another user's download waits behind both.
 	var friend id.ID
-	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
-		u, err := f.users.CreateUser(ctx, tx, users.NewUser{Username: "friend", Grants: users.Grants{All: true}})
+	f.Builder.Write(func(ctx context.Context, tx *store.Tx) error {
+		u, err := f.Users.CreateUser(ctx, tx, users.NewUser{Username: "friend", Grants: users.Grants{All: true}})
 		friend = u.ID
 		return err
 	})
-	f.exec(`INSERT INTO download (id, user_id, session_id, work_id, version_id, request, delivered, state, created_at, queued_at)
+	f.Exec(`INSERT INTO download (id, user_id, session_id, work_id, version_id, request, delivered, state, created_at, queued_at)
 		SELECT ?, ?, session_id, work_id, version_id, request, delivered, 'queued', created_at, queued_at + 3600000 FROM download WHERE id = ?`,
 		id.New(), friend, b.ID)
-	f.published(events.DownloadsChanged)
+	f.Published(events.DownloadsChanged)
 
 	close(hold)
-	f.await(a.ID, DownloadReady)
-	f.await(b.ID, DownloadPreparing)
-	if !f.heardDownloads(f.p.User) {
+	f.await(a.ID, Ready)
+	f.await(b.ID, Preparing)
+	if !f.heardDownloads(f.Caller.User) {
 		t.Fatal("the user didn't hear its downloads move")
 	}
 	if f.heardDownloads(friend) {
@@ -288,13 +321,17 @@ func TestAPreparingDownloadSaysHowLongItHasLeft(t *testing.T) {
 func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
-	a := f.await(f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high").ID, DownloadReady)
-	b := f.await(f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high").ID, DownloadReady)
-	fa, _ := f.dl.File(ctx, f.v, a.ID, 0)
-	fb, _ := f.dl.File(ctx, f.v, b.ID, 0)
+	a := f.await(f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high").ID, Ready)
+	b := f.await(f.mustDownload(f.Movie("Ronin", "mkv", 1).Work, "high").ID, Ready)
+	fa, _ := f.dl.File(ctx, f.Viewer, a.ID, 0)
+	fb, _ := f.dl.File(ctx, f.Viewer, b.ID, 0)
 
-	// A play's expiry doesn't affect the download.
-	f.svc.endExpired(ctx)
+	// Ending a stream and pruning leave a ready conversion intact.
+	t.Run("stream", func(t *testing.T) {
+		if err := f.streamMovie(t, "Arrival"); err != nil {
+			t.Fatal(err)
+		}
+	})
 	if err := f.dl.Prune(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +340,7 @@ func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 	}
 
 	// The device has every file, so the server deletes its copy.
-	if err := f.dl.Delete(ctx, f.p, a.ID); err != nil {
+	if err := f.dl.Delete(ctx, f.Caller, a.ID); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Dir(fa.Path)); !errors.Is(err, os.ErrNotExist) {
@@ -312,7 +349,7 @@ func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 
 	// Seven days after the download is ready, the prune deletes it, along
 	// with any conversion that has no download.
-	f.exec("UPDATE download SET settled_at = ?", time.Now().Add(-keepDownload-time.Hour).UnixMilli())
+	f.Exec("UPDATE download SET settled_at = ?", time.Now().Add(-keepDownload-time.Hour).UnixMilli())
 	stray := filepath.Join(filepath.Dir(filepath.Dir(fb.Path)), id.New().String())
 	if err := os.Mkdir(stray, 0o755); err != nil {
 		t.Fatal(err)
@@ -320,64 +357,64 @@ func TestAReadyConversionIsKeptUntilFetchedOrExpired(t *testing.T) {
 	if err := f.dl.Prune(ctx); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.dl.Status(ctx, f.p, b.ID); !errors.Is(err, ErrNotFound) {
+	if _, err := f.dl.Status(ctx, f.Caller, b.ID); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("expired: %v", err)
 	}
-	if names, _ := f.tc.Downloads(); len(names) != 0 {
+	if names, _ := f.Transcoder.Downloads(); len(names) != 0 {
 		t.Fatalf("cache/downloads holds %v", names)
 	}
 }
 
 func TestADownloadSurvivesARestart(t *testing.T) {
 	f := newFixture(t, 0)
-	f.media.hold = make(chan struct{})
+	f.Media.Hold = make(chan struct{})
 	stop := f.runTasks()
-	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
-	f.await(d.ID, DownloadPreparing)
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	f.await(d.ID, Preparing)
 
 	// The server stops partway through.
 	stop()
-	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadQueued {
+	if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Queued {
 		t.Fatalf("stopped part way: %+v", got)
 	}
-	if names, _ := f.tc.Downloads(); len(names) != 0 {
+	if names, _ := f.Transcoder.Downloads(); len(names) != 0 {
 		t.Fatalf("a conversion cut short left %v", names)
 	}
 
 	// After the restart, its preparation starts again on its own.
-	f.media.hold = nil
+	f.Media.Hold = nil
 	f.downloads()
-	got := f.await(d.ID, DownloadReady)
-	if got.Parts[0].SHA256 == "" || len(f.media.converts) != 2 {
-		t.Fatalf("after a restart: %+v, %d conversions", got, len(f.media.converts))
+	got := f.await(d.ID, Ready)
+	if got.Parts[0].SHA256 == "" || len(f.Media.Converts) != 2 {
+		t.Fatalf("after a restart: %+v, %d conversions", got, len(f.Media.Converts))
 	}
 }
 
 func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
-	f.media.fail = media.ErrEncoderFailed
-	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
-	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseTranscodeFailed {
+	f.Media.Fail = media.ErrEncoderFailed
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	if got := f.await(d.ID, Failed); got.Reason != delivery.RefuseTranscodeFailed {
 		t.Fatalf("failed: %+v", got)
 	}
-	if _, err := f.dl.File(ctx, f.v, d.ID, 0); !errors.Is(err, ErrNotReady) {
+	if _, err := f.dl.File(ctx, f.Viewer, d.ID, 0); !errors.Is(err, mediaplan.ErrNotReady) {
 		t.Fatalf("a failed conversion's file: %v", err)
 	}
-	f.media.mu.Lock()
-	f.media.fail = nil
-	f.media.mu.Unlock()
-	again, err := f.dl.Retry(ctx, f.p, f.v, d.ID)
-	if err != nil || again.ID != d.ID || again.State == DownloadFailed || again.Reason != "" {
+	f.Media.Mu.Lock()
+	f.Media.Fail = nil
+	f.Media.Mu.Unlock()
+	again, err := f.dl.Retry(ctx, f.Caller, f.Viewer, d.ID)
+	if err != nil || again.ID != d.ID || again.State == Failed || again.Reason != "" {
 		t.Fatalf("retried: %+v %v", again, err)
 	}
-	f.await(d.ID, DownloadReady)
+	f.await(d.ID, Ready)
 
 	// A full disk is reported as the reason.
-	f.tc = mustTranscoder(t, f.media, 1<<20)
+	f.Transcoder = mustTranscoder(t, f.Media, 1<<20)
 	f.downloads()
-	d = f.mustDownload(f.movie("Ronin", "mkv", 1).Work, "high")
-	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseStorageFull {
+	d = f.mustDownload(f.Movie("Ronin", "mkv", 1).Work, "high")
+	if got := f.await(d.ID, Failed); got.Reason != delivery.RefuseStorageFull {
 		t.Fatalf("a full disk: %+v", got)
 	}
 }
@@ -387,23 +424,23 @@ func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
 // another quality or with other tracks, is a download of its own.
 func TestAskingAgainWithOtherCapabilitiesReturnsTheSameDownload(t *testing.T) {
 	f := newFixture(t, 0)
-	f.media.hold = make(chan struct{})
+	f.Media.Hold = make(chan struct{})
 	f.downloads()
-	defer close(f.media.hold)
+	defer close(f.Media.Hold)
 	m, sub := f.subtitled()
 	d := f.mustDownload(m.Work, "standard")
 	updated := iPhone
 	updated.Audio = append(slices.Clone(iPhone.Audio), delivery.AudioEntry{Codec: "flac", MaxChannels: 2})
-	again, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, Caps: updated, Quality: "standard"})
+	again, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: m.Work, Caps: updated, Quality: "standard"})
 	if err != nil || again.ID != d.ID {
 		t.Fatalf("asked again after an update: %s, then %s %v", d.ID, again.ID, err)
 	}
-	for name, r := range map[string]DownloadRequest{
+	for name, r := range map[string]Request{
 		"quality":  {Work: m.Work, Caps: iPhone, Quality: "high"},
 		"subtitle": {Work: m.Work, Caps: iPhone, Quality: "standard", SubtitleTrack: &sub},
 		"settings": {Work: m.Work, Caps: iPhone, Quality: "standard", Settings: delivery.Settings{BurnSubtitles: true}},
 	} {
-		if other, err := f.dl.Request(ctx, f.p, f.v, r); err != nil || other.ID == d.ID {
+		if other, err := f.dl.Request(ctx, f.Caller, f.Viewer, r); err != nil || other.ID == d.ID {
 			t.Errorf("asked with another %s: %s, then %s %v", name, d.ID, other.ID, err)
 		}
 	}
@@ -413,20 +450,18 @@ func TestAskingAgainWithOtherCapabilitiesReturnsTheSameDownload(t *testing.T) {
 // it was asked for, though its user prefers others by then.
 func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	f := newFixture(t, 0)
-	f.svc = New(f.b.DB, f.deps()) // the test prepares it by hand below
-	f.dl = NewDownloads(f.svc, discard{})
 	a := f.dualAudioEpisode()
-	f.extract(a.file, "", false)
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: a.work, Caps: tv, Quality: "standard"})
-	if err != nil || d.State != DownloadQueued || selectedOf(d.Decision, media.Audio) != a.eng || selectedOf(d.Decision, media.Subtitle) != a.signs {
+	f.Extract(a.file, "", false)
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: a.work, Caps: tv, Quality: "standard"})
+	if err != nil || d.State != Queued || selectedOf(d.Decision, media.Audio) != a.eng || selectedOf(d.Decision, media.Subtitle) != a.signs {
 		t.Fatalf("asked with no preference: %+v %v", d, err)
 	}
 	audio, subtitles, mode := "ja", "fr", users.SubtitlesAlways
 	change := users.PlaybackChange{AudioLanguage: &audio, SubtitleLanguage: &subtitles, SubtitleMode: &mode}
-	if err := f.users.EditPreferences(ctx, f.v, users.PreferencesChange{Playback: &change}); err != nil {
+	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &change}); err != nil {
 		t.Fatal(err)
 	}
-	pref, err := f.svc.Preferred(ctx, f.viewer(), a.work)
+	pref, err := f.playback().Preferred(ctx, f.currentViewer(), a.work)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +473,7 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	got := f.await(d.ID, DownloadReady)
+	got := f.await(d.ID, Ready)
 	if selectedOf(got.Decision, media.Audio) != a.eng || selectedOf(got.Decision, media.Subtitle) != a.signs {
 		t.Fatalf("prepared with audio %v and subtitle %v, want the English %v and its signs %v",
 			selectedOf(got.Decision, media.Audio), selectedOf(got.Decision, media.Subtitle), a.eng, a.signs)
@@ -449,14 +484,14 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 
 	// Subtitles chosen off stay off.
 	off := id.ID{}
-	d, err = f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: a.work, SubtitleTrack: &off, Caps: tv, Quality: "standard"})
+	d, err = f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: a.work, SubtitleTrack: &off, Caps: tv, Quality: "standard"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadReady); selectedOf(got.Decision, media.Subtitle) != off {
+	if got := f.await(d.ID, Ready); selectedOf(got.Decision, media.Subtitle) != off {
 		t.Fatalf("subtitles off, prepared with %v", selectedOf(got.Decision, media.Subtitle))
 	}
 }
@@ -465,14 +500,12 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 // file couldn't be read.
 func TestADownloadWhoseVersionIsGoneFails(t *testing.T) {
 	f := newFixture(t, 0)
-	f.svc = New(f.b.DB, f.deps())
-	f.dl = NewDownloads(f.svc, discard{})
-	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
-	f.exec("UPDATE download SET version_id = ?", id.New()) // as if the version was replaced by another
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	f.Exec("UPDATE download SET version_id = ?", id.New()) // as if the version was replaced by another
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseSourceUnreadable {
+	if got := f.await(d.ID, Failed); got.Reason != delivery.RefuseSourceUnreadable {
 		t.Fatalf("its version gone: %+v", got)
 	}
 }
@@ -480,9 +513,8 @@ func TestADownloadWhoseVersionIsGoneFails(t *testing.T) {
 func TestADownloadIsAskedForOnceItsRowCommits(t *testing.T) {
 	f := newFixture(t, 0)
 	asked := &asks{f: f}
-	f.svc = New(f.b.DB, f.deps())
-	f.dl = NewDownloads(f.svc, asked)
-	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
+	f.dl = f.service(asked)
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
 	if got := asked.list(); len(got) != 1 || got[0] != TaskPrepareDownloads+" "+d.ID.String()+" seen" {
 		t.Fatalf("asked %v", got)
 	}
@@ -495,15 +527,13 @@ func TestADownloadIsAskedForOnceItsRowCommits(t *testing.T) {
 
 func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
 	f := newFixture(t, 0)
-	f.svc = New(f.b.DB, f.deps()) // the test runs each pass by hand below
-	f.dl = NewDownloads(f.svc, discard{})
-	f.media.fail = media.ErrSourceUnreadable
-	d := f.mustDownload(f.movie("Heat", "mkv", 1).Work, "high")
+	f.Media.Fail = media.ErrSourceUnreadable
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
 	for try := 1; try < downloadAttempts; try++ {
 		if err := f.dl.prepare(ctx, d.ID); !errors.Is(err, media.ErrSourceUnreadable) {
 			t.Fatalf("try %d: %v", try, err)
 		}
-		if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadQueued {
+		if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Queued {
 			t.Fatalf("waiting for a later pass after try %d: %+v", try, got)
 		}
 		if open, _ := f.dl.q.OpenDownloads(ctx); !slices.Contains(open, d.ID) {
@@ -513,18 +543,13 @@ func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
 		t.Fatalf("the last try: %v", err)
 	}
-	if got, _ := f.dl.Status(ctx, f.p, d.ID); got.State != DownloadFailed || got.Reason != delivery.RefuseSourceUnreadable {
+	if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Failed || got.Reason != delivery.RefuseSourceUnreadable {
 		t.Fatalf("after the last try: %+v", got)
 	}
 	if open, _ := f.dl.q.OpenDownloads(ctx); slices.Contains(open, d.ID) {
 		t.Fatalf("a failed download is still pending: %v", open)
 	}
 }
-
-// discard drops every request, so a test can run a task's items by hand.
-type discard struct{}
-
-func (discard) Enqueue(string, ...id.ID) {}
 
 // asks records each request, with whether the download was already
 // readable outside the transaction that created it.
@@ -556,8 +581,8 @@ func (a *asks) list() []string {
 // free.
 func mustTranscoder(t *testing.T, m transcode.Media, free uint64) *transcode.Transcoder {
 	t.Helper()
-	opt := freeSpace(free)
-	opt.Keys = every2s{}
+	opt := plantest.FreeSpace(free)
+	opt.Keys = plantest.Every2s{}
 	tc, err := transcode.New(transcode.Deps{Media: m, Dir: t.TempDir(), Downloads: t.TempDir()}, opt)
 	if err != nil {
 		t.Fatal(err)
@@ -569,14 +594,14 @@ func mustTranscoder(t *testing.T, m transcode.Media, free uint64) *transcode.Tra
 // the movie and the track. An iPhone downloads the movie as the original,
 // with the track as a WebVTT file.
 func (f *fixture) subtitled() (catalogtest.Item, id.ID) {
-	f.t.Helper()
-	m := f.b.Movie(f.folder, "Heat", 1995)
-	f.probeWith(m.File, "mp4", 2*time.Hour, 1_000_000,
+	f.T.Helper()
+	m := f.Builder.Movie(f.Folder, "Heat", 1995)
+	f.ProbeWith(m.File, "mp4", 2*time.Hour, 1_000_000,
 		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Profile: "High", Width: 1920, Height: 1080, BitDepth: 8},
 		media.Track{Index: 1, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true},
 		media.Track{Index: 2, Kind: media.Subtitle, Codec: "subrip", Language: "eng"},
 	)
-	file, _ := f.b.Catalog.File(ctx, m.File)
+	file, _ := f.Builder.Catalog.File(ctx, m.File)
 	return m, file.Tracks[2].ID
 }
 
@@ -589,15 +614,15 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 	hold := make(chan struct{})
 	release := sync.OnceFunc(func() { close(hold) })
 	defer release()
-	f.extractions.set(nil, hold)
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
+	f.Extractions.Set(nil, hold)
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if d.Decision.Delivery != delivery.File || d.State == DownloadReady || selectedOf(d.Decision, media.Subtitle) != sub {
+	if d.Decision.Delivery != delivery.File || d.State == Ready || selectedOf(d.Decision, media.Subtitle) != sub {
 		t.Fatalf("the original, its subtitle to extract: %+v", d)
 	}
-	f.await(d.ID, DownloadPreparing)
+	f.await(d.ID, Preparing)
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		// The download reports its step. The runner counts the downloads.
 		if items := f.runner.Items(TaskPrepareDownloads); len(items) == 1 && items[0].Step == StepExtractSubtitles {
@@ -611,14 +636,14 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 		}
 	}
 	release()
-	d = f.await(d.ID, DownloadReady)
-	if i := slices.IndexFunc(d.ExternalSubtitles, func(s ExternalSubtitle) bool { return s.Track == sub }); i < 0 || !d.ExternalSubtitles[i].Ready || d.ExternalSubtitles[i].Format != "vtt" {
+	d = f.await(d.ID, Ready)
+	if i := slices.IndexFunc(d.ExternalSubtitles, func(s mediaplan.ExternalSubtitle) bool { return s.Track == sub }); i < 0 || !d.ExternalSubtitles[i].Ready || d.ExternalSubtitles[i].Format != "vtt" {
 		t.Fatalf("its subtitle: %+v", d.ExternalSubtitles)
 	}
-	if _, err := f.dl.Subtitle(ctx, f.v, d.ID, d.ExternalSubtitles[0].Name); err != nil {
+	if _, err := f.dl.Subtitle(ctx, f.Viewer, d.ID, d.ExternalSubtitles[0].Name); err != nil {
 		t.Fatal(err)
 	}
-	if n, asked := f.extractions.count(), f.requested.take(); n != 1 || len(asked) != 0 {
+	if n, asked := f.Extractions.Count(), f.Requested.Take(); n != 1 || len(asked) != 0 {
 		t.Fatalf("extracted %d times, asked for %v", n, asked)
 	}
 }
@@ -631,31 +656,31 @@ func TestADownloadOfUnextractableSubtitlesDoesntWait(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
 	m, sub := f.subtitled()
-	f.extractions.set(&media.Error{Op: "x", Kind: media.ErrUnsupported}, nil)
-	if err := f.subtitles.Prepare(ctx, m.File); !errors.Is(err, subtitles.ErrUnextractable) {
+	f.Extractions.Set(&media.Error{Op: "x", Kind: media.ErrUnsupported}, nil)
+	if err := f.Subtitles.Prepare(ctx, m.File); !errors.Is(err, subtitles.ErrUnextractable) {
 		t.Fatalf("prepare: %v", err)
 	}
-	f.extractions.set(nil, nil)
+	f.Extractions.Set(nil, nil)
 
 	start := time.Now()
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: m.Work, SubtitleTrack: &sub, Caps: iPhone})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := f.await(d.ID, DownloadFailed); got.Reason != delivery.RefuseSubtitlesUnavailable {
+	if got := f.await(d.ID, Failed); got.Reason != delivery.RefuseSubtitlesUnavailable {
 		t.Fatalf("its own subtitle unextractable: %+v", got)
 	}
 
 	off := id.ID{}
-	d, err = f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, SubtitleTrack: &off, Caps: iPhone})
+	d, err = f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: m.Work, SubtitleTrack: &off, Caps: iPhone})
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := f.await(d.ID, DownloadReady)
-	if i := slices.IndexFunc(got.ExternalSubtitles, func(s ExternalSubtitle) bool { return s.Track == sub }); i < 0 || got.ExternalSubtitles[i].Ready {
+	got := f.await(d.ID, Ready)
+	if i := slices.IndexFunc(got.ExternalSubtitles, func(s mediaplan.ExternalSubtitle) bool { return s.Track == sub }); i < 0 || got.ExternalSubtitles[i].Ready {
 		t.Fatalf("another track unextractable: %+v", got.ExternalSubtitles)
 	}
-	if n := f.extractions.count(); n != 1 || time.Since(start) > 3*time.Second {
+	if n := f.Extractions.Count(); n != 1 || time.Since(start) > 3*time.Second {
 		t.Fatalf("read %d times, took %s", n, time.Since(start))
 	}
 }
@@ -663,10 +688,10 @@ func TestADownloadOfUnextractableSubtitlesDoesntWait(t *testing.T) {
 func TestAskingForTheSameDownloadAtOnceKeepsOne(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
-	book := f.b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
-	file := f.b.File(f.folderOf(catalog.Audiobooks), "Dune/Dune.m4b")
-	f.b.Version([]id.ID{file}, book)
-	f.probeWith(file, "mp4", 20*time.Hour, 64_000, media.Track{Index: 0, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true})
+	book := f.Builder.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
+	file := f.Builder.File(f.FolderOf(catalog.Audiobooks), "Dune/Dune.m4b")
+	f.Builder.Version([]id.ID{file}, book)
+	f.ProbeWith(file, "mp4", 20*time.Hour, 64_000, media.Track{Index: 0, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true})
 	f.onDisk(file, "the book")
 
 	// Taps that reach the server together, before any has its answer: the
@@ -676,7 +701,7 @@ func TestAskingForTheSameDownloadAtOnceKeepsOne(t *testing.T) {
 	var mu sync.Mutex
 	ids := map[id.ID]bool{}
 	var wg sync.WaitGroup
-	if err := f.b.DB.Write(ctx, func(context.Context, *store.Tx) error {
+	if err := f.Builder.DB.Write(ctx, func(context.Context, *store.Tx) error {
 		for range taps {
 			wg.Go(func() {
 				d, err := f.download(book, "")
@@ -703,13 +728,13 @@ func TestAskingForTheSameDownloadAtOnceKeepsOne(t *testing.T) {
 func TestDownloadRefusals(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
-	book := f.b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
-	file := f.b.File(f.folderOf(catalog.Audiobooks), "Dune/Dune.flac")
-	f.b.Version([]id.ID{file}, book)
-	f.probeWith(file, "flac", 20*time.Hour, 900_000, media.Track{Index: 0, Kind: media.Audio, Codec: "flac", Channels: 2, Default: true})
+	book := f.Builder.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
+	file := f.Builder.File(f.FolderOf(catalog.Audiobooks), "Dune/Dune.flac")
+	f.Builder.Version([]id.ID{file}, book)
+	f.ProbeWith(file, "flac", 20*time.Hour, 900_000, media.Track{Index: 0, Kind: media.Audio, Codec: "flac", Channels: 2, Default: true})
 	_, err := f.download(book, "")
-	var refused *RefusedError
-	if !errors.As(err, &refused) || !errors.Is(err, ErrNotPlayable) || refused.Reason != delivery.RefuseFileUnplayable ||
+	var refused *mediaplan.RefusedError
+	if !errors.As(err, &refused) || !errors.Is(err, mediaplan.ErrNotPlayable) || refused.Reason != delivery.RefuseFileUnplayable ||
 		refused.Unmet == nil || *refused.Unmet != (delivery.Unmet{Field: "codec", Limit: "aac,ac3,eac3", Actual: "flac"}) {
 		var unmet *delivery.Unmet
 		if refused != nil {
@@ -717,8 +742,8 @@ func TestDownloadRefusals(t *testing.T) {
 		}
 		t.Fatalf("a book AVPlayer can't play: %v %+v", err, unmet)
 	}
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: book, Caps: alike([]string{"flac"}, false, nil, []delivery.AudioEntry{{Codec: "flac", MaxChannels: 2}}), Quality: "standard"})
-	if err != nil || d.Decision.Delivery != delivery.File || d.State != DownloadReady || d.Quality != "original" {
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: book, Caps: plantest.Alike([]string{"flac"}, false, nil, []delivery.AudioEntry{{Codec: "flac", MaxChannels: 2}}), Quality: "standard"})
+	if err != nil || d.Decision.Delivery != delivery.File || d.State != Ready || d.Quality != "original" {
 		t.Fatalf("a book the device plays is its original: %+v %v", d, err)
 	}
 }
@@ -727,16 +752,16 @@ func TestEstimates(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
 	// 2 hours at 5 Mbps is 4.5 GB.
-	heat := f.movie("Heat", "mp4", 5_000_000)
+	heat := f.Movie("Heat", "mp4", 5_000_000)
 	f.sized(heat.File, 4_500_000_000)
-	book := f.b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
-	bookFile := f.b.File(f.folderOf(catalog.Audiobooks), "Dune/Dune.m4b")
-	f.b.Version([]id.ID{bookFile}, book)
-	f.probeWith(bookFile, "mp4", 20*time.Hour, 64_000, media.Track{Index: 0, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true})
+	book := f.Builder.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
+	bookFile := f.Builder.File(f.FolderOf(catalog.Audiobooks), "Dune/Dune.m4b")
+	f.Builder.Version([]id.ID{bookFile}, book)
+	f.ProbeWith(bookFile, "mp4", 20*time.Hour, 64_000, media.Track{Index: 0, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true})
 	f.sized(bookFile, 576_000_000)
 	gone := id.New()
 
-	got, err := f.dl.Estimate(ctx, f.p, f.v, iPhone, delivery.Settings{}, []Selection{{Work: heat.Work}, {Work: book}, {Work: gone}})
+	got, err := f.dl.Estimate(ctx, f.Caller, f.Viewer, iPhone, delivery.Settings{}, []mediaplan.Selection{{Work: heat.Work}, {Work: book}, {Work: gone}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -766,19 +791,19 @@ func TestEstimates(t *testing.T) {
 
 func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 	f := newFixture(t, 0)
-	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{qsv}, CPU: cpu}
-	f.media.busy[qsv.Accelerator] = true
-	f.setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.Busy[plantest.QSV.Accelerator] = true
+	f.Setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })
 	f.downloads()
-	d := f.mustDownload(f.hdrMovie("Dune").Work, "high")
+	d := f.mustDownload(f.HDRMovie("Dune").Work, "high")
 	if v, _ := d.Decision.Selected("video"); v.Method() != delivery.Transcode || v.Video.Codec != media.HEVC || v.Video.Bitrate != 8_000_000 {
 		t.Fatalf("decided %+v", v)
 	}
-	d = f.await(d.ID, DownloadReady)
-	f.media.mu.Lock()
-	first, retry := f.media.converts[0], f.media.converts[len(f.media.converts)-1]
-	f.media.mu.Unlock()
-	if first.Accelerator != qsv.Accelerator || retry.Accelerator != "" || retry.Video.Codec != media.H264 {
+	d = f.await(d.ID, Ready)
+	f.Media.Mu.Lock()
+	first, retry := f.Media.Converts[0], f.Media.Converts[len(f.Media.Converts)-1]
+	f.Media.Mu.Unlock()
+	if first.Accelerator != plantest.QSV.Accelerator || retry.Accelerator != "" || retry.Video.Codec != media.H264 {
 		t.Fatalf("on the GPU %+v, then %+v", first, retry)
 	}
 	// Once ready, it reports the codec and encoder its file was made with.
@@ -786,14 +811,14 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 		t.Fatalf("ready, it reports %s by %q, want the H.264 the CPU encoded", v.Codec, v.Encoder)
 	}
 	// A conversion doesn't count as one of the server's video transcodes.
-	if _, err := f.start(f.hdrMovie("Arrival").Work, lan); err != nil {
+	if err := f.streamMovie(t, "Arrival"); err != nil {
 		t.Fatalf("a stream beside a converted download: %v", err)
 	}
 }
 
 func TestAvailability(t *testing.T) {
 	f := newFixture(t, 0)
-	heat, ronin := f.movie("Heat", "mp4", 1), f.movie("Ronin", "mp4", 1)
+	heat, ronin := f.Movie("Heat", "mp4", 1), f.Movie("Ronin", "mp4", 1)
 	check := func(v users.Viewer, want ...bool) {
 		t.Helper()
 		got, err := f.dl.Available(ctx, v, []KeptVersion{
@@ -805,14 +830,14 @@ func TestAvailability(t *testing.T) {
 			t.Fatalf("available %v %v, want %v", got, err, want)
 		}
 	}
-	check(f.v, true, false, false)
+	check(f.Viewer, true, false, false)
 
-	other, _ := f.b.Library(catalog.Movies)
-	if err := f.users.Update(ctx, id.ID{}, f.p.User, users.Change{Grants: &users.Grants{Libraries: []id.ID{other}}}); err != nil {
+	other, _ := f.Builder.Library(catalog.Movies)
+	if err := f.Users.Update(ctx, id.ID{}, f.Caller.User, users.Change{Grants: &users.Grants{Libraries: []id.ID{other}}}); err != nil {
 		t.Fatal(err)
 	}
-	check(f.viewer(), false, false, false)
-	if err := f.users.Update(ctx, id.ID{}, f.p.User, users.Change{Grants: &users.Grants{All: true}}); err != nil {
+	check(f.currentViewer(), false, false, false)
+	if err := f.Users.Update(ctx, id.ID{}, f.Caller.User, users.Change{Grants: &users.Grants{All: true}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -828,11 +853,11 @@ func TestDownloadsPrepareTwoAtOnceOnAnAccelerator(t *testing.T) {
 	if n := f.dl.preparingAtOnce(config.Settings{}); n != 1 {
 		t.Fatalf("on the CPU: %d", n)
 	}
-	f.accel.caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{qsv}, CPU: cpu}
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
 	if n := f.dl.preparingAtOnce(config.Settings{}); n != 2 {
 		t.Fatalf("on an accelerator: %d", n)
 	}
-	f.setting(func(s *config.Settings) { s.Accelerator = config.AcceleratorNone })
+	f.Setting(func(s *config.Settings) { s.Accelerator = config.AcceleratorNone })
 	if n := f.dl.preparingAtOnce(config.Settings{}); n != 1 {
 		t.Fatalf("with acceleration off: %d", n)
 	}
@@ -844,18 +869,18 @@ func TestDownloadsPrepareTwoAtOnceOnAnAccelerator(t *testing.T) {
 // they start.
 func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	f := newFixture(t, 0)
-	f.media.hold = make(chan struct{})
-	r := tasks.New(f.b.DB, f.cfg, events.NewBus(), tasks.Options{})
-	f.svc, f.runner = New(f.b.DB, f.deps()), r
-	f.dl = NewDownloads(f.svc, r)
+	f.Media.Hold = make(chan struct{})
+	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
+	f.runner = r
+	f.dl = f.service(r)
 	for _, task := range f.dl.Tasks() {
 		r.Add(task)
 	}
 	// All three are asked for before the runner starts, so they're in
 	// line when the first is prepared.
-	var last DownloadStatus
+	var last Status
 	for _, title := range []string{"Heat", "Ronin", "Thief"} {
-		last = f.mustDownload(f.movie(title, "mkv", 1).Work, "high")
+		last = f.mustDownload(f.Movie(title, "mkv", 1).Work, "high")
 	}
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
@@ -885,9 +910,9 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	at := func(n int, want report) {
 		t.Helper()
 		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-			f.media.mu.Lock()
-			converts := len(f.media.converts)
-			f.media.mu.Unlock()
+			f.Media.Mu.Lock()
+			converts := len(f.Media.Converts)
+			f.Media.Mu.Unlock()
 			s := status()
 			if n == 0 && !s.Running || n > 0 && converts == n && s.Step == StepConvert {
 				got := report{s.Running, s.Step, s.Done, s.Total}
@@ -904,10 +929,10 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	}
 	// next lets the conversion in flight finish and holds the next one.
 	next := func() {
-		f.media.mu.Lock()
-		was := f.media.hold
-		f.media.hold = make(chan struct{})
-		f.media.mu.Unlock()
+		f.Media.Mu.Lock()
+		was := f.Media.Hold
+		f.Media.Hold = make(chan struct{})
+		f.Media.Mu.Unlock()
 		close(was)
 	}
 
@@ -917,18 +942,18 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	next()
 	at(3, report{true, StepConvert, 2, 3})
 	next()
-	f.await(last.ID, DownloadReady)
+	f.await(last.ID, Ready)
 	at(0, report{})
 
-	f.mustDownload(f.movie("Sicario", "mkv", 1).Work, "high")
+	f.mustDownload(f.Movie("Sicario", "mkv", 1).Work, "high")
 	at(4, report{true, StepConvert, 0, 0})
 	next()
 	at(0, report{})
 
 	// The server stops while one download converts and another waits.
-	first := f.mustDownload(f.movie("Collateral", "mkv", 1).Work, "high")
-	f.mustDownload(f.movie("Insider", "mkv", 1).Work, "high")
-	f.await(first.ID, DownloadPreparing)
+	first := f.mustDownload(f.Movie("Collateral", "mkv", 1).Work, "high")
+	f.mustDownload(f.Movie("Insider", "mkv", 1).Work, "high")
+	f.await(first.ID, Preparing)
 	at(5, report{true, StepConvert, 0, 2})
 	stop()
 	f.downloads()
@@ -937,4 +962,33 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	at(7, report{true, StepConvert, 1, 2})
 	next()
 	at(0, report{})
+}
+
+func TestAnotherWorksVersionIsNotFound(t *testing.T) {
+	f := newFixture(t, 0)
+	heat := f.Movie("Heat", "mp4", 8_000_000)
+	ronin := f.Movie("Ronin", "mp4", 8_000_000)
+	v := f.currentViewer()
+	if _, err := f.dl.Request(ctx, f.Caller, v, Request{Work: heat.Work, Version: ronin.Version, Caps: iPhone}); !errors.Is(err, mediaplan.ErrNotFound) {
+		t.Fatalf("downloading another work's version: %v", err)
+	}
+}
+
+func TestAChosenTrackNamesItsVersion(t *testing.T) {
+	f := newFixture(t, 0)
+	m, smallVersion, audio, _ := f.TwoVersions()
+	var off id.ID
+	// A download must resolve the same version even with subtitles explicitly off.
+	download := Request{Work: m.Work, AudioTrack: &audio, SubtitleTrack: &off, Caps: iPhone}
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, download)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Version != smallVersion || selectedOf(d.Decision, media.Audio) != audio || !selectedOf(d.Decision, media.Subtitle).IsZero() {
+		t.Fatalf("download with audio and subtitles off: version %v, tracks %+v", d.Version, d.Decision.Tracks)
+	}
+	download.Version = m.Version
+	if _, err := f.dl.Request(ctx, f.Caller, f.Viewer, download); !errors.Is(err, mediaplan.ErrNotFound) {
+		t.Fatalf("download with another version's track: %v", err)
+	}
 }

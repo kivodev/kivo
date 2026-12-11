@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/transcode"
 )
 
@@ -36,7 +37,7 @@ func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
 	if err != nil {
 		return nil, ErrNoPlay
 	}
-	if ok, err := s.planner.visible(ctx, v, pl.work); err != nil || !ok {
+	if ok, err := s.deps.Planner.Visible(ctx, v, pl.Work); err != nil || !ok {
 		return nil, ErrNoPlay
 	}
 	if !wake {
@@ -58,94 +59,50 @@ func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
 	return pl, nil
 }
 
-// Media is the answer to a media request. It's either a file to serve
-// with range requests or bytes made for the request, with a MIME type.
-type Media struct {
-	Path string // the file to serve from disk, when set
-	Data []byte // the bytes to serve when Path is empty
-	Type string
-	// ETag is a download part's strong ETag, so a transfer can resume by
-	// range. It's empty for a play's media.
-	ETag string
-}
-
 // File returns a direct play's part, for api to serve with range requests.
-func (s *Service) File(ctx context.Context, sid id.ID, part int) (Media, error) {
+func (s *Service) File(ctx context.Context, sid id.ID, part int) (mediaplan.Media, error) {
 	pl, err := s.authorize(ctx, sid)
 	if err != nil {
-		return Media{}, err
+		return mediaplan.Media{}, err
 	}
-	if part < 0 || part >= len(pl.files) {
-		return Media{}, fmt.Errorf("%w: part %d of play %s", ErrNotFound, part, sid)
+	if part < 0 || part >= len(pl.Files) {
+		return mediaplan.Media{}, fmt.Errorf("%w: part %d of play %s", mediaplan.ErrNotFound, part, sid)
 	}
-	f := pl.files[part]
-	return Media{Path: f.Path(), Type: mimeType(f.Probe.Container, f.RelPath)}, nil
-}
-
-// mimeType is a file's MIME type by its probed container. ffprobe names
-// MKV and WebM alike, and MP4 video and audio alike, so the extension tells
-// them apart.
-func mimeType(container, name string) string {
-	first, _, _ := strings.Cut(container, ",")
-	ext := strings.ToLower(filepath.Ext(name))
-	switch first {
-	case "matroska":
-		if ext == ".webm" {
-			return "video/webm"
-		}
-		return "video/x-matroska"
-	case "mov":
-		if ext == ".m4b" || ext == ".m4a" {
-			return "audio/mp4"
-		}
-		return "video/mp4"
-	case "mp3":
-		return "audio/mpeg"
-	case "aac":
-		return "audio/aac"
-	case "flac":
-		return "audio/flac"
-	case "ogg":
-		return "audio/ogg"
-	case "mpegts":
-		return "video/mp2t"
-	case "avi":
-		return "video/x-msvideo"
-	}
-	return "application/octet-stream"
+	f := pl.Files[part]
+	return mediaplan.Media{Path: f.Path(), Type: mediaplan.MIMEType(f.Probe.Container, f.RelPath)}, nil
 }
 
 // HLS returns an HLS play's playlist, for a name ending in .m3u8, or the
 // path of a segment once it's ready. A failed transcode returns
 // ErrJobFailed, and the client answers that with Fallback.
-func (s *Service) HLS(ctx context.Context, sid id.ID, name string) (Media, error) {
+func (s *Service) HLS(ctx context.Context, sid id.ID, name string) (mediaplan.Media, error) {
 	pl, err := s.authorize(ctx, sid)
 	if err != nil {
-		return Media{}, err
+		return mediaplan.Media{}, err
 	}
 	if pl.tc == nil {
-		return Media{}, fmt.Errorf("%w: hls %s", ErrNotFound, name)
+		return mediaplan.Media{}, fmt.Errorf("%w: hls %s", mediaplan.ErrNotFound, name)
 	}
 	if strings.HasSuffix(name, ".m3u8") {
 		b, err := pl.tc.Playlist(name)
 		if errors.Is(err, transcode.ErrNotFound) {
-			return Media{}, fmt.Errorf("%w: hls %s", ErrNotFound, name)
+			return mediaplan.Media{}, fmt.Errorf("%w: hls %s", mediaplan.ErrNotFound, name)
 		}
 		if err != nil {
-			return Media{}, err
+			return mediaplan.Media{}, err
 		}
-		return Media{Data: b, Type: "application/vnd.apple.mpegurl"}, nil
+		return mediaplan.Media{Data: b, Type: "application/vnd.apple.mpegurl"}, nil
 	}
 	p, err := pl.tc.Segment(ctx, name)
 	switch {
 	case errors.Is(err, transcode.ErrNotFound):
-		return Media{}, fmt.Errorf("%w: hls %s", ErrNotFound, name)
+		return mediaplan.Media{}, fmt.Errorf("%w: hls %s", mediaplan.ErrNotFound, name)
 	case errors.Is(err, transcode.ErrClosed):
-		return Media{}, fmt.Errorf("%w: %s", ErrNoPlay, sid)
+		return mediaplan.Media{}, fmt.Errorf("%w: %s", ErrNoPlay, sid)
 	case errors.Is(err, transcode.ErrJobFailed), errors.Is(err, transcode.ErrAcceleratorFailed):
-		return Media{}, fmt.Errorf("%w: %w", ErrJobFailed, err)
+		return mediaplan.Media{}, fmt.Errorf("%w: %w", ErrJobFailed, err)
 	case err != nil:
-		return Media{}, err
+		return mediaplan.Media{}, err
 	}
 	typ := "video/mp4"
 	switch {
@@ -154,7 +111,7 @@ func (s *Service) HLS(ctx context.Context, sid id.ID, name string) (Media, error
 	case transcode.IsAudio(name):
 		typ = "audio/mp4"
 	}
-	return Media{Path: p, Type: typ}, nil
+	return mediaplan.Media{Path: p, Type: typ}, nil
 }
 
 // PreviewManifest is the media name of a play's scrub-preview manifest,
@@ -175,30 +132,43 @@ type manifest struct {
 
 // Preview returns a play's scrub-preview manifest (PreviewManifest) or one
 // of its sheets, once they're made. Only single-file versions have
-// previews. Missing previews or unknown names return ErrNotFound.
-func (s *Service) Preview(ctx context.Context, sid id.ID, name string) (Media, error) {
+// previews. Missing previews or unknown names return mediaplan.ErrNotFound.
+func (s *Service) Preview(ctx context.Context, sid id.ID, name string) (mediaplan.Media, error) {
 	pl, err := s.authorize(ctx, sid)
 	if err != nil {
-		return Media{}, err
+		return mediaplan.Media{}, err
 	}
-	if len(pl.files) != 1 {
-		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
+	if len(pl.Files) != 1 {
+		return mediaplan.Media{}, fmt.Errorf("%w: preview %s", mediaplan.ErrNotFound, name)
 	}
-	p, dir, ok := s.deps.Previews.Previews(ctx, pl.files[0].ID)
+	p, dir, ok := s.deps.Previews.Previews(ctx, pl.Files[0].ID)
 	if !ok {
-		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
+		return mediaplan.Media{}, fmt.Errorf("%w: preview %s", mediaplan.ErrNotFound, name)
 	}
 	if name == PreviewManifest {
 		b, err := json.Marshal(manifest{
 			Columns: p.Columns, Height: p.Height, IntervalMs: int(p.Interval.Milliseconds()), Rows: p.Rows, Sheets: p.SheetNames(), Width: p.Width,
 		})
 		if err != nil {
-			return Media{}, err
+			return mediaplan.Media{}, err
 		}
-		return Media{Data: b, Type: "application/json"}, nil
+		return mediaplan.Media{Data: b, Type: "application/json"}, nil
 	}
 	if !slices.Contains(p.SheetNames(), name) {
-		return Media{}, fmt.Errorf("%w: preview %s", ErrNotFound, name)
+		return mediaplan.Media{}, fmt.Errorf("%w: preview %s", mediaplan.ErrNotFound, name)
 	}
-	return Media{Path: filepath.Join(dir, name), Type: "image/webp"}, nil
+	return mediaplan.Media{Path: filepath.Join(dir, name), Type: "image/webp"}, nil
+}
+
+// Subtitle returns a subtitle track of a play by the name in its delivery.
+// A text subtitle file is converted to WebVTT, and any other subtitle file
+// is served unchanged. An embedded track is served as the subtitles
+// package extracted it, or returns mediaplan.ErrNotReady if the extraction isn't
+// made.
+func (s *Service) Subtitle(ctx context.Context, sid id.ID, name string) (mediaplan.Media, error) {
+	pl, err := s.authorize(ctx, sid)
+	if err != nil {
+		return mediaplan.Media{}, err
+	}
+	return s.deps.Planner.SubtitleFile(ctx, pl.Files[0], name)
 }

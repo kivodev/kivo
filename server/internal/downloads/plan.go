@@ -1,4 +1,4 @@
-package playback
+package downloads
 
 import (
 	"cmp"
@@ -6,15 +6,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/delivery"
+	"github.com/mmcdole/kivo/internal/downloads/dbq"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
-	"github.com/mmcdole/kivo/internal/playback/dbq"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 )
@@ -70,29 +70,29 @@ type deliveredRendition struct {
 
 // plan chooses a download's version and decides its delivery the
 // same way a play does, but for whole files.
-func (s *Downloads) plan(ctx context.Context, req planRequest, quality string) (*plan, error) {
+func (s *Service) plan(ctx context.Context, req mediaplan.Request, quality string) (*mediaplan.Plan, error) {
 	q, ok := delivery.DownloadQualityNamed(cmp.Or(quality, delivery.DefaultDownloadQuality))
 	if !ok {
 		return nil, fmt.Errorf("unknown download quality %q", quality)
 	}
-	req.input.Target, req.input.Quality = delivery.TargetFile, q
-	c, err := s.planner.plan(ctx, req)
+	req.Input.Target, req.Input.Quality = delivery.TargetFile, q
+	c, err := s.deps.Planner.Plan(ctx, req)
 	if err != nil {
 		return nil, err
 	}
-	if c.input.Source.Video == nil {
-		c.input.Quality = delivery.DownloadQuality{Name: "original"} // a book is always its original
+	if c.Input.Source.Video == nil {
+		c.Input.Quality = delivery.DownloadQuality{Name: "original"} // a book is always its original
 	}
 	return c, nil
 }
 
 // planAsked plans a download as its user asks for it now. It returns the
 // plan, and what it delivers as planned, to store.
-func (s *Downloads) planAsked(ctx context.Context, user users.User, r DownloadRequest) (*plan, string, error) {
-	c, err := s.plan(ctx, planRequest{
-		user: user.ID, prefs: s.planner.prefsFor(ctx, user, r.Work),
-		selection: Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
-		input:     delivery.Input{Caps: r.Caps, Settings: r.Settings},
+func (s *Service) planAsked(ctx context.Context, user users.User, r Request) (*mediaplan.Plan, string, error) {
+	c, err := s.plan(ctx, mediaplan.Request{
+		User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, r.Work),
+		Selection: mediaplan.Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
+		Input:     delivery.Input{Caps: r.Caps, Settings: r.Settings},
 	}, r.Quality)
 	if err != nil {
 		return nil, "", err
@@ -104,8 +104,8 @@ func (s *Downloads) planAsked(ctx context.Context, user users.User, r DownloadRe
 // replan decides a stored download again from what its device asked, for
 // its files as they are now. It keeps the download's version and the audio
 // and subtitle it chose, whatever the user has come to prefer since.
-func (s *Downloads) replan(ctx context.Context, d dbq.Download) (*plan, error) {
-	var r DownloadRequest
+func (s *Service) replan(ctx context.Context, d dbq.Download) (*mediaplan.Plan, error) {
+	var r Request
 	if err := json.Unmarshal([]byte(d.Request), &r); err != nil {
 		return nil, err
 	}
@@ -113,11 +113,11 @@ func (s *Downloads) replan(ctx context.Context, d dbq.Download) (*plan, error) {
 	if err := json.Unmarshal([]byte(d.Delivered), &dl); err != nil {
 		return nil, err
 	}
-	return s.plan(ctx, planRequest{
-		user: d.UserID,
-		selection: Selection{Work: r.Work, Version: d.VersionID, AudioTrack: dl.chose(media.Audio),
+	return s.plan(ctx, mediaplan.Request{
+		User: d.UserID,
+		Selection: mediaplan.Selection{Work: r.Work, Version: d.VersionID, AudioTrack: dl.chose(media.Audio),
 			SubtitleTrack: cmp.Or(dl.chose(media.Subtitle), &id.ID{})},
-		input: delivery.Input{Caps: r.Caps, Settings: r.Settings},
+		Input: delivery.Input{Caps: r.Caps, Settings: r.Settings},
 	}, r.Quality)
 }
 
@@ -134,9 +134,9 @@ func (dl delivered) chose(kind media.TrackKind) *id.ID {
 
 // deliveredBy is what a plan delivers as a download, as JSON to store:
 // as planned, or once converted is made, as made.
-func (s *Downloads) deliveredBy(ctx context.Context, c *plan, converted *transcode.ConvertedFile) (string, error) {
-	dl := delivered{Delivery: c.decision.Delivery, Quality: c.input.Quality.Name, Size: estimateBytes(c.input, c.decision, c.files)}
-	for i, f := range c.files {
+func (s *Service) deliveredBy(ctx context.Context, c *mediaplan.Plan, converted *transcode.ConvertedFile) (string, error) {
+	dl := delivered{Delivery: c.Decision.Delivery, Quality: c.Input.Quality.Name, Size: estimateBytes(c.Input, c.Decision, c.Files)}
+	for i, f := range c.Files {
 		p := deliveredPart{File: f.ID}
 		if i == 0 && converted != nil {
 			p.Path, p.Size, p.SHA256 = converted.Path, converted.Size, converted.SHA256
@@ -181,7 +181,7 @@ func (dl delivered) decision() delivery.Decision {
 
 // kept reads what a stored download delivers, with its parts' files as the
 // catalog has them now.
-func (s *Downloads) kept(ctx context.Context, d dbq.Download) (delivered, []catalog.File, error) {
+func (s *Service) kept(ctx context.Context, d dbq.Download) (delivered, []catalog.File, error) {
 	var dl delivered
 	if err := json.Unmarshal([]byte(d.Delivered), &dl); err != nil {
 		return dl, nil, err
@@ -202,64 +202,24 @@ func (s *Downloads) kept(ctx context.Context, d dbq.Download) (delivered, []cata
 
 // needsPreparing reports whether the server must work on a download
 // before it's ready, either to convert it or to extract subtitles.
-func (s *Downloads) needsPreparing(ctx context.Context, c *plan) bool {
-	return c.decision.Delivery == delivery.Conversion || s.subtitlesToExtract(ctx, c)
+func (s *Service) needsPreparing(ctx context.Context, c *mediaplan.Plan) bool {
+	return c.Decision.Delivery == delivery.Conversion || s.subtitlesToExtract(ctx, c)
 }
 
 // subtitlesToExtract reports whether a download needs its file's subtitles
 // extracted before it's ready. That's either its chosen subtitle or the
 // tracks it delivers as separate files.
-func (s *Downloads) subtitlesToExtract(ctx context.Context, c *plan) bool {
-	return s.subtitleToExtract(ctx, c) || s.externalSubtitlesToExtract(ctx, c)
-}
-
-// externalSubtitlesToExtract reports whether a download delivers an
-// embedded subtitle track external, as a file that isn't ready yet, while the file's
-// subtitles aren't extracted. The download waits so every track comes
-// down with it. A track still missing after extraction couldn't be
-// extracted, and is left out.
-func (s *Downloads) externalSubtitlesToExtract(ctx context.Context, c *plan) bool {
-	f := c.files[0]
-	waits := slices.ContainsFunc(s.planner.externalSubtitles(ctx, f, c.styled, c.decision.Tracks), func(d ExternalSubtitle) bool {
-		_, embedded := embeddedSubtitle(f, d.Track)
-		return embedded && !d.Ready
-	})
-	return waits && !c.styled.ok && !s.extractedAll(ctx, f)
-}
-
-// extractedAll reports whether a file's subtitle extraction has run and
-// every font it lists is in the store.
-func (s *Downloads) extractedAll(ctx context.Context, f catalog.File) bool {
-	_, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
-	if err != nil {
-		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "err", err)
-	}
-	return ok
-}
-
-// subtitleToExtract reports whether a download's subtitle isn't prepared
-// yet. That applies to an embedded text track kept as a file or burned in,
-// and to a PGS track kept as a file. Subtitle files, a track the
-// conversion carries in its file or the client reads from the original,
-// and a burned-in PGS track are all read from the source, so they need
-// nothing.
-func (s *Downloads) subtitleToExtract(ctx context.Context, c *plan) bool {
-	sub := c.input.Source.Subtitle
-	t, ok := c.decision.Selected(media.Subtitle)
-	if sub == nil || !ok || sub.OwnFile || t.Delivery == delivery.Stream || t.Delivery == delivery.File ||
-		t.Delivery == delivery.Burn && !formatOf(sub.Codec).Text() {
-		return false
-	}
-	return !s.planner.prepared(ctx, c.files[0], *sub, c.styled)
+func (s *Service) subtitlesToExtract(ctx context.Context, c *mediaplan.Plan) bool {
+	return s.deps.Planner.SubtitleToExtract(ctx, c) || s.deps.Planner.ExternalSubtitlesToExtract(ctx, c)
 }
 
 // downloaded is a plan's tracks as an app plays its download offline. A
 // conversion's tracks are inside its file, the video first, then the
 // audio, then each text track it carries, so each has its stream index
 // there.
-func (s *Downloads) downloaded(ctx context.Context, c *plan) []delivery.TrackDecision {
-	tracks := slices.Clone(c.decision.Tracks)
-	if c.decision.Delivery != delivery.Conversion {
+func (s *Service) downloaded(ctx context.Context, c *mediaplan.Plan) []delivery.TrackDecision {
+	tracks := slices.Clone(c.Decision.Tracks)
+	if c.Decision.Delivery != delivery.Conversion {
 		return tracks
 	}
 	next := 0
@@ -272,7 +232,7 @@ func (s *Downloads) downloaded(ctx context.Context, c *plan) []delivery.TrackDec
 			inFile(&tracks[i])
 		}
 	}
-	for _, text := range s.planner.textTracks(ctx, c) {
+	for _, text := range s.deps.Planner.TextTracks(ctx, c) {
 		if i := slices.IndexFunc(tracks, func(t delivery.TrackDecision) bool { return t.Track.String() == text.ID }); i >= 0 {
 			inFile(&tracks[i])
 			tracks[i].Codec = "mov_text"
@@ -304,7 +264,7 @@ type EstimateOption struct {
 // Estimate says what downloading each work would produce at each quality,
 // on a client with the given capabilities. It decides the same way
 // Request does.
-func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, caps delivery.Capabilities, settings delivery.Settings, items []Selection) ([]Estimate, error) {
+func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, caps delivery.Capabilities, settings delivery.Settings, items []mediaplan.Selection) ([]Estimate, error) {
 	user, err := s.deps.Users.User(ctx, p.User)
 	if err != nil {
 		return nil, err
@@ -312,37 +272,37 @@ func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer,
 	out := make([]Estimate, len(items))
 	for i, it := range items {
 		out[i] = Estimate{Work: it.Work, Version: it.Version}
-		if ok, err := s.planner.visible(ctx, v, it.Work); err != nil || !ok {
+		if ok, err := s.deps.Planner.Visible(ctx, v, it.Work); err != nil || !ok {
 			if err != nil {
 				return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)
 			}
 			continue
 		}
-		c, err := s.plan(ctx, planRequest{
-			user: user.ID, prefs: s.planner.prefsFor(ctx, user, it.Work),
-			selection: it, input: delivery.Input{Caps: caps, Settings: settings},
+		c, err := s.plan(ctx, mediaplan.Request{
+			User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, it.Work),
+			Selection: it, Input: delivery.Input{Caps: caps, Settings: settings},
 		}, delivery.DefaultDownloadQuality)
-		if refused, ok := errors.AsType[*RefusedError](err); ok {
+		if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
 			out[i].Reason = refused.Reason
 			continue
 		}
-		if errors.Is(err, ErrNotFound) {
+		if errors.Is(err, mediaplan.ErrNotFound) {
 			continue
 		}
 		if err != nil {
 			return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)
 		}
-		out[i].Version, out[i].Playable = c.version.ID, true
+		out[i].Version, out[i].Playable = c.Version.ID, true
 		qualities := delivery.DownloadQualities()
-		if c.input.Source.Video == nil {
+		if c.Input.Source.Video == nil {
 			qualities = []delivery.DownloadQuality{{Name: "original"}}
 		}
 		for _, q := range qualities {
-			in := c.input
+			in := c.Input
 			in.Quality = q
 			d := delivery.Decide(in)
 			out[i].Options = append(out[i].Options, EstimateOption{
-				Quality: q.Name, Size: estimateBytes(in, d, c.files), AsIs: d.Delivery == delivery.File, Delivery: d.Delivery,
+				Quality: q.Name, Size: estimateBytes(in, d, c.Files), AsIs: d.Delivery == delivery.File, Delivery: d.Delivery,
 			})
 		}
 	}
@@ -360,7 +320,7 @@ func estimateBytes(in delivery.Input, d delivery.Decision, files []catalog.File)
 	for _, f := range files {
 		original += f.Size
 	}
-	length := duration(files)
+	length := mediaplan.Duration(files)
 	v, ok := d.Selected(media.Video)
 	if d.Delivery == delivery.File || !ok || !v.Transcoded() {
 		return original

@@ -1,4 +1,4 @@
-package playback
+package mediaplan
 
 import (
 	"encoding/json"
@@ -17,7 +17,7 @@ import (
 func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 	for _, tag := range []string{"und", "mul", "zxx"} {
 		audio := []delivery.SourceTrack{{Track: media.Track{Language: tag, Default: true}}, {Track: media.Track{Language: "eng"}}}
-		if got := pickAudio(audio, trackPrefs{audio: "en"}); got != 1 {
+		if got := pickAudio(audio, Preferences{audio: "en"}); got != 1 {
 			t.Errorf("%s: English audio picks track %d, want the eng one", tag, got)
 		}
 
@@ -29,7 +29,7 @@ func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 			{ID: full, Type: "subtitle", Language: "fra"},
 			{ID: forced, Type: "subtitle", Language: "fra", Forced: true},
 		}}
-		p := trackPrefs{subtitle: "fr", mode: users.SubtitlesSmart}
+		p := Preferences{subtitle: "fr", mode: users.SubtitlesSmart}
 		if got := pickSubtitle(f, &audio[0].Track, p); got != forced {
 			t.Errorf("%s audio: subtitles %v, want the French forced track %v", tag, got, forced)
 		}
@@ -64,18 +64,18 @@ func TestDualAudioWithNoPreferencePlaysTheDefaultTrack(t *testing.T) {
 	tests := []struct {
 		name                string
 		f                   catalog.File
-		p                   trackPrefs
+		p                   Preferences
 		wantAudio, wantSubs id.ID
 	}{
-		{"dub default, forced mode", dub, trackPrefs{subtitle: "en", mode: users.SubtitlesForced}, eng, signs},
-		{"dub default, smart mode", dub, trackPrefs{subtitle: "en", mode: users.SubtitlesSmart}, eng, signs},
-		{"dub default, always", dub, trackPrefs{subtitle: "en", mode: users.SubtitlesAlways}, eng, full},
-		{"dub default, never subtitles", dub, trackPrefs{subtitle: "en", mode: users.SubtitlesNone}, eng, id.ID{}},
-		{"dub default, Japanese preferred", dub, trackPrefs{audio: "ja", subtitle: "en", mode: users.SubtitlesSmart}, jpn, full},
-		{"original default, smart mode", orig, trackPrefs{subtitle: "en", mode: users.SubtitlesSmart}, origJpn, origFull},
+		{"dub default, forced mode", dub, Preferences{subtitle: "en", mode: users.SubtitlesForced}, eng, signs},
+		{"dub default, smart mode", dub, Preferences{subtitle: "en", mode: users.SubtitlesSmart}, eng, signs},
+		{"dub default, always", dub, Preferences{subtitle: "en", mode: users.SubtitlesAlways}, eng, full},
+		{"dub default, never subtitles", dub, Preferences{subtitle: "en", mode: users.SubtitlesNone}, eng, id.ID{}},
+		{"dub default, Japanese preferred", dub, Preferences{audio: "ja", subtitle: "en", mode: users.SubtitlesSmart}, jpn, full},
+		{"original default, smart mode", orig, Preferences{subtitle: "en", mode: users.SubtitlesSmart}, origJpn, origFull},
 	}
 	for _, tt := range tests {
-		got := preferredTracks(tt.f, tt.p)
+		got := PreferredTracks(tt.f, tt.p)
 		if got.Audio != tt.wantAudio || got.Subtitle != tt.wantSubs {
 			t.Errorf("%s: audio %v subtitle %v, want %v and %v", tt.name, got.Audio, got.Subtitle, tt.wantAudio, tt.wantSubs)
 		}
@@ -88,12 +88,12 @@ func TestDualAudioWithNoPreferencePlaysTheDefaultTrack(t *testing.T) {
 func TestASeriesChoiceTheEpisodeLacksFallsBackToTheMode(t *testing.T) {
 	f, eng, _, _, full := dualAudio("eng")
 	spanish := &userstate.TrackChoice{AudioLanguage: "es", SubtitleLanguage: "es", SubtitleKind: "full"}
-	got := preferredTracks(f, trackPrefs{audio: "en", subtitle: "en", mode: users.SubtitlesAlways, choice: spanish})
+	got := PreferredTracks(f, Preferences{audio: "en", subtitle: "en", mode: users.SubtitlesAlways, Choice: spanish})
 	if got.Audio != eng || got.Subtitle != full {
 		t.Errorf("audio %v subtitle %v, want the English %v and %v", got.Audio, got.Subtitle, eng, full)
 	}
 	off := &userstate.TrackChoice{SubtitleKind: "off"}
-	if got := preferredTracks(f, trackPrefs{subtitle: "en", mode: users.SubtitlesAlways, choice: off}); !got.Subtitle.IsZero() {
+	if got := PreferredTracks(f, Preferences{subtitle: "en", mode: users.SubtitlesAlways, Choice: off}); !got.Subtitle.IsZero() {
 		t.Errorf("a choice of off shows %v", got.Subtitle)
 	}
 }

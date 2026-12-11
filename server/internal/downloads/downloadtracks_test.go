@@ -1,4 +1,4 @@
-package playback
+package downloads
 
 import (
 	"context"
@@ -10,13 +10,14 @@ import (
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan/plantest"
 	"github.com/mmcdole/kivo/internal/store"
 )
 
 // tv is what the TV plays offline: MP4 and MKV, and it draws WebVTT, ASS
 // and PGS itself.
-var tv = alike([]string{"mp4", "mkv"}, true, []delivery.VideoEntry{safari.Video[0], safari.Video[1]}, []delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}},
-	vttFile, assFile, pgsFile)
+var tv = plantest.Alike([]string{"mp4", "mkv"}, true, []delivery.VideoEntry{plantest.Safari.Video[0], plantest.Safari.Video[1]}, []delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}},
+	plantest.VTTFile, plantest.ASSFile, plantest.PGSFile)
 
 // anime is an episode of a Japanese series. It has these tracks:
 //   - the English dub, flagged default, and the Japanese original;
@@ -32,10 +33,10 @@ type anime struct {
 }
 
 func (f *fixture) dualAudioEpisode() anime {
-	f.t.Helper()
-	series := f.b.Series("Steins;Gate")
-	e := f.b.Episode(f.folderOf(catalog.Shows), series, 1, 1)
-	f.probeWith(e.File, "mkv", 24*time.Minute, 4_000_000,
+	f.T.Helper()
+	series := f.Builder.Series("Steins;Gate")
+	e := f.Builder.Episode(f.FolderOf(catalog.Shows), series, 1, 1)
+	f.ProbeWith(e.File, "mkv", 24*time.Minute, 4_000_000,
 		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Profile: "High", Width: 1920, Height: 1080, BitDepth: 8},
 		media.Track{Index: 1, Kind: media.Audio, Codec: "aac", Channels: 2, Language: "eng", Default: true},
 		media.Track{Index: 2, Kind: media.Audio, Codec: "aac", Channels: 2, Language: "jpn"},
@@ -43,19 +44,19 @@ func (f *fixture) dualAudioEpisode() anime {
 		media.Track{Index: 4, Kind: media.Subtitle, Codec: "ass", Language: "eng", Forced: true},
 		media.Track{Index: 5, Kind: media.Subtitle, Codec: "subrip", Language: "fre"},
 	)
-	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
-		if err := f.b.Catalog.SetExternalSubtitles(ctx, tx, e.File, []catalog.SubtitleFile{
+	f.Builder.Write(func(ctx context.Context, tx *store.Tx) error {
+		if err := f.Builder.Catalog.SetExternalSubtitles(ctx, tx, e.File, []catalog.SubtitleFile{
 			{RelPath: "Show/S01E01.es.srt", Format: "srt", Language: "es"},
 			{RelPath: "Show/S01E01.it.sup", Format: "sup", Language: "it"},
 		}); err != nil {
 			return err
 		}
-		_, err := f.b.Catalog.AddDownloadedSubtitle(ctx, tx, e.File, catalog.SubtitleFile{RelPath: "x/s01e01.de.srt", Format: "srt", Language: "de"})
+		_, err := f.Builder.Catalog.AddDownloadedSubtitle(ctx, tx, e.File, catalog.SubtitleFile{RelPath: "x/s01e01.de.srt", Format: "srt", Language: "de"})
 		return err
 	})
-	cf, err := f.b.Catalog.File(ctx, e.File)
+	cf, err := f.Builder.Catalog.File(ctx, e.File)
 	if err != nil {
-		f.t.Fatal(err)
+		f.T.Fatal(err)
 	}
 	a := anime{work: e.Work, file: e.File, eng: cf.Tracks[1].ID, jpn: cf.Tracks[2].ID, pgs: cf.Tracks[3].ID, signs: cf.Tracks[4].ID, fre: cf.Tracks[5].ID}
 	for _, x := range cf.SubtitleFiles {
@@ -73,9 +74,9 @@ func (f *fixture) dualAudioEpisode() anime {
 
 // converts lists the conversions the fixture's media ran.
 func (f *fixture) converts() []media.ConvertRequest {
-	f.media.mu.Lock()
-	defer f.media.mu.Unlock()
-	return slices.Clone(f.media.converts)
+	f.Media.Mu.Lock()
+	defer f.Media.Mu.Unlock()
+	return slices.Clone(f.Media.Converts)
 }
 
 // A user with no audio language starts a dual-audio anime with the file's
@@ -89,7 +90,7 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 	f.downloads()
 	a := f.dualAudioEpisode()
 
-	pref, err := f.svc.Preferred(ctx, f.v, a.work)
+	pref, err := f.playback().Preferred(ctx, f.Viewer, a.work)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,8 +101,8 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 	}
 
 	hold := make(chan struct{})
-	f.extractions.set(nil, hold)
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: a.work, AudioTrack: &a.jpn, SubtitleTrack: &a.pgs, Caps: tv})
+	f.Extractions.Set(nil, hold)
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: a.work, AudioTrack: &a.jpn, SubtitleTrack: &a.pgs, Caps: tv})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -113,8 +114,8 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 	}
 	// The embedded tracks aren't extracted yet, so the preparation
 	// extracts them first.
-	f.await(d.ID, DownloadPreparing)
-	for deadline := time.Now().Add(5 * time.Second); f.extractions.count() == 0; time.Sleep(time.Millisecond) {
+	f.await(d.ID, Preparing)
+	for deadline := time.Now().Add(5 * time.Second); f.Extractions.Count() == 0; time.Sleep(time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatal("the extraction never began")
 		}
@@ -123,7 +124,7 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 		t.Fatalf("converted before its subtitles were extracted: %+v", got)
 	}
 	close(hold)
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, Ready)
 
 	want := map[id.ID]media.SubtitleFormat{
 		a.pgs: media.PGS, a.signs: media.ASS, a.fre: media.VTT, a.spanish: media.VTT, a.italian: media.PGS, a.german: media.VTT,
@@ -144,7 +145,7 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 		}
 	}
 	for _, s := range d.ExternalSubtitles {
-		if _, err := f.dl.Subtitle(ctx, f.v, d.ID, s.Name); err != nil && s.Track != a.spanish && s.Track != a.italian && s.Track != a.german {
+		if _, err := f.dl.Subtitle(ctx, f.Viewer, d.ID, s.Name); err != nil && s.Track != a.spanish && s.Track != a.italian && s.Track != a.german {
 			t.Errorf("subtitle %s: %v", s.Name, err)
 		}
 	}
@@ -168,21 +169,21 @@ func TestADownloadCarriesTheTextTracksItDoesntDeliverAsFiles(t *testing.T) {
 		burned    bool
 	}{
 		{"draws none", nil, 0, []string{"en", "fr", "es", "de"}, true},
-		{"draws PGS and ASS", []delivery.SubtitleEntry{pgsFile, assFile}, 3, []string{"fr", "es", "de"}, false},
+		{"draws PGS and ASS", []delivery.SubtitleEntry{plantest.PGSFile, plantest.ASSFile}, 3, []string{"fr", "es", "de"}, false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := newFixture(t, 0)
 			f.downloads()
 			a := f.dualAudioEpisode()
-			f.extract(a.file, "", false)
+			f.Extract(a.file, "", false)
 			caps := iPhone
 			caps.Subtitles = tt.subtitles
-			d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: a.work, AudioTrack: &a.jpn, SubtitleTrack: &a.pgs, Caps: caps})
+			d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: a.work, AudioTrack: &a.jpn, SubtitleTrack: &a.pgs, Caps: caps})
 			if err != nil {
 				t.Fatal(err)
 			}
-			d = f.await(d.ID, DownloadReady)
+			d = f.await(d.ID, Ready)
 			if selectedOf(d.Decision, media.Audio) != a.jpn || selectedOf(d.Decision, media.Subtitle) != a.pgs || len(d.ExternalSubtitles) != tt.files {
 				t.Fatalf("download %+v", d)
 			}
@@ -227,21 +228,21 @@ func TestADownloadCarriesTheTextTracksItDoesntDeliverAsFiles(t *testing.T) {
 func TestAPGSOnlyDownload(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
-	m := f.b.Movie(f.folder, "Your Name", 2016)
-	f.probeWith(m.File, "mkv", 2*time.Hour, 4_000_000,
+	m := f.Builder.Movie(f.Folder, "Your Name", 2016)
+	f.ProbeWith(m.File, "mkv", 2*time.Hour, 4_000_000,
 		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Profile: "High", Width: 1920, Height: 1080, BitDepth: 8},
 		media.Track{Index: 1, Kind: media.Audio, Codec: "aac", Channels: 2, Language: "eng", Default: true},
 		media.Track{Index: 2, Kind: media.Audio, Codec: "aac", Channels: 2, Language: "jpn"},
 		media.Track{Index: 3, Kind: media.Subtitle, Codec: "hdmv_pgs_subtitle", Language: "eng"},
 	)
-	f.extract(m.File, "", false)
-	cf, _ := f.b.Catalog.File(ctx, m.File)
+	f.Extract(m.File, "", false)
+	cf, _ := f.Builder.Catalog.File(ctx, m.File)
 	jpn, pgs := cf.Tracks[2].ID, cf.Tracks[3].ID
-	d, err := f.dl.Request(ctx, f.p, f.v, DownloadRequest{Work: m.Work, AudioTrack: &jpn, SubtitleTrack: &pgs, Caps: tv})
+	d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: m.Work, AudioTrack: &jpn, SubtitleTrack: &pgs, Caps: tv})
 	if err != nil {
 		t.Fatal(err)
 	}
-	d = f.await(d.ID, DownloadReady)
+	d = f.await(d.ID, Ready)
 	if selectedOf(d.Decision, media.Audio) != jpn || selectedOf(d.Decision, media.Subtitle) != pgs ||
 		len(d.ExternalSubtitles) != 1 || d.ExternalSubtitles[0].Format != media.PGS || !d.ExternalSubtitles[0].Ready {
 		t.Fatalf("download %+v", d)

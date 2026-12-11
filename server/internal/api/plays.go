@@ -17,6 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/transcode"
@@ -201,7 +202,7 @@ func mediaURL(owner string, id id.ID, kind, name string) string {
 // it takes the play's ID in the path as the credential. Playback checks
 // the ID and its user's current access on every request.
 func (s *Server) serveHLS(w http.ResponseWriter, r *http.Request) {
-	s.servePlayMedia(w, r, "no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.servePlayMedia(w, r, "no-cache", func(ctx context.Context, play id.ID) (mediaplan.Media, error) {
 		return s.deps.Playback.HLS(ctx, play, r.PathValue("name"))
 	})
 }
@@ -212,26 +213,26 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request) {
 		s.writeProblem(w, r, errNotFound)
 		return
 	}
-	s.servePlayMedia(w, r, "", func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.servePlayMedia(w, r, "", func(ctx context.Context, play id.ID) (mediaplan.Media, error) {
 		return s.deps.Playback.File(ctx, play, part)
 	})
 }
 
 func (s *Server) serveSubtitle(w http.ResponseWriter, r *http.Request) {
-	s.servePlayMedia(w, r, noStore, func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.servePlayMedia(w, r, noStore, func(ctx context.Context, play id.ID) (mediaplan.Media, error) {
 		return s.deps.Playback.Subtitle(ctx, play, r.PathValue("name"))
 	})
 }
 
 func (s *Server) servePreview(w http.ResponseWriter, r *http.Request) {
-	s.servePlayMedia(w, r, "private, no-cache", func(ctx context.Context, play id.ID) (playback.Media, error) {
+	s.servePlayMedia(w, r, "private, no-cache", func(ctx context.Context, play id.ID) (mediaplan.Media, error) {
 		return s.deps.Playback.Preview(ctx, play, r.PathValue("name"))
 	})
 }
 
 // servePlayMedia serves the media that get returns for the play the path
 // names. Bytes made for the request are cached as cache says.
-func (s *Server) servePlayMedia(w http.ResponseWriter, r *http.Request, cache string, get func(context.Context, id.ID) (playback.Media, error)) {
+func (s *Server) servePlayMedia(w http.ResponseWriter, r *http.Request, cache string, get func(context.Context, id.ID) (mediaplan.Media, error)) {
 	play, err := id.Parse(r.PathValue("id"))
 	if err != nil {
 		s.writeProblem(w, r, errNotFound)
@@ -252,7 +253,7 @@ const noStore = "private, no-store, no-transform"
 // serveMedia serves either a file or bytes made for the request. A file
 // is served with range requests and never cached. Made bytes are cached as
 // cache says.
-func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, m playback.Media, cache string) {
+func (s *Server) serveMedia(w http.ResponseWriter, r *http.Request, m mediaplan.Media, cache string) {
 	if m.Path == "" {
 		w.Header().Set("Content-Type", m.Type)
 		w.Header().Set("Cache-Control", cache)
@@ -475,7 +476,7 @@ func quality(q playback.Quality) *gen.QualityRequest {
 // subtitle delivered external takes its URL and fonts from externals,
 // which belong to the play or the download (owner). Without externals, as
 // for "Now playing", it has neither.
-func playTracks(d delivery.Decision, externals []playback.ExternalSubtitle, owner string, of id.ID) []gen.PlayTrack {
+func playTracks(d delivery.Decision, externals []mediaplan.ExternalSubtitle, owner string, of id.ID) []gen.PlayTrack {
 	out := []gen.PlayTrack{}
 	for _, t := range d.Tracks {
 		pt := gen.PlayTrack{
@@ -490,7 +491,7 @@ func playTracks(d delivery.Decision, externals []playback.ExternalSubtitle, owne
 			pt.Index = ptr(t.Index)
 		}
 		pt.Transcode = trackTranscode(t)
-		if i := slices.IndexFunc(externals, func(s playback.ExternalSubtitle) bool { return s.Track == t.Track }); i >= 0 && t.Delivery == delivery.External {
+		if i := slices.IndexFunc(externals, func(s mediaplan.ExternalSubtitle) bool { return s.Track == t.Track }); i >= 0 && t.Delivery == delivery.External {
 			pt.URL = ptr(mediaURL(owner, of, "subtitles", externals[i].Name))
 			if len(externals[i].Fonts) > 0 {
 				pt.Fonts = ptr(each(externals[i].Fonts, fontURL))

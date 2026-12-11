@@ -1,4 +1,4 @@
-package playback
+package downloads
 
 import (
 	"cmp"
@@ -10,23 +10,26 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/delivery"
+	"github.com/mmcdole/kivo/internal/downloads/dbq"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers"
-	"github.com/mmcdole/kivo/internal/playback/dbq"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/store"
+	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/tasks"
+	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
-// The tasks playback runs.
+// Background tasks for downloads.
 const (
 	TaskPrepareDownloads = "prepare-downloads" // prepares each download's subtitle, then its conversion
 	taskPruneDownloads   = "prune-downloads"   // removes expired downloads each night
@@ -45,15 +48,24 @@ const (
 	progressEvery = 10 * time.Second
 )
 
-// Downloads plans, prepares and serves downloads. They are kept in the
-// database, so a restart doesn't lose them. A task finds them there and
-// prepares them. Downloads plans the way Service does and holds no play.
-type Downloads struct {
-	planner *planner
-	deps    Deps
-	db      *store.DB
-	q       *dbq.Queries
-	tasks   tasks.Enqueuer
+// Deps supplies media planning, access checks and background work.
+type Deps struct {
+	Planner    *mediaplan.Planner
+	Users      *users.Service
+	Events     *events.Bus
+	Catalog    *catalog.Catalog
+	Activity   *activity.Service
+	Transcoder *transcode.Transcoder
+	Subtitles  *subtitles.Service
+	Markers    *markers.Service
+	Tasks      tasks.Enqueuer
+}
+
+// Service owns the persistent queue and serves prepared downloads.
+type Service struct {
+	deps Deps
+	db   *store.DB
+	q    *dbq.Queries
 
 	// mu guards preparing and the fields of each preparation in it, and
 	// attempts.
@@ -65,20 +77,16 @@ type Downloads struct {
 	attempts map[id.ID]int
 }
 
-// NewDownloads returns the downloads of the server whose plays s runs.
-// They're planned with the same collaborators as its plays, and prepared
-// on tasks.
-func NewDownloads(s *Service, tasks tasks.Enqueuer) *Downloads {
-	return &Downloads{
-		planner: s.planner, deps: s.deps, db: s.db, q: dbq.New(s.db.Reader()), tasks: tasks,
-		preparing: map[id.ID]*preparation{}, attempts: map[id.ID]int{},
-	}
+// New opens the download service. Tasks resume queued work after a restart.
+func New(db *store.DB, d Deps) *Service {
+	return &Service{db: db, deps: d, q: dbq.New(db.Reader()),
+		preparing: map[id.ID]*preparation{}, attempts: map[id.ID]int{}}
 }
 
-// DownloadRequest is what a client asks to download. Videos use a named
+// Request is what a client asks to download. Videos use a named
 // quality from delivery.DownloadQualities or delivery.DefaultDownloadQuality
 // when omitted. Books always keep their original files.
-type DownloadRequest struct {
+type Request struct {
 	Work          id.ID                 `json:"work"`
 	Version       id.ID                 `json:"version,omitzero"`   // zero means the same version a play would pick
 	AudioTrack    *id.ID                `json:"audio,omitempty"`    // nil means choose by preference
@@ -88,21 +96,21 @@ type DownloadRequest struct {
 	Quality       string                `json:"quality"`
 }
 
-// DownloadState is where a download is on the server.
-type DownloadState string
+// State is where a download is on the server.
+type State string
 
 const (
-	DownloadQueued    DownloadState = "queued"    // waiting for its turn
-	DownloadPreparing DownloadState = "preparing" // its subtitle or conversion is being made
-	DownloadReady     DownloadState = "ready"     // its files can be fetched
-	DownloadFailed    DownloadState = "failed"    // failed with a reason; Retry asks for it again
+	Queued    State = "queued"    // waiting for its turn
+	Preparing State = "preparing" // its subtitle or conversion is being made
+	Ready     State = "ready"     // its files can be fetched
+	Failed    State = "failed"    // failed with a reason; Retry asks for it again
 )
 
-// DownloadStatus is a download as its app sees it.
-type DownloadStatus struct {
+// Status is a download as its app sees it.
+type Status struct {
 	ID, Work, Version id.ID
 	Quality           string
-	State             DownloadState
+	State             State
 	Progress          float64          // when preparing, a fraction from 0 to 1
 	Remaining         time.Duration    // when preparing, about how long is left; zero until known
 	Reason            delivery.Refusal // when failed, why
@@ -110,7 +118,7 @@ type DownloadStatus struct {
 	// file, with its stream index there, or its own file fetched with it.
 	Decision delivery.Decision
 	Duration time.Duration
-	Parts    []DownloadPart
+	Parts    []Part
 	// Size is the total bytes of every part. It's exact (SizeExact) once
 	// the download is ready, and for an original sent as it is. Until a
 	// conversion is ready, it's an estimate from the quality's cap.
@@ -118,13 +126,13 @@ type DownloadStatus struct {
 	SizeExact         bool
 	Chapters          []catalog.Chapter
 	Markers           []markers.Marker
-	ExternalSubtitles []ExternalSubtitle // the subtitle tracks it delivers as files
-	Expires           time.Time          // once ready or failed, when the server deletes its copy
+	ExternalSubtitles []mediaplan.ExternalSubtitle // the subtitle tracks it delivers as files
+	Expires           time.Time                    // once ready or failed, when the server deletes its copy
 }
 
-// DownloadPart is one of a download's files. Its size and validators are
+// Part is one of a download's files. Its size and validators are
 // known once the download is ready.
-type DownloadPart struct {
+type Part struct {
 	Duration time.Duration
 	Type     string // the content type the file is served with
 	Size     int64
@@ -170,7 +178,7 @@ func (p *preparation) progressLocked(now time.Time) (float64, time.Duration) {
 // time when an accelerator encodes video and one at a time on the CPU.
 // They don't count against the server's video transcode limit. Expired
 // downloads are removed each night.
-func (s *Downloads) Tasks() []tasks.Task {
+func (s *Service) Tasks() []tasks.Task {
 	return []tasks.Task{
 		{Name: TaskPrepareDownloads, Schedule: tasks.OnDemand, Unstoppable: true,
 			Work: tasks.Items{Pending: s.q.OpenDownloads, Do: s.prepare, Limit: s.preparingAtOnce}},
@@ -179,21 +187,21 @@ func (s *Downloads) Tasks() []tasks.Task {
 }
 
 // downloader checks that a viewer may download a work.
-func (s *Downloads) downloader(ctx context.Context, v users.Viewer, user, work id.ID) (users.User, error) {
-	if ok, err := s.planner.visible(ctx, v, work); err != nil {
+func (s *Service) downloader(ctx context.Context, v users.Viewer, user, work id.ID) (users.User, error) {
+	if ok, err := s.deps.Planner.Visible(ctx, v, work); err != nil {
 		return users.User{}, err
 	} else if !ok {
-		return users.User{}, fmt.Errorf("%w: work %s", ErrNotFound, work)
+		return users.User{}, fmt.Errorf("%w: work %s", mediaplan.ErrNotFound, work)
 	}
 	return s.deps.Users.User(ctx, user)
 }
 
 // own returns one of the user's downloads. Anyone else's download
-// returns ErrNotFound, the same as a missing one.
-func (s *Downloads) own(ctx context.Context, user, download id.ID) (dbq.Download, error) {
+// returns mediaplan.ErrNotFound, the same as a missing one.
+func (s *Service) own(ctx context.Context, user, download id.ID) (dbq.Download, error) {
 	d, err := s.q.GetDownload(ctx, download)
 	if errors.Is(err, sql.ErrNoRows) || err == nil && d.UserID != user {
-		return dbq.Download{}, fmt.Errorf("%w: download %s", ErrNotFound, download)
+		return dbq.Download{}, fmt.Errorf("%w: download %s", mediaplan.ErrNotFound, download)
 	}
 	if err != nil {
 		return dbq.Download{}, err
@@ -202,7 +210,7 @@ func (s *Downloads) own(ctx context.Context, user, download id.ID) (dbq.Download
 }
 
 // changed tells a user's clients that their downloads changed.
-func (s *Downloads) changed(user id.ID) {
+func (s *Service) changed(user id.ID) {
 	s.deps.Events.Publish(events.Event{Kind: events.DownloadsChanged, Scope: events.Scope{User: user}})
 }
 
@@ -210,7 +218,7 @@ func (s *Downloads) changed(user id.ID) {
 // same version and tracks of the work, at the same quality, with the same
 // settings. What the device plays isn't compared, since an app reports it
 // anew each time it asks, and differently after an update.
-func (r DownloadRequest) asksFor(o DownloadRequest) bool {
+func (r Request) asksFor(o Request) bool {
 	same := func(a, b *id.ID) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 	quality := func(name string) delivery.DownloadQuality {
 		q, _ := delivery.DownloadQualityNamed(cmp.Or(name, delivery.DefaultDownloadQuality))
@@ -222,9 +230,9 @@ func (r DownloadRequest) asksFor(o DownloadRequest) bool {
 
 // sameDownload finds the newest of a device's downloads of a work, newest
 // first, that asked for what r asks for.
-func sameDownload(rows []dbq.Download, r DownloadRequest) (dbq.Download, bool) {
+func sameDownload(rows []dbq.Download, r Request) (dbq.Download, bool) {
 	for _, d := range rows {
-		var asked DownloadRequest
+		var asked Request
 		if err := json.Unmarshal([]byte(d.Request), &asked); err == nil && asked.asksFor(r) {
 			return d, true
 		}
@@ -241,49 +249,49 @@ func sameDownload(rows []dbq.Download, r DownloadRequest) (dbq.Download, bool) {
 // once. Asking again for the same download, as an app does when an answer
 // was lost or its user tapped twice, returns the same download, however
 // close together the asks arrive.
-func (s *Downloads) Request(ctx context.Context, p auth.Caller, v users.Viewer, r DownloadRequest) (DownloadStatus, error) {
+func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r Request) (Status, error) {
 	if p.Session.IsZero() {
-		return DownloadStatus{}, ErrNotFound // a download belongs to a session, and an API key has none
+		return Status{}, mediaplan.ErrNotFound // a download belongs to a session, and an API key has none
 	}
 	user, err := s.downloader(ctx, v, p.User, r.Work)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	request, err := json.Marshal(r)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	rows, err := s.q.SameDownload(ctx, dbq.SameDownloadParams{SessionID: p.Session, WorkID: r.Work})
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	if same, ok := sameDownload(rows, r); ok {
 		return s.status(ctx, same)
 	}
 	c, planned, err := s.planAsked(ctx, user, r)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	now := time.Now()
 	row := dbq.Download{
-		ID: id.New(), UserID: p.User, SessionID: p.Session, WorkID: r.Work, VersionID: c.version.ID, Request: string(request), Delivered: planned,
-		State: string(DownloadReady), CreatedAt: now.UnixMilli(), QueuedAt: now.UnixMilli(),
+		ID: id.New(), UserID: p.User, SessionID: p.Session, WorkID: r.Work, VersionID: c.Version.ID, Request: string(request), Delivered: planned,
+		State: string(Ready), CreatedAt: now.UnixMilli(), QueuedAt: now.UnixMilli(),
 	}
 	prepare := s.needsPreparing(ctx, c)
 	if prepare {
-		row.State = string(DownloadQueued)
+		row.State = string(Queued)
 	} else {
 		row.SettledAt = sql.NullInt64{Int64: now.UnixMilli(), Valid: true}
 	}
 	stored, inserted, err := s.store(ctx, row, r, prepare)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	if !inserted {
 		return s.status(ctx, stored)
 	}
-	slog.InfoContext(ctx, "playback: download", "work", r.Work, "version", c.version.ID, "client", p.Name, "quality", c.input.Quality.Name,
-		"delivery", c.decision.Delivery, "summary", c.decision.Summary(), "prepare", prepare)
+	slog.InfoContext(ctx, "playback: download", "work", r.Work, "version", c.Version.ID, "client", p.Name, "quality", c.Input.Quality.Name,
+		"delivery", c.Decision.Delivery, "summary", c.Decision.Summary(), "prepare", prepare)
 	if prepare {
 		s.changed(p.User)
 	}
@@ -294,7 +302,7 @@ func (s *Downloads) Request(ctx context.Context, p auth.Caller, v users.Viewer, 
 // it needs it, unless the same download was stored while this one was
 // planned. Writes take turns, so the first stored is the one, and it's
 // returned instead.
-func (s *Downloads) store(ctx context.Context, row dbq.Download, r DownloadRequest, prepare bool) (stored dbq.Download, inserted bool, err error) {
+func (s *Service) store(ctx context.Context, row dbq.Download, r Request, prepare bool) (stored dbq.Download, inserted bool, err error) {
 	stored = row
 	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
@@ -322,39 +330,39 @@ func (s *Downloads) store(ctx context.Context, row dbq.Download, r DownloadReque
 }
 
 // enqueue asks for a download's preparation once tx commits.
-func (s *Downloads) enqueue(tx *store.Tx, download id.ID) {
-	tx.AfterCommit(func() { s.tasks.Enqueue(TaskPrepareDownloads, download) })
+func (s *Service) enqueue(tx *store.Tx, download id.ID) {
+	tx.AfterCommit(func() { s.deps.Tasks.Enqueue(TaskPrepareDownloads, download) })
 }
 
 // Retry asks again for a download that failed. It decides the
 // download again, since the files may have changed, and puts it at the
 // back of the line. Any other download is returned unchanged.
-func (s *Downloads) Retry(ctx context.Context, p auth.Caller, v users.Viewer, download id.ID) (DownloadStatus, error) {
+func (s *Service) Retry(ctx context.Context, p auth.Caller, v users.Viewer, download id.ID) (Status, error) {
 	d, err := s.own(ctx, p.User, download)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
-	if DownloadState(d.State) != DownloadFailed {
+	if State(d.State) != Failed {
 		return s.status(ctx, d)
 	}
-	var r DownloadRequest
+	var r Request
 	if err := json.Unmarshal([]byte(d.Request), &r); err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	user, err := s.downloader(ctx, v, p.User, r.Work)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	c, planned, err := s.planAsked(ctx, user, r)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	now := time.Now().UnixMilli()
 	was := d.State
-	d.VersionID, d.Delivered, d.QueuedAt, d.State, d.SettledAt = c.version.ID, planned, now, string(DownloadReady), sql.NullInt64{Int64: now, Valid: true}
+	d.VersionID, d.Delivered, d.QueuedAt, d.State, d.SettledAt = c.Version.ID, planned, now, string(Ready), sql.NullInt64{Int64: now, Valid: true}
 	prepare := s.needsPreparing(ctx, c)
 	if prepare {
-		d.State, d.SettledAt = string(DownloadQueued), sql.NullInt64{}
+		d.State, d.SettledAt = string(Queued), sql.NullInt64{}
 	}
 	d.Reason = sql.NullString{}
 	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
@@ -367,9 +375,9 @@ func (s *Downloads) Retry(ctx context.Context, p auth.Caller, v users.Viewer, do
 		return err
 	})
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
-	slog.InfoContext(ctx, "playback: download retried", "work", d.WorkID, "delivery", c.decision.Delivery)
+	slog.InfoContext(ctx, "playback: download retried", "work", d.WorkID, "delivery", c.Decision.Delivery)
 	if prepare {
 		s.changed(p.User)
 	}
@@ -379,12 +387,12 @@ func (s *Downloads) Retry(ctx context.Context, p auth.Caller, v users.Viewer, do
 // List lists the downloads the server keeps for the caller's session,
 // newest first. An app reattaches to them after a relaunch or a server
 // restart. An API key has none.
-func (s *Downloads) List(ctx context.Context, p auth.Caller) ([]DownloadStatus, error) {
+func (s *Service) List(ctx context.Context, p auth.Caller) ([]Status, error) {
 	rows, err := s.q.SessionDownloads(ctx, p.Session)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]DownloadStatus, 0, len(rows))
+	out := make([]Status, 0, len(rows))
 	for _, d := range rows {
 		st, err := s.status(ctx, d)
 		if errors.Is(err, catalog.ErrNotFound) {
@@ -399,10 +407,10 @@ func (s *Downloads) List(ctx context.Context, p auth.Caller) ([]DownloadStatus, 
 }
 
 // Status returns one of the user's downloads.
-func (s *Downloads) Status(ctx context.Context, p auth.Caller, download id.ID) (DownloadStatus, error) {
+func (s *Service) Status(ctx context.Context, p auth.Caller, download id.ID) (Status, error) {
 	d, err := s.own(ctx, p.User, download)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
 	return s.status(ctx, d)
 }
@@ -410,16 +418,16 @@ func (s *Downloads) Status(ctx context.Context, p auth.Caller, download id.ID) (
 // status is a download as its app sees it, from what it delivers and its
 // files, subtitles and markers as they are now. Once it's ready, a
 // subtitle delivered external that couldn't be extracted isn't in it.
-func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus, error) {
+func (s *Service) status(ctx context.Context, d dbq.Download) (Status, error) {
 	dl, files, err := s.kept(ctx, d)
 	if err != nil {
-		return DownloadStatus{}, err
+		return Status{}, err
 	}
-	out := DownloadStatus{ID: d.ID, Work: d.WorkID, Version: d.VersionID, Quality: dl.Quality, State: DownloadState(d.State), Decision: dl.decision()}
-	out.ExternalSubtitles = s.planner.externalSubtitles(ctx, files[0], s.planner.styledOf(ctx, files[0]), out.Decision.Tracks)
+	out := Status{ID: d.ID, Work: d.WorkID, Version: d.VersionID, Quality: dl.Quality, State: State(d.State), Decision: dl.decision()}
+	out.ExternalSubtitles = s.deps.Planner.StoredSubtitles(ctx, files[0], out.Decision.Tracks)
 	for i, t := range out.Decision.Tracks {
-		if t.Delivery == delivery.External && out.State == DownloadReady &&
-			!slices.ContainsFunc(out.ExternalSubtitles, func(x ExternalSubtitle) bool { return x.Track == t.Track && x.Ready }) {
+		if t.Delivery == delivery.External && out.State == Ready &&
+			!slices.ContainsFunc(out.ExternalSubtitles, func(x mediaplan.ExternalSubtitle) bool { return x.Track == t.Track && x.Ready }) {
 			out.Decision.Tracks[i] = delivery.TrackDecision{Type: t.Type, Track: t.Track, Index: t.Index, Selected: t.Selected, Reason: delivery.ReasonSubtitlePreparing}
 		}
 	}
@@ -430,11 +438,11 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 		out.Expires = time.UnixMilli(d.SettledAt.Int64).Add(keepDownload)
 	}
 	out.Chapters, out.Markers = s.deps.Markers.Markers(ctx, d.WorkID, files)
-	out.Duration = duration(files)
+	out.Duration = mediaplan.Duration(files)
 	for i, f := range files {
-		part := DownloadPart{Duration: f.Probe.Duration, Type: "video/mp4"}
+		part := Part{Duration: f.Probe.Duration, Type: "video/mp4"}
 		if dl.Delivery == delivery.File {
-			part.Size, part.Type = f.Size, mimeType(f.Probe.Container, f.RelPath)
+			part.Size, part.Type = f.Size, mediaplan.MIMEType(f.Probe.Container, f.RelPath)
 			if fi, err := os.Stat(f.Path()); err == nil {
 				part.Size, part.ETag = fi.Size(), fileETag(fi)
 			}
@@ -444,22 +452,22 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 		out.Size += part.Size
 		out.Parts = append(out.Parts, part)
 	}
-	out.SizeExact = out.State == DownloadReady || dl.Delivery == delivery.File
-	if out.State != DownloadReady {
+	out.SizeExact = out.State == Ready || dl.Delivery == delivery.File
+	if out.State != Ready {
 		out.Size = dl.Size
 	}
-	if out.State == DownloadQueued || out.State == DownloadPreparing {
+	if out.State == Queued || out.State == Preparing {
 		s.mu.Lock()
 		p := s.preparing[d.ID]
 		if p != nil {
-			out.State = DownloadPreparing
+			out.State = Preparing
 			out.Progress, out.Remaining = p.progressLocked(time.Now())
 		}
 		s.mu.Unlock()
 		if p == nil {
 			// This process isn't preparing it, so it's in line, or back in
 			// line after a restart.
-			out.State = DownloadQueued
+			out.State = Queued
 		}
 	}
 	return out, nil
@@ -468,7 +476,7 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 // Delete deletes one of the user's downloads on the server, once
 // its app has every file or no longer wants it. Its preparation stops,
 // and once it has, its conversion is deleted.
-func (s *Downloads) Delete(ctx context.Context, p auth.Caller, download id.ID) error {
+func (s *Service) Delete(ctx context.Context, p auth.Caller, download id.ID) error {
 	d, err := s.own(ctx, p.User, download)
 	if err != nil {
 		return err
@@ -498,164 +506,4 @@ func (s *Downloads) Delete(ctx context.Context, p auth.Caller, download id.ID) e
 		return err
 	}
 	return nil
-}
-
-// Prune deletes downloads that became ready or failed more than
-// keepDownload ago, with their conversions. It also deletes any conversion
-// that has no download. It's the nightly "Clean downloads" task.
-func (s *Downloads) Prune(ctx context.Context) error {
-	expired, err := s.pruneExpired(ctx, time.Now().Add(-keepDownload).UnixMilli())
-	if err != nil {
-		return err
-	}
-	orphans, err := s.pruneOrphans(ctx)
-	if err != nil {
-		return err
-	}
-	if removed := expired + orphans; removed > 0 {
-		slog.InfoContext(ctx, "playback: removed expired downloads", "count", removed)
-	}
-	return nil
-}
-
-func (s *Downloads) pruneExpired(ctx context.Context, before int64) (int, error) {
-	removed := 0
-	for {
-		expired, err := s.q.ExpiredDownloads(ctx, dbq.ExpiredDownloadsParams{Before: sql.NullInt64{Int64: before, Valid: true}, Limit: store.BatchSize})
-		if err != nil || len(expired) == 0 {
-			return removed, err
-		}
-		if err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-			for _, d := range expired {
-				if _, err := dbq.New(tx).DeleteDownload(ctx, d); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
-			return removed, err
-		}
-		for _, d := range expired {
-			if err := s.deps.Transcoder.DeleteDownload(d.String()); err != nil {
-				return removed, err
-			}
-		}
-		removed += len(expired)
-	}
-}
-
-func (s *Downloads) pruneOrphans(ctx context.Context) (int, error) {
-	names, err := s.deps.Transcoder.Downloads()
-	if err != nil {
-		return 0, err
-	}
-	parsed := make(map[string]id.ID, len(names))
-	var kept []id.ID
-	for _, n := range names {
-		if d, err := id.Parse(n); err == nil {
-			parsed[n] = d
-			kept = append(kept, d)
-		}
-	}
-	known, err := s.q.DownloadsAmong(ctx, id.Set(kept...))
-	if err != nil {
-		return 0, err
-	}
-	removed := 0
-	for _, n := range names {
-		if d, ok := parsed[n]; ok && slices.Contains(known, d) {
-			continue
-		}
-		if err := s.deps.Transcoder.DeleteDownload(n); err != nil {
-			return removed, err
-		}
-		removed++
-	}
-	return removed, nil
-}
-
-// File returns a part of one of the user's downloads, as long as
-// the user may still have it (see Available). An original's part is
-// returned at once. A conversion's part is returned once it's ready, and
-// ErrNotReady before then.
-func (s *Downloads) File(ctx context.Context, v users.Viewer, download id.ID, part int) (Media, error) {
-	d, dl, files, err := s.servable(ctx, v, download)
-	if err != nil {
-		return Media{}, err
-	}
-	if part < 0 || part >= len(files) {
-		return Media{}, fmt.Errorf("%w: part %d of download %s", ErrNotFound, part, download)
-	}
-	if dl.Delivery == delivery.File {
-		f := files[part]
-		fi, err := os.Stat(f.Path())
-		if err != nil {
-			return Media{}, err
-		}
-		return Media{Path: f.Path(), Type: mimeType(f.Probe.Container, f.RelPath), ETag: fileETag(fi)}, nil
-	}
-	made := dl.Parts[part]
-	if DownloadState(d.State) != DownloadReady || made.Path == "" {
-		return Media{}, fmt.Errorf("%w: download %s", ErrNotReady, download)
-	}
-	return Media{Path: made.Path, Type: "video/mp4", ETag: `"` + made.SHA256 + `"`}, nil
-}
-
-// Subtitle returns a subtitle of one of the user's downloads by
-// the name in its delivery, the same way Service.Subtitle does for a play.
-func (s *Downloads) Subtitle(ctx context.Context, v users.Viewer, download id.ID, name string) (Media, error) {
-	_, _, files, err := s.servable(ctx, v, download)
-	if err != nil {
-		return Media{}, err
-	}
-	return s.planner.subtitleFile(ctx, files[0], name)
-}
-
-// servable returns one of the viewer's downloads, what it delivers and its
-// files, as long as the user may still have it.
-func (s *Downloads) servable(ctx context.Context, v users.Viewer, download id.ID) (dbq.Download, delivered, []catalog.File, error) {
-	d, err := s.own(ctx, v.User(), download)
-	if err != nil {
-		return d, delivered{}, nil, err
-	}
-	if _, err := s.downloader(ctx, v, v.User(), d.WorkID); err != nil {
-		return d, delivered{}, nil, fmt.Errorf("%w: download %s", ErrNotFound, download)
-	}
-	dl, files, err := s.kept(ctx, d)
-	if errors.Is(err, catalog.ErrNotFound) {
-		return d, dl, nil, fmt.Errorf("%w: download %s", ErrNotFound, download)
-	}
-	return d, dl, files, err
-}
-
-// fileETag is an original file's strong ETag, built from its current size
-// and modification time on disk. A file replaced since it was scanned is
-// then fetched again rather than resumed.
-func fileETag(fi os.FileInfo) string {
-	return `"` + strconv.FormatInt(fi.Size(), 10) + "-" + strconv.FormatInt(fi.ModTime().UnixNano(), 36) + `"`
-}
-
-// Available says whether the user may still have each download. The work
-// must be visible to them, and the version must still exist as a version of
-// that work. A missing work and a hidden work give the same answer.
-func (s *Downloads) Available(ctx context.Context, v users.Viewer, downloads []KeptVersion) ([]bool, error) {
-	out := make([]bool, len(downloads))
-	for i, d := range downloads {
-		ok, err := s.planner.visible(ctx, v, d.Work)
-		if err != nil {
-			return nil, err
-		}
-		if !ok {
-			continue
-		}
-		ver, err := s.deps.Catalog.Version(ctx, d.Version)
-		if errors.Is(err, catalog.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out[i] = slices.Contains(ver.Works, d.Work)
-	}
-	return out, nil
 }

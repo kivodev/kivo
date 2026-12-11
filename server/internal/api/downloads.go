@@ -8,8 +8,9 @@ import (
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/delivery"
+	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/id"
-	"github.com/mmcdole/kivo/internal/playback"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
@@ -19,7 +20,7 @@ const maxDownloadCheck = 1000
 
 func (h *handlers) CreateDownload(ctx context.Context, req gen.CreateDownloadRequestObject) (gen.CreateDownloadResponseObject, error) {
 	b := req.Body
-	r := playback.DownloadRequest{
+	r := downloads.Request{
 		Work: b.WorkID, Version: deref(b.VersionID), AudioTrack: b.AudioTrackID, Caps: parseCapabilities(b.Capabilities),
 		Settings: parseSettings(b.Settings), Quality: string(deref(b.Quality)),
 	}
@@ -76,13 +77,13 @@ func (h *handlers) EstimateDownloads(ctx context.Context, req gen.EstimateDownlo
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 works an estimate", field("/items", "tooLarge"))
 	}
-	items := make([]playback.Selection, len(b.Items))
+	items := make([]mediaplan.Selection, len(b.Items))
 	for i, it := range b.Items {
 		sub, err := parseSubtitleChoice(it.SubtitleTrackID)
 		if err != nil {
 			return nil, err
 		}
-		items[i] = playback.Selection{Work: it.WorkID, Version: deref(it.VersionID), AudioTrack: it.AudioTrackID, SubtitleTrack: sub}
+		items[i] = mediaplan.Selection{Work: it.WorkID, Version: deref(it.VersionID), AudioTrack: it.AudioTrackID, SubtitleTrack: sub}
 	}
 	c := callerOf(ctx)
 	estimates, err := h.deps.Downloads.Estimate(ctx, c.Caller, c.viewer, parseCapabilities(b.Capabilities), parseSettings(b.Settings), items)
@@ -110,11 +111,11 @@ func (h *handlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsReq
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 downloads a check", field("/items", "tooLarge"))
 	}
-	downloads := make([]playback.KeptVersion, len(b.Items))
+	kept := make([]downloads.KeptVersion, len(b.Items))
 	for i, d := range b.Items {
-		downloads[i] = playback.KeptVersion{Work: d.WorkID, Version: d.VersionID}
+		kept[i] = downloads.KeptVersion{Work: d.WorkID, Version: d.VersionID}
 	}
-	available, err := h.deps.Downloads.Available(ctx, callerOf(ctx).viewer, downloads)
+	available, err := h.deps.Downloads.Available(ctx, callerOf(ctx).viewer, kept)
 	if err != nil {
 		return nil, err
 	}
@@ -133,20 +134,20 @@ func (s *Server) serveDownloadFile(w http.ResponseWriter, r *http.Request) {
 		s.writeProblem(w, r, errNotFound)
 		return
 	}
-	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (playback.Media, error) {
+	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (mediaplan.Media, error) {
 		return s.deps.Downloads.File(ctx, v, download, part)
 	})
 }
 
 func (s *Server) serveDownloadSubtitle(w http.ResponseWriter, r *http.Request) {
-	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (playback.Media, error) {
+	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (mediaplan.Media, error) {
 		return s.deps.Downloads.Subtitle(ctx, v, download, r.PathValue("name"))
 	})
 }
 
 // serveDownloadMedia serves the media that get returns for the caller's
 // download that the path names.
-func (s *Server) serveDownloadMedia(w http.ResponseWriter, r *http.Request, get func(context.Context, users.Viewer, id.ID) (playback.Media, error)) {
+func (s *Server) serveDownloadMedia(w http.ResponseWriter, r *http.Request, get func(context.Context, users.Viewer, id.ID) (mediaplan.Media, error)) {
 	download, err := id.Parse(r.PathValue("id"))
 	if err != nil {
 		s.writeProblem(w, r, errNotFound)
@@ -160,14 +161,14 @@ func (s *Server) serveDownloadMedia(w http.ResponseWriter, r *http.Request, get 
 	s.serveMedia(w, r, m, noStore)
 }
 
-func download(d playback.DownloadStatus) gen.Download {
+func download(d downloads.Status) gen.Download {
 	out := gen.Download{
 		ID: d.ID, WorkID: d.Work, VersionID: d.Version, Quality: gen.DownloadQuality(d.Quality), State: gen.DownloadState(d.State),
 		Delivery: gen.DownloadDelivery(d.Decision.Delivery), Tracks: playTracks(d.Decision, d.ExternalSubtitles, downloadMedia, d.ID),
 		DurationMs: ms(d.Duration), SizeBytes: d.Size, SizeExact: d.SizeExact, Parts: []gen.DownloadPart{},
 		Chapters: chapters(d.Chapters), Markers: ptr(markerList(d.Markers)), Reason: optAs[gen.RefusalReason](d.Reason),
 	}
-	if d.State == playback.DownloadPreparing {
+	if d.State == downloads.Preparing {
 		out.Progress = ptr(float32(d.Progress))
 		if d.Remaining > 0 {
 			out.RemainingMs = ptr(ms(d.Remaining.Round(time.Second)))

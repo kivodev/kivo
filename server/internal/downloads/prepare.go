@@ -1,4 +1,4 @@
-package playback
+package downloads
 
 import (
 	"context"
@@ -11,17 +11,18 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/delivery"
+	"github.com/mmcdole/kivo/internal/downloads/dbq"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
-	"github.com/mmcdole/kivo/internal/playback/dbq"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/transcode"
 )
 
 // preparingAtOnce is how many downloads are prepared at once.
-func (s *Downloads) preparingAtOnce(config.Settings) int {
-	if accel, _ := s.planner.accelerators(false); len(accel) > 0 {
+func (s *Service) preparingAtOnce(config.Settings) int {
+	if s.deps.Planner.HasAccelerator() {
 		return 2
 	}
 	return 1
@@ -36,7 +37,7 @@ func (s *Downloads) preparingAtOnce(config.Settings) int {
 // the download fails. A download that can't be planned any more, its
 // version or a track gone, fails at once. After a server restart, the
 // download waits in line and starts again.
-func (s *Downloads) prepare(ctx context.Context, download id.ID) error {
+func (s *Service) prepare(ctx context.Context, download id.ID) error {
 	d, err := s.q.GetDownload(ctx, download)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil // the app removed the download
@@ -44,11 +45,11 @@ func (s *Downloads) prepare(ctx context.Context, download id.ID) error {
 	if err != nil {
 		return err
 	}
-	if state := DownloadState(d.State); state != DownloadQueued && state != DownloadPreparing {
+	if state := State(d.State); state != Queued && state != Preparing {
 		return nil
 	}
 	c, err := s.replan(ctx, d)
-	if _, refused := errors.AsType[*RefusedError](err); refused || errors.Is(err, ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
+	if _, refused := errors.AsType[*mediaplan.RefusedError](err); refused || errors.Is(err, mediaplan.ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
 		return s.settle(ctx, d, nil, nil, delivery.RefuseSourceUnreadable, err)
 	}
 	if err != nil {
@@ -62,7 +63,7 @@ func (s *Downloads) prepare(ctx context.Context, download id.ID) error {
 	}
 	pctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	p := &preparation{user: d.UserID, cancel: cancel, total: duration(c.files), done: make(chan struct{})}
+	p := &preparation{user: d.UserID, cancel: cancel, total: mediaplan.Duration(c.Files), done: make(chan struct{})}
 	s.mu.Lock()
 	s.preparing[d.ID] = p
 	s.mu.Unlock()
@@ -111,7 +112,7 @@ const StepConvert = "convert"
 
 // attempt counts one more attempt at a download whose file couldn't be
 // read, and returns how many there have been.
-func (s *Downloads) attempt(download id.ID) int {
+func (s *Service) attempt(download id.ID) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.attempts[download]++
@@ -121,13 +122,13 @@ func (s *Downloads) attempt(download id.ID) int {
 // prepareFiles extracts a download's subtitles when it needs them, then
 // converts it if its decision says so. It returns the converted file, or
 // why it failed.
-func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
+func (s *Service) prepareFiles(ctx context.Context, d dbq.Download, c *mediaplan.Plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
 	if s.subtitlesToExtract(ctx, c) {
 		if err := s.extractSubtitles(ctx, c); err != nil {
 			return nil, delivery.RefuseSubtitlesUnavailable, err
 		}
 	}
-	if c.decision.Delivery != delivery.Conversion {
+	if c.Decision.Delivery != delivery.Conversion {
 		return nil, "", nil
 	}
 	s.mu.Lock()
@@ -147,7 +148,7 @@ func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *plan, p
 		}
 	}
 	var file transcode.ConvertedFile
-	err := runTranscode(ctx, s.planner, c, s.deps.Activity, func(spec transcode.Spec) error {
+	err := mediaplan.RunTranscode(ctx, s.deps.Planner, c, s.deps.Activity, func(spec transcode.Spec) error {
 		var err error
 		file, err = s.deps.Transcoder.Download(ctx, d.ID.String(), spec, reached)
 		return err
@@ -175,20 +176,20 @@ var errSubtitleUnprepared = errors.New("subtitle wasn't prepared")
 // then reads its styled subtitles again. If the download's own subtitle
 // still isn't prepared, the download fails. Other tracks it delivers as
 // separate files are left out if they're missing.
-func (s *Downloads) extractSubtitles(ctx context.Context, c *plan) error {
+func (s *Service) extractSubtitles(ctx context.Context, c *mediaplan.Plan) error {
 	tasks.Progress(ctx, StepExtractSubtitles, 0, 0)
-	f := c.files[0]
+	f := c.Files[0]
 	err := s.deps.Subtitles.Prepare(ctx, f.ID)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	c.styled = s.planner.styledOf(ctx, f)
-	missing := s.subtitleToExtract(ctx, c)
+	s.deps.Planner.RefreshSubtitles(ctx, c)
+	missing := s.deps.Planner.SubtitleToExtract(ctx, c)
 	switch {
 	case missing && err != nil:
 		return err
 	case missing:
-		return fmt.Errorf("%w: track %d of %s", errSubtitleUnprepared, c.input.Source.Subtitle.Index, f.ID)
+		return fmt.Errorf("%w: track %d of %s", errSubtitleUnprepared, c.Input.Source.Subtitle.Index, f.ID)
 	case err != nil:
 		slog.WarnContext(ctx, "playback: download's subtitles weren't extracted; going without them", "file", f.ID, "err", err)
 	}
@@ -196,7 +197,7 @@ func (s *Downloads) extractSubtitles(ctx context.Context, c *plan) error {
 }
 
 // requeue puts a download that stopped partway back in line.
-func (s *Downloads) requeue(ctx context.Context, download id.ID) {
+func (s *Service) requeue(ctx context.Context, download id.ID) {
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error { return dbq.New(tx).RequeueDownload(ctx, download) })
 	if err != nil {
 		slog.WarnContext(ctx, "playback: requeue download", "err", err)
@@ -206,10 +207,10 @@ func (s *Downloads) requeue(ctx context.Context, download id.ID) {
 // settle records a download as ready, delivering what c made with its
 // converted file, or as failed with the reason. If the app removed the
 // download in the meantime, the converted file is deleted instead.
-func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *plan, file *transcode.ConvertedFile, why delivery.Refusal, cause error) error {
-	state, reason, made := DownloadReady, sql.NullString{}, sql.NullString{}
+func (s *Service) settle(ctx context.Context, d dbq.Download, c *mediaplan.Plan, file *transcode.ConvertedFile, why delivery.Refusal, cause error) error {
+	state, reason, made := Ready, sql.NullString{}, sql.NullString{}
 	if cause != nil {
-		state, reason = DownloadFailed, sql.NullString{String: string(why), Valid: true}
+		state, reason = Failed, sql.NullString{String: string(why), Valid: true}
 		slog.WarnContext(ctx, "playback: download failed", "work", d.WorkID, "reason", why, "err", cause)
 	} else {
 		b, err := s.deliveredBy(ctx, c, file)

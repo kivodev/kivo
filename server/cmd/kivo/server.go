@@ -22,10 +22,12 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
 	"github.com/mmcdole/kivo/internal/disk"
+	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media/ffmpeg"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/previews"
@@ -61,7 +63,7 @@ type server struct {
 	previews   *previews.Service
 	subtitles  *subtitles.Service
 	playback   *playback.Service
-	downloads  *playback.Downloads
+	downloads  *downloads.Service
 	ffmpeg     *ffmpeg.Runner
 	discovery  *discovery.Responder
 	release    *kivoversion.Checker
@@ -266,11 +268,18 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 	if err != nil {
 		return nil, fmt.Errorf("set up transcoding: %w", err)
 	}
-	s.playback = playback.New(db, playback.Deps{
-		Catalog: s.catalog, Users: s.users, Auth: s.auth, Userstate: s.userstate, Transcoder: tc, Settings: s.settings, Markers: s.markers,
-		Activity: s.activity, Subtitles: s.subtitles, Previews: s.previews, Accelerators: s.ffmpeg, Events: bus,
+	planner := mediaplan.New(mediaplan.Deps{
+		Catalog: s.catalog, Userstate: s.userstate, Settings: s.settings, Subtitles: s.subtitles, Transcoder: tc, Accelerators: s.ffmpeg,
 	})
-	s.downloads = playback.NewDownloads(s.playback, s.runner)
+	s.playback = playback.New(db, playback.Deps{
+		Planner: planner,
+		Catalog: s.catalog, Users: s.users, Auth: s.auth, Userstate: s.userstate, Transcoder: tc, Settings: s.settings, Markers: s.markers,
+		Activity: s.activity, Previews: s.previews, Accelerators: s.ffmpeg, Events: bus,
+	})
+	s.downloads = downloads.New(db, downloads.Deps{
+		Planner: planner, Catalog: s.catalog, Users: s.users, Events: bus, Activity: s.activity,
+		Transcoder: tc, Subtitles: s.subtitles, Markers: s.markers, Tasks: s.runner,
+	})
 
 	for _, t := range s.tasks() {
 		s.runner.Add(t)

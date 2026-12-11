@@ -10,6 +10,7 @@ import (
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -100,14 +101,14 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 	}
 	s.mu.Unlock()
 	if h.SeekToFirstFrame > 0 {
-		slog.DebugContext(ctx, "playback: seek", "work", pl.work, "client", pl.client, "summary", pl.decision.Summary(),
+		slog.DebugContext(ctx, "playback: seek", "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 			"first_frame", h.SeekToFirstFrame.Round(time.Millisecond))
 	}
 	if switched {
 		if user, err := s.deps.Users.User(ctx, pl.user); err != nil {
-			slog.WarnContext(ctx, "playback: remember track choice", "work", pl.work, "err", err)
+			slog.WarnContext(ctx, "playback: remember track choice", "work", pl.Work, "err", err)
 		} else {
-			s.remember(ctx, pl, s.planner.prefsFor(ctx, user, pl.work), ch)
+			s.remember(ctx, pl, s.deps.Planner.Preferences(ctx, user, pl.Work), ch)
 		}
 	}
 	s.notify()
@@ -128,7 +129,7 @@ func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress,
 // progress is the play's report of its last position. s.mu is held.
 func (pl *play) progress(stopped bool) userstate.Progress {
 	return userstate.Progress{
-		Play: pl.id, User: pl.user, Version: pl.version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
+		Play: pl.id, User: pl.user, Version: pl.Version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
 		Client: pl.client, Local: pl.local,
 	}
 }
@@ -339,7 +340,7 @@ func (s *Service) take(pl *play) bool {
 // close finishes a play already taken from the maps. It closes the
 // transcode and writes the last position, if the play reported one.
 func (s *Service) close(ctx context.Context, pl *play, reason endReason, message string) error {
-	slog.InfoContext(ctx, "playback: play ended", "work", pl.work, "client", pl.client, "reason", reason,
+	slog.InfoContext(ctx, "playback: play ended", "work", pl.Work, "client", pl.client, "reason", reason,
 		"open", time.Since(pl.started).Round(time.Second))
 	if pl.tc != nil {
 		pl.tc.Close()
@@ -357,7 +358,7 @@ func (s *Service) close(ctx context.Context, pl *play, reason endReason, message
 // any unreported progress and updates "Now playing", without publishing
 // playEnded so paused players stay open.
 func (s *Service) park(ctx context.Context, pl *play) error {
-	slog.InfoContext(ctx, "playback: play dormant", "work", pl.work, "client", pl.client,
+	slog.InfoContext(ctx, "playback: play dormant", "work", pl.Work, "client", pl.client,
 		"open", time.Since(pl.started).Round(time.Second))
 	err := s.flushProgress(ctx, pl)
 	s.notify()
@@ -445,10 +446,10 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 	if !fallingBack {
 		msg = "playback: playback failed, nothing left to try"
 	}
-	slog.WarnContext(ctx, msg, "work", pl.work, "client", pl.client, "summary", pl.decision.Summary(),
+	slog.WarnContext(ctx, msg, "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 		"position", f.Position.Round(time.Second), "code", f.Code, "detail", f.Detail, "job_err", failure)
-	if a := pl.accelerator(); a != "" && failure != nil {
-		acceleratorFailed(s.deps.Activity, pl.plan, failure)
+	if a := pl.Accelerator(); a != "" && failure != nil {
+		mediaplan.AcceleratorFailed(s.deps.Activity, pl.Plan, failure)
 	}
 }
 
@@ -456,7 +457,7 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 // version and the tracks showing now. The caller holds s.mu.
 func (pl *play) again(pos time.Duration) StartRequest {
 	r := pl.request
-	r.Version, r.Position = pl.version.ID, &pos
+	r.Version, r.Position = pl.Version.ID, &pos
 	if !pl.audio.IsZero() {
 		audio := pl.audio
 		r.AudioTrack = &audio
