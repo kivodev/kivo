@@ -36,7 +36,7 @@ func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
 	if err != nil {
 		return nil, ErrNoPlay
 	}
-	if ok, err := s.visible(ctx, v, pl.work); err != nil || !ok {
+	if ok, err := s.planner.visible(ctx, v, pl.work); err != nil || !ok {
 		return nil, ErrNoPlay
 	}
 	if !wake {

@@ -76,13 +76,13 @@ func (h *handlers) EstimateDownloads(ctx context.Context, req gen.EstimateDownlo
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 works an estimate", field("/items", "tooLarge"))
 	}
-	items := make([]playback.EstimateRequest, len(b.Items))
+	items := make([]playback.Selection, len(b.Items))
 	for i, it := range b.Items {
 		sub, err := parseSubtitleChoice(it.SubtitleTrackID)
 		if err != nil {
 			return nil, err
 		}
-		items[i] = playback.EstimateRequest{Work: it.WorkID, Version: deref(it.VersionID), AudioTrack: it.AudioTrackID, SubtitleTrack: sub}
+		items[i] = playback.Selection{Work: it.WorkID, Version: deref(it.VersionID), AudioTrack: it.AudioTrackID, SubtitleTrack: sub}
 	}
 	c := callerOf(ctx)
 	estimates, err := h.deps.Downloads.Estimate(ctx, c.Caller, c.viewer, parseCapabilities(b.Capabilities), parseSettings(b.Settings), items)

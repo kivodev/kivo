@@ -79,7 +79,7 @@ func (s *planner) findSubtitleFile(f catalog.File, track id.ID) (catalog.Subtitl
 			continue
 		}
 		if x.Downloaded {
-			return x, s.deps.Subtitles.DownloadedPath(x), true
+			return x, s.subtitles.DownloadedPath(x), true
 		}
 		return x, filepath.Join(f.FolderPath, filepath.FromSlash(x.RelPath)), true
 	}
@@ -101,7 +101,7 @@ func (s *planner) styledOf(ctx context.Context, f catalog.File) styled {
 	}) {
 		return styled{}
 	}
-	ex, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
+	ex, ok, err := s.subtitles.Extracted(ctx, f.ID)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: styled subtitles", "file", f.ID, "err", err)
 		return styled{}
@@ -136,7 +136,7 @@ func (s *planner) prepared(ctx context.Context, f catalog.File, sub delivery.Sub
 // from a file, never the source: either the subtitle file, or the
 // extraction the subtitles package prepared. A prepared ASS track comes
 // with the paths of the fonts it uses.
-func (s *planner) burnIn(ctx context.Context, c *choice, t delivery.TrackDecision) (*media.SubtitleRef, []string, error) {
+func (s *planner) burnIn(ctx context.Context, c *plan, t delivery.TrackDecision) (*media.SubtitleRef, []string, error) {
 	f := c.files[0]
 	if x, p, ok := s.findSubtitleFile(f, t.Track); ok {
 		if !formatOf(subtitleFileCodec(x)).Text() {
@@ -172,7 +172,7 @@ func (s *planner) burnIn(ctx context.Context, c *choice, t delivery.TrackDecisio
 // extracted returns the path of an embedded track's extraction, if it's
 // made.
 func (s *planner) extracted(ctx context.Context, file id.ID, track int, format media.SubtitleFormat) (string, bool) {
-	p, ok, err := s.deps.Subtitles.Subtitle(ctx, file, track, format)
+	p, ok, err := s.subtitles.Subtitle(ctx, file, track, format)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: subtitle extraction", "file", file, "track", track, "err", err)
 		return "", false
@@ -209,7 +209,7 @@ func (s *planner) externalSubtitles(ctx context.Context, f catalog.File, st styl
 // streamed subtitle first, then, for a client that draws no WebVTT file,
 // every other text track it doesn't get as a file or burned
 // in.
-func (s *planner) textTracks(ctx context.Context, c *choice) []transcode.TextTrack {
+func (s *planner) textTracks(ctx context.Context, c *plan) []transcode.TextTrack {
 	var out []transcode.TextTrack
 	for _, t := range c.decision.Tracks {
 		if t.Type == media.Subtitle && t.Delivery == delivery.Stream {
@@ -237,7 +237,7 @@ func (s *planner) textTracks(ctx context.Context, c *choice) []transcode.TextTra
 // conversion's file. A subtitle file is read whole, and so, for a stream of
 // a single file, is an embedded track's extraction once it's made. Any
 // other embedded track is read along with the video.
-func (s *planner) textTrack(ctx context.Context, c *choice, track id.ID) transcode.TextTrack {
+func (s *planner) textTrack(ctx context.Context, c *plan, track id.ID) transcode.TextTrack {
 	f := c.files[0]
 	out := transcode.TextTrack{ID: track.String(), Track: -1, Title: "Subtitles"}
 	if x, p, ok := s.findSubtitleFile(f, track); ok {
@@ -291,7 +291,7 @@ func (s *Service) Subtitle(ctx context.Context, sid id.ID, name string) (Media, 
 	if err != nil {
 		return Media{}, err
 	}
-	return s.subtitleFile(ctx, pl.files[0], name)
+	return s.planner.subtitleFile(ctx, pl.files[0], name)
 }
 
 // subtitleFile returns a subtitle track of a file by its media name.

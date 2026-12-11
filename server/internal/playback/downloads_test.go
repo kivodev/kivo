@@ -736,7 +736,7 @@ func TestEstimates(t *testing.T) {
 	f.sized(bookFile, 576_000_000)
 	gone := id.New()
 
-	got, err := f.dl.Estimate(ctx, f.p, f.v, iPhone, delivery.Settings{}, []EstimateRequest{{Work: heat.Work}, {Work: book}, {Work: gone}})
+	got, err := f.dl.Estimate(ctx, f.p, f.v, iPhone, delivery.Settings{}, []Selection{{Work: heat.Work}, {Work: book}, {Work: gone}})
 	if err != nil {
 		t.Fatal(err)
 	}

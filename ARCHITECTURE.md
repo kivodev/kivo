@@ -193,6 +193,8 @@ sequenceDiagram
 
 **The capability report.** A client starts a play by reporting what the device can decode, measured on the device: each codec it plays, with ceilings such as profile, level, bit depth, resolution, channels and HDR formats, and whether it works in a whole file, inside an HLS stream, or (for subtitles) as a separate file. The report is facts, never policy. User choices (allow direct play, burn subtitles, quality) travel separately, so a decision can tell "can't" apart from "chose not to".
 
+**Selecting media.** Plays, downloads and download estimates use the same planner in `playback`. A `Selection` identifies the work and any requested version and tracks. A track can select its version. With neither specified, the planner prefers the last version played when available. An omitted subtitle follows preferences, while an explicit zero ID disables subtitles. A queued download keeps its original selections when prepared, even if preferences change.
+
 **The decision.** The server decides each track separately with `delivery.Decide`, a pure function covered by golden tests. The first rung that works wins:
 
 1. **Direct play.** The file as it is, over HTTP range requests.
@@ -252,7 +254,7 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
-`transcode` and `media` never choose an accelerator; `playback` does, and names the exact device in each request. If an accelerator is busy or fails before a play's first segment, playback reopens the transcode on the CPU and the play's reason says so. A failure later in the play falls back through the client's fallback request.
+`transcode` and `media` never choose an accelerator; `playback` does, and names the exact device in each request. Plays and downloads share `runTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
 
 HDR sources are tone-mapped to SDR for transcodes, on the GPU when the accelerator supports it and on the CPU otherwise, all to the same target. A Dolby Vision file plays as Dolby Vision on a device that lists its profile, and otherwise by its base layer where that layer is HDR10, HLG or SDR. Profile 7, which can't be rewritten to a single-layer profile, is stripped to HDR10 when its video is copied.
 

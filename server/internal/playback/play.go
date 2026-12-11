@@ -94,7 +94,7 @@ func (s *Service) Start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 // failed and which the new play replaces. For a plain start, failed is
 // nil.
 func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r StartRequest, failed *play) (Started, error) {
-	if ok, err := s.visible(ctx, v, r.Work); err != nil {
+	if ok, err := s.planner.visible(ctx, v, r.Work); err != nil {
 		return Started{}, err
 	} else if !ok {
 		return Started{}, fmt.Errorf("%w: work %s", ErrNotFound, r.Work)
@@ -122,19 +122,20 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		client: p.Name, local: local, cap: capFor(user, s.deps.Settings.Get().RemoteQualityCap, local), started: time.Now(),
 		state: StatePlaying,
 	}
-	prefs := s.prefsFor(ctx, user, r.Work)
-	cpu := failed != nil && failed.fallbackOnCPU()
-	base := delivery.Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local), Encoders: s.encoders(cpu),
-		Fallback: failed != nil, DialogueBoost: r.DialogueBoost}
-	c, err := s.choose(ctx, p.User, r, prefs, base)
+	prefs := s.planner.prefsFor(ctx, user, r.Work)
+	c, err := s.planner.plan(ctx, planRequest{
+		user: p.User, prefs: prefs, cpu: failed != nil && failed.fallbackOnCPU(),
+		selection: Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
+		input: delivery.Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local),
+			Fallback: failed != nil, DialogueBoost: r.DialogueBoost},
+	})
 	if err != nil {
 		if refused, ok := errors.AsType[*RefusedError](err); ok {
 			slog.InfoContext(ctx, "playback: refused", "work", r.Work, "client", p.Name, "local", local, "reason", refused.Reason)
 		}
 		return Started{}, err
 	}
-	c.cpu = cpu
-	pl.choice, pl.subtitle, pl.audio = c, c.selectedSubtitle(), c.selectedAudio()
+	pl.plan, pl.subtitle, pl.audio = c, c.selectedSubtitle(), c.selectedAudio()
 	if r.Position != nil {
 		pl.start = *r.Position
 	} else if pl.start, err = s.deps.Userstate.Resume(ctx, p.User, r.Work, c.version.ID); err != nil {
@@ -188,7 +189,7 @@ func (s *Service) recordStart(ctx context.Context, pl *play) {
 // heartbeats and media requests update. Those are read and written under
 // s.mu.
 type play struct {
-	choice
+	*plan
 	id, user id.ID
 	caller   auth.Caller  // who started the play; its session or API key must stay alive
 	request  StartRequest // the request that started the play, so a fallback can start it again
@@ -250,7 +251,7 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 		return nil
 	}
 	var tc *transcode.Stream
-	err := s.transcodeWithFallback(ctx, &pl.choice, func(spec transcode.Spec) error {
+	err := runTranscode(ctx, s.planner, pl.plan, s.deps.Activity, func(spec transcode.Spec) error {
 		var err error
 		tc, err = s.deps.Transcoder.Open(ctx, spec, pl.start)
 		return err
@@ -274,7 +275,7 @@ func (s *Service) started(ctx context.Context, pl *play) Started {
 	out := Started{
 		ID: pl.id, Work: pl.work, Version: pl.version.ID, Start: pl.start, Local: pl.local,
 		Quality: pl.request.qualityFor(pl.local), MaxBitrate: pl.input.Limit.MaxBitrate, Cap: pl.cap,
-		Bitrate: pl.bitrate(), Decision: pl.decision, ExternalSubtitles: s.externalSubtitles(ctx, pl.files[0], pl.styled, pl.decision.Tracks),
+		Bitrate: pl.bitrate(), Decision: pl.decision, ExternalSubtitles: s.planner.externalSubtitles(ctx, pl.files[0], pl.styled, pl.decision.Tracks),
 	}
 	if len(pl.files) == 1 {
 		_, _, out.Previews = s.deps.Previews.Previews(ctx, pl.files[0].ID)

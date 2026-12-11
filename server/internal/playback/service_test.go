@@ -2495,6 +2495,20 @@ func TestAChosenTrackNamesItsVersion(t *testing.T) {
 		t.Fatalf("audio without a version, subtitles off: version %v, err %v", s.Version, err)
 	}
 
+	// A download must resolve the same version even with subtitles explicitly off.
+	download := DownloadRequest{Work: m.Work, AudioTrack: &audio, SubtitleTrack: &off, Caps: iPhone}
+	d, err := f.dl.Request(ctx, f.p, f.v, download)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Version != smallVersion || selectedOf(d.Decision, media.Audio) != audio || !selectedOf(d.Decision, media.Subtitle).IsZero() {
+		t.Fatalf("download with audio and subtitles off: version %v, tracks %+v", d.Version, d.Decision.Tracks)
+	}
+	download.Version = m.Version
+	if _, err := f.dl.Request(ctx, f.p, f.v, download); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("download with another version's track: %v", err)
+	}
+
 	// A track from a version other than the chosen one isn't found.
 	if _, err := f.svc.Start(ctx, f.p, f.v, StartRequest{Work: m.Work, Version: m.Version, Caps: browser, ClientIP: lan, AudioTrack: &audio}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("another version's track: %v", err)
@@ -2694,7 +2708,7 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	f.svc.mu.Lock()
 	pl := f.svc.plays[st.ID]
 	f.svc.mu.Unlock()
-	spec, err := f.svc.spec(ctx, &pl.choice)
+	spec, err := f.svc.planner.spec(ctx, pl.plan)
 	if err != nil {
 		t.Fatal(err)
 	}

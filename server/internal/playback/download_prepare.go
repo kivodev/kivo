@@ -21,7 +21,7 @@ import (
 
 // preparingAtOnce is how many downloads are prepared at once.
 func (s *Downloads) preparingAtOnce(config.Settings) int {
-	if accel, _ := s.accelerators(false); len(accel) > 0 {
+	if accel, _ := s.planner.accelerators(false); len(accel) > 0 {
 		return 2
 	}
 	return 1
@@ -121,7 +121,7 @@ func (s *Downloads) attempt(download id.ID) int {
 // prepareFiles extracts a download's subtitles when it needs them, then
 // converts it if its decision says so. It returns the converted file, or
 // why it failed.
-func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *choice, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
+func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
 	if s.subtitlesToExtract(ctx, c) {
 		if err := s.extractSubtitles(ctx, c); err != nil {
 			return nil, delivery.RefuseSubtitlesUnavailable, err
@@ -147,7 +147,7 @@ func (s *Downloads) prepareFiles(ctx context.Context, d dbq.Download, c *choice,
 		}
 	}
 	var file transcode.ConvertedFile
-	err := s.transcodeWithFallback(ctx, c, func(spec transcode.Spec) error {
+	err := runTranscode(ctx, s.planner, c, s.deps.Activity, func(spec transcode.Spec) error {
 		var err error
 		file, err = s.deps.Transcoder.Download(ctx, d.ID.String(), spec, reached)
 		return err
@@ -175,14 +175,14 @@ var errSubtitleUnprepared = errors.New("subtitle wasn't prepared")
 // then reads its styled subtitles again. If the download's own subtitle
 // still isn't prepared, the download fails. Other tracks it delivers as
 // separate files are left out if they're missing.
-func (s *Downloads) extractSubtitles(ctx context.Context, c *choice) error {
+func (s *Downloads) extractSubtitles(ctx context.Context, c *plan) error {
 	tasks.Progress(ctx, StepExtractSubtitles, 0, 0)
 	f := c.files[0]
 	err := s.deps.Subtitles.Prepare(ctx, f.ID)
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	c.styled = s.styledOf(ctx, f)
+	c.styled = s.planner.styledOf(ctx, f)
 	missing := s.subtitleToExtract(ctx, c)
 	switch {
 	case missing && err != nil:
@@ -206,7 +206,7 @@ func (s *Downloads) requeue(ctx context.Context, download id.ID) {
 // settle records a download as ready, delivering what c made with its
 // converted file, or as failed with the reason. If the app removed the
 // download in the meantime, the converted file is deleted instead.
-func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *choice, file *transcode.ConvertedFile, why delivery.Refusal, cause error) error {
+func (s *Downloads) settle(ctx context.Context, d dbq.Download, c *plan, file *transcode.ConvertedFile, why delivery.Refusal, cause error) error {
 	state, reason, made := DownloadReady, sql.NullString{}, sql.NullString{}
 	if cause != nil {
 		state, reason = DownloadFailed, sql.NullString{String: string(why), Valid: true}

@@ -49,10 +49,11 @@ const (
 // database, so a restart doesn't lose them. A task finds them there and
 // prepares them. Downloads plans the way Service does and holds no play.
 type Downloads struct {
-	*planner
-	db    *store.DB
-	q     *dbq.Queries
-	tasks tasks.Enqueuer
+	planner *planner
+	deps    Deps
+	db      *store.DB
+	q       *dbq.Queries
+	tasks   tasks.Enqueuer
 
 	// mu guards preparing and the fields of each preparation in it, and
 	// attempts.
@@ -69,7 +70,7 @@ type Downloads struct {
 // on tasks.
 func NewDownloads(s *Service, tasks tasks.Enqueuer) *Downloads {
 	return &Downloads{
-		planner: s.planner, db: s.db, q: dbq.New(s.db.Reader()), tasks: tasks,
+		planner: s.planner, deps: s.deps, db: s.db, q: dbq.New(s.db.Reader()), tasks: tasks,
 		preparing: map[id.ID]*preparation{}, attempts: map[id.ID]int{},
 	}
 }
@@ -179,7 +180,7 @@ func (s *Downloads) Tasks() []tasks.Task {
 
 // downloader checks that a viewer may download a work.
 func (s *Downloads) downloader(ctx context.Context, v users.Viewer, user, work id.ID) (users.User, error) {
-	if ok, err := s.visible(ctx, v, work); err != nil {
+	if ok, err := s.planner.visible(ctx, v, work); err != nil {
 		return users.User{}, err
 	} else if !ok {
 		return users.User{}, fmt.Errorf("%w: work %s", ErrNotFound, work)
@@ -415,7 +416,7 @@ func (s *Downloads) status(ctx context.Context, d dbq.Download) (DownloadStatus,
 		return DownloadStatus{}, err
 	}
 	out := DownloadStatus{ID: d.ID, Work: d.WorkID, Version: d.VersionID, Quality: dl.Quality, State: DownloadState(d.State), Decision: dl.decision()}
-	out.ExternalSubtitles = s.externalSubtitles(ctx, files[0], s.styledOf(ctx, files[0]), out.Decision.Tracks)
+	out.ExternalSubtitles = s.planner.externalSubtitles(ctx, files[0], s.planner.styledOf(ctx, files[0]), out.Decision.Tracks)
 	for i, t := range out.Decision.Tracks {
 		if t.Delivery == delivery.External && out.State == DownloadReady &&
 			!slices.ContainsFunc(out.ExternalSubtitles, func(x ExternalSubtitle) bool { return x.Track == t.Track && x.Ready }) {
@@ -607,7 +608,7 @@ func (s *Downloads) Subtitle(ctx context.Context, v users.Viewer, download id.ID
 	if err != nil {
 		return Media{}, err
 	}
-	return s.subtitleFile(ctx, files[0], name)
+	return s.planner.subtitleFile(ctx, files[0], name)
 }
 
 // servable returns one of the viewer's downloads, what it delivers and its
@@ -640,7 +641,7 @@ func fileETag(fi os.FileInfo) string {
 func (s *Downloads) Available(ctx context.Context, v users.Viewer, downloads []KeptVersion) ([]bool, error) {
 	out := make([]bool, len(downloads))
 	for i, d := range downloads {
-		ok, err := s.visible(ctx, v, d.Work)
+		ok, err := s.planner.visible(ctx, v, d.Work)
 		if err != nil {
 			return nil, err
 		}

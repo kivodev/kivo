@@ -107,7 +107,7 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		if user, err := s.deps.Users.User(ctx, pl.user); err != nil {
 			slog.WarnContext(ctx, "playback: remember track choice", "work", pl.work, "err", err)
 		} else {
-			s.remember(ctx, pl, s.prefsFor(ctx, user, pl.work), ch)
+			s.remember(ctx, pl, s.planner.prefsFor(ctx, user, pl.work), ch)
 		}
 	}
 	s.notify()
@@ -448,7 +448,7 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 	slog.WarnContext(ctx, msg, "work", pl.work, "client", pl.client, "summary", pl.decision.Summary(),
 		"position", f.Position.Round(time.Second), "code", f.Code, "detail", f.Detail, "job_err", failure)
 	if a := pl.accelerator(); a != "" && failure != nil {
-		s.acceleratorFailed(&pl.choice, a, failure)
+		acceleratorFailed(s.deps.Activity, pl.plan, failure)
 	}
 }
 

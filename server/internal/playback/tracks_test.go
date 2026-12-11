@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/users"
@@ -15,7 +16,7 @@ import (
 // match.
 func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 	for _, tag := range []string{"und", "mul", "zxx"} {
-		audio := []media.Track{{Language: tag, Default: true}, {Language: "eng"}}
+		audio := []delivery.SourceTrack{{Track: media.Track{Language: tag, Default: true}}, {Track: media.Track{Language: "eng"}}}
 		if got := pickAudio(audio, trackPrefs{audio: "en"}); got != 1 {
 			t.Errorf("%s: English audio picks track %d, want the eng one", tag, got)
 		}
@@ -29,7 +30,7 @@ func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 			{ID: forced, Type: "subtitle", Language: "fra", Forced: true},
 		}}
 		p := trackPrefs{subtitle: "fr", mode: users.SubtitlesSmart}
-		if got := pickSubtitle(f, &audio[0], p); got != forced {
+		if got := pickSubtitle(f, &audio[0].Track, p); got != forced {
 			t.Errorf("%s audio: subtitles %v, want the French forced track %v", tag, got, forced)
 		}
 	}

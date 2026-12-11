@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
@@ -28,13 +29,13 @@ type trackPrefs struct {
 // user remembers choices, it includes the series' last choice. Anything it
 // can't read falls back to the file's defaults.
 func (s *planner) prefsFor(ctx context.Context, user users.User, work id.ID) trackPrefs {
-	p := trackPrefs{subtitle: media.BaseLanguage(s.deps.Settings.Get().MetadataLanguage), mode: users.SubtitlesForced}
+	p := trackPrefs{subtitle: media.BaseLanguage(s.settings.Get().MetadataLanguage), mode: users.SubtitlesForced}
 	pb := user.Playback
 	p.audio, p.mode = media.BaseLanguage(pb.AudioLanguage), pb.SubtitleMode
 	if pb.SubtitleLanguage != "" {
 		p.subtitle = media.BaseLanguage(pb.SubtitleLanguage)
 	}
-	series, c, ok, err := s.deps.Userstate.SeriesChoice(ctx, user, work)
+	series, c, ok, err := s.state.SeriesChoice(ctx, user, work)
 	p.series = series
 	if err == nil && ok {
 		p.choice = &c
@@ -234,7 +235,7 @@ func (s *Service) Preferred(ctx context.Context, v users.Viewer, work id.ID) (Pr
 	if err != nil {
 		return Preferred{}, err
 	}
-	p := s.prefsFor(ctx, u, work)
+	p := s.planner.prefsFor(ctx, u, work)
 	parts, err := s.firstParts(ctx, work)
 	if err != nil {
 		return Preferred{}, err
@@ -251,18 +252,17 @@ func (s *Service) Preferred(ctx context.Context, v users.Viewer, work id.ID) (Pr
 // preferredTracks is the tracks a play of a file starts with when its
 // request chooses none.
 func preferredTracks(f catalog.File, p trackPrefs) Tracks {
-	var audio []media.Track
-	var ids []id.ID
+	var audio []delivery.SourceTrack
 	for _, t := range f.Tracks {
 		if media.TrackKind(t.Type) == media.Audio {
-			audio, ids = append(audio, probed(t)), append(ids, t.ID)
+			audio = append(audio, delivery.SourceTrack{ID: t.ID, Track: probed(t)})
 		}
 	}
 	var out Tracks
 	var a *media.Track
 	if len(audio) > 0 {
 		i := pickAudio(audio, p)
-		out.Audio, a = ids[i], &audio[i]
+		out.Audio, a = audio[i].ID, &audio[i].Track
 	}
 	out.Subtitle = pickSubtitle(f, a, p)
 	return out
@@ -272,7 +272,7 @@ func preferredTracks(f catalog.File, p trackPrefs) Tracks {
 // the language of the series' last choice, then the preferred language.
 // Within a language, a default-flagged track wins. If neither language is
 // present, it returns the file's default track.
-func pickAudio(audio []media.Track, p trackPrefs) int {
+func pickAudio(audio []delivery.SourceTrack, p trackPrefs) int {
 	var langs []string
 	if p.choice != nil && p.choice.AudioLanguage != "" {
 		langs = append(langs, p.choice.AudioLanguage)
@@ -291,7 +291,11 @@ func pickAudio(audio []media.Track, p trackPrefs) int {
 			return best
 		}
 	}
-	return max(slices.IndexFunc(audio, func(t media.Track) bool { return t.Default }), 0)
+	return defaultAudio(audio)
+}
+
+func defaultAudio(audio []delivery.SourceTrack) int {
+	return max(slices.IndexFunc(audio, func(t delivery.SourceTrack) bool { return t.Default }), 0)
 }
 
 // subTrack is one subtitle track a file offers, either embedded or a

@@ -26,7 +26,8 @@ import (
 // Service runs plays. They live in memory, so a restart ends them and the
 // client starts again from its saved position.
 type Service struct {
-	*planner
+	planner *planner
+	deps    Deps
 	db      *store.DB
 	created time.Time
 
@@ -73,7 +74,11 @@ type Deps struct {
 // New returns the service.
 func New(db *store.DB, d Deps) *Service {
 	return &Service{
-		planner: &planner{deps: d}, db: db, created: time.Now(),
+		planner: &planner{
+			catalog: d.Catalog, state: d.Userstate, settings: d.Settings,
+			subtitles: d.Subtitles, transcoder: d.Transcoder, devices: d.Accelerators,
+		},
+		deps: d, db: db, created: time.Now(),
 		plays:    map[id.ID]*play{},
 		dormant:  map[id.ID]*play{},
 		stopped:  map[id.ID]stoppedPlay{},
