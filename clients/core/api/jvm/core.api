@@ -921,8 +921,56 @@ public final class watch/kivo/player/core/display/Display {
 	public static final field INSTANCE Lwatch/kivo/player/core/display/Display;
 	public final fun codec (Ljava/lang/String;)Ljava/lang/String;
 	public final fun language (Ljava/lang/String;)Ljava/lang/String;
+	public final fun qualityBadges (Lwatch/kivo/player/api/models/Version;)Ljava/util/List;
 	public final fun reason (Ljava/lang/String;)Ljava/lang/String;
 	public final fun resolution (Lwatch/kivo/player/api/models/Resolution;)Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/display/FileFact {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/display/FileFact;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/display/FileFact;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/display/FileFact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDuration ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSize ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/display/FileFacts {
+	public static final field Companion Lwatch/kivo/player/core/display/FileFacts$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lwatch/kivo/player/core/display/FileFacts;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/display/FileFacts;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lwatch/kivo/player/core/display/FileFacts;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Ljava/util/List;
+	public final fun getBitrate ()Ljava/lang/String;
+	public final fun getContainer ()Ljava/lang/String;
+	public final fun getDuration ()Ljava/lang/String;
+	public final fun getFiles ()Ljava/util/List;
+	public final fun getResolution ()Ljava/lang/String;
+	public final fun getSize ()Ljava/lang/String;
+	public final fun getSubtitles ()Ljava/util/List;
+	public final fun getVideo ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/display/FileFacts$Companion {
+	public final fun of (Lwatch/kivo/player/api/models/Version;)Lwatch/kivo/player/core/display/FileFacts;
 }
 
 public final class watch/kivo/player/core/display/FormatsKt {

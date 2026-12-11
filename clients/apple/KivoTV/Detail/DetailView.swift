@@ -118,6 +118,8 @@ struct DetailPage<Hero: View, Rows: View>: View {
 struct HeroTitle: View {
     let work: WorkSummary
     let details: [String]
+    /// The selected version's quality, boxed after the year.
+    var badges: [String] = []
     let overview: String?
     @Environment(\.kivoPalette) private var palette
 
@@ -136,8 +138,8 @@ struct HeroTitle: View {
                     .lineLimit(2)
             }
             .frame(maxWidth: logo == nil ? 1100 : 560, maxHeight: logo == nil ? nil : 200, alignment: .leading)
-            if !details.isEmpty {
-                Text(details.joined(separator: " · "))
+            if !details.isEmpty || !badges.isEmpty {
+                DetailsLine(parts: details, badges: badges, after: DetailWords.badgesFollow(work))
                     .kivoStyle(KivoTokens.TextSize.sm)
                     .foregroundStyle(palette.textMuted)
             }
@@ -288,18 +290,23 @@ struct UserStateButtons: View {
 /// The ⋯ of a hero's row: Go to series for an episode, and Go to library.
 struct MoreMenu: View {
     let work: WorkSummary
+    /// Opens File info, for a page with a version to describe.
+    var fileInfo: (() -> Void)?
     @Environment(ServerModel.self) private var server
     @Environment(\.openWork) private var openWork
 
     var body: some View {
         let library = server.library(of: work.libraryId)
-        if work.episode != nil || library != nil {
+        if work.episode != nil || library != nil || fileInfo != nil {
             Menu {
                 if let episode = work.episode {
                     Button(String(localized: "Go to series"), systemImage: "tv") { openWork(WorkRoute(seriesOf: episode)) }
                 }
                 if let library {
                     Button(String(localized: "Go to library"), systemImage: "square.grid.2x2") { server.navigation.show(library) }
+                }
+                if let fileInfo {
+                    Button(String(localized: "File info"), systemImage: "info.circle", action: fileInfo)
                 }
             } label: {
                 Image(systemName: Symbols.more)

@@ -153,8 +153,6 @@ targets:
         embed: false
       - framework: Frameworks/KivoCore.xcframework
         embed: false
-      - package: Nuke
-        product: NukeUI
       - package: GoogleCast
         product: GoogleCastDynamic
       - package: Libass
@@ -253,8 +251,6 @@ targets:
         embed: false
       - framework: Frameworks/KivoCore.xcframework
         embed: false
-      - package: Nuke
-        product: NukeUI
       - package: Libass
         product: libass
       - target: KivoTopShelf

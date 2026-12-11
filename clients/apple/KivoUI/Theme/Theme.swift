@@ -70,8 +70,8 @@ public extension KivoTextStyle {
     }
 }
 
-public extension Text {
-    /// Text in a size of the type scale that follows Dynamic Type.
+public extension View {
+    /// Text, or a view's text, in a size of the type scale that follows Dynamic Type.
     func kivoStyle(_ style: KivoTextStyle, weight: Font.Weight = KivoTokens.Weight.normal) -> some View {
         modifier(KivoTextModifier(style: style, weight: weight))
     }

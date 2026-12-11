@@ -1422,6 +1422,66 @@ final class watch.kivo.player.core.catalog/SmartListDraft { // watch.kivo.player
     final fun withGroupMatch(kotlin/String, watch.kivo.player.api.models/RuleGroupMatch): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.withGroupMatch|withGroupMatch(kotlin.String;watch.kivo.player.api.models.RuleGroupMatch){}[0]
 }
 
+final class watch.kivo.player.core.display/FileFact { // watch.kivo.player.core.display/FileFact|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String?) // watch.kivo.player.core.display/FileFact.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?){}[0]
+
+    final val duration // watch.kivo.player.core.display/FileFact.duration|{}duration[0]
+        final fun <get-duration>(): kotlin/String? // watch.kivo.player.core.display/FileFact.duration.<get-duration>|<get-duration>(){}[0]
+    final val name // watch.kivo.player.core.display/FileFact.name|{}name[0]
+        final fun <get-name>(): kotlin/String // watch.kivo.player.core.display/FileFact.name.<get-name>|<get-name>(){}[0]
+    final val size // watch.kivo.player.core.display/FileFact.size|{}size[0]
+        final fun <get-size>(): kotlin/String // watch.kivo.player.core.display/FileFact.size.<get-size>|<get-size>(){}[0]
+
+    final fun component1(): kotlin/String // watch.kivo.player.core.display/FileFact.component1|component1(){}[0]
+    final fun component2(): kotlin/String // watch.kivo.player.core.display/FileFact.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // watch.kivo.player.core.display/FileFact.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ...): watch.kivo.player.core.display/FileFact // watch.kivo.player.core.display/FileFact.copy|copy(kotlin.String;kotlin.String;kotlin.String?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.display/FileFact.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.display/FileFact.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.display/FileFact.toString|toString(){}[0]
+}
+
+final class watch.kivo.player.core.display/FileFacts { // watch.kivo.player.core.display/FileFacts|null[0]
+    constructor <init>(kotlin.collections/List<watch.kivo.player.core.display/FileFact>, kotlin/String?, kotlin/String, kotlin/String?, kotlin/String?, kotlin/String?, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>, kotlin.collections/List<kotlin/String>) // watch.kivo.player.core.display/FileFacts.<init>|<init>(kotlin.collections.List<watch.kivo.player.core.display.FileFact>;kotlin.String?;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>){}[0]
+
+    final val audio // watch.kivo.player.core.display/FileFacts.audio|{}audio[0]
+        final fun <get-audio>(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/FileFacts.audio.<get-audio>|<get-audio>(){}[0]
+    final val bitrate // watch.kivo.player.core.display/FileFacts.bitrate|{}bitrate[0]
+        final fun <get-bitrate>(): kotlin/String? // watch.kivo.player.core.display/FileFacts.bitrate.<get-bitrate>|<get-bitrate>(){}[0]
+    final val container // watch.kivo.player.core.display/FileFacts.container|{}container[0]
+        final fun <get-container>(): kotlin/String? // watch.kivo.player.core.display/FileFacts.container.<get-container>|<get-container>(){}[0]
+    final val duration // watch.kivo.player.core.display/FileFacts.duration|{}duration[0]
+        final fun <get-duration>(): kotlin/String? // watch.kivo.player.core.display/FileFacts.duration.<get-duration>|<get-duration>(){}[0]
+    final val files // watch.kivo.player.core.display/FileFacts.files|{}files[0]
+        final fun <get-files>(): kotlin.collections/List<watch.kivo.player.core.display/FileFact> // watch.kivo.player.core.display/FileFacts.files.<get-files>|<get-files>(){}[0]
+    final val resolution // watch.kivo.player.core.display/FileFacts.resolution|{}resolution[0]
+        final fun <get-resolution>(): kotlin/String? // watch.kivo.player.core.display/FileFacts.resolution.<get-resolution>|<get-resolution>(){}[0]
+    final val size // watch.kivo.player.core.display/FileFacts.size|{}size[0]
+        final fun <get-size>(): kotlin/String // watch.kivo.player.core.display/FileFacts.size.<get-size>|<get-size>(){}[0]
+    final val subtitles // watch.kivo.player.core.display/FileFacts.subtitles|{}subtitles[0]
+        final fun <get-subtitles>(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/FileFacts.subtitles.<get-subtitles>|<get-subtitles>(){}[0]
+    final val video // watch.kivo.player.core.display/FileFacts.video|{}video[0]
+        final fun <get-video>(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/FileFacts.video.<get-video>|<get-video>(){}[0]
+
+    final fun component1(): kotlin.collections/List<watch.kivo.player.core.display/FileFact> // watch.kivo.player.core.display/FileFacts.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // watch.kivo.player.core.display/FileFacts.component2|component2(){}[0]
+    final fun component3(): kotlin/String // watch.kivo.player.core.display/FileFacts.component3|component3(){}[0]
+    final fun component4(): kotlin/String? // watch.kivo.player.core.display/FileFacts.component4|component4(){}[0]
+    final fun component5(): kotlin/String? // watch.kivo.player.core.display/FileFacts.component5|component5(){}[0]
+    final fun component6(): kotlin/String? // watch.kivo.player.core.display/FileFacts.component6|component6(){}[0]
+    final fun component7(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/FileFacts.component7|component7(){}[0]
+    final fun component8(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/FileFacts.component8|component8(){}[0]
+    final fun component9(): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/FileFacts.component9|component9(){}[0]
+    final fun copy(kotlin.collections/List<watch.kivo.player.core.display/FileFact> = ..., kotlin/String? = ..., kotlin/String = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin/String? = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ..., kotlin.collections/List<kotlin/String> = ...): watch.kivo.player.core.display/FileFacts // watch.kivo.player.core.display/FileFacts.copy|copy(kotlin.collections.List<watch.kivo.player.core.display.FileFact>;kotlin.String?;kotlin.String;kotlin.String?;kotlin.String?;kotlin.String?;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>;kotlin.collections.List<kotlin.String>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.display/FileFacts.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.display/FileFacts.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.display/FileFacts.toString|toString(){}[0]
+
+    final object Companion { // watch.kivo.player.core.display/FileFacts.Companion|null[0]
+        final fun of(watch.kivo.player.api.models/Version): watch.kivo.player.core.display/FileFacts // watch.kivo.player.core.display/FileFacts.Companion.of|of(watch.kivo.player.api.models.Version){}[0]
+    }
+}
+
 final class watch.kivo.player.core.display/StreamContainer { // watch.kivo.player.core.display/StreamContainer|null[0]
     constructor <init>(kotlin/String, kotlin/Boolean) // watch.kivo.player.core.display/StreamContainer.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
 
@@ -3259,6 +3319,7 @@ final object watch.kivo.player.core.catalog/SubtitleSearch { // watch.kivo.playe
 final object watch.kivo.player.core.display/Display { // watch.kivo.player.core.display/Display|null[0]
     final fun codec(kotlin/String): kotlin/String // watch.kivo.player.core.display/Display.codec|codec(kotlin.String){}[0]
     final fun language(kotlin/String?): kotlin/String // watch.kivo.player.core.display/Display.language|language(kotlin.String?){}[0]
+    final fun qualityBadges(watch.kivo.player.api.models/Version?): kotlin.collections/List<kotlin/String> // watch.kivo.player.core.display/Display.qualityBadges|qualityBadges(watch.kivo.player.api.models.Version?){}[0]
     final fun reason(kotlin/String): kotlin/String // watch.kivo.player.core.display/Display.reason|reason(kotlin.String){}[0]
     final fun resolution(watch.kivo.player.api.models/Resolution): kotlin/String // watch.kivo.player.core.display/Display.resolution|resolution(watch.kivo.player.api.models.Resolution){}[0]
 }
