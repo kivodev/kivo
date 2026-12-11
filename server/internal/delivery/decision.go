@@ -1,66 +1,65 @@
-// A play's inputs, its decision and the download qualities and stream ladder.
-
 package delivery
 
 import (
-	"cmp"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 )
 
-// Limit is the lowest bitrate cap that applies, and which one it is.
-type Limit struct {
-	MaxBitrate int    // in bits per second; zero means no cap
-	Reason     Reason // clientQualityLimit, remoteQualityLimit or bandwidthLimit
-}
+// Decide picks a delivery for each track, choosing the first rung that
+// works: direct play, then direct stream (a remux, or copied video with
+// transcoded audio), then transcode. A source with no video, such as a
+// book, can only be played directly. For a download, direct stream and
+// transcode produce a conversion to MP4 rather than HLS. It then says how
+// each other choice would show during the play. For a play that can boost
+// its dialogue, the decision says whether it does. Decide is a pure
+// function, with no I/O and no clock.
+func Decide(in Input) Decision {
+	if in.Target == TargetFile {
+		in.Caps = downloadCaps(in.Caps, in.stereo())
+	}
+	src := in.Source
+	if src.Video == nil && src.Audio == nil {
+		return Decision{Refusal: RefuseNoTracks}
+	}
 
-// SourceTrack is a video or audio track of the version, with the catalog
-// ID clients choose it by.
-type SourceTrack struct {
-	ID id.ID
-	media.Track
+	names := containerNames(src)
+	file, target := in.judgeTracks(names)
+	direct := in.directPlayable(file, names)
+	var d Decision
+	var sub TrackDecision
+	if direct.ok {
+		d, sub = Decision{Delivery: File, Playable: true}, file.subtitle
+		if src.Video != nil {
+			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
+				Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
+		}
+		if src.Audio != nil {
+			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Audio, Track: src.Audio.ID, Index: src.Audio.Index, Selected: true,
+				Delivery: File, Codec: src.Audio.Codec})
+		}
+	} else {
+		// The transcoder only makes video streams and files, so audio alone
+		// (a book) plays directly or not at all. A stream is HLS, and a
+		// download's conversion is MP4.
+		if src.Video == nil || !in.hasTarget() {
+			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+		}
+		d, sub = Decision{Delivery: Stream, Playable: true}, target.subtitle
+		if in.Target == TargetFile {
+			d.Delivery = Conversion
+		}
+		d.Tracks = append(d.Tracks, in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn))
+		if src.Audio != nil {
+			d.Tracks = append(d.Tracks, in.decideAudio(target.audio, direct))
+		}
+	}
+	if in.boostable() {
+		d.DialogueBoost = &DialogueBoost{Enabled: in.DialogueBoost}
+	}
+	return in.withOthers(d, sub)
 }
-
-// Source is the version being decided: its container, its tracks, and
-// the ones selected.
-type Source struct {
-	Container string // as probed, such as "matroska,webm" or "mov,mp4,m4a,3gp,3g2,mj2"
-	Ext       string // the first part's extension, lowercase, such as ".mkv"
-	Bitrate   int
-	Video     *SourceTrack // the video played; nil for audio alone
-	Audio     *SourceTrack // the audio track selected
-	// DefaultAudio means the selected audio track is the one a plain file
-	// plays.
-	DefaultAudio bool
-	Subtitle     *SubtitleSource // the subtitle track selected; nil means off
-	// Tracks are the version's video and audio tracks in the file's order,
-	// cover art left out. Subtitles are its subtitle tracks, embedded and
-	// then its subtitle files.
-	Tracks    []SourceTrack
-	Subtitles []SubtitleSource
-	Remuxable bool // the container indexes keyframes no more than 20 s apart
-}
-
-// SubtitleSource is a subtitle track of the version.
-type SubtitleSource struct {
-	Track   id.ID       // the catalog track
-	Index   int         // an embedded track's stream index; -1 for a subtitle file
-	Codec   media.Codec // subrip, ass, webvtt, mov_text, hdmv_pgs_subtitle, dvd_subtitle
-	OwnFile bool        // the track is a file next to the video, or one downloaded for it
-	// Prepared means an embedded track's extraction is made and, for ASS,
-	// every font it uses is ready to serve (the subtitles package's
-	// Extracted). The client can then draw it from a file. Otherwise a play
-	// carries a text track in the stream as plain WebVTT, and burns in a
-	// PGS track.
-	Prepared bool
-}
-
-// ready reports whether the track can be served as a file for the
-// target. A download and its subtitles are prepared before the download is
-// ready, so its tracks are decided as they will be once prepared.
-func (s SubtitleSource) ready(t Target) bool { return s.OwnFile || s.Prepared || t == TargetFile }
 
 // Input is everything Decide looks at.
 type Input struct {
@@ -83,18 +82,48 @@ type Input struct {
 	DialogueBoost bool
 }
 
-// Encoder is a codec a device encodes, and whether that device also
-// tone-maps HDR and draws subtitles.
-type Encoder struct {
-	Codec   media.Codec
-	ToneMap bool
-	BurnIn  bool
+// Decision is the whole play's plan.
+type Decision struct {
+	Delivery Mode // file, stream, or for a download conversion
+	// Tracks are every choice: the version's video, audio and subtitle
+	// tracks in order, then subtitles off.
+	Tracks   []TrackDecision
+	Playable bool
+	Refusal  Refusal // why the play isn't playable, when it isn't
+	Unmet    *Unmet  // for RefuseFileUnplayable, the capability the file failed
+	// DialogueBoost is the play's dialogue boost. It's nil when the play
+	// can't boost its dialogue.
+	DialogueBoost *DialogueBoost
 }
 
-// Supports reports whether the encoder makes codec with the tone mapping and
-// subtitle drawing a job needs.
-func (e Encoder) Supports(codec media.Codec, toneMap, burnIn bool) bool {
-	return e.Codec == codec && (e.ToneMap || !toneMap) && (e.BurnIn || !burnIn)
+// Selected returns the selected track of a kind, if there is one. The
+// subtitle choice off isn't a selected subtitle.
+func (d Decision) Selected(kind media.TrackKind) (TrackDecision, bool) {
+	for _, t := range d.Tracks {
+		if t.Type == kind && t.Selected && !t.Track.IsZero() {
+			return t, true
+		}
+	}
+	return TrackDecision{}, false
+}
+
+// Summary is the play's method as clients show it. It's the video's, so
+// copied video with transcoded audio shows as Direct Stream. Without video,
+// it's the audio's.
+func (d Decision) Summary() Method {
+	if v, ok := d.Selected(media.Video); ok {
+		return v.Method()
+	}
+	if a, ok := d.Selected(media.Audio); ok {
+		return a.Method()
+	}
+	return DirectPlay
+}
+
+// BurnedIn reports whether the play burns in its subtitle.
+func (d Decision) BurnedIn() bool {
+	s, ok := d.Selected(media.Subtitle)
+	return ok && s.Delivery == Burn
 }
 
 // Target is what the client is sent: a stream it plays as it arrives, or
@@ -111,60 +140,6 @@ const (
 	// conversion copies what it can.
 	TargetFile
 )
-
-// DownloadQuality is a download's quality: the tallest picture a
-// conversion sends, its video's bitrate cap and the quality it aims for,
-// and whether its audio is stereo. The zero value is the
-// original, which converts only what the client can't play, the same as
-// streaming.
-type DownloadQuality struct {
-	Name     string // original, high, standard
-	Height   int
-	Bitrate  int // the video's cap, in bits per second
-	Fidelity media.Fidelity
-	// Stereo means the audio is stereo AAC at the most stereoBitrate. Other
-	// downloads keep 5.1 (downloadChannels).
-	Stereo bool
-}
-
-// DownloadQualities are the qualities a video can be downloaded at, in the
-// download menu's order. High is for any screen, and Standard for a phone.
-var DownloadQualities = []DownloadQuality{
-	{Name: "original"},
-	{Name: "high", Height: 1080, Bitrate: 8_000_000},
-	{Name: "standard", Height: 1080, Bitrate: 3_000_000, Fidelity: media.FidelityStandard, Stereo: true},
-}
-
-// DefaultDownloadQuality is the quality of a download that names none.
-const DefaultDownloadQuality = "high"
-
-// stereoBitrate is the most bitrate a Standard download's audio keeps
-// rather than encodes, the most Apple's HLS spec gives stereo AAC.
-const stereoBitrate = 160_000
-
-// Migration (downloads): remove after every client has updated past this release.
-
-// legacyQualities are the download qualities an earlier release offered,
-// each by the quality it is now. A download asked for at one, by an
-// earlier app, keeps working: 1080p-high and 1080p were 1080p, which High
-// is; 720p and 480p were for saving space, which Standard is.
-var legacyQualities = map[string]string{"1080p-high": "high", "1080p": "high", "720p": "standard", "480p": "standard"}
-
-// DownloadQualityNamed returns a download quality by its name.
-func DownloadQualityNamed(name string) (DownloadQuality, bool) {
-	// Migration (downloads): remove after every client has updated past this release.
-	name = cmp.Or(legacyQualities[name], name)
-	i := slices.IndexFunc(DownloadQualities, func(q DownloadQuality) bool { return q.Name == name })
-	if i < 0 {
-		return DownloadQuality{}, false
-	}
-	return DownloadQualities[i], true
-}
-
-// downloadChannels is the fewest channels a download's audio may keep. The
-// client mixes 5.1 down itself, and may later play the download on other
-// speakers than the ones it reports now.
-const downloadChannels = 6
 
 // Mode is how a play or one of its tracks reaches the client.
 type Mode string
@@ -237,100 +212,177 @@ func (t TrackDecision) Method() Method {
 	return DirectPlay
 }
 
-// Decision is the whole play's plan.
-type Decision struct {
-	Delivery Mode // file, stream, or for a download conversion
-	// Tracks are every choice: the version's video, audio and subtitle
-	// tracks in order, then subtitles off.
-	Tracks   []TrackDecision
-	Playable bool
-	Refusal  Refusal // why the play isn't playable, when it isn't
-	Unmet    *Unmet  // for RefuseFileUnplayable, the capability the file failed
-	// DialogueBoost is the play's dialogue boost. It's nil when the play
-	// can't boost its dialogue.
-	DialogueBoost *DialogueBoost
-}
-
-// Selected returns the selected track of a kind, if there is one. The
-// subtitle choice off isn't a selected subtitle.
-func (d Decision) Selected(kind media.TrackKind) (TrackDecision, bool) {
-	for _, t := range d.Tracks {
-		if t.Type == kind && t.Selected && !t.Track.IsZero() {
-			return t, true
-		}
-	}
-	return TrackDecision{}, false
-}
-
-// Summary is the play's method as clients show it. It's the video's, so
-// copied video with transcoded audio shows as Direct Stream. Without video,
-// it's the audio's.
-func (d Decision) Summary() Method {
-	if v, ok := d.Selected(media.Video); ok {
-		return v.Method()
-	}
-	if a, ok := d.Selected(media.Audio); ok {
-		return a.Method()
-	}
-	return DirectPlay
-}
-
-// BurnedIn reports whether the play burns in its subtitle.
-func (d Decision) BurnedIn() bool {
-	s, ok := d.Selected(media.Subtitle)
-	return ok && s.Delivery == Burn
-}
-
-// Rung is one of the quality menu's fixed qualities: a bitrate cap, and
-// the height of a transcode at that cap.
-type Rung struct {
-	Bitrate int
-	Height  int
-}
-
-// Ladder is the quality menu's fixed ladder, highest first. Every client
-// shows these rungs.
-func Ladder() []Rung {
-	var out []Rung
-	for _, b := range []int{20_000_000, 12_000_000, 8_000_000, 4_000_000, 2_000_000, 1_500_000, 720_000} {
-		out = append(out, Rung{Bitrate: b, Height: heightFor(b)})
-	}
-	return out
-}
-
-// heightFor is the tallest picture worth sending at a bitrate cap, as the
-// quality menu shows it, by Plex's ladder: 8 Mbps and up gets 1080p, 2 to
-// 4 Mbps gets 720p, and 1.5 Mbps gets 480p. A zero cap means no cap.
-func heightFor(bitrate int) int {
-	switch {
-	case bitrate == 0 || bitrate >= 8_000_000:
-		return 1080
-	case bitrate >= 2_000_000:
-		return 720
-	case bitrate >= 1_500_000:
-		return 480
-	}
-	return 360
-}
-
-// bitrateFor is an uncapped transcode's bitrate. It's the top quality for
-// the picture's height, but no more than 1.5 times the source's bitrate,
-// since a re-encode can't add detail.
-func bitrateFor(height, source int) int {
-	b := 4_000_000
-	switch {
-	case height > 720:
-		b = 20_000_000
-	case height > 480:
-		b = 8_000_000
-	}
-	if source > 0 {
-		b = min(b, max(source*3/2, 4_000_000))
-	}
-	return b
-}
-
 // DialogueBoost describes a play's dialogue boost.
 type DialogueBoost struct {
 	Enabled bool
 }
+
+type trackChecks struct {
+	video, audio verdict
+	subtitle     TrackDecision
+}
+
+// judgeTracks evaluates video, audio, and subtitle tracks twice: once as the
+// original file plays them, and once as the play's target (its stream, or a
+// download's conversion) carries them.
+func (in Input) judgeTracks(names []string) (file, target trackChecks) {
+	src := in.Source
+	file.video, target.video = holds, holds
+	if src.Video != nil {
+		file.video = in.judgeVideo(File, names)
+		target.video = in.judgeVideo(in.targetDelivery(), in.targetContainers())
+		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
+			file.video.refuse(in.Limit.Reason)
+			target.video.refuse(in.Limit.Reason)
+		}
+		// Don't waste space. The original is sent unchanged only when it's
+		// no larger than the quality's conversion would be.
+		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+in.AudioBitrate() {
+			file.video.refuse(ReasonDownloadQuality)
+			target.video.refuse(ReasonDownloadQuality)
+		}
+	}
+	file.audio, target.audio = holds, holds
+	if src.Audio != nil {
+		file.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, File, names)
+		target.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
+		if in.boosts() {
+			file.audio.refuse(ReasonDialogueBoost)
+			target.audio.refuse(ReasonDialogueBoost)
+		}
+		if in.stereo() && !stereoAAC(src.Audio.Track) {
+			file.audio.refuse(ReasonDownloadQuality)
+			target.audio.refuse(ReasonDownloadQuality)
+		}
+	}
+	file.subtitle, target.subtitle = in.decideSubtitle()
+	if file.subtitle.Delivery == Burn {
+		file.video = verdict{why: file.subtitle.Reason, unmet: file.subtitle.Unmet}
+	}
+	if target.subtitle.Delivery == Burn {
+		target.video = verdict{why: target.subtitle.Reason}
+	}
+	if in.Fallback {
+		// A track that would have played unchanged, from the file or
+		// copied, gets the fallback's reason. A track that wouldn't have
+		// keeps its own reason.
+		fallback := verdict{why: ReasonFallback}
+		if file.video.ok || target.video.ok {
+			file.video, target.video = fallback, fallback
+		}
+		if file.audio.ok || target.audio.ok {
+			file.audio, target.audio = fallback, fallback
+		}
+	}
+	return file, target
+}
+
+// targetDelivery is how a play that isn't the original file carries its
+// tracks: a stream, or a download's conversion, which is an MP4 file.
+func (in Input) targetDelivery() Mode {
+	if in.Target == TargetFile {
+		return File
+	}
+	return Stream
+}
+
+// targetContainers are the containers of a play that isn't the original
+// file: none for a stream, and MP4 for a download's conversion.
+func (in Input) targetContainers() []string {
+	if in.Target == TargetFile {
+		return []string{"mp4"}
+	}
+	return nil
+}
+
+// hasTarget reports whether the client plays what a play that isn't the
+// original file makes: a stream, or a download's MP4.
+func (in Input) hasTarget() bool {
+	if in.Target == TargetFile {
+		return in.Caps.File != nil && slices.Contains(in.Caps.File.Containers, "mp4")
+	}
+	return in.Caps.streams()
+}
+
+// directPlayable decides whether the original file can be played
+// unchanged and gives the first reason a stream or conversion is needed.
+func (in Input) directPlayable(file trackChecks, names []string) verdict {
+	switch {
+	case in.Fallback:
+		return verdict{why: ReasonFallback}
+	case in.Settings.DisableDirectPlay:
+		return verdict{why: ReasonDirectPlayDisabled}
+	case !file.video.ok:
+		return file.video
+	case !file.audio.ok:
+		return file.audio
+	}
+	if in.Caps.File == nil || !overlaps(in.Caps.File.Containers, names) {
+		var declared []string
+		if in.Caps.File != nil {
+			declared = in.Caps.File.Containers
+		}
+		return failed(ReasonContainerUnsupported, "containers", list(declared), list(names))
+	}
+	switch {
+	case in.Source.Audio != nil && !in.Source.DefaultAudio && !in.Caps.File.TrackSelection:
+		return failed(ReasonTrackSelectionUnsupported, "trackSelection", "false", "true")
+	case file.subtitle.Delivery == Burn, file.subtitle.Delivery == Stream:
+		return verdict{why: file.subtitle.Reason, unmet: file.subtitle.Unmet} // an unprepared subtitle goes in the stream, so a remux carries it
+	}
+	return holds
+}
+
+// withOthers completes a decision with every choice of the version. The
+// selected tracks are as decided, and sub is the selected subtitle as the
+// play shows it. Any other choice shows without a new play when the play
+// already carries it, or the client reads it from the file or as a ready
+// file of its own. While a subtitle is burned in, every other subtitle choice,
+// off included, needs a new play, and so does every other subtitle track
+// while the burn subtitles setting or a fallback would burn it in.
+func (in Input) withOthers(d Decision, sub TrackDecision) Decision {
+	selected := d.Tracks
+	d.Tracks = nil
+	for _, t := range in.Source.Tracks {
+		if i := slices.IndexFunc(selected, func(s TrackDecision) bool { return s.Track == t.ID }); i >= 0 {
+			d.Tracks = append(d.Tracks, selected[i])
+			continue
+		}
+		other := TrackDecision{Type: t.Kind, Track: t.ID, Index: t.Index}
+		if t.Kind == media.Audio {
+			other = in.otherAudio(d.Delivery, t)
+		}
+		d.Tracks = append(d.Tracks, other)
+	}
+	burned := sub.Delivery == Burn
+	for _, s := range in.Source.Subtitles {
+		if sub.Selected && s.Track == sub.Track {
+			d.Tracks = append(d.Tracks, sub)
+			continue
+		}
+		t := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index}
+		switch {
+		case in.Settings.BurnSubtitles:
+			t.Reason = ReasonBurnSubtitlesEnabled // a new play burns it in
+		case in.Fallback:
+			t.Reason = ReasonFallback
+		case !burned:
+			t = in.subtitle(d.Delivery, s, false)
+		}
+		d.Tracks = append(d.Tracks, t)
+	}
+	off := TrackDecision{Type: media.Subtitle, Index: -1, Selected: in.Source.Subtitle == nil}
+	if !burned {
+		off.Delivery = None
+	}
+	d.Tracks = append(d.Tracks, off)
+	return d
+}
+
+// The codecs that HLS with fragmented MP4, and a download's MP4, can
+// carry. DTS and TrueHD can't go into Apple HLS, and PGS and ASS can't go
+// inside HLS at all, so those are delivered external or transcoded.
+var (
+	hlsVideo = []media.Codec{media.H264, media.HEVC, "av1", "vp9"}
+	hlsAudio = []media.Codec{media.AAC, "ac3", "eac3", "mp3", "opus", "flac"}
+)

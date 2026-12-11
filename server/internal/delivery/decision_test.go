@@ -123,9 +123,11 @@ func TestDownloadQualities(t *testing.T) {
 		{Name: "high", Height: 1080, Bitrate: 8_000_000},
 		{Name: "standard", Height: 1080, Bitrate: 3_000_000, Fidelity: media.FidelityStandard, Stereo: true},
 	}
-	if !slices.Equal(DownloadQualities, want) {
-		t.Fatalf("got %+v", DownloadQualities)
+	got := DownloadQualities()
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %+v", got)
 	}
+	got[1].Name = "changed"
 	if q, ok := DownloadQualityNamed(DefaultDownloadQuality); !ok || q != want[1] {
 		t.Fatalf("the default: %+v", q)
 	}

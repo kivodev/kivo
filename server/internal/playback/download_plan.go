@@ -333,7 +333,7 @@ func (s *Downloads) Estimate(ctx context.Context, p auth.Caller, v users.Viewer,
 			return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)
 		}
 		out[i].Version, out[i].Playable = c.version.ID, true
-		qualities := delivery.DownloadQualities
+		qualities := delivery.DownloadQualities()
 		if c.input.Source.Video == nil {
 			qualities = []delivery.DownloadQuality{{Name: "original"}}
 		}
