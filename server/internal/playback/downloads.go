@@ -74,9 +74,9 @@ func NewDownloads(s *Service, tasks tasks.Enqueuer) *Downloads {
 	}
 }
 
-// DownloadRequest is what a client asks to download. A video's quality is
-// one of the names in delivery.DownloadQualities, or delivery.DefaultDownloadQuality when
-// empty. A book is always downloaded as its original.
+// DownloadRequest is what a client asks to download. Videos use a named
+// quality from delivery.DownloadQualities or delivery.DefaultDownloadQuality
+// when omitted. Books always keep their original files.
 type DownloadRequest struct {
 	Work          id.ID                 `json:"work"`
 	Version       id.ID                 `json:"version,omitzero"`   // zero means the same version a play would pick

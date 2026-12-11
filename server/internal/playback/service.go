@@ -146,7 +146,7 @@ var (
 )
 
 // RefusedError means a play can't start. Reason is the reason to show,
-// and Unmet the capability the file failed, for RefuseFileUnplayable.
+// and Unmet identifies the failed capability for delivery.RefuseFileUnplayable.
 type RefusedError struct {
 	Err    error
 	Reason delivery.Refusal

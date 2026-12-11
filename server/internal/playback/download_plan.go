@@ -41,9 +41,8 @@ type deliveredPart struct {
 	SHA256 string `json:"sha256,omitempty"`
 }
 
-// deliveredTrack is one choice of a download, as a delivery.TrackDecision is of a
-// play: a track inside its file, at its stream index there, or its own
-// file fetched with it.
+// deliveredTrack records a track in a stored download. It points to a
+// stream inside the file or to a separate file fetched with it.
 type deliveredTrack struct {
 	Type     media.TrackKind     `json:"type"`
 	Track    id.ID               `json:"track,omitzero"`

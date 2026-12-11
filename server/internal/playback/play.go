@@ -32,7 +32,7 @@ type StartRequest struct {
 	Settings      delivery.Settings
 	Quality       Quality     // the client's quality setting
 	RemoteQuality *Quality    // the client's separate setting for remote viewing, if it has one
-	DialogueBoost bool        // the client's dialogue boost switch (Input.DialogueBoost)
+	DialogueBoost bool        // whether the client requested dialogue boost
 	Device        auth.Device // the app and device that asked, as its request identified them
 	ClientIP      netip.Addr
 }

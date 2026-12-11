@@ -20,7 +20,7 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 )
 
-// TestEveryTrackReasonIsInTheContract checks that each reason the playback
+// TestEveryTrackReasonIsInTheContract checks that each reason the delivery
 // package declares is a value the contract gives a track's reason. The
 // reasons for a CPU transcode are said only in the server's log.
 func TestEveryTrackReasonIsInTheContract(t *testing.T) {

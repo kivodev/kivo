@@ -92,7 +92,7 @@ The main components:
 - **`version`** holds the server's version and checks once a day whether a newer Kivo release is out, for the admin's notice.
 - **`api`** exposes it all over HTTP and WebSocket. It runs no SQL and holds no domain rules, though a handler may combine reads from several services into one response.
 
-Several of these rules are enforced by tests in `internal/archtest` rather than left to review: the layering, that only `egress` makes outbound requests, that each component writes only the tables and columns it owns, and that only `store` begins and ends transactions.
+Tests in `internal/archtest` enforce the layers and check the imports of pure packages such as `delivery`. They also check that only `egress` makes outbound requests, each component writes only the tables and columns it owns, and only `store` begins and ends transactions.
 
 ### The API contract
 
@@ -282,6 +282,7 @@ server/
   internal/            one package per component (see "The server" above)
     api/openapi.yaml   the API contract
     archtest/          tests that enforce layering, egress, table ownership and transactions
+    delivery/          track decisions for plays and downloads, with golden tests
     media/container/   MP4 and Matroska parsing, keyframes, the fMP4 segment splitter
     media/ffmpeg/      ffmpeg command lines, accelerator detection
     parse/             the file and folder name parser, for video and audiobook paths
