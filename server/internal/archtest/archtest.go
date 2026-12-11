@@ -67,7 +67,7 @@ var layers = []layer{
 
 	// Domain: the media catalog, per-user watch state/lists, and read-only UI projections.
 	{"domain", []string{
-		"catalog", "userstate", "query",
+		"catalog", "workquery", "userstate", "query",
 	}},
 
 	// Pipeline: filesystem scanning, metadata/artwork fetching, identification, and media prep.
@@ -99,6 +99,7 @@ var outbound = map[string][]string{
 var pure = map[string][]string{
 	"markers/detect": {"id", "media"},
 	"delivery":       {"id", "media"},
+	"workquery":      {"catalog", "id", "store"},
 	"parse":          {},
 }
 

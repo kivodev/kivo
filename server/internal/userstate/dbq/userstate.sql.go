@@ -527,22 +527,6 @@ func (q *Queries) MoveListWorks(ctx context.Context, arg MoveListWorksParams) er
 	return err
 }
 
-const movePersonInListQueries = `-- name: MovePersonInListQueries :exec
-UPDATE list SET query = replace(query, CAST(?1 AS TEXT), CAST(?2 AS TEXT))
-WHERE query LIKE '%' || CAST(?1 AS TEXT) || '%'
-`
-
-type MovePersonInListQueriesParams struct {
-	From string
-	Into string
-}
-
-// A person merged into another keeps the rules that name them.
-func (q *Queries) MovePersonInListQueries(ctx context.Context, arg MovePersonInListQueriesParams) error {
-	_, err := q.db.ExecContext(ctx, movePersonInListQueries, arg.From, arg.Into)
-	return err
-}
-
 const moveVersionEvents = `-- name: MoveVersionEvents :many
 UPDATE play_event SET work_id = ?1 WHERE work_id = ?2 AND version_id = ?3
 RETURNING user_id, completed
@@ -753,38 +737,6 @@ func (q *Queries) SaveProgress(ctx context.Context, arg SaveProgressParams) erro
 	return err
 }
 
-const savedListQueries = `-- name: SavedListQueries :many
-SELECT id, query FROM list WHERE query IS NOT NULL
-`
-
-type SavedListQueriesRow struct {
-	ID    id.ID
-	Query sql.NullString
-}
-
-func (q *Queries) SavedListQueries(ctx context.Context) ([]SavedListQueriesRow, error) {
-	rows, err := q.db.QueryContext(ctx, savedListQueries)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SavedListQueriesRow
-	for rows.Next() {
-		var i SavedListQueriesRow
-		if err := rows.Scan(&i.ID, &i.Query); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const setListPlace = `-- name: SetListPlace :exec
 UPDATE list_work SET position = ?1 WHERE list_id = ?2 AND work_id = ?3
 `
@@ -881,6 +833,39 @@ func (q *Queries) SetTrackChoice(ctx context.Context, arg SetTrackChoiceParams) 
 		arg.UpdatedAt,
 	)
 	return err
+}
+
+const smartListsForPersonMerge = `-- name: SmartListsForPersonMerge :many
+SELECT id, query FROM list WHERE query LIKE '%' || CAST(?1 AS TEXT) || '%'
+`
+
+type SmartListsForPersonMergeRow struct {
+	ID    id.ID
+	Query sql.NullString
+}
+
+// IDs in saved JSON are UUID strings. Only parse lists containing this ID.
+func (q *Queries) SmartListsForPersonMerge(ctx context.Context, person string) ([]SmartListsForPersonMergeRow, error) {
+	rows, err := q.db.QueryContext(ctx, smartListsForPersonMerge, person)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SmartListsForPersonMergeRow
+	for rows.Next() {
+		var i SmartListsForPersonMergeRow
+		if err := rows.Scan(&i.ID, &i.Query); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const statesOfWork = `-- name: StatesOfWork :many

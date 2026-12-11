@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"errors"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // listOf converts a list.
@@ -35,11 +37,11 @@ func savedQuery(smart *gen.SmartQuery) (*string, error) {
 	if smart == nil {
 		return nil, nil
 	}
-	q := workQuery(smart.Query)
-	if problems := q.Validate(); len(problems) > 0 {
-		return nil, invalid("invalid query", problemFields("/smart/query", problems)...)
+	saved, err := workQuery(smart.Query).Saved()
+	var bad *workquery.InvalidError
+	if errors.As(err, &bad) {
+		return nil, invalid("invalid query", problemFields("/smart/query", bad.Problems)...)
 	}
-	saved, err := q.Saved()
 	if err != nil {
 		return nil, err
 	}

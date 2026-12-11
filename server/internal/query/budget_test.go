@@ -21,6 +21,7 @@ import (
 	"github.com/mmcdole/kivo/internal/store/storetest"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // The read budgets, at 50k works while a scan is writing. scrollBudget is
@@ -154,12 +155,12 @@ func gridCases(q *query.Service, v users.Viewer, movies, shows id.ID, deep int, 
 		add("browse movies by "+sorts[s].name+", deep", household, movies, grid{Sort: sorts[s].sort, GridOptions: query.GridOptions{Offset: deep}})
 	}
 	unplayedDrama := filter{Genres: []string{"Drama"}, Played: "unplayed"}
-	uhd := filter{Resolutions: []query.Resolution{query.Resolution4K}}
+	uhd := filter{Resolutions: []workquery.Resolution{workquery.Resolution4K}}
 	add("browse movies, genre and unplayed", household, movies, grid{Filter: unplayedDrama})
 	add("browse movies, genre and unplayed, later page", household, movies, grid{Filter: unplayedDrama, GridOptions: later})
 	add("browse movies, 4K", true, movies, grid{Filter: uhd})
 	add("browse movies, 4K, by added, later page", true, movies, grid{Sort: "addedAt", Filter: uhd, GridOptions: later})
-	add("browse movies, HDR", true, movies, grid{Filter: filter{Ranges: []query.Range{query.HDR}}})
+	add("browse movies, HDR", true, movies, grid{Filter: filter{Ranges: []workquery.Range{workquery.HDR}}})
 	add("browse movies, 1990s, by rating", true, movies, grid{Sort: "rating", Filter: filter{YearFrom: 1990, YearTo: 1999}})
 	add("browse shows, in progress", true, shows, grid{Filter: filter{Played: "inProgress"}})
 	// What the movies grid's filters offer, a read for each field.
@@ -640,23 +641,23 @@ func smartDefs() []smartSample {
 	series := []catalog.WorkKind{catalog.KindSeries}
 	hundred := 100
 	return []smartSample{
-		{"movies, title and rating, by title", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "title", Op: "contains", Values: []string{"movie 1"}},
-			query.Rule{Field: "rating", Op: "gte", Values: []string{"5"}})}},
-		{"movies, one actor, by added", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "actor", Op: "anyOf", Values: []string{actor.String()}}),
-			Sort: []query.SortKey{{Field: "addedAt"}}}},
-		{"movies, unplayed, by last played", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "playState", Op: "anyOf", Values: []string{"unplayed"}}),
-			Sort: []query.SortKey{{Field: "lastPlayedAt"}}}},
-		{"series, by last episode added", query.WorkQuery{Kinds: series, Where: where(
-			query.Rule{Field: "genre", Op: "anyOf", Values: []string{"Drama"}}),
-			Sort: []query.SortKey{{Field: "lastEpisodeAddedAt"}}}},
-		{"episodes, aired this year", query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindEpisode}, Where: where(
-			query.Rule{Field: "releaseDate", Op: "within", Values: []string{"P1Y"}}),
-			Sort: []query.SortKey{{Field: "releaseDate"}}}},
-		{"movies, capped at 100", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "rating", Op: "gte", Values: []string{"6"}}),
-			Sort: []query.SortKey{{Field: "addedAt"}}, MaxWorks: &hundred}},
+		{"movies, title and rating, by title", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "title", Op: "contains", Values: []string{"movie 1"}},
+			workquery.Rule{Field: "rating", Op: "gte", Values: []string{"5"}})}},
+		{"movies, one actor, by added", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "actor", Op: "anyOf", Values: []string{actor.String()}}),
+			Sort: []workquery.SortKey{{Field: "addedAt"}}}},
+		{"movies, unplayed, by last played", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "playState", Op: "anyOf", Values: []string{"unplayed"}}),
+			Sort: []workquery.SortKey{{Field: "lastPlayedAt"}}}},
+		{"series, by last episode added", workquery.Query{Kinds: series, Where: where(
+			workquery.Rule{Field: "genre", Op: "anyOf", Values: []string{"Drama"}}),
+			Sort: []workquery.SortKey{{Field: "lastEpisodeAddedAt"}}}},
+		{"episodes, aired this year", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindEpisode}, Where: where(
+			workquery.Rule{Field: "releaseDate", Op: "within", Values: []string{"P1Y"}}),
+			Sort: []workquery.SortKey{{Field: "releaseDate"}}}},
+		{"movies, capped at 100", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "rating", Op: "gte", Values: []string{"6"}}),
+			Sort: []workquery.SortKey{{Field: "addedAt"}}, MaxWorks: &hundred}},
 	}
 }

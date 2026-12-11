@@ -11,56 +11,8 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
-
-// FieldType is what a field's values are, which decides its operators.
-type FieldType string
-
-// The field types.
-const (
-	FieldChoice FieldType = "choice"
-	FieldSet    FieldType = "set"
-	FieldPerson FieldType = "person"
-	FieldNumber FieldType = "number"
-	FieldDate   FieldType = "date"
-	FieldText   FieldType = "text"
-)
-
-// FieldOp is an operator a field takes, with how many values: Arity is
-// exact, or -1 for one or more.
-type FieldOp struct {
-	Op    string
-	Arity int
-}
-
-// fieldOps are each field type's operators.
-var fieldOps = map[FieldType][]FieldOp{
-	FieldChoice: {{"anyOf", -1}, {"noneOf", -1}},
-	FieldSet:    {{"anyOf", -1}, {"allOf", -1}, {"noneOf", -1}, {"isSet", 0}, {"isNotSet", 0}},
-	FieldPerson: {{"anyOf", -1}, {"allOf", -1}, {"noneOf", -1}, {"isSet", 0}, {"isNotSet", 0}},
-	FieldNumber: {{"eq", 1}, {"gte", 1}, {"lte", 1}, {"between", 2}, {"isSet", 0}, {"isNotSet", 0}},
-	FieldDate:   {{"gte", 1}, {"lte", 1}, {"between", 2}, {"within", 1}, {"notWithin", 1}, {"isSet", 0}, {"isNotSet", 0}},
-	FieldText:   {{"contains", 1}, {"notContains", 1}, {"startsWith", 1}},
-}
-
-// WorkField is a field rules can use, as the catalog lists it.
-type WorkField struct {
-	Field            string
-	Name             string
-	Type             FieldType
-	Ops              []FieldOp
-	Kinds            []catalog.WorkKind
-	Sortable         bool
-	DefaultDirection string // "asc" or "desc", for a sortable field
-	Unit             string
-	ValueSource      string // "inline" or "search", for a field with values to choose from
-}
-
-// FieldValue is a value a field can take, with what to call it.
-type FieldValue struct {
-	Value string
-	Name  string
-}
 
 // fieldDef is a field with what compiling it needs. A scalar field reads
 // expr, NULL when unset; a set field reads rows of from joined by on, each
@@ -70,13 +22,13 @@ type FieldValue struct {
 // A field of a series that its seasons and episodes share, such as its
 // genres, joins on w.root_id, which is a root work's own ID.
 type fieldDef struct {
-	WorkField
-	expr   string
-	sort   string
-	from   string
-	on     string
-	value  string
-	ids    bool // value, or a scalar field's expr, is an ID
+	workquery.Field
+	expr  string
+	sort  string
+	from  string
+	on    string
+	value string
+
 	bits   map[string]int64
 	column string
 
@@ -88,8 +40,7 @@ type fieldDef struct {
 	// in sortIndexes holds a library's root works in the sort's order.
 	indexed string
 
-	inline []FieldValue
-	stmt   *fieldValues // reads the field's values, for fields whose values the works have
+	stmt *fieldValues // reads the field's values, for fields whose values the works have
 }
 
 // sortIndexes are the indexes that hold a library's root works in a sort's
@@ -297,45 +248,11 @@ JOIN work w ON w.id = wl.work_id
 WHERE `+libraryWorks)
 )
 
-// Resolution classes a version's video by its width.
-type Resolution string
-
-// Resolutions.
-const (
-	Resolution4K    Resolution = "4k"    // 3200 pixels wide or more
-	Resolution1080p Resolution = "1080p" // 1700 pixels wide or more
-	Resolution720p  Resolution = "720p"  // 1200 pixels wide or more
-	ResolutionSD    Resolution = "sd"
-)
-
-// ResolutionOf classes a video by its width, not its height, because a
-// widescreen film is shorter than its class's height.
-func ResolutionOf(width int) Resolution {
-	switch {
-	case width >= 3200:
-		return Resolution4K
-	case width >= 1700:
-		return Resolution1080p
-	case width >= 1200:
-		return Resolution720p
-	}
-	return ResolutionSD
-}
-
-// Range is a video's dynamic range. Its values are the API's.
-type Range string
-
-// Ranges a rule can ask for.
-const (
-	HDR         Range = "hdr" // HDR10 or HLG
-	DolbyVision Range = "dolbyVision"
-)
-
 // Resolutions and ranges are stored as bit sets in work_library, a bit for
 // each a work's versions have. The work_browse_keys view sets the bits.
 var (
-	resolutionBits = map[Resolution]int64{ResolutionSD: 1, Resolution720p: 2, Resolution1080p: 4, Resolution4K: 8}
-	rangeBits      = map[Range]int64{HDR: 1, DolbyVision: 2}
+	resolutionBits = map[workquery.Resolution]int64{workquery.ResolutionSD: 1, workquery.Resolution720p: 2, workquery.Resolution1080p: 4, workquery.Resolution4K: 8}
+	rangeBits      = map[workquery.Range]int64{workquery.HDR: 1, workquery.DolbyVision: 2}
 )
 
 // named is a bit set's bits by their values' names, as a rule gives them.
@@ -347,81 +264,50 @@ func named[V ~string](bits map[V]int64) map[string]int64 {
 	return out
 }
 
-var (
-	allKinds = []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode, catalog.KindVideo, catalog.KindBook}
-	// listKinds are the kinds a manual list holds: any work can be added.
-	listKinds   = append(slices.Clone(allKinds), catalog.KindExtra)
-	videoKinds  = []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode, catalog.KindVideo}
-	versioned   = []catalog.WorkKind{catalog.KindMovie, catalog.KindEpisode, catalog.KindVideo}
-	booksOnly   = []catalog.WorkKind{catalog.KindBook}
-	rangeValues = []FieldValue{{string(HDR), "HDR"}, {string(DolbyVision), "Dolby Vision"}}
-	resolutions = []FieldValue{{string(Resolution4K), "4K"}, {string(Resolution1080p), "1080p"}, {string(Resolution720p), "720p"}, {string(ResolutionSD), "SD"}}
-)
+// Manual lists also accept extras, which smart lists cannot select.
+var listKinds = append(workquery.Kinds(), catalog.KindExtra)
 
-// workFields is the registry: every field a rule or sort key can name, in
-// the order clients offer them, the common ones first.
-var workFields = []*fieldDef{
-	{WorkField: WorkField{Field: "genre", Name: "Genre", Type: FieldSet, Kinds: allKinds, ValueSource: "inline"},
-		from: "work_genre x JOIN genre n ON n.id = x.genre_id", on: "x.work_id = w.root_id", value: "n.name",
-		stmt: nameValues("Genre", "genre", "work_genre", "genre_id")},
-	{WorkField: WorkField{Field: "year", Name: "Year", Type: FieldNumber, Kinds: allKinds, Sortable: true, DefaultDirection: "desc"},
-		expr: "nullif(wl.year, 0)", sort: "nullif(wl.year, 0)", stmt: yearValues},
-	{WorkField: WorkField{Field: "playState", Name: "Play state", Type: FieldChoice, Kinds: allKinds, ValueSource: "inline"},
-		expr: playState, state: true, inline: []FieldValue{{"unplayed", "Unplayed"}, {"inProgress", "In progress"}, {"played", "Played"}}},
-	// The rating a card shows: a work's community rating when it has votes.
-	{WorkField: WorkField{Field: "rating", Name: "Rating", Type: FieldNumber, Kinds: allKinds, Sortable: true, DefaultDirection: "desc"},
-		expr: "CASE WHEN w.community_votes IS NOT NULL THEN w.community_rating END", sort: "nullif(wl.rating_sort, -1)", indexed: "rating_sort"},
-	{WorkField: WorkField{Field: "releaseDate", Name: "Release date", Type: FieldDate, Kinds: allKinds, Sortable: true, DefaultDirection: "desc"},
-		expr: "nullif(wl.release_key, '')", sort: "nullif(wl.release_key, '')", indexed: "release_key"},
-	{WorkField: WorkField{Field: "addedAt", Name: "Date added", Type: FieldDate, Kinds: allKinds, Sortable: true, DefaultDirection: "desc"},
-		expr: "wl.added_at", ms: true, sort: "wl.added_at", indexed: "added_at"},
-	{WorkField: WorkField{Field: "actor", Name: "Actor", Type: FieldPerson, Kinds: videoKinds, ValueSource: "search"},
-		from: "credit x", on: creditOf("actor"), value: "x.person_id", ids: true, stmt: personValues("Actor", "actor")},
-	{WorkField: WorkField{Field: "director", Name: "Director", Type: FieldPerson, Kinds: videoKinds, ValueSource: "search"},
-		from: "credit x", on: creditOf("director"), value: "x.person_id", ids: true, stmt: personValues("Director", "director")},
-
-	{WorkField: WorkField{Field: "library", Name: "Library", Type: FieldChoice, Kinds: allKinds, ValueSource: "inline"},
-		expr: "wl.library_id", ids: true, stmt: libraryValues},
-	{WorkField: WorkField{Field: "contentRating", Name: "Content rating", Type: FieldChoice, Kinds: allKinds, ValueSource: "inline"},
-		expr: "w.content_rating", inherit: "r.content_rating", stmt: contentRatingValues},
-
-	{WorkField: WorkField{Field: "tag", Name: "Tag", Type: FieldSet, Kinds: allKinds, ValueSource: "search"},
-		from: "work_tag x JOIN tag n ON n.id = x.tag_id", on: "x.work_id = w.root_id", value: "n.name",
-		stmt: nameValues("Tag", "tag", "work_tag", "tag_id")},
-	{WorkField: WorkField{Field: "company", Name: "Company", Type: FieldSet, Kinds: allKinds, ValueSource: "search"},
-		from: "work_company x JOIN company n ON n.id = x.company_id", on: "x.work_id = w.root_id", value: "n.name",
-		stmt: nameValues("Company", "company", "work_company", "company_id")},
-	{WorkField: WorkField{Field: "resolution", Name: "Resolution", Type: FieldSet, Kinds: versioned, ValueSource: "inline"},
-		bits: named(resolutionBits), column: "resolutions", inline: resolutions},
-	{WorkField: WorkField{Field: "dynamicRange", Name: "Dynamic range", Type: FieldSet, Kinds: versioned, ValueSource: "inline"},
-		bits: named(rangeBits), column: "dynamic_ranges", inline: rangeValues},
-	{WorkField: WorkField{Field: "collection", Name: "Collection", Type: FieldSet, Kinds: []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindVideo}, ValueSource: "search"},
-		from: "collection_work x", on: "x.work_id = w.id", value: "x.collection_id", ids: true, stmt: collectionValues},
-	{WorkField: WorkField{Field: "bookSeries", Name: "Book series", Type: FieldSet, Kinds: booksOnly, ValueSource: "search"},
-		from: "book_series_book x", on: "x.work_id = w.id", value: "x.series_id", ids: true, stmt: bookSeriesValues},
-	{WorkField: WorkField{Field: "inList", Name: "In list", Type: FieldSet, Kinds: allKinds, ValueSource: "inline"},
-		from: "list_work x JOIN list xl ON xl.id = x.list_id", on: "x.work_id = w.id AND xl.user_id = @user", value: "x.list_id", ids: true, stmt: listValues},
-	{WorkField: WorkField{Field: "rootWork", Name: "Show or movie", Type: FieldSet, Kinds: allKinds, ValueSource: "search"},
-		from: "work x", on: "x.id = w.root_id", value: "x.id", ids: true, stmt: rootWorkValues},
-
-	// It sorts by the first author's sort name, a work with no author first.
-	{WorkField: WorkField{Field: "author", Name: "Author", Type: FieldPerson, Kinds: booksOnly, Sortable: true, DefaultDirection: "asc", ValueSource: "search"},
-		from: "credit x", on: "x.work_id = w.id AND x.role = 'author'", value: "x.person_id", ids: true, stmt: personValues("Author", "author"),
-		sort: "wl.creator_sort", indexed: "creator_sort"},
-	{WorkField: WorkField{Field: "narrator", Name: "Narrator", Type: FieldPerson, Kinds: booksOnly, ValueSource: "search"},
-		from: "credit x", on: "x.work_id = w.id AND x.role = 'narrator'", value: "x.person_id", ids: true, stmt: personValues("Narrator", "narrator")},
-
-	{WorkField: WorkField{Field: "runtimeMs", Name: "Runtime", Type: FieldNumber, Kinds: append(slices.Clone(versioned), catalog.KindBook), Sortable: true, DefaultDirection: "asc", Unit: "ms"},
-		expr: "nullif(wl.runtime_sort, 9223372036854775807)", sort: "nullif(wl.runtime_sort, 9223372036854775807)", indexed: "runtime_sort"},
-
-	{WorkField: WorkField{Field: "lastEpisodeAddedAt", Name: "Latest addition", Type: FieldDate, Kinds: allKinds, Sortable: true, DefaultDirection: "desc"},
-		expr: "nullif(wl.last_added_at, 0)", ms: true, sort: "nullif(wl.last_added_at, 0)", indexed: "last_added_at"},
-	{WorkField: WorkField{Field: "lastPlayedAt", Name: "Last played", Type: FieldDate, Kinds: allKinds, Sortable: true, DefaultDirection: "desc"},
-		expr: "us.last_played_at", ms: true, sort: "us.last_played_at", state: true, rolled: true},
-
-	{WorkField: WorkField{Field: "title", Name: "Title", Type: FieldText, Kinds: allKinds, Sortable: true, DefaultDirection: "asc"},
-		expr: "w.title", sort: "wl.sort_title", indexed: "sort_title"},
-}
+// fieldsByKey binds each query field to its SQL implementation.
+var fieldsByKey = func() map[string]*fieldDef {
+	bindings := map[string]*fieldDef{
+		"genre": {from: "work_genre x JOIN genre n ON n.id = x.genre_id", on: "x.work_id = w.root_id", value: "n.name",
+			stmt: nameValues("Genre", "genre", "work_genre", "genre_id")},
+		"year":          {expr: "nullif(wl.year, 0)", sort: "nullif(wl.year, 0)", stmt: yearValues},
+		"playState":     {expr: playState, state: true},
+		"rating":        {expr: "CASE WHEN w.community_votes IS NOT NULL THEN w.community_rating END", sort: "nullif(wl.rating_sort, -1)", indexed: "rating_sort"},
+		"releaseDate":   {expr: "nullif(wl.release_key, '')", sort: "nullif(wl.release_key, '')", indexed: "release_key"},
+		"addedAt":       {expr: "wl.added_at", ms: true, sort: "wl.added_at", indexed: "added_at"},
+		"actor":         {from: "credit x", on: creditOf("actor"), value: "x.person_id", stmt: personValues("Actor", "actor")},
+		"director":      {from: "credit x", on: creditOf("director"), value: "x.person_id", stmt: personValues("Director", "director")},
+		"library":       {expr: "wl.library_id", stmt: libraryValues},
+		"contentRating": {expr: "w.content_rating", inherit: "r.content_rating", stmt: contentRatingValues},
+		"tag": {from: "work_tag x JOIN tag n ON n.id = x.tag_id", on: "x.work_id = w.root_id", value: "n.name",
+			stmt: nameValues("Tag", "tag", "work_tag", "tag_id")},
+		"company": {from: "work_company x JOIN company n ON n.id = x.company_id", on: "x.work_id = w.root_id", value: "n.name",
+			stmt: nameValues("Company", "company", "work_company", "company_id")},
+		"resolution":   {bits: named(resolutionBits), column: "resolutions"},
+		"dynamicRange": {bits: named(rangeBits), column: "dynamic_ranges"},
+		"collection":   {from: "collection_work x", on: "x.work_id = w.id", value: "x.collection_id", stmt: collectionValues},
+		"bookSeries":   {from: "book_series_book x", on: "x.work_id = w.id", value: "x.series_id", stmt: bookSeriesValues},
+		"inList":       {from: "list_work x JOIN list xl ON xl.id = x.list_id", on: "x.work_id = w.id AND xl.user_id = @user", value: "x.list_id", stmt: listValues},
+		"rootWork":     {from: "work x", on: "x.id = w.root_id", value: "x.id", stmt: rootWorkValues},
+		"author": {from: "credit x", on: "x.work_id = w.id AND x.role = 'author'", value: "x.person_id", stmt: personValues("Author", "author"),
+			sort: "wl.creator_sort", indexed: "creator_sort"},
+		"narrator":           {from: "credit x", on: "x.work_id = w.id AND x.role = 'narrator'", value: "x.person_id", stmt: personValues("Narrator", "narrator")},
+		"runtimeMs":          {expr: "nullif(wl.runtime_sort, 9223372036854775807)", sort: "nullif(wl.runtime_sort, 9223372036854775807)", indexed: "runtime_sort"},
+		"lastEpisodeAddedAt": {expr: "nullif(wl.last_added_at, 0)", ms: true, sort: "nullif(wl.last_added_at, 0)", indexed: "last_added_at"},
+		"lastPlayedAt":       {expr: "us.last_played_at", ms: true, sort: "us.last_played_at", state: true, rolled: true},
+		"title":              {expr: "w.title", sort: "wl.sort_title", indexed: "sort_title"},
+	}
+	for _, f := range workquery.Fields() {
+		binding := bindings[f.Key]
+		if binding == nil {
+			panic("missing SQL for work query field " + f.Key)
+		}
+		binding.Field = f
+	}
+	return bindings
+}()
 
 // The sort keys of a manual list's own orders.
 const (
@@ -436,27 +322,8 @@ const (
 // Validate refuses them in a query's sort, and the catalog doesn't list
 // them.
 var listSorts = map[string]*fieldDef{
-	sortListPosition: {WorkField: WorkField{Field: sortListPosition, DefaultDirection: "asc"}, sort: "lw.position"},
-	sortListAddedAt:  {WorkField: WorkField{Field: sortListAddedAt, DefaultDirection: "desc"}, sort: "lw.added_at"},
-}
-
-// fieldsByKey is the registry by field name, with each field's operators.
-var fieldsByKey = func() map[string]*fieldDef {
-	out := make(map[string]*fieldDef, len(workFields))
-	for _, f := range workFields {
-		f.Ops = fieldOps[f.Type]
-		out[f.Field] = f
-	}
-	return out
-}()
-
-// WorkFields returns the fields rules can use.
-func WorkFields() []WorkField {
-	out := make([]WorkField, len(workFields))
-	for i, f := range workFields {
-		out[i] = f.WorkField
-	}
-	return out
+	sortListPosition: {Field: workquery.Field{Key: sortListPosition, DefaultDirection: "asc"}, sort: "lw.position"},
+	sortListAddedAt:  {Field: workquery.Field{Key: sortListAddedAt, DefaultDirection: "desc"}, sort: "lw.added_at"},
 }
 
 // FieldValues returns a field's values the Viewer can see: those matching
@@ -464,7 +331,7 @@ func WorkFields() []WorkField {
 // that its top-level works have, all of them: what its grid's filters
 // offer. A field with no values to choose returns none; an unknown field,
 // or a library the Viewer doesn't see, returns ErrNotFound.
-func (s *Service) FieldValues(ctx context.Context, v users.Viewer, field string, lib id.ID, q string, ids []string) ([]FieldValue, error) {
+func (s *Service) FieldValues(ctx context.Context, v users.Viewer, field string, lib id.ID, q string, ids []string) ([]workquery.FieldValue, error) {
 	f, ok := fieldsByKey[field]
 	if !ok {
 		return nil, ErrNotFound
@@ -474,7 +341,7 @@ func (s *Service) FieldValues(ctx context.Context, v users.Viewer, field string,
 	if err != nil {
 		return nil, err
 	}
-	var out []FieldValue
+	var out []workquery.FieldValue
 	err = s.db.Read(ctx, func(tx *sql.Tx) error {
 		if !lib.IsZero() {
 			if err := library(ctx, tx, vw, lib); err != nil {
@@ -495,7 +362,7 @@ func (f *fieldDef) valueArgs(vw viewer, lib id.ID, q string, ids []string) ([]an
 		search = store.Fold(q)
 	}
 	args := vw.args(sql.Named("q", search), sql.Named("library", lib))
-	if !f.ids {
+	if !f.IDs {
 		return append(args, sql.Named("names", set(ids))), nil
 	}
 	parsed := make([]id.ID, 0, len(ids))
@@ -515,9 +382,9 @@ func (f *fieldDef) valueArgs(vw viewer, lib id.ID, q string, ids []string) ([]an
 
 // values reads f's values with args: its fixed ones, those of them lib's
 // works have for a bits field, or its statement's.
-func (f *fieldDef) values(ctx context.Context, tx querier, lib id.ID, q string, ids []string, args []any) ([]FieldValue, error) {
+func (f *fieldDef) values(ctx context.Context, tx querier, lib id.ID, q string, ids []string, args []any) ([]workquery.FieldValue, error) {
 	if f.stmt == nil {
-		inline := f.inline
+		inline := f.Inline
 		if f.bits != nil && !lib.IsZero() {
 			var err error
 			if inline, err = f.present(ctx, tx, args); err != nil {
@@ -533,8 +400,8 @@ func (f *fieldDef) values(ctx context.Context, tx querier, lib id.ID, q string, 
 	if st == nil {
 		return nil, nil
 	}
-	return rowsOf(ctx, tx, *st, args, func(r scanner, fv *FieldValue) error {
-		if !f.ids {
+	return rowsOf(ctx, tx, *st, args, func(r scanner, fv *workquery.FieldValue) error {
+		if !f.IDs {
 			return r.Scan(&fv.Value, &fv.Name)
 		}
 		var u id.ID
@@ -546,7 +413,7 @@ func (f *fieldDef) values(ctx context.Context, tx querier, lib id.ID, q string, 
 
 // present is the values of a bits field that @library's top-level works
 // have, in the field's own order.
-func (f *fieldDef) present(ctx context.Context, q querier, args []any) ([]FieldValue, error) {
+func (f *fieldDef) present(ctx context.Context, q querier, args []any) ([]workquery.FieldValue, error) {
 	var has int64
 	err := each(ctx, q, libraryVideo, args, func(r scanner) error {
 		var resolutions, ranges int64
@@ -558,8 +425,8 @@ func (f *fieldDef) present(ctx context.Context, q querier, args []any) ([]FieldV
 		}
 		return err
 	})
-	var out []FieldValue
-	for _, v := range f.inline {
+	var out []workquery.FieldValue
+	for _, v := range f.Inline {
 		if has&f.bits[v.Value] != 0 {
 			out = append(out, v)
 		}
@@ -568,11 +435,11 @@ func (f *fieldDef) present(ctx context.Context, q querier, args []any) ([]FieldV
 }
 
 // inlineValues filters a field's fixed values by q or ids.
-func inlineValues(values []FieldValue, q string, ids []string) []FieldValue {
+func inlineValues(values []workquery.FieldValue, q string, ids []string) []workquery.FieldValue {
 	if len(values) == 0 {
 		return nil
 	}
-	out := make([]FieldValue, 0, len(values))
+	out := make([]workquery.FieldValue, 0, len(values))
 	key := store.Fold(q)
 	for _, v := range values {
 		switch {

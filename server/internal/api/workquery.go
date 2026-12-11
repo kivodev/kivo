@@ -9,6 +9,7 @@ import (
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/query"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 func (h *handlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequestObject) (gen.QueryWorksResponseObject, error) {
@@ -20,7 +21,7 @@ func (h *handlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequestObje
 	// Only admins read the unmatched works alone.
 	in := query.Scope{Library: deref(req.Body.Library), Unmatched: deref(req.Body.Unmatched) && v.Admin()}
 	page, err := h.deps.Query.QueryWorks(ctx, v, workQuery(req.Body.Query), in, o)
-	var bad *query.InvalidQueryError
+	var bad *workquery.InvalidError
 	if errors.As(err, &bad) {
 		return nil, invalid("invalid query", problemFields("/query", bad.Problems)...)
 	}
@@ -31,7 +32,7 @@ func (h *handlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequestObje
 }
 
 // problemFields is a query's problems as field errors under prefix.
-func problemFields(prefix string, problems []query.QueryProblem) []gen.FieldError {
+func problemFields(prefix string, problems []workquery.Problem) []gen.FieldError {
 	out := make([]gen.FieldError, len(problems))
 	for i, p := range problems {
 		out[i] = field(prefix+p.Pointer, p.Code)
@@ -40,14 +41,14 @@ func problemFields(prefix string, problems []query.QueryProblem) []gen.FieldErro
 }
 
 // wireQuery converts a query for the wire.
-func wireQuery(q query.WorkQuery) gen.WorkQuery {
+func wireQuery(q workquery.Query) gen.WorkQuery {
 	out := gen.WorkQuery{Version: &q.Version, Kinds: each(q.Kinds, func(k catalog.WorkKind) gen.WorkKind { return gen.WorkKind(k) }), MaxWorks: q.MaxWorks}
 	if q.Where != nil {
 		g := wireGroup(*q.Where)
 		out.Where = &g
 	}
 	if len(q.Sort) > 0 {
-		sort := each(q.Sort, func(k query.SortKey) gen.SortKey {
+		sort := each(q.Sort, func(k workquery.SortKey) gen.SortKey {
 			key := gen.SortKey{Field: k.Field}
 			if k.Direction != "" {
 				key.Direction = ptr(gen.SortDirection(k.Direction))
@@ -59,10 +60,10 @@ func wireQuery(q query.WorkQuery) gen.WorkQuery {
 	return out
 }
 
-func wireGroup(g query.RuleGroup) gen.RuleGroup {
+func wireGroup(g workquery.RuleGroup) gen.RuleGroup {
 	out := gen.RuleGroup{Match: gen.RuleGroupMatch(g.Match)}
 	if len(g.Rules) > 0 {
-		rules := each(g.Rules, func(r query.Rule) gen.Rule {
+		rules := each(g.Rules, func(r workquery.Rule) gen.Rule {
 			rule := gen.Rule{Field: r.Field, Op: r.Op}
 			if len(r.Values) > 0 {
 				rule.Values = &r.Values
@@ -79,8 +80,8 @@ func wireGroup(g query.RuleGroup) gen.RuleGroup {
 }
 
 // workQuery converts a query from the wire.
-func workQuery(q gen.WorkQuery) query.WorkQuery {
-	out := query.WorkQuery{Version: deref(q.Version), MaxWorks: q.MaxWorks}
+func workQuery(q gen.WorkQuery) workquery.Query {
+	out := workquery.Query{Version: deref(q.Version), MaxWorks: q.MaxWorks}
 	for _, k := range q.Kinds {
 		out.Kinds = append(out.Kinds, catalog.WorkKind(k))
 	}
@@ -89,15 +90,15 @@ func workQuery(q gen.WorkQuery) query.WorkQuery {
 		out.Where = &g
 	}
 	for _, k := range deref(q.Sort) {
-		out.Sort = append(out.Sort, query.SortKey{Field: k.Field, Direction: string(deref(k.Direction))})
+		out.Sort = append(out.Sort, workquery.SortKey{Field: k.Field, Direction: string(deref(k.Direction))})
 	}
 	return out
 }
 
-func ruleGroup(g gen.RuleGroup) query.RuleGroup {
-	out := query.RuleGroup{Match: string(g.Match)}
+func ruleGroup(g gen.RuleGroup) workquery.RuleGroup {
+	out := workquery.RuleGroup{Match: string(g.Match)}
 	for _, r := range deref(g.Rules) {
-		out.Rules = append(out.Rules, query.Rule{Field: r.Field, Op: r.Op, Values: deref(r.Values)})
+		out.Rules = append(out.Rules, workquery.Rule{Field: r.Field, Op: r.Op, Values: deref(r.Values)})
 	}
 	for _, sub := range deref(g.Groups) {
 		out.Groups = append(out.Groups, ruleGroup(sub))
@@ -106,14 +107,14 @@ func ruleGroup(g gen.RuleGroup) query.RuleGroup {
 }
 
 func (h *handlers) ListWorkFields(_ context.Context, _ gen.ListWorkFieldsRequestObject) (gen.ListWorkFieldsResponseObject, error) {
-	return gen.ListWorkFields200JSONResponse{Items: each(query.WorkFields(), workField)}, nil
+	return gen.ListWorkFields200JSONResponse{Items: each(workquery.Fields(), workField)}, nil
 }
 
-func workField(f query.WorkField) gen.WorkField {
+func workField(f workquery.Field) gen.WorkField {
 	out := gen.WorkField{
-		Field: f.Field, Name: f.Name, Type: gen.WorkFieldType(f.Type), Sortable: f.Sortable,
+		Field: f.Key, Name: f.Name, Type: gen.WorkFieldType(f.Type), Sortable: f.Sortable,
 		Kinds: each(f.Kinds, func(k catalog.WorkKind) gen.WorkKind { return gen.WorkKind(k) }),
-		Ops:   each(f.Ops, func(o query.FieldOp) gen.WorkFieldOp { return gen.WorkFieldOp{Op: o.Op, Arity: o.Arity} }),
+		Ops:   each(f.Ops, func(o workquery.FieldOp) gen.WorkFieldOp { return gen.WorkFieldOp{Op: o.Op, Arity: o.Arity} }),
 		Unit:  opt(f.Unit),
 	}
 	if f.DefaultDirection != "" {
@@ -143,11 +144,11 @@ func (h *handlers) ListWorkFieldValues(ctx context.Context, req gen.ListWorkFiel
 		for i, r := range h.deps.Metadata.ContentRatings(l.ContentRatingCountry) {
 			order[r.Name] = i + 1
 		}
-		slices.SortStableFunc(values, func(a, b query.FieldValue) int {
+		slices.SortStableFunc(values, func(a, b workquery.FieldValue) int {
 			return cmp.Compare(cmp.Or(order[a.Value], len(order)+1), cmp.Or(order[b.Value], len(order)+1))
 		})
 	}
-	return gen.ListWorkFieldValues200JSONResponse{Items: each(values, func(v query.FieldValue) gen.WorkFieldValue {
+	return gen.ListWorkFieldValues200JSONResponse{Items: each(values, func(v workquery.FieldValue) gen.WorkFieldValue {
 		return gen.WorkFieldValue{Value: v.Value, Name: v.Name}
 	})}, nil
 }

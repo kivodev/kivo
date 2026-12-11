@@ -68,7 +68,7 @@ The server's packages live under `server/internal`, one component per package, a
  planning   mediaplan
  transcoding transcode
  pipeline   scan  metadata  identify  previews  markers  subtitles
- domain     catalog  userstate  query
+ domain     catalog  workquery  userstate  query
  accounts   users  auth
  runtime    store  config  tasks  activity  discovery
  leaves     fault  id  events  disk  keylock  atomicfile  cachedir  egress
@@ -91,7 +91,8 @@ The main components:
 - **`downloads`** owns the download table and its background tasks. It queues, prepares, serves and prunes offline files. Neither serving package imports the other in production.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions and sidebar library pins, credentials and sessions, and watch state, lists and each account's Home layout.
-- **`query`** answers every read the UI needs, filtered by the caller's permissions.
+- **`workquery`** defines fields, operators, rule groups and sorting for grids and smart lists. It validates requests and saved JSON. When people merge, it rewrites only person rules and `userstate` saves the changes in the merge transaction.
+- **`query`** compiles work queries into SQL and answers UI reads, applying the caller's permissions, ordering and pagination. Invalid smart lists stay off Home and return no works.
 - **`tasks`** runs all background work, and **`events`** fans out live-update hints.
 - **`version`** holds the server's version and checks once a day whether a newer Kivo release is out, for the admin's notice.
 - **`api`** exposes it all over HTTP and WebSocket. It runs no SQL and holds no domain rules, though a handler may combine reads from several services into one response.

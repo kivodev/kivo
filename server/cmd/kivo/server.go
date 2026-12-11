@@ -214,11 +214,6 @@ func newServer(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *
 	s.auth = auth.New(db, auth.Deps{Users: s.users, Settings: s.settings, Activity: s.activity, OnUserCreated: userstate.CreateMyList})
 	s.query = query.New(db)
 	s.userstate = userstate.New(db, userstate.Deps{Catalog: s.catalog, Settings: s.settings, Activity: s.activity, Events: bus})
-	if saved, err := s.userstate.SavedListQueries(ctx); err != nil {
-		slog.WarnContext(ctx, "kivo: can't check the smart lists", "err", err)
-	} else {
-		query.LogBrokenSmartLists(ctx, saved)
-	}
 	if kind := db.NetworkFS(); kind != "" {
 		s.activity.RecordProblem(ctx, activity.Problem{
 			Component: "store",
