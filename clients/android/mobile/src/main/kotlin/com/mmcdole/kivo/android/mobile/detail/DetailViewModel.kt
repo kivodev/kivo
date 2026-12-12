@@ -58,7 +58,7 @@ class DetailViewModel(
                 DownloadTarget(state.choice, it.kind == WorkKind.Book)
             }
         }
-        WorkDownloads(downloads, session.library, target, setting, viewModelScope)
+        WorkDownloads(downloads, target, setting, viewModelScope)
     }
 
     val state: StateFlow<DetailUiState> = combine(page.state, downloads?.state ?: flowOf(null), ::DetailUiState)

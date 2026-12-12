@@ -2124,6 +2124,38 @@ public final class watch/kivo/player/core/session/Device$DefaultImpls {
 public final class watch/kivo/player/core/session/DownloadDevice {
 }
 
+public final class watch/kivo/player/core/session/EpisodeDownloadResult {
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()Lwatch/kivo/player/core/downloads/DownloadStart;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFailed ()I
+	public final fun getProblem ()Lwatch/kivo/player/core/downloads/DownloadStart;
+	public final fun getRemaining ()I
+	public final fun getStarted ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/session/EpisodeOption {
+	public final fun component1 ()Lwatch/kivo/player/core/settings/DownloadQuality;
+	public final fun component2 ()J
+	public final fun component3 ()Z
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAsIs ()Z
+	public final fun getQuality ()Lwatch/kivo/player/core/settings/DownloadQuality;
+	public final fun getSizeBytes ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/session/EpisodePlan {
+	public final fun getCount ()I
+	public final fun getHasPlayable ()Z
+	public final fun getOptions ()Ljava/util/List;
+}
+
 public final class watch/kivo/player/core/session/GridCardShape : java/lang/Enum {
 	public static final field Landscape Lwatch/kivo/player/core/session/GridCardShape;
 	public static final field Poster Lwatch/kivo/player/core/session/GridCardShape;
@@ -2517,6 +2549,8 @@ public final class watch/kivo/player/core/session/SessionDownloads {
 	public final fun deletionsSeen ()V
 	public final fun download (Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun download$default (Lwatch/kivo/player/core/session/SessionDownloads;Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun downloadEpisodes (Lwatch/kivo/player/core/session/EpisodePlan;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun episodePlan (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun estimates (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAsking ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getDeleted ()Lkotlinx/coroutines/flow/Flow;

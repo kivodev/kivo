@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
@@ -156,6 +157,12 @@ internal class Downloads(
 
     /** The works being asked of the server now, before their downloads are listed. */
     val asking: Flow<Set<String>> = inFlight.map { it.keys }
+
+    /** The episode picker only needs IDs. Reread when a request leaves [asking] so its new row is already visible. */
+    fun requestedWorks(serverId: String): Flow<Set<String>> =
+        combine(q.downloadedWorkIds(serverId).asFlow(), asking) { query, pending ->
+            pending + query.executeAsList()
+        }.flowOn(background).distinctUntilChanged()
 
     /** How many downloads the last checks deleted because the user may no longer have them, until [deletionsSeen]. */
     val deleted: Flow<Int> = server.flatMapLatest { s ->

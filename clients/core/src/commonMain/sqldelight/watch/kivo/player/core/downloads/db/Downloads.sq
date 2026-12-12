@@ -87,6 +87,9 @@ INSERT INTO download VALUES ?;
 downloads:
 SELECT * FROM download WHERE server_id = ? ORDER BY created_at DESC;
 
+downloadedWorkIds:
+SELECT work_id FROM download WHERE server_id = ?;
+
 hasDownloads:
 SELECT 1 FROM download WHERE server_id = ? LIMIT 1;
 

@@ -469,7 +469,7 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
     var open by remember { mutableStateOf(false) }
     val seasons = state.page.seasons?.getOrNull().orEmpty()
     Box(modifier) {
-        RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = seasons.isNotEmpty()) { open = true }
+        RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = seasons.isNotEmpty() && state.download?.asking != true) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }) {
             state.page.season?.let { season ->
                 DropdownMenuItem(
@@ -496,7 +496,16 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
         download.problem?.let { problem ->
             AlertDialog(
                 onDismissRequest = downloads::problemSeen,
-                text = { Text(problem) },
+                text = {
+                    val batch = problem.batch
+                    Text(
+                        when {
+                            batch == null -> problem.message
+                            batch.remaining == 0 -> stringResource(R.string.mobile_episode_failures, batch.started, batch.failed, problem.message)
+                            else -> stringResource(R.string.mobile_episode_stopped, batch.started, batch.failed, batch.remaining, problem.message)
+                        },
+                    )
+                },
                 confirmButton = { TextButton(onClick = downloads::problemSeen) { Text(stringResource(R.string.mobile_ok)) } },
             )
         }

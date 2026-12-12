@@ -2213,6 +2213,50 @@ final class watch.kivo.player.core.session/CastRemoteState { // watch.kivo.playe
 
 final class watch.kivo.player.core.session/DownloadDevice // watch.kivo.player.core.session/DownloadDevice|null[0]
 
+final class watch.kivo.player.core.session/EpisodeDownloadResult { // watch.kivo.player.core.session/EpisodeDownloadResult|null[0]
+    final val failed // watch.kivo.player.core.session/EpisodeDownloadResult.failed|{}failed[0]
+        final fun <get-failed>(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.failed.<get-failed>|<get-failed>(){}[0]
+    final val problem // watch.kivo.player.core.session/EpisodeDownloadResult.problem|{}problem[0]
+        final fun <get-problem>(): watch.kivo.player.core.downloads/DownloadStart? // watch.kivo.player.core.session/EpisodeDownloadResult.problem.<get-problem>|<get-problem>(){}[0]
+    final val remaining // watch.kivo.player.core.session/EpisodeDownloadResult.remaining|{}remaining[0]
+        final fun <get-remaining>(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.remaining.<get-remaining>|<get-remaining>(){}[0]
+    final val started // watch.kivo.player.core.session/EpisodeDownloadResult.started|{}started[0]
+        final fun <get-started>(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.started.<get-started>|<get-started>(){}[0]
+
+    final fun component1(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.component3|component3(){}[0]
+    final fun component4(): watch.kivo.player.core.downloads/DownloadStart? // watch.kivo.player.core.session/EpisodeDownloadResult.component4|component4(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/EpisodeDownloadResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/EpisodeDownloadResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.session/EpisodeDownloadResult.toString|toString(){}[0]
+}
+
+final class watch.kivo.player.core.session/EpisodeOption { // watch.kivo.player.core.session/EpisodeOption|null[0]
+    final val asIs // watch.kivo.player.core.session/EpisodeOption.asIs|{}asIs[0]
+        final fun <get-asIs>(): kotlin/Boolean // watch.kivo.player.core.session/EpisodeOption.asIs.<get-asIs>|<get-asIs>(){}[0]
+    final val quality // watch.kivo.player.core.session/EpisodeOption.quality|{}quality[0]
+        final fun <get-quality>(): watch.kivo.player.core.settings/DownloadQuality // watch.kivo.player.core.session/EpisodeOption.quality.<get-quality>|<get-quality>(){}[0]
+    final val sizeBytes // watch.kivo.player.core.session/EpisodeOption.sizeBytes|{}sizeBytes[0]
+        final fun <get-sizeBytes>(): kotlin/Long // watch.kivo.player.core.session/EpisodeOption.sizeBytes.<get-sizeBytes>|<get-sizeBytes>(){}[0]
+
+    final fun component1(): watch.kivo.player.core.settings/DownloadQuality // watch.kivo.player.core.session/EpisodeOption.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // watch.kivo.player.core.session/EpisodeOption.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // watch.kivo.player.core.session/EpisodeOption.component3|component3(){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/EpisodeOption.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/EpisodeOption.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.session/EpisodeOption.toString|toString(){}[0]
+}
+
+final class watch.kivo.player.core.session/EpisodePlan { // watch.kivo.player.core.session/EpisodePlan|null[0]
+    final val count // watch.kivo.player.core.session/EpisodePlan.count|{}count[0]
+        final fun <get-count>(): kotlin/Int // watch.kivo.player.core.session/EpisodePlan.count.<get-count>|<get-count>(){}[0]
+    final val hasPlayable // watch.kivo.player.core.session/EpisodePlan.hasPlayable|{}hasPlayable[0]
+        final fun <get-hasPlayable>(): kotlin/Boolean // watch.kivo.player.core.session/EpisodePlan.hasPlayable.<get-hasPlayable>|<get-hasPlayable>(){}[0]
+    final val options // watch.kivo.player.core.session/EpisodePlan.options|{}options[0]
+        final fun <get-options>(): kotlin.collections/List<watch.kivo.player.core.session/EpisodeOption> // watch.kivo.player.core.session/EpisodePlan.options.<get-options>|<get-options>(){}[0]
+}
+
 final class watch.kivo.player.core.session/GridPager { // watch.kivo.player.core.session/GridPager|null[0]
     final val state // watch.kivo.player.core.session/GridPager.state|{}state[0]
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.session/GridPages> // watch.kivo.player.core.session/GridPager.state.<get-state>|<get-state>(){}[0]
@@ -2522,9 +2566,11 @@ final class watch.kivo.player.core.session/SessionDownloads { // watch.kivo.play
         final fun <get-items>(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<watch.kivo.player.core.downloads/DownloadItem>> // watch.kivo.player.core.session/SessionDownloads.items.<get-items>|<get-items>(){}[0]
 
     final fun deletionsSeen() // watch.kivo.player.core.session/SessionDownloads.deletionsSeen|deletionsSeen(){}[0]
+    final fun episodePlan(kotlin.collections/List<kotlin/String>): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<watch.kivo.player.core.session/EpisodePlan>> // watch.kivo.player.core.session/SessionDownloads.episodePlan|episodePlan(kotlin.collections.List<kotlin.String>){}[0]
     final suspend fun delete(kotlin.collections/List<kotlin/String>): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.delete|delete(kotlin.collections.List<kotlin.String>){}[0]
     final suspend fun delete(kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.delete|delete(kotlin.String){}[0]
     final suspend fun download(watch.kivo.player.core.player/PlayChoice, watch.kivo.player.core.settings/DownloadQuality? = ...): watch.kivo.player.core.downloads/DownloadStart // watch.kivo.player.core.session/SessionDownloads.download|download(watch.kivo.player.core.player.PlayChoice;watch.kivo.player.core.settings.DownloadQuality?){}[0]
+    final suspend fun downloadEpisodes(watch.kivo.player.core.session/EpisodePlan, watch.kivo.player.core.settings/DownloadQuality): watch.kivo.player.core.session/EpisodeDownloadResult // watch.kivo.player.core.session/SessionDownloads.downloadEpisodes|downloadEpisodes(watch.kivo.player.core.session.EpisodePlan;watch.kivo.player.core.settings.DownloadQuality){}[0]
     final suspend fun estimates(kotlin.collections/List<watch.kivo.player.core.player/PlayChoice>): kotlin.collections/List<watch.kivo.player.api.models/DownloadEstimate> // watch.kivo.player.core.session/SessionDownloads.estimates|estimates(kotlin.collections.List<watch.kivo.player.core.player.PlayChoice>){}[0]
     final suspend fun pause(kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.pause|pause(kotlin.String){}[0]
     final suspend fun resume(kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.resume|resume(kotlin.String){}[0]

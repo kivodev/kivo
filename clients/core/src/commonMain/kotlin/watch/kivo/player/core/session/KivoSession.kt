@@ -127,7 +127,7 @@ class KivoSession internal constructor(
     val link = SessionLink(connection)
 
     /** This server's downloads on the device; null on a device that keeps none. */
-    val downloads: SessionDownloads? = core.downloads?.let { SessionDownloads(it) }
+    val downloads: SessionDownloads? = core.downloads?.let { SessionDownloads(it, this) }
 
     /**
      * Deletes this server's downloads once the session signs out, however it
