@@ -249,7 +249,10 @@ data class WorkPageState internal constructor(
 ) {
     /** The season to name above the rows and target with season actions. */
     val displayedSeason: WorkSummary?
-        get() = seasons?.getOrNull()?.firstOrNull { it.id == episodes?.seasonId } ?: selectedSeason
+        get() {
+            val id = episodes?.seasonId ?: selectedSeason?.id ?: return null
+            return seasons?.getOrNull()?.firstOrNull { it.id == id }
+        }
 
     /** Whether the work is on My List, once its page and the lists are read. */
     val onMyList: Boolean = myListId != null && work?.listIds?.contains(myListId) == true

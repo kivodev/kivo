@@ -77,6 +77,10 @@ import watch.kivo.player.core.display.timeLeft
 
 /** A series' season picker, "Season 1 ▾", then the open season's episodes. */
 internal fun LazyListScope.seasonItems(state: DetailUiState, model: DetailViewModel, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
+    state.page.seasons?.problemOrNull()?.let { problem ->
+        item(key = "seasonsFailed") { InlineFailure(problem, model.page::retry, R.string.mobile_couldnt_load_seasons) }
+        return
+    }
     val seasons = state.page.seasons?.getOrNull() ?: return
     if (seasons.isEmpty()) return
     val season = state.page.displayedSeason
@@ -105,21 +109,22 @@ internal fun LazyListScope.seasonItems(state: DetailUiState, model: DetailViewMo
             )
         }
     }
-    episodeRows(state, null, nav, openMenu)
+    episodeRows(state, null, nav, openMenu, model.page::retry)
 }
 
 /** An episode's season's episodes, under [heading]. */
-internal fun LazyListScope.episodeItems(heading: String, state: DetailUiState, current: String, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
+internal fun LazyListScope.episodeItems(heading: String, state: DetailUiState, current: String, nav: MobileNav, openMenu: (WorkMenu) -> Unit, onRetry: () -> Unit) {
     item(key = "seasonHeading") {
         HorizontalDivider(Modifier.padding(top = space(4)))
         Text(heading, Modifier.padding(horizontal = space(4), vertical = space(3)).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     }
-    episodeRows(state, current, nav, openMenu)
+    episodeRows(state, current, nav, openMenu, onRetry)
 }
 
 /** A season's episodes: rows, or in a wide window a shelf of cards opening on [current], else Next Up. */
-private fun LazyListScope.episodeRows(state: DetailUiState, current: String?, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
+private fun LazyListScope.episodeRows(state: DetailUiState, current: String?, nav: MobileNav, openMenu: (WorkMenu) -> Unit, onRetry: () -> Unit) {
     val episodes = state.page.episodes?.items
+    val problem = state.page.episodes?.problem
     when {
         episodes != null -> {
             item(key = "shelf", contentType = "shelf") {
@@ -129,8 +134,8 @@ private fun LazyListScope.episodeRows(state: DetailUiState, current: String?, na
                 if (!LocalWide.current) EpisodeRow(episode, episode.id == current, { nav.openWork(episode) }, { openMenu(WorkMenu(episode)) })
             }
         }
-        state.page.episodes?.problem != null -> item(key = "episodesFailed") {
-            Text(stringResource(R.string.mobile_couldnt_load_season), Modifier.padding(space(4)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        problem != null -> item(key = "episodesFailed") {
+            InlineFailure(problem, onRetry, R.string.mobile_couldnt_load_season)
         }
         else -> items(3, key = { "skeleton$it" }) { EpisodeSkeleton() }
     }

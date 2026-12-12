@@ -222,6 +222,26 @@ class WorkPageTest {
     }
 
     @Test
+    fun aFailedSeasonRefreshCannotRetargetThePreviousRows() = runTest {
+        val page = page(reads, "show")
+        page.until { it.episodeIds() == listOf("e1") }
+        reads.held["s2"] = CompletableDeferred()
+        page.chooseSeason("s2")
+        reads.refused += "show"
+        reads.changed()
+        val failed = page.until { it.seasons is Load.Failed }
+        assertEquals(season2, failed.selectedSeason)
+        assertEquals(listOf("e1"), failed.episodeIds())
+        assertNull(failed.displayedSeason)
+
+        reads.refused -= "show"
+        page.retry()
+        assertEquals(season1, page.until { it.seasons is Load.Loaded }.displayedSeason)
+        reads.held.getValue("s2").complete(Unit)
+        assertEquals(season2, page.until { it.episodeIds()?.size == 2 }.displayedSeason)
+    }
+
+    @Test
     fun removingTheDisplayedSeasonClearsItsEpisodesWhileTheReplacementLoads() = runTest {
         val page = page(reads, "show")
         page.until { it.episodeIds() == listOf("e1") }
