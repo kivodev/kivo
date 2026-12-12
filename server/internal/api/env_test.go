@@ -272,13 +272,18 @@ func newEnv(t *testing.T, o serving) *env {
 	})
 	e.d.Downloads = downloads.New(db, downloads.Deps{
 		Planner: e.d.Planner, Catalog: e.b.Catalog, Users: e.d.Users, Events: e.d.Events,
-		Transcoder: tc, Subtitles: e.d.Subtitles, Markers: e.d.Markers, Tasks: e.asks,
+		Transcoder: tc, Markers: e.d.Markers, Tasks: e.asks,
 	})
-	for _, ts := range [][]tasks.Task{e.d.Scan.Tasks(), e.d.Identify.Tasks(), e.d.Metadata.Tasks(), pv.Tasks(), e.d.Markers.Tasks(), e.d.Subtitles.Tasks(), e.d.Downloads.Tasks(), e.b.Catalog.Tasks()} {
-		for _, task := range ts {
-			e.d.Tasks.Add(task)
-		}
-	}
+	e.d.Tasks.AddGroups(
+		e.d.Scan.Tasks(),
+		e.d.Identify.Tasks(),
+		e.d.Metadata.Tasks(),
+		pv.Tasks(),
+		e.d.Markers.Tasks(),
+		e.d.Subtitles.Tasks(),
+		e.d.Downloads.Tasks(),
+		e.b.Catalog.Tasks(),
+	)
 	e.d.Version, e.d.BasePath, e.d.Release = o.Version, o.BasePath, newer(o.Newer)
 	e.d.Discovery = discovery.New(discovery.Deps{Settings: settings, Version: o.Version, Listen: []string{":8484", "127.0.0.1:9000"}, BasePath: o.BasePath})
 

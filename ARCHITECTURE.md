@@ -86,9 +86,9 @@ The main components:
 - **`media`** is the typed interface to media work: probing, keyframe indexes, artwork re-encoding, transcodes and conversions. Its `ffmpeg` subpackage turns those requests into command lines and its `container` subpackage parses MP4 and Matroska.
 - **`transcode`** writes HLS playlists, runs one ffmpeg job per play, handles seeks, paces jobs and stores segments. It also runs download conversions.
 - **`delivery`** decides how to deliver each track from the source, client capabilities, quality limits and available encoders. It depends only on `media` and `id` inside the server.
-- **`mediaplan`** chooses versions and tracks, remembers series track choices through `userstate`, checks available encoders and prepared subtitles, and builds transcode requests for both live and offline use.
+- **`mediaplan`** chooses versions and tracks, remembers series track choices through `userstate`, checks available encoders, coordinates subtitle extraction for downloads and starts transcodes for both live and offline use.
 - **`playback`** runs live plays, enforces stream limits, authorizes media requests and saves progress.
-- **`downloads`** owns the download table and its background tasks. It queues, prepares, serves and prunes offline files. Neither serving package imports the other in production.
+- **`downloads`** owns the download table and its background tasks. Unfinished downloads stay queued in SQLite. The active worker reports progress and keeps a converted file only when its ready state commits. Neither serving package imports the other in production.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions and sidebar library pins, credentials and sessions, and watch state, lists and each account's Home layout.
 - **`workquery`** defines fields, operators, rule groups and sorting for grids and smart lists. It validates requests and saved JSON. When people merge, it rewrites only person rules and `userstate` saves the changes in the merge transaction.

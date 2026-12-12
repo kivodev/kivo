@@ -80,9 +80,7 @@ func (f *flow) wire(lost bool) {
 	f.s = New(db, Deps{
 		Catalog: f.b.Catalog, Tasks: ask, Prober: f.prob, Settings: settings, Identifier: f.id, Previews: noPreviews{}, Subtitles: noSubtitles{},
 	}, Options{OpenFolder: open})
-	for _, t := range slices.Concat(f.s.Tasks(), f.id.Tasks(), meta.Tasks()) {
-		f.r.Add(t)
-	}
+	f.r.AddGroups(f.s.Tasks(), f.id.Tasks(), meta.Tasks())
 }
 
 // start wires a server and runs it.

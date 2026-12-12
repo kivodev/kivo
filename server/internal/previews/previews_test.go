@@ -426,9 +426,7 @@ func TestMakePreviewsRunNow(t *testing.T) {
 	f := newFixture(t)
 	r := tasks.New(f.b.DB, f.settings, events.NewBus(), tasks.Options{})
 	f.s.deps.Tasks = r
-	for _, tk := range f.s.Tasks() {
-		r.Add(tk)
-	}
+	r.AddGroups(f.s.Tasks())
 	runCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {

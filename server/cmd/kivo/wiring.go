@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
@@ -47,8 +46,9 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 		return nil, err
 	}
 
-	tools := newMediaTools(ctx, boot)
 	recorder := activity.New(db, bus)
+	cache := monitorStorage(ctx, db, boot.CacheDir, recorder)
+	tools := newMediaTools(ctx, boot)
 	started := time.Now()
 	s.detectAccelerators = func(ctx context.Context) {
 		tools.DetectAccelerators(ctx, filepath.Join(boot.CacheDir, "media"))
@@ -65,7 +65,6 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 	state := userstate.New(db, userstate.Deps{
 		Catalog: library, Settings: settings, Activity: recorder, Events: bus,
 	})
-	cache := monitorStorage(ctx, db, boot.CacheDir, recorder)
 
 	// Scanning and enrichment share the cache space limit.
 	metadataService := metadata.New(db, metadata.Deps{
@@ -78,18 +77,15 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 		TMDbKey: cmp.Or(boot.TMDbKey, metadata.BuiltinTMDbKey),
 	})
 	previewService := previews.New(db, previews.Deps{
-		Catalog: library, Media: tools, Tasks: s.runner,
-		Cache: cache,
+		Catalog: library, Media: tools, Tasks: s.runner, Cache: cache,
 	})
 	subtitleService := subtitles.New(db, subtitles.Deps{
 		Catalog: library, Users: accounts, Userstate: state,
-		Settings: settings, Media: tools, Tasks: s.runner,
-		Cache: cache, Problems: recorder.RecordProblem,
+		Settings: settings, Media: tools, Tasks: s.runner, Cache: cache, Problems: recorder.RecordProblem,
 		SubtitleDir: filepath.Join(boot.DataDir, "subtitles"),
 	})
 	markerService := markers.New(db, markers.Deps{
-		Catalog: library, Media: tools, Tasks: s.runner,
-		Cache: cache,
+		Catalog: library, Media: tools, Tasks: s.runner, Cache: cache,
 	})
 	identifier := identify.New(db, identify.Deps{
 		Catalog: library, Metadata: metadataService, Userstate: state,
@@ -103,7 +99,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 	}, scan.Options{})
 
 	// Playback and downloads share media planning and transcoding.
-	tc, err := transcode.New(transcode.Deps{
+	transcoder, err := transcode.New(transcode.Deps{
 		Media:     tools,
 		Dir:       filepath.Join(boot.CacheDir, "transcode"),
 		Downloads: filepath.Join(boot.CacheDir, "downloads"),
@@ -113,22 +109,20 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 	}
 	planner := mediaplan.New(mediaplan.Deps{
 		Catalog: library, Users: accounts, Userstate: state, Settings: settings,
-		Subtitles: subtitleService, Transcoder: tc, Accelerators: tools, Problems: recorder.RecordProblem,
+		Subtitles: subtitleService, Transcoder: transcoder, Accelerators: tools, Problems: recorder.RecordProblem,
 	})
 	s.playback = playback.New(db, playback.Deps{
-		Planner: planner,
-		Users:   accounts, Auth: s.auth, Userstate: state,
+		Planner: planner, Users: accounts, Auth: s.auth, Userstate: state,
 		Markers: markerService, Previews: previewService,
 		Settings: settings, Activity: recorder, Events: bus,
 	})
 	downloadService := downloads.New(db, downloads.Deps{
-		Planner: planner, Transcoder: tc, Tasks: s.runner,
-		Catalog: library, Users: accounts, Events: bus,
-		Subtitles: subtitleService, Markers: markerService,
+		Planner: planner, Transcoder: transcoder, Tasks: s.runner,
+		Catalog: library, Users: accounts, Events: bus, Markers: markerService,
 	})
 
 	// Registration order determines the order on the Tasks page.
-	for _, task := range slices.Concat(
+	s.runner.AddGroups(
 		s.scanner.Tasks(),
 		identifier.Tasks(),
 		metadataService.Tasks(),
@@ -139,9 +133,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 		library.Tasks(),
 		recorder.Tasks(),
 		databaseTasks(db, boot.BackupDir),
-	) {
-		s.runner.Add(task)
-	}
+	)
 
 	s.discovery = discovery.New(discovery.Deps{
 		Settings: settings, Version: version, Listen: boot.Listen,

@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"log/slog"
 	"time"
 
@@ -105,9 +104,11 @@ func (s *Service) prepareQueued(ctx context.Context, d dbq.Download, p *preparat
 	return s.fail(context.WithoutCancel(ctx), d, why, err)
 }
 
-// StepConvert is the step a download's preparation reports while its
-// conversion is made.
-const StepConvert = "convert"
+// Steps reported to the task runner during download preparation.
+const (
+	StepExtractSubtitles = "extractSubtitles"
+	StepConvert          = "convert"
+)
 
 // attempt counts one more attempt at a download whose file couldn't be
 // read, and returns how many there have been.
@@ -122,8 +123,9 @@ func (s *Service) attempt(download id.ID) int {
 // converts it if its decision says so. It returns the converted file, or
 // why it failed.
 func (s *Service) prepareFiles(ctx context.Context, download id.ID, c *mediaplan.Plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
-	if s.subtitlesToExtract(ctx, c) {
-		if err := s.extractSubtitles(ctx, c); err != nil {
+	if s.deps.Planner.NeedsSubtitleExtraction(ctx, c) {
+		tasks.Progress(ctx, StepExtractSubtitles, 0, 0)
+		if err := s.deps.Planner.PrepareDownloadSubtitles(ctx, c); err != nil {
 			return nil, delivery.RefuseSubtitlesUnavailable, err
 		}
 	}
@@ -156,38 +158,6 @@ func (s *Service) prepareFiles(ctx context.Context, download id.ID, c *mediaplan
 		return nil, delivery.RefuseTranscodeFailed, err
 	}
 	return &file, "", nil
-}
-
-// StepExtractSubtitles is the step a download's preparation reports while
-// its file's subtitles are extracted.
-const StepExtractSubtitles = "extractSubtitles"
-
-// errSubtitleUnprepared means the extraction of a download's file didn't
-// make the download's subtitle.
-var errSubtitleUnprepared = errors.New("subtitle wasn't prepared")
-
-// extractSubtitles has the subtitles package prepare a download's file,
-// then reads its styled subtitles again. If the download's own subtitle
-// still isn't prepared, the download fails. Other tracks it delivers as
-// separate files are left out if they're missing.
-func (s *Service) extractSubtitles(ctx context.Context, c *mediaplan.Plan) error {
-	tasks.Progress(ctx, StepExtractSubtitles, 0, 0)
-	f := c.Files[0]
-	err := s.deps.Subtitles.Prepare(ctx, f.ID)
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	s.deps.Planner.RefreshSubtitles(ctx, c)
-	missing := s.deps.Planner.SubtitleToExtract(ctx, c)
-	switch {
-	case missing && err != nil:
-		return err
-	case missing:
-		return fmt.Errorf("%w: track %d of %s", errSubtitleUnprepared, c.Input.Source.Subtitle.Index, f.ID)
-	case err != nil:
-		slog.WarnContext(ctx, "downloads: download's subtitles weren't extracted; going without them", "file", f.ID, "err", err)
-	}
-	return nil
 }
 
 // publish keeps a conversion only once its ready row commits. The app

@@ -55,7 +55,7 @@ func newFixture(t *testing.T, free uint64) *fixture {
 
 func (f *fixture) service(r tasks.Enqueuer) *Service {
 	return New(f.Builder.DB, Deps{Planner: f.Planner(), Users: f.Users, Events: f.Bus, Catalog: f.Builder.Catalog,
-		Transcoder: f.Transcoder, Subtitles: f.Subtitles, Markers: f.Markers, Tasks: r})
+		Transcoder: f.Transcoder, Markers: f.Markers, Tasks: r})
 }
 
 // iPhone is what an iPhone plays offline: MP4, H.264 and HEVC with HDR,
@@ -80,9 +80,7 @@ func (f *fixture) runTasks() (stop func()) {
 	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
 	f.runner = r
 	f.dl = f.service(r)
-	for _, t := range f.dl.Tasks() {
-		r.Add(t)
-	}
+	r.AddGroups(f.dl.Tasks())
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() { _ = r.Run(runCtx); close(done) }()
@@ -935,9 +933,7 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
 	f.runner = r
 	f.dl = f.service(r)
-	for _, task := range f.dl.Tasks() {
-		r.Add(task)
-	}
+	r.AddGroups(f.dl.Tasks())
 	// All three are asked for before the runner starts, so they're in
 	// line when the first is prepared.
 	var last Status

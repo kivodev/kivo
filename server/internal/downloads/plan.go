@@ -106,7 +106,7 @@ func (s *Service) planRequest(ctx context.Context, user users.User, r Request, d
 	d.VersionID, d.Delivered = c.Version.ID, planned
 	d.QueuedAt = time.Now().UnixMilli()
 	d.Reason = sql.NullString{}
-	if s.needsPreparing(ctx, c) {
+	if c.Decision.Delivery == delivery.Conversion || s.deps.Planner.NeedsSubtitleExtraction(ctx, c) {
 		d.State, d.SettledAt = string(Queued), sql.NullInt64{}
 	} else {
 		d.State, d.SettledAt = string(Ready), sql.NullInt64{Int64: d.QueuedAt, Valid: true}
@@ -210,19 +210,6 @@ func (s *Service) loadDelivery(ctx context.Context, d dbq.Download) (delivered, 
 		files[i] = f
 	}
 	return dl, files, nil
-}
-
-// needsPreparing reports whether the server must work on a download
-// before it's ready, either to convert it or to extract subtitles.
-func (s *Service) needsPreparing(ctx context.Context, c *mediaplan.Plan) bool {
-	return c.Decision.Delivery == delivery.Conversion || s.subtitlesToExtract(ctx, c)
-}
-
-// subtitlesToExtract reports whether a download needs its file's subtitles
-// extracted before it's ready. That's either its chosen subtitle or the
-// tracks it delivers as separate files.
-func (s *Service) subtitlesToExtract(ctx context.Context, c *mediaplan.Plan) bool {
-	return s.deps.Planner.SubtitleToExtract(ctx, c) || s.deps.Planner.ExternalSubtitlesToExtract(ctx, c)
 }
 
 // offlineTracks is a plan's tracks as an app plays its download offline. A

@@ -22,7 +22,6 @@ import (
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/store"
-	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
@@ -54,7 +53,6 @@ type Deps struct {
 	Events     *events.Bus
 	Catalog    *catalog.Catalog
 	Transcoder *transcode.Transcoder
-	Subtitles  *subtitles.Service
 	Markers    *markers.Service
 	Tasks      tasks.Enqueuer
 }
