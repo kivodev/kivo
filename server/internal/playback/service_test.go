@@ -163,14 +163,16 @@ func TestMuxedAudioStream(t *testing.T) {
 	if err != nil || s.Decision.Delivery != delivery.Stream {
 		t.Fatalf("start: %+v %v", s.Decision, err)
 	}
-	if !f.Media.Last().MuxedAudio {
-		t.Fatal("the job splits the audio")
-	}
 	if pl, err := f.svc.HLS(ctx, s.ID, transcode.PlaylistName); err != nil || strings.Contains(string(pl.Data), "TYPE=AUDIO") {
 		t.Fatalf("playlist: %v\n%s", err, pl.Data)
 	}
 	if m, err := f.svc.HLS(ctx, s.ID, "3.m4s"); err != nil || m.Type != "video/mp4" {
 		t.Fatalf("segment: %+v %v", m, err)
+	}
+	// A remux starts asynchronously. Reading the segment above ensures
+	// the job has reached the media backend before we inspect its request.
+	if !f.Media.Last().MuxedAudio {
+		t.Fatal("the job splits the audio")
 	}
 	if _, err := f.svc.HLS(ctx, s.ID, "audio-3.m4s"); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("audio segment: %v", err)
