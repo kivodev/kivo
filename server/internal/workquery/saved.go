@@ -2,16 +2,14 @@ package workquery
 
 import "encoding/json"
 
-// Parse decodes and validates a saved smart list before it can be compiled.
+// Parse keeps decodable rules so the editor can show validation problems
+// alongside them. Only a query with no problems can run.
 func Parse(raw string) (Query, []Problem) {
 	var q Query
 	if err := json.Unmarshal([]byte(raw), &q); err != nil {
 		return Query{}, []Problem{{Code: "invalid"}}
 	}
-	if problems := q.Validate(); len(problems) > 0 {
-		return Query{}, problems
-	}
-	return q, nil
+	return q, q.Validate()
 }
 
 // Saved validates the query and stamps the stored JSON with the current version.

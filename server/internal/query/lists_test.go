@@ -283,7 +283,10 @@ func TestSmartLists(t *testing.T) {
 	})
 	broken, err := h.q.List(ctx, h.admin, list)
 	if err != nil || len(broken.Smart.Errors) == 0 || broken.Works != nil {
-		t.Errorf("a query that no longer runs: %+v, %v", broken.Smart, err)
+		t.Fatalf("a query that no longer runs: %+v, %v", broken.Smart, err)
+	}
+	if where := broken.Smart.Query.Where; where == nil || len(where.Rules) != 1 || where.Rules[0].Field != "retired" {
+		t.Errorf("the invalid rule was lost before it could be edited: %+v", where)
 	}
 	if p, err := h.q.ListWorks(ctx, h.admin, list, nil, "", query.GridOptions{}); err != nil || p.Total != 0 {
 		t.Errorf("its works: %d, %v", p.Total, err)
