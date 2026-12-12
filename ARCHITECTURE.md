@@ -116,7 +116,7 @@ The apps use these screen models and actions.
 - **Library grid.** A library's tabs, sort and filters, remembered per device, and its paged grid.
 - **Library search.** Each screen gets a `LibrarySearch`. It waits for typing to pause, cancels obsolete requests and keeps the last answer while fetching the next one. Core groups matches in display order. The apps choose labels and which rows to show.
 - **Smart lists.** `SmartListEditor` loads editable drafts, previews counts, finds field values and saves validated changes. The native forms own navigation and cancel reads when inputs change.
-- **Detail page.** A movie, series, season or episode, with seasons, episodes, versions, track choices and My List.
+- **Detail page.** A movie, series, season or episode, with seasons, episodes, versions, track choices and My List. The season picker follows the selection immediately. While the next season loads, Core keeps the previous episodes, their heading and their actions together. Removing a season clears its rows.
 - **Video player.** The play controller over the platform's engine, and the screen around it: the next episode, qualities, scrub previews, when the controls hide, and where the player goes when it's done.
 - **Playback options.** The video player and Cast remote expose the tracks, versions and qualities their menus can offer. Downloads keep a fixed version and quality and offer only tracks available on the device.
 - **Book player.** Chapters, speed and the sleep timer.

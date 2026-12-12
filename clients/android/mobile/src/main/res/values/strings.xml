@@ -43,6 +43,7 @@
     <string name="mobile_couldnt_load_libraries">Couldn\'t load your libraries.</string>
     <string name="mobile_couldnt_load_library">Couldn\'t load this library.</string>
     <string name="mobile_couldnt_load_page">Couldn\'t load this page.</string>
+    <string name="mobile_couldnt_load_seasons">Couldn\'t load the seasons.</string>
     <string name="mobile_couldnt_load_season">Couldn\'t load this season.</string>
     <string name="mobile_couldnt_load_lists">Couldn\'t load your lists.</string>
     <string name="mobile_search_failed">Search failed.</string>

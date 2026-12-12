@@ -175,7 +175,7 @@ private fun DetailPage(head: WorkSummary, state: DetailUiState, model: DetailVie
             item(key = "overview") { Overview(head.episode?.overview ?: state.page.work?.overview) }
             when (head.kind) {
                 WorkKind.Series -> seasonItems(state, model, nav, openMenu)
-                WorkKind.Episode -> episodeItems(seasonHeading, state, head.id, nav, openMenu)
+                WorkKind.Episode -> episodeItems(seasonHeading, state, head.id, nav, openMenu, model.page::retry)
                 else -> {}
             }
             val similar = state.page.work?.similar.orEmpty()
@@ -193,13 +193,13 @@ private fun DetailPage(head: WorkSummary, state: DetailUiState, model: DetailVie
 
 /** Why the page couldn't be read, under what's known of the work: what the server said, with Retry. */
 @Composable
-private fun InlineFailure(problem: RequestProblem, onRetry: () -> Unit) {
+internal fun InlineFailure(problem: RequestProblem, onRetry: () -> Unit, title: Int = R.string.mobile_couldnt_load_page) {
     Row(
         Modifier.padding(horizontal = space(4), vertical = space(2)).wideWidth().fillMaxWidth().testTag("pageFailed"),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.mobile_couldnt_load_page), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
             Text(sentence(problem), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         TextButton(onClick = onRetry) { Text(stringResource(R.string.mobile_retry)) }
@@ -471,7 +471,7 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
     Box(modifier) {
         RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = seasons.isNotEmpty() && state.download?.asking != true) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            state.page.season?.let { season ->
+            state.page.displayedSeason?.let { season ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.mobile_download_named, season.title)) },
                     onClick = {
