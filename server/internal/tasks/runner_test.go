@@ -313,6 +313,61 @@ func TestEnqueuedItemsRunNowWithoutTheBacklog(t *testing.T) {
 	})
 }
 
+func TestRepeatedRequestsRunOnceMoreAtTheBackOfTheQueue(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(3, time.Minute)
+		h := newHarness(t, f.task("scan"))
+		h.window(6, 2)
+		h.start()
+		a, b, c := f.left[0], f.left[1], f.left[2]
+		h.r.Enqueue("scan", a, b)
+		synctest.Wait()
+		h.r.Enqueue("scan", a, c, a, b)
+		if got := h.r.Asked("scan"); !slices.Equal(got, []id.ID{b, c}) {
+			t.Fatalf("waiting %v, want B then C", got)
+		}
+		sleep(4 * time.Minute)
+		if !slices.Equal(f.order, []id.ID{a, b, c, a}) {
+			t.Fatalf("order %v, want A B C A", f.order)
+		}
+	})
+}
+
+func TestStopDropsRepeatedAndWaitingRequests(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(3, time.Minute)
+		h := newHarness(t, f.task("scan"))
+		h.window(6, 2)
+		h.start()
+		a, b, c := f.left[0], f.left[1], f.left[2]
+		h.r.Enqueue("scan", a, b, c)
+		synctest.Wait()
+		h.r.Enqueue("scan", a)
+		if err := h.r.Stop(context.Background(), "scan", a, b); err != nil {
+			t.Fatal(err)
+		}
+		sleep(3 * time.Minute)
+		if !slices.Equal(f.order, []id.ID{a, c}) || f.done() != 1 {
+			t.Fatalf("order %v, want A cancelled and only C finished", f.order)
+		}
+	})
+}
+
+func TestRequestedItemSurvivesTheWindowClosing(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(1, 2*time.Hour)
+		h := newHarness(t, f.task("previews"))
+		h.window(1, 1)
+		h.start()
+		sleep(90 * time.Minute)
+		h.r.Enqueue("previews", f.left[0])
+		sleep(3 * time.Hour)
+		if len(f.order) != 2 || f.done() != 1 {
+			t.Fatalf("got %d calls, %d done, want a cancelled pass and a completed request", len(f.order), f.done())
+		}
+	})
+}
+
 func TestATransientFailureWaitsForTheNextPass(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(3, time.Minute)

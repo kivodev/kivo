@@ -34,7 +34,7 @@ func (r *Runner) Asked(name string) []id.ID {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if t := r.byName[name]; t != nil && t.items != nil {
-		return slices.Clone(t.items.asked)
+		return slices.Clone(t.items.queue.ids)
 	}
 	return nil
 }
@@ -109,8 +109,8 @@ func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Ti
 	w := t.items
 	busy := w.listLocked()
 	working := t.open != nil && w.pass != nil && r.workingLocked(t, now)
-	s.Running = len(w.busy) > 0 || len(w.queued) > 0 || working || t.ending
-	settled, inLine := w.settled, len(w.asked)+len(w.busy)
+	settled, inLine := w.settled, len(w.queue.ids)+len(w.busy)
+	s.Running = inLine > 0 || working || t.ending
 	r.mu.Unlock()
 
 	c, err := r.count(ctx, t, now)
