@@ -108,8 +108,9 @@ Apps reach the core through two objects in its `session` package: `KivoClient`, 
 - **Library grid.** A library's tabs, sort and filters, remembered per device, and its paged grid.
 - **Detail page.** A movie, series, season or episode, with seasons, episodes, versions, track choices and My List.
 - **Video player.** The play controller over the platform's engine, and the screen around it: the next episode, qualities, scrub previews, when the controls hide, and where the player goes when it's done.
+- **Playback options.** The video player and Cast remote expose the tracks, versions and qualities their menus can offer. Downloads keep a fixed version and quality and offer only tracks available on the device.
 - **Book player.** Chapters, speed and the sleep timer.
-- **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops.
+- **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops. A handoff sends the current position, version and tracks. Local playback stops only when the remote accepts the request. Later receiver errors appear on the remote.
 - **Marks.** Played, on a list and out of Continue, which outlive the screen that made them.
 
 A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.

@@ -2059,6 +2059,7 @@ public final class watch/kivo/player/core/session/CastRemote {
 	public final fun disconnect ()V
 	public final fun getConnections ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun handOff (Lwatch/kivo/player/core/session/VideoPlayer;)Z
 	public final fun hideUpNext ()V
 	public final fun playNext ()V
 	public final fun retry ()V
@@ -2072,7 +2073,7 @@ public final class watch/kivo/player/core/session/CastRemote {
 
 public final class watch/kivo/player/core/session/CastRemoteState {
 	public final fun component1 ()Lwatch/kivo/player/core/cast/CastLinkState;
-	public final fun component10 ()Ljava/util/List;
+	public final fun component10 ()Lwatch/kivo/player/core/session/PlaybackOptions;
 	public final fun component11 ()Lwatch/kivo/player/core/settings/Quality;
 	public final fun component2 ()Lwatch/kivo/player/core/cast/CastMedia;
 	public final fun component3 ()Lwatch/kivo/player/core/cast/CastStatus;
@@ -2091,10 +2092,10 @@ public final class watch/kivo/player/core/session/CastRemoteState {
 	public final fun getLoading ()Ljava/lang/String;
 	public final fun getMedia ()Lwatch/kivo/player/core/cast/CastMedia;
 	public final fun getNext ()Lwatch/kivo/player/api/models/WorkDetail;
+	public final fun getOptions ()Lwatch/kivo/player/core/session/PlaybackOptions;
 	public final fun getPlaying ()Z
 	public final fun getPositionMs ()J
 	public final fun getProblem ()Lwatch/kivo/player/core/session/CastProblem;
-	public final fun getQualities ()Ljava/util/List;
 	public final fun getQuality ()Lwatch/kivo/player/core/settings/Quality;
 	public final fun getStatus ()Lwatch/kivo/player/core/cast/CastStatus;
 	public final fun getVersion ()Lwatch/kivo/player/api/models/Version;
@@ -2382,6 +2383,21 @@ public final class watch/kivo/player/core/session/OfferRead : java/lang/Enum {
 	public static fun values ()[Lwatch/kivo/player/core/session/OfferRead;
 }
 
+public final class watch/kivo/player/core/session/PlaybackOptions {
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Ljava/util/List;
+	public final fun component4 ()Ljava/util/List;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudioTracks ()Ljava/util/List;
+	public final fun getHasTrackChoices ()Z
+	public final fun getQualities ()Ljava/util/List;
+	public final fun getSubtitleTracks ()Ljava/util/List;
+	public final fun getVersions ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public abstract interface class watch/kivo/player/core/session/PlayerExit {
 }
 
@@ -2418,26 +2434,26 @@ public final class watch/kivo/player/core/session/PlayerExit$Series : watch/kivo
 
 public final class watch/kivo/player/core/session/PlayerScreenState {
 	public fun <init> ()V
-	public fun <init> (Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Ljava/util/List;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;)V
-	public synthetic fun <init> (Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Ljava/util/List;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Lwatch/kivo/player/core/session/PlaybackOptions;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;)V
+	public synthetic fun <init> (Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Lwatch/kivo/player/core/session/PlaybackOptions;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lwatch/kivo/player/core/player/PlayerUi;
 	public final fun component2 ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun component3 ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun component4 ()Lwatch/kivo/player/api/models/Version;
-	public final fun component5 ()Ljava/util/List;
+	public final fun component5 ()Lwatch/kivo/player/core/session/PlaybackOptions;
 	public final fun component6 ()Lwatch/kivo/player/core/session/ScrubPreviews;
 	public final fun component7 ()Z
 	public final fun component8 ()Lwatch/kivo/player/core/downloads/DownloadSource;
 	public final fun component9 ()Lwatch/kivo/player/core/session/PlayerExit;
-	public final fun copy (Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Ljava/util/List;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;)Lwatch/kivo/player/core/session/PlayerScreenState;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/PlayerScreenState;Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Ljava/util/List;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;ILjava/lang/Object;)Lwatch/kivo/player/core/session/PlayerScreenState;
+	public final fun copy (Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Lwatch/kivo/player/core/session/PlaybackOptions;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;)Lwatch/kivo/player/core/session/PlayerScreenState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/PlayerScreenState;Lwatch/kivo/player/core/player/PlayerUi;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/WorkDetail;Lwatch/kivo/player/api/models/Version;Lwatch/kivo/player/core/session/PlaybackOptions;Lwatch/kivo/player/core/session/ScrubPreviews;ZLwatch/kivo/player/core/downloads/DownloadSource;Lwatch/kivo/player/core/session/PlayerExit;ILjava/lang/Object;)Lwatch/kivo/player/core/session/PlayerScreenState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDownloadSource ()Lwatch/kivo/player/core/downloads/DownloadSource;
 	public final fun getExit ()Lwatch/kivo/player/core/session/PlayerExit;
 	public final fun getNext ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun getOffline ()Z
+	public final fun getOptions ()Lwatch/kivo/player/core/session/PlaybackOptions;
 	public final fun getPreviews ()Lwatch/kivo/player/core/session/ScrubPreviews;
-	public final fun getQualities ()Ljava/util/List;
 	public final fun getUi ()Lwatch/kivo/player/core/player/PlayerUi;
 	public final fun getVersion ()Lwatch/kivo/player/api/models/Version;
 	public final fun getWork ()Lwatch/kivo/player/api/models/WorkDetail;
