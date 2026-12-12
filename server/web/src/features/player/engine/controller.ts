@@ -297,13 +297,17 @@ export class PlayerController {
   }
 
   resume(): void {
+    this.#startPaused = false;
     const engine = this.#engine;
-    if (!engine) return;
+    if (!engine || !this.#ready) return;
     if (engine.ended()) this.seek(0);
-    engine.play().catch(() => this.#dispatch({ type: "pause" }));
+    engine.play().catch(() => {
+      if (engine === this.#engine) this.#dispatch({ type: "pause" });
+    });
   }
 
   pause(): void {
+    if (!this.#engine || !this.#ready) this.#startPaused = true;
     this.#engine?.pause();
   }
 
@@ -420,22 +424,22 @@ export class PlayerController {
     this.#lastPositionMs = play.startMs;
     this.#dispatch({ type: "started", play });
     const current = () => generation === this.#generation;
-    const start = (engine: Engine) => engine.play().catch(() => this.#dispatch({ type: "pause" }));
-    // An engine may be ready before it's handed over here, and then plays once it is.
-    let attached: Engine | undefined;
-    let readyFirst = false;
+    // The engine can signal readiness before attachEngine returns or afterwards.
+    const startWhenReady = () => {
+      if (!this.#engine || !this.#ready) return;
+      this.#dispatch({ type: "ready" });
+      if (this.#startPaused) {
+        this.#startPaused = false;
+        this.#dispatch({ type: "pause" });
+      } else {
+        this.resume();
+      }
+    };
     const engine = await attachEngine(this.#media, play, {
       onReady: () => {
         if (!current()) return;
         this.#ready = true;
-        this.#dispatch({ type: "ready" });
-        if (this.#startPaused) {
-          this.#startPaused = false;
-          this.#dispatch({ type: "pause" });
-          return;
-        }
-        if (attached) void start(attached);
-        else readyFirst = true;
+        startWhenReady();
       },
       onPlay: () => {
         if (current()) this.#dispatch({ type: "play" });
@@ -480,8 +484,7 @@ export class PlayerController {
       return;
     }
     this.#engine = engine;
-    attached = engine;
-    if (engine && readyFirst) void start(engine);
+    startWhenReady();
     if (this.#shownAudio) engine?.selectAudio?.(this.#shownAudio);
     const subtitle = this.#subtitleShowing();
     engine?.showSubtitle(

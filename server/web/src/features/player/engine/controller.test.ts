@@ -6,6 +6,8 @@ import type { Engine, EngineEvents } from "./engineTypes";
 const startPlay = vi.fn<() => Promise<PlayStarted>>();
 const updatePlay = vi.fn().mockResolvedValue(undefined);
 const stopPlay = vi.fn().mockResolvedValue(undefined);
+const playMedia = vi.fn<Engine["play"]>().mockResolvedValue(undefined);
+const onAttach = vi.fn<(events: EngineEvents) => void>();
 let engineBandwidth: number | undefined;
 let attachedEvents: EngineEvents | undefined;
 
@@ -24,13 +26,14 @@ vi.mock("./capabilities", () => ({
 vi.mock("./engine", () => ({
   attachEngine: (_media: HTMLMediaElement, _play: PlayStarted, events: EngineEvents): Promise<Engine> => {
     attachedEvents = events;
+    onAttach(events);
     return Promise.resolve({
       kind: "hlsjs",
       positionMs: () => 60_000,
       seek: () => {},
       paused: () => false,
       ended: () => false,
-      play: () => Promise.resolve(),
+      play: playMedia,
       pause: () => {},
       bandwidthBps: () => engineBandwidth,
       showSubtitle: () => {},
@@ -59,6 +62,56 @@ describe("PlayerController", () => {
     vi.clearAllMocks();
     engineBandwidth = undefined;
     attachedEvents = undefined;
+  });
+
+  it("honors a pause before the server responds, even if the engine is ready during attachment", async () => {
+    startPlay.mockResolvedValueOnce(play);
+    onAttach.mockImplementationOnce((events) => events.onReady());
+    const controller = new PlayerController(document.createElement("video"), vi.fn(), vi.fn());
+    const loading = controller.play({ workId: "w1" });
+    controller.pause();
+    await loading;
+    expect(playMedia).not.toHaveBeenCalled();
+    controller.resume();
+    expect(playMedia).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+
+  it("waits for readiness when resuming a paused start", async () => {
+    startPlay.mockResolvedValueOnce(play);
+    const controller = new PlayerController(document.createElement("video"), vi.fn(), vi.fn());
+    await controller.play({ workId: "w1" }, { paused: true });
+    controller.resume();
+    expect(playMedia).not.toHaveBeenCalled();
+    attachedEvents?.onReady();
+    expect(playMedia).toHaveBeenCalledTimes(1);
+    controller.dispose();
+  });
+
+  it("ignores a rejected start from a replaced engine but reports a current rejection", async () => {
+    startPlay.mockResolvedValueOnce(play).mockResolvedValueOnce({ ...play, id: "next" });
+    let rejectStart!: () => void;
+    playMedia.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        rejectStart = reject;
+      }),
+    );
+    const dispatch = vi.fn();
+    const controller = new PlayerController(document.createElement("video"), dispatch, vi.fn());
+    await controller.play({ workId: "w1" });
+    attachedEvents?.onReady();
+    await controller.retry();
+    attachedEvents?.onReady();
+    dispatch.mockClear();
+    rejectStart();
+    await Promise.resolve();
+    expect(dispatch).not.toHaveBeenCalled();
+
+    playMedia.mockRejectedValueOnce(new Error("play refused"));
+    controller.resume();
+    await Promise.resolve();
+    expect(dispatch).toHaveBeenCalledWith({ type: "pause" });
+    controller.dispose();
   });
 
   it("keeps the subtitle when a second quality choice overtakes the first", async () => {
