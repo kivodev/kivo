@@ -119,6 +119,8 @@ The apps use these screen models and actions.
 
 A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
 
+Each media load has its own callbacks. Android detaches the Media3 listener and position timer before replacing a load, even when a book reuses its player or the media session briefly retains a video player. Apple replaces the AVPlayer item without interrupting Picture in Picture and ignores callbacks from previous items. Each Now Playing session keeps its command registrations until the player closes.
+
 The core talks to the server through the generated `:openapi` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
 
 Its packages under `watch.kivo.player.core` are arranged in layers, enforced by `ArchTest` (including that every domain package stays strictly off the network):

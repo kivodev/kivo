@@ -71,7 +71,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// Picture in Picture's handler, told once the player's screen is back.
     @ObservationIgnored private var restoring: ((Bool) -> Void)?
     @ObservationIgnored private var nowPlaying: MPNowPlayingSession?
-    @ObservationIgnored private var commands: [(MPRemoteCommand, Any)] = []
+    @ObservationIgnored private var commands: RemoteCommands?
     /// Now Playing's artwork, and the image it is.
     @ObservationIgnored private var artwork: (id: String, data: Data?)?
     @ObservationIgnored private var externalObservation: NSKeyValueObservation?
@@ -347,11 +347,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         pictureInPicture?.stopPictureInPicture()
         restoring?(false)
         restoring = nil
-        for (command, target) in commands {
-            command.isEnabled = false
-            command.removeTarget(target)
-        }
-        commands = []
+        commands = nil
         player?.dispose()
         player = nil
         nowPlaying = nil
@@ -429,7 +425,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     private func setUpNowPlaying() {
         let session = MPNowPlayingSession(players: [engine.player])
         session.automaticallyPublishesNowPlayingInfo = true
-        commands = RemoteCommands.setUp(session.remoteCommandCenter, for: .video) { [weak self] action, event in
+        commands = RemoteCommands(session.remoteCommandCenter, for: .video) { [weak self] action, event in
             guard let player = self?.player else { return .success }
             switch action {
             case .play: player.resume()
