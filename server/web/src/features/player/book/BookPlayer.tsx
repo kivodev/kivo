@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { lazy, type ReactNode, Suspense, useEffect, useEffectEvent, useReducer, useRef, useState } from "react";
+import { lazy, type ReactNode, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import type { WorkDetail } from "@/api/schemas";
 import { currentUserQueries, useUpdateCurrentUser } from "@/api/users";
 import type { PlayerController } from "@/features/player/engine/controller";
@@ -26,10 +26,8 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   const [book, setBook] = useState<WorkDetail>();
   const audioRef = useRef<HTMLAudioElement>(null);
   const controllerRef = useRef<PlayerController | null>(null);
-  // Counts closes and the unmount, so a player whose code loads after one doesn't start.
-  const closes = useRef(0);
-  // Counts play calls so a slower dynamic import doesn't start an earlier book over a newer one.
-  const playGen = useRef(0);
+  // A newer play, close or unmount cancels a pending controller import.
+  const loadId = useRef(0);
   const speed = useSuspenseQuery(currentUserQueries.current()).data.playback.bookSpeed ?? 1;
   const update = useUpdateCurrentUser();
 
@@ -41,52 +39,48 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
     audio.playbackRate = speed;
   }, [speed]);
 
-  const controller = async (): Promise<PlayerController | undefined> => {
-    const audio = audioRef.current;
-    if (!audio) return undefined;
-    if (!controllerRef.current) {
-      const opened = closes.current;
-      const { PlayerController } = await import("@/features/player/engine/controller");
-      if (closes.current !== opened) return undefined;
-      controllerRef.current ??= new PlayerController(audio, dispatch, () => {}, { fallBack: false });
-    }
-    return controllerRef.current;
-  };
-
   const play = (next: WorkDetail, positionMs?: number) => {
     const current = controllerRef.current;
-    if (book?.id === next.id && current?.started) {
+    if (current?.started?.workId === next.id) {
       if (positionMs !== undefined) current.seek(positionMs);
       current.resume();
       return;
     }
-    const gen = ++playGen.current;
+
     if (book?.id !== next.id) dispatch({ type: "reset" });
     setBook(next);
-    void controller().then((c) => {
-      if (gen !== playGen.current) return;
-      void c?.play({ workId: next.id, positionMs });
+    const request = { workId: next.id, positionMs };
+    if (current) {
+      void current.play(request);
+      return;
+    }
+
+    const id = ++loadId.current;
+    void import("@/features/player/engine/controller").then(({ PlayerController }) => {
+      const audio = audioRef.current;
+      if (!audio || id !== loadId.current) return;
+      const controller = new PlayerController(audio, dispatch, () => {}, { fallBack: false });
+      controllerRef.current = controller;
+      void controller.play(request);
     });
   };
 
-  const close = () => {
-    playGen.current++;
-    closes.current++;
+  const dispose = useCallback(() => {
+    loadId.current++;
     controllerRef.current?.dispose();
     controllerRef.current = null;
+  }, []);
+
+  // Signing out unmounts the provider.
+  useEffect(() => dispose, [dispose]);
+
+  const close = () => {
+    dispose();
     setBook(undefined);
     dispatch({ type: "reset" });
   };
 
   useEndedElsewhere(state.play?.id, (id, message) => controllerRef.current?.playEnded(id, message));
-
-  // Signing out unmounts the provider, which stops the play and releases listeners.
-  const dispose = useEffectEvent(() => {
-    playGen.current++;
-    closes.current++;
-    controllerRef.current?.dispose();
-  });
-  useEffect(() => () => dispose(), []);
 
   const player: BookPlayer = { book, play, close };
   const playback: BookPlayback = {
