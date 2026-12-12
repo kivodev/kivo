@@ -372,6 +372,12 @@ func TestADownloadSurvivesARestart(t *testing.T) {
 	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
 	f.await(d.ID, Preparing)
 
+	// Preparing is live progress. The durable queue is already ready for
+	// a restart, even if the process stops without a final write.
+	if row, err := f.dl.q.GetDownload(ctx, d.ID); err != nil || State(row.State) != Queued {
+		t.Fatalf("stored state during conversion: %q, %v", row.State, err)
+	}
+
 	// The server stops partway through.
 	stop()
 	if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Queued {
@@ -388,6 +394,58 @@ func TestADownloadSurvivesARestart(t *testing.T) {
 	if got.Parts[0].SHA256 == "" || len(f.Media.Converts) != 2 {
 		t.Fatalf("after a restart: %+v, %d conversions", got, len(f.Media.Converts))
 	}
+}
+
+// Stop the worker after the encoder succeeds, while the transcoder
+// still has to publish and hash the completed file.
+type cancelAfterConvert struct {
+	*plantest.InstantMedia
+	cancel context.CancelFunc
+}
+
+func (m cancelAfterConvert) Convert(ctx context.Context, req media.ConvertRequest) error {
+	err := m.InstantMedia.Convert(ctx, req)
+	m.cancel()
+	return err
+}
+
+func TestStoppingAfterConversionLeavesOnlyTheQueuedDownload(t *testing.T) {
+	f := newFixture(t, 0)
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
+	f.Transcoder = mustTranscoder(t, cancelAfterConvert{f.Media, cancel}, 0)
+	f.dl = f.service(plantest.Discard{})
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	if err := f.dl.prepare(run, d.ID); !errors.Is(err, context.Canceled) {
+		t.Fatalf("stopping: %v", err)
+	}
+	if names, err := f.Transcoder.Downloads(); err != nil || len(names) != 0 {
+		t.Fatalf("unpublished conversion left on disk: %v, %v", names, err)
+	}
+	f.await(d.ID, Queued)
+	if err := f.dl.prepare(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.await(d.ID, Ready)
+}
+
+func TestConversionIsDiscardedWhenReadyCannotCommit(t *testing.T) {
+	f := newFixture(t, 0)
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	f.Exec(`CREATE TRIGGER reject_ready BEFORE UPDATE ON download WHEN NEW.state = 'ready'
+		BEGIN SELECT RAISE(ABORT, 'reject ready'); END`)
+	if err := f.dl.prepare(ctx, d.ID); err == nil || !strings.Contains(err.Error(), "reject ready") {
+		t.Fatalf("writing ready: %v", err)
+	}
+	if names, err := f.Transcoder.Downloads(); err != nil || len(names) != 0 {
+		t.Fatalf("unpublished conversion left on disk: %v, %v", names, err)
+	}
+	f.await(d.ID, Queued)
+	f.Exec("DROP TRIGGER reject_ready")
+	if err := f.dl.prepare(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.await(d.ID, Ready)
 }
 
 func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {

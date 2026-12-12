@@ -147,7 +147,8 @@ const openDownloads = `-- name: OpenDownloads :many
 SELECT id FROM download WHERE state IN ('queued', 'preparing') ORDER BY queued_at, id
 `
 
-// The downloads waiting to be prepared, in the order they were asked for.
+// Unfinished work stays queued while a worker runs. Rows left in
+// preparing by an earlier server resume in the same order.
 func (q *Queries) OpenDownloads(ctx context.Context) ([]id.ID, error) {
 	rows, err := q.db.QueryContext(ctx, openDownloads)
 	if err != nil {
@@ -203,15 +204,6 @@ func (q *Queries) ReplanDownload(ctx context.Context, arg ReplanDownloadParams) 
 		return 0, err
 	}
 	return result.RowsAffected()
-}
-
-const requeueDownload = `-- name: RequeueDownload :exec
-UPDATE download SET state = 'queued' WHERE id = ?1 AND state = 'preparing'
-`
-
-func (q *Queries) RequeueDownload(ctx context.Context, argID id.ID) error {
-	_, err := q.db.ExecContext(ctx, requeueDownload, argID)
-	return err
 }
 
 const sameDownload = `-- name: SameDownload :many
@@ -328,18 +320,6 @@ func (q *Queries) SettleDownload(ctx context.Context, arg SettleDownloadParams) 
 		arg.SettledAt,
 		arg.ID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
-const startDownload = `-- name: StartDownload :execrows
-UPDATE download SET state = 'preparing' WHERE id = ?1 AND state IN ('queued', 'preparing')
-`
-
-func (q *Queries) StartDownload(ctx context.Context, argID id.ID) (int64, error) {
-	result, err := q.db.ExecContext(ctx, startDownload, argID)
 	if err != nil {
 		return 0, err
 	}

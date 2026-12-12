@@ -17,14 +17,9 @@ WHERE session_id = @session_id AND work_id = @work_id AND state <> 'failed'
 ORDER BY created_at DESC;
 
 -- name: OpenDownloads :many
--- The downloads waiting to be prepared, in the order they were asked for.
+-- Unfinished work stays queued while a worker runs. Rows left in
+-- preparing by an earlier server resume in the same order.
 SELECT id FROM download WHERE state IN ('queued', 'preparing') ORDER BY queued_at, id;
-
--- name: StartDownload :execrows
-UPDATE download SET state = 'preparing' WHERE id = @id AND state IN ('queued', 'preparing');
-
--- name: RequeueDownload :exec
-UPDATE download SET state = 'queued' WHERE id = @id AND state = 'preparing';
 
 -- name: SettleDownload :execrows
 -- A ready download takes what it delivers from how it was made. A failed

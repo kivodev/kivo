@@ -28,19 +28,42 @@ func (s *Service) preparingAtOnce(config.Settings) int {
 	return 1
 }
 
-// prepare prepares one download. It plans the download again for
-// its files as they are now, extracts the subtitles it needs from its
-// file, then converts it. If the accelerator fails before producing any
-// output, the conversion runs again on the CPU. Finally it settles the
-// download as ready, delivering what was made, or as failed with the
-// reason. A file that can't be read is tried again on later passes before
-// the download fails. A download that can't be planned any more, its
-// version or a track gone, fails at once. After a server restart, the
-// download waits in line and starts again.
-func (s *Service) prepare(ctx context.Context, download id.ID) error {
+// prepare registers cancellation before reading the queue. Delete either
+// removes the row before we see it or can stop this worker and wait for it.
+// SQLite keeps unfinished work queued, so a restart needs no recovery write.
+func (s *Service) prepare(ctx context.Context, download id.ID) (err error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	p := &preparation{cancel: cancel, done: make(chan struct{})}
+	s.mu.Lock()
+	if s.preparing[download] != nil {
+		s.mu.Unlock()
+		return nil
+	}
+	s.preparing[download] = p
+	s.mu.Unlock()
+
+	var user id.ID
+	defer func() {
+		s.mu.Lock()
+		delete(s.preparing, download)
+		removed := p.removed
+		if removed {
+			delete(s.attempts, download)
+		}
+		s.mu.Unlock()
+		close(p.done)
+		if removed {
+			err = nil
+		} else if !user.IsZero() {
+			// Clear live progress before announcing a retry as queued.
+			s.changed(user)
+		}
+	}()
+
 	d, err := s.q.GetDownload(ctx, download)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil // the app removed the download
+		return nil
 	}
 	if err != nil {
 		return err
@@ -48,62 +71,38 @@ func (s *Service) prepare(ctx context.Context, download id.ID) error {
 	if state := State(d.State); state != Queued && state != Preparing {
 		return nil
 	}
-	c, err := s.replan(ctx, d)
+	user = d.UserID
+	return s.prepareQueued(ctx, d, p)
+}
+
+// prepareQueued keeps the queued selection but checks the files again.
+// A missing version or track fails immediately. An unreadable source gets
+// another pass, and cancellation leaves the download open for a restart.
+func (s *Service) prepareQueued(ctx context.Context, d dbq.Download, p *preparation) error {
+	plan, err := s.replan(ctx, d)
 	if _, refused := errors.AsType[*mediaplan.RefusedError](err); refused || errors.Is(err, mediaplan.ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
-		return s.settle(ctx, d, nil, nil, delivery.RefuseSourceUnreadable, err)
+		return s.fail(ctx, d, delivery.RefuseSourceUnreadable, err)
 	}
 	if err != nil {
 		return err
 	}
-	if err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		_, err := dbq.New(tx).StartDownload(ctx, d.ID)
-		return err
-	}); err != nil {
-		return err
-	}
-	pctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	p := &preparation{user: d.UserID, cancel: cancel, total: mediaplan.Duration(c.Files), done: make(chan struct{})}
-	s.mu.Lock()
-	s.preparing[d.ID] = p
-	s.mu.Unlock()
-	// A download put back in line is told of once it's out of preparing,
-	// so its status reads queued.
-	requeued := false
-	defer func() {
-		s.mu.Lock()
-		delete(s.preparing, d.ID)
-		s.mu.Unlock()
-		close(p.done)
-		if requeued {
-			s.changed(d.UserID)
-		}
-	}()
-	s.changed(d.UserID)
 
-	file, why, err := s.prepareFiles(pctx, d, c, p)
 	s.mu.Lock()
-	removed := p.removed
+	p.user, p.total = d.UserID, mediaplan.Duration(plan.Files)
 	s.mu.Unlock()
-	switch {
-	case removed:
-		return nil
-	case errors.Is(ctx.Err(), context.Canceled):
-		// The server is stopping. The download is prepared again after a
-		// restart.
-		s.requeue(context.WithoutCancel(ctx), d.ID)
-		requeued = true
+	s.changed(d.UserID)
+	file, why, err := s.prepareFiles(ctx, d.ID, plan, p)
+	if err == nil {
+		return s.publish(ctx, d, plan, file)
+	}
+	if ctx.Err() != nil {
 		return ctx.Err()
-	case errors.Is(err, media.ErrSourceUnreadable) && s.attempt(d.ID) < downloadAttempts:
+	}
+	if errors.Is(err, media.ErrSourceUnreadable) && s.attempt(d.ID) < downloadAttempts {
 		slog.WarnContext(ctx, "downloads: download's file unreadable; trying again later", "work", d.WorkID, "err", err)
-		s.requeue(ctx, d.ID)
-		requeued = true
 		return err
 	}
-	s.mu.Lock()
-	delete(s.attempts, d.ID)
-	s.mu.Unlock()
-	return s.settle(context.WithoutCancel(ctx), d, c, file, why, err)
+	return s.fail(context.WithoutCancel(ctx), d, why, err)
 }
 
 // StepConvert is the step a download's preparation reports while its
@@ -122,7 +121,7 @@ func (s *Service) attempt(download id.ID) int {
 // prepareFiles extracts a download's subtitles when it needs them, then
 // converts it if its decision says so. It returns the converted file, or
 // why it failed.
-func (s *Service) prepareFiles(ctx context.Context, d dbq.Download, c *mediaplan.Plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
+func (s *Service) prepareFiles(ctx context.Context, download id.ID, c *mediaplan.Plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
 	if s.subtitlesToExtract(ctx, c) {
 		if err := s.extractSubtitles(ctx, c); err != nil {
 			return nil, delivery.RefuseSubtitlesUnavailable, err
@@ -147,7 +146,7 @@ func (s *Service) prepareFiles(ctx context.Context, d dbq.Download, c *mediaplan
 			s.changed(p.user)
 		}
 	}
-	file, err := s.deps.Planner.ConvertDownload(ctx, c, d.ID.String(), reached)
+	file, err := s.deps.Planner.ConvertDownload(ctx, c, download.String(), reached)
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
 		return nil, delivery.RefuseStorageFull, err
@@ -191,46 +190,56 @@ func (s *Service) extractSubtitles(ctx context.Context, c *mediaplan.Plan) error
 	return nil
 }
 
-// requeue puts a download that stopped partway back in line.
-func (s *Service) requeue(ctx context.Context, download id.ID) {
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error { return dbq.New(tx).RequeueDownload(ctx, download) })
-	if err != nil {
-		slog.WarnContext(ctx, "downloads: requeue download", "err", err)
+// publish keeps a conversion only once its ready row commits. The app
+// may have removed the row, or the server stopped as conversion finished.
+func (s *Service) publish(ctx context.Context, d dbq.Download, plan *mediaplan.Plan, file *transcode.ConvertedFile) (err error) {
+	var saved bool
+	if file != nil {
+		defer func() {
+			if !saved {
+				err = errors.Join(err, s.deps.Transcoder.DeleteDownload(d.ID.String()))
+			}
+		}()
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	ctx = context.WithoutCancel(ctx)
+	made, err := s.encodeDelivery(ctx, plan, file)
+	if err != nil {
+		return err
+	}
+	saved, err = s.settle(ctx, dbq.SettleDownloadParams{
+		ID: d.ID, State: string(Ready), Delivered: sql.NullString{String: made, Valid: true},
+	})
+	if saved && file != nil {
+		slog.InfoContext(ctx, "downloads: download ready", "work", d.WorkID, "took", time.Since(time.UnixMilli(d.QueuedAt)).Round(time.Second))
+	}
+	return err
 }
 
-// settle records a download as ready, delivering what c made with its
-// converted file, or as failed with the reason. If the app removed the
-// download in the meantime, the converted file is deleted instead.
-func (s *Service) settle(ctx context.Context, d dbq.Download, c *mediaplan.Plan, file *transcode.ConvertedFile, why delivery.Refusal, cause error) error {
-	state, reason, made := Ready, sql.NullString{}, sql.NullString{}
-	if cause != nil {
-		state, reason = Failed, sql.NullString{String: string(why), Valid: true}
-		slog.WarnContext(ctx, "downloads: download failed", "work", d.WorkID, "reason", why, "err", cause)
-	} else {
-		b, err := s.encodeDelivery(ctx, c, file)
-		if err != nil {
-			return err
-		}
-		made = sql.NullString{String: b, Valid: true}
-		if file != nil {
-			slog.InfoContext(ctx, "downloads: download ready", "work", d.WorkID, "took", time.Since(time.UnixMilli(d.QueuedAt)).Round(time.Second))
-		}
-	}
+func (s *Service) fail(ctx context.Context, d dbq.Download, why delivery.Refusal, cause error) error {
+	slog.WarnContext(ctx, "downloads: download failed", "work", d.WorkID, "reason", why, "err", cause)
+	_, err := s.settle(ctx, dbq.SettleDownloadParams{
+		ID: d.ID, State: string(Failed), Reason: sql.NullString{String: string(why), Valid: true},
+	})
+	return err
+}
+
+// settle reports whether the download was still open and the result committed.
+func (s *Service) settle(ctx context.Context, result dbq.SettleDownloadParams) (bool, error) {
+	result.SettledAt = sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}
 	var n int64
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		var err error
-		n, err = dbq.New(tx).SettleDownload(ctx, dbq.SettleDownloadParams{
-			ID: d.ID, State: string(state), Reason: reason, Delivered: made, SettledAt: sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true},
-		})
+		n, err = dbq.New(tx).SettleDownload(ctx, result)
 		return err
 	})
 	if err != nil {
-		return err
+		return false, err
 	}
-	if n == 0 && file != nil {
-		return s.deps.Transcoder.DeleteDownload(d.ID.String())
-	}
-	s.changed(d.UserID)
-	return nil
+	s.mu.Lock()
+	delete(s.attempts, result.ID)
+	s.mu.Unlock()
+	return n > 0, nil
 }
