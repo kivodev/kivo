@@ -266,7 +266,7 @@ func newEnv(t *testing.T, o serving) *env {
 	e.d.Playback = playback.New(db, playback.Deps{
 		Planner: planner,
 		Catalog: e.b.Catalog, Users: e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Transcoder: tc, Settings: e.d.Settings, Markers: e.d.Markers,
-		Activity: e.d.Activity, Previews: pv, Accelerators: e.d.Accelerators, Events: e.d.Events,
+		Activity: e.d.Activity, Previews: pv, Events: e.d.Events,
 	})
 	e.d.Downloads = downloads.New(db, downloads.Deps{
 		Planner: planner, Catalog: e.b.Catalog, Users: e.d.Users, Events: e.d.Events, Activity: e.d.Activity,

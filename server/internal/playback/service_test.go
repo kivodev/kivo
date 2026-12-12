@@ -71,7 +71,7 @@ func newFixture(t *testing.T, free uint64) *fixture {
 func (f *fixture) deps() Deps {
 	return Deps{
 		Catalog: f.Builder.Catalog, Users: f.Users, Auth: f.Auth, Userstate: f.State, Transcoder: f.Transcoder, Settings: f.Cfg, Markers: f.Markers,
-		Activity: f.Activity, Planner: f.Planner(), Previews: f.Previews, Accelerators: f.Accel, Events: f.Bus,
+		Activity: f.Activity, Planner: f.Planner(), Previews: f.Previews, Events: f.Bus,
 	}
 }
 
@@ -1062,17 +1062,12 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonNoAccelerator || f.Media.Last().Accelerator != "" {
 		t.Fatalf("no accelerator: %+v", v)
 	}
-	f.svc.ReportAcceleratorProblems(ctx)
-	if !hasProblem(f, "noAccelerator") {
-		t.Fatal("expected noAccelerator problem in activity")
-	}
 
 	// With the setting naming an accelerator that isn't there, the play
-	// uses the CPU and a problem says so.
+	// uses the CPU.
 	f.Setting(func(s *config.Settings) { s.Accelerator = "nvenc:0" })
 	s = f.mustStart(f.HDRMovie("Arrival").Work)
-	f.svc.ReportAcceleratorProblems(ctx)
-	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorUnsupported || !hasProblem(f, "acceleratorMissing") {
+	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorUnsupported {
 		t.Fatalf("set to a missing accelerator: %+v", v)
 	}
 }
@@ -2002,21 +1997,6 @@ func TestAChosenTrackNamesItsVersion(t *testing.T) {
 	// A track from a version other than the chosen one isn't found.
 	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Version: m.Version, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &audio}); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("another version's track: %v", err)
-	}
-}
-
-func TestUnusableGPUIsAProblemOnlyWithoutAWorkingOne(t *testing.T) {
-	f := newFixture(t, 0)
-	nvidia := media.AcceleratorProblem{Accelerator: "nvenc:0", Backend: media.NVENC, Name: "NVIDIA GPU", Reason: media.NoDriver}
-	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU, Problems: []media.AcceleratorProblem{nvidia}}
-	f.svc.ReportAcceleratorProblems(ctx)
-	if hasProblem(f, "gpuUnusable") {
-		t.Error("a second, unusable GPU is a problem while the Intel one works")
-	}
-	f.Accel.Caps = media.Capabilities{Tested: true, CPU: plantest.CPU, Problems: []media.AcceleratorProblem{nvidia}}
-	f.svc.ReportAcceleratorProblems(ctx)
-	if !hasProblem(f, "gpuUnusable") {
-		t.Error("the only GPU can't be used, and no problem says so")
 	}
 }
 

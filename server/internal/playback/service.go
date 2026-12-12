@@ -24,9 +24,8 @@ import (
 // Service runs plays. They live in memory, so a restart ends them and the
 // client starts again from its saved position.
 type Service struct {
-	deps    Deps
-	db      *store.DB
-	created time.Time
+	deps Deps
+	db   *store.DB
 
 	// mu guards plays, dormant, and the fields of each play that heartbeats
 	// and media requests update, stopped, reserved and starting.
@@ -53,8 +52,6 @@ type Deps struct {
 	Activity *activity.Service
 	// Previews gives the scrub previews the previews package made.
 	Previews *previews.Service
-	// Accelerators is what the accelerator test found.
-	Accelerators mediaplan.Accelerators
 	// Events receives two kinds of event:
 	//   - each play that ends before the server stops, except by a
 	//     fallback, so a player whose play was stopped elsewhere or
@@ -67,7 +64,7 @@ type Deps struct {
 // New returns the service.
 func New(db *store.DB, d Deps) *Service {
 	return &Service{
-		deps: d, db: db, created: time.Now(),
+		deps: d, db: db,
 		plays:    map[id.ID]*play{},
 		dormant:  map[id.ID]*play{},
 		stopped:  map[id.ID]stoppedPlay{},

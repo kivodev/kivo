@@ -12,7 +12,7 @@ import (
 func (f *fixture) playback() *playback.Service {
 	return playback.New(f.Builder.DB, playback.Deps{
 		Catalog: f.Builder.Catalog, Users: f.Users, Auth: f.Auth, Userstate: f.State, Transcoder: f.Transcoder, Settings: f.Cfg, Markers: f.Markers,
-		Activity: f.Activity, Planner: f.dl.deps.Planner, Previews: f.Previews, Accelerators: f.Accel, Events: f.Bus,
+		Activity: f.Activity, Planner: f.dl.deps.Planner, Previews: f.Previews, Events: f.Bus,
 	})
 }
 
