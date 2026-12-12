@@ -79,7 +79,7 @@ export class CastLink {
   /** What played in this browser when the session started, for the TV to carry on with. */
   #handoff: LocalPlay | undefined;
   /** Keep the requested position and tracks until the TV takes over, even if it refuses the load. */
-  #pending: { request: CastRequest; label: CastLabel } | undefined;
+  #pending: { request: CastRequest; label: CastLabel; sent: boolean } | undefined;
   #started = false;
 
   readonly #onMessage = (_namespace: string, message: string) => {
@@ -137,13 +137,14 @@ export class CastLink {
     const session = this.#session;
     const device = this.#snapshot.device;
     if (!session || !this.#sdk || device === undefined) return;
-    const pending = { request, label };
+    const pending = { request, label, sent: false };
     this.#pending = pending;
     this.#set({ loading: request.workId, failure: undefined, status: undefined, media: undefined });
     try {
       const token = await createCastToken(device);
       if (this.#pending !== pending || this.#session !== session || !this.#sdk) return;
       const load = castLoad(token, request);
+      pending.sent = true;
       await session.loadMedia(this.#sdk.loadRequest({ ...load, label }));
     } catch (error) {
       if (this.#pending !== pending || this.#snapshot.loading !== request.workId) return;
@@ -288,6 +289,12 @@ export class CastLink {
     });
   }
 
+  /** Until LOAD is sent, even an update for the same work belongs to the previous play. */
+  #acceptsUpdate(workId: string | undefined): boolean {
+    const pending = this.#pending;
+    return !pending || (pending.sent && (!workId || workId === pending.request.workId));
+  }
+
   #mediaChanged(): void {
     const player = this.#player;
     const session = this.#session;
@@ -295,9 +302,8 @@ export class CastLink {
     const ms = session.getMediaSession();
     const workId = ms?.media?.contentId;
     const volume = player.isMuted ? 0 : player.volumeLevel;
-    const pending = this.#pending?.request.workId;
     // Volume changes can repeat the previous episode's media after a refused load.
-    if (pending && workId && pending !== workId) {
+    if (!this.#acceptsUpdate(workId)) {
       this.#set({ volume });
       return;
     }
@@ -317,7 +323,7 @@ export class CastLink {
     const status = ms?.customData ? castStatus(ms.customData) : undefined;
     const changes = this.#statusChanges(status);
     // A receiver can report buffering at zero before rejecting the load.
-    if ((media?.state === "playing" || media?.state === "paused") && !changes.failure) this.#pending = undefined;
+    if ((media?.state === "playing" || media?.state === "paused") && !status?.error) this.#pending = undefined;
     this.#set({
       media,
       volume,
@@ -327,8 +333,7 @@ export class CastLink {
   }
 
   #statusChanges(status: CastStatus | undefined): Partial<CastSnapshot> {
-    if (!status) return {};
-    if (this.#pending && status.workId && status.workId !== this.#pending.request.workId) return {};
+    if (!status || !this.#acceptsUpdate(status.workId)) return {};
     if (status.error && status.error !== unreachable) {
       return { status, loading: undefined, failure: castFailure(status.error, status.message) };
     }

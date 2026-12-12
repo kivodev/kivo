@@ -202,6 +202,17 @@ describe("CastLink", () => {
     expect(link.end(true)).toMatchObject({ workId: "next", positionMs: 26_000, versionId: "v" });
   });
 
+  it("still sends a retry when the old play reports its position during token creation", async () => {
+    const link = await started();
+    fake.connect();
+    const status = { workId: "w", error: "serverUnreachable" };
+    fake.plays("w", 61, { status });
+    link.retry({ request: { workId: "w" }, label: { title: "Tremors" } });
+    fake.plays("w", 62, { status });
+    await waitFor(() => expect(fake.loads).toHaveLength(1));
+    expect(fake.loads[0]).toMatchObject({ contentId: "w", currentTimeSec: 61 });
+  });
+
   it("forgets a refused load on disconnect so a new session retries its own work", async () => {
     const link = await started();
     fake.connect();
