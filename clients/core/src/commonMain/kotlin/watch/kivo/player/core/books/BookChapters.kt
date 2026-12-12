@@ -104,6 +104,9 @@ data class BookProgress(
 
     val remainingMs: Long get() = (durationMs - positionMs).coerceAtLeast(0)
 
+    /** How long the rest of the book takes to hear at [speed]: half of [remainingMs] at 2×. */
+    fun listeningMs(speed: Double): Long = if (speed > 0) (remainingMs / speed).toLong() else remainingMs
+
     /** How far through the book, 0 to 1. */
     val fraction: Double get() = if (durationMs > 0) positionMs.toDouble() / durationMs else 0.0
 }

@@ -182,6 +182,7 @@ public final class watch/kivo/player/core/books/BookProgress {
 	public final fun getPositionMs ()J
 	public final fun getRemainingMs ()J
 	public fun hashCode ()I
+	public final fun listeningMs (D)J
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -1973,8 +1974,10 @@ public abstract interface class watch/kivo/player/core/session/BookAudio {
 
 public final class watch/kivo/player/core/session/BookPlayerModel {
 	public static final field Companion Lwatch/kivo/player/core/session/BookPlayerModel$Companion;
+	public static final field SLEEP_RESTART_MS J
 	public final fun getLastSleep ()Lwatch/kivo/player/core/books/SleepChoice;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun load (Ljava/lang/String;)V
 	public final fun nextChapter ()V
 	public final fun pause ()V
 	public final fun play (Ljava/lang/String;Ljava/lang/Long;)V
@@ -1999,9 +2002,10 @@ public final class watch/kivo/player/core/session/BookPlayerModel$Companion {
 
 public final class watch/kivo/player/core/session/BookPlayerState {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;)V
-	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/books/SleepChoice;Lwatch/kivo/player/core/player/PlayerFailure;)V
+	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/books/SleepChoice;Lwatch/kivo/player/core/player/PlayerFailure;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lwatch/kivo/player/core/player/PlayerFailure;
 	public final fun component2 ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun component3 ()Z
 	public final fun component4 ()Lwatch/kivo/player/core/player/PlayerState;
@@ -2009,9 +2013,9 @@ public final class watch/kivo/player/core/session/BookPlayerState {
 	public final fun component6 ()Lwatch/kivo/player/core/books/BookProgress;
 	public final fun component7 ()D
 	public final fun component8 ()Lwatch/kivo/player/core/books/SleepState;
-	public final fun component9 ()Lwatch/kivo/player/core/player/PlayerFailure;
-	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;)Lwatch/kivo/player/core/session/BookPlayerState;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/BookPlayerState;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;ILjava/lang/Object;)Lwatch/kivo/player/core/session/BookPlayerState;
+	public final fun component9 ()Lwatch/kivo/player/core/books/SleepChoice;
+	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/books/SleepChoice;Lwatch/kivo/player/core/player/PlayerFailure;)Lwatch/kivo/player/core/session/BookPlayerState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/BookPlayerState;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/books/SleepChoice;Lwatch/kivo/player/core/player/PlayerFailure;ILjava/lang/Object;)Lwatch/kivo/player/core/session/BookPlayerState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getChapters ()Lwatch/kivo/player/core/books/BookChapters;
 	public final fun getDownloaded ()Z
@@ -2020,6 +2024,7 @@ public final class watch/kivo/player/core/session/BookPlayerState {
 	public final fun getPlaying ()Z
 	public final fun getProgress ()Lwatch/kivo/player/core/books/BookProgress;
 	public final fun getSleep ()Lwatch/kivo/player/core/books/SleepState;
+	public final fun getSleepRestart ()Lwatch/kivo/player/core/books/SleepChoice;
 	public final fun getSpeed ()D
 	public final fun getWork ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun getWorkId ()Ljava/lang/String;

@@ -15,6 +15,7 @@ import watch.kivo.player.api.models.DownloadOption
 import watch.kivo.player.api.models.DownloadPart
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayTrack
+import watch.kivo.player.api.models.PlayUpdate
 import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.models.PlaybackPreferences
 import watch.kivo.player.api.models.TrackReason
@@ -852,6 +853,27 @@ class DownloadsTest {
         advanceUntilIdle()
         assertEquals(1, h.server.to("PATCH", "/api/v1/works/w1/user-state").size)
         assertEquals(3_000_000, h.startMs(id))
+    }
+
+    @Test
+    fun pausingOfflinePlaySendsWhereItIsWhileTheServerAnswers() = runTest {
+        val (h, id) = heldBack(CompletableDeferred(Unit), serverPosition = 0)
+        val plays = h.downloads.offline(id).plays
+        advanceUntilIdle()
+        val sent = { h.server.to("PATCH", "/api/v1/works/w1/user-state") }
+
+        plays.heartbeat("p", PlayUpdate(1_600_000, "playing"))
+        advanceUntilIdle()
+        val before = sent().size
+        plays.heartbeat("p", PlayUpdate(1_700_000, "paused"))
+        advanceUntilIdle()
+        assertEquals(before + 1, sent().size, "a pause sends the outbox")
+        assertTrue(sent().last().body.contains("1700000"))
+
+        h.unreachable.value = true
+        plays.heartbeat("p", PlayUpdate(1_800_000, "paused"))
+        advanceUntilIdle()
+        assertEquals(before + 1, sent().size, "not while the server isn't answering: it stays in the outbox")
     }
 
     /** The plan's tracks for an HEVC 1080p source with 5.1 AC-3, as the server makes them for [delivery]. */

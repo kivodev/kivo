@@ -277,6 +277,7 @@
     <string name="mobile_chapter_number">Chapter %1$d</string>
     <string name="mobile_mini_line">Chapter %1$d · %2$s</string>
     <string name="mobile_book_line">Chapter %1$d of %2$d · %3$s left in the book</string>
+    <string name="mobile_book_line_at">Chapter %1$d of %2$d · %3$s left at %4$s</string>
     <string name="mobile_previous_chapter">Previous chapter</string>
     <string name="mobile_next_chapter">Next chapter</string>
     <string name="mobile_chapters">Chapters</string>

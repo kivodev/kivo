@@ -15,6 +15,7 @@ import watch.kivo.player.core.downloads.db.Download as Row
  * it's newer than what it has.
  */
 internal class ProgressOutbox(private val q: DownloadsQueries, private val now: () -> Long) {
+    /** One send at a time: a second one starting meanwhile sends what the first left. */
     private val sending = Mutex()
 
     /** Records where offline play of [row] on [versionId] is, in the outbox and on the download. */

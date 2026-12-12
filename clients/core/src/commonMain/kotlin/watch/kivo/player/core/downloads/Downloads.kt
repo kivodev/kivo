@@ -354,6 +354,13 @@ internal class Downloads(
         }
     }
 
+    /** Offline play of a download paused: where it is goes to the server now, when it's answering, for the user's other devices. */
+    internal fun paused() {
+        val s = server.value ?: return
+        if (s.unreachable.value) return
+        scope.launch { quietly { outbox.send(s) } }
+    }
+
     internal fun dir(id: String) = disk.dir(id)
 
     internal fun path(f: FileRow) = disk.path(f)
