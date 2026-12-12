@@ -132,11 +132,21 @@ final class AVPlayerEngineTests: XCTestCase {
         engine.load(play: Self.play("parts", url: url.absoluteString, partCount: 2), events: events)
         try await until("first part ready", seconds: 60) { events.readyCount == 1 }
         engine.play()
+        let pauses = events.pauseCount
         engine.seek(positionMs: 1_250)
+        XCTAssertFalse(engine.paused)
         engine.pause()
+        XCTAssertEqual(events.pauseCount, pauses + 1)
         engine.seek(positionMs: 200)
         try await until("jump back completed") { events.seekCount == 1 }
         XCTAssertTrue(engine.paused)
+        XCTAssertEqual(events.pauseCount, pauses + 1)
+
+        engine.seek(positionMs: 1_200)
+        engine.play()
+        XCTAssertFalse(engine.paused)
+        XCTAssertEqual(engine.player.rate, 0, "wait for the requested position before resuming")
+        try await until("playing the second part") { events.seekCount == 2 && engine.player.rate > 0 }
     }
 
     func testOnlyTheLatestSeekReportsCompletionOnAReadyItem() async throws {
@@ -221,11 +231,12 @@ final class AVPlayerEngineTests: XCTestCase {
 private final class Events: NSObject, PlayerEngineEvents {
     var readyCount = 0
     var seekCount = 0
+    var pauseCount = 0
     var endCount = 0
     var failureCount = 0
     func onReady() { readyCount += 1 }
     func onPlay() {}
-    func onPause() {}
+    func onPause() { pauseCount += 1 }
     func onWaiting() {}
     func onPlaying() {}
     func onSeeked() { seekCount += 1 }

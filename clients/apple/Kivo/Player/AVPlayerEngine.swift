@@ -81,7 +81,10 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         return timeline.position(part: Int32(part), offsetMs: offset)
     }
 
-    var paused: Bool { player.rate == 0 }
+    var paused: Bool {
+        if let pendingStart { return !pendingStart.resume }
+        return player.rate == 0
+    }
 
     var bandwidthBps: KotlinLong? {
         guard let observed = player.currentItem?.accessLog()?.events.last?.observedBitrate, observed > 0 else { return nil }
@@ -125,12 +128,20 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     func play() {
-        pendingStart?.resume = true
+        if pendingStart != nil {
+            pendingStart?.resume = true
+            return
+        }
         player.play()
     }
 
     func pause() {
-        pendingStart?.resume = false
+        if let pendingStart {
+            self.pendingStart?.resume = false
+            // AVPlayer is already paused for positioning, so it won't report this user pause.
+            if reportedReady && pendingStart.resume { events?.onPause() }
+            return
+        }
         player.pause()
     }
 
@@ -172,6 +183,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         clearItem()
         part = index
         pendingStart = PendingStart(offsetMs: offsetMs, resume: play)
+        // Replace the item at rest so it cannot play from zero before the initial seek.
+        player.pause()
         let item = AVPlayerItem(url: parts[index])
         item.preferredForwardBufferDuration = Self.forwardBufferSeconds
         item.textStyleRules = textStyleRules
