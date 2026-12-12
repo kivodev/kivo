@@ -6,6 +6,7 @@ import { lastBandwidth, measureBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
 import { attachEngine } from "./engine";
 import type { Engine, EngineFailure } from "./engineTypes";
+import { playTrack } from "./playTrack";
 import type { PlayerAction, PlayerFailure } from "./reducer";
 
 // PlayerController runs the play behind the player. It starts plays and
@@ -75,10 +76,9 @@ export class PlayerController {
   #fallbacks = 0;
   /** Whether a failure is retried as a transcode. Books aren't, because they play directly or not at all. */
   readonly #canFallBack: boolean;
-  /** A subtitle shown without a new play, as a track's ID or `off`. The heartbeats report it. */
-  #shownSubtitle: string | undefined;
-  /** An audio track of the file played without a new play. The heartbeats report it. */
-  #shownAudio: string | undefined;
+  /** Heartbeats report only in-place changes, never the server's defaults. */
+  #subtitleOverride: string | undefined;
+  #audioOverride: string | undefined;
   /** Whether the play was started in picture-in-picture, and so has no external subtitles. */
   #playInPictureInPicture = false;
   /** Whether the play starting should stay paused when ready, as one paused before a suspend does. */
@@ -145,8 +145,6 @@ export class PlayerController {
     const generation = this.#end();
     this.#request = request;
     this.#startPaused = paused;
-    this.#shownSubtitle = undefined;
-    this.#shownAudio = undefined;
     this.#fallbacks = 0;
     const pictureInPicture = this.#inPictureInPicture();
     if (request.positionMs !== undefined) this.#lastPositionMs = request.positionMs;
@@ -234,10 +232,10 @@ export class PlayerController {
     if (!play) return Promise.resolve();
     const current = this.#subtitleShowing()?.trackId ?? subtitlesOff;
     if (trackId === current) return Promise.resolve();
-    const delivery = play.tracks.find((t) => t.type === "subtitle" && t.trackId === trackId)?.delivery;
+    const delivery = playTrack(play, "subtitle", trackId)?.delivery;
     this.#dispatch({ type: "subtitleTrack", trackId });
     if (delivery === "external" || delivery === "stream" || delivery === "file" || delivery === "none") {
-      this.#shownSubtitle = trackId;
+      this.#subtitleOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, subtitleTrackId: trackId };
       this.#engine?.showSubtitle(delivery === "stream" || delivery === "file" ? trackId : undefined);
       this.#beat();
@@ -255,12 +253,12 @@ export class PlayerController {
   chooseAudio(trackId: string): Promise<void> {
     const play = this.#play;
     if (!play) return Promise.resolve();
-    const current = this.#shownAudio ?? play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId;
+    const current = playTrack(play, "audio", this.#audioOverride)?.trackId;
     if (trackId === current) return Promise.resolve();
-    const delivery = play.tracks.find((t) => t.type === "audio" && t.trackId === trackId)?.delivery;
+    const delivery = playTrack(play, "audio", trackId)?.delivery;
     this.#dispatch({ type: "audioTrack", trackId });
     if (delivery === "file") {
-      this.#shownAudio = trackId;
+      this.#audioOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, audioTrackId: trackId };
       this.#engine?.selectAudio?.(trackId);
       this.#beat();
@@ -417,8 +415,8 @@ export class PlayerController {
   }
 
   async #load(play: PlayStarted, generation: number): Promise<void> {
-    this.#shownSubtitle = undefined;
-    this.#shownAudio = undefined;
+    this.#subtitleOverride = undefined;
+    this.#audioOverride = undefined;
     this.#ready = false;
     this.#play = play;
     this.#lastPositionMs = play.startMs;
@@ -485,7 +483,7 @@ export class PlayerController {
     }
     this.#engine = engine;
     startWhenReady();
-    if (this.#shownAudio) engine?.selectAudio?.(this.#shownAudio);
+    if (this.#audioOverride) engine?.selectAudio?.(this.#audioOverride);
     const subtitle = this.#subtitleShowing();
     engine?.showSubtitle(
       subtitle?.delivery === "stream" || subtitle?.delivery === "file" ? subtitle.trackId : undefined,
@@ -501,9 +499,7 @@ export class PlayerController {
 
   /** The subtitle choice showing: the one shown since the play started, or the play's own. */
   #subtitleShowing(): PlayTrack | undefined {
-    const tracks = this.#play?.tracks.filter((t) => t.type === "subtitle") ?? [];
-    const id = this.#shownSubtitle ?? tracks.find((t) => t.selected)?.trackId;
-    return tracks.find((t) => t.trackId === id);
+    return playTrack(this.#play, "subtitle", this.#subtitleOverride);
   }
 
   /** Starts a new play at the position when picture-in-picture started or ended and the subtitle needs one to show. */
@@ -572,8 +568,8 @@ export class PlayerController {
       positionMs: Math.round(this.positionMs()),
       state: state ?? (this.#engine.paused() ? "paused" : this.#waiting ? "buffering" : "playing"),
       bandwidthBps,
-      subtitleTrackId: this.#shownSubtitle,
-      audioTrackId: this.#shownAudio,
+      subtitleTrackId: this.#subtitleOverride,
+      audioTrackId: this.#audioOverride,
       ...extra,
     };
     updatePlay(play.id, body).catch((error: unknown) => {

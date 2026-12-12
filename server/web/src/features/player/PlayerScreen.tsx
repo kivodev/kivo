@@ -16,6 +16,7 @@ import { CastButton } from "./cast/CastButton";
 import { castLink, type LocalPlay } from "./cast/castSession";
 import type { PlayerController } from "./engine/controller";
 import { playsAtSpeed } from "./engine/engine";
+import { playTrack } from "./engine/playTrack";
 import { isLive } from "./engine/reducer";
 import { KeyDispatcher, type KeyInput } from "./keyDispatcher";
 import { backMs, forwardMs, type KeyCommand, keyCommand } from "./keys";
@@ -123,8 +124,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
 
   const audioTrackId = state.audioTrackId;
   const subtitle = state.subtitleTrackId ?? subtitlesOff;
-  const shownAudio = play?.tracks.find((t) => t.type === "audio" && t.trackId === audioTrackId);
-  const shownSubtitle = play?.tracks.find((t) => t.type === "subtitle" && t.trackId === subtitle);
+  const shownAudio = playTrack(play, "audio", audioTrackId);
+  const shownSubtitle = playTrack(play, "subtitle", subtitle);
   const subtitleTrack = version?.tracks.find((tr) => tr.type === "subtitle" && tr.id === subtitle);
 
   const upNext = useUpNext({

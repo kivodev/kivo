@@ -114,6 +114,41 @@ describe("PlayerController", () => {
     controller.dispose();
   });
 
+  it("reports only in-place track changes on heartbeats, until the next play", async () => {
+    const tracks: PlayStarted["tracks"] = [
+      { type: "audio", trackId: "en", selected: true },
+      { type: "audio", trackId: "fr", delivery: "file" },
+      { type: "subtitle", trackId: "en", selected: true, delivery: "stream" },
+      { type: "subtitle", trackId: "off", delivery: "none" },
+    ];
+    startPlay.mockResolvedValueOnce({ ...play, tracks }).mockResolvedValueOnce({ ...play, tracks, id: "next" });
+    const controller = new PlayerController(document.createElement("video"), vi.fn(), vi.fn());
+    await controller.play({ workId: "w1" });
+    attachedEvents?.onReady();
+    await controller.chooseAudio("en");
+    await controller.chooseSubtitle("en");
+    expect(updatePlay).not.toHaveBeenCalled();
+
+    const defaults = expect.objectContaining({ audioTrackId: undefined, subtitleTrackId: undefined });
+    attachedEvents?.onPause();
+    expect(updatePlay).toHaveBeenLastCalledWith("p1", defaults);
+    await controller.chooseAudio("fr");
+    await controller.chooseSubtitle("off");
+    expect(updatePlay).toHaveBeenLastCalledWith(
+      "p1",
+      expect.objectContaining({
+        audioTrackId: "fr",
+        subtitleTrackId: "off",
+      }),
+    );
+
+    await controller.chooseVersion("v2");
+    attachedEvents?.onReady();
+    attachedEvents?.onPause();
+    expect(updatePlay).toHaveBeenLastCalledWith("next", defaults);
+    controller.dispose();
+  });
+
   it("keeps the subtitle when a second quality choice overtakes the first", async () => {
     let finishFirst!: (play: PlayStarted) => void;
     const pending = new Promise<PlayStarted>((resolve) => {
