@@ -245,16 +245,16 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         }
     }
 
-    /// Core starts the first item. Later parts preserve the play's previous pause state.
+    /// Honor a play request made while positioning, including during a paused reconnect.
     private func finishPositioning() {
         let resume = pendingStart?.resume == true
         pendingStart = nil
-        if !reportedReady {
+        if resume { player.play() }
+        if reportedReady {
+            events?.onSeeked()
+        } else {
             reportedReady = true
             events?.onReady()
-        } else {
-            if resume { player.play() }
-            events?.onSeeked()
         }
     }
 

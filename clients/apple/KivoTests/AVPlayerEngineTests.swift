@@ -124,6 +124,21 @@ final class AVPlayerEngineTests: XCTestCase {
         XCTAssertTrue(engine.paused)
     }
 
+    func testResumingDuringAPausedReloadStartsAtTheRequestedPosition() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        defer { engine.unload() }
+        // Like Core on a paused reconnect, this listener does not call play from onReady.
+        let events = Events()
+        engine.load(play: Self.play("reload", url: url.absoluteString), events: events)
+        engine.seek(positionMs: 300)
+        engine.play()
+        XCTAssertEqual(engine.player.rate, 0)
+        try await until("resumed after positioning", seconds: 60) { events.readyCount == 1 }
+        XCTAssertGreaterThan(engine.player.rate, 0)
+        XCTAssertGreaterThanOrEqual(engine.positionMs, 250)
+    }
+
     func testPausingDuringAPartChangeSurvivesAnotherJump() async throws {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
         let engine = Self.engine()
