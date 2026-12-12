@@ -394,7 +394,11 @@ class DownloadsTest {
         assertEquals(setOf("w1"), h.downloads.asking.first())
 
         originalAnswer.complete(Unit)
-        original.join()
+        val originalId = original.await()
+        assertIs<DownloadStart.Failed>(started {
+            h.downloads.retry(originalId)
+            originalId
+        })
         assertTrue(current.isActive)
         assertEquals(setOf("w1"), h.downloads.asking.first(), "the first server's answer can't clear the second request")
         assertNull(h.item())

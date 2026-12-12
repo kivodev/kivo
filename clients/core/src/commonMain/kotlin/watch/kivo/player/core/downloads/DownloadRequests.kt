@@ -130,7 +130,7 @@ internal class DownloadRequests(
      */
     suspend fun retry(id: String, s: DownloadServer = attached()) {
         val row = store.lock.withLock { store.row(id) } ?: return
-        if (row.server_id != s.connection.serverId) return
+        check(row.server_id == s.connection.serverId) { "download belongs to another server" }
         if (readablePlan(row) == null) {
             renew(s, row)
             transfers.startTransfers(id)
