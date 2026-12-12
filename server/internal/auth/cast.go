@@ -145,10 +145,10 @@ func castExpired(created, used, now time.Time) bool {
 // deleteExpiredCastTokens drops the cast tokens past their idle time or
 // lifetime, one batch at a time.
 func (s *Service) deleteExpiredCastTokens(ctx context.Context, now time.Time) error {
-	return s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
-		n, err := dbq.New(tx).DeleteExpiredCastTokens(ctx, dbq.DeleteExpiredCastTokensParams{
+	_, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
+		return dbq.New(tx).DeleteExpiredCastTokens(ctx, dbq.DeleteExpiredCastTokensParams{
 			IdleBefore: now.Add(-castIdle).UnixMilli(), MadeBefore: now.Add(-castLifetime).UnixMilli(), Limit: store.BatchSize,
 		})
-		return int(n), err
 	})
+	return err
 }

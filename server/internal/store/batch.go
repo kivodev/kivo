@@ -13,31 +13,33 @@ const BatchSize = 500
 
 // Drain works through the rows that a condition in the database selects.
 // Each step runs in its own write transaction, until a step reports fewer
-// than BatchSize rows. Drain returns step's first error, or ctx's error
-// when ctx is done between steps. Batches already committed stay
-// committed.
+// than BatchSize rows. It returns the number of rows in committed batches
+// and the first error, including cancellation. A failed batch contributes
+// nothing to the count.
 //
 // A step takes at most BatchSize rows that still match the condition, and
 // changes them so they no longer match. That makes a step safe to repeat,
 // and an interrupted Drain resumes when it's run again. A step selects its
 // rows with `WHERE rowid IN (SELECT rowid ... LIMIT ?)`, or with an id IN
 // subquery for a WITHOUT ROWID table.
-func (db *DB) Drain(ctx context.Context, step func(ctx context.Context, tx *Tx) (n int, err error)) error {
+func (db *DB) Drain(ctx context.Context, step func(ctx context.Context, tx *Tx) (int64, error)) (int64, error) {
+	var total int64
 	for {
 		if err := ctx.Err(); err != nil {
-			return err
+			return total, err
 		}
-		var n int
+		var n int64
 		err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
 			var err error
 			n, err = step(ctx, tx)
 			return err
 		})
 		if err != nil {
-			return err
+			return total, err
 		}
+		total += n
 		if n < BatchSize {
-			return nil
+			return total, nil
 		}
 	}
 }
