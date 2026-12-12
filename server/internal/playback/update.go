@@ -78,14 +78,14 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		s.mu.Unlock()
 		return ErrNoPlay // the play ended after owned returned it
 	}
-	var ch chosen
-	if h.Subtitle != nil && *h.Subtitle != pl.subtitle && pl.offersSubtitle(*h.Subtitle) {
-		pl.subtitle, ch.subtitle = *h.Subtitle, h.Subtitle
+	var pick mediaplan.TrackPick
+	if h.Subtitle != nil && *h.Subtitle != pl.subtitle && pl.OffersSubtitle(*h.Subtitle) {
+		pl.subtitle, pick.Subtitle = *h.Subtitle, h.Subtitle
 	}
-	if h.Audio != nil && *h.Audio != pl.audio && pl.offersAudio(*h.Audio) {
-		pl.audio, ch.audio = *h.Audio, h.Audio
+	if h.Audio != nil && *h.Audio != pl.audio && pl.OffersAudio(*h.Audio) {
+		pl.audio, pick.Audio = *h.Audio, h.Audio
 	}
-	switched := ch.audio != nil || ch.subtitle != nil
+	switched := pick.Audio != nil || pick.Subtitle != nil
 	switch h.State {
 	case StatePlaying, StatePaused, StateBuffering, StateEnded:
 		pl.state = h.State
@@ -105,11 +105,7 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 			"first_frame", h.SeekToFirstFrame.Round(time.Millisecond))
 	}
 	if switched {
-		if user, err := s.deps.Users.User(ctx, pl.user); err != nil {
-			slog.WarnContext(ctx, "playback: remember track choice", "work", pl.Work, "err", err)
-		} else {
-			s.remember(ctx, pl, s.deps.Planner.Preferences(ctx, user, pl.Work), ch)
-		}
+		s.deps.Planner.RememberSwitch(ctx, pl.Plan, pl.user, pick)
 	}
 	s.notify()
 	return s.deps.Userstate.Report(ctx, report)
@@ -449,7 +445,7 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 	slog.WarnContext(ctx, msg, "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 		"position", f.Position.Round(time.Second), "code", f.Code, "detail", f.Detail, "job_err", failure)
 	if a := pl.Accelerator(); a != "" && failure != nil {
-		mediaplan.AcceleratorFailed(s.deps.Activity, pl.Plan, failure)
+		s.deps.Planner.AcceleratorFailed(pl.Plan, failure)
 	}
 }
 

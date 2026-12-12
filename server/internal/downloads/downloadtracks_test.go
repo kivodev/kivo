@@ -90,7 +90,7 @@ func TestADownloadHasItsAudioAndEverySubtitle(t *testing.T) {
 	f.downloads()
 	a := f.dualAudioEpisode()
 
-	pref, err := f.playback().Preferred(ctx, f.Viewer, a.work)
+	pref, err := f.dl.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, a.work))
 	if err != nil {
 		t.Fatal(err)
 	}

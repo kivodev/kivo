@@ -1,15 +1,5 @@
 package watch.kivo.player.core.downloads
 
-import watch.kivo.player.core.downloads.Downloads.Companion.ARTWORK
-import watch.kivo.player.core.downloads.Downloads.Companion.CONVERTING
-import watch.kivo.player.core.downloads.Downloads.Companion.DONE
-import watch.kivo.player.core.downloads.Downloads.Companion.DOWNLOADING
-import watch.kivo.player.core.downloads.Downloads.Companion.FAILED
-import watch.kivo.player.core.downloads.Downloads.Companion.PART
-import watch.kivo.player.core.downloads.Downloads.Companion.PAUSED
-import watch.kivo.player.core.downloads.Downloads.Companion.QUEUED
-import watch.kivo.player.core.downloads.Downloads.Companion.READY
-import watch.kivo.player.core.downloads.Downloads.Companion.inOrder
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.DeviceSettings
@@ -31,6 +21,10 @@ import okio.SYSTEM
 import kotlin.coroutines.CoroutineContext
 import watch.kivo.player.core.downloads.db.Download as Row
 import watch.kivo.player.core.downloads.db.Download_file as FileRow
+import watch.kivo.player.core.server.Backoff
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * The downloads' files coming to the device ([Downloads]), over the
@@ -43,7 +37,7 @@ import watch.kivo.player.core.downloads.db.Download_file as FileRow
  * Artwork comes at once, whatever its download's turn. Each file that
  * arrives is checked against its size, and a conversion's against its
  * SHA-256, and fetched again if it doesn't match; a transfer that fails
- * starts again after a wait, longer each time ([Downloads.backoff]); the
+ * starts again after a wait, longer each time ([Transfers.backoff]); the
  * transport's progress, held in memory, gives each download's speed.
  *
  * What it can't settle itself it leaves to the downloads: [reread] reads
@@ -401,7 +395,7 @@ internal class Transfers(
         mutableLive.update { all -> all + (id to (all[id] ?: Live()).let { it.copy(bytesPerSecond = 0, sampledAt = 0, failing = it.failing + name) }) }
         retries.remove(key)?.cancel()
         retries[key] = scope.launch {
-            delay(Downloads.backoff(attempt))
+            delay(Transfers.backoff(attempt))
             // Off the waiting list first: start() cancels the retry it finds there.
             retries.remove(key)
             quietly { row(id)?.let { r -> q.files(id).executeAsList().firstOrNull { it.name == name }?.let { start(r, it) } } }
@@ -471,6 +465,37 @@ internal class Transfers(
 
     companion object {
         /**
+         * Downloads in the order they come here: as they were asked for,
+         * and a show's episodes asked for together, each within [TOGETHER]
+         * of the one before, in season and episode order.
+         */
+        private fun inOrder(rows: List<Row>): List<Row> {
+            val asked = rows.sortedBy { it.created_at }
+            val batch = mutableMapOf<String, Long>()
+            // Each series' latest batch: when it began, and when its last episode was asked for.
+            val latest = mutableMapOf<String, Pair<Long, Long>>()
+            for (row in asked) {
+                val series = row.series_id
+                if (series == null) {
+                    batch[row.id] = row.created_at
+                    continue
+                }
+                val last = latest[series]
+                val began = if (last != null && row.created_at - last.second <= TOGETHER.inWholeMilliseconds) last.first else row.created_at
+                latest[series] = began to row.created_at
+                batch[row.id] = began
+            }
+            return asked.sortedWith(
+                compareBy<Row>({ batch[it.id] }, { it.series_id.orEmpty() }, { it.season ?: 0 }, { it.episode ?: 0 }, { it.created_at }),
+            )
+        }
+
+        /** The wait before a failed transfer starts again: 15 s, doubling to 5 minutes. */
+        fun backoff(attempt: Int): Duration = TRANSFER_BACKOFF.wait(attempt)
+
+        private val TRANSFER_BACKOFF = Backoff(15.seconds, 5.minutes)
+
+        /**
          * What a download's files coming here wait for, if anything: a
          * network; Wi-Fi, on cellular or another expensive network while
          * cellular downloads aren't allowed; its turn, while it holds no
@@ -492,3 +517,6 @@ internal const val MAX_TRANSFERS = 2
 
 /** Fetches of one file that fail their check before the download fails. */
 private const val CHECKS = 3
+
+/** How soon after the one before a show's episode must be asked for to come in season and episode order with it. */
+internal val TOGETHER: Duration = 1.minutes

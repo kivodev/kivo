@@ -13,7 +13,6 @@ import (
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/previews/dbq"
@@ -49,10 +48,7 @@ type Deps struct {
 	Catalog *catalog.Catalog
 	Media   Media
 	Tasks   tasks.Enqueuer
-	// CacheDir is the cache/ folder. Previews go in its previews/ folder.
-	CacheDir string
-	// Room watches CacheDir free space; nil uses a local room.
-	Room *disk.Room
+	Cache   *cachedir.Cache
 }
 
 // Service makes preview thumbnails and finds them for the packages that
@@ -64,20 +60,15 @@ type Service struct {
 	// results holds each file's previews at a generation, in
 	// cache/previews/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    *disk.Room
 }
 
 // New returns the service. It removes anything an interrupted run left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	room := d.Room
-	if room == nil {
-		room = &disk.Room{Dir: d.CacheDir}
+	return &Service{
+		db: db, q: dbq.New(db.Reader()), deps: d,
+		results: d.Cache.OpenResults("previews", 0, d.Catalog.Generations),
 	}
-	s := &Service{db: db, q: dbq.New(db.Reader()), deps: d, room: room}
-	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "previews"), Generations: d.Catalog.Generations, Room: s.room}
-	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
-	return s
 }
 
 // Tasks returns the package's tasks for cmd/kivo to add. Previews are made
@@ -139,12 +130,12 @@ func (s *Service) make(ctx context.Context, file id.ID) error {
 	case s.results.Has(f.ID, f.Generation):
 		return s.settle(ctx, f, nil) // the previews were made before they were recorded
 	}
-	if err := s.room.Check(); err != nil {
+	if err := s.deps.Cache.Check(); err != nil {
 		return err
 	}
 	tmp, err := cachedir.MakeTemp(s.results.Dir)
 	if err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	defer os.RemoveAll(tmp)
 	start := time.Now()
@@ -158,11 +149,11 @@ func (s *Service) make(ctx context.Context, file id.ID) error {
 	case errors.Is(err, media.ErrSourceCorrupt), errors.Is(err, media.ErrUnsupported):
 		return s.settle(ctx, f, err) // an unreadable file, an ffmpeg without tone mapping, or a picture of unknown size
 	case err != nil:
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	b, _ := json.Marshal(p)
 	if err := os.WriteFile(filepath.Join(tmp, manifestFile), b, 0o644); err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	if made, err := s.results.Place(ctx, tmp, f.ID, f.Generation); !made || err != nil {
 		return err

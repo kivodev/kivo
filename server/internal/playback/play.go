@@ -167,7 +167,9 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		pl.logStart("playback: play started", "reason", delivery.ReasonFallback)
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
-		s.remember(ctx, pl, prefs, chosen{audio: r.AudioTrack, subtitle: r.SubtitleTrack}) // a fallback reuses the failed play's tracks, so it isn't a new choice
+		// A fallback reuses the failed play's tracks, so only a new play can change preferences.
+		pick := mediaplan.TrackPick{Audio: r.AudioTrack, Subtitle: r.SubtitleTrack}
+		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, pick)
 		s.recordStart(ctx, pl)
 	}
 	// TODO: no webhook is sent for a play's start.
@@ -251,12 +253,7 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 	if pl.Decision.Delivery == delivery.File {
 		return nil
 	}
-	var tc *transcode.Stream
-	err := s.deps.Planner.RunTranscode(ctx, pl.Plan, s.deps.Activity, func(spec transcode.Spec) error {
-		var err error
-		tc, err = s.deps.Transcoder.Open(ctx, spec, pl.start)
-		return err
-	})
+	tc, err := s.deps.Planner.OpenStream(ctx, pl.Plan, pl.start)
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
 		return &mediaplan.RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseStorageFull}

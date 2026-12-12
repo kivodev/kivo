@@ -16,24 +16,26 @@ struct PlaybackSettingsSheet: View {
         NavigationStack {
             List {
                 Section {
-                    // Audio & Subtitles' own panel, in this one's place.
-                    Button {
-                        model.sheet = .tracks
-                    } label: {
-                        HStack {
-                            Text("Audio & Subtitles").foregroundStyle(.primary)
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.tertiary)
+                    if model.showsTracks {
+                        // Audio & Subtitles' own panel, in this one's place.
+                        Button {
+                            model.sheet = .tracks
+                        } label: {
+                            HStack {
+                                Text("Audio & Subtitles").foregroundStyle(.primary)
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
                         }
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                     if model.offline {
                         Text("Downloaded")
                     }
-                    if !model.offline, !model.qualities.isEmpty {
+                    if !model.qualities.isEmpty {
                         NavigationLink {
                             ChoiceList(title: String(localized: "Quality"), items: model.qualities, id: \.self, label: qualityLabel, chosen: { $0.quality == model.quality }, enabled: underCap) {
                                 model.chooseQuality($0)
@@ -42,9 +44,9 @@ struct PlaybackSettingsSheet: View {
                             LabeledContent(String(localized: "Quality"), value: currentQuality)
                         }
                     }
-                    if let work = model.work, work.versions.count > 1, !model.offline {
+                    if model.versions.count > 1 {
                         NavigationLink {
-                            ChoiceList(title: String(localized: "Version"), items: work.versions, id: \.id, label: { "\($0.name) · \(Display.app.size(bytes: $0.sizeBytes))" }, chosen: { $0.id == model.version?.id }, enabled: \.available) {
+                            ChoiceList(title: String(localized: "Version"), items: model.versions, id: \.id, label: { "\($0.name) · \(Display.app.size(bytes: $0.sizeBytes))" }, chosen: { $0.id == model.version?.id }, enabled: \.available) {
                                 model.chooseVersion($0.id)
                             }
                         } label: {

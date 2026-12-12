@@ -39,6 +39,7 @@ type Deps struct {
 	Auth      *auth.Service
 	Activity  *activity.Service
 	Query     *query.Service
+	Planner   *mediaplan.Planner
 	Playback  *playback.Service
 	Downloads *downloads.Service
 	Scan      *scan.Scanner

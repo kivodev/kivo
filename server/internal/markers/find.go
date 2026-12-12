@@ -74,7 +74,7 @@ func (s *Service) find(ctx context.Context, file id.ID) error {
 		return err
 	}
 	if !s.fingerprinted(f.ID, f.Generation) {
-		if err := s.room.Check(); err != nil {
+		if err := s.deps.Cache.Check(); err != nil {
 			return err
 		}
 		fp, err := s.fingerprint(ctx, f, ep.OriginalLanguage)

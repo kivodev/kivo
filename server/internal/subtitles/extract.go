@@ -175,7 +175,7 @@ func (s *Service) fontFile(hash string) (string, bool) {
 	if !validHash(hash) {
 		return "", false
 	}
-	found, err := filepath.Glob(filepath.Join(s.deps.CacheDir, fontStore, hash[:2], hash+".*"))
+	found, err := filepath.Glob(filepath.Join(s.deps.Cache.Dir, fontStore, hash[:2], hash+".*"))
 	if err != nil || len(found) == 0 {
 		return "", false
 	}
@@ -184,7 +184,7 @@ func (s *Service) fontFile(hash string) (string, bool) {
 
 // fontPath is where the store keeps a font, given its name in the store.
 func (s *Service) fontPath(name string) string {
-	return filepath.Join(s.deps.CacheDir, fontStore, name[:2], name)
+	return filepath.Join(s.deps.Cache.Dir, fontStore, name[:2], name)
 }
 
 // fontHash is the SHA-256 hex hash of a font's store name.
@@ -321,10 +321,10 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 		// The store lost some of its fonts, so extract the file again.
 		slog.DebugContext(ctx, "subtitles: subtitle fonts missing, extracting again", "file", f.ID)
 		if err := os.RemoveAll(s.results.Path(f.ID, f.Generation)); err != nil {
-			return s.room.Err(err)
+			return s.deps.Cache.Err(err)
 		}
 	}
-	if err := s.room.Check(); err != nil {
+	if err := s.deps.Cache.Check(); err != nil {
 		return err
 	}
 	return s.extractFiles(ctx, f, req)
@@ -336,7 +336,7 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 func (s *Service) extractFiles(ctx context.Context, f catalog.File, req media.SubtitlesRequest) error {
 	tmp, err := cachedir.MakeTemp(s.results.Dir)
 	if err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	defer os.RemoveAll(tmp)
 	for i, t := range req.Tracks {
@@ -353,15 +353,15 @@ func (s *Service) extractFiles(ctx context.Context, f catalog.File, req media.Su
 		return fmt.Errorf("%w: %w", ErrUnextractable, err)
 	}
 	if err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	if err := toWebVTT(req); err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	var fonts map[string]string
 	if slices.ContainsFunc(req.Tracks, func(t media.SubtitleOut) bool { return t.Format == media.ASS }) {
 		if fonts, err = copyFonts(f, filepath.Join(tmp, fontsDir)); err != nil {
-			return s.room.Err(err)
+			return s.deps.Cache.Err(err)
 		}
 	}
 	if made, err := s.commitFonts(ctx, f, tmp, fonts); !made || err != nil {
@@ -393,7 +393,7 @@ func (s *Service) commitFonts(ctx context.Context, f catalog.File, tmp string, f
 			err = os.Rename(src, dst)
 		}
 		if err != nil {
-			return false, s.room.Err(err)
+			return false, s.deps.Cache.Err(err)
 		}
 	}
 	err := os.RemoveAll(filepath.Join(tmp, fontsDir))
@@ -402,7 +402,7 @@ func (s *Service) commitFonts(ctx context.Context, f catalog.File, tmp string, f
 		err = os.WriteFile(filepath.Join(tmp, fontsList), b, 0o644)
 	}
 	if err != nil {
-		return false, s.room.Err(err)
+		return false, s.deps.Cache.Err(err)
 	}
 	return s.results.Place(ctx, tmp, f.ID, f.Generation)
 }

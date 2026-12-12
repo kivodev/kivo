@@ -70,7 +70,7 @@ type workHandlers struct {
 	catalog  *catalog.Catalog
 	identify *identify.Identifier
 	markers  *markers.Service
-	playback *playback.Service
+	planner  *mediaplan.Planner
 }
 
 type personalHandlers struct {
@@ -108,7 +108,7 @@ func (s *Server) newHandlers(d Deps) *handlers {
 			query: d.Query, catalog: d.Catalog, metadata: d.Metadata, subtitles: d.Subtitles,
 		},
 		workHandlers: workHandlers{
-			query: d.Query, catalog: d.Catalog, identify: d.Identify, markers: d.Markers, playback: d.Playback,
+			query: d.Query, catalog: d.Catalog, identify: d.Identify, markers: d.Markers, planner: d.Planner,
 		},
 		personalHandlers: personalHandlers{query: d.Query, userstate: d.Userstate},
 		playbackHandlers: playbackHandlers{playback: d.Playback, query: d.Query, settings: d.Settings},

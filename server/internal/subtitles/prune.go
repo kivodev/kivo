@@ -79,7 +79,7 @@ func (s *Service) pruneFonts() (int, error) {
 			listed[n] = true
 		}
 	}
-	stored, err := filepath.Glob(filepath.Join(s.deps.CacheDir, fontStore, "*", "*"))
+	stored, err := filepath.Glob(filepath.Join(s.deps.Cache.Dir, fontStore, "*", "*"))
 	if err != nil {
 		return 0, err
 	}

@@ -8,6 +8,7 @@ import (
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -16,27 +17,28 @@ import (
 // last choice comes first, then the user's languages and subtitle mode,
 // then the file's own default flags.
 type Preferences struct {
+	user     id.ID
 	audio    string                 // the base of the preferred audio language; empty means the file's default track
 	subtitle string                 // the base of the preferred subtitle language, or else of the metadata language
 	mode     string                 // one of the users package's subtitle modes
-	Choice   *userstate.TrackChoice // the series' last choice, for an episode
-	Series   id.ID                  // zero unless the work is an episode and the user remembers choices
+	choice   *userstate.TrackChoice // the series' last choice, for an episode
+	series   id.ID                  // zero unless the work is an episode and the user remembers choices
 }
 
 // Preferences returns a user's track preferences. For an episode, when the
 // user remembers choices, it includes the series' last choice. Anything it
 // can't read falls back to the file's defaults.
 func (s *Planner) Preferences(ctx context.Context, user users.User, work id.ID) Preferences {
-	p := Preferences{subtitle: media.BaseLanguage(s.deps.Settings.Get().MetadataLanguage), mode: users.SubtitlesForced}
+	p := Preferences{user: user.ID, subtitle: media.BaseLanguage(s.deps.Settings.Get().MetadataLanguage), mode: users.SubtitlesForced}
 	pb := user.Playback
 	p.audio, p.mode = media.BaseLanguage(pb.AudioLanguage), pb.SubtitleMode
 	if pb.SubtitleLanguage != "" {
 		p.subtitle = media.BaseLanguage(pb.SubtitleLanguage)
 	}
 	series, c, ok, err := s.deps.Userstate.SeriesChoice(ctx, user, work)
-	p.Series = series
+	p.series = series
 	if err == nil && ok {
-		p.Choice = &c
+		p.choice = &c
 	}
 	return p
 }
@@ -61,13 +63,17 @@ type Tracks struct {
 	Audio, Subtitle id.ID
 }
 
-// PreferredTracks is the tracks a play of a file starts with when its
+// preferredTracks is the tracks a play of a file starts with when its
 // request chooses none.
-func PreferredTracks(f catalog.File, p Preferences) Tracks {
+func preferredTracks(tracks []query.Track, p Preferences) Tracks {
 	var audio []delivery.SourceTrack
-	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) == media.Audio {
-			audio = append(audio, delivery.SourceTrack{ID: t.ID, Track: probed(t)})
+	var subs []subTrack
+	for _, t := range tracks {
+		switch t.Media.Kind {
+		case media.Audio:
+			audio = append(audio, delivery.SourceTrack{ID: t.ID, Track: t.Media})
+		case media.Subtitle:
+			subs = append(subs, subTrack{id: t.ID, lang: t.Media.Language, forced: t.Media.Forced, hi: t.Media.HearingImpaired})
 		}
 	}
 	var out Tracks
@@ -76,7 +82,7 @@ func PreferredTracks(f catalog.File, p Preferences) Tracks {
 		i := pickAudio(audio, p)
 		out.Audio, a = audio[i].ID, &audio[i].Track
 	}
-	out.Subtitle = pickSubtitle(f, a, p)
+	out.Subtitle = pickSubtitle(subs, a, p)
 	return out
 }
 
@@ -86,8 +92,8 @@ func PreferredTracks(f catalog.File, p Preferences) Tracks {
 // present, it returns the file's default track.
 func pickAudio(audio []delivery.SourceTrack, p Preferences) int {
 	var langs []string
-	if p.Choice != nil && p.Choice.AudioLanguage != "" {
-		langs = append(langs, p.Choice.AudioLanguage)
+	if p.choice != nil && p.choice.AudioLanguage != "" {
+		langs = append(langs, p.choice.AudioLanguage)
 	}
 	if p.audio != "" {
 		langs = append(langs, p.audio)
@@ -157,8 +163,7 @@ func subtitleTrack(f catalog.File, track id.ID) (subTrack, bool) {
 // language, for the parts spoken in another language. A file's default
 // flag isn't trusted, because mkvmerge sets it on the first track of every
 // kind.
-func pickSubtitle(f catalog.File, audio *media.Track, p Preferences) id.ID {
-	subs := subtitlesOf(f)
+func pickSubtitle(subs []subTrack, audio *media.Track, p Preferences) id.ID {
 	audioLang := ""
 	if audio != nil {
 		audioLang = media.BaseLanguage(audio.Language)
@@ -173,7 +178,7 @@ func pickSubtitle(f catalog.File, audio *media.Track, p Preferences) id.ID {
 	full := func(s subTrack) bool { return !s.forced }
 	forced := func(s subTrack) bool { return s.forced }
 
-	if c := p.Choice; c != nil && c.SubtitleKind != "" {
+	if c := p.choice; c != nil && c.SubtitleKind != "" {
 		switch c.SubtitleKind {
 		case "off":
 			return id.ID{}
@@ -208,11 +213,15 @@ func pickSubtitle(f catalog.File, audio *media.Track, p Preferences) id.ID {
 	return first(audioLang, forced)
 }
 
-// SubtitleChoice describes the language and kind remembered for a series.
-func SubtitleChoice(f catalog.File, track id.ID) (language, kind string, ok bool) {
-	sub, ok := subtitleTrack(f, track)
-	if !ok {
-		return "", "", false
-	}
-	return media.BaseLanguage(sub.lang), sub.kind(), true
+// OffersSubtitle accepts a subtitle from the planned version or zero for off.
+func (c *Plan) OffersSubtitle(track id.ID) bool {
+	_, ok := subtitleTrack(c.Files[0], track)
+	return ok || track.IsZero()
+}
+
+// OffersAudio reports whether the planned version has this audio track.
+func (c *Plan) OffersAudio(track id.ID) bool {
+	return slices.ContainsFunc(c.Files[0].Tracks, func(t catalog.Track) bool {
+		return t.ID == track && media.TrackKind(t.Type) == media.Audio
+	})
 }

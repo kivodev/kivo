@@ -57,7 +57,7 @@ flowchart TB
 
 The server is one Go process (`server/cmd/kivo`). `run` in `server.go` creates the directories, opens the database and passes it to `newServer` in `wiring.go`, which constructs the services and registers background tasks in display order. `run` starts workers and listeners, drains HTTP requests and stops the workers before closing the database. It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
 
-State lives in SQLite, opened by the pure-Go `ncruces/go-sqlite3` driver, so the server builds without cgo and cross-compiles easily. Queries are SQL files compiled by sqlc. Everything that can be rebuilt (artwork, preview thumbnails, extracted subtitles, transcode segments) lives in the cache directory and can be deleted at any time.
+State lives in SQLite, opened by the pure-Go `ncruces/go-sqlite3` driver, so the server builds without cgo and cross-compiles easily. Queries are SQL files compiled by sqlc. Everything that can be rebuilt (artwork, preview thumbnails, extracted subtitles, transcode segments) lives in the cache directory and can be deleted at any time. Artwork, previews, extracted subtitles, and marker fingerprints share a free-space monitor. At startup each service clears only its own unfinished cache writes.
 
 The server's packages live under `server/internal`, one component per package, arranged in layers. A component may import components in its own layer or below, never above, and the imports must stay acyclic:
 
@@ -86,9 +86,9 @@ The main components:
 - **`media`** is the typed interface to media work: probing, keyframe indexes, artwork re-encoding, transcodes and conversions. Its `ffmpeg` subpackage turns those requests into command lines and its `container` subpackage parses MP4 and Matroska.
 - **`transcode`** writes HLS playlists, runs one ffmpeg job per play, handles seeks, paces jobs and stores segments. It also runs download conversions.
 - **`delivery`** decides how to deliver each track from the source, client capabilities, quality limits and available encoders. It depends only on `media` and `id` inside the server.
-- **`mediaplan`** chooses versions and tracks, checks available encoders and prepared subtitles, and builds transcode requests for both live and offline use.
+- **`mediaplan`** chooses versions and tracks, remembers series track choices through `userstate`, checks available encoders, coordinates subtitle extraction for downloads and starts transcodes for both live and offline use.
 - **`playback`** runs live plays, enforces stream limits, authorizes media requests and saves progress.
-- **`downloads`** owns the download table and its background tasks. It queues, prepares, serves and prunes offline files. Neither serving package imports the other in production.
+- **`downloads`** owns the download table and its background tasks. Unfinished downloads stay queued in SQLite. The active worker reports progress and keeps a converted file only when its ready state commits. Neither serving package imports the other in production.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions and sidebar library pins, credentials and sessions, and watch state, lists and each account's Home layout.
 - **`workquery`** defines fields, operators, rule groups and sorting for grids and smart lists. It validates requests and saved JSON. When people merge, it rewrites only person rules and `userstate` saves the changes in the merge transaction.
@@ -109,16 +109,23 @@ The contract is long-lived and grows by addition. Clients treat enum values as o
 
 The native apps are two UI codebases on one Kotlin Multiplatform core (`clients/core`). Everything that must behave the same on every device lives there: the server connection and sign-in, discovery, the play protocol, capability reports, live events, downloads, settings, format words and the main screens' models. The core imports no UI toolkit and no player; each platform implements a handful of small interfaces (the device, the player engine, book audio, the capability probe, download transport, secure storage and, on phones, the Cast link).
 
-Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. A session hands out screen models, each a state flow the screen draws plus the actions it takes:
+Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. Each session exposes `home` for the feed and its layout, `lists` for manual lists and the smart list editor, `library` for browsing, search and detail pages, and `workActions` for card actions that survive navigation. They share one cache of recently seen cards. Live events invalidate that cache for the whole session.
+
+The apps use these screen models and actions.
 
 - **Library grid.** A library's tabs, sort and filters, remembered per device, and its paged grid.
+- **Library search.** Each screen gets a `LibrarySearch`. It waits for typing to pause, cancels obsolete requests and keeps the last answer while fetching the next one. Core groups matches in display order. The apps choose labels and which rows to show.
+- **Smart lists.** `SmartListEditor` loads editable drafts, previews counts, finds field values and saves validated changes. The native forms own navigation and cancel reads when inputs change.
 - **Detail page.** A movie, series, season or episode, with seasons, episodes, versions, track choices and My List.
 - **Video player.** The play controller over the platform's engine, and the screen around it: the next episode, qualities, scrub previews, when the controls hide, and where the player goes when it's done.
+- **Playback options.** The video player and Cast remote expose the tracks, versions and qualities their menus can offer. Downloads keep a fixed version and quality and offer only tracks available on the device.
 - **Book player.** Chapters, speed and the sleep timer.
-- **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops.
-- **Marks.** Played, on a list and out of Continue, which outlive the screen that made them.
+- **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops. A handoff sends the current position, version and tracks. Local playback stops only when the remote accepts the request. Later receiver errors appear on the remote.
+- **Work actions.** A session can change played status, update list membership or remove a title from Continue Watching or Continue Listening. These actions finish even if the user leaves the screen.
 
 A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
+
+Each media load has its own callbacks. Android detaches the Media3 listener and position timer before replacing a load, even when a book reuses its player or the media session briefly retains a video player. Apple replaces the AVPlayer item without interrupting Picture in Picture and ignores callbacks from previous items. Each Now Playing session keeps its command registrations until the player closes.
 
 The core talks to the server through the generated `:openapi` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
 
@@ -229,6 +236,10 @@ The iPhone, iPad and Android phone apps download books, movies and episodes to p
 - **High.** A 1080p conversion aimed at a quality suitable for any screen, keeping surround audio.
 - **Standard.** A smaller 1080p conversion aimed at phone viewing, with stereo audio.
 
+In Core, `Downloads` coordinates the device lifecycle. `DownloadRequests` shares one pending request per server and work across callers. `DownloadSync` reconciles the server queue and recovers missing copies. `DownloadStore` writes each file manifest in a transaction under the same lock used by transfers and availability checks.
+
+For a season or series, Core reads every season before showing a plan. It omits episodes already requested or stored on the device and totals the sizes at each quality available for every remaining playable episode. It submits requests in episode order. An individual refusal leaves later episodes eligible. If the device runs out of space or the server becomes unreachable, Core stops and reports how many requests started, failed or remain unattempted.
+
 The server plans a download the way it plans a play, but always as whole files. It sends the original when the device plays it and it's no larger than the tier allows; otherwise it converts to an MP4 in **one pass**, copying what it can (remuxing when only the container is wrong, copying video and converting audio when that's enough) and encoding video only when it must. Unlike a stream, a conversion aims at a picture quality under the tier's cap rather than filling the cap, so easy material produces smaller files. Subtitles are prepared before a download is ready, so a finished download is complete even if the device goes offline as soon as it has it.
 
 Downloads are a server resource of their own. A download that needs conversion waits in line for the Downloads task, which prepares them in the order they were asked for, at low priority, without counting against the server's transcode limit. Each download reports whether it's waiting or preparing, with its progress and time left. Converted files are kept until the app has them or no longer wants them, or for a limited time.
@@ -257,9 +268,9 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 ### HDR tone mapping and hardware acceleration
 
-At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
+At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. The startup check in `cmd/kivo` reports hardware and configuration problems to the activity feed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
-The planner chooses an accelerator and names the device in the transcode request. Plays and downloads share `mediaplan.Planner.RunTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
+The planner chooses an accelerator and names the device in the transcode request. The planner opens streams with `OpenStream` and converts downloads with `ConvertDownload`. If an accelerator is busy or fails at startup, the planner records the failure, rebuilds the plan for the CPU and retries once. A failure later in the play falls back through the client's fallback request.
 
 HDR sources are tone-mapped to SDR for transcodes, on the GPU when the accelerator supports it and on the CPU otherwise, all to the same target. A Dolby Vision file plays as Dolby Vision on a device that lists its profile, and otherwise by its base layer where that layer is HDR10, HLG or SDR. Profile 7, which can't be rewritten to a single-layer profile, is stripped to HDR10 when its video is copied.
 

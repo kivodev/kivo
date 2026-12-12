@@ -44,10 +44,9 @@ final class PlayerHost {
     /// A TV connected while the player plays: the TV carries on from here,
     /// and the player's screen becomes the remote.
     private func handOffToCast() {
-        guard let model, let handoff = model.handoff else { return }
+        guard let model, model.handOffToCast() else { return }
         model.close()
         self.model = nil
-        server.cast.cast(handoff.choice, at: handoff.positionMs)
     }
 
     /// The Cast menu's Stop casting, which happens once the menu has closed,

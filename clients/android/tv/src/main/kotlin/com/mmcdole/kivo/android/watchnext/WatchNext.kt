@@ -75,7 +75,7 @@ object WatchNext {
     /** Puts [session]'s Continue Watching in the row, in its order, and takes out what's no longer in it. */
     suspend fun publish(context: Context, session: KivoSession) {
         // The server didn't answer: the row stays as it was until the next refresh.
-        val home = session.library.home(HomeRowKind.ContinueWatching).answer() ?: return
+        val home = session.home.feed(HomeRowKind.ContinueWatching).answer() ?: return
         // A work in progress continues; a series' next episode is next.
         val wanted = home.rows.filter { it.kind == HomeRowKind.ContinueWatching }.flatMap { it.items }.map {
             it to if (it.userState?.positionMs != null) WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE else WatchNextPrograms.WATCH_NEXT_TYPE_NEXT

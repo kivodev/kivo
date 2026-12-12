@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/delivery"
@@ -24,14 +25,16 @@ import (
 // Deps provides the catalog, user preferences and media capabilities used during planning.
 type Deps struct {
 	Catalog      *catalog.Catalog
+	Users        *users.Service
 	Userstate    *userstate.Service
 	Settings     *config.Store
 	Subtitles    *subtitles.Service
 	Transcoder   *transcode.Transcoder
 	Accelerators Accelerators
+	Problems     activity.ProblemSink
 }
 
-// Planner resolves versions and tracks without starting a play or a conversion.
+// Planner selects media and runs the transcodes a plan requires.
 type Planner struct{ deps Deps }
 
 // New returns a planner shared by live plays and offline downloads.
@@ -236,7 +239,7 @@ func (s *Planner) buildSource(ctx context.Context, first catalog.File, r Selecti
 	if r.SubtitleTrack != nil {
 		subID = *r.SubtitleTrack
 	} else {
-		subID = pickSubtitle(first, mediaTracks(src.Audio), prefs)
+		subID = pickSubtitle(subtitlesOf(first), mediaTracks(src.Audio), prefs)
 	}
 	st := s.styledOf(ctx, first)
 	for _, sub := range subtitleSources(first) {

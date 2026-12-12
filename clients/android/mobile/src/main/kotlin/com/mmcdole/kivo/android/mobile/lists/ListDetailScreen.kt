@@ -179,7 +179,7 @@ fun ListScreen(session: ServerSession, id: String, name: String, nav: MobileNav)
                                 item { Message(emptyMessage(smart), null, Modifier.height(400.dp)) }
                             }
                         } else {
-                            WorkMenuHost({ action, menu -> nav.handle(action, menu, model.marks) }) { openMenu ->
+                            WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }) { openMenu ->
                                 PagedGrid(model.pager, grid, columns, PaddingValues(horizontal = space(4), vertical = space(2))) { _, item ->
                                     val work = (item as? GridItem.Work)?.work
                                     WorkCard(

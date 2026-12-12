@@ -27,6 +27,7 @@ import (
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/previews"
+	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/transcode"
@@ -314,12 +315,13 @@ func New(t *testing.T, free uint64) *Fixture {
 	if f.Transcoder, err = transcode.New(transcode.Deps{Media: f.Media, Dir: f.TranscodeDir, Downloads: filepath.Join(t.TempDir(), "downloads")}, opt); err != nil {
 		t.Fatal(err)
 	}
-	f.Markers = markers.New(f.Builder.DB, markers.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, CacheDir: t.TempDir()})
 	f.Cache, f.SubDir, f.Extractions = t.TempDir(), t.TempDir(), &ExtractMedia{}
+	cache := cachedir.New(f.Cache)
+	f.Markers = markers.New(f.Builder.DB, markers.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, Cache: cache})
 	f.Subtitles = subtitles.New(f.Builder.DB, subtitles.Deps{
-		Catalog: f.Builder.Catalog, Settings: f.Cfg, Media: f.Extractions, Tasks: f.Requested, CacheDir: f.Cache, SubtitleDir: f.SubDir,
+		Catalog: f.Builder.Catalog, Settings: f.Cfg, Media: f.Extractions, Tasks: f.Requested, Cache: cache, SubtitleDir: f.SubDir,
 	})
-	f.Previews = previews.New(f.Builder.DB, previews.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, CacheDir: f.Cache})
+	f.Previews = previews.New(f.Builder.DB, previews.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, Cache: cache})
 	_, f.Folder = f.Builder.Library(catalog.Movies)
 	return f
 }
@@ -501,9 +503,19 @@ type Discard struct{}
 
 func (Discard) Enqueue(string, ...id.ID) {}
 
+// Detail loads the work page as seen by the viewer.
+func (f *Fixture) Detail(v users.Viewer, work id.ID) *query.WorkDetail {
+	f.T.Helper()
+	d, err := query.New(f.Builder.DB).Detail(ctx, v, work)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	return &d
+}
+
 // Planner builds a planner with the fixture's current transcoder.
 func (f *Fixture) Planner() *mediaplan.Planner {
-	return mediaplan.New(mediaplan.Deps{Catalog: f.Builder.Catalog, Userstate: f.State, Settings: f.Cfg, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Accelerators: f.Accel})
+	return mediaplan.New(mediaplan.Deps{Users: f.Users, Catalog: f.Builder.Catalog, Userstate: f.State, Settings: f.Cfg, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Accelerators: f.Accel, Problems: f.Activity.RecordProblem})
 }
 
 // TwoVersions returns a film and a smaller version with Japanese audio and English subtitles.
@@ -520,4 +532,18 @@ func (f *Fixture) TwoVersions() (catalogtest.Item, id.ID, id.ID, id.ID) {
 		media.Track{Index: 3, Kind: media.Subtitle, Codec: "subrip", Language: "eng"},
 	)
 	return m, smallVersion, f.Stream(small, 2), f.Stream(small, 3)
+}
+
+// HasProblem reports whether the activity feed recorded the given problem.
+func (f *Fixture) HasProblem(code string) bool {
+	events, _, err := f.Activity.List(f.T.Context(), "", activity.Position{}, 20)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	for _, e := range events {
+		if e.Kind == activity.ProblemRaised && e.Code == code {
+			return true
+		}
+	}
+	return false
 }

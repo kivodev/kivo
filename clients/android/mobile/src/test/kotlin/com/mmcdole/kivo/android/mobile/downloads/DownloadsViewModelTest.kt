@@ -8,6 +8,7 @@ import com.mmcdole.kivo.android.mobile.player.FakeEngine
 import com.mmcdole.kivo.android.mobile.player.PlayerViewModel
 import com.mmcdole.kivo.android.mobile.refuse
 import com.mmcdole.kivo.android.mobile.reply
+import com.mmcdole.kivo.android.mobile.work
 import watch.kivo.player.api.models.Download
 import watch.kivo.player.api.models.DownloadDelivery
 import watch.kivo.player.api.models.DownloadEstimate
@@ -20,14 +21,15 @@ import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
-import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryList
+import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.downloads.DownloadStart
 import watch.kivo.player.core.downloads.DownloadStatus
 import watch.kivo.player.core.downloads.DownloadTransport
 import watch.kivo.player.core.downloads.TransferEvent
 import watch.kivo.player.core.downloads.TransferRequest
 import watch.kivo.player.core.downloads.done
+import watch.kivo.player.core.downloads.downloadProblem
 import watch.kivo.player.core.downloads.showProgress
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.PlayerStatus
@@ -243,29 +245,70 @@ class DownloadsViewModelTest : CoreTest() {
         assertEquals(PlayerExit.Back, awaitValue(gone.state) { it.screen.exit != null }.screen.exit)
     }
 
+    private val season = work("s1", "Season 1", WorkKind.Season)
+
+    private fun episodes() {
+        server.get("/api/v1/works/s1/children", WorkSummaryList.serializer()) {
+            WorkSummaryList(listOf(work("e1", kind = WorkKind.Episode), work("e2", kind = WorkKind.Episode)))
+        }
+    }
+
     @Test
     fun episodeBatchContinuesPastPerEpisodeRefusalAndReportsFirstProblem() {
-        val season = WorkSummary("s1", WorkKind.Season, "Season 1", MatchState.Matched, available = true, images = WorkImages())
-        server.get("/api/v1/works/s1/children", WorkSummaryList.serializer()) {
-            WorkSummaryList(
-                listOf(
-                    WorkSummary("e1", WorkKind.Episode, "Episode 1", MatchState.Matched, available = true, images = WorkImages()),
-                    WorkSummary("e2", WorkKind.Episode, "Episode 2", MatchState.Matched, available = true, images = WorkImages()),
-                ),
-            )
-        }
+        episodes()
         refusedWork = "e1"
-        val session = signIn()
+        val downloads = signIn().downloads!!
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         try {
-            val work = WorkDownloads(session.downloads!!, session.library, flowOf(null), flowOf(DownloadQuality.Standard), scope)
-            work.chooseEpisodes(season, listOf(season))
-            awaitValue(work.state) { it.episodes?.estimates?.size == 2 }
+            val model = WorkDownloads(downloads, flowOf(null), flowOf(DownloadQuality.Standard), scope)
+            model.chooseEpisodes(season, listOf(season))
+            val plan = assertNotNull(awaitValue(model.state) { it.episodes?.plan != null }.episodes?.plan)
+            assertEquals(2, plan.count)
+            assertEquals(8_000_000_000L, plan.options.single { it.quality == DownloadQuality.Original }.sizeBytes)
 
-            work.downloadEpisodes("standard")
-            val reported = awaitValue(work.state) { it.problem != null && "e2" in it.downloaded }
-            assertNotNull(reported.problem)
-            assertTrue("e2" in reported.downloaded, "remaining episode still downloaded after e1 was refused")
+            val waiting = CompletableDeferred<Unit>().also { gate = it }
+            model.downloadEpisodes(DownloadQuality.Standard)
+            awaitValue(model.state) { it.asking && it.episodes == null }
+            model.chooseEpisodes(null, listOf(season))
+            waiting.complete(Unit)
+            val reported = awaitValue(model.state) { it.problem != null && !it.asking }
+            assertEquals(null, reported.episodes)
+            val problem = assertNotNull(reported.problem)
+            val batch = assertNotNull(problem.batch)
+            assertEquals(1, batch.started)
+            assertEquals(1, batch.failed)
+            assertEquals(0, batch.remaining)
+            assertEquals(Display.downloadProblem(assertNotNull(batch.problem)), problem.message)
+            awaitValue(downloads.items) { items -> items.any { it.workId == "e2" } }
+
+            model.problemSeen()
+            model.chooseEpisodes(null, listOf(season))
+            awaitValue(model.state) { it.problem == null && it.episodes?.plan?.count == 1 }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun seriesSheetTracksNewDownloadsUntilAllEpisodesAreHere() {
+        episodes()
+        val downloads = signIn().downloads!!
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val model = WorkDownloads(downloads, flowOf(null), flowOf(DownloadQuality.Standard), scope)
+            model.chooseEpisodes(null, listOf(season))
+            awaitValue(model.state) { it.episodes?.plan?.count == 2 }
+            runBlocking { downloads.download(PlayChoice("e1")) }
+            val updated = awaitValue(model.state) { it.episodes?.plan?.count == 1 }
+            assertEquals(4_000_000_000L, updated.episodes!!.plan!!.options.single { it.quality == DownloadQuality.Original }.sizeBytes)
+
+            runBlocking { downloads.download(PlayChoice("e2")) }
+            val empty = awaitValue(model.state) { it.episodes?.plan?.count == 0 }
+            val plan = assertNotNull(empty.episodes?.plan)
+            assertTrue(plan.hasPlayable)
+            assertTrue(plan.options.isEmpty())
+            model.closeEpisodes()
+            awaitValue(model.state) { it.episodes == null }
         } finally {
             scope.cancel()
         }
