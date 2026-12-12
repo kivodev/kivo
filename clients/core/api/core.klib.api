@@ -2401,8 +2401,6 @@ final class watch.kivo.player.core.session/KivoSession { // watch.kivo.player.co
         final fun <get-link>(): watch.kivo.player.core.session/SessionLink // watch.kivo.player.core.session/KivoSession.link.<get-link>|<get-link>(){}[0]
     final val lists // watch.kivo.player.core.session/KivoSession.lists|{}lists[0]
         final fun <get-lists>(): watch.kivo.player.core.session/SessionLists // watch.kivo.player.core.session/KivoSession.lists.<get-lists>|<get-lists>(){}[0]
-    final val marks // watch.kivo.player.core.session/KivoSession.marks|{}marks[0]
-        final fun <get-marks>(): watch.kivo.player.core.session/WorkMarks // watch.kivo.player.core.session/KivoSession.marks.<get-marks>|<get-marks>(){}[0]
     final val playback // watch.kivo.player.core.session/KivoSession.playback|{}playback[0]
         final fun <get-playback>(): watch.kivo.player.core.session/SessionPlayback // watch.kivo.player.core.session/KivoSession.playback.<get-playback>|<get-playback>(){}[0]
     final val savedServer // watch.kivo.player.core.session/KivoSession.savedServer|{}savedServer[0]
@@ -2413,6 +2411,8 @@ final class watch.kivo.player.core.session/KivoSession { // watch.kivo.player.co
         final fun <get-unreachable>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // watch.kivo.player.core.session/KivoSession.unreachable.<get-unreachable>|<get-unreachable>(){}[0]
     final val user // watch.kivo.player.core.session/KivoSession.user|{}user[0]
         final fun <get-user>(): kotlinx.coroutines.flow/StateFlow<watch.kivo.player.core.server/SignedInUser?> // watch.kivo.player.core.session/KivoSession.user.<get-user>|<get-user>(){}[0]
+    final val workActions // watch.kivo.player.core.session/KivoSession.workActions|{}workActions[0]
+        final fun <get-workActions>(): watch.kivo.player.core.session/SessionWorkActions // watch.kivo.player.core.session/KivoSession.workActions.<get-workActions>|<get-workActions>(){}[0]
 
     final fun authorization(kotlin/String): kotlin/String? // watch.kivo.player.core.session/KivoSession.authorization|authorization(kotlin.String){}[0]
     final fun close() // watch.kivo.player.core.session/KivoSession.close|close(){}[0]
@@ -2743,6 +2743,15 @@ final class watch.kivo.player.core.session/SessionState { // watch.kivo.player.c
     final fun toString(): kotlin/String // watch.kivo.player.core.session/SessionState.toString|toString(){}[0]
 }
 
+final class watch.kivo.player.core.session/SessionWorkActions { // watch.kivo.player.core.session/SessionWorkActions|null[0]
+    final val problems // watch.kivo.player.core.session/SessionWorkActions.problems|{}problems[0]
+        final fun <get-problems>(): kotlinx.coroutines.flow/SharedFlow<watch.kivo.player.core/RequestProblem> // watch.kivo.player.core.session/SessionWorkActions.problems.<get-problems>|<get-problems>(){}[0]
+
+    final fun removeFromContinue(kotlin/String) // watch.kivo.player.core.session/SessionWorkActions.removeFromContinue|removeFromContinue(kotlin.String){}[0]
+    final fun setOnList(kotlin/String, kotlin/String, kotlin/Boolean) // watch.kivo.player.core.session/SessionWorkActions.setOnList|setOnList(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
+    final fun setPlayed(kotlin/String, kotlin/Boolean) // watch.kivo.player.core.session/SessionWorkActions.setPlayed|setPlayed(kotlin.String;kotlin.Boolean){}[0]
+}
+
 final class watch.kivo.player.core.session/SignedInDevice { // watch.kivo.player.core.session/SignedInDevice|null[0]
     constructor <init>(kotlin/String, kotlin/String, watch.kivo.player.api.models/SessionKind, watch.kivo.player.api.models/ClientPlatform?, kotlin/Long, kotlin/Boolean) // watch.kivo.player.core.session/SignedInDevice.<init>|<init>(kotlin.String;kotlin.String;watch.kivo.player.api.models.SessionKind;watch.kivo.player.api.models.ClientPlatform?;kotlin.Long;kotlin.Boolean){}[0]
 
@@ -2823,15 +2832,6 @@ final class watch.kivo.player.core.session/VideoPlayer { // watch.kivo.player.co
     final fun togglePlay() // watch.kivo.player.core.session/VideoPlayer.togglePlay|togglePlay(){}[0]
     final fun userActivity() // watch.kivo.player.core.session/VideoPlayer.userActivity|userActivity(){}[0]
     final suspend fun addSubtitle(kotlin/String) // watch.kivo.player.core.session/VideoPlayer.addSubtitle|addSubtitle(kotlin.String){}[0]
-}
-
-final class watch.kivo.player.core.session/WorkMarks { // watch.kivo.player.core.session/WorkMarks|null[0]
-    final val problems // watch.kivo.player.core.session/WorkMarks.problems|{}problems[0]
-        final fun <get-problems>(): kotlinx.coroutines.flow/SharedFlow<watch.kivo.player.core/RequestProblem> // watch.kivo.player.core.session/WorkMarks.problems.<get-problems>|<get-problems>(){}[0]
-
-    final fun removeFromContinue(kotlin/String) // watch.kivo.player.core.session/WorkMarks.removeFromContinue|removeFromContinue(kotlin.String){}[0]
-    final fun setOnList(kotlin/String, kotlin/String, kotlin/Boolean) // watch.kivo.player.core.session/WorkMarks.setOnList|setOnList(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
-    final fun setPlayed(kotlin/String, kotlin/Boolean) // watch.kivo.player.core.session/WorkMarks.setPlayed|setPlayed(kotlin.String;kotlin.Boolean){}[0]
 }
 
 final class watch.kivo.player.core.session/WorkPage { // watch.kivo.player.core.session/WorkPage|null[0]

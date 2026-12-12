@@ -31,7 +31,7 @@ class LibraryViewModel(session: KivoSession, libraryId: String, oneOffSort: Grid
 
     val state: StateFlow<LibraryGridState> get() = grid.state
 
-    val marks = session.marks
+    val workActions = session.workActions
 
     /** Reads the grid again in place, as a pull to refresh does; returns once its first page answers. */
     suspend fun refresh() {

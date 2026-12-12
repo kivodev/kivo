@@ -103,7 +103,7 @@ The contract is long-lived and grows by addition. Clients treat enum values as o
 
 The native apps are two UI codebases on one Kotlin Multiplatform core (`clients/core`). Everything that must behave the same on every device lives there: the server connection and sign-in, discovery, the play protocol, capability reports, live events, downloads, settings, format words and the main screens' models. The core imports no UI toolkit and no player; each platform implements a handful of small interfaces (the device, the player engine, book audio, the capability probe, download transport, secure storage and, on phones, the Cast link).
 
-Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. Each session exposes `home` for the feed and its layout, `lists` for manual lists and the smart list editor, `library` for browsing, search and detail pages, and `marks` for card actions that survive navigation. They share one cache of recently seen cards. Live events invalidate that cache for the whole session.
+Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. Each session exposes `home` for the feed and its layout, `lists` for manual lists and the smart list editor, `library` for browsing, search and detail pages, and `workActions` for card actions that survive navigation. They share one cache of recently seen cards. Live events invalidate that cache for the whole session.
 
 The apps use these screen models and actions.
 
@@ -115,7 +115,7 @@ The apps use these screen models and actions.
 - **Playback options.** The video player and Cast remote expose the tracks, versions and qualities their menus can offer. Downloads keep a fixed version and quality and offer only tracks available on the device.
 - **Book player.** Chapters, speed and the sleep timer.
 - **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops. A handoff sends the current position, version and tracks. Local playback stops only when the remote accepts the request. Later receiver errors appear on the remote.
-- **Marks.** Played, on a list and out of Continue, which outlive the screen that made them.
+- **Work actions.** A session can change played status, update list membership or remove a title from Continue Watching or Continue Listening. These actions finish even if the user leaves the screen.
 
 A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
 

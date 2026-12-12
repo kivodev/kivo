@@ -2328,12 +2328,12 @@ public final class watch/kivo/player/core/session/KivoSession {
 	public final fun getLibrary ()Lwatch/kivo/player/core/session/SessionLibrary;
 	public final fun getLink ()Lwatch/kivo/player/core/session/SessionLink;
 	public final fun getLists ()Lwatch/kivo/player/core/session/SessionLists;
-	public final fun getMarks ()Lwatch/kivo/player/core/session/WorkMarks;
 	public final fun getPlayback ()Lwatch/kivo/player/core/session/SessionPlayback;
 	public final fun getSavedServer ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getUnreachable ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getUser ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getWorkActions ()Lwatch/kivo/player/core/session/SessionWorkActions;
 	public final fun imageUrl (Ljava/lang/String;I)Ljava/lang/String;
 	public final fun isSignedIn ()Z
 	public final fun mediaUrl (Ljava/lang/String;)Ljava/lang/String;
@@ -2704,6 +2704,13 @@ public final class watch/kivo/player/core/session/SessionState {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class watch/kivo/player/core/session/SessionWorkActions {
+	public final fun getProblems ()Lkotlinx/coroutines/flow/SharedFlow;
+	public final fun removeFromContinue (Ljava/lang/String;)V
+	public final fun setOnList (Ljava/lang/String;Ljava/lang/String;Z)V
+	public final fun setPlayed (Ljava/lang/String;Z)V
+}
+
 public final class watch/kivo/player/core/session/SignedInDevice {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lwatch/kivo/player/api/models/SessionKind;Lwatch/kivo/player/api/models/ClientPlatform;JZ)V
 	public final fun component1 ()Ljava/lang/String;
@@ -2771,13 +2778,6 @@ public final class watch/kivo/player/core/session/VideoPlayer {
 	public final fun toggleControls ()V
 	public final fun togglePlay ()V
 	public final fun userActivity ()V
-}
-
-public final class watch/kivo/player/core/session/WorkMarks {
-	public final fun getProblems ()Lkotlinx/coroutines/flow/SharedFlow;
-	public final fun removeFromContinue (Ljava/lang/String;)V
-	public final fun setOnList (Ljava/lang/String;Ljava/lang/String;Z)V
-	public final fun setPlayed (Ljava/lang/String;Z)V
 }
 
 public final class watch/kivo/player/core/session/WorkPage {

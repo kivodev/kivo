@@ -47,7 +47,7 @@ import kotlin.time.Duration.Companion.seconds
  * or leaving it for another ([close]); every app has one at a time, made by
  * [KivoClient]. It holds where the server is reached and whether it answers
  * ([unreachable]), and what the app does with it, by area: [home], [library], [lists],
- * [marks], the user's account ([account]), playing here
+ * [workActions], the user's account ([account]), playing here
  * ([playback]), casting ([cast]), Link a device ([link]) and this server's
  * [downloads]. Its reads are Flows of [Load] that read again as the live
  * events say and ask again while the server can't be reached.
@@ -121,7 +121,7 @@ class KivoSession internal constructor(
     val home = SessionHome(connection, invalidations, seen)
     val lists = SessionLists(connection, invalidations, seen, scope)
     val library = SessionLibrary(connection, invalidations, seen, lists.myListId, scope, core.device.preferences, core.savedGrids)
-    val marks = WorkMarks(connection, lists, seen, scope)
+    val workActions = SessionWorkActions(connection, lists, seen, scope)
 
     /** The signed-in user's account: their preferences, password and signed-in devices. */
     val account = SessionAccount(connection, core.autoplay, library::rereadLibraries, scope)

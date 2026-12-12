@@ -160,7 +160,7 @@ fun MainScreen(session: ServerSession, onExit: () -> Unit) {
     // A mark a card or page made that failed says so once, over any screen.
     val context = LocalContext.current
     LaunchedEffect(session) {
-        session.session.marks.problems.collect { Toast.makeText(context, Display.problem(it), Toast.LENGTH_SHORT).show() }
+        session.session.workActions.problems.collect { Toast.makeText(context, Display.problem(it), Toast.LENGTH_SHORT).show() }
     }
 
     // A Watch Next program opens its work's page over Home.

@@ -52,7 +52,7 @@ val WorkList.isManual: Boolean get() = kind == ListKind.Manual
 /** The Lists tab: the lists with their first works, read again as they change and on a pull to refresh. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListsViewModel(private val session: KivoSession) : ViewModel() {
-    val marks = session.marks
+    val workActions = session.workActions
     private val refreshes = MutableStateFlow(0)
     private val refreshing = MutableStateFlow(false)
 
@@ -94,7 +94,7 @@ class ListViewModel(private val session: KivoSession, private val listId: String
     /** The grid, which the paged grid reads and asks pages of as they come into view. */
     val pager: GridPager = session.lists.grid(listId, null, GridSettleMs)
 
-    val marks = session.marks
+    val workActions = session.workActions
 
     private val mutableProblem = MutableStateFlow<RequestProblem?>(null)
 
@@ -248,7 +248,7 @@ class AddToListViewModel(private val session: KivoSession, private val workId: S
         load.getOrNull()?.let { read -> held.value = read.listIds.orEmpty().toSet() }
     }
 
-    /** The lists, My List first, with the work's marks; null until both are read. */
+    /** The lists, My List first, with membership for this work. Null until both are read. */
     val choices: StateFlow<List<ListChoice>?> = combine(session.lists.all(), work, held) { lists, _, held ->
         if (held == null) null else lists.getOrNull()?.filter { it.kind == ListKind.Manual }?.map { ListChoice(it, it.id in held) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)

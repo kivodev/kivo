@@ -835,7 +835,7 @@ class KivoSessionTest {
     }
 
     @Test
-    fun homeAndListPreviewsShareCardsWithDetailPagesAndMarks() = runTest {
+    fun homeAndListPreviewsShareCardsWithDetailPagesAndWorkActions() = runTest {
         val h = Harness(this)
         h.servers.server("home.test", info("server-1"))
         val movie = WorkSummary("m1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages())
@@ -853,7 +853,7 @@ class KivoSessionTest {
         assertEquals(movie, session.library.known("m1"))
         assertEquals(other, session.library.known("m2"))
 
-        assertEquals(Done.Ok(Unit), session.marks.dismissFromContinue("m1"))
+        assertEquals(Done.Ok(Unit), session.workActions.dismissFromContinue("m1"))
         assertNull(session.library.known("m1"))
         assertEquals(other, session.library.known("m2"))
     }

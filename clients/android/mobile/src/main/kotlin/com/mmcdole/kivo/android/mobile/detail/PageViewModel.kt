@@ -34,7 +34,7 @@ class PageViewModel<T : Any>(
 ) : ViewModel() {
     private val retries = MutableStateFlow(0)
 
-    val marks = session.marks
+    val workActions = session.workActions
 
     private val initial = PageUiState<T>(name, image)
 

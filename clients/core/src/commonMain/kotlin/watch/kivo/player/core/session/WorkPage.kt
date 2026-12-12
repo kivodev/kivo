@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
  * shown at once from its card or what the session read of it, then as
  * read; a series' seasons, the one open and its episodes; an episode's
  * season's episodes; the play choices; and whether it's on My List. Every
- * read follows the live events, so a mark made through [KivoSession.marks]
+ * read follows the live events, so a change made through [KivoSession.workActions]
  * shows once the server has it.
  *
  * A season's page is its series', open on that season: one known as a

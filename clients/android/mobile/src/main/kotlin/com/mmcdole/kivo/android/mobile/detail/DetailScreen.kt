@@ -142,7 +142,7 @@ fun DetailScreen(session: ServerSession, id: String, seasonId: String?, seasonNu
         }
         return
     }
-    WorkMenuHost({ action, menu -> nav.handle(action, menu, model.marks) }, seriesPage = head.id.takeIf { head.kind == WorkKind.Series }) { openMenu ->
+    WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }, seriesPage = head.id.takeIf { head.kind == WorkKind.Series }) { openMenu ->
         DetailPage(head, state, model, nav, openMenu)
     }
 }

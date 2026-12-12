@@ -17,7 +17,7 @@ import watch.kivo.player.core.server.ServerConnection
 /** Card actions run in the session scope so they survive navigation.
  * Live events update the screens. Failures are reported once through [problems].
  */
-class WorkMarks internal constructor(
+class SessionWorkActions internal constructor(
     private val connection: ServerConnection,
     private val lists: SessionLists,
     private val seen: Known,
@@ -25,16 +25,16 @@ class WorkMarks internal constructor(
 ) {
     private val failures = MutableSharedFlow<RequestProblem>(extraBufferCapacity = 8)
 
-    /** Each failed mark's problem, once, to whichever collector there is then; none keeps it. */
+    /** Failures are delivered to active collectors only. */
     val problems: SharedFlow<RequestProblem> = failures.asSharedFlow()
 
-    fun setPlayed(workId: String, played: Boolean) = mark { updatePlayed(workId, played) }
+    fun setPlayed(workId: String, played: Boolean) = launchChange { updatePlayed(workId, played) }
 
-    fun setOnList(listId: String, workId: String, on: Boolean) = mark {
+    fun setOnList(listId: String, workId: String, on: Boolean) = launchChange {
         if (on) lists.add(listId, workId) else lists.remove(listId, workId)
     }
 
-    fun removeFromContinue(workId: String) = mark { dismissFromContinue(workId) }
+    fun removeFromContinue(workId: String) = launchChange { dismissFromContinue(workId) }
 
     internal suspend fun updatePlayed(workId: String, played: Boolean): Done<UserState> =
         done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result().also { seen.forgetWork(workId) } }
@@ -43,7 +43,7 @@ class WorkMarks internal constructor(
     internal suspend fun dismissFromContinue(workId: String): Done<Unit> =
         done { connection.works.removeFromContinue(workId).check().also { seen.forgetWork(workId) } }
 
-    private fun mark(change: suspend () -> Done<*>) {
+    private fun launchChange(change: suspend () -> Done<*>) {
         scope.launch { change().problemOrNull()?.let(failures::tryEmit) }
     }
 }

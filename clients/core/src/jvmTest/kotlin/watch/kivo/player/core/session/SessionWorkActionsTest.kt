@@ -32,10 +32,9 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Changes answer with Done rather than throwing, and the marks a card makes
-// tell each failure once, against a server answered by Ktor's mock engine.
+// Actions return Done and report each failure once to active collectors.
 
-class WorkMarksTest {
+class SessionWorkActionsTest {
     private val played = UserState(played = true)
 
     private suspend fun TestScope.signedIn(): Pair<Harness, KivoSession> {
@@ -50,7 +49,7 @@ class WorkMarksTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { json(UserState.serializer(), played) }
 
-        val done = session.marks.updatePlayed("m1", true)
+        val done = session.workActions.updatePlayed("m1", true)
 
         assertEquals(Done.Ok(played), done)
         assertEquals(played, done.getOrNull())
@@ -82,21 +81,21 @@ class WorkMarksTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/remove-from-continue") { empty() }
 
-        assertEquals(Done.Ok(Unit), session.marks.dismissFromContinue("e1"))
+        assertEquals(Done.Ok(Unit), session.workActions.dismissFromContinue("e1"))
     }
 
     @Test
-    fun aFailedMarkIsToldOnceAndOneThatWorksIsntToldAtAll() = runTest {
+    fun aFailedActionIsToldOnceAndOneThatWorksIsntToldAtAll() = runTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { problem(HttpStatusCode.NotFound, "notFound") }
         h.servers.on("home.test", "PATCH", "/api/v1/works/m2/user-state") { json(UserState.serializer(), played) }
         h.servers.on("home.test", "POST", "/api/v1/lists/my/works") { throw IOException("no route to host") }
         val told = CopyOnWriteArrayList<RequestProblem>()
-        val listening = launch(start = CoroutineStart.UNDISPATCHED) { session.marks.problems.collect { told += it } }
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) { session.workActions.problems.collect { told += it } }
 
-        session.marks.setPlayed("m1", true)
-        session.marks.setPlayed("m2", true)
-        session.marks.setOnList("my", "m2", on = true)
+        session.workActions.setPlayed("m1", true)
+        session.workActions.setPlayed("m2", true)
+        session.workActions.setOnList("my", "m2", on = true)
         withContext(Dispatchers.Default) {
             while (told.size < 2) delay(10)
             // Long enough for a third, were one coming.
@@ -111,20 +110,20 @@ class WorkMarksTest {
     }
 
     @Test
-    fun aFailedMarkWithNoOneListeningIsntToldLater() = runTest {
+    fun aFailedActionWithNoOneListeningIsntToldLater() = runTest {
         val (h, session) = signedIn()
         val answered = CompletableDeferred<Unit>()
         h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/remove-from-continue") {
             answered.complete(Unit)
             problem(HttpStatusCode.NotFound, "notFound")
         }
-        session.marks.removeFromContinue("e1")
+        session.workActions.removeFromContinue("e1")
         answered.await()
         withContext(Dispatchers.Default) { delay(100) }
 
         h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { throw IOException("no route to host") }
-        val next = async(start = CoroutineStart.UNDISPATCHED) { session.marks.problems.take(1).toList() }
-        session.marks.setPlayed("m1", false)
+        val next = async(start = CoroutineStart.UNDISPATCHED) { session.workActions.problems.take(1).toList() }
+        session.workActions.setPlayed("m1", false)
 
         assertEquals(listOf<RequestProblem>(RequestProblem.Unreachable), next.await())
     }
@@ -142,9 +141,9 @@ class WorkMarksTest {
     fun theFirstProblemsCollectorGetsIt() = runTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "DELETE", "/api/v1/lists/my/works/m1") { problem(HttpStatusCode.Forbidden, "forbidden") }
-        val first = async(start = CoroutineStart.UNDISPATCHED) { session.marks.problems.first() }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { session.workActions.problems.first() }
 
-        session.marks.setOnList("my", "m1", on = false)
+        session.workActions.setOnList("my", "m1", on = false)
 
         assertEquals("forbidden", first.await().code)
     }

@@ -46,7 +46,7 @@ class DetailViewModel(
 ) : ViewModel() {
     val page: WorkPage = session.library.workPage(id, openOn = openOn)
 
-    val marks = session.marks
+    val workActions = session.workActions
 
     /** The server's name, for a page that can't reach it. */
     val serverName: String = session.savedServer.value.name
@@ -64,11 +64,11 @@ class DetailViewModel(
     val state: StateFlow<DetailUiState> = combine(page.state, downloads?.state ?: flowOf(null), ::DetailUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DetailUiState(page.state.value))
 
-    fun setPlayed(work: WorkSummary, played: Boolean) = marks.setPlayed(work.id, played)
+    fun setPlayed(work: WorkSummary, played: Boolean) = workActions.setPlayed(work.id, played)
 
     /** Adds [work] to My List or takes it off; the live event redraws the page. */
     fun setOnMyList(work: WorkSummary, on: Boolean) {
-        page.state.value.myListId?.let { marks.setOnList(it, work.id, on) }
+        page.state.value.myListId?.let { workActions.setOnList(it, work.id, on) }
     }
 
     override fun onCleared() {

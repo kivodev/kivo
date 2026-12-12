@@ -78,7 +78,7 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
         if (seriesId != null && (screen as? Screen.Work)?.id != seriesId) add(Choice("series", stringResource(R.string.go_to_series)))
         if (screen !is Screen.Library && libraryId != null) add(Choice("library", stringResource(R.string.go_to_library)))
     }
-    val marks = session.session.marks
+    val workActions = session.session.workActions
     ChoicePanel(
         title = listOfNotNull(cardTitle(work), work.episode?.let(Display::episodeCode)).joinToString(" · "),
         choices = choices,
@@ -88,9 +88,9 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
             when (id) {
                 "play" -> navigator.push(Screen.Player(work.id))
                 "fromStart" -> navigator.push(Screen.Player(work.id, fromStart = true))
-                "played" -> marks.setPlayed(work.id, !played)
-                "removeFromList" -> openList?.let { list -> marks.setOnList(list.id, work.id, on = false) }
-                "removeFromContinue" -> marks.removeFromContinue(work.id)
+                "played" -> workActions.setPlayed(work.id, !played)
+                "removeFromList" -> openList?.let { list -> workActions.setOnList(list.id, work.id, on = false) }
+                "removeFromContinue" -> workActions.removeFromContinue(work.id)
                 "series" -> work.episode?.let { navigator.push(Screen.Work(it.seriesId, it)) }
                 "library" -> libraryId?.let { navigator.open(Screen.Library(it)) }
             }

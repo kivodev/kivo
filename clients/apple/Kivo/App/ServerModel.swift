@@ -81,7 +81,7 @@ final class ServerModel {
             }
         }
         marksTask = Task { [weak self, session] in
-            for await failed in session.marks.problems {
+            for await failed in session.workActions.problems {
                 self?.problem = failed.sentence
             }
         }

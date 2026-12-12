@@ -57,7 +57,7 @@ class HomeViewModel(private val session: KivoSession) : ViewModel() {
     private val refreshes = MutableStateFlow(0)
     private val refreshing = MutableStateFlow(false)
 
-    val marks = session.marks
+    val workActions = session.workActions
 
     // A new collection after a pull answers in place: the core emits no Loading before it.
     private val home = refreshes.flatMapLatest { session.home.feed() }.onEach { if (it !is Load.Loading) refreshing.value = false }
