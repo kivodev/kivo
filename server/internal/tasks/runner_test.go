@@ -1317,3 +1317,40 @@ func TestUncountedAskedItemsShowTheirOwnProgress(t *testing.T) {
 		h.stop()
 	})
 }
+
+func TestPassResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(2, time.Second)
+		slow, fast := f.left[0], f.left[1]
+		w := f.items()
+		w.Limit = func(config.Settings) int { return 3 }
+		w.DoRequested = func(ctx context.Context, i id.ID) (bool, error) {
+			delay := time.Second
+			if i == slow {
+				delay = time.Hour
+			}
+			select {
+			case <-ctx.Done():
+				return false, ctx.Err()
+			case <-time.After(delay):
+				return false, nil
+			}
+		}
+		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(24 * time.Hour)), Work: w})
+		h.start()
+		h.r.Enqueue("scan", slow, fast)
+		synctest.Wait()
+		if err := h.r.Start(context.Background(), "scan"); err != nil {
+			t.Fatal(err)
+		}
+		sleep(3 * time.Second)
+		if got := f.done(); got != 1 {
+			t.Fatalf("pass finished %d items, want one while the slow request runs", got)
+		}
+		sleep(time.Hour)
+		h.stop()
+		if !slices.Equal(f.order, []id.ID{fast, slow}) {
+			t.Fatalf("pass did %v, want both items once", f.order)
+		}
+	})
+}

@@ -115,11 +115,6 @@ func (w *items) needsRefillLocked(p *pass) bool {
 	if p == nil || len(p.remaining) != 0 {
 		return false
 	}
-	// Read the first list immediately so other items can start. Before
-	// reading again, let direct requests report which items they covered.
-	if w.DoRequested != nil && p.remaining != nil {
-		return len(w.busy) == 0 && len(w.queue.ids) == 0
-	}
 	for _, it := range w.busy {
 		if it.pass == p {
 			return false
@@ -133,8 +128,18 @@ func (w *items) takeLocked(p *pass) *item {
 	if len(w.queue.ids) > 0 {
 		return &item{id: w.queue.pop()}
 	}
-	for p != nil && len(p.remaining) > 0 {
-		i := p.remaining[0]
+	if p == nil {
+		return nil
+	}
+	// Keep unresolved direct requests in the pass. Only move the busy
+	// prefix (bounded by the worker limit) when taking an item past it.
+	for n := 0; n < len(p.remaining); {
+		i := p.remaining[n]
+		if w.DoRequested != nil && w.busy[i] != nil && !p.skip[i] {
+			n++
+			continue
+		}
+		copy(p.remaining[1:n+1], p.remaining[:n])
 		p.remaining = p.remaining[1:]
 		if !p.skip[i] && w.busy[i] == nil {
 			return &item{id: i, pass: p}
