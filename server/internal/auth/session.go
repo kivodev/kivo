@@ -358,9 +358,8 @@ func (s *Service) dropExpired(ctx context.Context) {
 	now := time.Now()
 	s.pruneTouched(now)
 	before := now.Add(-browserIdle).UnixMilli()
-	err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
-		n, err := dbq.New(tx).DeleteIdleBrowserSessions(ctx, dbq.DeleteIdleBrowserSessionsParams{Before: before, Limit: store.BatchSize})
-		return int(n), err
+	_, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
+		return dbq.New(tx).DeleteIdleBrowserSessions(ctx, dbq.DeleteIdleBrowserSessionsParams{Before: before, Limit: store.BatchSize})
 	})
 	if err == nil {
 		err = s.deleteExpiredCastTokens(ctx, now)

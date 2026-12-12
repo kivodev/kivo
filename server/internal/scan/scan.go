@@ -338,30 +338,22 @@ const pruneAfter = 30 * 24 * time.Hour
 // from what's left when it next runs.
 func (s *Scanner) pruneGone(ctx context.Context) error {
 	before := time.Now().Add(-pruneAfter)
-	files, err := s.drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) { return s.deps.Catalog.PruneGone(ctx, tx, before) })
+	files, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
+		return s.deps.Catalog.PruneGone(ctx, tx, before)
+	})
 	// A season emptied by one pass is deleted by the next pass, and its
 	// series by the pass after.
-	works := 0
-	for n := 1; err == nil && n > 0; {
-		n, err = s.drain(ctx, s.deps.Catalog.DeleteEmptyWorks)
+	var works int64
+	for err == nil {
+		var n int64
+		n, err = s.db.Drain(ctx, s.deps.Catalog.DeleteEmptyWorks)
 		works += n
+		if n == 0 {
+			break
+		}
 	}
 	if files > 0 || works > 0 {
 		tasks.Summarize(ctx, fmt.Sprintf("Removed %d missing files and %d empty titles", files, works))
 	}
 	return err
-}
-
-// drain runs step through store's Drain and returns how many rows the
-// committed steps removed.
-func (s *Scanner) drain(ctx context.Context, step func(context.Context, *store.Tx) (int, error)) (int, error) {
-	n := 0
-	err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
-		k, err := step(ctx, tx)
-		if err == nil {
-			tx.AfterCommit(func() { n += k })
-		}
-		return k, err
-	})
-	return n, err
 }

@@ -31,18 +31,14 @@ func (s *Service) prune(ctx context.Context) error {
 // older generation than the file's current one. It works a batch at a time
 // and returns how many rows it removed.
 func (s *Service) pruneMarkers(ctx context.Context) (int64, error) {
-	var total int64
-	for _, prune := range []func(*dbq.Queries, context.Context, int64) (int64, error){(*dbq.Queries).PruneMarkers, (*dbq.Queries).PruneDecided} {
-		err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
-			n, err := prune(dbq.New(tx), ctx, store.BatchSize)
-			if err == nil {
-				tx.AfterCommit(func() { total += n })
-			}
-			return int(n), err
-		})
-		if err != nil {
-			return total, err
-		}
+	markers, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
+		return dbq.New(tx).PruneMarkers(ctx, store.BatchSize)
+	})
+	if err != nil {
+		return markers, err
 	}
-	return total, nil
+	decisions, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
+		return dbq.New(tx).PruneDecided(ctx, store.BatchSize)
+	})
+	return markers + decisions, err
 }
