@@ -55,7 +55,7 @@ flowchart TB
 
 ### The server
 
-The server is one Go process (`server/cmd/kivo`). `wiring.go` constructs the services and registers background tasks in display order. `server.go` starts workers and listeners, drains HTTP requests and stops the workers before closing the database. It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
+The server is one Go process (`server/cmd/kivo`). `run` in `server.go` creates the directories, opens the database and passes it to `newServer` in `wiring.go`, which constructs the services and registers background tasks in display order. `run` starts workers and listeners, drains HTTP requests and stops the workers before closing the database. It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
 
 State lives in SQLite, opened by the pure-Go `ncruces/go-sqlite3` driver, so the server builds without cgo and cross-compiles easily. Queries are SQL files compiled by sqlc. Everything that can be rebuilt (artwork, preview thumbnails, extracted subtitles, transcode segments) lives in the cache directory and can be deleted at any time.
 

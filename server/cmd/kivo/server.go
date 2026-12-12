@@ -30,7 +30,6 @@ import (
 // server owns the components that run until shutdown.
 type server struct {
 	boot      config.Bootstrap
-	db        *store.DB
 	runner    *tasks.Runner
 	auth      *auth.Service
 	scanner   *scan.Scanner
@@ -86,11 +85,21 @@ func newLogs(capacity int, bus *events.Bus) *api.Logs {
 func run(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events.Bus) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	s, err := newServer(ctx, boot, logs, bus)
+	for _, dir := range []string{boot.DataDir, boot.CacheDir, boot.BackupDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+	}
+	db, err := store.Open(ctx, boot.DatabasePath())
 	if err != nil {
 		return err
 	}
-	defer s.db.Close()
+	defer db.Close()
+
+	s, err := newServer(ctx, boot, db, logs, bus)
+	if err != nil {
+		return err
+	}
 	if err := s.scanner.Resume(ctx); err != nil {
 		return err
 	}
