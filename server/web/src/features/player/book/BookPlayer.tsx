@@ -26,7 +26,7 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   const [book, setBook] = useState<WorkDetail>();
   const audioRef = useRef<HTMLAudioElement>(null);
   const controllerRef = useRef<PlayerController | null>(null);
-  // A newer play, close or unmount cancels a pending controller import.
+  // Only the latest request can start a book. Close and unmount cancel it.
   const loadId = useRef(0);
   const speed = useSuspenseQuery(currentUserQueries.current()).data.playback.bookSpeed ?? 1;
   const update = useUpdateCurrentUser();
@@ -40,6 +40,7 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
   }, [speed]);
 
   const play = (next: WorkDetail, positionMs?: number) => {
+    const id = ++loadId.current;
     const current = controllerRef.current;
     if (current?.started?.workId === next.id) {
       if (positionMs !== undefined) current.seek(positionMs);
@@ -47,21 +48,15 @@ export function BookPlayerProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (book?.id !== next.id) dispatch({ type: "reset" });
-    setBook(next);
-    const request = { workId: next.id, positionMs };
-    if (current) {
-      void current.play(request);
-      return;
-    }
-
-    const id = ++loadId.current;
+    // Show the dock on first load. On a switch, change the title and playback state together.
+    if (!current) setBook(next);
     void import("@/features/player/engine/controller").then(({ PlayerController }) => {
       const audio = audioRef.current;
       if (!audio || id !== loadId.current) return;
-      const controller = new PlayerController(audio, dispatch, () => {}, { fallBack: false });
-      controllerRef.current = controller;
-      void controller.play(request);
+      controllerRef.current ??= new PlayerController(audio, dispatch, () => {}, { fallBack: false });
+      if (current) setBook(next);
+      dispatch({ type: "reset" });
+      void controllerRef.current.play({ workId: next.id, positionMs });
     });
   };
 

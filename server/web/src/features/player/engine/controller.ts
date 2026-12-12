@@ -69,6 +69,7 @@ export class PlayerController {
   #timer: ReturnType<typeof setInterval> | undefined;
   #bandwidthAbort: AbortController | undefined;
   #ready = false;
+  #pendingSeekMs: number | undefined;
   #seekStartedAt: number | undefined;
   #waiting = false;
   #lastPositionMs = 0;
@@ -278,7 +279,11 @@ export class PlayerController {
   seek(positionMs: number): void {
     const engine = this.#engine;
     const duration = this.#play?.durationMs;
-    if (!engine || !this.#ready || duration === undefined) return;
+    if (duration === undefined) return;
+    if (!engine || !this.#ready) {
+      this.#pendingSeekMs = positionMs;
+      return;
+    }
     const target = Math.min(Math.max(0, positionMs), duration);
     this.#seekStartedAt = performance.now();
     this.#dispatch({ type: "seek", positionMs: target });
@@ -410,6 +415,7 @@ export class PlayerController {
       // Nothing plays once the engine is gone, and it reports nothing more.
       this.#dispatch({ type: "pause" });
     }
+    this.#pendingSeekMs = undefined;
     this.#seekStartedAt = undefined;
     this.#waiting = false;
   }
@@ -426,6 +432,10 @@ export class PlayerController {
     const startWhenReady = () => {
       if (!this.#engine || !this.#ready) return;
       this.#dispatch({ type: "ready" });
+      if (this.#pendingSeekMs !== undefined) {
+        this.seek(this.#pendingSeekMs);
+        this.#pendingSeekMs = undefined;
+      }
       if (this.#startPaused) {
         this.#startPaused = false;
         this.#dispatch({ type: "pause" });

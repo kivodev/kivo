@@ -53,7 +53,34 @@ describe("Loading the book player", () => {
     });
     expect(result.current.book?.id).toBe(first.id);
     await waitFor(() => expect(result.current.state.play?.workId).toBe(first.id));
+    await waitFor(() => expect(result.current.state.positionMs).toBe(minute));
+    expect(sent("POST", "/plays")).toHaveLength(1);
+  });
+
+  it("starts a replacement only once when picked twice", async () => {
+    const { result, first, second } = renderBookPlayer();
+    act(() => result.current.play(first));
+    await waitFor(() => expect(result.current.state.status).toBe("playing"));
+    act(() => {
+      result.current.play(second);
+      result.current.play(second, minute);
+    });
+    await waitFor(() => expect(result.current.state.play?.workId).toBe(second.id));
+    expect(sent("POST", "/plays")).toHaveLength(2);
     expect(result.current.state.positionMs).toBe(minute);
+  });
+
+  it("seeks to the requested chapter when the audio becomes ready", async () => {
+    const { result, first } = renderBookPlayer();
+    vi.spyOn(audio(), "load").mockImplementationOnce(() => {});
+    act(() => result.current.play(first));
+    await waitFor(() => expect(result.current.state.play?.workId).toBe(first.id));
+    act(() => {
+      result.current.play(first, minute);
+      audio().dispatchEvent(new Event("loadedmetadata"));
+    });
+    expect(audio().currentTime).toBe(60);
+    expect(sent("POST", "/plays")).toHaveLength(1);
   });
 
   it("discards a pending start on sign-out", async () => {
