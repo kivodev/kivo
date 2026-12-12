@@ -13,10 +13,10 @@ import (
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/api"
 	"github.com/mmcdole/kivo/internal/auth"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
-	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/identify"
@@ -65,13 +65,13 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 	state := userstate.New(db, userstate.Deps{
 		Catalog: library, Settings: settings, Activity: recorder, Events: bus,
 	})
-	room := monitorStorage(ctx, db, boot.CacheDir, recorder)
+	cache := monitorStorage(ctx, db, boot.CacheDir, recorder)
 
 	// Scanning and enrichment share the cache space limit.
 	metadataService := metadata.New(db, metadata.Deps{
 		Catalog: library, Imager: tools, Settings: settings,
 		Events: bus, Tasks: s.runner, Problems: recorder.RecordProblem,
-		CacheDir: boot.CacheDir, Room: room,
+		Cache:    cache,
 		ImageDir: filepath.Join(boot.DataDir, "images"),
 	}, metadata.Options{
 		Audible: os.Getenv("KIVO_AUDIBLE") != "false", // test-only env switch, intentionally outside server.toml
@@ -79,17 +79,17 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 	})
 	previewService := previews.New(db, previews.Deps{
 		Catalog: library, Media: tools, Tasks: s.runner,
-		CacheDir: boot.CacheDir, Room: room,
+		Cache: cache,
 	})
 	subtitleService := subtitles.New(db, subtitles.Deps{
 		Catalog: library, Users: accounts, Userstate: state,
 		Settings: settings, Media: tools, Tasks: s.runner,
-		CacheDir: boot.CacheDir, Room: room, Problems: recorder.RecordProblem,
+		Cache: cache, Problems: recorder.RecordProblem,
 		SubtitleDir: filepath.Join(boot.DataDir, "subtitles"),
 	})
 	markerService := markers.New(db, markers.Deps{
 		Catalog: library, Media: tools, Tasks: s.runner,
-		CacheDir: boot.CacheDir, Room: room,
+		Cache: cache,
 	})
 	identifier := identify.New(db, identify.Deps{
 		Catalog: library, Metadata: metadataService, Userstate: state,
@@ -175,7 +175,7 @@ func (s *server) settingsChanged(was, is config.Settings) {
 	}
 }
 
-func monitorStorage(ctx context.Context, db *store.DB, dir string, recorder *activity.Service) *disk.Room {
+func monitorStorage(ctx context.Context, db *store.DB, dir string, recorder *activity.Service) *cachedir.Cache {
 	if kind := db.NetworkFS(); kind != "" {
 		recorder.RecordProblem(ctx, activity.Problem{
 			Component: "store",
@@ -184,15 +184,14 @@ func monitorStorage(ctx context.Context, db *store.DB, dir string, recorder *act
 			Severity:  activity.Warning,
 		})
 	}
-	return &disk.Room{
-		Dir: dir,
-		OnFull: func() {
-			recorder.RecordProblem(context.Background(), activity.Problem{
-				Component: "cache", Code: "cacheFull", Severity: activity.Warning,
-				Message: "The cache disk is almost full. Background work is paused until space is freed.",
-			})
-		},
+	cache := cachedir.New(dir)
+	cache.OnFull = func() {
+		recorder.RecordProblem(context.Background(), activity.Problem{
+			Component: "cache", Code: "cacheFull", Severity: activity.Warning,
+			Message: "The cache disk is almost full. Background work is paused until space is freed.",
+		})
 	}
+	return cache
 }
 
 // databaseTasks returns the server's own tasks on its database.

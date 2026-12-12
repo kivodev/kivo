@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -69,7 +70,7 @@ func (f *flow) wire(lost bool) {
 	// Identify looks for NFO files in the library's real folder, which is
 	// empty.
 	open := func(string) (fs.FS, func() error, error) { return f.fsys, func() error { return nil }, nil }
-	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, CacheDir: f.t.TempDir(), ImageDir: f.t.TempDir()}, metadata.Options{})
+	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, Cache: cachedir.New(f.t.TempDir()), ImageDir: f.t.TempDir()}, metadata.Options{})
 	f.find.Service = meta
 	act := activity.New(db, events.NewBus())
 	state := userstate.New(db, userstate.Deps{Catalog: f.b.Catalog, Settings: settings, Activity: act, Events: events.NewBus()})

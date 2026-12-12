@@ -314,12 +314,13 @@ func New(t *testing.T, free uint64) *Fixture {
 	if f.Transcoder, err = transcode.New(transcode.Deps{Media: f.Media, Dir: f.TranscodeDir, Downloads: filepath.Join(t.TempDir(), "downloads")}, opt); err != nil {
 		t.Fatal(err)
 	}
-	f.Markers = markers.New(f.Builder.DB, markers.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, CacheDir: t.TempDir()})
 	f.Cache, f.SubDir, f.Extractions = t.TempDir(), t.TempDir(), &ExtractMedia{}
+	cache := cachedir.New(f.Cache)
+	f.Markers = markers.New(f.Builder.DB, markers.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, Cache: cache})
 	f.Subtitles = subtitles.New(f.Builder.DB, subtitles.Deps{
-		Catalog: f.Builder.Catalog, Settings: f.Cfg, Media: f.Extractions, Tasks: f.Requested, CacheDir: f.Cache, SubtitleDir: f.SubDir,
+		Catalog: f.Builder.Catalog, Settings: f.Cfg, Media: f.Extractions, Tasks: f.Requested, Cache: cache, SubtitleDir: f.SubDir,
 	})
-	f.Previews = previews.New(f.Builder.DB, previews.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, CacheDir: f.Cache})
+	f.Previews = previews.New(f.Builder.DB, previews.Deps{Catalog: f.Builder.Catalog, Media: noMedia{}, Tasks: Discard{}, Cache: cache})
 	_, f.Folder = f.Builder.Library(catalog.Movies)
 	return f
 }
