@@ -504,7 +504,7 @@ func (Discard) Enqueue(string, ...id.ID) {}
 
 // Planner builds a planner with the fixture's current transcoder.
 func (f *Fixture) Planner() *mediaplan.Planner {
-	return mediaplan.New(mediaplan.Deps{Catalog: f.Builder.Catalog, Userstate: f.State, Settings: f.Cfg, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Accelerators: f.Accel, Problems: f.Activity.RecordProblem})
+	return mediaplan.New(mediaplan.Deps{Users: f.Users, Catalog: f.Builder.Catalog, Userstate: f.State, Settings: f.Cfg, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Accelerators: f.Accel, Problems: f.Activity.RecordProblem})
 }
 
 // TwoVersions returns a film and a smaller version with Japanese audio and English subtitles.

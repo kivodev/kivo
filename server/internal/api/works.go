@@ -10,8 +10,8 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
-	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
@@ -55,10 +55,10 @@ func (h *workHandlers) detail(ctx context.Context, v users.Viewer, w id.ID) (gen
 	if err != nil {
 		return gen.WorkDetail{}, err
 	}
-	var tracks playback.Preferred
+	var tracks mediaplan.Preferred
 	var marks map[id.ID][]markers.Marker
 	if len(d.Versions) > 0 {
-		if tracks, err = h.playback.Preferred(ctx, v, w); err != nil {
+		if tracks, err = h.planner.Preferred(ctx, v, w); err != nil {
 			return gen.WorkDetail{}, err
 		}
 		if marks, err = h.markers.WorkMarkers(ctx, w); err != nil {
@@ -116,7 +116,7 @@ func (h *workHandlers) UpdateWorks(ctx context.Context, req gen.UpdateWorksReque
 // UpdateWorkTracks sets the caller's track choice for an episode's
 // series and returns the episode's detail, which now starts with it.
 func (h *workHandlers) UpdateWorkTracks(ctx context.Context, req gen.UpdateWorkTracksRequestObject) (gen.UpdateWorkTracksResponseObject, error) {
-	var pick playback.TrackPick
+	var pick mediaplan.TrackPick
 	if a := req.Body.AudioTrackID; a != nil && *a == "default" {
 		pick.ForgetAudio = true
 	} else if a != nil {
@@ -135,7 +135,7 @@ func (h *workHandlers) UpdateWorkTracks(ctx context.Context, req gen.UpdateWorkT
 		}
 	}
 	v := callerOf(ctx).viewer
-	if err := h.playback.ChooseTracks(ctx, v, req.ID, pick); err != nil {
+	if err := h.planner.ChooseTracks(ctx, v, req.ID, pick); err != nil {
 		return nil, err
 	}
 	w, err := h.detail(ctx, v, req.ID)

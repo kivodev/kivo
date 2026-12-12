@@ -7,7 +7,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
-	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
@@ -39,7 +38,6 @@ type Service struct {
 // Deps supplies the services used by live plays.
 type Deps struct {
 	Planner   *mediaplan.Planner
-	Catalog   *catalog.Catalog
 	Users     *users.Service
 	Auth      *auth.Service
 	Userstate *userstate.Service

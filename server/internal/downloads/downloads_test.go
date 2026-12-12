@@ -461,7 +461,7 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &change}); err != nil {
 		t.Fatal(err)
 	}
-	pref, err := f.playback().Preferred(ctx, f.currentViewer(), a.work)
+	pref, err := f.dl.deps.Planner.Preferred(ctx, f.currentViewer(), a.work)
 	if err != nil {
 		t.Fatal(err)
 	}

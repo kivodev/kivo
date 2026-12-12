@@ -167,7 +167,9 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		pl.logStart("playback: play started", "reason", delivery.ReasonFallback)
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
-		s.remember(ctx, pl, prefs, chosen{audio: r.AudioTrack, subtitle: r.SubtitleTrack}) // a fallback reuses the failed play's tracks, so it isn't a new choice
+		// A fallback reuses the failed play's tracks, so only a new play can change preferences.
+		pick := mediaplan.TrackPick{Audio: r.AudioTrack, Subtitle: r.SubtitleTrack}
+		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, pick)
 		s.recordStart(ctx, pl)
 	}
 	// TODO: no webhook is sent for a play's start.

@@ -25,6 +25,7 @@ import (
 // Deps provides the catalog, user preferences and media capabilities used during planning.
 type Deps struct {
 	Catalog      *catalog.Catalog
+	Users        *users.Service
 	Userstate    *userstate.Service
 	Settings     *config.Store
 	Subtitles    *subtitles.Service

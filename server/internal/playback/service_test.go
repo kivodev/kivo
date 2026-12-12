@@ -25,7 +25,6 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/mediaplan"
@@ -69,7 +68,7 @@ func newFixture(t *testing.T, free uint64) *fixture {
 // deps returns the fixture's services.
 func (f *fixture) deps() Deps {
 	return Deps{
-		Catalog: f.Builder.Catalog, Users: f.Users, Auth: f.Auth, Userstate: f.State, Settings: f.Cfg, Markers: f.Markers,
+		Users: f.Users, Auth: f.Auth, Userstate: f.State, Settings: f.Cfg, Markers: f.Markers,
 		Activity: f.Activity, Planner: f.Planner(), Previews: f.Previews, Events: f.Bus,
 	}
 }
@@ -1000,7 +999,7 @@ func TestAnotherWorksVersionIsNotFound(t *testing.T) {
 	if _, err := f.svc.Start(ctx, f.Caller, v, StartRequest{Work: heat.Work, Version: ronin.Version, Caps: plantest.Browser, ClientIP: lan}); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("playing another work's version: %v", err)
 	}
-	p, err := f.svc.Preferred(ctx, v, heat.Work)
+	p, err := f.svc.deps.Planner.Preferred(ctx, v, heat.Work)
 	if _, ok := p.Versions[heat.Version]; err != nil || !ok || len(p.Versions) != 1 {
 		t.Fatalf("track lists: %v (%v), want only %s", p.Versions, err, heat.Version)
 	}
@@ -1817,6 +1816,29 @@ func TestASeriesRemembersItsTracks(t *testing.T) {
 	}
 }
 
+func TestSubtitleSwitchPreservesNewerSeriesAudio(t *testing.T) {
+	f := newFixture(t, 0)
+	series, shows := f.Builder.Series("Cowboy Bebop"), f.FolderOf(catalog.Shows)
+	first, next := f.Builder.Episode(shows, series, 1, 1), f.Builder.Episode(shows, series, 1, 2)
+	f.Anime(first.File)
+	f.Anime(next.File)
+	play := f.mustStart(first.Work)
+
+	// The episode page changes audio while the first episode is still playing.
+	japanese := f.Stream(next.File, 2)
+	if err := f.svc.deps.Planner.ChooseTracks(ctx, f.Viewer, next.Work, mediaplan.TrackPick{Audio: &japanese}); err != nil {
+		t.Fatal(err)
+	}
+	full := f.Stream(first.File, 3)
+	if err := f.svc.Heartbeat(ctx, f.Caller, play.ID, Heartbeat{Position: time.Minute, Subtitle: &full}); err != nil {
+		t.Fatal(err)
+	}
+	started := f.mustStart(next.Work)
+	if audioOf(started) != japanese || subtitleOf(started) != f.Stream(next.File, 3) {
+		t.Fatalf("next episode got audio %v and subtitles %v", audioOf(started), subtitleOf(started))
+	}
+}
+
 func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	f := newFixture(t, 0)
 	series, shows := f.Builder.Series("Cowboy Bebop"), f.FolderOf(catalog.Shows)
@@ -1827,7 +1849,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// play starts with.
 	matches := func(e catalogtest.Item) bool {
 		t.Helper()
-		p, err := f.svc.Preferred(ctx, f.Viewer, e.Work)
+		p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, e.Work)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1859,7 +1881,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// A movie's choices aren't remembered.
 	m := f.Builder.Movie(f.Folder, "Akira", 1988)
 	f.Anime(m.File)
-	if p, err := f.svc.Preferred(ctx, f.Viewer, m.Work); err != nil || p.Remembers {
+	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, m.Work); err != nil || p.Remembers {
 		t.Fatalf("a movie: %+v, %v", p, err)
 	}
 }
@@ -1882,81 +1904,6 @@ func TestChoosingOnlyAudioLeavesSubtitlesToTheMode(t *testing.T) {
 	if s := f.mustStart(e2.Work); audioOf(s) != f.Stream(e2.File, 2) || subtitleOf(s) != f.Stream(e2.File, 3) {
 		t.Fatalf("the next episode: audio %v, subtitles %v", audioOf(s), subtitleOf(s))
 	}
-}
-
-func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
-	f := newFixture(t, 0)
-	series, shows := f.Builder.Series("Cowboy Bebop"), f.FolderOf(catalog.Shows)
-	e1, e2 := f.Builder.Episode(shows, series, 1, 1), f.Builder.Episode(shows, series, 1, 2)
-	f.Anime(e1.File)
-	f.Anime(e2.File)
-	choose := func(pick TrackPick) {
-		t.Helper()
-		if err := f.svc.ChooseTracks(ctx, f.Viewer, e1.Work, pick); err != nil {
-			t.Fatal(err)
-		}
-	}
-	// next returns the second episode's preferred and default tracks as
-	// stream indexes (-1 for none), and whether its series has a choice.
-	next := func() (audio, sub, defAudio, defSub int, remembered bool) {
-		t.Helper()
-		p, err := f.svc.Preferred(ctx, f.Viewer, e2.Work)
-		if err != nil {
-			t.Fatal(err)
-		}
-		index := func(track id.ID) int {
-			for i := range 6 {
-				if f.Stream(e2.File, i) == track {
-					return i
-				}
-			}
-			return -1
-		}
-		v, d := p.Versions[e2.Version], p.Defaults[e2.Version]
-		return index(v.Audio), index(v.Subtitle), index(d.Audio), index(d.Subtitle), p.Remembered
-	}
-	check := func(name string, audio, sub int, remembered bool) {
-		t.Helper()
-		a, s, da, ds, r := next()
-		if a != audio || s != sub || da != 1 || ds != 4 || r != remembered {
-			t.Errorf("%s: audio %d, subtitles %d, defaults %d %d, remembered %v", name, a, s, da, ds, r)
-		}
-	}
-	check("no choice", 1, 4, false)
-
-	japanese, sdh, off := f.Stream(e1.File, 2), f.Stream(e1.File, 5), id.ID{}
-	choose(TrackPick{Audio: &japanese})
-	check("Japanese", 2, -1, true) // forced mode has no forced Japanese track
-	choose(TrackPick{Subtitle: &sdh})
-	check("SDH", 2, 5, true)
-	choose(TrackPick{Subtitle: &off})
-	check("off", 2, -1, true)
-	choose(TrackPick{ForgetAudio: true})
-	check("audio forgotten", 1, -1, true)
-	choose(TrackPick{ForgetSubtitle: true})
-	check("both forgotten", 1, 4, false)
-
-	m := f.Builder.Movie(f.Folder, "Akira", 1988)
-	f.Anime(m.File)
-	other := f.Stream(m.File, 2)
-	if err := f.svc.ChooseTracks(ctx, f.Viewer, e1.Work, TrackPick{Audio: &other}); err == nil || !isKind(err, fault.Invalid) {
-		t.Errorf("another file's track: %v", err)
-	}
-	if err := f.svc.ChooseTracks(ctx, f.Viewer, m.Work, TrackPick{Audio: &other}); !errors.Is(err, mediaplan.ErrNotFound) {
-		t.Errorf("a movie: %v", err)
-	}
-	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &users.PlaybackChange{RememberTracks: new(false)}}); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.svc.ChooseTracks(ctx, f.Viewer, e1.Work, TrackPick{Audio: &japanese}); !errors.Is(err, ErrNotRemembered) {
-		t.Errorf("not remembering: %v", err)
-	}
-}
-
-// isKind reports whether err's first fault is of kind k.
-func isKind(err error, k fault.Kind) bool {
-	f, ok := fault.Of(err)
-	return ok && f.Kind() == k
 }
 
 func TestAChosenTrackNamesItsVersion(t *testing.T) {

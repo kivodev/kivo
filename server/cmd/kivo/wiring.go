@@ -112,12 +112,12 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 		return nil, fmt.Errorf("set up transcoding: %w", err)
 	}
 	planner := mediaplan.New(mediaplan.Deps{
-		Catalog: library, Userstate: state, Settings: settings,
+		Catalog: library, Users: accounts, Userstate: state, Settings: settings,
 		Subtitles: subtitleService, Transcoder: tc, Accelerators: tools, Problems: recorder.RecordProblem,
 	})
 	s.playback = playback.New(db, playback.Deps{
 		Planner: planner,
-		Catalog: library, Users: accounts, Auth: s.auth, Userstate: state,
+		Users:   accounts, Auth: s.auth, Userstate: state,
 		Markers: markerService, Previews: previewService,
 		Settings: settings, Activity: recorder, Events: bus,
 	})
@@ -152,7 +152,7 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 		Users: accounts, Auth: s.auth, Userstate: state,
 		Catalog: library, Query: query.New(db),
 		Scan: s.scanner, Identify: identifier, Metadata: metadataService,
-		Playback: s.playback, Downloads: downloadService, Accelerators: tools,
+		Planner: planner, Playback: s.playback, Downloads: downloadService, Accelerators: tools,
 		Subtitles: subtitleService, Markers: markerService,
 		Activity: recorder, Events: bus, Tasks: s.runner, Logs: logs,
 		Settings: settings, Discovery: s.discovery, BasePath: boot.BasePath,
