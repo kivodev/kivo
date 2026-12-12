@@ -263,6 +263,18 @@ describe("Player", () => {
     expect(video().volume).toBe(0.9);
   });
 
+  it("unmutes at zero volume with one press of M, like the button", async () => {
+    serveMockApi();
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    await user.keyboard("{ArrowDown>10/}");
+    expect(video().volume).toBe(0);
+    expect(await screen.findByRole("button", { name: "Unmute" })).toBeInTheDocument();
+    await user.keyboard("m");
+    expect(video().muted).toBe(false);
+    expect(video().volume).toBe(0.5);
+  });
+
   it("seeks with the keys, reporting the seek in a heartbeat", async () => {
     serveMockApi();
     const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
@@ -814,13 +826,25 @@ describe("Player menus", () => {
 
   it("plays at the speed chosen, for this video, without a new play", async () => {
     serveMockApi();
-    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    const { user, router } = renderApp(`/watch/${mockIds.dunePartTwo}`);
     await playing();
     await user.click(within(await settingsSubmenu(user, "Speed")).getByRole("menuitemradio", { name: "1.5×" }));
     expect(video().playbackRate).toBe(1.5);
     expect(video().defaultPlaybackRate).toBe(1.5);
     expect(plays()).toHaveLength(1);
     expect(within(await settingsMenu(user)).getByRole("menuitem", { name: /^Speed/ })).toHaveTextContent("1.5×");
+
+    await user.keyboard("{Escape}");
+    await settingsSubmenu(user, "Quality");
+    await user.click(screen.getByRole("menuitemradio", { name: "480p · 2 Mb/s" }));
+    await waitFor(() => expect(plays()).toHaveLength(2));
+    await playing();
+    expect(video().playbackRate).toBe(1.5);
+
+    await router.navigate({ to: "/watch/$workId", params: { workId: mockIds.expanseReload } });
+    await waitFor(() => expect(plays().at(-1)?.workId).toBe(mockIds.expanseReload));
+    await playing();
+    expect(video().playbackRate).toBe(1);
   }, 15_000);
 
   it("says under the time left when the play ends, at the speed chosen", async () => {

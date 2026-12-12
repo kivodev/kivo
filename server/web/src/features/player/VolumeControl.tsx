@@ -21,6 +21,14 @@ const save = (saved: Saved) => writeStoredJson(storageKey, saved);
 /** A device with a mouse shows a volume slider. A phone has volume buttons, so it shows only mute. */
 const slider = () => globalThis.matchMedia?.("(hover: hover) and (pointer: fine)").matches ?? false;
 
+/** Both the button and the M key restore audible volume when unmuting at zero. */
+export function toggleMute(video: HTMLVideoElement | null) {
+  if (!video) return;
+  const silent = video.muted || video.volume === 0;
+  if (video.volume === 0) video.volume = 0.5;
+  video.muted = !silent;
+}
+
 /**
  * VolumeControl is mute and volume for the video's own volume. The `m` key
  * also mutes. The volume is restored for each video this browser plays.
@@ -47,18 +55,15 @@ export function VolumeControl({ videoRef }: { videoRef: RefObject<HTMLVideoEleme
   }, [videoRef]);
 
   const silent = state.muted || state.volume === 0;
-  const toggleMute = () => {
-    const video = videoRef.current;
-    if (!video) return;
-    // Unmuting at zero volume would still be silent.
-    if (silent && video.volume === 0) video.volume = 0.5;
-    video.muted = !silent;
-  };
   const shown = state.muted ? 0 : state.volume;
 
   return (
     <div className="flex items-center">
-      <Button aria-label={silent ? t`Unmute` : t`Mute`} className={playerButton.icon} onPress={toggleMute}>
+      <Button
+        aria-label={silent ? t`Unmute` : t`Mute`}
+        className={playerButton.icon}
+        onPress={() => toggleMute(videoRef.current)}
+      >
         <Icon name={silent ? "muted" : "volume"} />
       </Button>
       {slider() && (

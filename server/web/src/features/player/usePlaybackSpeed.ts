@@ -6,14 +6,13 @@ import { type RefObject, useEffect, useState } from "react";
  * a track or quality switch. A new play's media loads at the element's
  * default rate, which follows the speed.
  */
-export function usePlaybackSpeed(videoRef: RefObject<HTMLVideoElement | null>, workId: string) {
-  const [chosen, setChosen] = useState<{ workId: string; speed: number }>();
-  const speed = chosen?.workId === workId ? chosen.speed : 1;
+export function usePlaybackSpeed(videoRef: RefObject<HTMLVideoElement | null>) {
+  const [speed, setSpeed] = useState(1);
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
     video.defaultPlaybackRate = speed;
     video.playbackRate = speed;
   }, [videoRef, speed]);
-  return [speed, (s: number) => setChosen({ workId, speed: s })] as const;
+  return [speed, setSpeed] as const;
 }
