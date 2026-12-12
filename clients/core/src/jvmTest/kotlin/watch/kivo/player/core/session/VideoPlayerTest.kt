@@ -7,6 +7,10 @@ import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayPart
 import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.PlayTrack
+import watch.kivo.player.api.models.Track
+import watch.kivo.player.api.models.TrackDelivery
+import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.PreviewManifest
 import watch.kivo.player.api.models.PreviewsDelivery
 import watch.kivo.player.api.models.Version
@@ -106,11 +110,11 @@ private class Players(private val scope: TestScope, withDownloads: Boolean = fal
     }
 
     /** [work] downloaded as [id] and ready here, its one part on the device. */
-    fun downloaded(id: String, work: WorkDetail) {
+    fun downloaded(id: String, work: WorkDetail, tracks: List<PlayTrack> = emptyList()) {
         val q = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
         val plan = ServerDownload(
             id = "r-$id", workId = work.id, versionId = "v1", quality = "high", state = "ready", delivery = DownloadDelivery.File,
-            tracks = emptyList(), durationMs = 600_000, sizeBytes = 1, sizeExact = true,
+            tracks = tracks, durationMs = 600_000, sizeBytes = 1, sizeExact = true,
             parts = listOf(DownloadPart(600_000, "downloads/r-$id/files/0", "video/mp4")), chapters = emptyList(),
         )
         q.insertDownload(
@@ -177,6 +181,42 @@ class VideoPlayerTest {
         assertTrue(screen.offline)
         assertEquals("e1", screen.work?.id, "the work as it was downloaded")
         assertNull(screen.downloadSource?.convertedFrom, "a download of the file as it is")
+        player.dispose()
+    }
+
+    @Test
+    fun downloadsOfferOnlyTracksOnDiskAndCannotSwitchVersionOrQuality() = runTest {
+        val tracks = listOf(
+            Track("a1", TrackType.Audio, "aac", true, "English", "English"),
+            Track("a2", TrackType.Audio, "aac", false, "Japanese", "Japanese"),
+            Track("s1", TrackType.Subtitle, "mov_text", false, "English", "English"),
+            Track("s2", TrackType.Subtitle, "webvtt", false, "French", "French"),
+        )
+        val work = movie.copy(versions = listOf(version.copy(tracks = tracks), version.copy(id = "v2")))
+        val p = Players(this, withDownloads = true, works = listOf(work))
+        p.downloaded("d1", work, listOf(
+            PlayTrack("a1", TrackType.Audio, selected = true, delivery = TrackDelivery.File, index = 1),
+            PlayTrack("a2", TrackType.Audio, delivery = TrackDelivery.Stream),
+            PlayTrack("s1", TrackType.Subtitle, delivery = TrackDelivery.File, index = 2),
+            PlayTrack("s2", TrackType.Subtitle, delivery = TrackDelivery.External, url = "missing.vtt"),
+        ))
+        val session = p.session()
+        p.unreachable()
+        val engine = FakeEngine()
+        val player = session.playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000, downloadId = "d1").playing(engine)
+        val options = player.screen.first { it.version != null }.options
+        assertEquals(listOf("a1"), options.audioTracks.map { it.id })
+        assertEquals(listOf("s1"), options.subtitleTracks.map { it.id })
+        assertTrue(options.hasTrackChoices)
+        assertFalse(options.copy(subtitleTracks = emptyList()).hasTrackChoices)
+        assertTrue(options.versions.isEmpty())
+        assertTrue(options.qualities.isEmpty())
+        player.chooseVersion("v2")
+        player.chooseQuality(Quality.Original)
+        player.chooseAudio("a2")
+        player.chooseSubtitle("s2")
+        runCurrent()
+        assertEquals(1, engine.loads.size)
         player.dispose()
     }
 
@@ -276,7 +316,7 @@ class VideoPlayerTest {
         val engine = FakeEngine()
         val player = p.session().playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000).playing(engine)
 
-        val qualities = player.screen.first { it.qualities.size > 2 }.qualities
+        val qualities = player.screen.first { it.options.qualities.size > 2 }.options.qualities
         assertEquals(listOf(Quality.Auto, Quality.Original, Quality.Limit(8_000_000)), qualities.map(QualityOption::quality))
         player.dispose()
     }

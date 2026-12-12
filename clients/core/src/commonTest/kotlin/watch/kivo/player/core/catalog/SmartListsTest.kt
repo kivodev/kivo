@@ -38,6 +38,27 @@ class SmartListsTest {
     private fun rule(field: String, op: String, type: WorkFieldType, arity: Int, vararg values: String) = RuleDraft(field, op, arity, type, values.toList())
 
     @Test
+    fun kindsFollowCatalogOrderAndClearingTheLastKindClearsThePreview() {
+        val offered = SmartLists.offeredKinds(fields + field("future").copy(kinds = listOf(WorkKind.Unknown)))
+        assertEquals(listOf(WorkKind.Movie, WorkKind.Series), offered)
+        val draft = SmartListDraft("Mine", listOf(WorkKind.Series)).togglingKind(WorkKind.Movie, offered)
+        assertEquals(offered, draft.kinds)
+        assertEquals(draft.query, draft.previewQuery)
+        assertNull(draft.togglingKind(WorkKind.Movie, offered).togglingKind(WorkKind.Series, offered).previewQuery)
+    }
+
+    @Test
+    fun sortChoicesKeepASavedFieldWithItsDefaultFirstAndRandomLast() {
+        val pages = field("pages", sortable = true).copy(kinds = listOf(WorkKind.Book), defaultDirection = SortDirection.Desc)
+        val catalog = fields + pages
+        val draft = SmartListDraft("Mine", listOf(WorkKind.Movie), sort = listOf(SortKey("pages")))
+        assertEquals("pages:desc", draft.sortTag(catalog))
+        assertEquals(listOf("addedAt:asc", "addedAt:desc", "pages:desc", "pages:asc", "random"), draft.sortChoices(catalog).map { it.tag })
+        assertEquals(SortKey("random"), draft.sortChoices(catalog).last().key)
+        assertEquals("random", draft.sorted(listOf(SortKey("random"))).sortTag(catalog))
+    }
+
+    @Test
     fun aNewDraftStartsOnMoviesWithoutRules() {
         val draft = SmartLists.draft("", null, fields)
         assertEquals(listOf(WorkKind.Movie), draft.kinds)

@@ -185,14 +185,16 @@ private struct PanelButtons: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            Button {
-                model.sheet = .tracks
-            } label: {
-                Image(systemName: "captions.bubble")
+            if model.showsTracks {
+                Button {
+                    model.sheet = .tracks
+                } label: {
+                    Image(systemName: "captions.bubble")
+                }
+                .accessibilityLabel(Text("Audio & Subtitles"))
+                .accessibilityIdentifier("tracks")
+                .modifier(PlayerPanel(model: model, sheet: .tracks))
             }
-            .accessibilityLabel(Text("Audio & Subtitles"))
-            .accessibilityIdentifier("tracks")
-            .modifier(PlayerPanel(model: model, sheet: .tracks))
             Button {
                 model.sheet = .settings
             } label: {

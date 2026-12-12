@@ -24,14 +24,14 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.ui.WorkAction
-import com.mmcdole.kivo.android.mobile.ui.mark
+import com.mmcdole.kivo.android.mobile.ui.perform
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import watch.kivo.player.api.models.EpisodeInfo
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.downloads.DownloadItem
 import watch.kivo.player.core.player.PlayChoice
-import watch.kivo.player.core.session.WorkMarks
+import watch.kivo.player.core.session.SessionWorkActions
 import kotlinx.serialization.Serializable
 
 // The phone's destinations, type-safe: each tab is a graph with its first
@@ -248,15 +248,15 @@ class MobileNav(
     }
 }
 
-/** Does a card's [action] on [work]: playing and Go to series here, the marks by [marks]. */
-fun MobileNav.handle(action: WorkAction, menu: WorkMenu, marks: WorkMarks) {
+/** Handles navigation and sends title changes to [workActions]. */
+fun MobileNav.handle(action: WorkAction, menu: WorkMenu, workActions: SessionWorkActions) {
     val work = menu.work
     when (action) {
         WorkAction.Play -> play(work)
         WorkAction.PlayFromStart -> play(work, fromStart = true)
         WorkAction.GoToSeries -> work.episode?.let(::openSeries)
         WorkAction.AddToList -> addToList(work)
-        WorkAction.RemoveFromList -> menu.list?.let { marks.setOnList(it.id, work.id, on = false) }
-        else -> marks.mark(action, work)
+        WorkAction.RemoveFromList -> menu.list?.let { workActions.setOnList(it.id, work.id, on = false) }
+        else -> workActions.perform(action, work)
     }
 }

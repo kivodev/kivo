@@ -22,10 +22,9 @@ import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.PlayerState
 import watch.kivo.player.core.player.PlayerUi
 import watch.kivo.player.core.player.PlayerUiRules
+import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.Quality
-import watch.kivo.player.core.settings.QualityOption
-import watch.kivo.player.core.settings.qualityMenu
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -164,14 +163,13 @@ class VideoPlayer internal constructor(
         }
     }
 
-    /** The version playing and its qualities, from the work, the play and the ladder. */
+    /** Rebuild the choices when the work, playing version or quality ladder changes. */
     private fun changeVersion() {
-        val versionId = controller.state.value.play?.versionId
-        val version = screen.value.work?.versions?.firstOrNull { it.id == versionId }
-        val sourceBps = version?.bitrateBps
-        // Only rungs below the file's own bitrate change anything.
-        val qualities = qualityMenu(ladder.filter { sourceBps == null || it.bitrateBps < sourceBps })
-        change { it.copy(version = version, qualities = qualities) }
+        val play = controller.state.value.play
+        val work = screen.value.work
+        val version = work?.versions?.firstOrNull { it.id == play?.versionId }
+        val options = if (online) streamingOptions(work, version, ladder) else downloadOptions(version, play)
+        change { it.copy(version = version, options = options) }
     }
 
     /**
@@ -284,10 +282,16 @@ class VideoPlayer internal constructor(
     }
 
     /** Plays an audio track: at once from the file, or by a new play at the position ([PlayController.chooseAudio]). */
-    fun chooseAudio(trackId: String) = controller.chooseAudio(trackId)
+    fun chooseAudio(trackId: String) {
+        if (online || screen.value.options.audioTracks.any { it.id == trackId }) controller.chooseAudio(trackId)
+    }
 
     /** Shows a subtitle track, or `off`: at once, or by a new play at the position ([PlayController.chooseSubtitle]). */
-    fun chooseSubtitle(trackId: String) = controller.chooseSubtitle(trackId)
+    fun chooseSubtitle(trackId: String) {
+        if (online || trackId == SUBTITLES_OFF || screen.value.options.subtitleTracks.any { it.id == trackId }) {
+            controller.chooseSubtitle(trackId)
+        }
+    }
 
     /**
      * Adds the subtitle search's result [resultId] to the version playing on
@@ -313,13 +317,18 @@ class VideoPlayer internal constructor(
     }
 
     /** A quality for this video, at home or away, keeping the subtitle showing. */
-    fun chooseQuality(quality: Quality) = controller.switchTo {
-        it.copy(localQuality = quality.request(), remoteQuality = quality.request(), subtitleTrackId = controller.state.value.subtitleTrackId)
+    fun chooseQuality(quality: Quality) {
+        if (!online) return
+        controller.switchTo {
+            it.copy(localQuality = quality.request(), remoteQuality = quality.request(), subtitleTrackId = controller.state.value.subtitleTrackId)
+        }
     }
 
     /** Another version, with its own default tracks. */
-    fun chooseVersion(versionId: String) =
+    fun chooseVersion(versionId: String) {
+        if (!online) return
         controller.switchTo { it.copy(versionId = versionId, audioTrackId = null, subtitleTrackId = null) }
+    }
 
     /** Stops the play and releases the engine; the player is done. */
     fun dispose() {
@@ -357,8 +366,7 @@ data class PlayerScreenState(
     val next: WorkDetail? = null,
     /** The version the play plays, once the work is read. */
     val version: Version? = null,
-    /** Auto, Original and the server's ladder below [version]'s own bitrate. */
-    val qualities: List<QualityOption> = emptyList(),
+    val options: PlaybackOptions = PlaybackOptions(),
     /** The play's scrub previews, once they're ready. */
     val previews: ScrubPreviews? = null,
     /** Playing a download from its files, with no server. */

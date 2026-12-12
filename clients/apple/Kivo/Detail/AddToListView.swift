@@ -87,8 +87,8 @@ struct AddToListView: View {
         let adding = !held.contains(list.id)
         if adding { held.insert(list.id) } else { held.remove(list.id) }
         Task {
-            let library = server.session.library
-            guard let failed = try? await (adding ? library.addToList(listId: list.id, workId: workId) : library.removeFromList(listId: list.id, workId: workId))
+            let lists = server.session.lists
+            guard let failed = try? await (adding ? lists.add(listId: list.id, workId: workId) : lists.remove(listId: list.id, workId: workId))
                 .problemOrNull() else { return }
             if adding { held.remove(list.id) } else { held.insert(list.id) }
             problem = failed.sentence
@@ -97,12 +97,12 @@ struct AddToListView: View {
 
     private func create(_ name: String) {
         Task {
-            guard let made = try? await server.session.library.createList(name: name) else { return }
+            guard let made = try? await server.session.lists.create(name: name) else { return }
             guard let list = made.getOrNull() else {
                 if let failed = made.problemOrNull() { problem = namePrompt.fail(failed) }
                 return
             }
-            guard let added = try? await server.session.library.addToList(listId: list.id, workId: workId) else { return }
+            guard let added = try? await server.session.lists.add(listId: list.id, workId: workId) else { return }
             if let failed = added.problemOrNull() {
                 problem = failed.sentence
             } else {

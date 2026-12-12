@@ -60,7 +60,8 @@ import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
 import watch.kivo.player.api.models.SearchResults
-import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.session.SearchCategory
+import watch.kivo.player.core.session.SearchRow
 import watch.kivo.player.api.models.WorkSummary
 
 /**
@@ -100,8 +101,8 @@ fun SearchScreen(session: ServerSession, nav: MobileNav) {
             results.works.isEmpty() && results.people.isEmpty() && results.collections.isEmpty() -> Message(stringResource(R.string.mobile_no_results, answer.query), null) {
                 TextButton(onClick = { model.setQuery("") }) { Text(stringResource(R.string.mobile_clear_search)) }
             }
-            else -> WorkMenuHost({ action, menu -> nav.handle(action, menu, model.marks) }) { openMenu ->
-                Results(results, nav, openMenu, Modifier.alpha(if (state.searching) 0.5f else 1f))
+            else -> WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }) { openMenu ->
+                Results(results, answer.rows, nav, openMenu, Modifier.alpha(if (state.searching) 0.5f else 1f))
             }
         }
     }
@@ -109,15 +110,7 @@ fun SearchScreen(session: ServerSession, nav: MobileNav) {
 }
 
 @Composable
-private fun Results(results: SearchResults, nav: MobileNav, openMenu: (WorkMenu) -> Unit, modifier: Modifier) {
-    val works = results.works
-    val rows = listOf(
-        R.string.mobile_movies to works.filter { it.kind == WorkKind.Movie },
-        R.string.mobile_shows to works.filter { it.kind == WorkKind.Series },
-        R.string.mobile_episodes to works.filter { it.kind == WorkKind.Episode },
-        R.string.mobile_other_videos to works.filter { it.kind == WorkKind.Video || it.kind == WorkKind.Extra },
-        R.string.mobile_books to works.filter { it.kind == WorkKind.Book },
-    ).filter { it.second.isNotEmpty() }
+private fun Results(results: SearchResults, rows: List<SearchRow>, nav: MobileNav, openMenu: (WorkMenu) -> Unit, modifier: Modifier) {
     LazyColumn(modifier.fillMaxSize().testTag("results"), contentPadding = PaddingValues(bottom = space(8))) {
         if (results.people.isNotEmpty()) {
             item(key = "people") {
@@ -135,7 +128,16 @@ private fun Results(results: SearchResults, nav: MobileNav, openMenu: (WorkMenu)
                 }
             }
         }
-        items(rows, key = { it.first }) { (title, list) -> WorksSection(stringResource(title), list, nav, openMenu) }
+        items(rows, key = { it.category }) { row ->
+            val title = when (row.category) {
+                SearchCategory.Movies -> R.string.mobile_movies
+                SearchCategory.Shows -> R.string.mobile_shows
+                SearchCategory.Episodes -> R.string.mobile_episodes
+                SearchCategory.Videos -> R.string.mobile_other_videos
+                SearchCategory.Books -> R.string.mobile_books
+            }
+            WorksSection(stringResource(title), row.works, nav, openMenu)
+        }
         if (results.collections.isNotEmpty()) {
             item(key = "collections") {
                 Section(stringResource(R.string.mobile_collections)) {

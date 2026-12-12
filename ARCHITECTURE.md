@@ -109,16 +109,23 @@ The contract is long-lived and grows by addition. Clients treat enum values as o
 
 The native apps are two UI codebases on one Kotlin Multiplatform core (`clients/core`). Everything that must behave the same on every device lives there: the server connection and sign-in, discovery, the play protocol, capability reports, live events, downloads, settings, format words and the main screens' models. The core imports no UI toolkit and no player; each platform implements a handful of small interfaces (the device, the player engine, book audio, the capability probe, download transport, secure storage and, on phones, the Cast link).
 
-Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. A session hands out screen models, each a state flow the screen draws plus the actions it takes:
+Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. Each session exposes `home` for the feed and its layout, `lists` for manual lists and the smart list editor, `library` for browsing, search and detail pages, and `workActions` for card actions that survive navigation. They share one cache of recently seen cards. Live events invalidate that cache for the whole session.
+
+The apps use these screen models and actions.
 
 - **Library grid.** A library's tabs, sort and filters, remembered per device, and its paged grid.
+- **Library search.** Each screen gets a `LibrarySearch`. It waits for typing to pause, cancels obsolete requests and keeps the last answer while fetching the next one. Core groups matches in display order. The apps choose labels and which rows to show.
+- **Smart lists.** `SmartListEditor` loads editable drafts, previews counts, finds field values and saves validated changes. The native forms own navigation and cancel reads when inputs change.
 - **Detail page.** A movie, series, season or episode, with seasons, episodes, versions, track choices and My List.
 - **Video player.** The play controller over the platform's engine, and the screen around it: the next episode, qualities, scrub previews, when the controls hide, and where the player goes when it's done.
+- **Playback options.** The video player and Cast remote expose the tracks, versions and qualities their menus can offer. Downloads keep a fixed version and quality and offer only tracks available on the device.
 - **Book player.** Chapters, speed and the sleep timer.
-- **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops.
-- **Marks.** Played, on a list and out of Continue, which outlive the screen that made them.
+- **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops. A handoff sends the current position, version and tracks. Local playback stops only when the remote accepts the request. Later receiver errors appear on the remote.
+- **Work actions.** A session can change played status, update list membership or remove a title from Continue Watching or Continue Listening. These actions finish even if the user leaves the screen.
 
 A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
+
+Each media load has its own callbacks. Android detaches the Media3 listener and position timer before replacing a load, even when a book reuses its player or the media session briefly retains a video player. Apple replaces the AVPlayer item without interrupting Picture in Picture and ignores callbacks from previous items. Each Now Playing session keeps its command registrations until the player closes.
 
 The core talks to the server through the generated `:openapi` module over Ktor, and keeps downloads in a SQLDelight database. Swift sees the core through SKIE, so suspend functions become `async throws` and flows become async sequences.
 
@@ -228,6 +235,10 @@ The iPhone, iPad and Android phone apps download books, movies and episodes to p
 - **Original.** The file as it is, when the device plays it.
 - **High.** A 1080p conversion aimed at a quality suitable for any screen, keeping surround audio.
 - **Standard.** A smaller 1080p conversion aimed at phone viewing, with stereo audio.
+
+In Core, `Downloads` coordinates the device lifecycle. `DownloadRequests` shares one pending request per server and work across callers. `DownloadSync` reconciles the server queue and recovers missing copies. `DownloadStore` writes each file manifest in a transaction under the same lock used by transfers and availability checks.
+
+For a season or series, Core reads every season before showing a plan. It omits episodes already requested or stored on the device and totals the sizes at each quality available for every remaining playable episode. It submits requests in episode order. An individual refusal leaves later episodes eligible. If the device runs out of space or the server becomes unreachable, Core stops and reports how many requests started, failed or remain unattempted.
 
 The server plans a download the way it plans a play, but always as whole files. It sends the original when the device plays it and it's no larger than the tier allows; otherwise it converts to an MP4 in **one pass**, copying what it can (remuxing when only the container is wrong, copying video and converting audio when that's enough) and encoding video only when it must. Unlike a stream, a conversion aims at a picture quality under the tier's cap rather than filling the cap, so easy material produces smaller files. Subtitles are prepared before a download is ready, so a finished download is complete even if the device goes offline as soon as it has it.
 

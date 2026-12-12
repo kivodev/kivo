@@ -1,9 +1,5 @@
 package watch.kivo.player.core.downloads
 
-import watch.kivo.player.core.downloads.Downloads.Companion.CONVERTING
-import watch.kivo.player.core.downloads.Downloads.Companion.DOWNLOADING
-import watch.kivo.player.core.downloads.Downloads.Companion.PAUSED
-import watch.kivo.player.core.downloads.Downloads.Companion.QUEUED
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO

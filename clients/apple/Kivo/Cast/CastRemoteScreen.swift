@@ -160,10 +160,12 @@ struct CastRemoteScreen: View {
 
     private var panels: some View {
         HStack(spacing: 64) {
-            Button { cast.sheet = .tracks } label: { Image(systemName: "captions.bubble") }
-                .accessibilityLabel(Text("Audio & Subtitles"))
-                .accessibilityIdentifier("tracks")
-                .modifier(PlayerPanel(model: cast, sheet: .tracks))
+            if cast.showsTracks {
+                Button { cast.sheet = .tracks } label: { Image(systemName: "captions.bubble") }
+                    .accessibilityLabel(Text("Audio & Subtitles"))
+                    .accessibilityIdentifier("tracks")
+                    .modifier(PlayerPanel(model: cast, sheet: .tracks))
+            }
             Button { cast.sheet = .settings } label: { Image(systemName: "gearshape") }
                 .accessibilityLabel(Text("Playback Settings"))
                 .accessibilityIdentifier("settings")

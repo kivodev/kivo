@@ -3,7 +3,6 @@ package com.mmcdole.kivo.android.player
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -31,9 +30,6 @@ import watch.kivo.player.api.models.PlayTrack
 import watch.kivo.player.api.models.TrackDelivery
 import watch.kivo.player.core.caps.AudioSettings
 import watch.kivo.player.core.caps.PassthroughMode
-import watch.kivo.player.core.player.SKIP_BACK_MS
-import watch.kivo.player.core.player.SKIP_FORWARD_MS
-import watch.kivo.player.core.player.PlayerError
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.TrackShow
 import io.github.peerless2012.ass.media.AssHandler
@@ -43,6 +39,7 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** The loaded play's player, for the screen's surface: Media3's and its libass handler. */
@@ -80,18 +77,47 @@ class Media3Engine(
     private val onPlayer: (LoadedPlayer?) -> Unit,
     private val sessions: SessionPlayers? = null,
 ) : VideoEngine {
-    private var loaded: LoadedPlayer? = null
-    private var mediaSession: MediaSession? = null
-    private var withdraw: (() -> Unit)? = null
-    private var sessionPlayer: SessionPlayer? = null
+    private var loaded: Video? = null
+    private var job: Job? = null
+
+    /** The surface, listener and session all belong to the same decoder. */
+    private inner class Video(val surface: LoadedPlayer, events: PlayerEngine.Events) {
+        val player = surface.player
+        val bridge = ExoPlayerBridge(player, scope, events) {
+            applySubtitle()
+            applyAudio()
+        }
+        val sessionPlayer = SessionPlayer(player, { playPrevious }, { playNext })
+        private var withdraw: (() -> Unit)? = null
+        private var mediaSession: MediaSession? = null
+
+        fun offer() {
+            if (sessions != null) {
+                withdraw = sessions.offer(sessionPlayer, ::release)
+            } else {
+                mediaSession = MediaSession.Builder(context, sessionPlayer).build()
+            }
+        }
+
+        fun close() {
+            bridge.detach()
+            mediaSession?.release()
+            player.stop()
+            player.clearMediaItems()
+            player.clearVideoSurface()
+            withdraw?.invoke() ?: release()
+        }
+
+        private fun release() {
+            surface.ass.release()
+            player.release()
+        }
+    }
 
     override var metadata: MediaMetadata = MediaMetadata.EMPTY
         set(value) {
             field = value
-            val player = loaded?.player ?: return
-            if (player.mediaItemCount > 0) {
-                player.replaceMediaItem(0, player.getMediaItemAt(0).buildUpon().setMediaMetadata(value).build())
-            }
+            loaded?.player?.updateMetadata(value)
         }
     override var speed: Float = 1f
         set(value) {
@@ -101,18 +127,13 @@ class Media3Engine(
     override var playPrevious: (() -> Unit)? = null
         set(value) {
             field = value
-            sessionPlayer?.episodesChanged()
+            loaded?.sessionPlayer?.episodesChanged()
         }
     override var playNext: (() -> Unit)? = null
         set(value) {
             field = value
-            sessionPlayer?.episodesChanged()
+            loaded?.sessionPlayer?.episodesChanged()
         }
-    private var job: Job? = null
-    private val bridge = ExoPlayerBridge(onTracks = {
-        applySubtitle()
-        applyAudio()
-    })
     private var subtitle: TrackShow = TrackShow.Off
 
     /** The stream index of the file's audio track to play; null for the player's own choice. */
@@ -135,7 +156,6 @@ class Media3Engine(
 
     override fun load(play: PlayStarted, events: PlayerEngine.Events) {
         unload()
-        bridge.attach(events)
         val externals = externalTracksOf(play)
         externalTrackIds = externals.map { it.trackId }.toSet()
         subtitle = TrackShow.Off
@@ -146,47 +166,27 @@ class Media3Engine(
             val needed = externals.filter { it.codec == "ass" }.flatMap { it.fonts.orEmpty() }.distinct()
             val loadedFonts = needed.mapNotNull { url -> font(url)?.let { url to it } }
             val (audio, frameRateMatching) = settings()
-            val built = build(audio, frameRateMatching)
-            built.player.setMediaItem(mediaItem(play, externals), startMs)
-            for ((url, bytes) in loadedFonts) built.ass.addFont(url.substringAfterLast('/'), bytes)
-            built.player.prepare()
-            val forSession = SessionPlayer(built.player, { playPrevious }, { playNext })
-            sessionPlayer = forSession
-            if (sessions != null) {
-                withdraw = sessions.offer(forSession, onRelease = {
-                    built.ass.release()
-                    built.player.release()
-                })
-            } else {
-                mediaSession = MediaSession.Builder(context, forSession).build()
-            }
-            loaded = built
+            ensureActive()
+            val surface = build(audio, frameRateMatching)
+            val video = Video(surface, events)
+            loaded = video
+            video.player.setMediaItem(mediaItem(play, externals), startMs)
+            for ((url, bytes) in loadedFonts) surface.ass.addFont(url.substringAfterLast('/'), bytes)
+            video.player.prepare()
+            if (loaded !== video) return@launch
+            video.offer()
             applySubtitle()
             applyAudio()
-            onPlayer(built)
-            bridge.startTicker(scope, built.player)
+            onPlayer(surface)
         }
     }
 
     override fun unload() {
         job?.cancel()
-        bridge.reset()
-        mediaSession?.release()
-        mediaSession = null
-        val releaseNow = withdraw == null
-        loaded?.let {
-            it.player.stop()
-            it.player.clearMediaItems()
-            it.player.clearVideoSurface()
-            if (releaseNow) {
-                it.ass.release()
-                it.player.release()
-            }
-        }
-        withdraw?.invoke()
-        withdraw = null
-        sessionPlayer = null
+        job = null
+        val video = loaded
         loaded = null
+        video?.close()
         onPlayer(null)
     }
 
@@ -199,12 +199,12 @@ class Media3Engine(
     }
 
     override fun seek(positionMs: Long) {
-        val player = loaded?.player ?: run {
+        val video = loaded ?: run {
             startMs = positionMs
             return
         }
-        bridge.markSeeking()
-        player.seekTo(positionMs)
+        video.bridge.markSeeking()
+        video.player.seekTo(positionMs)
     }
 
     override fun showSubtitle(show: TrackShow) {
@@ -239,20 +239,13 @@ class Media3Engine(
             .setRenderersFactory(AssRenderersFactory(ass, renderers))
             .setMediaSourceFactory(mediaSources)
             .setBandwidthMeter(bandwidth)
-            // A media key the screen doesn't take reaches the media session, which skips as the player's own keys do.
-            .setSeekBackIncrementMs(SKIP_BACK_MS)
-            .setSeekForwardIncrementMs(SKIP_FORWARD_MS)
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(),
-                /* handleAudioFocus = */ true,
-            )
+            .configurePlayback(C.AUDIO_CONTENT_TYPE_MOVIE)
             .build()
         player.setVideoChangeFrameRateStrategy(
             if (frameRateMatching) C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_ONLY_IF_SEAMLESS else C.VIDEO_CHANGE_FRAME_RATE_STRATEGY_OFF,
         )
         player.setPlaybackSpeed(speed)
         ass.init(player)
-        player.addListener(bridge.listener)
         return LoadedPlayer(player, ass)
     }
 
