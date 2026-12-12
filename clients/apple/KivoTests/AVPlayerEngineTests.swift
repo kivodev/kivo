@@ -82,6 +82,48 @@ final class AVPlayerEngineTests: XCTestCase {
         engine.unload()
     }
 
+    func testReplacingAPlayDisconnectsItsItemAndItsPendingSeek() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        defer { engine.unload() }
+        let old = Events()
+        engine.load(play: Self.play("old", url: url.absoluteString), events: old)
+        try await until("first play ready", seconds: 60) { old.readyCount == 1 }
+        let previous = try XCTUnwrap(engine.player.currentItem)
+        engine.seek(positionMs: 350)
+
+        let next = Events()
+        engine.load(play: Self.play("next", url: url.absoluteString), events: next)
+        NotificationCenter.default.post(name: AVPlayerItem.didPlayToEndTimeNotification, object: previous)
+        NotificationCenter.default.post(name: AVPlayerItem.failedToPlayToEndTimeNotification, object: previous)
+        try await until("replacement ready") { next.readyCount == 1 }
+        XCTAssertEqual(next.seekCount, 0)
+        XCTAssertEqual(next.endCount, 0)
+        XCTAssertEqual(next.failureCount, 0)
+        XCTAssertEqual(old.endCount, 0)
+        XCTAssertEqual(old.failureCount, 0)
+    }
+
+    func testOnlyTheLatestPartAndOffsetCompleteASeek() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        defer { engine.unload() }
+        let events = Events()
+        engine.load(play: Self.play("parts", url: url.absoluteString, partCount: 2), events: events)
+        try await until("first part ready", seconds: 60) { events.readyCount == 1 }
+        let first = try XCTUnwrap(engine.player.currentItem)
+        engine.seek(positionMs: 1_150)
+        let second = try XCTUnwrap(engine.player.currentItem)
+        XCTAssertFalse(first === second)
+        engine.seek(positionMs: 1_450)
+        XCTAssertTrue(second === engine.player.currentItem)
+        XCTAssertEqual(engine.positionMs, 1_450)
+        try await until("seek completed") { events.seekCount == 1 }
+        XCTAssertEqual(Double(engine.positionMs), 1_450, accuracy: 150)
+        XCTAssertEqual(events.readyCount, 1)
+        XCTAssertTrue(engine.paused)
+    }
+
     func testFailedSubtitleLoadDoesNotRetryForTheSameKey() async throws {
         let engine = Self.engine()
         let surface = PlayerSurfaceView(player: engine.player)
@@ -124,18 +166,18 @@ final class AVPlayerEngineTests: XCTestCase {
         AVPlayerEngine(mediaUrl: { "http://127.0.0.1:9/api/v1/\($0)" }, subtitleStyle: SubtitleStyle(size: .medium, background: .shadow))
     }
 
-    private static func play(_ id: String, url: String) -> PlayStarted {
+    private static func play(_ id: String, url: String, partCount: Int = 1) -> PlayStarted {
         PlayStarted(
             id: id,
             workId: "w1",
             versionId: "v1",
             startMs: 0,
-            durationMs: 1_000,
+            durationMs: Int32(partCount * 1_000),
             local: true,
             delivery: .file,
             url: url,
             tracks: [],
-            parts: [PlayPart(durationMs: 1_000, url: nil)],
+            parts: (0..<partCount).map { _ in PlayPart(durationMs: 1_000, url: nil) },
             chapters: [],
             bitrateBps: nil,
             limitBps: nil,
@@ -149,13 +191,16 @@ final class AVPlayerEngineTests: XCTestCase {
 
 private final class Events: NSObject, PlayerEngineEvents {
     var readyCount = 0
+    var seekCount = 0
+    var endCount = 0
+    var failureCount = 0
     func onReady() { readyCount += 1 }
     func onPlay() {}
     func onPause() {}
     func onWaiting() {}
     func onPlaying() {}
-    func onSeeked() {}
+    func onSeeked() { seekCount += 1 }
     func onTime() {}
-    func onEnded() {}
-    func onFailure(failure: PlayerError) {}
+    func onEnded() { endCount += 1 }
+    func onFailure(failure: PlayerError) { failureCount += 1 }
 }

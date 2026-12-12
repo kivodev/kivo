@@ -53,7 +53,11 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         player.allowsExternalPlayback = true
         statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             let status = player.timeControlStatus
-            DispatchQueue.main.async { self?.timeControlChanged(status) }
+            guard let item = player.currentItem else { return }
+            DispatchQueue.main.async { [weak item] in
+                guard let self, let item, item === self.player.currentItem else { return }
+                self.timeControlChanged(status)
+            }
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 250, timescale: 1000), queue: .main) { [weak self] _ in
             guard let self, self.ready, !self.loadingPart else { return }
@@ -190,8 +194,9 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         }
         let center = NotificationCenter.default
         notifications = [
-            center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
-                self?.partEnded()
+            center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
+                guard let self, let item = note.object as? AVPlayerItem, item === self.player.currentItem else { return }
+                self.partEnded()
             },
             center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
                 self?.fail(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error, in: note.object as? AVPlayerItem)
@@ -245,9 +250,13 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     private func seekInPart(to ms: Int64) {
-        player.seek(to: time(ms), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+        guard let item = player.currentItem else { return }
+        player.seek(to: time(ms), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak item] finished in
             guard finished else { return }
-            DispatchQueue.main.async { self?.events?.onSeeked() }
+            DispatchQueue.main.async {
+                guard let self, let item, item === self.player.currentItem else { return }
+                self.events?.onSeeked()
+            }
         }
     }
 
@@ -280,10 +289,10 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     /// Media failed: once per load, in the fallback request's codes.
     private func fail(_ error: Error?, in item: AVPlayerItem?) {
-        guard !failed, let events else { return }
+        guard let item, item === player.currentItem, !failed, let events else { return }
         failed = true
         let ns = error as NSError?
-        let logged = item?.errorLog()?.events.map { NSError(domain: $0.errorDomain, code: $0.errorStatusCode) } ?? []
+        let logged = item.errorLog()?.events.map { NSError(domain: $0.errorDomain, code: $0.errorStatusCode) } ?? []
         events.onFailure(failure: PlayerError(code: Self.failureCode(ns, logged: logged), detail: Self.detail(ns)))
     }
 
