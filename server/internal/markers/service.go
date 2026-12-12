@@ -2,13 +2,10 @@ package markers
 
 import (
 	"context"
-	"os"
-	"path/filepath"
 
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/markers/dbq"
 	"github.com/mmcdole/kivo/internal/markers/detect"
 	"github.com/mmcdole/kivo/internal/media"
@@ -35,11 +32,7 @@ type Deps struct {
 	Catalog *catalog.Catalog
 	Media   Media
 	Tasks   tasks.Enqueuer
-	// CacheDir is the cache/ folder. Fingerprints go in its markers/
-	// folder.
-	CacheDir string
-	// Room watches CacheDir free space; nil uses a local room.
-	Room *disk.Room
+	Cache   *cachedir.Cache
 }
 
 // Service finds episodes' intro and credits markers, and gives a play
@@ -53,23 +46,15 @@ type Service struct {
 	// names the fingerprint version, a fingerprint of an older version
 	// counts as not made, and it is pruned like an older generation's.
 	results cachedir.Results
-	room    *disk.Room
 }
 
 // New returns the service. It removes whatever an interrupted read left in
 // the cache.
 func New(db *store.DB, d Deps) *Service {
-	room := d.Room
-	if room == nil {
-		room = &disk.Room{Dir: d.CacheDir}
+	return &Service{
+		db: db, q: dbq.New(db.Reader()), deps: d,
+		results: d.Cache.OpenResults("markers", detect.FingerprintVersion, d.Catalog.Generations),
 	}
-	s := &Service{db: db, q: dbq.New(db.Reader()), deps: d, room: room}
-	s.results = cachedir.Results{
-		Dir: filepath.Join(d.CacheDir, "markers"), Version: detect.FingerprintVersion,
-		Generations: d.Catalog.Generations, Room: s.room,
-	}
-	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
-	return s
 }
 
 // Tasks returns the package's tasks, for cmd/kivo to add. Files are

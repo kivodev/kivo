@@ -10,6 +10,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store/storetest"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // TestBitsAgreeWithTheView checks the bit each resolution and range has
@@ -22,19 +23,19 @@ func TestBitsAgreeWithTheView(t *testing.T) {
 	films := []struct {
 		width  int
 		info   map[string]any
-		ranges []query.Range
+		ranges []workquery.Range
 	}{
-		{3840, map[string]any{"range": "hdr10"}, []query.Range{query.HDR}},
-		{3200, map[string]any{"range": "hlg"}, []query.Range{query.HDR}},
-		{3199, map[string]any{"range": "sdr", "dolby_vision_profile": 5}, []query.Range{query.DolbyVision}},
-		{1920, map[string]any{"range": "hdr10", "dolby_vision_profile": 8}, []query.Range{query.HDR, query.DolbyVision}},
+		{3840, map[string]any{"range": "hdr10"}, []workquery.Range{workquery.HDR}},
+		{3200, map[string]any{"range": "hlg"}, []workquery.Range{workquery.HDR}},
+		{3199, map[string]any{"range": "sdr", "dolby_vision_profile": 5}, []workquery.Range{workquery.DolbyVision}},
+		{1920, map[string]any{"range": "hdr10", "dolby_vision_profile": 8}, []workquery.Range{workquery.HDR, workquery.DolbyVision}},
 		{1700, map[string]any{"range": "sdr"}, nil},
 		{1699, nil, nil},
 		{1200, nil, nil},
 		{1199, nil, nil},
 		{640, nil, nil},
 	}
-	seen := map[query.Resolution]bool{}
+	seen := map[workquery.Resolution]bool{}
 	for i, f := range films {
 		m := h.movie(h.moviesFolder, fmt.Sprintf("Width %d", f.width), 2000+i, rankG)
 		track := map[string]any{"width": f.width}
@@ -42,7 +43,7 @@ func TestBitsAgreeWithTheView(t *testing.T) {
 			track[k] = v
 		}
 		h.tracks(m.File, time.Hour, []catalog.Track{{Index: 0, Type: "video", Codec: "hevc", Info: info(track)}})
-		class := query.ResolutionOf(f.width)
+		class := workquery.ResolutionOf(f.width)
 		seen[class] = true
 		wantResolutions, wantRanges := resolutions[class], int64(0)
 		for _, r := range f.ranges {
@@ -56,15 +57,15 @@ func TestBitsAgreeWithTheView(t *testing.T) {
 					f.width, f.info, source, gotResolutions, gotRanges, err, wantResolutions, class, wantRanges, f.ranges)
 			}
 		}
-		rules := []query.Rule{{Field: "title", Op: "startsWith", Values: []string{"width "}}, {Field: "resolution", Op: "anyOf", Values: []string{string(class)}}}
+		rules := []workquery.Rule{{Field: "title", Op: "startsWith", Values: []string{"width "}}, {Field: "resolution", Op: "anyOf", Values: []string{string(class)}}}
 		if len(f.ranges) > 0 {
 			var names []string
 			for _, r := range f.ranges {
 				names = append(names, string(r))
 			}
-			rules = append(rules, query.Rule{Field: "dynamicRange", Op: "allOf", Values: names})
+			rules = append(rules, workquery.Rule{Field: "dynamicRange", Op: "allOf", Values: names})
 		} else {
-			rules = append(rules, query.Rule{Field: "dynamicRange", Op: "isNotSet"})
+			rules = append(rules, workquery.Rule{Field: "dynamicRange", Op: "isNotSet"})
 		}
 		if got := ids(h.runQuery(h.admin, movies(rules...)).Items); !slices.Contains(got, m.Work) {
 			t.Errorf("%d wide, %v: the rules %+v select %v, not it", f.width, f.info, rules, got)
@@ -75,7 +76,7 @@ func TestBitsAgreeWithTheView(t *testing.T) {
 	}
 	// The grid's filters read the same bits.
 	p, err := h.browse(h.admin, h.movies, grid{Filter: filter{
-		Resolutions: []query.Resolution{query.Resolution720p}, Ranges: nil}})
+		Resolutions: []workquery.Resolution{workquery.Resolution720p}, Ranges: nil}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestSortIndexes(t *testing.T) {
 	for column, f := range query.IndexedSorts() {
 		index := query.SortIndex(column)
 		if index == "" {
-			t.Errorf("%s sorts by %s, which has no index", f.Field, column)
+			t.Errorf("%s sorts by %s, which has no index", f.Key, column)
 			continue
 		}
 		var definition string
@@ -131,7 +132,7 @@ func TestSortIndexes(t *testing.T) {
 			want = []string{"library_id", "sort_title", "work_id", "is_root"}
 		}
 		if !slices.Equal(got, want) || !strings.HasSuffix(definition, "WHERE is_root") {
-			t.Errorf("%s, for %s, is %v in %q; want %v of the root rows", index, f.Field, got, definition, want)
+			t.Errorf("%s, for %s, is %v in %q; want %v of the root rows", index, f.Key, got, definition, want)
 		}
 	}
 }
@@ -139,9 +140,9 @@ func TestSortIndexes(t *testing.T) {
 // TestGridSortsAreQueryFields checks that each sort a library's grid
 // offers is a sortable field of a query.
 func TestGridSortsAreQueryFields(t *testing.T) {
-	fields := query.WorkFields()
+	fields := workquery.Fields()
 	for _, sort := range gridSorts {
-		if !slices.ContainsFunc(fields, func(f query.WorkField) bool { return f.Field == sort && f.Sortable }) {
+		if !slices.ContainsFunc(fields, func(f workquery.Field) bool { return f.Key == sort && f.Sortable }) {
 			t.Errorf("the grid's sort %s is no sortable field", sort)
 		}
 	}

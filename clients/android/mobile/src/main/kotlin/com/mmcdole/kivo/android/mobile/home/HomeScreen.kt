@@ -118,7 +118,7 @@ fun HomeScreen(session: ServerSession, nav: MobileNav) {
                             }
                         }
                     } else {
-                        WorkMenuHost({ action, menu -> nav.handle(action, menu, model.marks) }) { openMenu ->
+                        WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }) { openMenu ->
                             Rows(rows, nav, openMenu)
                         }
                     }

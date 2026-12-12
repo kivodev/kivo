@@ -14,10 +14,10 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
-	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // generatedKinds are the sets of kinds the matrices ask for.
@@ -36,12 +36,12 @@ type generated struct {
 		name string
 		v    users.Viewer
 	}
-	rules   []query.Rule
-	sorts   [][]query.SortKey
-	queries []query.WorkQuery // without kinds
+	rules   []workquery.Rule
+	sorts   [][]workquery.SortKey
+	queries []workquery.Query // without kinds
 }
 
-func describe(q query.WorkQuery) string {
+func describe(q workquery.Query) string {
 	b, _ := json.Marshal(q)
 	return string(b)
 }
@@ -322,61 +322,65 @@ func newGenerated(t *testing.T, db *store.DB) *generated {
 		"title":         {{"movie 1"}, {"e"}},
 		"releaseDate":   dates, "addedAt": dates, "lastEpisodeAddedAt": dates, "lastPlayedAt": dates,
 	}
-	g.sorts = [][]query.SortKey{nil, {{Field: "random"}},
+	g.sorts = [][]workquery.SortKey{nil, {{Field: "random"}},
 		{{Field: "year"}, {Field: "title", Direction: "desc"}},
 		{{Field: "rating", Direction: "asc"}, {Field: "addedAt", Direction: "asc"}},
 		{{Field: "lastPlayedAt"}, {Field: "releaseDate"}}}
-	for _, f := range query.WorkFields() {
-		sets, ok := values[f.Field]
+	for _, f := range workquery.Fields() {
+		sets, ok := values[f.Key]
 		if !ok {
-			t.Fatalf("no values for the field %s", f.Field)
+			t.Fatalf("no values for the field %s", f.Key)
 		}
 		for _, op := range f.Ops {
 			switch {
 			case op.Op == "within" || op.Op == "notWithin":
 				for _, period := range []string{"P30D", "P1Y", "P30Y"} {
-					g.rules = append(g.rules, query.Rule{Field: f.Field, Op: op.Op, Values: []string{period}})
+					g.rules = append(g.rules, workquery.Rule{Field: f.Key, Op: op.Op, Values: []string{period}})
 				}
 			case op.Arity == 0:
-				g.rules = append(g.rules, query.Rule{Field: f.Field, Op: op.Op})
+				g.rules = append(g.rules, workquery.Rule{Field: f.Key, Op: op.Op})
 			case op.Arity < 0:
 				for _, set := range sets {
-					g.rules = append(g.rules, query.Rule{Field: f.Field, Op: op.Op, Values: set})
+					g.rules = append(g.rules, workquery.Rule{Field: f.Key, Op: op.Op, Values: set})
 				}
 			default:
 				for _, set := range sets {
-					g.rules = append(g.rules, query.Rule{Field: f.Field, Op: op.Op, Values: []string{set[0], set[len(set)-1]}[:op.Arity]})
+					g.rules = append(g.rules, workquery.Rule{Field: f.Key, Op: op.Op, Values: []string{set[0], set[len(set)-1]}[:op.Arity]})
 				}
 			}
 		}
 		if f.Sortable {
 			for _, dir := range []string{"", "asc", "desc"} {
-				g.sorts = append(g.sorts, []query.SortKey{{Field: f.Field, Direction: dir}})
+				g.sorts = append(g.sorts, []workquery.SortKey{{Field: f.Key, Direction: dir}})
 			}
 		}
 	}
 	for _, r := range g.rules {
-		g.queries = append(g.queries, query.WorkQuery{Where: where(r)})
+		g.queries = append(g.queries, workquery.Query{Where: where(r)})
 	}
 	for _, s := range g.sorts[1:] {
-		g.queries = append(g.queries, query.WorkQuery{Sort: s})
+		g.queries = append(g.queries, workquery.Query{Sort: s})
 	}
-	rule := func(field, op string, values ...string) query.Rule {
-		return query.Rule{Field: field, Op: op, Values: values}
+	rule := func(field, op string, values ...string) workquery.Rule {
+		return workquery.Rule{Field: field, Op: op, Values: values}
 	}
-	any := func(rules ...query.Rule) query.RuleGroup { return query.RuleGroup{Match: "any", Rules: rules} }
-	all := func(rules ...query.Rule) query.RuleGroup { return query.RuleGroup{Match: "all", Rules: rules} }
+	any := func(rules ...workquery.Rule) workquery.RuleGroup {
+		return workquery.RuleGroup{Match: "any", Rules: rules}
+	}
+	all := func(rules ...workquery.Rule) workquery.RuleGroup {
+		return workquery.RuleGroup{Match: "all", Rules: rules}
+	}
 	drama, recent, played := rule("genre", "anyOf", "Drama"), rule("year", "gte", "2000"), rule("playState", "anyOf", "played")
 	inLibrary := rule("library", "anyOf", libs["movies1"].String(), libs["shows1"].String())
-	for _, group := range []query.RuleGroup{
+	for _, group := range []workquery.RuleGroup{
 		any(drama, recent, played),
 		all(drama, recent, rule("contentRating", "noneOf", "R")),
 		all(inLibrary, rule("rating", "gte", "4")),
-		{Match: "all", Rules: []query.Rule{inLibrary}, Groups: []query.RuleGroup{any(drama, played), any(rule("tag", "isSet"), rule("lastPlayedAt", "isNotSet"))}},
-		{Match: "any", Rules: []query.Rule{rule("title", "startsWith", "movie 2")}, Groups: []query.RuleGroup{all(recent, played), all(drama, rule("resolution", "anyOf", "4k"))}},
-		{Match: "any", Groups: []query.RuleGroup{all(rule("rootWork", "anyOf", blobID('s', 3).String())), any(rule("actor", "anyOf", blobID('p', 3).String()), rule("lastPlayedAt", "within", "P30D"))}},
+		{Match: "all", Rules: []workquery.Rule{inLibrary}, Groups: []workquery.RuleGroup{any(drama, played), any(rule("tag", "isSet"), rule("lastPlayedAt", "isNotSet"))}},
+		{Match: "any", Rules: []workquery.Rule{rule("title", "startsWith", "movie 2")}, Groups: []workquery.RuleGroup{all(recent, played), all(drama, rule("resolution", "anyOf", "4k"))}},
+		{Match: "any", Groups: []workquery.RuleGroup{all(rule("rootWork", "anyOf", blobID('s', 3).String())), any(rule("actor", "anyOf", blobID('p', 3).String()), rule("lastPlayedAt", "within", "P30D"))}},
 	} {
-		g.queries = append(g.queries, query.WorkQuery{Where: &group})
+		g.queries = append(g.queries, workquery.Query{Where: &group})
 	}
 	return g
 }

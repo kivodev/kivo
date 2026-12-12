@@ -46,18 +46,16 @@ func (s *Service) Refresh(ctx context.Context, tx *store.Tx, work id.ID) error {
 			due = append(due, r.ID)
 		}
 	}
-	return s.due(ctx, tx, due)
+	return s.RefreshWorks(ctx, tx, due...)
 }
 
 // RefreshWorks is like Refresh but covers only the given works, not the
 // seasons and episodes under them. "Refresh all metadata" makes each of those
 // due as a work of its own. The works must not be provisional.
 func (s *Service) RefreshWorks(ctx context.Context, tx *store.Tx, works ...id.ID) error {
-	return s.due(ctx, tx, works)
-}
-
-// due makes works due in tx, and asks for them once tx commits.
-func (s *Service) due(ctx context.Context, tx *store.Tx, works []id.ID) error {
+	if len(works) == 0 {
+		return nil
+	}
 	if err := dbq.New(tx).MarkDue(ctx, id.Set(works...)); err != nil {
 		return err
 	}

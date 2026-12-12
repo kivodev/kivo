@@ -3,7 +3,7 @@ import MediaPlayer
 
 /// What the lock screen, Control Center, CarPlay, headphones, AirPods and a
 /// car's steering wheel do to a book or a video playing: one table per kind,
-/// set up on a command center by `setUp`.
+/// registered for the lifetime of this object.
 ///
 /// Both show 10 seconds back and 30 forward, as the in-app players do; the
 /// skip commands' intervals are what make the system draw skip buttons rather
@@ -19,7 +19,7 @@ import MediaPlayer
 /// shows no chapter number or count; with them, they're asked for a chapter
 /// command that MPRemoteCommandCenter doesn't have, and go nowhere. So a
 /// book's Now Playing leaves its chapter out of those fields.
-enum RemoteCommands {
+final class RemoteCommands {
     enum Kind {
         case book
         case video
@@ -90,19 +90,18 @@ enum RemoteCommands {
         }
     }
 
-    /// Answers [kind]'s commands on [center] with [perform] and turns the
-    /// others off. Returns the commands answered with their targets, to
-    /// enable, disable and remove.
-    static func setUp(
+    private let targets: [(MPRemoteCommand, Any)]
+
+    init(
         _ center: MPRemoteCommandCenter,
         for kind: Kind,
         enabled: Bool = true,
         perform: @escaping (Action, MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus
-    ) -> [(MPRemoteCommand, Any)] {
-        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: backSeconds)]
-        center.skipForwardCommand.preferredIntervals = [NSNumber(value: forwardSeconds)]
-        let actions = actions(kind)
-        return Command.allCases.compactMap { command in
+    ) {
+        center.skipBackwardCommand.preferredIntervals = [NSNumber(value: Self.backSeconds)]
+        center.skipForwardCommand.preferredIntervals = [NSNumber(value: Self.forwardSeconds)]
+        let actions = Self.actions(kind)
+        targets = Command.allCases.compactMap { command in
             let remote = command.of(center)
             guard let action = actions[command] else {
                 remote.isEnabled = false
@@ -111,8 +110,19 @@ enum RemoteCommands {
             remote.isEnabled = enabled
             return (remote, remote.addTarget { event in
                 let seek = (event as? MPSeekCommandEvent)?.type
-                return performs(seek) ? perform(action, event) : .success
+                return Self.performs(seek) ? perform(action, event) : .success
             })
+        }
+    }
+
+    func setEnabled(_ enabled: Bool) {
+        for (command, _) in targets { command.isEnabled = enabled }
+    }
+
+    deinit {
+        for (command, target) in targets {
+            command.isEnabled = false
+            command.removeTarget(target)
         }
     }
 

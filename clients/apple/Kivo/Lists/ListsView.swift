@@ -85,7 +85,7 @@ struct ListsView: View {
         .listNamePrompt(String(localized: "New List"), prompt: $namePrompt, problem: $problem, confirm: String(localized: "Create"), save: create)
         .sheet(isPresented: $buildingSmart) { SmartListBuilder() }
         .task {
-            for await load in server.session.library.lists(previews: true) {
+            for await load in server.session.lists.all(previews: true) {
                 if let lists = load.getOrNull() as? [WorkList] { counted = lists }
             }
         }
@@ -93,7 +93,7 @@ struct ListsView: View {
 
     private func create(_ name: String) {
         Task {
-            guard let failed = try? await server.session.library.createList(name: name).problemOrNull() else { return }
+            guard let failed = try? await server.session.lists.create(name: name).problemOrNull() else { return }
             problem = namePrompt.fail(failed)
         }
     }

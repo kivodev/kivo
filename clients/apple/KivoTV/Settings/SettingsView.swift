@@ -176,7 +176,7 @@ private struct HomeRowsSettingsView: View {
         .frame(maxWidth: 1300)
         .navigationTitle(String(localized: "Home"))
         .task {
-            for await load in server.session.library.homeRows() {
+            for await load in server.session.home.rows() {
                 if let read = load.getOrNull() as? [HomeRowInfo] { rows = read }
             }
         }
@@ -186,12 +186,12 @@ private struct HomeRowsSettingsView: View {
         let before = rows
         rows = transform(rows)
         let after = rows
-        save { try await server.session.library.setHomeRows(rows: after.map { HomeRowChange(id: $0.id, shown: $0.shown) }) } undo: { rows = before }
+        save { try await server.session.home.setRows(rows: after.map { HomeRowChange(id: $0.id, shown: $0.shown) }) } undo: { rows = before }
     }
 
     private func reset() {
         save {
-            let done = try await server.session.library.resetHomeRows()
+            let done = try await server.session.home.resetRows()
             if let reset = done.getOrNull() as? [HomeRowInfo] { rows = reset }
             return done
         } undo: {}

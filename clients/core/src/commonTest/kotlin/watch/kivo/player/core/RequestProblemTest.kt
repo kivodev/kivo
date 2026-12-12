@@ -99,9 +99,17 @@ class RequestProblemTest {
     }
 
     @Test
+    fun anUntrustedPlainHttpSignInHasItsOwnProblem() {
+        assertEquals(RequestProblem.Untrusted, RequestProblem.of(UntrustedSignIn()))
+        assertEquals("untrustedAddress", RequestProblem.Untrusted.code)
+        assertEquals(ProblemCode.Unknown, RequestProblem.Untrusted.knownCode)
+    }
+
+    @Test
     fun eachKindHasItsCode() {
         assertEquals("network", RequestProblem.Unreachable.code)
         assertEquals("unauthenticated", RequestProblem.SignedOut.code)
+        assertEquals("untrustedAddress", RequestProblem.Untrusted.code)
         assertEquals("unknown", RequestProblem.Unexpected.code)
     }
 

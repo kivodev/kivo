@@ -158,7 +158,7 @@ fun MainScaffold(session: ServerSession) {
     // A mark a card or page made that failed says so once, over whatever screen is showing.
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(session.session) {
-        session.session.library.marks.problems.collect { snackbar.showSnackbar(sentence(it)) }
+        session.session.workActions.problems.collect { snackbar.showSnackbar(sentence(it)) }
     }
     val casting = cast?.state?.collectAsStateWithLifecycle()?.value
     val current = nav.tab

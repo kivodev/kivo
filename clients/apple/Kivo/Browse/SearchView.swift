@@ -4,19 +4,21 @@ import SwiftUI
 
 /// Search, below the tab's field: the people who match in a
 /// row, then a row of results for each kind, always in the same order, a
-/// kind with no matches having no row, then the collections that match
-/// (SearchModel). While a search runs the last results stay, dimmed.
+/// kind with no matches having no row, then the collections that match. It
+/// runs once typing pauses for about 350 ms; meanwhile the last results
+/// stay, dimmed. Coming back from a result finds them as they were, without
+/// searching again.
 struct SearchView: View {
     @Binding var query: String
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.openWork) private var openWork
     @Environment(\.wide) private var wide
-    @State private var model: SearchModel?
+    @State private var search: LibrarySearch?
+    @State private var state: SearchState?
 
     var body: some View {
-        let results = model?.results
-        let failed = model?.failed
+        let failed = state?.answer?.problem
         ScrollView {
             if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 VStack(spacing: KivoTokens.spacing * 3) {
@@ -30,26 +32,25 @@ struct SearchView: View {
                 .multilineTextAlignment(.center)
                 .padding(KivoTokens.spacing * 6)
                 .containerRelativeFrame([.horizontal, .vertical])
-            } else if let results {
+            } else if let answer = state?.answer, let results = answer.results {
                 if results.works.isEmpty && results.people.isEmpty && results.collections.isEmpty {
                     MessageView(
-                        String(localized: "No results for “\(model?.searched ?? "")”."),
+                        String(localized: "No results for “\(answer.query)”."),
                         action: (label: String(localized: "Clear search"), run: { query = "" })
                     )
                 } else {
                     LazyVStack(alignment: .leading, spacing: KivoTokens.spacing * 6) {
                         if !results.people.isEmpty { peopleRow(results.people) }
-                        ForEach(SearchModel.kinds, id: \.title) { group in
-                            let matches = results.works.filter { group.kinds.contains($0.kind) }
-                            if !matches.isEmpty { row(group.title, matches) }
+                        ForEach(answer.rows, id: \.category) { group in
+                            row(SearchWords.title(group.category), group.works)
                         }
                         if !results.collections.isEmpty { collectionsRow(results.collections) }
                     }
                     .padding(.vertical, KivoTokens.spacing * 4)
-                    .opacity(model?.running == true ? 0.5 : 1)
+                    .opacity(state?.searching == true ? 0.5 : 1)
                 }
             } else if failed?.isUnreachable == true {
-                UnreachableView { Task { await model?.search(query) } }
+                UnreachableView { search?.retry() }
                     .frame(maxWidth: .infinity)
                     .padding(.top, KivoTokens.spacing * 10)
             } else if let failed {
@@ -57,9 +58,12 @@ struct SearchView: View {
             }
         }
         .navigationTitle(String(localized: "Search"))
-        .task(id: query) {
-            if model == nil { model = SearchModel(session: server.session) }
-            await model?.search(query)
+        .onChange(of: query) { _, text in search?.setQuery(text: text) }
+        .task {
+            let model = search ?? server.session.library.searchScreen(initial: query, limit: nil, immediate: false)
+            search = model
+            model.setQuery(text: query)
+            for await next in model.states { state = next }
         }
     }
 
@@ -125,7 +129,7 @@ struct SearchView: View {
                                     Text(person.name)
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(palette.text)
-                                    Text(SearchModel.detail(person))
+                                    Text(SearchWords.detail(person))
                                         .font(.caption)
                                         .foregroundStyle(palette.textMuted)
                                 }

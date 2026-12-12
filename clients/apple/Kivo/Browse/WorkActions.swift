@@ -33,7 +33,7 @@ struct WorkActions: View {
         let played = work.userState?.played == true
         Button {
             Haptics.success()
-            server.session.library.marks.setPlayed(workId: work.id, played: !played)
+            server.session.workActions.setPlayed(workId: work.id, played: !played)
         } label: {
             SwiftUI.Label(Words.markPlayed(!played, kind: work.kind), systemImage: played ? "eye.slash" : "checkmark.circle")
         }
@@ -45,7 +45,7 @@ struct WorkActions: View {
         if let currentList, currentList.kind == .manual {
             Button {
                 Haptics.success()
-                server.session.library.marks.setOnList(listId: currentList.id, workId: work.id, on: false)
+                server.session.workActions.setOnList(listId: currentList.id, workId: work.id, on: false)
             } label: {
                 SwiftUI.Label(String(localized: "Remove from \(currentList.name)"), systemImage: "minus.circle")
             }
@@ -53,7 +53,7 @@ struct WorkActions: View {
         if let continueRow {
             Button {
                 Haptics.success()
-                server.session.library.marks.removeFromContinue(workId: work.id)
+                server.session.workActions.removeFromContinue(workId: work.id)
             } label: {
                 SwiftUI.Label(
                     continueRow == .continueListening

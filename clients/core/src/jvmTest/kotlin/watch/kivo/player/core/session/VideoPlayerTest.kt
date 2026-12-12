@@ -7,6 +7,10 @@ import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayPart
 import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.PlayTrack
+import watch.kivo.player.api.models.Track
+import watch.kivo.player.api.models.TrackDelivery
+import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.PreviewManifest
 import watch.kivo.player.api.models.PreviewsDelivery
 import watch.kivo.player.api.models.Version
@@ -62,8 +66,8 @@ private val movie = work("m1", WorkKind.Movie)
 private val first = work("e1", WorkKind.Episode, episode(1, nextId = "e2"))
 private val last = work("e2", WorkKind.Episode, episode(2, nextId = null))
 
-private fun play(id: String, workId: String, previews: String? = null) = PlayStarted(
-    id = id, workId = workId, versionId = "v1", startMs = 0, durationMs = 600_000, local = true, delivery = PlayDelivery.File,
+private fun play(id: String, workId: String, previews: String? = null, local: Boolean = true) = PlayStarted(
+    id = id, workId = workId, versionId = "v1", startMs = 0, durationMs = 600_000, local = local, delivery = PlayDelivery.File,
     url = "plays/$id/media", tracks = emptyList(), parts = listOf(PlayPart(600_000)), chapters = emptyList(),
     previews = previews?.let { PreviewsDelivery(ready = true, url = it) },
 )
@@ -71,7 +75,7 @@ private fun play(id: String, workId: String, previews: String? = null) = PlaySta
 private fun manifest(sheet: String) = PreviewManifest(10_000, 160, 90, 10, 10, listOf(sheet))
 
 /** A server with [works], whose plays each show the scrub previews [previews] names for it, in order. */
-private class Players(private val scope: TestScope, withDownloads: Boolean = false, works: List<WorkDetail>) {
+private class Players(private val scope: TestScope, withDownloads: Boolean = false, works: List<WorkDetail>, private val local: Boolean = true) {
     val h = Harness(scope, withDownloads)
     val previews = mutableListOf<String?>()
     val starts: MutableList<String> = CopyOnWriteArrayList()
@@ -85,7 +89,7 @@ private class Players(private val scope: TestScope, withDownloads: Boolean = fal
             val workId = kivoJson.decodeFromString(PlayCreate.serializer(), request.text()).workId
             starts += workId
             val n = starts.size
-            json(PlayStarted.serializer(), play("p$n", workId, previews.getOrNull(n - 1)), HttpStatusCode.Created)
+            json(PlayStarted.serializer(), play("p$n", workId, previews.getOrNull(n - 1), local = local), HttpStatusCode.Created)
         }
         for (n in 1..4) {
             servers.on("home.test", "PATCH", "/api/v1/plays/p$n") { empty() }
@@ -106,11 +110,11 @@ private class Players(private val scope: TestScope, withDownloads: Boolean = fal
     }
 
     /** [work] downloaded as [id] and ready here, its one part on the device. */
-    fun downloaded(id: String, work: WorkDetail) {
+    fun downloaded(id: String, work: WorkDetail, tracks: List<PlayTrack> = emptyList()) {
         val q = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
         val plan = ServerDownload(
             id = "r-$id", workId = work.id, versionId = "v1", quality = "high", state = "ready", delivery = DownloadDelivery.File,
-            tracks = emptyList(), durationMs = 600_000, sizeBytes = 1, sizeExact = true,
+            tracks = tracks, durationMs = 600_000, sizeBytes = 1, sizeExact = true,
             parts = listOf(DownloadPart(600_000, "downloads/r-$id/files/0", "video/mp4")), chapters = emptyList(),
         )
         q.insertDownload(
@@ -177,6 +181,42 @@ class VideoPlayerTest {
         assertTrue(screen.offline)
         assertEquals("e1", screen.work?.id, "the work as it was downloaded")
         assertNull(screen.downloadSource?.convertedFrom, "a download of the file as it is")
+        player.dispose()
+    }
+
+    @Test
+    fun downloadsOfferOnlyTracksOnDiskAndCannotSwitchVersionOrQuality() = runTest {
+        val tracks = listOf(
+            Track("a1", TrackType.Audio, "aac", true, "English", "English"),
+            Track("a2", TrackType.Audio, "aac", false, "Japanese", "Japanese"),
+            Track("s1", TrackType.Subtitle, "mov_text", false, "English", "English"),
+            Track("s2", TrackType.Subtitle, "webvtt", false, "French", "French"),
+        )
+        val work = movie.copy(versions = listOf(version.copy(tracks = tracks), version.copy(id = "v2")))
+        val p = Players(this, withDownloads = true, works = listOf(work))
+        p.downloaded("d1", work, listOf(
+            PlayTrack("a1", TrackType.Audio, selected = true, delivery = TrackDelivery.File, index = 1),
+            PlayTrack("a2", TrackType.Audio, delivery = TrackDelivery.Stream),
+            PlayTrack("s1", TrackType.Subtitle, delivery = TrackDelivery.File, index = 2),
+            PlayTrack("s2", TrackType.Subtitle, delivery = TrackDelivery.External, url = "missing.vtt"),
+        ))
+        val session = p.session()
+        p.unreachable()
+        val engine = FakeEngine()
+        val player = session.playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000, downloadId = "d1").playing(engine)
+        val options = player.screen.first { it.version != null }.options
+        assertEquals(listOf("a1"), options.audioTracks.map { it.id })
+        assertEquals(listOf("s1"), options.subtitleTracks.map { it.id })
+        assertTrue(options.hasTrackChoices)
+        assertFalse(options.copy(subtitleTracks = emptyList()).hasTrackChoices)
+        assertTrue(options.versions.isEmpty())
+        assertTrue(options.qualities.isEmpty())
+        player.chooseVersion("v2")
+        player.chooseQuality(Quality.Original)
+        player.chooseAudio("a2")
+        player.chooseSubtitle("s2")
+        runCurrent()
+        assertEquals(1, engine.loads.size)
         player.dispose()
     }
 
@@ -276,7 +316,7 @@ class VideoPlayerTest {
         val engine = FakeEngine()
         val player = p.session().playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000).playing(engine)
 
-        val qualities = player.screen.first { it.qualities.size > 2 }.qualities
+        val qualities = player.screen.first { it.options.qualities.size > 2 }.options.qualities
         assertEquals(listOf(Quality.Auto, Quality.Original, Quality.Limit(8_000_000)), qualities.map(QualityOption::quality))
         player.dispose()
     }
@@ -325,5 +365,18 @@ class VideoPlayerTest {
         runCurrent()
         assertTrue(player.screen.value.ui.controlsShown, "and so does a pause")
         player.dispose()
+    }
+
+    @Test
+    fun aRemotePlayKeepsTheMeasuredBandwidthInsteadOfTheEnginesEstimate() = runTest {
+        val p = Players(this, works = listOf(movie), local = false)
+        p.h.core.bandwidth.remember(50_000_000)
+        val engine = FakeEngine().apply { bandwidthBps = 1_000_000 }
+        val player = p.session().playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000).playing(engine)
+
+        player.dispose()
+        runCurrent()
+
+        assertEquals(50_000_000, p.h.core.bandwidth.last(), "the player's estimate doesn't overwrite the bandwidth test")
     }
 }

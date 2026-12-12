@@ -52,6 +52,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.map
@@ -67,7 +68,7 @@ class SessionLibraryTest {
     private fun TestScope.library(server: FakeServer, invalidations: Flow<Invalidation> = MutableSharedFlow()): SessionLibrary {
         val connection = server.connection()
         val prefs = MemoryPreferences()
-        return SessionLibrary(connection, invalidations, connection.reachability, backgroundScope, prefs, SavedGrids(prefs, backgroundScope))
+        return SessionLibrary(connection, invalidations, Known(), emptyFlow(), backgroundScope, prefs, SavedGrids(prefs, backgroundScope))
     }
 
     @Test
@@ -80,7 +81,7 @@ class SessionLibraryTest {
         }
         val invalidations = MutableSharedFlow<Invalidation>()
         val homes = mutableListOf<Home>()
-        backgroundScope.launch { library(server, invalidations).home().filterIsInstance<Load.Loaded<Home>>().map { it.value }.collect { homes += it } }
+        backgroundScope.launch { SessionHome(server.connection(), invalidations, Known()).feed().filterIsInstance<Load.Loaded<Home>>().map { it.value }.collect { homes += it } }
         runCurrent()
         assertEquals(1, homes.size)
 
@@ -143,9 +144,9 @@ class SessionLibraryTest {
         server.on("GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(emptyList())) }
         server.on("GET", "/api/v1/lists/l1/works") { json(WorkSummaryPage.serializer(), WorkSummaryPage(emptyList(), total = 0)) }
         val invalidations = MutableSharedFlow<Invalidation>()
-        val lib = library(server, invalidations)
+        val lists = SessionLists(server.connection(), invalidations, Known(), backgroundScope)
         val read = mutableListOf<List<WorkList>>()
-        backgroundScope.launch { lib.lists(false).filterIsInstance<Load.Loaded<List<WorkList>>>().map { it.value }.collect { read += it } }
+        backgroundScope.launch { lists.all().filterIsInstance<Load.Loaded<List<WorkList>>>().map { it.value }.collect { read += it } }
         runCurrent()
         invalidations.emit(Invalidation.ListsChanged)
         runCurrent()
@@ -154,9 +155,9 @@ class SessionLibraryTest {
         runCurrent()
         assertEquals(2, read.size)
 
-        lib.listPage("l1", offset = 20)
-        lib.listPage("l1", offset = 0, limit = 60)
-        lib.listPage("l1", offset = 0, kinds = listOf(WorkKind.Movie, WorkKind.Series), sort = ListSort.DateAdded)
+        lists.listPage("l1", offset = 20)
+        lists.listPage("l1", offset = 0, limit = 60)
+        lists.listPage("l1", offset = 0, kinds = listOf(WorkKind.Movie, WorkKind.Series), sort = ListSort.DateAdded)
         assertEquals(
             listOf(setOf("offset=20"), setOf("limit=60"), setOf("kind=movie", "kind=series", "sort=dateAdded")),
             server.to("GET", "/api/v1/lists/l1/works").map { it.query.split('&').toSet() },
@@ -184,21 +185,21 @@ class SessionLibraryTest {
             val works = (offset until minOf(offset + 200, 201)).map { WorkSummary("w$it", WorkKind.Movie, "Movie $it", MatchState.Matched, true, WorkImages()) }
             json(WorkSummaryPage.serializer(), WorkSummaryPage(works, total = 201.takeIf { offset == 0 }))
         }
-        val lib = library(server)
+        val lists = SessionLists(server.connection(), emptyFlow(), Known(), backgroundScope)
 
-        assertEquals(ListSort.Title, ListSorts.of(lib.setListSort("l1", ListSort.Title).getOrNull()!!))
+        assertEquals(ListSort.Title, ListSorts.of(lists.setSort("l1", ListSort.Title).getOrNull()!!))
         assertEquals("""{"sort":"title"}""", server.to("PATCH", "/api/v1/lists/l1").single().body)
         assertEquals(ListSort.Custom, ListSorts.of(list.copy(sort = ListSort.Unknown)))
         assertEquals(null, ListSorts.of(list.copy(kind = ListKind.Smart, sort = null)))
 
-        lib.moveInList("l1", listOf("w3", "w1"), after = "w7")
-        lib.moveInList("l1", listOf("w2"), after = null)
+        lists.move("l1", listOf("w3", "w1"), after = "w7")
+        lists.move("l1", listOf("w2"), after = null)
         assertEquals(
             listOf("""{"workIds":["w3","w1"],"after":"w7"}""", """{"workIds":["w2"]}"""),
             server.to("POST", "/api/v1/lists/l1/move").map { it.body },
         )
 
-        assertEquals((0..200).map { "w$it" }, lib.listWorksInCustomOrder("l1").map { it.id })
+        assertEquals((0..200).map { "w$it" }, lists.customOrder("l1").map { it.id })
         assertEquals(
             listOf(setOf("sort=custom", "limit=200"), setOf("sort=custom", "limit=200", "offset=200")),
             server.to("GET", "/api/v1/lists/l1/works").map { it.query.split('&').toSet() },
@@ -256,7 +257,7 @@ class SessionLibraryTest {
             )
         }
         val homes = mutableListOf<Home>()
-        backgroundScope.launch { library(server).home(HomeRowKind.ContinueWatching).filterIsInstance<Load.Loaded<Home>>().map { it.value }.collect { homes += it } }
+        backgroundScope.launch { SessionHome(server.connection(), emptyFlow(), Known()).feed(HomeRowKind.ContinueWatching).filterIsInstance<Load.Loaded<Home>>().map { it.value }.collect { homes += it } }
         runCurrent()
         assertEquals("kind=continueWatching", server.to("GET", "/api/v1/home").single().query)
         assertEquals(listOf(HomeRowKind.ContinueWatching, HomeRowKind.Unknown), homes.single().rows.map { it.kind }, "a row of a later server's kind is read, for the app to skip")

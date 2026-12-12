@@ -13,6 +13,7 @@ import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.player.PlayerState
 import watch.kivo.player.core.player.SKIP_BACK_MS
 import watch.kivo.player.core.player.SKIP_FORWARD_MS
+import watch.kivo.player.core.session.CastRemote
 import watch.kivo.player.core.session.KivoSession
 import watch.kivo.player.core.session.PlayerScreenState
 import watch.kivo.player.core.settings.Quality
@@ -83,16 +84,7 @@ class PlayerViewModel(
         }
     }
 
-    /**
-     * What plays now, to carry on with on a TV a Cast session just connected
-     * to: the work with its version and tracks, from where it is. The play here stops.
-     */
-    fun handOff(): PlayerRoute? {
-        val playback = state.value.playback
-        val play = playback.play ?: return null
-        video.stopOnExit()
-        return PlayerRoute(play.workId, versionId = play.versionId, audioTrackId = playback.audioTrackId, subtitleTrackId = playback.subtitleTrackId, positionMs = playback.positionMs)
-    }
+    fun handOff(cast: CastRemote): Boolean = cast.handOff(video)
 
     fun togglePlay() {
         video.userActivity()

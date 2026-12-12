@@ -24,21 +24,23 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     /// The root is at the server's address in use as each item loads.
     private let mediaUrl: (String) -> String
     private var events: (any PlayerEngineEvents)?
-    private var hls = false
     private var parts: [URL] = []
     private var timeline: PartTimeline?
     private var part = 0
-    /// Where the part loading now starts, until it's ready.
-    private var pendingOffsetMs: Int64 = 0
-    private var playWhenReady = false
-    private var loadingPart = false
-    private var itemReady = false
-    private var ready = false
+    /// A seek during loading changes the destination without replacing the item.
+    private struct PendingStart {
+        var offsetMs: Int64
+        var resume: Bool
+    }
+    private var pendingStart: PendingStart?
+    private var seekSequence = 0
+    private var reportedReady = false
     private var failed = false
     /// How the play's subtitle shows, as the controller last said; nil for none.
     private var subtitle: (any TrackShow)?
     /// The stream index of the file's audio track to play; nil for the file's default.
     private var audioIndex: Int?
+    /// Observes status only until the current item can accept seeks.
     private var itemObservation: NSKeyValueObservation?
     private var statusObservation: NSKeyValueObservation?
     private var notifications: [NSObjectProtocol] = []
@@ -53,10 +55,14 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         player.allowsExternalPlayback = true
         statusObservation = player.observe(\.timeControlStatus, options: [.new]) { [weak self] player, _ in
             let status = player.timeControlStatus
-            DispatchQueue.main.async { self?.timeControlChanged(status) }
+            guard let item = player.currentItem else { return }
+            DispatchQueue.main.async { [weak item] in
+                guard let self, let item, item === self.player.currentItem else { return }
+                self.timeControlChanged(status)
+            }
         }
         timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(value: 250, timescale: 1000), queue: .main) { [weak self] _ in
-            guard let self, self.ready, !self.loadingPart else { return }
+            guard let self, self.reportedReady, self.pendingStart == nil else { return }
             self.events?.onTime()
         }
     }
@@ -70,12 +76,15 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     var positionMs: Int64 {
         let seconds = player.currentTime().seconds
-        let offset = loadingPart ? pendingOffsetMs : (seconds.isFinite ? Int64(seconds * 1000) : 0)
-        guard !hls, let timeline else { return offset }
+        let offset = pendingStart?.offsetMs ?? (seconds.isFinite ? Int64(seconds * 1000) : 0)
+        guard let timeline else { return offset }
         return timeline.position(part: Int32(part), offsetMs: offset)
     }
 
-    var paused: Bool { player.rate == 0 }
+    var paused: Bool {
+        if let pendingStart { return !pendingStart.resume }
+        return player.rate == 0
+    }
 
     var bandwidthBps: KotlinLong? {
         guard let observed = player.currentItem?.accessLog()?.events.last?.observedBitrate, observed > 0 else { return nil }
@@ -87,9 +96,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     func load(play: PlayStarted, events: any PlayerEngineEvents) {
         reset()
         self.events = events
-        hls = play.delivery == .stream
         let start = Int64(play.startMs)
-        if hls {
+        if play.delivery == .stream {
             parts = [mediaURL(play.url)]
             open(part: 0, offsetMs: start, play: false)
         } else {
@@ -115,43 +123,40 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         part = 0
         subtitle = nil
         audioIndex = nil
-        ready = false
+        reportedReady = false
         failed = false
-        playWhenReady = false
-        loadingPart = false
     }
 
     func play() {
+        if pendingStart != nil {
+            pendingStart?.resume = true
+            return
+        }
         player.play()
     }
 
     func pause() {
+        if let pendingStart {
+            self.pendingStart?.resume = false
+            // AVPlayer is already paused for positioning, so it won't report this user pause.
+            if reportedReady && pendingStart.resume { events?.onPause() }
+            return
+        }
         player.pause()
     }
 
     func seek(positionMs: Int64) {
-        guard let timeline, !hls else {
-            seekInPart(to: positionMs)
+        guard let item = player.currentItem else { return }
+        let target = timeline?.locate(positionMs: positionMs)
+        if let target, Int(target.part) != part {
+            open(part: Int(target.part), offsetMs: target.offsetMs, play: pendingStart?.resume ?? (player.rate > 0))
             return
         }
-        let at = timeline.locate(positionMs: positionMs)
-        if Int(at.part) == part {
-            if !loadingPart {
-                seekInPart(to: at.offsetMs)
-            } else {
-                pendingOffsetMs = at.offsetMs
-                if let item = player.currentItem, item.status == .readyToPlay {
-                    if !itemReady {
-                        itemReady = true
-                        selectSubtitle(in: item)
-                        selectAudio(in: item)
-                    }
-                    finishLoading(item, seeking: true)
-                }
-            }
-        } else {
-            open(part: Int(at.part), offsetMs: at.offsetMs, play: player.rate > 0)
-        }
+
+        let offset = target?.offsetMs ?? positionMs
+        pendingStart?.offsetMs = offset
+        // The status observer will start the first seek when the item is ready.
+        if itemObservation == nil { seek(item, to: offset) }
     }
 
     /// Selected in the item playing once it's ready, and in each part's as it becomes ready.
@@ -177,9 +182,9 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     private func open(part index: Int, offsetMs: Int64, play: Bool) {
         clearItem()
         part = index
-        pendingOffsetMs = offsetMs
-        playWhenReady = play
-        loadingPart = true
+        pendingStart = PendingStart(offsetMs: offsetMs, resume: play)
+        // Replace the item at rest so it cannot play from zero before the initial seek.
+        player.pause()
         let item = AVPlayerItem(url: parts[index])
         item.preferredForwardBufferDuration = Self.forwardBufferSeconds
         item.textStyleRules = textStyleRules
@@ -190,8 +195,9 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         }
         let center = NotificationCenter.default
         notifications = [
-            center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
-                self?.partEnded()
+            center.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
+                guard let self, let item = note.object as? AVPlayerItem, item === self.player.currentItem else { return }
+                self.partEnded()
             },
             center.addObserver(forName: AVPlayerItem.failedToPlayToEndTimeNotification, object: item, queue: .main) { [weak self] note in
                 self?.fail(note.userInfo?[AVPlayerItemFailedToPlayToEndTimeErrorKey] as? Error, in: note.object as? AVPlayerItem)
@@ -202,19 +208,23 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     private func clearItem() {
         itemObservation = nil
-        itemReady = false
+        pendingStart = nil
         notifications.forEach(NotificationCenter.default.removeObserver)
         notifications = []
     }
 
     private func statusChanged(_ item: AVPlayerItem) {
-        guard item === player.currentItem, loadingPart, !itemReady else { return }
+        guard item === player.currentItem, itemObservation != nil, let pendingStart else { return }
         switch item.status {
         case .readyToPlay:
-            itemReady = true
+            itemObservation = nil
             selectSubtitle(in: item)
             selectAudio(in: item)
-            finishLoading(item, seeking: false)
+            if pendingStart.offsetMs > 0 {
+                seek(item, to: pendingStart.offsetMs)
+            } else {
+                finishPositioning()
+            }
         case .failed:
             fail(item.error, in: item)
         default:
@@ -222,37 +232,34 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         }
     }
 
-    private func finishLoading(_ item: AVPlayerItem, seeking: Bool) {
-        let begin = { [weak self] in
-            guard let self, item === self.player.currentItem, self.loadingPart else { return }
-            self.loadingPart = false
-            if !self.ready {
-                self.ready = true
-                self.events?.onReady()
-            } else {
-                if self.playWhenReady { self.player.play() }
-                self.events?.onSeeked()
+    private func seek(_ item: AVPlayerItem, to ms: Int64) {
+        // A completed seek can still be waiting on the main queue when the next one starts.
+        seekSequence += 1
+        let sequence = seekSequence
+        player.seek(to: time(ms), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak item] finished in
+            guard finished else { return }
+            DispatchQueue.main.async {
+                guard let self, let item, item === self.player.currentItem, sequence == self.seekSequence else { return }
+                self.finishPositioning()
             }
-        }
-        if pendingOffsetMs > 0 || seeking {
-            player.seek(to: time(pendingOffsetMs), toleranceBefore: .zero, toleranceAfter: .zero) { finished in
-                guard finished else { return }
-                DispatchQueue.main.async(execute: begin)
-            }
-        } else {
-            begin()
         }
     }
 
-    private func seekInPart(to ms: Int64) {
-        player.seek(to: time(ms), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
-            guard finished else { return }
-            DispatchQueue.main.async { self?.events?.onSeeked() }
+    /// Honor a play request made while positioning, including during a paused reconnect.
+    private func finishPositioning() {
+        let resume = pendingStart?.resume == true
+        pendingStart = nil
+        if resume { player.play() }
+        if reportedReady {
+            events?.onSeeked()
+        } else {
+            reportedReady = true
+            events?.onReady()
         }
     }
 
     private func partEnded() {
-        if !hls, part < parts.count - 1 {
+        if part + 1 < parts.count {
             open(part: part + 1, offsetMs: 0, play: true)
         } else {
             events?.onEnded()
@@ -260,7 +267,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     private func timeControlChanged(_ status: AVPlayer.TimeControlStatus) {
-        guard ready, !loadingPart, let events else { return }
+        guard reportedReady, pendingStart == nil, let events else { return }
         switch status {
         case .playing:
             events.onPlay()
@@ -280,10 +287,10 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
 
     /// Media failed: once per load, in the fallback request's codes.
     private func fail(_ error: Error?, in item: AVPlayerItem?) {
-        guard !failed, let events else { return }
+        guard let item, item === player.currentItem, !failed, let events else { return }
         failed = true
         let ns = error as NSError?
-        let logged = item?.errorLog()?.events.map { NSError(domain: $0.errorDomain, code: $0.errorStatusCode) } ?? []
+        let logged = item.errorLog()?.events.map { NSError(domain: $0.errorDomain, code: $0.errorStatusCode) } ?? []
         events.onFailure(failure: PlayerError(code: Self.failureCode(ns, logged: logged), detail: Self.detail(ns)))
     }
 
@@ -383,8 +390,9 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     /// Which of the file's audio tracks, in its order, [item] has selected,
     /// as the system's own menu may choose it; nil for a stream, or none.
     func selectedAudioPosition(in item: AVPlayerItem) async -> Int? {
-        guard !hls,
+        guard timeline != nil,
               let group = try? await item.asset.loadMediaSelectionGroup(for: .audible),
+              item === player.currentItem,
               let option = item.currentMediaSelection.selectedMediaOption(in: group)
         else { return nil }
         return group.options.filter { $0.mediaType == .audio }.firstIndex(of: option)

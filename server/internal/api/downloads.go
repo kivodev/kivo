@@ -2,27 +2,26 @@ package api
 
 import (
 	"context"
-	"net/http"
 	"strconv"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
-	"github.com/mmcdole/kivo/internal/id"
-	"github.com/mmcdole/kivo/internal/playback"
-	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/delivery"
+	"github.com/mmcdole/kivo/internal/downloads"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 )
 
 // maxDownloadCheck is the most downloads one check or one estimate may ask
 // about.
 const maxDownloadCheck = 1000
 
-func (h *handlers) CreateDownload(ctx context.Context, req gen.CreateDownloadRequestObject) (gen.CreateDownloadResponseObject, error) {
+func (h *downloadHandlers) CreateDownload(ctx context.Context, req gen.CreateDownloadRequestObject) (gen.CreateDownloadResponseObject, error) {
 	b := req.Body
-	r := playback.DownloadRequest{
+	r := downloads.Request{
 		Work: b.WorkID, Version: deref(b.VersionID), AudioTrack: b.AudioTrackID, Caps: parseCapabilities(b.Capabilities),
 		Settings: parseSettings(b.Settings), Quality: string(deref(b.Quality)),
 	}
-	if _, ok := playback.DownloadQualityNamed(r.Quality); r.Quality != "" && !ok {
+	if _, ok := delivery.DownloadQualityNamed(r.Quality); r.Quality != "" && !ok {
 		return nil, invalid("quality: original, high or standard", field("/quality", "invalid"))
 	}
 	var err error
@@ -30,61 +29,61 @@ func (h *handlers) CreateDownload(ctx context.Context, req gen.CreateDownloadReq
 		return nil, err
 	}
 	c := callerOf(ctx)
-	d, err := h.deps.Downloads.Request(ctx, c.Caller, c.viewer, r)
+	d, err := h.downloads.Request(ctx, c.Caller, c.viewer, r)
 	if err != nil {
 		return nil, err
 	}
 	return gen.CreateDownload201JSONResponse(download(d)), nil
 }
 
-func (h *handlers) ListDownloads(ctx context.Context, _ gen.ListDownloadsRequestObject) (gen.ListDownloadsResponseObject, error) {
-	downloads, err := h.deps.Downloads.List(ctx, callerOf(ctx).Caller)
+func (h *downloadHandlers) ListDownloads(ctx context.Context, _ gen.ListDownloadsRequestObject) (gen.ListDownloadsResponseObject, error) {
+	downloads, err := h.downloads.List(ctx, callerOf(ctx).Caller)
 	if err != nil {
 		return nil, err
 	}
 	return gen.ListDownloads200JSONResponse(gen.DownloadList{Items: each(downloads, download)}), nil
 }
 
-func (h *handlers) GetDownload(ctx context.Context, req gen.GetDownloadRequestObject) (gen.GetDownloadResponseObject, error) {
+func (h *downloadHandlers) GetDownload(ctx context.Context, req gen.GetDownloadRequestObject) (gen.GetDownloadResponseObject, error) {
 	c := callerOf(ctx)
-	d, err := h.deps.Downloads.Status(ctx, c.Caller, req.ID)
+	d, err := h.downloads.Status(ctx, c.Caller, req.ID)
 	if err != nil {
 		return nil, err
 	}
 	return gen.GetDownload200JSONResponse(download(d)), nil
 }
 
-func (h *handlers) DeleteDownload(ctx context.Context, req gen.DeleteDownloadRequestObject) (gen.DeleteDownloadResponseObject, error) {
-	if err := h.deps.Downloads.Delete(ctx, callerOf(ctx).Caller, req.ID); err != nil {
+func (h *downloadHandlers) DeleteDownload(ctx context.Context, req gen.DeleteDownloadRequestObject) (gen.DeleteDownloadResponseObject, error) {
+	if err := h.downloads.Delete(ctx, callerOf(ctx).Caller, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteDownload204Response{}, nil
 }
 
-func (h *handlers) RetryDownload(ctx context.Context, req gen.RetryDownloadRequestObject) (gen.RetryDownloadResponseObject, error) {
+func (h *downloadHandlers) RetryDownload(ctx context.Context, req gen.RetryDownloadRequestObject) (gen.RetryDownloadResponseObject, error) {
 	c := callerOf(ctx)
-	d, err := h.deps.Downloads.Retry(ctx, c.Caller, c.viewer, req.ID)
+	d, err := h.downloads.Retry(ctx, c.Caller, c.viewer, req.ID)
 	if err != nil {
 		return nil, err
 	}
 	return gen.RetryDownload200JSONResponse(download(d)), nil
 }
 
-func (h *handlers) EstimateDownloads(ctx context.Context, req gen.EstimateDownloadsRequestObject) (gen.EstimateDownloadsResponseObject, error) {
+func (h *downloadHandlers) EstimateDownloads(ctx context.Context, req gen.EstimateDownloadsRequestObject) (gen.EstimateDownloadsResponseObject, error) {
 	b := req.Body
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 works an estimate", field("/items", "tooLarge"))
 	}
-	items := make([]playback.EstimateRequest, len(b.Items))
+	items := make([]mediaplan.Selection, len(b.Items))
 	for i, it := range b.Items {
 		sub, err := parseSubtitleChoice(it.SubtitleTrackID)
 		if err != nil {
 			return nil, err
 		}
-		items[i] = playback.EstimateRequest{Work: it.WorkID, Version: deref(it.VersionID), AudioTrack: it.AudioTrackID, SubtitleTrack: sub}
+		items[i] = mediaplan.Selection{Work: it.WorkID, Version: deref(it.VersionID), AudioTrack: it.AudioTrackID, SubtitleTrack: sub}
 	}
 	c := callerOf(ctx)
-	estimates, err := h.deps.Downloads.Estimate(ctx, c.Caller, c.viewer, parseCapabilities(b.Capabilities), parseSettings(b.Settings), items)
+	estimates, err := h.downloads.Estimate(ctx, c.Caller, c.viewer, parseCapabilities(b.Capabilities), parseSettings(b.Settings), items)
 	if err != nil {
 		return nil, err
 	}
@@ -104,16 +103,16 @@ func (h *handlers) EstimateDownloads(ctx context.Context, req gen.EstimateDownlo
 	return gen.EstimateDownloads200JSONResponse(out), nil
 }
 
-func (h *handlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsRequestObject) (gen.CheckDownloadsResponseObject, error) {
+func (h *downloadHandlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsRequestObject) (gen.CheckDownloadsResponseObject, error) {
 	b := req.Body
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 downloads a check", field("/items", "tooLarge"))
 	}
-	downloads := make([]playback.KeptVersion, len(b.Items))
+	kept := make([]downloads.KeptVersion, len(b.Items))
 	for i, d := range b.Items {
-		downloads[i] = playback.KeptVersion{Work: d.WorkID, Version: d.VersionID}
+		kept[i] = downloads.KeptVersion{Work: d.WorkID, Version: d.VersionID}
 	}
-	available, err := h.deps.Downloads.Available(ctx, callerOf(ctx).viewer, downloads)
+	available, err := h.downloads.Available(ctx, callerOf(ctx).viewer, kept)
 	if err != nil {
 		return nil, err
 	}
@@ -124,49 +123,14 @@ func (h *handlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsReq
 	return gen.CheckDownloads200JSONResponse(out), nil
 }
 
-// serveDownloadFile serves a part of a download. It sends the part's
-// strong ETag so a transfer can resume by range with If-Range.
-func (s *Server) serveDownloadFile(w http.ResponseWriter, r *http.Request) {
-	part, err := strconv.Atoi(r.PathValue("part"))
-	if err != nil || part < 0 {
-		s.writeProblem(w, r, errNotFound)
-		return
-	}
-	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (playback.Media, error) {
-		return s.deps.Downloads.File(ctx, v, download, part)
-	})
-}
-
-func (s *Server) serveDownloadSubtitle(w http.ResponseWriter, r *http.Request) {
-	s.serveDownloadMedia(w, r, func(ctx context.Context, v users.Viewer, download id.ID) (playback.Media, error) {
-		return s.deps.Downloads.Subtitle(ctx, v, download, r.PathValue("name"))
-	})
-}
-
-// serveDownloadMedia serves the media that get returns for the caller's
-// download that the path names.
-func (s *Server) serveDownloadMedia(w http.ResponseWriter, r *http.Request, get func(context.Context, users.Viewer, id.ID) (playback.Media, error)) {
-	download, err := id.Parse(r.PathValue("id"))
-	if err != nil {
-		s.writeProblem(w, r, errNotFound)
-		return
-	}
-	m, err := get(r.Context(), callerOf(r.Context()).viewer, download)
-	if err != nil {
-		s.writeError(w, r, err)
-		return
-	}
-	s.serveMedia(w, r, m, noStore)
-}
-
-func download(d playback.DownloadStatus) gen.Download {
+func download(d downloads.Status) gen.Download {
 	out := gen.Download{
 		ID: d.ID, WorkID: d.Work, VersionID: d.Version, Quality: gen.DownloadQuality(d.Quality), State: gen.DownloadState(d.State),
 		Delivery: gen.DownloadDelivery(d.Decision.Delivery), Tracks: playTracks(d.Decision, d.ExternalSubtitles, downloadMedia, d.ID),
 		DurationMs: ms(d.Duration), SizeBytes: d.Size, SizeExact: d.SizeExact, Parts: []gen.DownloadPart{},
 		Chapters: chapters(d.Chapters), Markers: ptr(markerList(d.Markers)), Reason: optAs[gen.RefusalReason](d.Reason),
 	}
-	if d.State == playback.DownloadPreparing {
+	if d.State == downloads.Preparing {
 		out.Progress = ptr(float32(d.Progress))
 		if d.Remaining > 0 {
 			out.RemainingMs = ptr(ms(d.Remaining.Round(time.Second)))

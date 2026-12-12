@@ -177,7 +177,12 @@ private fun FindServer(state: SignInUiState, model: SignInViewModel) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Muted(stringResource(R.string.mobile_looking_for_servers))
         }
-        found.started && found.servers.isEmpty() -> Muted(stringResource(R.string.mobile_no_servers_found))
+        found.started && found.servers.isEmpty() -> {
+            Muted(stringResource(R.string.mobile_no_servers_found))
+            OutlinedButton(onClick = model::searchAgain, enabled = !state.busy) {
+                Text(stringResource(R.string.mobile_search_again))
+            }
+        }
     }
     HorizontalDivider(Modifier.padding(vertical = space(2)))
     SectionLabel(stringResource(R.string.mobile_enter_address))

@@ -59,9 +59,7 @@ type Markers interface {
 // Metadata is what identify asks of the metadata service. *metadata.Service
 // implements it.
 type Metadata interface {
-	SearchMovies(ctx context.Context, q metadata.Query) ([]metadata.Match, error)
-	SearchSeries(ctx context.Context, q metadata.Query) ([]metadata.Match, error)
-	Resolve(ctx context.Context, x catalog.ExternalID, lang string) (metadata.Match, error)
+	videoProvider
 	Episodes(ctx context.Context, series catalog.ExternalID, o metadata.Ordering, lang string, maxAge time.Duration) ([]metadata.Episode, error)
 	EpisodeGroups(ctx context.Context, series catalog.ExternalID, lang string) ([]string, error)
 	SearchBooks(ctx context.Context, work id.ID, q metadata.BookQuery) ([]metadata.Match, error)
@@ -294,7 +292,7 @@ func (i *Identifier) identifyUnit(ctx context.Context, s *snapshot) error {
 	if err != nil {
 		return err
 	}
-	d, err := i.decide(ctx, s, stored)
+	d, err := decide(ctx, i.deps.Metadata, s, stored.previous)
 	if err != nil {
 		return err
 	}
@@ -306,14 +304,12 @@ func (i *Identifier) identifyUnit(ctx context.Context, s *snapshot) error {
 			return putMatch(ctx, dbq.New(tx), lib.ID, u.subject, d, "")
 		})
 	}
-	p := plan{s: s, root: root, ps: stored.ps, d: d, ordering: stored.ordering}
-	if u.kind == catalog.KindSeries {
-		if p.eps, err = i.placeEpisodes(ctx, s, stored, d); err != nil {
-			return err
-		}
-	}
-	if len(p.eps) == 0 && stored.upToDate(u, d) {
+	if stored.upToDate(u, d) {
 		return nil
+	}
+	p, err := i.planMatch(ctx, s, stored, d)
+	if err != nil {
+		return err
 	}
 	return i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error { return i.apply(ctx, tx, p, false) })
 }

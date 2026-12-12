@@ -46,8 +46,8 @@ import kotlin.time.Duration.Companion.seconds
  * One server and this app's session on it, from opening it to signing out
  * or leaving it for another ([close]); every app has one at a time, made by
  * [KivoClient]. It holds where the server is reached and whether it answers
- * ([unreachable]), and what the app does with it, by area: the reads of its
- * libraries ([library]), the user's account ([account]), playing here
+ * ([unreachable]), and what the app does with it, by area: [home], [library], [lists],
+ * [workActions], the user's account ([account]), playing here
  * ([playback]), casting ([cast]), Link a device ([link]) and this server's
  * [downloads]. Its reads are Flows of [Load] that read again as the live
  * events say and ask again while the server can't be reached.
@@ -111,8 +111,17 @@ class KivoSession internal constructor(
     /** The user's plays that ended elsewhere: by an admin, another client or expiry. */
     internal val playsEnded: Flow<Invalidation.PlayEnded> = invalidations.filterIsInstance<Invalidation.PlayEnded>()
 
-    /** The server's libraries as the user sees them, and the user's marks on works. */
-    val library = SessionLibrary(connection, invalidations, reachability, scope, core.device.preferences, core.savedGrids)
+    // Home, lists and search populate the same cards used to open detail pages.
+    private val seen = Known()
+
+    init {
+        scope.launch { invalidations.collect(seen::forget) }
+    }
+
+    val home = SessionHome(connection, invalidations, seen)
+    val lists = SessionLists(connection, invalidations, seen, scope)
+    val library = SessionLibrary(connection, invalidations, seen, lists.myListId, scope, core.device.preferences, core.savedGrids)
+    val workActions = SessionWorkActions(connection, lists, seen, scope)
 
     /** The signed-in user's account: their preferences, password and signed-in devices. */
     val account = SessionAccount(connection, core.autoplay, library::rereadLibraries, scope)
@@ -127,7 +136,7 @@ class KivoSession internal constructor(
     val link = SessionLink(connection)
 
     /** This server's downloads on the device; null on a device that keeps none. */
-    val downloads: SessionDownloads? = core.downloads?.let { SessionDownloads(it) }
+    val downloads: SessionDownloads? = core.downloads?.let { SessionDownloads(it, this) }
 
     /**
      * Deletes this server's downloads once the session signs out, however it

@@ -52,11 +52,11 @@ val WorkList.isManual: Boolean get() = kind == ListKind.Manual
 /** The Lists tab: the lists with their first works, read again as they change and on a pull to refresh. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListsViewModel(private val session: KivoSession) : ViewModel() {
-    val marks = session.library.marks
+    val workActions = session.workActions
     private val refreshes = MutableStateFlow(0)
     private val refreshing = MutableStateFlow(false)
 
-    private val lists = refreshes.flatMapLatest { session.library.lists(previews = true) }
+    private val lists = refreshes.flatMapLatest { session.lists.all(previews = true) }
         .onEach { if (it !is Load.Loading) refreshing.value = false }
 
     val state: StateFlow<ListsUiState> = combine(lists, refreshing) { lists, refreshing ->
@@ -75,7 +75,7 @@ class ListsViewModel(private val session: KivoSession) : ViewModel() {
     }
 
     /** Makes a list; the problem when it's refused. */
-    suspend fun create(name: String): RequestProblem? = session.library.createList(name).problemOrNull()
+    suspend fun create(name: String): RequestProblem? = session.lists.create(name).problemOrNull()
 }
 
 /** What naming a smart list's rules takes: the catalog and its chosen values' names. */
@@ -92,9 +92,9 @@ data class ReorderUiState(val works: List<WorkSummary>? = null)
 @OptIn(ExperimentalCoroutinesApi::class)
 class ListViewModel(private val session: KivoSession, private val listId: String) : ViewModel() {
     /** The grid, which the paged grid reads and asks pages of as they come into view. */
-    val pager: GridPager = session.library.pagedListWorks(listId, null, GridSettleMs)
+    val pager: GridPager = session.lists.grid(listId, null, GridSettleMs)
 
-    val marks = session.library.marks
+    val workActions = session.workActions
 
     private val mutableProblem = MutableStateFlow<RequestProblem?>(null)
 
@@ -102,7 +102,7 @@ class ListViewModel(private val session: KivoSession, private val listId: String
     val problem: StateFlow<RequestProblem?> = mutableProblem
 
     /** The list as the lists last read it; null until then, or when it's gone. */
-    val list: StateFlow<WorkList?> = session.library.lists()
+    val list: StateFlow<WorkList?> = session.lists.all()
         .map { load -> load.getOrNull()?.firstOrNull { it.id == listId } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -113,8 +113,8 @@ class ListViewModel(private val session: KivoSession, private val listId: String
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     private suspend fun readRulesWords(query: WorkQuery): SmartRulesWords? = try {
-        val fields = session.library.workFields()
-        SmartRulesWords(fields, session.library.smartListNames(query, fields))
+        val fields = session.lists.editor.fields()
+        SmartRulesWords(fields, session.lists.editor.names(query, fields))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
@@ -147,7 +147,7 @@ class ListViewModel(private val session: KivoSession, private val listId: String
     fun chooseSort(sort: ListSort) {
         chosenSort.value = sort
         viewModelScope.launch {
-            val failure = session.library.setListSort(listId, sort).problemOrNull()
+            val failure = session.lists.setSort(listId, sort).problemOrNull()
             if (failure != null) {
                 chosenSort.value = null
                 mutableProblem.value = failure
@@ -171,7 +171,7 @@ class ListViewModel(private val session: KivoSession, private val listId: String
 
     private suspend fun readCustomOrder(closing: Boolean) {
         try {
-            val works = session.library.listWorksInCustomOrder(listId)
+            val works = session.lists.customOrder(listId)
             mutableReorder.update { it?.copy(works = works) }
         } catch (e: CancellationException) {
             throw e
@@ -203,7 +203,7 @@ class ListViewModel(private val session: KivoSession, private val listId: String
         if (index < 0) return
         val after = works.getOrNull(index - 1)?.id
         viewModelScope.launch {
-            val failure = sending.withLock { session.library.moveInList(listId, listOf(workId), after) }.problemOrNull()
+            val failure = sending.withLock { session.lists.move(listId, listOf(workId), after) }.problemOrNull()
             if (failure != null) {
                 mutableProblem.value = failure
                 readCustomOrder(closing = false)
@@ -221,10 +221,10 @@ class ListViewModel(private val session: KivoSession, private val listId: String
     }
 
     /** Renames the list; why not, or null once it's done. */
-    suspend fun rename(name: String): RequestProblem? = session.library.updateList(listId, name, null).problemOrNull()
+    suspend fun rename(name: String): RequestProblem? = session.lists.rename(listId, name).problemOrNull()
 
     /** Deletes the list; why not, or null once it's done. */
-    suspend fun delete(): RequestProblem? = session.library.deleteList(listId).problemOrNull()
+    suspend fun delete(): RequestProblem? = session.lists.delete(listId).problemOrNull()
 
     override fun onCleared() {
         pager.close()
@@ -248,8 +248,8 @@ class AddToListViewModel(private val session: KivoSession, private val workId: S
         load.getOrNull()?.let { read -> held.value = read.listIds.orEmpty().toSet() }
     }
 
-    /** The lists, My List first, with the work's marks; null until both are read. */
-    val choices: StateFlow<List<ListChoice>?> = combine(session.library.lists(), work, held) { lists, _, held ->
+    /** The lists, My List first, with membership for this work. Null until both are read. */
+    val choices: StateFlow<List<ListChoice>?> = combine(session.lists.all(), work, held) { lists, _, held ->
         if (held == null) null else lists.getOrNull()?.filter { it.kind == ListKind.Manual }?.map { ListChoice(it, it.id in held) }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
@@ -258,7 +258,7 @@ class AddToListViewModel(private val session: KivoSession, private val workId: S
         val adding = !choice.holding
         held.update { if (adding) it.orEmpty() + id else it.orEmpty() - id }
         viewModelScope.launch {
-            val failure = (if (adding) session.library.addToList(id, workId) else session.library.removeFromList(id, workId)).problemOrNull()
+            val failure = (if (adding) session.lists.add(id, workId) else session.lists.remove(id, workId)).problemOrNull()
             if (failure != null) {
                 held.update { if (adding) it.orEmpty() - id else it.orEmpty() + id }
                 mutableProblem.value = failure
@@ -271,8 +271,8 @@ class AddToListViewModel(private val session: KivoSession, private val workId: S
     }
 
     /** Makes a list with the work on it; why not, or null once it's done. */
-    suspend fun create(name: String): RequestProblem? = when (val made = session.library.createList(name)) {
-        is Done.Ok -> session.library.addToList(made.value.id, workId).problemOrNull()
+    suspend fun create(name: String): RequestProblem? = when (val made = session.lists.create(name)) {
+        is Done.Ok -> session.lists.add(made.value.id, workId).problemOrNull()
         is Done.Failed -> made.problem
     }
 }

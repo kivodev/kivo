@@ -3,6 +3,12 @@ package watch.kivo.player.core.session
 import watch.kivo.player.api.models.CastToken
 import watch.kivo.player.api.models.EpisodeInfo
 import watch.kivo.player.api.models.MatchState
+import watch.kivo.player.api.models.PlayDelivery
+import watch.kivo.player.api.models.PlayPart
+import watch.kivo.player.api.models.PlayStarted
+import watch.kivo.player.api.models.PlayTrack
+import watch.kivo.player.api.models.TrackDelivery
+import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
@@ -12,7 +18,9 @@ import watch.kivo.player.core.cast.CastLink
 import watch.kivo.player.core.cast.CastLinkState
 import watch.kivo.player.core.cast.CastLoad
 import watch.kivo.player.core.cast.CastMedia
+import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
+import watch.kivo.player.core.player.FakeEngine
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.problem
 import watch.kivo.player.core.settings.Quality
@@ -104,8 +112,7 @@ private class FakeLink : CastLink {
 }
 
 /** A signed-in session whose server gives cast tokens, unless [refuseTokens], and has the test's works. */
-private suspend fun TestScope.session(refuseTokens: Boolean = false): KivoSession {
-    val h = Harness(this)
+private suspend fun TestScope.session(refuseTokens: Boolean = false, h: Harness = Harness(this)): KivoSession {
     h.servers.server("home.test", info("server-1"))
     h.device.signedInTo("server-1")
     h.servers.on("home.test", "POST", "/api/v1/cast-tokens") {
@@ -122,6 +129,57 @@ private suspend fun TestScope.session(refuseTokens: Boolean = false): KivoSessio
 private suspend fun CastRemote.until(test: (CastRemoteState) -> Boolean): CastRemoteState = state.first(test)
 
 class CastRemoteTest {
+    @Test
+    fun handOffKeepsPlayingUntilAcceptedAndCastsTheLivePositionAndCurrentTracks() = runTest {
+        val h = Harness(this)
+        val session = session(h = h)
+        val play = PlayStarted(
+            id = "p1", workId = "m1", versionId = "v1", startMs = 0, durationMs = 6_000_000,
+            local = true, delivery = PlayDelivery.File, url = "plays/p1/media",
+            tracks = listOf(
+                PlayTrack("a1", TrackType.Audio, selected = true, delivery = TrackDelivery.File, index = 1),
+                PlayTrack("a2", TrackType.Audio, delivery = TrackDelivery.File, index = 2),
+                PlayTrack("t1", TrackType.Subtitle, delivery = TrackDelivery.File, index = 3),
+                PlayTrack("off", TrackType.Subtitle, selected = true, delivery = TrackDelivery.None),
+            ),
+            parts = listOf(PlayPart(6_000_000)), chapters = emptyList(),
+        )
+        h.servers.on("home.test", "POST", "/api/v1/plays") { json(PlayStarted.serializer(), play, HttpStatusCode.Created) }
+        h.servers.on("home.test", "PATCH", "/api/v1/plays/p1") { empty() }
+        h.servers.on("home.test", "POST", "/api/v1/plays/p1/stop") { empty() }
+
+        val link = FakeLink()
+        val remote = session.cast.remote(link)
+        val engine = FakeEngine()
+        val player = session.playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000)
+        link.connect()
+        assertFalse(remote.handOff(player), "no local play yet")
+        link.events.onLink(CastLinkState.Disconnected)
+        player.playback.first { it.play != null }
+        engine.current.onReady()
+        player.chooseAudio("a2")
+        player.chooseSubtitle("t1")
+        engine.positionMs = 91_250
+
+        assertFalse(remote.handOff(player), "the TV disconnected")
+        assertEquals(0, engine.unloads)
+        assertFalse(engine.paused)
+        link.connect()
+        assertTrue(remote.handOff(player))
+        assertEquals(1, engine.unloads)
+        assertEquals("m1", remote.state.value.loading)
+
+        val load = link.loads.first { it.isNotEmpty() }.single()
+        assertEquals("m1", load.contentId)
+        assertEquals(91.25, load.currentTimeSec)
+        val custom = Json.parseToJsonElement(load.customData).jsonObject
+        assertEquals("v1", custom["versionId"]?.jsonPrimitive?.content)
+        assertEquals("a2", custom["audioTrackId"]?.jsonPrimitive?.content)
+        assertEquals("t1", custom["subtitleTrackId"]?.jsonPrimitive?.content)
+        player.dispose()
+        remote.close()
+    }
+
     @Test
     fun aNewConnectionIsSaidAndACastLoadsTheChoiceWithACastToken() = runTest {
         val link = FakeLink()
@@ -159,7 +217,7 @@ class CastRemoteTest {
         link.loads.first { it.isNotEmpty() }
 
         link.media("m1", CastMedia.State.Paused, 95_000, """{"status":{"workId":"m1","versionId":"v1","audioTrackId":"a1","subtitleTrackId":"t1","quality":{"mode":"original"}}}""")
-        val shown = remote.until { it.work != null && it.qualities.isNotEmpty() }
+        val shown = remote.until { it.work != null && it.options.qualities.isNotEmpty() }
 
         assertNull(shown.loading)
         assertTrue(shown.active)
@@ -173,6 +231,14 @@ class CastRemoteTest {
         remote.chooseQuality(Quality.Auto)
         assertEquals(Quality.Auto, remote.state.value.quality, "the choice shows before the receiver says so")
         assertEquals("kivo.setQuality", link.types().last())
+
+        assertEquals(listOf(version), shown.options.versions)
+        remote.cast(PlayChoice("m1"))
+        assertEquals(PlaybackOptions(), remote.state.value.options)
+        link.media("m1", CastMedia.State.Paused, 95_000, """{"status":{"workId":"m1","versionId":"v1"}}""")
+        assertEquals(listOf(version), remote.state.value.options.versions)
+        link.events.onLink(CastLinkState.Disconnected)
+        assertEquals(PlaybackOptions(), remote.state.value.options)
     }
 
     @Test

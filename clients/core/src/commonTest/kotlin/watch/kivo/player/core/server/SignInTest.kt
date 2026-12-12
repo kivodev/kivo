@@ -71,6 +71,26 @@ class SignInTest {
     }
 
     @Test
+    fun aPostApprovalFailureEndsLinkingInsteadOfPollingAgain() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        val store = MemoryStore()
+        val connection = server.connection(store)
+        server.on("POST", "/api/v1/device-codes") { json(DeviceCode.serializer(), code, HttpStatusCode.Created) }
+        var polls = 0
+        server.on("POST", "/api/v1/device-codes/poll") {
+            if (++polls == 1) json(Session.serializer(), session, HttpStatusCode.Created) else problem(HttpStatusCode.Gone, "expired")
+        }
+        server.on("GET", "/api/v1/users/me") { throw kotlinx.io.IOException("cannot complete sign-in") }
+
+        assertFailsWith<kotlinx.io.IOException> {
+            SignIn(connection, "Living Room", "client-1").link().toList()
+        }
+        assertEquals(1, polls, "does not poll the consumed secret again")
+        assertFalse(connection.signedIn.value)
+        assertNull(store.values[TOKEN_KEY])
+    }
+
+    @Test
     fun anExpiredCodeEnds() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
         server.on("POST", "/api/v1/device-codes") { json(DeviceCode.serializer(), code, HttpStatusCode.Created) }

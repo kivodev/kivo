@@ -111,10 +111,9 @@ func (s *Stream) run(ctx context.Context, j, prev *job) {
 	s.wakeLocked()
 }
 
-// classify maps a job's media error to what the playback package does
-// about it. An accelerator that's busy or fails before the job's first
-// segment becomes ErrAcceleratorFailed, so playback can switch to
-// software. An unreadable source, a timeout and a cancellation pass
+// classify reports ErrAcceleratorFailed when a busy or failing device
+// produces no output, so the planner can retry on the CPU.
+// An unreadable source, a timeout and a cancellation pass
 // through unchanged. Any other error fails the job.
 func (s Spec) classify(err error, produced bool) error {
 	switch {

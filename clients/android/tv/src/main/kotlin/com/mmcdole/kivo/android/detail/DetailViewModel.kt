@@ -13,15 +13,15 @@ import watch.kivo.player.core.session.WorkPage
 class DetailViewModel(session: ServerSession, id: String, episode: EpisodeInfo?) : ViewModel() {
     val page: WorkPage = session.session.library.workPage(id, openOn = episode?.let { SeasonRef(it.seasonId, it.seasonNumber) })
 
-    val marks = session.session.library.marks
+    val workActions = session.session.workActions
 
     /** Marks played or unplayed; the live events refresh every screen showing it. */
-    fun setPlayed(workId: String, played: Boolean) = marks.setPlayed(workId, played)
+    fun setPlayed(workId: String, played: Boolean) = workActions.setPlayed(workId, played)
 
     /** Adds the work to My List or takes it off; the live event redraws the page. */
     fun setOnMyList(workId: String, on: Boolean) {
         val id = page.state.value.myListId ?: return
-        marks.setOnList(id, workId, on)
+        workActions.setOnList(id, workId, on)
     }
 
     override fun onCleared() {

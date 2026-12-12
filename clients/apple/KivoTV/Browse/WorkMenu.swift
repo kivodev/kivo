@@ -15,7 +15,7 @@ struct WorkMenu: View {
     @Environment(\.currentList) private var currentList
 
     var body: some View {
-        let marks = server.session.library.marks
+        let marks = server.session.workActions
         if work.playable {
             Button {
                 server.play(work.id)

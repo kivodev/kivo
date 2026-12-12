@@ -277,11 +277,11 @@ sql:
             nullable: true
   - engine: sqlite
     schema: internal/store/migrations
-    queries: internal/playback/queries
+    queries: internal/downloads/queries
     gen:
       go:
         package: dbq
-        out: internal/playback/dbq
+        out: internal/downloads/dbq
         omit_unused_structs: true
         overrides:
           - db_type: BLOB

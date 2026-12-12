@@ -100,8 +100,7 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
     if (cast != null) {
         LaunchedEffect(cast) {
             cast.connections.collect {
-                val handoff = model.handOff() ?: return@collect
-                if (cast.cast(handoff.choice, handoff.startMs)) nav.replacePlayerWithRemote()
+                if (model.handOff(cast)) nav.replacePlayerWithRemote()
             }
         }
     }
@@ -158,7 +157,7 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
             )
             PlayerBottomBar(
                 state,
-                hasTracks = tracksOffered(state),
+                hasTracks = state.screen.options.hasTrackChoices,
                 anchors = anchors,
                 onToggle = model::togglePlay,
                 onSkip = model::skip,
@@ -264,12 +263,6 @@ private fun Video(player: LoadedPlayer?, screen: ScreenSettings) {
     )
 }
 
-/** Whether Audio & Subtitles has something to choose: more than one audio track, or a subtitle track. */
-private fun tracksOffered(state: PlayerUiState): Boolean {
-    val tracks = state.screen.version?.tracks.orEmpty()
-    return tracks.count { it.type == TrackType.Audio } > 1 || tracks.any { it.type == TrackType.Subtitle }
-}
-
 /** The speeds a video plays at, normal among them. */
 private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -285,9 +278,9 @@ private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): MenuPage {
     val play = state.playback.play ?: return MenuPage(emptyList())
     val version = state.screen.version
-    val tracks = version?.tracks.orEmpty()
-    val audio = tracks.filter { it.type == TrackType.Audio }
-    val subtitles = tracks.filter { it.type == TrackType.Subtitle }
+    val options = state.screen.options
+    val audio = options.audioTracks
+    val subtitles = options.subtitleTracks
     val audioId = state.playback.audioTrackId ?: version?.audioTrackId ?: audio.firstOrNull()?.id
     val subtitleId = state.playback.subtitleTrackId
     val off = stringResource(R.string.mobile_off)
@@ -295,7 +288,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
     val sourceBps = version?.bitrateBps
     val cap = play.limitBps
     val selectedQuality = Quality.of(play.quality).key
-    val qualities = state.screen.qualities.map { option ->
+    val qualities = options.qualities.map { option ->
         val q = option.quality
         MenuItem(
             q.key,
@@ -305,7 +298,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
         )
     }
     val missing = stringResource(R.string.mobile_version_missing)
-    val versions = state.screen.work?.versions.orEmpty().map { v ->
+    val versions = options.versions.map { v ->
         MenuItem(v.id, if (v.available) v.name else missing.format(v.name), Display.size(v.sizeBytes), ticked = v.id == play.versionId, enabled = v.available)
     }
     val speeds = Speeds.map { MenuItem(it.toString(), speedLabel(it), ticked = it == state.speed) }
@@ -332,7 +325,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
             )
             PlayerMenu.Settings -> MenuPage(
                 buildList {
-                    add(MenuItem(SubMenu.Quality.name, stringResource(R.string.mobile_quality), qualities.firstOrNull { it.ticked }?.label, opens = true))
+                    if (qualities.isNotEmpty()) add(MenuItem(SubMenu.Quality.name, stringResource(R.string.mobile_quality), qualities.firstOrNull { it.ticked }?.label, opens = true))
                     if (versions.size > 1) add(MenuItem(SubMenu.Version.name, stringResource(R.string.mobile_version), version?.name, opens = true))
                     add(MenuItem(SubMenu.Speed.name, stringResource(R.string.mobile_speed), speedLabel(state.speed), opens = true))
                     play.dialogueBoost?.let { add(MenuItem(BOOST, stringResource(R.string.mobile_dialogue_boost), switch = it.enabled)) }

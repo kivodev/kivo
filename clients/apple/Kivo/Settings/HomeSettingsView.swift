@@ -69,7 +69,7 @@ struct HomeSettingsView: View {
         .navigationTitle(String(localized: "Home"))
         .toolbarTitleDisplayMode(.inline)
         .task(id: rowsAttempt) {
-            for await load in server.session.library.homeRows() {
+            for await load in server.session.home.rows() {
                 if let read = load.getOrNull() as? [HomeRowInfo] {
                     rows = read
                     rowsFailure = nil
@@ -91,12 +91,12 @@ struct HomeSettingsView: View {
 
     private func save() {
         let changes = rows.map { HomeRowChange(id: $0.id, shown: $0.shown) }
-        run(retry: save) { try await server.session.library.setHomeRows(rows: changes) }
+        run(retry: save) { try await server.session.home.setRows(rows: changes) }
     }
 
     private func reset() {
         run(retry: reset) {
-            let done = try await server.session.library.resetHomeRows()
+            let done = try await server.session.home.resetRows()
             if let reset = done.getOrNull() as? [HomeRowInfo] { rows = reset }
             return done
         }

@@ -12,6 +12,7 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/store"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // compiler builds one statement's WHERE clause and order, with their
@@ -54,7 +55,7 @@ type compiled struct {
 	args          []any
 }
 
-// compile turns a valid query into SQL. It is the only way a WorkQuery
+// compile turns a valid query into SQL. It is the only way a workquery.Query
 // becomes a statement: the SQL always carries the Viewer predicate, before
 // any cap or page is cut, and values go in as bound parameters. seed fixes
 // a random sort's order, and only narrows the query to those kinds, after
@@ -74,7 +75,7 @@ type compiled struct {
 // A read of a list in its custom order also reads no further than the
 // page's end, through the index of the list's places, sorting only works
 // left at one place.
-func compile(q WorkQuery, vw viewer, now time.Time, seed string, only []catalog.WorkKind, rd reading) compiled {
+func compile(q workquery.Query, vw viewer, now time.Time, seed string, only []catalog.WorkKind, rd reading) compiled {
 	kinds := narrowed(q, only)
 	_, _, nested := scope(kinds, !rd.list.IsZero())
 	c := &compiler{now: now, seed: seed, nested: nested, list: !rd.list.IsZero(),
@@ -166,7 +167,7 @@ ORDER BY p.` + strings.ReplaceAll(by, ", ", ", p.")
 // narrowed is the kinds a statement of q selects: q's, or those of them in
 // only, when it has any, for an uncapped query's page of only's kinds. A
 // capped query's page keeps only's kinds from its capped works instead.
-func narrowed(q WorkQuery, only []catalog.WorkKind) []catalog.WorkKind {
+func narrowed(q workquery.Query, only []catalog.WorkKind) []catalog.WorkKind {
 	if q.MaxWorks != nil || len(only) == 0 {
 		return q.Kinds
 	}
@@ -174,8 +175,8 @@ func narrowed(q WorkQuery, only []catalog.WorkKind) []catalog.WorkKind {
 }
 
 // placed reports whether q's works are a list's in its custom order.
-func (c *compiler) placed(q WorkQuery) bool {
-	return c.list && len(q.Sort) == 1 && q.Sort[0] == (SortKey{Field: sortListPosition})
+func (c *compiler) placed(q workquery.Query) bool {
+	return c.list && len(q.Sort) == 1 && q.Sort[0] == (workquery.SortKey{Field: sortListPosition})
 }
 
 // ordered is the field a query's works of kinds are ordered by, when a
@@ -183,11 +184,11 @@ func (c *compiler) placed(q WorkQuery) bool {
 // all: root works alone, ordered by one key in its field's default
 // direction, of a field with an index of that order (see sortIndexes).
 // It is nil for any other query.
-func ordered(q WorkQuery, kinds []catalog.WorkKind) *fieldDef {
+func ordered(q workquery.Query, kinds []catalog.WorkKind) *fieldDef {
 	if _, _, nested := scope(kinds, false); nested || len(q.Sort) > 1 {
 		return nil
 	}
-	key := SortKey{Field: "title"}
+	key := workquery.SortKey{Field: "title"}
 	if len(q.Sort) == 1 {
 		key = q.Sort[0]
 	}
@@ -221,12 +222,12 @@ var libraryOf = map[catalog.WorkKind]catalog.LibraryKind{
 
 // scope is where a query's works are, as SQL literals: the kinds, the
 // kinds of library that hold them, and whether any is under a root work.
-// It writes the names in allKinds and libraryOf, never the query's own
+// It writes the names in workquery.Kinds and libraryOf, never the query's own
 // text, so a kind that isn't one of them selects nothing. With none of
 // them it writes NULL, which no kind is in. A read of a list, listed,
 // takes listKinds instead: an extra is under a root, in its library.
 func scope(kinds []catalog.WorkKind, listed bool) (works, libraries string, nested bool) {
-	known := allKinds
+	known := workquery.Kinds()
 	if listed {
 		known = listKinds
 	}
@@ -338,7 +339,7 @@ func (c *compiler) value(f *fieldDef, expr string) string {
 	return expr
 }
 
-func (c *compiler) group(g RuleGroup) string {
+func (c *compiler) group(g workquery.RuleGroup) string {
 	parts := make([]string, 0, len(g.Rules)+len(g.Groups))
 	for _, r := range g.Rules {
 		parts = append(parts, c.rule(r))
@@ -353,7 +354,7 @@ func (c *compiler) group(g RuleGroup) string {
 	return "(" + strings.Join(parts, joiner) + ")"
 }
 
-func (c *compiler) rule(r Rule) string {
+func (c *compiler) rule(r workquery.Rule) string {
 	f := fieldsByKey[r.Field]
 	switch {
 	case f.bits != nil:
@@ -363,17 +364,17 @@ func (c *compiler) rule(r Rule) string {
 	}
 	expr := c.value(f, f.expr)
 	switch {
-	case f.Type == FieldText:
+	case f.Type == workquery.FieldText:
 		return c.textRule(expr, r)
 	case f.ms:
 		return c.scalarRule(f, dayOf(expr), r)
-	case f.Type == FieldNumber || f.Type == FieldDate:
+	case f.Type == workquery.FieldNumber || f.Type == workquery.FieldDate:
 		return c.scalarRule(f, expr, r)
 	}
 	return c.choiceRule(f, expr, r)
 }
 
-func (c *compiler) textRule(expr string, r Rule) string {
+func (c *compiler) textRule(expr string, r workquery.Rule) string {
 	p := c.bind(store.Fold(r.Values[0]))
 	fold := "fold(" + expr + ")"
 	switch r.Op {
@@ -385,7 +386,7 @@ func (c *compiler) textRule(expr string, r Rule) string {
 	return "substr(" + fold + ", 1, length(" + p + ")) = " + p
 }
 
-func (c *compiler) scalarRule(f *fieldDef, expr string, r Rule) string {
+func (c *compiler) scalarRule(f *fieldDef, expr string, r workquery.Rule) string {
 	switch r.Op {
 	case "isSet":
 		return expr + " IS NOT NULL"
@@ -407,7 +408,7 @@ func (c *compiler) scalarRule(f *fieldDef, expr string, r Rule) string {
 
 // scalar is value as its field's expression compares: a number, or a day.
 func (f *fieldDef) scalar(value string) any {
-	if f.Type == FieldNumber {
+	if f.Type == workquery.FieldNumber {
 		n, _ := strconv.ParseFloat(value, 64)
 		return n
 	}
@@ -434,7 +435,7 @@ func (c *compiler) cutoff(period string) string {
 	return t.Format(time.DateOnly)
 }
 
-func (c *compiler) choiceRule(f *fieldDef, expr string, r Rule) string {
+func (c *compiler) choiceRule(f *fieldDef, expr string, r workquery.Rule) string {
 	in := expr + " IN " + c.members(f, r.Values)
 	if r.Op == "noneOf" {
 		return "(" + expr + " IS NULL OR NOT " + in + ")"
@@ -443,7 +444,7 @@ func (c *compiler) choiceRule(f *fieldDef, expr string, r Rule) string {
 }
 
 // setRule is a rule on a field whose values are rows joined to the work.
-func (c *compiler) setRule(f *fieldDef, r Rule) string {
+func (c *compiler) setRule(f *fieldDef, r workquery.Rule) string {
 	exists := func(where string) string {
 		return "EXISTS (SELECT 1 FROM " + f.from + " WHERE " + f.on + where + ")"
 	}
@@ -453,7 +454,7 @@ func (c *compiler) setRule(f *fieldDef, r Rule) string {
 	case "isNotSet":
 		return "NOT " + exists("")
 	case "allOf":
-		wanted := distinct(r.Values)
+		wanted := f.distinct(r.Values)
 		return "(SELECT count(DISTINCT " + f.value + ") FROM " + f.from + " WHERE " + f.on + " AND " + f.value +
 			" IN " + c.members(f, wanted) + ") = " + c.bind(len(wanted))
 	case "noneOf":
@@ -464,7 +465,7 @@ func (c *compiler) setRule(f *fieldDef, r Rule) string {
 
 // members is the SQL list of a rule's values, bound as one parameter.
 func (c *compiler) members(f *fieldDef, values []string) string {
-	if !f.ids {
+	if !f.IDs {
 		return "(SELECT value FROM json_each(" + c.bind(set(values)) + "))"
 	}
 	return "(SELECT unhex(value) FROM json_each(" + c.bind(id.Set(parsed(values)...)) + "))"
@@ -479,14 +480,21 @@ func parsed(values []string) []id.ID {
 	return ids
 }
 
-func distinct(values []string) []string {
+// distinct counts IDs the way SQLite compares their binary values.
+// UUID hex digits can use either case. Text fields keep their spelling.
+func (f *fieldDef) distinct(values []string) []string {
 	out := slices.Clone(values)
+	if f.IDs {
+		for i, v := range out {
+			out[i] = strings.ToLower(v)
+		}
+	}
 	slices.Sort(out)
 	return slices.Compact(out)
 }
 
 // bitsRule is a rule on a field stored as a bit mask in work_library.
-func (c *compiler) bitsRule(f *fieldDef, r Rule) string {
+func (c *compiler) bitsRule(f *fieldDef, r workquery.Rule) string {
 	column := "wl." + f.column
 	switch r.Op {
 	case "isSet":
@@ -513,10 +521,10 @@ func (c *compiler) bitsRule(f *fieldDef, r Rule) string {
 // work with no value sorts last whichever way the key runs; ties go by
 // season and episode number, which only works under a root have, sort
 // title, then ID.
-func (c *compiler) order(q WorkQuery) (columns, by string) {
+func (c *compiler) order(q workquery.Query) (columns, by string) {
 	keys := q.Sort
 	if len(keys) == 0 {
-		keys = []SortKey{{Field: "title"}}
+		keys = []workquery.SortKey{{Field: "title"}}
 	}
 	var cols, terms []string
 	column := func(expr string) string {
@@ -525,7 +533,7 @@ func (c *compiler) order(q WorkQuery) (columns, by string) {
 		return name
 	}
 	for _, k := range keys {
-		if k.Field == sortRandom {
+		if k.Field == workquery.SortRandom {
 			terms = append(terms, column("sha256(w.id, "+c.bind(c.seed)+")"))
 			continue
 		}

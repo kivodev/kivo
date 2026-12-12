@@ -261,15 +261,15 @@ func (s *Server) headers(next http.Handler) http.Handler {
 
 // strip serves everything under the base path, and nothing outside it.
 func (s *Server) strip(next http.Handler) http.Handler {
-	if s.deps.BasePath == "" {
+	if s.identity.basePath == "" {
 		return next
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == s.deps.BasePath {
-			http.Redirect(w, r, s.deps.BasePath+"/", http.StatusMovedPermanently)
+		if r.URL.Path == s.identity.basePath {
+			http.Redirect(w, r, s.identity.basePath+"/", http.StatusMovedPermanently)
 			return
 		}
-		rest, ok := strings.CutPrefix(r.URL.Path, s.deps.BasePath+"/")
+		rest, ok := strings.CutPrefix(r.URL.Path, s.identity.basePath+"/")
 		if !ok {
 			s.writeProblem(w, r, errNotFound)
 			return
@@ -320,13 +320,13 @@ func (s *Server) guard(mux *http.ServeMux) http.Handler {
 			}
 			// A public route still learns about a signed-in caller. Server
 			// info uses this to add the server's addresses.
-			if c, err := s.authenticate(r, signedIn); err == nil {
+			if c, err := s.identity.authenticate(r, signedIn); err == nil {
 				r = r.WithContext(context.WithValue(r.Context(), keyCaller, c))
 			}
 		case play:
 			allowAnyOrigin(w)
 		default:
-			c, err := s.authenticate(r, rt.level)
+			c, err := s.identity.authenticate(r, rt.level)
 			if err != nil {
 				s.writeError(w, r, err)
 				return

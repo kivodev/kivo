@@ -117,7 +117,7 @@ fun shownRows(rows: List<HomeRow>, libraries: List<Library>): List<ShownRow> {
 
 class HomeViewModel(session: ServerSession) : ViewModel() {
     val home = Loader(viewModelScope) {
-        combine(session.session.library.home(), session.session.library.libraries()) { home, libraries ->
+        combine(session.session.home.feed(), session.session.library.libraries()) { home, libraries ->
             home.with(libraries) { home, libraries ->
                 val shown = tvLibraries(libraries)
                 HomeUi(shownRows(home.rows, shown), shown, home.allHidden == true)

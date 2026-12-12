@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
@@ -64,7 +65,7 @@ func TestMarkersHarness(t *testing.T) {
 	if os.Getenv("KIVO_MARKERS_CACHED") != "" {
 		m = keptOnly{m}
 	}
-	a := New(db, Deps{Catalog: cat, Media: m, Tasks: &fakeTasks{}, CacheDir: filepath.Join(dir, "cache")})
+	a := New(db, Deps{Catalog: cat, Media: m, Tasks: &fakeTasks{}, Cache: cachedir.New(filepath.Join(dir, "cache"))})
 	list := filepath.Join(dir, "seasons.txt")
 	if l := os.Getenv("KIVO_MARKERS_SEASONS"); l != "" {
 		list = l

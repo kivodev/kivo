@@ -15,6 +15,7 @@ import (
 	"github.com/fsnotify/fsnotify"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -512,7 +513,7 @@ func TestStaleProbeIsLeftForTheNextScan(t *testing.T) {
 // them as files are added.
 func TestProbeAsksForPreviewsAsTheLibrarySays(t *testing.T) {
 	h := newHarness(t)
-	h.s.deps.Previews = previews.New(h.b.DB, previews.Deps{Catalog: h.b.Catalog, Media: noMedia{}, Tasks: h.tasks, CacheDir: t.TempDir()})
+	h.s.deps.Previews = previews.New(h.b.DB, previews.Deps{Catalog: h.b.Catalog, Media: noMedia{}, Tasks: h.tasks, Cache: cachedir.New(t.TempDir())})
 	for path, schedule := range map[string]catalog.Schedule{"/nightly": catalog.Nightly, "/added": catalog.NightlyAndAdded} {
 		h.folders[path] = newMemFS()
 		h.folders[path].write("A/a.mkv", "data", old)
@@ -540,7 +541,7 @@ func TestProbeAsksForPreviewsAsTheLibrarySays(t *testing.T) {
 func TestProbeAsksForExtractedSubtitles(t *testing.T) {
 	h := newHarness(t)
 	subs := subtitles.New(h.b.DB, subtitles.Deps{
-		Catalog: h.b.Catalog, Settings: h.settings, Media: noMedia{}, Tasks: h.tasks, CacheDir: t.TempDir(), SubtitleDir: t.TempDir(),
+		Catalog: h.b.Catalog, Settings: h.settings, Media: noMedia{}, Tasks: h.tasks, Cache: cachedir.New(t.TempDir()), SubtitleDir: t.TempDir(),
 	})
 	h.s.deps.Subtitles = subs
 	h.prob.subtitles = map[string][]media.Track{

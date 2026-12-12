@@ -16,6 +16,7 @@ import (
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 func (h *household) lists(v users.Viewer) []query.List {
@@ -176,11 +177,11 @@ func TestListWorksOfKinds(t *testing.T) {
 	}
 }
 
-func movies(rules ...query.Rule) query.WorkQuery {
-	return query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindMovie}, Where: where(rules...)}
+func movies(rules ...workquery.Rule) workquery.Query {
+	return workquery.Query{Kinds: []catalog.WorkKind{catalog.KindMovie}, Where: where(rules...)}
 }
 
-func (h *household) smartList(v users.Viewer, name string, q query.WorkQuery) id.ID {
+func (h *household) smartList(v users.Viewer, name string, q workquery.Query) id.ID {
 	h.t.Helper()
 	saved, err := q.Saved()
 	if err != nil {
@@ -195,7 +196,7 @@ func (h *household) smartList(v users.Viewer, name string, q query.WorkQuery) id
 
 func TestSmartLists(t *testing.T) {
 	h := newHousehold(t)
-	toyStory := movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})
+	toyStory := movies(workquery.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})
 	list := h.smartList(h.admin, "Toys", toyStory)
 
 	got, err := h.q.List(ctx, h.admin, list)
@@ -254,13 +255,25 @@ func TestSmartLists(t *testing.T) {
 
 	// Rules naming a person follow a merge, and rules that no longer run
 	// keep the list, empty and off Home.
-	byPerson := h.smartList(h.admin, "By person", query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindBook},
-		Where: where(query.Rule{Field: "author", Op: "anyOf", Values: []string{h.weir.String()}})})
+	byPerson := h.smartList(h.admin, "By person", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindBook},
+		Where: where(workquery.Rule{Field: "author", Op: "anyOf", Values: []string{h.weir.String()}},
+			workquery.Rule{Field: "title", Op: "contains", Values: []string{h.weir.String()}})})
+	both := h.smartList(h.admin, "Both authors", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindBook},
+		Where: where(workquery.Rule{Field: "author", Op: "allOf", Values: []string{h.weir.String(), strings.ToUpper(h.corey.String())}})})
 	into, err := h.b.Catalog.RenamePerson(ctx, h.weir, "James S. A. Corey")
 	if err != nil || into != h.corey {
 		t.Fatalf("merging: %v, %v", into, err)
 	}
-	moved, _ := h.q.List(ctx, h.admin, byPerson)
+	if page, err := h.q.ListWorks(ctx, h.admin, both, nil, "", query.GridOptions{}); err != nil || page.Total == 0 {
+		t.Errorf("allOf counted the merged author twice: total %d, err %v", page.Total, err)
+	}
+	moved, err := h.q.List(ctx, h.admin, byPerson)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(moved.Smart.Query.Where.Rules[1].Values, []string{h.weir.String()}) {
+		t.Error("person merge changed a title filter")
+	}
 	if !slices.Equal(moved.Smart.Query.Where.Rules[0].Values, []string{h.corey.String()}) {
 		t.Errorf("the rule still names the old person: %+v", moved.Smart.Query.Where.Rules[0])
 	}
@@ -270,7 +283,10 @@ func TestSmartLists(t *testing.T) {
 	})
 	broken, err := h.q.List(ctx, h.admin, list)
 	if err != nil || len(broken.Smart.Errors) == 0 || broken.Works != nil {
-		t.Errorf("a query that no longer runs: %+v, %v", broken.Smart, err)
+		t.Fatalf("a query that no longer runs: %+v, %v", broken.Smart, err)
+	}
+	if where := broken.Smart.Query.Where; where == nil || len(where.Rules) != 1 || where.Rules[0].Field != "retired" {
+		t.Errorf("the invalid rule was lost before it could be edited: %+v", where)
 	}
 	if p, err := h.q.ListWorks(ctx, h.admin, list, nil, "", query.GridOptions{}); err != nil || p.Total != 0 {
 		t.Errorf("its works: %d, %v", p.Total, err)
@@ -281,25 +297,13 @@ func TestSmartLists(t *testing.T) {
 	}
 }
 
-// The kind filter narrows the capped set; it doesn't reach past the cap.
-func TestBrokenSmartLists(t *testing.T) {
+func TestHomeFlagsMalformedSmartList(t *testing.T) {
 	h := newHousehold(t)
-	list := h.smartList(h.admin, "Broken", movies(query.Rule{Field: "title", Op: "contains", Values: []string{"secret"}}))
+	list := h.smartList(h.admin, "Broken", movies(workquery.Rule{Field: "title", Op: "contains", Values: []string{"secret"}}))
 	h.b.Write(func(ctx context.Context, tx *store.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE list SET query = '{"version":1,"kinds":["movie"],"where":{"match":"all","rules":[{"field":"mood","op":"anyOf","values":["secret"]}]}}' WHERE id = ?`, list)
+		_, err := tx.ExecContext(ctx, `UPDATE list SET query = '{"kinds":42}' WHERE id = ?`, list)
 		return err
 	})
-	var logged bytes.Buffer
-	defer slog.SetDefault(slog.Default())
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
-	saved, err := h.state.SavedListQueries(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	query.LogBrokenSmartLists(ctx, saved)
-	if line := logged.String(); !strings.Contains(line, list.String()) || !strings.Contains(line, "invalid") || strings.Contains(line, "secret") {
-		t.Errorf("logged %q", line)
-	}
 	rows, err := h.q.HomeRows(ctx, h.admin)
 	if err != nil {
 		t.Fatal(err)
@@ -312,7 +316,7 @@ func TestBrokenSmartLists(t *testing.T) {
 
 func TestHomeSkipsARowThatFails(t *testing.T) {
 	h := newHousehold(t)
-	list := h.smartList(h.admin, "Fails", movies(query.Rule{Field: "collection", Op: "anyOf", Values: []string{id.New().String()}}))
+	list := h.smartList(h.admin, "Fails", movies(workquery.Rule{Field: "collection", Op: "anyOf", Values: []string{id.New().String()}}))
 	if err := h.state.SetHomeRows(ctx, h.admin, []userstate.HomeRow{{ID: "list:" + list.String(), Shown: true}}); err != nil {
 		t.Fatal(err)
 	}
@@ -342,7 +346,7 @@ func TestHomeSkipsARowThatFails(t *testing.T) {
 
 func TestSmartListsCountOnlyWhenAsked(t *testing.T) {
 	h := newHousehold(t)
-	list := h.smartList(h.admin, "Toys", movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}}))
+	list := h.smartList(h.admin, "Toys", movies(workquery.Rule{Field: "title", Op: "contains", Values: []string{"toy"}}))
 	works := func(previews bool) *int {
 		ls, err := h.q.Lists(ctx, h.admin, previews)
 		if err != nil {
@@ -366,7 +370,7 @@ func TestPlainQueryMatchesACappedOne(t *testing.T) {
 	lots := 100000
 	kinds := []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindEpisode, catalog.KindBook}
 	for _, field := range []string{"title", "addedAt", "year", "rating", "lastPlayedAt", "releaseDate", "random"} {
-		q := query.WorkQuery{Kinds: kinds, Sort: []query.SortKey{{Field: field}}}
+		q := workquery.Query{Kinds: kinds, Sort: []workquery.SortKey{{Field: field}}}
 		capped := q
 		capped.MaxWorks = &lots
 		plain, err := h.q.QueryWorks(ctx, h.admin, q, query.Scope{}, query.GridOptions{})
@@ -398,7 +402,7 @@ func TestPlainQueryMatchesACappedOne(t *testing.T) {
 func TestSmartListKindFilterKeepsTheCap(t *testing.T) {
 	h := newHousehold(t)
 	cap := 1
-	q := query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindMovie, catalog.KindBook}, Sort: []query.SortKey{{Field: "title"}}, MaxWorks: &cap}
+	q := workquery.Query{Kinds: []catalog.WorkKind{catalog.KindMovie, catalog.KindBook}, Sort: []workquery.SortKey{{Field: "title"}}, MaxWorks: &cap}
 	list := h.smartList(h.admin, "One", q)
 	all, err := h.q.ListWorks(ctx, h.admin, list, nil, "", query.GridOptions{})
 	if err != nil || all.Total != 1 {
@@ -416,7 +420,7 @@ func TestSmartListKindFilterKeepsTheCap(t *testing.T) {
 
 func TestSmartListRandomIsSeededByList(t *testing.T) {
 	h := newHousehold(t)
-	random := query.WorkQuery{Kinds: queryAllKinds, Sort: []query.SortKey{{Field: "random"}}}
+	random := workquery.Query{Kinds: queryAllKinds, Sort: []workquery.SortKey{{Field: "random"}}}
 	a := h.smartList(h.admin, "A", random)
 	b := h.smartList(h.admin, "B", random)
 	read := func(list id.ID) []id.ID {
@@ -535,7 +539,7 @@ func TestListPreviewsItems(t *testing.T) {
 	}
 
 	// A smart list's are the first its rules select, in their order.
-	smart := h.smartList(h.kid, "R", movies(query.Rule{Field: "title", Op: "contains", Values: []string{"r"}}))
+	smart := h.smartList(h.kid, "R", movies(workquery.Rule{Field: "title", Op: "contains", Values: []string{"r"}}))
 	p, err := h.q.ListWorks(ctx, h.kid, smart, nil, "", query.GridOptions{Limit: 20})
 	if err != nil {
 		t.Fatal(err)
@@ -646,7 +650,7 @@ func TestManualListOrder(t *testing.T) {
 	if err := h.state.UpdateList(ctx, h.admin, mine, nil, nil, new(userstate.ListSort("shuffled"))); !errors.Is(err, userstate.ErrListSort) {
 		t.Errorf("an unknown sort: %v", err)
 	}
-	smart := h.smartList(h.admin, "Smart", movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}}))
+	smart := h.smartList(h.admin, "Smart", movies(workquery.Rule{Field: "title", Op: "contains", Values: []string{"toy"}}))
 	if err := h.state.MoveInList(ctx, h.admin, smart, []id.ID{toys}, id.ID{}); !errors.Is(err, userstate.ErrListKind) {
 		t.Errorf("a move in a smart list: %v", err)
 	}
@@ -654,8 +658,8 @@ func TestManualListOrder(t *testing.T) {
 		t.Errorf("a sort of a smart list: %v", err)
 	}
 	// The list's own orders are no part of a query.
-	q := movies(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})
-	q.Sort = []query.SortKey{{Field: "listPosition"}}
+	q := movies(workquery.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})
+	q.Sort = []workquery.SortKey{{Field: "listPosition"}}
 	if problems := q.Validate(); len(problems) != 1 || problems[0].Pointer != "/sort/0/field" {
 		t.Errorf("a query sorted by a list's order: %v", problems)
 	}

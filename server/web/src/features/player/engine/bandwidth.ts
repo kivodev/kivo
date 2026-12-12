@@ -23,7 +23,7 @@ export function lastBandwidth(): number | undefined {
 }
 
 /** Keeps a rate measured away from the server's local networks for the next hour's plays. */
-export function rememberBandwidth(bps: number): void {
+function rememberBandwidth(bps: number): void {
   writeStoredJson(key, { bps: Math.round(bps), at: Date.now() });
 }
 

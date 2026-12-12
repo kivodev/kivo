@@ -44,7 +44,7 @@ func levelName(l slog.Level) gen.LogLevel {
 	return gen.LogLevelDebug
 }
 
-func (h *handlers) ListLogs(_ context.Context, req gen.ListLogsRequestObject) (gen.ListLogsResponseObject, error) {
+func (h *adminHandlers) ListLogs(_ context.Context, req gen.ListLogsRequestObject) (gen.ListLogsResponseObject, error) {
 	p := req.Params
 	f := logFilter{MinLevel: slog.LevelInfo}
 	if p.Level != nil {
@@ -65,7 +65,7 @@ func (h *handlers) ListLogs(_ context.Context, req gen.ListLogsRequestObject) (g
 		return nil, err
 	}
 
-	lines := h.deps.Logs.matching(f)
+	lines := h.logs.matching(f)
 	out := gen.LogLineFeed{Items: make([]gen.LogLine, 0, min(len(lines), pg.limit)), Total: pg.total(len(lines))}
 	switch {
 	case pg.first():
@@ -95,9 +95,9 @@ func parseSeq(s string) (int64, error) {
 	return n, err
 }
 
-func (h *handlers) GetLogFile(context.Context, gen.GetLogFileRequestObject) (gen.GetLogFileResponseObject, error) {
+func (h *adminHandlers) GetLogFile(context.Context, gen.GetLogFileRequestObject) (gen.GetLogFileResponseObject, error) {
 	var b strings.Builder
-	if err := writeLogText(&b, h.deps.Logs.matching(logFilter{MinLevel: slog.LevelDebug})); err != nil {
+	if err := writeLogText(&b, h.logs.matching(logFilter{MinLevel: slog.LevelDebug})); err != nil {
 		return nil, err
 	}
 	disposition := fmt.Sprintf(`attachment; filename="kivo-log-%s.txt"`, time.Now().UTC().Format("20060102-150405"))
@@ -126,7 +126,7 @@ const (
 	errorReportWindow  = time.Minute
 )
 
-func (h *handlers) ReportClientError(ctx context.Context, req gen.ReportClientErrorRequestObject) (gen.ReportClientErrorResponseObject, error) {
+func (h *adminHandlers) ReportClientError(ctx context.Context, req gen.ReportClientErrorRequestObject) (gen.ReportClientErrorResponseObject, error) {
 	c := callerOf(ctx)
 	if wait := h.errorReports.take(c, requestOf(ctx).ip, time.Now()); wait > 0 {
 		// Dropped without a log line, so a flood can't fill the log.

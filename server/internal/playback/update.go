@@ -10,6 +10,7 @@ import (
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -77,14 +78,14 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		s.mu.Unlock()
 		return ErrNoPlay // the play ended after owned returned it
 	}
-	var ch chosen
-	if h.Subtitle != nil && *h.Subtitle != pl.subtitle && pl.offersSubtitle(*h.Subtitle) {
-		pl.subtitle, ch.subtitle = *h.Subtitle, h.Subtitle
+	var pick mediaplan.TrackPick
+	if h.Subtitle != nil && *h.Subtitle != pl.subtitle && pl.OffersSubtitle(*h.Subtitle) {
+		pl.subtitle, pick.Subtitle = *h.Subtitle, h.Subtitle
 	}
-	if h.Audio != nil && *h.Audio != pl.audio && pl.offersAudio(*h.Audio) {
-		pl.audio, ch.audio = *h.Audio, h.Audio
+	if h.Audio != nil && *h.Audio != pl.audio && pl.OffersAudio(*h.Audio) {
+		pl.audio, pick.Audio = *h.Audio, h.Audio
 	}
-	switched := ch.audio != nil || ch.subtitle != nil
+	switched := pick.Audio != nil || pick.Subtitle != nil
 	switch h.State {
 	case StatePlaying, StatePaused, StateBuffering, StateEnded:
 		pl.state = h.State
@@ -100,15 +101,11 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 	}
 	s.mu.Unlock()
 	if h.SeekToFirstFrame > 0 {
-		slog.DebugContext(ctx, "playback: seek", "work", pl.work, "client", pl.client, "summary", pl.decision.Summary(),
+		slog.DebugContext(ctx, "playback: seek", "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 			"first_frame", h.SeekToFirstFrame.Round(time.Millisecond))
 	}
 	if switched {
-		if user, err := s.deps.Users.User(ctx, pl.user); err != nil {
-			slog.WarnContext(ctx, "playback: remember track choice", "work", pl.work, "err", err)
-		} else {
-			s.remember(ctx, pl, s.prefsFor(ctx, user, pl.work), ch)
-		}
+		s.deps.Planner.RememberSwitch(ctx, pl.Plan, pl.user, pick)
 	}
 	s.notify()
 	return s.deps.Userstate.Report(ctx, report)
@@ -128,7 +125,7 @@ func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress,
 // progress is the play's report of its last position. s.mu is held.
 func (pl *play) progress(stopped bool) userstate.Progress {
 	return userstate.Progress{
-		Play: pl.id, User: pl.user, Version: pl.version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
+		Play: pl.id, User: pl.user, Version: pl.Version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
 		Client: pl.client, Local: pl.local,
 	}
 }
@@ -339,7 +336,7 @@ func (s *Service) take(pl *play) bool {
 // close finishes a play already taken from the maps. It closes the
 // transcode and writes the last position, if the play reported one.
 func (s *Service) close(ctx context.Context, pl *play, reason endReason, message string) error {
-	slog.InfoContext(ctx, "playback: play ended", "work", pl.work, "client", pl.client, "reason", reason,
+	slog.InfoContext(ctx, "playback: play ended", "work", pl.Work, "client", pl.client, "reason", reason,
 		"open", time.Since(pl.started).Round(time.Second))
 	if pl.tc != nil {
 		pl.tc.Close()
@@ -357,7 +354,7 @@ func (s *Service) close(ctx context.Context, pl *play, reason endReason, message
 // any unreported progress and updates "Now playing", without publishing
 // playEnded so paused players stay open.
 func (s *Service) park(ctx context.Context, pl *play) error {
-	slog.InfoContext(ctx, "playback: play dormant", "work", pl.work, "client", pl.client,
+	slog.InfoContext(ctx, "playback: play dormant", "work", pl.Work, "client", pl.client,
 		"open", time.Since(pl.started).Round(time.Second))
 	err := s.flushProgress(ctx, pl)
 	s.notify()
@@ -396,7 +393,7 @@ type FailReport struct {
 // Fallback replaces one of the caller's plays whose playback failed,
 // either in the client or in the server's transcode. The failed play ends.
 // A new play starts at the client's position with the same version and
-// tracks, and transcodes every track (Input.Fallback). A video transcode
+// tracks, and transcodes every track (delivery.Input.Fallback). A video transcode
 // that ran on an accelerator runs on the CPU in the new play. A play that
 // already transcoded every track on the CPU has nothing else to try, so it
 // ends and Fallback returns ErrNoFallback.
@@ -406,7 +403,7 @@ func (s *Service) Fallback(ctx context.Context, p auth.Caller, v users.Viewer, s
 		return Started{}, err
 	}
 	s.mu.Lock()
-	r := pl.again(f.Position)
+	r := pl.fallbackRequest(f.Position)
 	s.mu.Unlock()
 	return s.start(ctx, p, v, r, pl)
 }
@@ -445,18 +442,18 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 	if !fallingBack {
 		msg = "playback: playback failed, nothing left to try"
 	}
-	slog.WarnContext(ctx, msg, "work", pl.work, "client", pl.client, "summary", pl.decision.Summary(),
+	slog.WarnContext(ctx, msg, "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 		"position", f.Position.Round(time.Second), "code", f.Code, "detail", f.Detail, "job_err", failure)
-	if a := pl.accelerator(); a != "" && failure != nil {
-		s.acceleratorFailed(&pl.choice, a, failure)
+	if a := pl.Accelerator(); a != "" && failure != nil {
+		s.deps.Planner.AcceleratorFailed(pl.Plan, failure)
 	}
 }
 
-// again is the request that starts the play again at pos, with the same
+// fallbackRequest is the request that starts the play again at pos, with the same
 // version and the tracks showing now. The caller holds s.mu.
-func (pl *play) again(pos time.Duration) StartRequest {
+func (pl *play) fallbackRequest(pos time.Duration) StartRequest {
 	r := pl.request
-	r.Version, r.Position = pl.version.ID, &pos
+	r.Version, r.Position = pl.Version.ID, &pos
 	if !pl.audio.IsZero() {
 		audio := pl.audio
 		r.AudioTrack = &audio

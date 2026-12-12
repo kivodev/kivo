@@ -149,7 +149,7 @@ private fun NewListMenu(onNewList: () -> Unit, onNewSmart: () -> Unit) {
 @Composable
 private fun ListsContent(state: ListsUiState, nav: MobileNav, model: ListsViewModel) {
     val shelves = state.shelves
-    WorkMenuHost({ action, menu -> nav.handle(action, menu, model.marks) }) { openMenu ->
+    WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }) { openMenu ->
         LazyColumn(
             Modifier.fillMaxSize().testTag("lists"),
             contentPadding = PaddingValues(bottom = space(6)),

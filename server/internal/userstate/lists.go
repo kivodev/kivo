@@ -17,6 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate/dbq"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // MaxLists is how many lists a user can have, My List included.
@@ -82,7 +83,7 @@ func CreateMyList(ctx context.Context, tx *store.Tx, user id.ID, at time.Time) e
 }
 
 // CreateList creates a list for v's user and returns its ID: a manual
-// list, or with query (a WorkQuery as JSON) a smart list.
+// list, or with query (a saved workquery.Query) a smart list.
 func (s *Service) CreateList(ctx context.Context, v users.Viewer, name string, query *string) (id.ID, error) {
 	if err := checkListName(name); err != nil {
 		return id.ID{}, err
@@ -113,7 +114,7 @@ func (s *Service) CreateList(ctx context.Context, v users.Viewer, name string, q
 }
 
 // UpdateList renames one of v's user's lists, when name is set, replaces a
-// smart list's rules with query, a WorkQuery as JSON, when query is set,
+// smart list's rules with query, a saved workquery.Query, when query is set,
 // and sets the order a manual list is shown in, when sort is set, in one
 // transaction. My List keeps its name, a manual list has no rules, and a
 // smart list has no sort.
@@ -191,30 +192,25 @@ func (s *Service) DeleteList(ctx context.Context, v users.Viewer, list id.ID) er
 	return nil
 }
 
-// MovePersonInQueries points every saved query naming the person from at
-// into, in the caller's transaction, when one is merged into the other.
+// MovePersonInQueries redirects smart list rules in the person merge transaction.
 func MovePersonInQueries(ctx context.Context, tx *store.Tx, from, into id.ID) error {
-	return dbq.New(tx).MovePersonInListQueries(ctx, dbq.MovePersonInListQueriesParams{From: from.String(), Into: into.String()})
-}
-
-// SavedQuery is a smart list's stored query.
-type SavedQuery struct {
-	List  id.ID
-	Query string
-}
-
-// SavedListQueries returns every smart list's stored query, for the check
-// at startup.
-func (s *Service) SavedListQueries(ctx context.Context) ([]SavedQuery, error) {
-	rows, err := s.q.SavedListQueries(ctx)
+	q := dbq.New(tx)
+	lists, err := q.SmartListsForPersonMerge(ctx, from.String())
 	if err != nil {
-		return nil, err
+		return err
 	}
-	out := make([]SavedQuery, len(rows))
-	for i, r := range rows {
-		out[i] = SavedQuery{List: r.ID, Query: r.Query.String}
+	for _, list := range lists {
+		raw, err := workquery.RewritePerson(list.Query.String, from, into)
+		if err != nil {
+			return err
+		}
+		if raw != list.Query.String {
+			if err := q.SetListQuery(ctx, dbq.SetListQueryParams{ID: list.ID, Query: nullableString(&raw)}); err != nil {
+				return err
+			}
+		}
 	}
-	return out, nil
+	return nil
 }
 
 // AddToList puts a work the Viewer can see in one of the Viewer's user's

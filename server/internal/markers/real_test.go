@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/id"
@@ -79,7 +80,7 @@ func TestRealMarkers(t *testing.T) {
 		files = append(files, file)
 	}
 
-	a := New(b.DB, Deps{Catalog: b.Catalog, Media: ffmpeg.New(bin, ""), Tasks: &fakeTasks{}, CacheDir: t.TempDir()})
+	a := New(b.DB, Deps{Catalog: b.Catalog, Media: ffmpeg.New(bin, ""), Tasks: &fakeTasks{}, Cache: cachedir.New(t.TempDir())})
 	for _, f := range files {
 		if err := a.find(t.Context(), f); err != nil {
 			t.Fatal(err)

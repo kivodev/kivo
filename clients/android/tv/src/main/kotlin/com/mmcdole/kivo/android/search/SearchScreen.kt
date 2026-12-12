@@ -22,9 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,15 +67,13 @@ import com.mmcdole.kivo.android.ui.Lit
 import com.mmcdole.kivo.android.ui.raisedOnFocus
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import com.mmcdole.kivo.android.ui.roleLabel
-import watch.kivo.player.api.models.SearchResults
-import watch.kivo.player.api.models.WorkKind
-import watch.kivo.player.core.RequestProblem
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import watch.kivo.player.core.session.SearchCategory
+import watch.kivo.player.core.session.SearchState
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.problem
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
 
 /** The keyboard column's width: six keys across. */
 private val KeyboardWidth = 275.dp
@@ -109,64 +105,16 @@ private val KeyGap = 7.dp
 /** The keys in the last line, which share the keyboard's width. */
 private fun lastLineKeyWidth(keys: Int) = (KeyboardWidth - KeyGap * (keys - 1)) / keys
 
-/** Search's rows of works, always in this order under People, by the kinds they hold; the TV shows no books. */
-private enum class ResultRow(val title: Int, val kinds: Set<WorkKind>, val shape: CardShape) {
-    Movies(R.string.results_movies, setOf(WorkKind.Movie), CardShape.Poster),
-    Shows(R.string.results_shows, setOf(WorkKind.Series), CardShape.Poster),
-    Episodes(R.string.results_episodes, setOf(WorkKind.Episode), CardShape.Landscape),
-    Videos(R.string.results_videos, setOf(WorkKind.Video, WorkKind.Extra), CardShape.Landscape),
-    ;
-
-    /** Four posters or two landscape cards across the results. */
-    val cardWidth get() = if (shape == CardShape.Landscape) ResultLandscapeWidth else ResultPosterWidth
-}
-
-/** Search, opening on the last search typed while this server is open, searched again at once. */
+/** Restore the last query immediately when the TV keyboard opens. */
 class SearchViewModel(private val session: ServerSession) : ViewModel() {
-    var query by mutableStateOf(session.lastSearch)
-        private set
-    var results by mutableStateOf<SearchResults?>(null)
-        private set
-    var searching by mutableStateOf(false)
-        private set
-    var failed by mutableStateOf<RequestProblem?>(null)
-        private set
-    private var job: Job? = null
+    private val search = session.session.library.searchScreen(session.lastSearch, limit = 50, immediate = true)
+    val state = search.states.stateIn(viewModelScope, SharingStarted.Eagerly, SearchState(session.lastSearch))
 
-    init {
-        search(query, pauseMs = 0)
-    }
+    fun retry() = search.retry()
 
-    /** Searches again after a failure. */
-    fun retry() = search(query, pauseMs = 0)
-
-    /** Searches once typing pauses for about 350 ms, keeping the last results meanwhile. */
     fun type(text: String) {
-        query = text
         session.lastSearch = text
-        search(text, pauseMs = 350)
-    }
-
-    private fun search(text: String, pauseMs: Long) {
-        job?.cancel()
-        if (text.isBlank()) {
-            results = null
-            searching = false
-            return
-        }
-        job = viewModelScope.launch {
-            delay(pauseMs)
-            searching = true
-            try {
-                results = session.session.library.search(text.trim(), 50)
-                failed = null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                failed = RequestProblem.of(e)
-            }
-            searching = false
-        }
+        search.setQuery(text)
     }
 }
 
@@ -178,35 +126,37 @@ class SearchViewModel(private val session: ServerSession) : ViewModel() {
 @Composable
 fun SearchScreen(session: ServerSession, navigator: Navigator) {
     val model = viewModel { SearchViewModel(session) }
+    val state by model.state.collectAsStateWithLifecycle()
     val memory = rememberFocusMemory()
     Row(Modifier.fillMaxSize().padding(start = 24.dp, top = SafeTop, bottom = SafeTop)) {
         Column(Modifier.width(KeyboardWidth), verticalArrangement = Arrangement.spacedBy(21.dp)) {
             TextInput(
                 label = stringResource(R.string.search),
-                value = model.query,
+                value = state.query,
                 onValueChange = model::type,
                 labelShown = false,
                 icon = KivoIcon.Search,
                 minHeight = 43.dp,
             )
-            GridKeyboard(model.query, model::type, memory)
+            GridKeyboard(state.query, model::type, memory)
         }
         Spacer(Modifier.width(ColumnGap))
         // Its rows run on to the screen's edge, scrolling inside themselves.
         Box(Modifier.weight(1f).fillMaxHeight()) {
-            val results = model.results
-            val failed = model.failed
+            val answer = state.answer
+            val results = answer?.results
+            val failed = answer?.problem
             when {
                 failed != null -> EmptyState(stringResource(R.string.couldnt_load), Display.problem(failed), InsideMargin) {
                     KivoButton(stringResource(R.string.try_again), model::retry, Modifier.testTag("tryAgain"), primary = true)
                 }
                 results == null -> EmptyState(stringResource(R.string.search_prompt), null, InsideMargin)
-                results.works.isEmpty() && results.people.isEmpty() && results.collections.isEmpty() && !model.searching -> EmptyState(stringResource(R.string.no_results_for, model.query), null, InsideMargin) {
+                results.works.isEmpty() && results.people.isEmpty() && results.collections.isEmpty() && !state.searching -> EmptyState(stringResource(R.string.no_results_for, answer.query), null, InsideMargin) {
                     KivoButton(stringResource(R.string.clear_search), { model.type("") })
                 }
                 else -> RowsHoldPlace(RowCardsBelow) {
                     LazyColumn(
-                        Modifier.fillMaxSize().alpha(if (model.searching) 0.6f else 1f),
+                        Modifier.fillMaxSize().alpha(if (state.searching) 0.6f else 1f),
                         contentPadding = PaddingValues(start = ResultsStart),
                         verticalArrangement = Arrangement.spacedBy(ResultRowGap),
                     ) {
@@ -229,15 +179,23 @@ fun SearchScreen(session: ServerSession, navigator: Navigator) {
                                 }
                             }
                         }
-                        for (row in ResultRow.entries) {
-                            val works = results.works.filter { it.kind in row.kinds }
-                            if (works.isEmpty()) continue
-                            item(key = row.name) {
+                        for (row in answer.rows) {
+                            val title = when (row.category) {
+                                SearchCategory.Movies -> R.string.results_movies
+                                SearchCategory.Shows -> R.string.results_shows
+                                SearchCategory.Episodes -> R.string.results_episodes
+                                SearchCategory.Videos -> R.string.results_videos
+                                SearchCategory.Books -> continue
+                            }
+                            val landscape = row.category == SearchCategory.Episodes || row.category == SearchCategory.Videos
+                            val shape = if (landscape) CardShape.Landscape else CardShape.Poster
+                            val width = if (landscape) ResultLandscapeWidth else ResultPosterWidth
+                            item(key = row.category.name) {
                                 Column(Modifier.raisedOnFocus()) {
-                                    RowTitle(stringResource(row.title), Modifier.padding(RowTitlePadding))
+                                    RowTitle(stringResource(title), Modifier.padding(RowTitlePadding))
                                     CardRow {
-                                        items(works, key = { it.id }) { work ->
-                                            WorkCard(work, row.shape, row.cardWidth, { navigator.push(Screen.Work(work.id)) }, Modifier.focusKey(memory, work.id))
+                                        items(row.works, key = { it.id }) { work ->
+                                            WorkCard(work, shape, width, { navigator.push(Screen.Work(work.id)) }, Modifier.focusKey(memory, work.id))
                                         }
                                     }
                                 }

@@ -11,8 +11,8 @@ import (
 
 // ListWorkFiles lists "Show files", which is every part of every version
 // of a work. The list is not paged.
-func (h *handlers) ListWorkFiles(ctx context.Context, req gen.ListWorkFilesRequestObject) (gen.ListWorkFilesResponseObject, error) {
-	files, err := h.deps.Query.WorkFiles(ctx, callerOf(ctx).viewer, req.ID)
+func (h *catalogHandlers) ListWorkFiles(ctx context.Context, req gen.ListWorkFilesRequestObject) (gen.ListWorkFilesResponseObject, error) {
+	files, err := h.query.WorkFiles(ctx, callerOf(ctx).viewer, req.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -20,7 +20,7 @@ func (h *handlers) ListWorkFiles(ctx context.Context, req gen.ListWorkFilesReque
 }
 
 // ListFiles is the "Missing files" list, newest missing first.
-func (h *handlers) ListFiles(ctx context.Context, req gen.ListFilesRequestObject) (gen.ListFilesResponseObject, error) {
+func (h *catalogHandlers) ListFiles(ctx context.Context, req gen.ListFilesRequestObject) (gen.ListFilesResponseObject, error) {
 	p := req.Params
 	if !p.Status.Valid() {
 		return nil, invalid("status is gone", field("status", "invalid"))
@@ -29,7 +29,7 @@ func (h *handlers) ListFiles(ctx context.Context, req gen.ListFilesRequestObject
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.deps.Query.MissingFiles(ctx, callerOf(ctx).viewer, deref(p.LibraryID), query.Cursor(pg.after), pg.limit)
+	page, err := h.query.MissingFiles(ctx, callerOf(ctx).viewer, deref(p.LibraryID), query.Cursor(pg.after), pg.limit)
 	if err != nil {
 		return nil, err
 	}
@@ -40,26 +40,26 @@ func (h *handlers) ListFiles(ctx context.Context, req gen.ListFilesRequestObject
 	return gen.ListFiles200JSONResponse(out), nil
 }
 
-func (h *handlers) DeleteFile(ctx context.Context, req gen.DeleteFileRequestObject) (gen.DeleteFileResponseObject, error) {
-	if err := h.deps.Catalog.DeleteMissing(ctx, req.ID); err != nil {
+func (h *catalogHandlers) DeleteFile(ctx context.Context, req gen.DeleteFileRequestObject) (gen.DeleteFileResponseObject, error) {
+	if err := h.catalog.DeleteMissing(ctx, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteFile204Response{}, nil
 }
 
-func (h *handlers) DeleteMissingFiles(ctx context.Context, req gen.DeleteMissingFilesRequestObject) (gen.DeleteMissingFilesResponseObject, error) {
+func (h *catalogHandlers) DeleteMissingFiles(ctx context.Context, req gen.DeleteMissingFilesRequestObject) (gen.DeleteMissingFilesResponseObject, error) {
 	if !req.Params.Status.Valid() {
 		return nil, invalid("status is gone", field("status", "invalid"))
 	}
-	if err := h.deps.Catalog.DeleteAllMissing(ctx, deref(req.Params.LibraryID)); err != nil {
+	if err := h.catalog.DeleteAllMissing(ctx, deref(req.Params.LibraryID)); err != nil {
 		return nil, err
 	}
 	return gen.DeleteMissingFiles204Response{}, nil
 }
 
-func (h *handlers) ListFileSubtitleResults(ctx context.Context, req gen.ListFileSubtitleResultsRequestObject) (gen.ListFileSubtitleResultsResponseObject, error) {
+func (h *catalogHandlers) ListFileSubtitleResults(ctx context.Context, req gen.ListFileSubtitleResultsRequestObject) (gen.ListFileSubtitleResultsResponseObject, error) {
 	q := subtitles.SubtitleSearch{Languages: deref(req.Params.Language)}
-	cs, err := h.deps.Subtitles.SearchSubtitles(ctx, callerOf(ctx).viewer, req.ID, q)
+	cs, err := h.subtitles.SearchSubtitles(ctx, callerOf(ctx).viewer, req.ID, q)
 	if err != nil {
 		return nil, err
 	}
@@ -73,8 +73,8 @@ func (h *handlers) ListFileSubtitleResults(ctx context.Context, req gen.ListFile
 	return gen.ListFileSubtitleResults200JSONResponse(gen.SubtitleResultList{Items: items}), nil
 }
 
-func (h *handlers) AddFileSubtitle(ctx context.Context, req gen.AddFileSubtitleRequestObject) (gen.AddFileSubtitleResponseObject, error) {
-	d, err := h.deps.Subtitles.DownloadSubtitle(ctx, callerOf(ctx).viewer, req.ID, req.Body.ResultID)
+func (h *catalogHandlers) AddFileSubtitle(ctx context.Context, req gen.AddFileSubtitleRequestObject) (gen.AddFileSubtitleResponseObject, error) {
+	d, err := h.subtitles.DownloadSubtitle(ctx, callerOf(ctx).viewer, req.ID, req.Body.ResultID)
 	if err != nil {
 		return nil, err
 	}

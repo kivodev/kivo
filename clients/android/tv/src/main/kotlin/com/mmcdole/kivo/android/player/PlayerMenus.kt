@@ -83,19 +83,17 @@ private val Speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
 /** Whether Audio & Subtitles has something for [play]: a track to choose, or the dialogue boost. */
 internal fun tracksPanelShows(model: PlayerViewModel, play: PlayStarted, state: PlayerState): Boolean =
-    trackChoices(model, play, state).choosable || play.dialogueBoost != null
+    trackChoices(model, state).choosable || play.dialogueBoost != null
 
 /** The play's version's tracks, the ones playing, and whether its subtitles can be searched for. */
-private fun trackChoices(model: PlayerViewModel, play: PlayStarted, state: PlayerState): TrackChoices {
-    val version = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }
-    val tracks = version?.tracks.orEmpty()
-    val audio = tracks.filter { it.type == TrackType.Audio }
+private fun trackChoices(model: PlayerViewModel, state: PlayerState): TrackChoices {
+    val audio = model.screen.options.audioTracks
     return TrackChoices(
         audio = audio,
-        subtitles = tracks.filter { it.type == TrackType.Subtitle },
+        subtitles = model.screen.options.subtitleTracks,
         audioSelected = state.audioTrackId ?: audio.firstOrNull { it.default }?.id ?: audio.firstOrNull()?.id,
         subtitleSelected = state.subtitleTrackId,
-        searchable = SubtitleSearch.offered(version),
+        searchable = SubtitleSearch.offered(model.screen.version),
     )
 }
 
@@ -133,7 +131,7 @@ internal fun Menus(
         )
         PlayerMenu.Info -> StreamInfoPanel(model, play, state, onBack)
         else -> {
-            val tracks = trackChoices(model, play, state)
+            val tracks = trackChoices(model, state)
             val boost = play.dialogueBoost?.enabled
             val quality = qualityChoices(model, play)
             val versions = versionChoices(model)
@@ -239,7 +237,7 @@ internal class MenuAnchors {
  */
 @Composable
 private fun settingsRows(model: PlayerViewModel, play: PlayStarted, state: PlayerState, quality: QualityChoices): List<Choice> {
-    val versions = model.screen.work?.versions.orEmpty()
+    val versions = model.screen.options.versions
     return buildList {
         if (tracksPanelShows(model, play, state)) add(Choice(PlayerMenu.Tracks.name, stringResource(R.string.audio_and_subtitles)))
         add(Choice(PlayerMenu.Quality.name, stringResource(R.string.quality), value = quality.choices.firstOrNull { it.id == quality.selected }?.label, opens = true))
@@ -257,12 +255,12 @@ private class QualityChoices(val choices: List<Choice>, val selected: String)
 /** Auto, Original and the ladder's rungs below the file's own bitrate, those above the server's cap disabled. */
 @Composable
 private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityChoices {
-    val sourceBps = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }?.bitrateBps
+    val sourceBps = model.screen.version?.bitrateBps
     val cap = play.limitBps
     val limited = cap?.let { stringResource(R.string.limited_for_play, Display.bitrate(it)) }
     val selected = Quality.of(play.quality).key
     val autoDetail = stringResource(R.string.auto_detail)
-    val choices = model.screen.qualities.map { option ->
+    val choices = model.screen.options.qualities.map { option ->
         val q = option.quality
         val allowed = option.allowedUnder(cap)
         Choice(
@@ -283,7 +281,7 @@ private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityCh
 @Composable
 private fun versionChoices(model: PlayerViewModel): List<Choice> {
     val missing = stringResource(R.string.version_missing)
-    return model.screen.work?.versions.orEmpty().map { v ->
+    return model.screen.options.versions.map { v ->
         val codec = v.tracks.firstOrNull { it.type == TrackType.Video }?.let { Display.codec(it.codec) }
         Choice(
             v.id,
@@ -320,7 +318,7 @@ private fun limitWords(): (CapabilityMismatch) -> String {
 
 @Composable
 private fun StreamInfoPanel(model: PlayerViewModel, play: PlayStarted, state: PlayerState, onClose: () -> Unit) {
-    val version = model.screen.work?.versions?.firstOrNull { it.id == play.versionId }
+    val version = model.screen.version
     val subtitle = state.subtitleTrackId
     val words = StreamInfoWords(
         playback = stringResource(R.string.info_playback),

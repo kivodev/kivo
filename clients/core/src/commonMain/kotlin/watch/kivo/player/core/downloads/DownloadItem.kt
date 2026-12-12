@@ -8,6 +8,9 @@ import watch.kivo.player.core.display.problem
 import watch.kivo.player.core.display.size
 import watch.kivo.player.core.settings.DownloadQuality
 import kotlinx.coroutines.CancellationException
+import watch.kivo.player.api.models.DownloadDelivery
+import watch.kivo.player.core.downloads.db.Download as Row
+import watch.kivo.player.core.downloads.db.Download_file as FileRow
 
 /** A download as the Downloads list and a detail page show it. */
 data class DownloadItem(
@@ -148,3 +151,41 @@ fun Display.downloadProblem(start: DownloadStart): String? = when (start) {
 
 /** The device's network as the platform sees it: whether it has one, and whether it's cellular or another expensive one. */
 internal data class NetworkPath(val online: Boolean, val expensive: Boolean)
+
+/** A download's row with its stored plan and a book's authors read. */
+internal class StoredDownload(val row: Row) {
+    val plan = readablePlan(row)
+    val authors = authorsOf(row)
+}
+
+internal fun StoredDownload.item(disk: DownloadDisk, files: List<FileRow>, live: Transfers.Live?, conditions: Transfers.Conditions, slotted: Boolean): DownloadItem {
+    val received = files.filter { it.role == PART }.sumOf { if (it.state == DONE) it.size_bytes ?: 0 else live?.received?.get(it.name) ?: 0 }
+    val status = when {
+        plan == null -> DownloadStatus.Failed(row.reason ?: PLAN_UNREADABLE)
+        row.state == QUEUED -> DownloadStatus.Queued
+        row.state == CONVERTING -> DownloadStatus.Converting(row.progress ?: 0.0, row.remaining_ms)
+        row.state == DOWNLOADING -> Transfers.waitingFor(files, live, conditions, slotted)?.let { DownloadStatus.Waiting(it, received, row.size_bytes) }
+            ?: DownloadStatus.Downloading(received, row.size_bytes, live?.bytesPerSecond ?: 0)
+        row.state == PAUSED -> DownloadStatus.Paused(received, row.size_bytes)
+        row.state == READY -> DownloadStatus.Ready
+        else -> DownloadStatus.Failed(row.reason ?: "unknown")
+    }
+    fun artwork(name: String) = files.firstOrNull { it.role == ARTWORK && it.name == name && it.state == DONE }?.let { disk.path(it).toString() }
+    return DownloadItem(
+        id = row.id, workId = row.work_id, versionId = plan?.versionId ?: row.asked_version.orEmpty(), title = row.title, kind = WorkKind.of(row.kind),
+        seriesId = row.series_id, seriesTitle = row.series_title, season = row.season?.toInt(), episode = row.episode?.toInt(),
+        authors = authors, quality = DownloadQuality.parseOrNull(row.quality),
+        durationMs = plan?.durationMs?.toLong(),
+        sizeBytes = row.size_bytes, sizeExact = status == DownloadStatus.Ready || plan?.sizeExact == true,
+        prepared = plan?.delivery == DownloadDelivery.Conversion, status = status,
+        artworkPath = artwork(ARTWORK_NAME), posterPath = artwork(POSTER_NAME),
+        createdAtMs = row.created_at,
+    )
+}
+
+/** A book's authors, from its work as downloaded; null for one stored in a shape this app no longer reads. */
+private fun authorsOf(row: Row): String? = if (row.kind != WorkKind.Book.value) {
+    null
+} else {
+    readableWork(row)?.book?.authors?.takeIf { it.isNotEmpty() }?.joinToString(", ") { it.name }
+}

@@ -24,9 +24,9 @@ struct TracksPanel: View {
 
     var body: some View {
         Group {
-            if let version = model.version {
-                let audio = TrackSection(title: String(localized: "Audio"), rows: audioRows(version), boost: model.dialogueBoost, search: false)
-                let subtitles = TrackSection(title: String(localized: "Subtitles"), rows: subtitleRows(version), boost: nil, search: model.searchesSubtitles)
+            if let options = model.options {
+                let audio = TrackSection(title: String(localized: "Audio"), rows: audioRows(options.audioTracks), boost: model.dialogueBoost, search: false)
+                let subtitles = TrackSection(title: String(localized: "Subtitles"), rows: subtitleRows(options.subtitleTracks), boost: nil, search: model.searchesSubtitles)
                 let sections = [audio, subtitles].filter { !$0.rows.isEmpty || $0.boost != nil }
                 if sideBySide {
                     // A gap between the lists, which would otherwise meet edge to edge.
@@ -51,8 +51,7 @@ struct TracksPanel: View {
     }
 
     /// The audio tracks to choose, with more than one; a download has the one it kept.
-    private func audioRows(_ version: Version) -> [TrackRow] {
-        let audio = version.tracks.filter { $0.type == .audio && model.offers($0) }
+    private func audioRows(_ audio: [Track]) -> [TrackRow] {
         guard audio.count > 1 else { return [] }
         return audio.map { track in
             TrackRow(id: track.id, name: track.pickerName, chosen: track.id == model.audioTrackId) { model.chooseAudio(track.id) }
@@ -60,8 +59,7 @@ struct TracksPanel: View {
     }
 
     /// Off and the subtitle tracks; a download has the ones it kept. Off alone where there are none to choose but a search.
-    private func subtitleRows(_ version: Version) -> [TrackRow] {
-        let subtitles = version.tracks.filter { $0.type == .subtitle && model.offers($0) }
+    private func subtitleRows(_ subtitles: [Track]) -> [TrackRow] {
         guard !subtitles.isEmpty || model.searchesSubtitles else { return [] }
         let off = SUBTITLES_OFF
         let offRow = TrackRow(id: off, name: TrackName(name: String(localized: "Off"), note: nil), chosen: model.subtitle == off) {

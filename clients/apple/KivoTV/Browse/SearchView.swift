@@ -4,48 +4,49 @@ import SwiftUI
 
 /// Search: the system's search field and keyboard, then the people who
 /// match in a row, a row of results for each kind the TV shows, always in
-/// the same order, and the collections that match (SearchModel). While a
+/// the same order, and the collections that match. While a
 /// search runs the last results stay, dimmed.
 struct SearchView: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.openWork) private var openWork
     @State private var query = ""
-    @State private var model: SearchModel?
-
-    /// The rows of works the TV shows: no books.
-    private static let kinds = SearchModel.kinds.filter { !$0.kinds.contains(.book) }
+    @State private var search: LibrarySearch?
+    @State private var state: SearchState?
 
     var body: some View {
         ScrollView {
-            let results = model?.results
+            let failed = state?.answer?.problem
             if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 MessageView(String(localized: "Type to search every library."))
                     .frame(maxWidth: .infinity)
-            } else if let results {
+            } else if let answer = state?.answer, let results = answer.results {
                 if results.works.allSatisfy({ $0.kind == .book }) && results.people.isEmpty && results.collections.isEmpty {
-                    MessageView(String(localized: "No results for “\(model?.searched ?? "")”."))
+                    MessageView(String(localized: "No results for “\(answer.query)”."))
                         .frame(maxWidth: .infinity)
                 } else {
                     LazyVStack(alignment: .leading, spacing: TVLayout.rowGap) {
                         if !results.people.isEmpty { people(results.people) }
-                        ForEach(Self.kinds, id: \.title) { group in
-                            WorkRow(title: group.title, works: results.works.filter { group.kinds.contains($0.kind) })
+                        ForEach(answer.rows.filter { $0.category != .books }, id: \.category) { group in
+                            WorkRow(title: SearchWords.title(group.category), works: group.works)
                         }
                         if !results.collections.isEmpty { collections(results.collections) }
                     }
-                    .opacity(model?.running == true ? 0.5 : 1)
+                    .opacity(state?.searching == true ? 0.5 : 1)
                 }
-            } else if model?.failed?.isUnreachable == true {
+            } else if failed?.isUnreachable == true {
                 UnreachableView()
-            } else if let failed = model?.failed {
+            } else if let failed {
                 MessageView(String(localized: "Search failed."), sentence: failed.sentence)
                     .frame(maxWidth: .infinity)
             }
         }
         .searchable(text: $query, prompt: String(localized: "Movies, shows and people"))
-        .task(id: query) {
-            if model == nil { model = SearchModel(session: server.session) }
-            await model?.search(query)
+        .onChange(of: query) { _, text in search?.setQuery(text: text) }
+        .task {
+            let model = search ?? server.session.library.searchScreen(initial: query, limit: nil, immediate: false)
+            search = model
+            model.setQuery(text: query)
+            for await next in model.states { state = next }
         }
     }
 
@@ -56,7 +57,7 @@ struct SearchView: View {
                 Button {
                     openWork(WorkRoute(id: person.id, page: .person))
                 } label: {
-                    PersonLockup(name: person.name, photo: person.photo, detail: SearchModel.detail(person))
+                    PersonLockup(name: person.name, photo: person.photo, detail: SearchWords.detail(person))
                 }
                 .buttonStyle(PersonLockup.Style())
             }

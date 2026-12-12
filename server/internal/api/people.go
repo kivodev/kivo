@@ -7,24 +7,24 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 )
 
-func (h *handlers) GetPerson(ctx context.Context, req gen.GetPersonRequestObject) (gen.GetPersonResponseObject, error) {
-	p, err := h.deps.Query.Person(ctx, callerOf(ctx).viewer, req.ID)
+func (h *catalogHandlers) GetPerson(ctx context.Context, req gen.GetPersonRequestObject) (gen.GetPersonResponseObject, error) {
+	p, err := h.query.Person(ctx, callerOf(ctx).viewer, req.ID)
 	if err != nil {
 		return nil, err
 	}
 	return gen.GetPerson200JSONResponse(person(p)), nil
 }
 
-func (h *handlers) UpdatePerson(ctx context.Context, req gen.UpdatePersonRequestObject) (gen.UpdatePersonResponseObject, error) {
+func (h *catalogHandlers) UpdatePerson(ctx context.Context, req gen.UpdatePersonRequestObject) (gen.UpdatePersonResponseObject, error) {
 	v := callerOf(ctx).viewer
-	if _, err := h.deps.Query.Person(ctx, v, req.ID); err != nil {
+	if _, err := h.query.Person(ctx, v, req.ID); err != nil {
 		return nil, err
 	}
-	into, err := h.deps.Catalog.RenamePerson(ctx, req.ID, req.Body.Name)
+	into, err := h.catalog.RenamePerson(ctx, req.ID, req.Body.Name)
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.deps.Query.Person(ctx, v, into)
+	p, err := h.query.Person(ctx, v, into)
 	if err != nil {
 		return nil, err
 	}

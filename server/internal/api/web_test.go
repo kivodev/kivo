@@ -48,11 +48,11 @@ func TestNoTVApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &Server{deps: Deps{BasePath: "/kivo"}, mux: http.NewServeMux(), web: web}
-	s.mux.Handle("/", s.web)
+	mux := http.NewServeMux()
+	mux.Handle("/", web)
 	for _, p := range []string{"/tv/", "/tv/movies/abc"} {
 		rec := httptest.NewRecorder()
-		s.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "WEB") {
 			t.Errorf("%s: %d %q, want the web client", p, rec.Code, rec.Body.String())
 		}
@@ -60,7 +60,7 @@ func TestNoTVApp(t *testing.T) {
 	// A stale tv/ directory in the build isn't served as a TV page either:
 	// its index.html redirects to /tv/, the web client.
 	rec := httptest.NewRecorder()
-	s.mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/tv/index.html", nil))
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/tv/index.html", nil))
 	if strings.Contains(rec.Body.String(), "TV") {
 		t.Errorf("/tv/index.html served the stale TV page: %d", rec.Code)
 	}

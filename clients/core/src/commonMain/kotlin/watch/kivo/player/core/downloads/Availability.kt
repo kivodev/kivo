@@ -16,7 +16,6 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
-import watch.kivo.player.api.models.Download as ServerDownload
 import watch.kivo.player.core.downloads.db.Download as Row
 
 /**
@@ -36,8 +35,6 @@ internal class Availability(
     private val outbox: ProgressOutbox,
     private val scope: CoroutineScope,
     private val now: () -> Long,
-    /** A download's plan, or null for one stored in a shape this app no longer reads. */
-    private val plan: (Row) -> ServerDownload?,
     private val delete: suspend (id: String) -> Boolean,
 ) {
     /** Serializes availability checks so concurrent callers don't double-check or double-count deletions. */
@@ -60,7 +57,7 @@ internal class Availability(
     private suspend fun checkLocked() {
         val s = server.value ?: return
         val serverId = s.connection.serverId
-        val rows = q.downloads(serverId).executeAsList().mapNotNull { row -> plan(row)?.let { row to it } }
+        val rows = q.downloads(serverId).executeAsList().mapNotNull { row -> readablePlan(row)?.let { row to it } }
         val answers = if (rows.isEmpty()) {
             emptyList()
         } else {

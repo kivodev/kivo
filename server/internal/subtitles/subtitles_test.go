@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -115,8 +116,8 @@ func newFixture(t *testing.T, previews catalog.Schedule) *fixture {
 		t.Fatal(err)
 	}
 	f.settings = settings
-	f.s = New(f.b.DB, Deps{Catalog: f.b.Catalog, Settings: f.settings, Media: f.m, Tasks: f.tk, CacheDir: f.cache, SubtitleDir: t.TempDir()})
-	f.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	f.s = New(f.b.DB, Deps{Catalog: f.b.Catalog, Settings: f.settings, Media: f.m, Tasks: f.tk, Cache: cachedir.New(f.cache), SubtitleDir: t.TempDir()})
+	f.s.deps.Cache.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return f
 }
 
@@ -713,8 +714,8 @@ func TestDeletedCacheIsRebuilt(t *testing.T) {
 func TestFullCacheDisk(t *testing.T) {
 	f := newFixture(t, catalog.Nightly)
 	full := 0
-	f.s.room.OnFull = func() { full++ }
-	f.s.room.Free = func(string) (uint64, error) { return 10 << 20, nil }
+	f.s.deps.Cache.OnFull = func() { full++ }
+	f.s.deps.Cache.Free = func(string) (uint64, error) { return 10 << 20, nil }
 	err := f.run()
 	if !errors.Is(err, disk.ErrFull) || len(f.m.subtitles) != 0 || full != 1 {
 		t.Fatalf("on a full disk: %v, %d runs, full %d", err, len(f.m.subtitles), full)
@@ -722,7 +723,7 @@ func TestFullCacheDisk(t *testing.T) {
 	if p := f.pending(); !slices.Equal(p, []id.ID{f.file}) {
 		t.Fatalf("pending %v on a full disk", p)
 	}
-	f.s.room.Free = func(string) (uint64, error) { return 10 << 30, nil }
+	f.s.deps.Cache.Free = func(string) (uint64, error) { return 10 << 30, nil }
 	if err := f.run(); err != nil {
 		t.Fatalf("with room again: %v", err)
 	}

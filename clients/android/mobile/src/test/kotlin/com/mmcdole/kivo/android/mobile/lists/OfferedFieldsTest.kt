@@ -5,6 +5,7 @@ import watch.kivo.player.api.models.WorkFieldOp
 import watch.kivo.player.api.models.WorkFieldType
 import watch.kivo.player.api.models.WorkFieldValueSource
 import watch.kivo.player.api.models.WorkKind
+import watch.kivo.player.core.catalog.SmartLists.offeredFields
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

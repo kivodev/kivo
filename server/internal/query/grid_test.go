@@ -8,6 +8,7 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // grid is a library's grid as a client asks for it: a sort and filters,
@@ -26,8 +27,8 @@ type filter struct {
 	YearFrom       int // the first year, inclusive; zero for no bound
 	YearTo         int // the last year, inclusive; zero for no bound
 	ContentRatings []string
-	Resolutions    []query.Resolution
-	Ranges         []query.Range
+	Resolutions    []workquery.Resolution
+	Ranges         []workquery.Range
 	Unmatched      bool  // only provisional works
 	Narrator       id.ID // only the books this person narrated; zero for any
 }
@@ -45,12 +46,12 @@ var gridKinds = map[catalog.LibraryKind]catalog.WorkKind{
 
 // query is the grid's sort and filters as a query of kind: the rules
 // every work must pass, and the sort's field as the one sort key.
-func (g grid) query(kind catalog.WorkKind) query.WorkQuery {
+func (g grid) query(kind catalog.WorkKind) workquery.Query {
 	f := g.Filter
-	var rules []query.Rule
+	var rules []workquery.Rule
 	rule := func(field, op string, values ...string) {
 		if len(values) > 0 {
-			rules = append(rules, query.Rule{Field: field, Op: op, Values: values})
+			rules = append(rules, workquery.Rule{Field: field, Op: op, Values: values})
 		}
 	}
 	if f.Played != "" {
@@ -72,12 +73,12 @@ func (g grid) query(kind catalog.WorkKind) query.WorkQuery {
 	if !f.Narrator.IsZero() {
 		rule("narrator", "anyOf", f.Narrator.String())
 	}
-	q := query.WorkQuery{Kinds: []catalog.WorkKind{kind}}
+	q := workquery.Query{Kinds: []catalog.WorkKind{kind}}
 	if g.Sort != "" {
-		q.Sort = []query.SortKey{{Field: g.Sort}}
+		q.Sort = []workquery.SortKey{{Field: g.Sort}}
 	}
 	if len(rules) > 0 {
-		q.Where = &query.RuleGroup{Match: "all", Rules: rules}
+		q.Where = &workquery.RuleGroup{Match: "all", Rules: rules}
 	}
 	return q
 }

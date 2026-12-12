@@ -290,7 +290,7 @@ func TestRefreshFullDiskDoesNotMarkFailed(t *testing.T) {
 	_, folder := e.b.Library(catalog.Movies)
 	w := e.movie(folder, duneRel)
 
-	e.s.room.Free = func(string) (uint64, error) { return 0, nil }
+	e.s.deps.Cache.Free = func(string) (uint64, error) { return 0, nil }
 	err := e.s.refreshWork(ctx, w)
 	if !errors.Is(err, disk.ErrFull) {
 		t.Fatalf("refreshWork err = %v; want disk.ErrFull", err)

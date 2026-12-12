@@ -12,6 +12,7 @@ import (
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/fault"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/subtitles"
@@ -112,7 +113,7 @@ func faultProblem(err error, f *fault.Error) (problem, bool) {
 	if fe, ok := fault.FieldOf(err); ok {
 		p.fields = []gen.FieldError{field(fe.Name, fe.Code)}
 	}
-	if r, ok := errors.AsType[*playback.RefusedError](err); ok {
+	if r, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
 		p.reason, p.mismatch = string(r.Reason), capabilityMismatch(r.Unmet)
 	}
 	if st, ok := errors.AsType[*playback.StoppedError](err); ok {

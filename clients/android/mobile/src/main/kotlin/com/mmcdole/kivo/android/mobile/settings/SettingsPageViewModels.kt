@@ -336,7 +336,7 @@ class HomeSettingsViewModel(private val session: KivoSession) : ViewModel() {
         readingRows?.cancel()
         mutableState.update { it.copy(rowsFailure = null) }
         readingRows = viewModelScope.launch {
-            session.library.homeRows().collect { load ->
+            session.home.rows().collect { load ->
                 when (load) {
                     Load.Loading -> Unit
                     is Load.Failed -> mutableState.update { it.copy(rowsFailure = sentence(load.problem)) }
@@ -353,7 +353,7 @@ class HomeSettingsViewModel(private val session: KivoSession) : ViewModel() {
 
     /** Clears Home's order and hidden rows, and shows the layout as the server has it. */
     fun resetHome() = send {
-        session.library.resetHomeRows().also { done -> done.getOrNull()?.let { rows -> mutableState.update { it.copy(rows = rows) } } }.problemOrNull()
+        session.home.resetRows().also { done -> done.getOrNull()?.let { rows -> mutableState.update { it.copy(rows = rows) } } }.problemOrNull()
     }
 
     fun retry() {
@@ -364,7 +364,7 @@ class HomeSettingsViewModel(private val session: KivoSession) : ViewModel() {
     private fun changeRows(transform: (List<HomeRowInfo>) -> List<HomeRowInfo>) {
         val after = transform(state.value.rows)
         mutableState.update { it.copy(rows = after) }
-        send { session.library.setHomeRows(after.map { HomeRowChange(it.id, it.shown) }).problemOrNull() }
+        send { session.home.setRows(after.map { HomeRowChange(it.id, it.shown) }).problemOrNull() }
     }
 
     private fun send(call: suspend () -> RequestProblem?) {

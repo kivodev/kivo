@@ -54,7 +54,6 @@ import androidx.core.content.ContextCompat
 import com.mmcdole.kivo.android.mobile.R
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.ActionLabel
-import watch.kivo.player.api.models.DownloadOption
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.size
 import watch.kivo.player.core.downloads.DownloadStage
@@ -124,7 +123,7 @@ fun DownloadButton(state: DownloadUiState, book: Boolean, actions: DownloadActio
             ManageSheet(state, actions, onDismiss = { sheet = false })
         }
     }
-    (refused ?: state.problem)?.let { problem ->
+    (refused ?: state.problem?.message)?.let { problem ->
         val seen = {
             refused = null
             actions.problemSeen()
@@ -167,7 +166,7 @@ private fun QualitySheet(state: DownloadUiState, onDismiss: () -> Unit, onPick: 
             Box(Modifier.fillMaxWidth().padding(space(6)), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
             for (option in options) {
-                OptionRow(option, checked = option.quality == state.setting?.value) {
+                OptionRow(option.quality, option.sizeBytes, option.asIs, checked = option.quality == state.setting?.value) {
                     onDismiss()
                     onPick(DownloadQuality.parseOrNull(option.quality))
                 }
@@ -179,14 +178,14 @@ private fun QualitySheet(state: DownloadUiState, onDismiss: () -> Unit, onPick: 
 
 /** A quality: its name, and its size, "Up to 4.1 GB" where the server converts it. */
 @Composable
-private fun OptionRow(option: DownloadOption, checked: Boolean, note: String? = null, onClick: () -> Unit) {
-    val size = Display.size(option.sizeBytes)
+private fun OptionRow(quality: String, sizeBytes: Long, asIs: Boolean, checked: Boolean, onClick: () -> Unit) {
+    val size = Display.size(sizeBytes)
     ListItem(
-        headlineContent = { Text(DownloadQuality.parseOrNull(option.quality)?.let(Display::downloadQuality) ?: option.quality) },
-        supportingContent = { Text(note ?: if (option.asIs) size else stringResource(R.string.mobile_up_to_size, size)) },
+        headlineContent = { Text(DownloadQuality.parseOrNull(quality)?.let(Display::downloadQuality) ?: quality) },
+        supportingContent = { Text(if (asIs) size else stringResource(R.string.mobile_up_to_size, size)) },
         trailingContent = { if (checked) Icon(Icons.Default.Check, null, tint = MaterialTheme.colorScheme.primary) },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.testTag("quality:${option.quality}").clickable(onClick = onClick),
+        modifier = Modifier.testTag("quality:$quality").clickable(onClick = onClick),
     )
 }
 
@@ -224,27 +223,28 @@ private fun ManageSheet(state: DownloadUiState, actions: DownloadActions, onDism
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EpisodesSheet(state: DownloadUiState, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+fun EpisodesSheet(state: DownloadUiState, onPick: (DownloadQuality) -> Unit, onDismiss: () -> Unit) {
     val sheet = state.episodes ?: return
     val ask = rememberNotificationAsk()
     ModalBottomSheet(onDismissRequest = onDismiss, modifier = Modifier.testTag("episodesSheet")) {
         SheetTitle(sheet.season?.let { stringResource(R.string.mobile_download_named, it.title) } ?: stringResource(R.string.mobile_download_series))
-        val estimates = sheet.estimates
-        if (estimates == null) {
+        val plan = sheet.plan
+        if (plan == null) {
             Box(Modifier.fillMaxWidth().padding(space(6)), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
         } else {
-            val wanted = estimates.filter { it.playable && it.workId !in state.downloaded }
-            for (option in sheet.qualities(wanted)) {
-                val total = wanted.sumOf { e -> e.options.firstOrNull { it.quality == option.quality }?.sizeBytes ?: 0 }
-                val asIs = wanted.all { e -> e.options.firstOrNull { it.quality == option.quality }?.asIs == true }
-                val size = Display.size(total)
-                OptionRow(option, checked = option.quality == state.setting?.value, note = if (asIs) size else stringResource(R.string.mobile_up_to_size, size)) {
+            for (option in plan.options) {
+                OptionRow(option.quality.value, option.sizeBytes, option.asIs, checked = option.quality == state.setting) {
                     ask()
                     onPick(option.quality)
                 }
             }
             Text(
-                pluralStringResource(R.plurals.mobile_episodes_to_download, wanted.size, wanted.size),
+                when {
+                    !plan.hasPlayable -> stringResource(R.string.mobile_no_playable_episodes)
+                    plan.count == 0 -> stringResource(R.string.mobile_episodes_already_downloaded)
+                    plan.options.isEmpty() -> stringResource(R.string.mobile_no_shared_quality)
+                    else -> pluralStringResource(R.plurals.mobile_episodes_to_download, plan.count, plan.count)
+                },
                 Modifier.padding(horizontal = space(6), vertical = space(2)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

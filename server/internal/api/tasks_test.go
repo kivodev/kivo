@@ -8,10 +8,10 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/metadata"
-	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/scan"
 	"github.com/mmcdole/kivo/internal/store"
 )
@@ -82,7 +82,7 @@ func TestTasks(t *testing.T) {
 	}
 
 	// Work that always finishes runs without Stop.
-	e.d.Tasks.Enqueue(playback.TaskPrepareDownloads, id.New())
+	e.d.Tasks.Enqueue(downloads.TaskPrepareDownloads, id.New())
 	downloads := e.task("prepare-downloads")
 	if p, _ := downloads["progress"].(map[string]any); downloads["running"] != true || downloads["stoppable"] != false || p["total"] != 0.0 {
 		t.Errorf("a download asked for %v", downloads)

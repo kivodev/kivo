@@ -90,6 +90,15 @@ type run struct {
 	done  int // items its passes settled
 }
 
+// AddGroups registers each service's tasks in display order.
+func (r *Runner) AddGroups(groups ...[]Task) {
+	for _, group := range groups {
+		for _, t := range group {
+			r.Add(t)
+		}
+	}
+}
+
 // Add adds a task. Call it while wiring the server, before Run.
 func (r *Runner) Add(t Task) {
 	r.mu.Lock()

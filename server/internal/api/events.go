@@ -103,7 +103,7 @@ func (s *Server) stream(ctx context.Context, conn *websocket.Conn, c caller) {
 	goAway := func() { _ = conn.Close(websocket.StatusGoingAway, "server stopping") }
 
 	v := c.viewer
-	sub := s.deps.Events.Subscribe(scopeFilter(v))
+	sub := s.events.Subscribe(scopeFilter(v))
 	defer func() { sub.Close() }()
 	if s.send(sendCtx, conn, s.snapshot()) != nil {
 		return
@@ -113,7 +113,7 @@ func (s *Server) stream(ctx context.Context, conn *websocket.Conn, c caller) {
 	// sends a fresh snapshot.
 	resync := func() bool {
 		sub.Close()
-		sub = s.deps.Events.Subscribe(scopeFilter(v))
+		sub = s.events.Subscribe(scopeFilter(v))
 		return s.send(sendCtx, conn, gen.ResyncMessage{Type: gen.ResyncMessageTypeResync}) == nil &&
 			s.send(sendCtx, conn, s.snapshot()) == nil
 	}
@@ -176,10 +176,10 @@ func (s *Server) send(ctx context.Context, conn *websocket.Conn, msg any) error 
 // session or a disabled user loses the socket within one interval. It
 // returns the Viewer built from current permissions.
 func (s *Server) stillSignedIn(ctx context.Context, c caller) (users.Viewer, bool) {
-	if alive, err := s.deps.Auth.Alive(ctx, c.Caller); err != nil || !alive {
+	if alive, err := s.identity.auth.Alive(ctx, c.Caller); err != nil || !alive {
 		return users.Viewer{}, false
 	}
-	v, err := s.deps.Users.Viewer(ctx, c.User)
+	v, err := s.identity.users.Viewer(ctx, c.User)
 	return v, err == nil
 }
 
@@ -206,7 +206,7 @@ func scopeFilter(v users.Viewer) func(events.Scope) bool {
 }
 
 func (s *Server) snapshot() gen.SnapshotMessage {
-	return gen.SnapshotMessage{Type: gen.SnapshotMessageTypeSnapshot, ServerVersion: s.deps.Version}
+	return gen.SnapshotMessage{Type: gen.SnapshotMessageTypeSnapshot, ServerVersion: s.identity.version}
 }
 
 // eventMessage is an event on the wire, as v may see it. Kinds without a

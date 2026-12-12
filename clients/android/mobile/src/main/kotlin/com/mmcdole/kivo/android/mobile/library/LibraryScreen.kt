@@ -120,7 +120,7 @@ fun LibraryScreen(session: ServerSession, libraryId: String, oneOffSort: GridSor
         LaunchedEffect(state.pager) { header.offset = 0f }
         Box(Modifier.padding(padding).fillMaxSize().clipToBounds().nestedScroll(header)) {
             val top = with(LocalDensity.current) { header.height.toDp() }
-            WorkMenuHost({ action, menu -> nav.handle(action, menu, model.marks) }) { openMenu ->
+            WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }) { openMenu ->
                 Grid(state, model, nav, openMenu, top)
             }
             Header(

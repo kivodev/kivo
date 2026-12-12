@@ -4,8 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"log/slog"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"time"
@@ -14,7 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/keylock"
 	"github.com/mmcdole/kivo/internal/media"
@@ -50,14 +47,10 @@ type Deps struct {
 	Settings *config.Store
 	Media    Media
 	Tasks    tasks.Enqueuer
-	// CacheDir is cache/. Extracted subtitles go in its subtitles/ folder,
-	// and the fonts they use go in its fonts/ folder.
-	CacheDir string
+	Cache    *cachedir.Cache
 	// SubtitleDir is data/subtitles/, where downloaded subtitles are kept.
 	SubtitleDir string
-	// Room watches CacheDir free space; nil uses a local room.
-	Room     *disk.Room
-	Problems activity.ProblemSink
+	Problems    activity.ProblemSink
 }
 
 // Service extracts embedded subtitles and finds them for the packages that
@@ -72,7 +65,6 @@ type Service struct {
 	// results holds each file's extracted subtitles at a generation, in
 	// cache/subtitles/<xx>/<file>/<generation>/.
 	results cachedir.Results
-	room    *disk.Room
 
 	// fonts is held while an extraction adds fonts to the store and puts
 	// its result, which lists them, in place. It's also held while a prune
@@ -85,16 +77,11 @@ type Service struct {
 // New returns the service, and removes whatever an interrupted extraction
 // left in the cache.
 func New(db *store.DB, d Deps) *Service {
-	room := d.Room
-	if room == nil {
-		room = &disk.Room{Dir: d.CacheDir}
+	return &Service{
+		db: db, q: dbq.New(db.Reader()), deps: d,
+		openSubtitles: newOpenSubtitles(d.Problems),
+		results:       d.Cache.OpenResults("subtitles", 0, d.Catalog.Generations),
 	}
-	s := &Service{
-		db: db, q: dbq.New(db.Reader()), deps: d, openSubtitles: newOpenSubtitles(d.Problems), room: room,
-	}
-	s.results = cachedir.Results{Dir: filepath.Join(d.CacheDir, "subtitles"), Generations: d.Catalog.Generations, Room: s.room}
-	_ = os.RemoveAll(filepath.Join(s.results.Dir, cachedir.Temp))
-	return s
 }
 
 // Tasks returns the subtitles package's tasks, for cmd/kivo to add.

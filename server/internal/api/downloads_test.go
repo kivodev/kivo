@@ -29,6 +29,7 @@ func TestDownloads(t *testing.T) {
 	// A device that plays the MP4 gets the original. It is ready at once,
 	// and its part's size and validator are known.
 	d := create(clientCaps, "original")
+	e.checkMediaParameters("downloads", d["id"].(string), e.adminToken)
 	p := part(d)
 	if d["state"] != "ready" || d["delivery"] != "file" || d["quality"] != "original" || p["sizeBytes"] != float64(len(heatBytes)) || p["etag"] == nil || p["contentType"] != "video/mp4" {
 		t.Fatalf("the original: %v", d)

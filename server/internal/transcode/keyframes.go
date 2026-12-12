@@ -38,7 +38,7 @@ func (containerIndex) Keyframes(_ context.Context, path string) ([]media.Keyfram
 
 // RemuxKeyframes returns a file's keyframes when they're close enough
 // together to cut copied video into segments, and nil otherwise. The
-// playback package decides by the result, and passes the keyframes back
+// planner uses the result to decide delivery and passes the keyframes back
 // in the FileRef of a spec that copies video.
 func (t *Transcoder) RemuxKeyframes(ctx context.Context, f FileRef) []media.Keyframe {
 	keys, complete, err := t.keys.Keyframes(ctx, f.Path)

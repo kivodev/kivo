@@ -105,6 +105,7 @@
   },
   "problems": {
     "network": "Can't reach the server. Check your connection and try again.",
+    "untrustedAddress": "Plain HTTP sign-in is only allowed on your local network. Use HTTPS, or add this network to Local Networks on the server.",
     "invalidRequest": "Something in the form isn't right.",
     "unauthenticated": "Your session has ended. Sign in again.",
     "invalidCredentials": "Wrong username or password.",

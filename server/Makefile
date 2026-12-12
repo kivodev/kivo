@@ -94,7 +94,7 @@ ceilings-server:
 	@$(call ceiling,deadcode,$(DEADCODE_MAX),$(DEADCODE) ./cmd/... | wc -l)
 	@$(call ceiling,dupl,$(DUPL_MAX),$(DUPL) -t 50 $(GO_SOURCES) | sed -n 's/^Found total \([0-9]*\) clone groups.*/\1/p')
 	@$(call ceiling,gocognit,$(GOCOGNIT_MAX),$(GOCOGNIT) $(GO_SOURCES) | awk '$$1 > 20' | wc -l)
-	@$(call ceiling,api handlers,$(API_HANDLERS_MAX),$(GOCOGNIT) $(filter internal/api/%,$(GO_SOURCES)) | awk '$$1 > 15 && (index($$3$(comma) "(*handlers).") == 1 || index($$3$(comma) "(*Server).serve") == 1)' | wc -l)
+	@$(call ceiling,api handlers,$(API_HANDLERS_MAX),$(GOCOGNIT) $(filter internal/api/%,$(GO_SOURCES)) | awk '$$1 > 15 && ($$3 ~ /^\(\*[a-zA-Z]+Handlers\)\./ || index($$3$(comma) "(*Server).serve") == 1)' | wc -l)
 	@$(call ceiling,jscpd sql,$(JSCPD_SQL_MAX),$(call jscpd,--format sql $(wildcard internal/*/queries/*.sql)))
 
 ceilings-web:

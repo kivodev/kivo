@@ -42,7 +42,7 @@ struct ListsView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .task {
-            for await load in server.session.library.lists(previews: true) {
+            for await load in server.session.lists.all(previews: true) {
                 if let read = load.getOrNull() as? [WorkList] {
                     lists = read
                     failure = nil
@@ -88,7 +88,7 @@ private struct ListWorksGrid: View {
     init(list: ListRef, session: KivoSession) {
         self.list = list
         let kinds = Array(ShownRow.workKinds)
-        _paged = State(initialValue: PagedGrid(session.library.pagedListWorks(listId: list.id, kinds: kinds, settleMs: PagedGrid.settleMs)))
+        _paged = State(initialValue: PagedGrid(session.lists.grid(listId: list.id, kinds: kinds, settleMs: PagedGrid.settleMs)))
     }
 
     var body: some View {

@@ -102,6 +102,11 @@ class SignInViewModel(
         if (searches.value == 0) searches.value = 1
     }
 
+    /** Starts a fresh network search for servers. */
+    fun searchAgain() {
+        searches.value++
+    }
+
     fun setAddress(address: String) = form.update { it.copy(address = address, error = null) }
 
     /** The last server signed in to, at the first of its addresses that answers as it. */
@@ -204,10 +209,7 @@ class SignInViewModel(
         viewModelScope.launch { work() }
     }
 
-    /**
-     * The servers on the network as they're found; once the search is over,
-     * a lone server goes on to its password, as nothing else is on offer.
-     */
+    /** The servers on the network as they're found, shown for the user to choose. */
     private fun lookForServers(): Flow<Found> = flow {
         var servers = emptyList<FoundServer>()
         emit(Found(searching = true, started = true))
@@ -222,8 +224,6 @@ class SignInViewModel(
             // Nothing to browse on: the address is the way in.
         }
         emit(Found(servers, searching = false, started = true))
-        val now = form.value
-        if (servers.size == 1 && now.saved == null && now.step == SignInStep.Find && now.address.isBlank()) offer(servers.single())
     }
 
     /**

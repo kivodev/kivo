@@ -137,6 +137,10 @@ final class CastModel: PlayerChoices, Scrubbable {
         _ = remote.cast(choice: choice, positionMs: start.map { KotlinLong(value: $0) })
     }
 
+    func handOff(_ player: KivoCore.VideoPlayer) -> Bool {
+        remote.handOff(player: player)
+    }
+
     func togglePlay() { remote.togglePlay() }
 
     func skip(by deltaMs: Int64) { remote.skip(deltaMs: deltaMs) }
@@ -197,7 +201,7 @@ final class CastModel: PlayerChoices, Scrubbable {
 
     var subtitle: String { status?.subtitleTrackId ?? SUBTITLES_OFF }
 
-    var qualities: [QualityOption] { state.qualities }
+    var options: PlaybackOptions? { state.options }
 
     var quality: Quality? { state.quality }
 
@@ -220,8 +224,6 @@ final class CastModel: PlayerChoices, Scrubbable {
             client: device
         )
     }
-
-    func offers(_ track: Track) -> Bool { true }
 
     /// The TV plays the server's play, so its subtitles can be searched for as the player's can.
     var searchesSubtitles: Bool {

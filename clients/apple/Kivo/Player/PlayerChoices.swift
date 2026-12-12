@@ -7,16 +7,15 @@ import SwiftUI
 protocol PlayerChoices: AnyObject {
     /// The sheet open: Audio & Subtitles, or Playback settings.
     var sheet: PlayerSheet? { get set }
-    var work: WorkDetail? { get }
+    var options: PlaybackOptions? { get }
     /// The version playing.
     var version: Version? { get }
-    /// Playing a download from its files: no quality, version or other track to choose.
+    /// A download has a fixed quality and version. Its tracks depend on the files on this device.
     var offline: Bool { get }
     var audioTrackId: String? { get }
     var dialogueBoost: DialogueBoost? { get }
     /// The subtitle track showing, or off.
     var subtitle: String { get }
-    var qualities: [QualityOption] { get }
     /// The quality playing.
     var quality: Quality? { get }
     /// The bitrate cap the server sets on the play, when one applies: no quality above it can be chosen.
@@ -28,8 +27,6 @@ protocol PlayerChoices: AnyObject {
     /// plays, even with no subtitle track, never a download from its files.
     var searchesSubtitles: Bool { get }
 
-    /// Whether [track] can be chosen: a download has only the tracks it kept.
-    func offers(_ track: Track) -> Bool
     func chooseAudio(_ trackId: String)
     func chooseSubtitle(_ trackId: String)
     func boostDialogue(_ on: Bool)
@@ -40,4 +37,10 @@ protocol PlayerChoices: AnyObject {
     func searchSubtitles() async throws -> [SubtitleResult]
     /// Downloads a result to the server, adds its track to the version and plays on with it.
     func downloadSubtitle(_ result: SubtitleResult) async throws
+}
+
+extension PlayerChoices {
+    var showsTracks: Bool { options?.hasTrackChoices == true || searchesSubtitles || dialogueBoost != nil }
+    var qualities: [QualityOption] { options?.qualities ?? [] }
+    var versions: [Version] { options?.versions ?? [] }
 }

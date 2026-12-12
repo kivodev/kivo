@@ -80,9 +80,9 @@ internal fun shelves(lists: List<WorkList>): List<Shelf> = lists
 
 /** Lists with their first works, read again as they change. */
 class ListsViewModel(session: ServerSession) : ViewModel() {
-    private val library = session.session.library
+    private val lists = session.session.lists
 
-    val ui = Loader(viewModelScope) { library.lists(previews = true).map { it.map(::shelves) } }
+    val ui = Loader(viewModelScope) { lists.all(previews = true).map { it.map(::shelves) } }
 }
 
 /** Where the screen's title starts. */

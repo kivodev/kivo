@@ -19,6 +19,7 @@ import (
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
@@ -26,6 +27,7 @@ import (
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/media/subtitle"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
@@ -102,14 +104,14 @@ var errorProblems = []struct {
 	{"subtitles.ErrQuota", subtitles.ErrQuota, 503, "quotaUsed"},
 
 	{"playback.ErrNoPlay", playback.ErrNoPlay, 404, "notFound"},
-	{"playback.ErrNotFound", playback.ErrNotFound, 404, "notFound"},
-	{"playback.ErrNotReady", playback.ErrNotReady, 404, "notReady"},
+	{"mediaplan.ErrNotFound", mediaplan.ErrNotFound, 404, "notFound"},
+	{"mediaplan.ErrNotReady", mediaplan.ErrNotReady, 404, "notReady"},
 	{"playback.ErrStreamLimit", playback.ErrStreamLimit, 409, "streamLimit"},
 	{"playback.StreamLimitError", &playback.StreamLimitError{}, 409, "streamLimit"},
 	{"playback.ErrTranscodeBusy", playback.ErrTranscodeBusy, 503, "transcodeBusy"},
-	{"playback.RefusedError busy", &playback.RefusedError{Err: playback.ErrTranscodeBusy, Reason: playback.RefuseStorageFull}, 503, "transcodeBusy"},
-	{"playback.ErrNotPlayable", playback.ErrNotPlayable, 409, "notPlayable"},
-	{"playback.RefusedError not playable", &playback.RefusedError{Err: playback.ErrNotPlayable, Reason: playback.RefuseNoTracks}, 409, "notPlayable"},
+	{"mediaplan.RefusedError busy", &mediaplan.RefusedError{Err: playback.ErrTranscodeBusy, Reason: delivery.RefuseStorageFull}, 503, "transcodeBusy"},
+	{"mediaplan.ErrNotPlayable", mediaplan.ErrNotPlayable, 409, "notPlayable"},
+	{"mediaplan.RefusedError not playable", &mediaplan.RefusedError{Err: mediaplan.ErrNotPlayable, Reason: delivery.RefuseNoTracks}, 409, "notPlayable"},
 	{"playback.ErrNoFallback", playback.ErrNoFallback, 409, "noFallback"},
 	{"playback.ErrJobFailed", playback.ErrJobFailed, 500, "transcodeFailed"},
 
@@ -161,7 +163,7 @@ func TestErrorProblems(t *testing.T) {
 	}{
 		{"auth.ErrBusy", auth.ErrBusy, time.Second, ""},
 		{"auth.ThrottledError", &auth.ThrottledError{RetryAfter: 1500 * time.Millisecond}, 1500 * time.Millisecond, ""},
-		{"playback.RefusedError", &playback.RefusedError{Err: playback.ErrNotPlayable, Reason: playback.RefuseNoTracks}, 0, "noTracks"},
+		{"mediaplan.RefusedError", &mediaplan.RefusedError{Err: mediaplan.ErrNotPlayable, Reason: delivery.RefuseNoTracks}, 0, "noTracks"},
 	} {
 		if p, known := problemFor(tc.err); !known || p.retryAfter != tc.retryAfter || p.reason != tc.reason {
 			t.Errorf("%s: retry after %v, reason %q, known %v", tc.name, p.retryAfter, p.reason, known)

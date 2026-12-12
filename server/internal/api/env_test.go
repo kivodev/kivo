@@ -29,11 +29,13 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
+	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/previews"
@@ -234,12 +236,13 @@ func newEnv(t *testing.T, o serving) *env {
 	e.asks = &asks{r: e.d.Tasks, by: map[string][]id.ID{}}
 	e.d.Activity = activity.New(db, events.NewBus())
 	e.d.Auth = auth.New(db, auth.Deps{Users: e.d.Users, Settings: settings, Activity: e.d.Activity, OnUserCreated: userstate.CreateMyList})
-	e.d.Metadata = metadata.New(db, metadata.Deps{Catalog: e.b.Catalog, Imager: fakeImager{}, Settings: e.d.Settings, Events: e.d.Events, Tasks: e.asks, CacheDir: t.TempDir(), ImageDir: t.TempDir()}, metadata.Options{})
+	e.d.Metadata = metadata.New(db, metadata.Deps{Catalog: e.b.Catalog, Imager: fakeImager{}, Settings: e.d.Settings, Events: e.d.Events, Tasks: e.asks, Cache: cachedir.New(t.TempDir()), ImageDir: t.TempDir()}, metadata.Options{})
 	e.d.Userstate = userstate.New(db, userstate.Deps{Catalog: e.b.Catalog, Settings: settings, Activity: e.d.Activity, Events: e.d.Events})
 	e.cache = t.TempDir()
-	e.d.Markers = markers.New(db, markers.Deps{Catalog: e.b.Catalog, Media: noMedia{}, Tasks: e.asks, CacheDir: e.cache})
-	pv := previews.New(db, previews.Deps{Catalog: e.b.Catalog, Media: noMedia{}, Tasks: e.asks, CacheDir: e.cache})
-	e.d.Subtitles = subtitles.New(db, subtitles.Deps{Catalog: e.b.Catalog, Users: e.d.Users, Userstate: e.d.Userstate, Settings: e.d.Settings, Media: noMedia{}, Tasks: e.asks, CacheDir: e.cache, SubtitleDir: t.TempDir()})
+	cache := cachedir.New(e.cache)
+	e.d.Markers = markers.New(db, markers.Deps{Catalog: e.b.Catalog, Media: noMedia{}, Tasks: e.asks, Cache: cache})
+	pv := previews.New(db, previews.Deps{Catalog: e.b.Catalog, Media: noMedia{}, Tasks: e.asks, Cache: cache})
+	e.d.Subtitles = subtitles.New(db, subtitles.Deps{Catalog: e.b.Catalog, Users: e.d.Users, Userstate: e.d.Userstate, Settings: e.d.Settings, Media: noMedia{}, Tasks: e.asks, Cache: cache, SubtitleDir: t.TempDir()})
 	e.d.Identify = identify.New(db, identify.Deps{
 		Catalog: e.b.Catalog, Metadata: e.d.Metadata, Userstate: e.d.Userstate, Activity: e.d.Activity, Tasks: e.asks, Markers: e.d.Markers,
 	})
@@ -258,16 +261,29 @@ func newEnv(t *testing.T, o serving) *env {
 		t.Fatal(err)
 	}
 	e.d.Accelerators = noMedia{}
-	e.d.Playback = playback.New(db, playback.Deps{
-		Catalog: e.b.Catalog, Users: e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Transcoder: tc, Settings: e.d.Settings, Markers: e.d.Markers,
-		Activity: e.d.Activity, Subtitles: e.d.Subtitles, Previews: pv, Accelerators: e.d.Accelerators, Events: e.d.Events,
+	e.d.Planner = mediaplan.New(mediaplan.Deps{
+		Catalog: e.b.Catalog, Users: e.d.Users, Userstate: e.d.Userstate, Settings: e.d.Settings,
+		Subtitles: e.d.Subtitles, Transcoder: tc, Accelerators: e.d.Accelerators, Problems: e.d.Activity.RecordProblem,
 	})
-	e.d.Downloads = playback.NewDownloads(e.d.Playback, e.asks)
-	for _, ts := range [][]tasks.Task{e.d.Scan.Tasks(), e.d.Identify.Tasks(), e.d.Metadata.Tasks(), pv.Tasks(), e.d.Markers.Tasks(), e.d.Subtitles.Tasks(), e.d.Downloads.Tasks(), e.b.Catalog.Tasks()} {
-		for _, task := range ts {
-			e.d.Tasks.Add(task)
-		}
-	}
+	e.d.Playback = playback.New(db, playback.Deps{
+		Planner: e.d.Planner,
+		Users:   e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Settings: e.d.Settings, Markers: e.d.Markers,
+		Activity: e.d.Activity, Previews: pv, Events: e.d.Events,
+	})
+	e.d.Downloads = downloads.New(db, downloads.Deps{
+		Planner: e.d.Planner, Catalog: e.b.Catalog, Users: e.d.Users, Events: e.d.Events,
+		Transcoder: tc, Markers: e.d.Markers, Tasks: e.asks,
+	})
+	e.d.Tasks.AddGroups(
+		e.d.Scan.Tasks(),
+		e.d.Identify.Tasks(),
+		e.d.Metadata.Tasks(),
+		pv.Tasks(),
+		e.d.Markers.Tasks(),
+		e.d.Subtitles.Tasks(),
+		e.d.Downloads.Tasks(),
+		e.b.Catalog.Tasks(),
+	)
 	e.d.Version, e.d.BasePath, e.d.Release = o.Version, o.BasePath, newer(o.Newer)
 	e.d.Discovery = discovery.New(discovery.Deps{Settings: settings, Version: o.Version, Listen: []string{":8484", "127.0.0.1:9000"}, BasePath: o.BasePath})
 

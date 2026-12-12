@@ -51,7 +51,7 @@ final class BookPlayer {
     /// player has its own: the system sends them to the app's active session,
     /// which the book becomes as it loads.
     @ObservationIgnored let nowPlaying: MPNowPlayingSession
-    @ObservationIgnored private var commands: [(MPRemoteCommand, Any)] = []
+    @ObservationIgnored private var commands: RemoteCommands?
     @ObservationIgnored private var cover: UIImage?
     @ObservationIgnored private var coverOf: String?
     @ObservationIgnored private var published: (key: NowPlayingKey, elapsedMs: Int64, at: Date)?
@@ -119,11 +119,7 @@ final class BookPlayer {
         artworkTask?.cancel()
         artworkTask = nil
         observers.forEach(NotificationCenter.default.removeObserver)
-        for (command, target) in commands {
-            command.isEnabled = false
-            command.removeTarget(target)
-        }
-        commands = []
+        commands = nil
         nowPlaying.nowPlayingInfoCenter.nowPlayingInfo = nil
         nowPlaying.nowPlayingInfoCenter.playbackState = .stopped
     }
@@ -181,7 +177,7 @@ final class BookPlayer {
         published = nil
         nowPlaying.nowPlayingInfoCenter.nowPlayingInfo = nil
         nowPlaying.nowPlayingInfoCenter.playbackState = .stopped
-        for (command, _) in commands { command.isEnabled = false }
+        commands?.setEnabled(false)
         // The video player's mode again.
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
     }
@@ -192,7 +188,7 @@ final class BookPlayer {
         let session = AVAudioSession.sharedInstance()
         try? session.setCategory(.playback, mode: .spokenAudio, policy: .longFormAudio)
         try? session.setActive(true)
-        for (command, _) in commands { command.isEnabled = true }
+        commands?.setEnabled(true)
         nowPlaying.becomeActiveIfPossible { _ in }
     }
 
@@ -241,7 +237,7 @@ final class BookPlayer {
     /// steering wheel, as RemoteCommands has them for a book: off until a
     /// book loads. The scrubber spans the chapter.
     private func setUpCommands() {
-        commands = RemoteCommands.setUp(nowPlaying.remoteCommandCenter, for: .book, enabled: false) { [weak self] action, event in
+        commands = RemoteCommands(nowPlaying.remoteCommandCenter, for: .book, enabled: false) { [weak self] action, event in
             guard let self else { return .commandFailed }
             switch action {
             case .play: model.resume()

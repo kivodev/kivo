@@ -43,7 +43,7 @@ final class ServerModel {
         state = Observed(session.state)
         reloadLibraries()
         marksTask = Task { [weak self, session] in
-            for await failed in session.library.marks.problems {
+            for await failed in session.workActions.problems {
                 self?.problem = failed.sentence
             }
         }

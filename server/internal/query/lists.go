@@ -3,15 +3,14 @@ package query
 import (
 	"context"
 	"database/sql"
-	"encoding/json"
 	"errors"
-	"log/slog"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // List is a list the user keeps. Works counts the works the Viewer sees;
@@ -32,8 +31,8 @@ type List struct {
 
 // SmartList is a smart list's rules, and why they can't run if they can't.
 type SmartList struct {
-	Query  WorkQuery
-	Errors []QueryProblem
+	Query  workquery.Query
+	Errors []workquery.Problem
 }
 
 // listOrders is the sort key of each order a manual list is shown in.
@@ -49,9 +48,9 @@ var listOrders = map[userstate.ListSort]string{
 // manual list's selects the works in it, of any kind, in the list's order;
 // a smart list's is its rules. ok is false for a smart list whose rules
 // can't run, which has no works.
-func (l List) reads() (q WorkQuery, rd reading, ok bool) {
+func (l List) reads() (q workquery.Query, rd reading, ok bool) {
 	if l.Smart == nil {
-		return WorkQuery{Kinds: listKinds, Sort: []SortKey{{Field: listOrders[l.Sort]}}}, reading{list: l.ID}, true
+		return workquery.Query{Kinds: listKinds, Sort: []workquery.SortKey{{Field: listOrders[l.Sort]}}}, reading{list: l.ID}, true
 	}
 	return l.Smart.Query, reading{}, len(l.Smart.Errors) == 0
 }
@@ -94,29 +93,9 @@ func scanList(r scanner, l *List) error {
 	return nil
 }
 
-// parseSmart reads a stored query. Rules that no longer parse or validate
-// are kept, with their errors, so the list stays editable and runs empty.
 func parseSmart(stored string) *SmartList {
-	var q WorkQuery
-	if err := json.Unmarshal([]byte(stored), &q); err != nil {
-		return &SmartList{Errors: []QueryProblem{{Pointer: "", Code: "invalid"}}}
-	}
-	return &SmartList{Query: q, Errors: q.Validate()}
-}
-
-// LogBrokenSmartLists logs a Warn for each saved query that no longer
-// compiles, with its list and problem codes and never its rules. The server
-// runs it once as it starts.
-func LogBrokenSmartLists(ctx context.Context, saved []userstate.SavedQuery) {
-	for _, q := range saved {
-		if problems := parseSmart(q.Query).Errors; len(problems) > 0 {
-			codes := make([]string, len(problems))
-			for i, p := range problems {
-				codes[i] = p.Code
-			}
-			slog.WarnContext(ctx, "lists: a smart list's rules no longer compile", "list", q.List, "problems", codes)
-		}
-	}
+	q, problems := workquery.Parse(stored)
+	return &SmartList{Query: q, Errors: problems}
 }
 
 // Lists returns the user's lists, Watchlist first. When previews is true, it

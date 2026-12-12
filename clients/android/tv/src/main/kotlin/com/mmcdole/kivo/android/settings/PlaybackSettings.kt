@@ -376,7 +376,7 @@ class HomeRowsViewModel(private val session: ServerSession) : ViewModel() {
         reading?.cancel()
         all = Load.Loading
         reading = viewModelScope.launch {
-            session.session.library.homeRows().collect { all = it }
+            session.session.home.rows().collect { all = it }
         }
     }
 
@@ -386,7 +386,7 @@ class HomeRowsViewModel(private val session: ServerSession) : ViewModel() {
     fun move(id: String, by: Int) = change("rowmove/$id") { movedRow(it, tvHomeRows(it), id, by) }
 
     fun reset() {
-        saves.save("reset") { session.session.library.resetHomeRows().also { done -> done.getOrNull()?.let { all = Load.Loaded(it) } } }
+        saves.save("reset") { session.session.home.resetRows().also { done -> done.getOrNull()?.let { all = Load.Loaded(it) } } }
     }
 
     private fun change(row: String, transform: (List<HomeRowInfo>) -> List<HomeRowInfo>) {
@@ -394,7 +394,7 @@ class HomeRowsViewModel(private val session: ServerSession) : ViewModel() {
         val after = transform(before)
         all = Load.Loaded(after)
         saves.save(row, undo = { all = Load.Loaded(before) }) {
-            session.session.library.setHomeRows(after.map { HomeRowChange(it.id, it.shown) })
+            session.session.home.setRows(after.map { HomeRowChange(it.id, it.shown) })
         }
     }
 }

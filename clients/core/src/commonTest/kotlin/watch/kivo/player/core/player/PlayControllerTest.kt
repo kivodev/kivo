@@ -117,6 +117,35 @@ private class Harness(scope: TestScope, canFallBack: Boolean = true) {
 
 class PlayControllerTest {
     @Test
+    fun pauseWhileLoadingPreventsAutoplay() = runTest {
+        val h = Harness(this)
+        h.answerStarts(play("s1"))
+        h.acceptBeats("s1")
+        h.controller.play(PlayRequest("w1"))
+        runCurrent()
+
+        h.controller.pause()
+        h.engine.current.onReady()
+        assertTrue(h.engine.paused)
+        assertTrue(h.controller.state.value.paused)
+    }
+
+    @Test
+    fun resumeWhileLoadingRestoresAutoplay() = runTest {
+        val h = Harness(this)
+        h.answerStarts(play("s1"))
+        h.acceptBeats("s1")
+        h.controller.play(PlayRequest("w1"))
+        runCurrent()
+
+        h.controller.pause()
+        h.controller.resume()
+        h.engine.current.onReady()
+        assertEquals(false, h.engine.paused)
+        assertEquals(false, h.controller.state.value.paused)
+    }
+
+    @Test
     fun startsWithTheReportAndHeartbeatsEveryTenSecondsAndOnPauseSeekAndEnd() = runTest {
         val h = Harness(this)
         h.answerStarts(play("s1", startMs = 5_000))

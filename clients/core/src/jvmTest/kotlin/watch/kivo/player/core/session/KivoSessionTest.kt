@@ -11,6 +11,12 @@ import watch.kivo.player.api.models.DeviceCode
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.DownloadEstimateList
 import watch.kivo.player.api.models.DownloadEstimateRequest
+import watch.kivo.player.api.models.Home
+import watch.kivo.player.api.models.HomeRow
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.WorkList
+import watch.kivo.player.api.models.WorkListList
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.LibraryList
@@ -580,6 +586,42 @@ class KivoSessionTest {
     }
 
     @Test
+    fun signingInByLinkOverUntrustedPlainHttpFailsInsteadOfRotatingCodes() = runTest {
+        val h = Harness(this)
+        val serverInfo = info("server-1", "Basement")
+        h.servers.server("home.test", serverInfo)
+        // Server answers probes without a local proof (e.g., VPN range outside Local Networks).
+        h.servers.on("home.test", "GET", "/api/v1/server") { json(ServerInfo.serializer(), serverInfo) }
+        val at = Instant.fromEpochMilliseconds(0)
+        val codes = AtomicInteger()
+        h.servers.on("home.test", "POST", "/api/v1/device-codes") {
+            val n = codes.incrementAndGet()
+            json(DeviceCode.serializer(), DeviceCode("ABC23$n", "secret-$n", at, 2, "http://home.test/link?code=ABC23$n"), HttpStatusCode.Created)
+        }
+        val polls = AtomicInteger()
+        h.servers.on("home.test", "POST", "/api/v1/device-codes/poll") {
+            if (polls.incrementAndGet() == 1) {
+                json(Session.serializer(), Session("s1", SessionKind.App, "Living Room", at, at, current = true, token = "tok", serverKey = SERVER_KEY.encoded), HttpStatusCode.Created)
+            } else {
+                problem(HttpStatusCode.Gone, "expired")
+            }
+        }
+
+        val progress = h.core.signInByLink(FoundServer("http://home.test", serverInfo), "Living Room").toList()
+
+        assertEquals(
+            listOf(
+                LinkProgress.Waiting("ABC231", "http://home.test/link?code=ABC231"),
+                LinkProgress.Failed(watch.kivo.player.core.RequestProblem.Untrusted),
+            ),
+            progress,
+        )
+        assertEquals(1, codes.get(), "does not silently rotate to a new device code")
+        assertEquals(1, polls.get(), "does not poll the consumed secret again")
+        assertNull(h.core.lastSignedIn())
+    }
+
+    @Test
     fun signingOutEndsTheSessionOnTheServerAndHere() = runTest {
         val h = Harness(this, withDownloads = true)
         h.servers.server("home.test", info("server-1"))
@@ -793,7 +835,31 @@ class KivoSessionTest {
     }
 
     @Test
-    fun aCardReadInAListIsKnownAndAWorkReadEarlierShowsAtOnce() = runTest {
+    fun homeAndListPreviewsShareCardsWithDetailPagesAndWorkActions() = runTest {
+        val h = Harness(this)
+        h.servers.server("home.test", info("server-1"))
+        val movie = WorkSummary("m1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages())
+        val other = movie.copy(id = "m2", title = "Charade")
+        val feed = Home(listOf(HomeRow("recentlyAdded:l1", HomeRowKind.RecentlyAdded, listOf(movie))))
+        val list = WorkList("my", "My List", ListKind.Manual, builtIn = true, items = listOf(other))
+        h.servers.on("home.test", "GET", "/api/v1/home") { json(Home.serializer(), feed) }
+        h.servers.on("home.test", "GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(listOf(list))) }
+        h.servers.on("home.test", "POST", "/api/v1/works/m1/user-state/remove-from-continue") { empty() }
+        h.device.signedInTo("server-1")
+        val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
+
+        assertEquals(Load.Loaded(feed), session.home.feed().first())
+        assertEquals(Load.Loaded(listOf(list)), session.lists.all(previews = true).first())
+        assertEquals(movie, session.library.known("m1"))
+        assertEquals(other, session.library.known("m2"))
+
+        assertEquals(Done.Ok(Unit), session.workActions.dismissFromContinue("m1"))
+        assertNull(session.library.known("m1"))
+        assertEquals(other, session.library.known("m2"))
+    }
+
+    @Test
+    fun aCardReadInAGridIsKnownAndAWorkReadEarlierShowsAtOnce() = runTest {
         val h = Harness(this)
         h.servers.server("home.test", info("server-1"))
         val summary = WorkSummary("w1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages(), year = 1995, libraryId = "l1")

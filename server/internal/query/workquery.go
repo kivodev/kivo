@@ -7,221 +7,20 @@ import (
 	"encoding/json"
 	"fmt"
 	"hash/fnv"
-	"math"
 	"path"
 	"path/filepath"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/id"
-	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
-
-// The limits of a WorkQuery, and its current format's version.
-const (
-	queryVersion = 1
-	maxRules     = 20
-	maxGroups    = 5 // including the root
-	maxSortKeys  = 3
-	maxValues    = 100
-)
-
-// sortRandom is the SortKey field that shuffles the works.
-const sortRandom = "random"
-
-// WorkQuery is what a query selects: kinds of works, a tree of rules, how
-// they sort, and how they're capped. Run a WorkQuery with
-// QueryWorks, which applies the Viewer whatever the rules say.
-type WorkQuery struct {
-	Version  int                `json:"version"`
-	Kinds    []catalog.WorkKind `json:"kinds"`
-	Where    *RuleGroup         `json:"where,omitempty"`
-	Sort     []SortKey          `json:"sort,omitempty"`
-	MaxWorks *int               `json:"maxWorks,omitempty"`
-}
-
-// RuleGroup is a group of rules and sub-groups, joined by Match: "all" or
-// "any". The root may hold groups, and those groups rules only.
-type RuleGroup struct {
-	Match  string      `json:"match"`
-	Rules  []Rule      `json:"rules,omitempty"`
-	Groups []RuleGroup `json:"groups,omitempty"`
-}
-
-// Rule is one condition: an operator on a field, with its values. Values
-// are in the field type's canonical form.
-type Rule struct {
-	Field  string   `json:"field"`
-	Op     string   `json:"op"`
-	Values []string `json:"values,omitempty"`
-}
-
-// SortKey is one key of the order: a sortable field, or sortRandom, with
-// its direction, "asc" or "desc", or the field's default when empty.
-type SortKey struct {
-	Field     string `json:"field"`
-	Direction string `json:"direction,omitempty"`
-}
-
-// QueryProblem is one invalid part of a query. Pointer is a JSON pointer
-// from the query's root, such as /where/rules/2/op.
-type QueryProblem struct {
-	Pointer string
-	Code    string
-}
-
-// InvalidQueryError says why a query can't run.
-type InvalidQueryError struct {
-	Problems []QueryProblem
-}
-
-func (e *InvalidQueryError) Error() string { return fmt.Sprintf("invalid query: %v", e.Problems) }
-
-// Validate checks a query against the field registry and the limits.
-func (q WorkQuery) Validate() []QueryProblem {
-	var v validator
-	if q.Version < 0 || q.Version > queryVersion {
-		v.add("/version", "invalid")
-	}
-	if len(q.Kinds) == 0 {
-		v.add("/kinds", "required")
-	}
-	for i, k := range q.Kinds {
-		if !slices.Contains(allKinds, k) {
-			v.add(fmt.Sprintf("/kinds/%d", i), "invalid")
-		}
-	}
-	if q.Where != nil {
-		v.groups++
-		v.group(*q.Where, "/where", true)
-	}
-	if v.rules > maxRules {
-		v.add("/where", "tooLarge")
-	}
-	if v.groups > maxGroups {
-		v.add("/where", "tooLarge")
-	}
-	v.sort(q.Sort)
-	if q.MaxWorks != nil && *q.MaxWorks < 1 {
-		v.add("/maxWorks", "invalid")
-	}
-	return v.problems
-}
-
-type validator struct {
-	problems      []QueryProblem
-	rules, groups int
-}
-
-func (v *validator) add(pointer, code string) {
-	v.problems = append(v.problems, QueryProblem{pointer, code})
-}
-
-func (v *validator) group(g RuleGroup, at string, root bool) {
-	if g.Match != "all" && g.Match != "any" {
-		v.add(at+"/match", "invalid")
-	}
-	if len(g.Rules) == 0 && len(g.Groups) == 0 {
-		v.add(at, "required")
-	}
-	for i, r := range g.Rules {
-		v.rules++
-		v.rule(r, fmt.Sprintf("%s/rules/%d", at, i))
-	}
-	if !root && len(g.Groups) > 0 {
-		v.add(at+"/groups", "invalid")
-		return
-	}
-	for i, sub := range g.Groups {
-		v.groups++
-		v.group(sub, fmt.Sprintf("%s/groups/%d", at, i), false)
-	}
-}
-
-func (v *validator) rule(r Rule, at string) {
-	f, ok := fieldsByKey[r.Field]
-	if !ok {
-		v.add(at+"/field", "invalid")
-		return
-	}
-	i := slices.IndexFunc(f.Ops, func(o FieldOp) bool { return o.Op == r.Op })
-	if i < 0 {
-		v.add(at+"/op", "invalid")
-		return
-	}
-	arity := f.Ops[i].Arity
-	if len(r.Values) > maxValues {
-		v.add(at+"/values", "tooLarge")
-		return
-	}
-	if (arity >= 0 && len(r.Values) != arity) || (arity < 0 && len(r.Values) == 0) {
-		v.add(at+"/values", "invalid")
-		return
-	}
-	for j, value := range r.Values {
-		if !f.validValue(r.Op, value) {
-			v.add(fmt.Sprintf("%s/values/%d", at, j), "invalid")
-		}
-	}
-}
-
-func (v *validator) sort(keys []SortKey) {
-	if len(keys) > maxSortKeys {
-		v.add("/sort", "tooLarge")
-	}
-	for i, k := range keys {
-		at := fmt.Sprintf("/sort/%d", i)
-		if k.Direction != "" && k.Direction != "asc" && k.Direction != "desc" {
-			v.add(at+"/direction", "invalid")
-		}
-		if k.Field == sortRandom {
-			if len(keys) > 1 {
-				v.add(at+"/field", "invalid")
-			}
-			continue
-		}
-		if f, ok := fieldsByKey[k.Field]; !ok || !f.Sortable {
-			v.add(at+"/field", "invalid")
-		}
-	}
-}
-
-// durationRe is the form within and notWithin take: P30D, P2W, P6M, P1Y.
-var durationRe = regexp.MustCompile(`^P[1-9][0-9]{0,3}[DWMY]$`)
-
-// validValue reports whether value is well formed for f and op.
-func (f *fieldDef) validValue(op, value string) bool {
-	if op == "within" || op == "notWithin" {
-		return durationRe.MatchString(value)
-	}
-	switch {
-	case f.Type == FieldNumber:
-		n, err := strconv.ParseFloat(value, 64)
-		return err == nil && !math.IsNaN(n) && !math.IsInf(n, 0)
-	case f.Type == FieldDate:
-		_, err := time.Parse(time.DateOnly, value)
-		return err == nil
-	case f.Type == FieldText:
-		return store.Fold(value) != ""
-	case f.bits != nil:
-		_, ok := f.bits[value]
-		return ok
-	case f.ids:
-		_, err := id.Parse(value)
-		return err == nil
-	case len(f.inline) > 0:
-		return slices.ContainsFunc(f.inline, func(v FieldValue) bool { return v.Value == value })
-	}
-	return value != ""
-}
 
 // seedOf makes the random order of an unsaved query the same all UTC day.
-func seedOf(q WorkQuery, now time.Time) string {
+func seedOf(q workquery.Query, now time.Time) string {
 	b, _ := json.Marshal(q)
 	h := fnv.New32a()
 	h.Write(b)
@@ -233,13 +32,6 @@ func listSeed(list id.ID, now time.Time) string {
 	return fmt.Sprintf("%s/%d", list, now.UTC().Unix()/86400)
 }
 
-// Saved is q stamped with the current version as stored JSON.
-func (q WorkQuery) Saved() (string, error) {
-	q.Version = queryVersion
-	b, err := json.Marshal(q)
-	return string(b), err
-}
-
 // Scope is where a read looks for a query's works.
 type Scope struct {
 	// Library is the one library to read, or zero for every library that
@@ -249,20 +41,20 @@ type Scope struct {
 }
 
 // QueryWorks runs a query as the Viewer. An invalid query returns an
-// *InvalidQueryError saying what's wrong. The first page, at offset 0, has
+// *workquery.InvalidError saying what's wrong. The first page, at offset 0, has
 // the Total; a later page's Total is 0.
 //
 // A read of one library is the library's grid when the query's kinds are
 // those of its top-level works: its first page has the Letters when the
 // query sorts by title first, A to Z. A library the Viewer doesn't see is
 // ErrNotFound.
-func (s *Service) QueryWorks(ctx context.Context, v users.Viewer, q WorkQuery, in Scope, o GridOptions) (GridPage[WorkSummary], error) {
+func (s *Service) QueryWorks(ctx context.Context, v users.Viewer, q workquery.Query, in Scope, o GridOptions) (GridPage[WorkSummary], error) {
 	return s.queryWorksAt(ctx, v, q, in, o, time.Now())
 }
 
-func (s *Service) queryWorksAt(ctx context.Context, v users.Viewer, q WorkQuery, in Scope, o GridOptions, now time.Time) (GridPage[WorkSummary], error) {
+func (s *Service) queryWorksAt(ctx context.Context, v users.Viewer, q workquery.Query, in Scope, o GridOptions, now time.Time) (GridPage[WorkSummary], error) {
 	if problems := q.Validate(); len(problems) > 0 {
-		return GridPage[WorkSummary]{}, &InvalidQueryError{problems}
+		return GridPage[WorkSummary]{}, &workquery.InvalidError{Problems: problems}
 	}
 	rd := reading{library: in.Library, unmatched: in.Unmatched, letters: !in.Library.IsZero() && titled(q)}
 	return s.runQuery(ctx, viewerOf(v), q, seedOf(q, now), nil, rd, o, now)
@@ -270,13 +62,13 @@ func (s *Service) queryWorksAt(ctx context.Context, v users.Viewer, q WorkQuery,
 
 // titled reports whether q's works are in the order of their sort titles,
 // A to Z, which the letters' starts are in.
-func titled(q WorkQuery) bool {
+func titled(q workquery.Query) bool {
 	return len(q.Sort) == 0 || q.Sort[0].Field == "title" && q.Sort[0].Direction != "desc"
 }
 
 // runQuery reads a page of a valid query, from one snapshot. A read of a
 // library the Viewer doesn't see is ErrNotFound.
-func (s *Service) runQuery(ctx context.Context, vw viewer, q WorkQuery, seed string, only []catalog.WorkKind, rd reading, o GridOptions, now time.Time) (GridPage[WorkSummary], error) {
+func (s *Service) runQuery(ctx context.Context, vw viewer, q workquery.Query, seed string, only []catalog.WorkKind, rd reading, o GridOptions, now time.Time) (GridPage[WorkSummary], error) {
 	limit, err := o.limit()
 	if err != nil {
 		return GridPage[WorkSummary]{}, err
@@ -310,7 +102,7 @@ func (s *Service) runQuery(ctx context.Context, vw viewer, q WorkQuery, seed str
 // page, at offset 0, counts the query's works in the statement that reads
 // it, and has the letters the read asks for. A later page doesn't count:
 // its total is 0, and it has no letters.
-func readQuery(ctx context.Context, tx *sql.Tx, vw viewer, q WorkQuery, seed string, only []catalog.WorkKind, rd reading,
+func readQuery(ctx context.Context, tx *sql.Tx, vw viewer, q workquery.Query, seed string, only []catalog.WorkKind, rd reading,
 	offset, limit int, now time.Time) (items []WorkSummary, total int, letters []Letter, err error) {
 	c := compile(q, vw, now, seed, only, rd)
 	args := append(c.args, sql.Named("limit", limit), sql.Named("offset", offset))

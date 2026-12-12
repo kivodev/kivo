@@ -91,13 +91,10 @@ func (i *Identifier) videoMatches(ctx context.Context, w catalog.Work, s MatchSe
 	if m := lookupQuery.FindStringSubmatch(q.Title); m != nil {
 		return found(i.deps.Metadata.Resolve(ctx, catalog.ExternalID{Provider: m[1], Kind: string(kind), ID: m[2]}, q.Language))
 	}
-	search := i.deps.Metadata.SearchSeries
-	if kind == catalog.KindMovie {
-		search = i.deps.Metadata.SearchMovies
-	}
-	matches, err := search(ctx, q)
+	matches, err := i.deps.Metadata.SearchVideo(ctx, kind, q)
 	if err == nil && len(matches) == 0 && q.Year != 0 {
-		matches, err = search(ctx, metadata.Query{Title: q.Title, Language: q.Language})
+		q.Year = 0
+		matches, err = i.deps.Metadata.SearchVideo(ctx, kind, q)
 	}
 	if err != nil {
 		return nil, err

@@ -266,7 +266,7 @@ struct UserStateButtons: View {
     @Environment(ServerModel.self) private var server
 
     var body: some View {
-        let marks = server.session.library.marks
+        let marks = server.session.workActions
         let onMyList = page.onMyList
         let played = page.played
         Button {

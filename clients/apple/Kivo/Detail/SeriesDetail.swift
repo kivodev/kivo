@@ -134,18 +134,15 @@ struct SeriesDetail: View {
                 } label: {
                     Label(String(localized: "Download series"), systemImage: "arrow.down.circle")
                 }
+                .disabled(seasons.isEmpty)
             }
         }
         .sheet(item: $downloading) { what in
             switch what {
             case let .season(season):
-                DownloadEpisodesSheet(title: String(localized: "Download \(season.title)")) {
-                    try await episodeIds(of: [season.id])
-                }
+                DownloadEpisodesSheet(title: String(localized: "Download \(season.title)"), seasonIds: [season.id])
             case .series:
-                DownloadEpisodesSheet(title: String(localized: "Download series")) {
-                    try await episodeIds(of: seasons.map(\.id))
-                }
+                DownloadEpisodesSheet(title: String(localized: "Download series"), seasonIds: seasons.map(\.id))
             }
         }
     }
@@ -191,23 +188,13 @@ struct SeriesDetail: View {
         guard let season else { return }
         Haptics.success()
         askedSeasonPlayed[season.id] = played
-        server.session.library.marks.setPlayed(workId: season.id, played: played)
+        server.session.workActions.setPlayed(workId: season.id, played: played)
     }
 
     private var markSeasonButton: some View {
         Button(String(localized: "Mark as watched")) {
             setSeasonPlayed(true)
         }
-    }
-
-    /// The episodes of these seasons, in order, each season read once.
-    private func episodeIds(of seasonIds: [String]) async throws -> [String] {
-        var ids: [String] = []
-        for seasonId in seasonIds {
-            let episodes = await server.session.library.children(workId: seasonId).answer() as? [WorkSummary]
-            ids += episodes?.map(\.id) ?? []
-        }
-        return ids
     }
 
     private var details: [String] {

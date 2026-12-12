@@ -11,7 +11,7 @@ import (
 
 func TestSearch(t *testing.T) {
 	e := newEnv(t)
-	got, err := e.s.SearchMovies(ctx, Query{Title: "Dune", Year: 2021})
+	got, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune", Year: 2021})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -19,7 +19,7 @@ func TestSearch(t *testing.T) {
 		got[0].Year != 2021 || got[1].Year != 1984 || got[2].Year != 0 {
 		t.Fatalf("movies: %+v", got)
 	}
-	series, err := e.s.SearchSeries(ctx, Query{Title: "The Expanse"})
+	series, err := e.s.SearchVideo(ctx, catalog.KindSeries, Query{Title: "The Expanse"})
 	if err != nil {
 		t.Fatal(err)
 	}

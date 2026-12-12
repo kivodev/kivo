@@ -14,6 +14,7 @@ import (
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/playback"
@@ -31,11 +32,22 @@ func (e *env) startPlayback() map[string]any {
 	return decode[map[string]any](e.t, w)
 }
 
+func (e *env) checkMediaParameters(owner, key, token string) {
+	e.t.Helper()
+	for _, path := range []string{"invalid/files/0", "invalid/subtitles/en.vtt", key + "/files/-1", key + "/files/x"} {
+		url := "/api/v1/" + owner + "/" + path
+		if w := e.do("GET", url, token, nil); w.Code != http.StatusNotFound || problemCode(w) != codeNotFound {
+			e.t.Errorf("%s: %d %s", url, w.Code, w.Body.String())
+		}
+	}
+}
+
 // TestMediaCrossOrigin fetches a direct-play file the way Google Cast
 // would, from another origin without cookies or a token.
 func TestMediaCrossOrigin(t *testing.T) {
 	e := newEnv(t, serving{})
 	ps := e.startPlayback()
+	e.checkMediaParameters("plays", ps["id"].(string), "")
 	if ps["delivery"] != "file" {
 		t.Fatalf("play %v", ps)
 	}
@@ -377,14 +389,14 @@ func TestPlayStartedDialogueBoost(t *testing.T) {
 		t.Fatalf("the request's switch: %+v %v", r, err)
 	}
 	for _, c := range []struct {
-		in   *playback.DialogueBoost
+		in   *delivery.DialogueBoost
 		want *gen.DialogueBoost
 	}{
 		{nil, nil},
-		{&playback.DialogueBoost{}, &gen.DialogueBoost{}},
-		{&playback.DialogueBoost{Enabled: true}, &gen.DialogueBoost{Enabled: true}},
+		{&delivery.DialogueBoost{}, &gen.DialogueBoost{}},
+		{&delivery.DialogueBoost{Enabled: true}, &gen.DialogueBoost{Enabled: true}},
 	} {
-		got := playStarted(playback.Started{Decision: playback.Decision{DialogueBoost: c.in}}).DialogueBoost
+		got := playStarted(playback.Started{Decision: delivery.Decision{DialogueBoost: c.in}}).DialogueBoost
 		if !reflect.DeepEqual(got, c.want) {
 			t.Errorf("%+v on the wire: %+v, want %+v", c.in, got, c.want)
 		}
@@ -428,29 +440,29 @@ func TestParseCapabilities(t *testing.T) {
 		t.Fatal(err)
 	}
 	caps := parseCapabilities(c)
-	both := []playback.Delivery{playback.DeliverFile, playback.DeliverStream}
-	want := playback.Capabilities{
-		File:   &playback.FileCaps{Containers: []string{"mkv", "mp4"}, TrackSelection: true},
-		Stream: playback.StreamCaps{MuxedAudio: true},
-		Video: []playback.VideoEntry{
+	both := []delivery.Mode{delivery.File, delivery.Stream}
+	want := delivery.Capabilities{
+		File:   &delivery.FileCaps{Containers: []string{"mkv", "mp4"}, TrackSelection: true},
+		Stream: delivery.StreamCaps{MuxedAudio: true},
+		Video: []delivery.VideoEntry{
 			{Codec: "hevc", Delivery: both, Containers: []string{"mp4"}, Tags: []string{"hvc1"}, Profiles: []string{"Main 10"},
 				MaxLevel: 5.1, MaxBitDepth: 10, MaxWidth: 3840, MaxHeight: 2160, MaxFramerate: 60, MaxBitrate: 100_000_000, MaxRefFrames: 6,
 				Interlaced: ptr(false), Anamorphic: ptr(false), HDR: []media.DynamicRange{media.HDR10, media.HDR10Plus, media.HLG},
-				DolbyVision: []playback.DolbyVisionEntry{{Profile: 8, Compat: []int{1, 4}, EL: ptr(false)}}, DoviFallback: true},
-			{Codec: "av1", Delivery: []playback.Delivery{playback.DeliverFile}},
-			{Codec: "vp9", Delivery: []playback.Delivery{playback.DeliverStream}},
-			{Codec: "h264", Delivery: []playback.Delivery{playback.DeliverFile}, DolbyVision: []playback.DolbyVisionEntry{{Profile: 9}}},
-			{Codec: "vc1", Delivery: []playback.Delivery{playback.DeliverFile}},
+				DolbyVision: []delivery.DolbyVisionEntry{{Profile: 8, Compat: []int{1, 4}, EL: ptr(false)}}, DoviFallback: true},
+			{Codec: "av1", Delivery: []delivery.Mode{delivery.File}},
+			{Codec: "vp9", Delivery: []delivery.Mode{delivery.Stream}},
+			{Codec: "h264", Delivery: []delivery.Mode{delivery.File}, DolbyVision: []delivery.DolbyVisionEntry{{Profile: 9}}},
+			{Codec: "vc1", Delivery: []delivery.Mode{delivery.File}},
 		},
-		Audio: []playback.AudioEntry{
-			{Codec: "eac3", Delivery: []playback.Delivery{playback.DeliverFile}, MaxChannels: 8, MaxSampleRate: 48000,
+		Audio: []delivery.AudioEntry{
+			{Codec: "eac3", Delivery: []delivery.Mode{delivery.File}, MaxChannels: 8, MaxSampleRate: 48000,
 				MaxBitDepth: 24, Profiles: []string{"Dolby Digital Plus + Dolby Atmos"}},
-			{Codec: "opus", Delivery: []playback.Delivery{playback.DeliverFile}, MaxChannels: 2},
+			{Codec: "opus", Delivery: []delivery.Mode{delivery.File}, MaxChannels: 2},
 		},
-		Subtitles: []playback.SubtitleEntry{
-			{Codec: "webvtt", Delivery: []playback.Delivery{playback.DeliverStream, playback.DeliverExternal}},
-			{Codec: "subrip", Delivery: []playback.Delivery{playback.DeliverFile}},
-			{Codec: "hdmv_pgs_subtitle", Delivery: []playback.Delivery{playback.DeliverFile}, Containers: []string{"mkv"}},
+		Subtitles: []delivery.SubtitleEntry{
+			{Codec: "webvtt", Delivery: []delivery.Mode{delivery.Stream, delivery.External}},
+			{Codec: "subrip", Delivery: []delivery.Mode{delivery.File}},
+			{Codec: "hdmv_pgs_subtitle", Delivery: []delivery.Mode{delivery.File}, Containers: []string{"mkv"}},
 		},
 	}
 	if !reflect.DeepEqual(caps, want) {
@@ -466,7 +478,7 @@ func TestParseCapabilities(t *testing.T) {
 			t.Errorf("%s: muxed audio", raw)
 		}
 	}
-	if s := parseSettings(&gen.PlaybackSettings{DirectPlay: ptr(false), BurnSubtitles: ptr(true)}); s != (playback.Settings{DisableDirectPlay: true, BurnSubtitles: true}) {
+	if s := parseSettings(&gen.PlaybackSettings{DirectPlay: ptr(false), BurnSubtitles: ptr(true)}); s != (delivery.Settings{DisableDirectPlay: true, BurnSubtitles: true}) {
 		t.Errorf("settings %+v", s)
 	}
 }

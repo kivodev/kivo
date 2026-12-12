@@ -16,8 +16,6 @@ import watch.kivo.player.core.catalog.withTrack
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.Quality
-import watch.kivo.player.core.settings.QualityOption
-import watch.kivo.player.core.settings.qualityMenu
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -105,6 +103,20 @@ class CastRemote internal constructor(private val session: KivoSession, private 
                 if (state.value.loading == choice.workId) show { it.copy(loading = null, problem = CastProblem.Refused(RequestProblem.of(e))) }
             }
         }
+        return true
+    }
+
+    /**
+     * Carries the local play to the TV from its live position. Only stop
+     * here once [cast] accepts the request. Token and receiver failures
+     * after that appear on the remote, where the user can retry.
+     */
+    fun handOff(player: VideoPlayer): Boolean {
+        val playback = player.playback.value
+        val play = playback.play ?: return false
+        val choice = PlayChoice(play.workId, play.versionId, playback.audioTrackId, playback.subtitleTrackId)
+        if (!cast(choice, player.positionMs())) return false
+        player.stopOnExit()
         return true
     }
 
@@ -202,7 +214,19 @@ class CastRemote internal constructor(private val session: KivoSession, private 
     }
 
     private fun show(change: (CastRemoteState) -> CastRemoteState) {
-        mutableState.value = change(mutableState.value)
+        val previous = mutableState.value
+        val next = change(previous)
+        // Position ticks leave the menu alone. A new work or receiver version replaces it.
+        mutableState.value = if (next.work !== previous.work || next.status?.versionId != previous.status?.versionId) {
+            next.withOptions()
+        } else {
+            next
+        }
+    }
+
+    private fun CastRemoteState.withOptions(): CastRemoteState {
+        val current = version ?: return copy(options = PlaybackOptions())
+        return copy(options = streamingOptions(work, current, ladder))
     }
 
     /** [workId] as the TV plays it: its version and tracks. */
@@ -265,13 +289,12 @@ class CastRemote internal constructor(private val session: KivoSession, private 
                 s.problem == CastProblem.Unreachable -> null
                 else -> s.problem
             }
-            val next = s.copy(
+            s.copy(
                 status = status,
                 problem = problem,
                 loading = if (error != null && !status.unreachable) null else s.loading,
                 quality = chosenQuality ?: reportedQuality,
             )
-            next.copy(qualities = qualitiesFor(next.version))
         }
     }
 
@@ -301,10 +324,7 @@ class CastRemote internal constructor(private val session: KivoSession, private 
         reading = workId to scope.launch {
             session.library.work(workId).collect { load ->
                 if (load is Load.Loaded) {
-                    show { s ->
-                        val updated = s.copy(work = load.value)
-                        updated.copy(qualities = qualitiesFor(updated.version))
-                    }
+                    show { it.copy(work = load.value) }
                 }
             }
         }
@@ -312,15 +332,9 @@ class CastRemote internal constructor(private val session: KivoSession, private 
             readingQualities = scope.launch {
                 val rungs = quietly { session.playback.qualityLadder() } ?: return@launch
                 ladder = rungs
-                show { it.copy(qualities = qualitiesFor(it.version)) }
+                show { it.withOptions() }
             }
         }
-    }
-
-    private fun qualitiesFor(version: Version?): List<QualityOption> {
-        val rungs = ladder ?: return emptyList()
-        val sourceBps = version?.bitrateBps
-        return qualityMenu(rungs.filter { sourceBps == null || it.bitrateBps < sourceBps })
     }
 
     private fun readNext(nextId: String?) {
@@ -373,8 +387,7 @@ data class CastRemoteState internal constructor(
     val problem: CastProblem? = null,
     /** The TV's volume, 0 to 1. */
     val volume: Float = 0f,
-    /** Auto, Original and the server's ladder, for the TV's quality menu. */
-    val qualities: List<QualityOption> = emptyList(),
+    val options: PlaybackOptions = PlaybackOptions(),
     /** The quality chosen here, else the one the receiver plays at. */
     val quality: Quality? = null,
 ) {

@@ -12,9 +12,11 @@ import (
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
@@ -27,11 +29,11 @@ type StartRequest struct {
 	Position      *time.Duration // nil means the resume position
 	AudioTrack    *id.ID         // nil means choose by preference
 	SubtitleTrack *id.ID         // nil means choose by preference; the zero ID means off
-	Caps          Capabilities
-	Settings      Settings
+	Caps          delivery.Capabilities
+	Settings      delivery.Settings
 	Quality       Quality     // the client's quality setting
 	RemoteQuality *Quality    // the client's separate setting for remote viewing, if it has one
-	DialogueBoost bool        // the client's dialogue boost switch (Input.DialogueBoost)
+	DialogueBoost bool        // whether the client requested dialogue boost
 	Device        auth.Device // the app and device that asked, as its request identified them
 	ClientIP      netip.Addr
 }
@@ -71,16 +73,16 @@ type Started struct {
 	ID, Work, Version id.ID
 	Start, Duration   time.Duration
 	Local             bool
-	Quality           Quality // the client's quality the play applies (StartRequest.Quality or RemoteQuality)
-	MaxBitrate        int     // the lowest cap that applies, including the client's own; zero means none
-	Cap               Limit   // the cap the server sets regardless of the quality the client picks
-	Bitrate           int     // the stream's bitrate, as "Now playing" shows it
-	Decision          Decision
+	Quality           Quality        // the client's quality the play applies (StartRequest.Quality or RemoteQuality)
+	MaxBitrate        int            // the lowest cap that applies, including the client's own; zero means none
+	Cap               delivery.Limit // the cap the server sets regardless of the quality the client picks
+	Bitrate           int            // the stream's bitrate, as "Now playing" shows it
+	Decision          delivery.Decision
 	Parts             []time.Duration // the durations of the version's parts, in order
 	Chapters          []catalog.Chapter
 	Markers           []markers.Marker
-	ExternalSubtitles []ExternalSubtitle // the subtitle tracks the decision delivers as files
-	Previews          bool               // whether the version's scrub previews are made
+	ExternalSubtitles []mediaplan.ExternalSubtitle // the subtitle tracks the decision delivers as files
+	Previews          bool                         // whether the version's scrub previews are made
 }
 
 // Start begins a play for the viewer, after checking that the viewer can
@@ -93,10 +95,10 @@ func (s *Service) Start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 // failed and which the new play replaces. For a plain start, failed is
 // nil.
 func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r StartRequest, failed *play) (Started, error) {
-	if ok, err := s.visible(ctx, v, r.Work); err != nil {
+	if ok, err := s.deps.Planner.Visible(ctx, v, r.Work); err != nil {
 		return Started{}, err
 	} else if !ok {
-		return Started{}, fmt.Errorf("%w: work %s", ErrNotFound, r.Work)
+		return Started{}, fmt.Errorf("%w: work %s", mediaplan.ErrNotFound, r.Work)
 	}
 	user, err := s.deps.Users.User(ctx, p.User)
 	if err != nil {
@@ -121,34 +123,35 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		client: p.Name, local: local, cap: capFor(user, s.deps.Settings.Get().RemoteQualityCap, local), started: time.Now(),
 		state: StatePlaying,
 	}
-	prefs := s.prefsFor(ctx, user, r.Work)
-	cpu := failed != nil && failed.fallbackOnCPU()
-	base := Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local), Encoders: s.encoders(cpu),
-		Fallback: failed != nil, DialogueBoost: r.DialogueBoost}
-	c, err := s.choose(ctx, p.User, r, prefs, base)
+	prefs := s.deps.Planner.Preferences(ctx, user, r.Work)
+	c, err := s.deps.Planner.Plan(ctx, mediaplan.Request{
+		User: p.User, Prefs: prefs, CPU: failed != nil && failed.fallbackOnCPU(),
+		Selection: mediaplan.Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
+		Input: delivery.Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local),
+			Fallback: failed != nil, DialogueBoost: r.DialogueBoost},
+	})
 	if err != nil {
-		if refused, ok := errors.AsType[*RefusedError](err); ok {
+		if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
 			slog.InfoContext(ctx, "playback: refused", "work", r.Work, "client", p.Name, "local", local, "reason", refused.Reason)
 		}
 		return Started{}, err
 	}
-	c.cpu = cpu
-	pl.choice, pl.subtitle, pl.audio = c, c.selectedSubtitle(), c.selectedAudio()
+	pl.Plan, pl.subtitle, pl.audio = c, c.SelectedSubtitle(), c.SelectedAudio()
 	if r.Position != nil {
 		pl.start = *r.Position
-	} else if pl.start, err = s.deps.Userstate.Resume(ctx, p.User, r.Work, c.version.ID); err != nil {
+	} else if pl.start, err = s.deps.Userstate.Resume(ctx, p.User, r.Work, c.Version.ID); err != nil {
 		return Started{}, err
 	}
 	pl.position = pl.start
 	if pl.transcodesVideo() {
 		if err := s.reserveTranscode(); err != nil {
-			pl.logStart("playback: refused", "reason", RefuseTranscodeLimit)
+			pl.logStart("playback: refused", "reason", delivery.RefuseTranscodeLimit)
 			return Started{}, err
 		}
 		held.transcode = true
 	}
 	if err := s.open(ctx, pl); err != nil {
-		if refused, ok := errors.AsType[*RefusedError](err); ok {
+		if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
 			pl.logStart("playback: refused", "reason", refused.Reason)
 		}
 		return Started{}, err
@@ -161,10 +164,12 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 	published = true
 	s.notify()
 	if failed != nil {
-		pl.logStart("playback: play started", "reason", ReasonFallback)
+		pl.logStart("playback: play started", "reason", delivery.ReasonFallback)
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
-		s.remember(ctx, pl, prefs, chosen{audio: r.AudioTrack, subtitle: r.SubtitleTrack}) // a fallback reuses the failed play's tracks, so it isn't a new choice
+		// A fallback reuses the failed play's tracks, so only a new play can change preferences.
+		pick := mediaplan.TrackPick{Audio: r.AudioTrack, Subtitle: r.SubtitleTrack}
+		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, pick)
 		s.recordStart(ctx, pl)
 	}
 	// TODO: no webhook is sent for a play's start.
@@ -175,10 +180,10 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 // play still goes on.
 func (s *Service) recordStart(ctx context.Context, pl *play) {
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		return s.deps.Activity.Played(ctx, tx, activity.PlayStarted, activity.PlayActivity{User: pl.user, Work: pl.work, Client: pl.client, Local: pl.local})
+		return s.deps.Activity.Played(ctx, tx, activity.PlayStarted, activity.PlayActivity{User: pl.user, Work: pl.Work, Client: pl.client, Local: pl.local})
 	})
 	if err != nil {
-		slog.WarnContext(ctx, "playback: record a play's start", "work", pl.work, "err", err)
+		slog.WarnContext(ctx, "playback: record a play's start", "work", pl.Work, "err", err)
 	}
 }
 
@@ -187,14 +192,14 @@ func (s *Service) recordStart(ctx context.Context, pl *play) {
 // heartbeats and media requests update. Those are read and written under
 // s.mu.
 type play struct {
-	choice
+	*mediaplan.Plan
 	id, user id.ID
 	caller   auth.Caller  // who started the play; its session or API key must stay alive
 	request  StartRequest // the request that started the play, so a fallback can start it again
 	client   string       // the name of the session or API key that started the play
 	username string       // the user's name when the play started
 	local    bool
-	cap      Limit // the cap the server sets regardless of the quality the client picks
+	cap      delivery.Limit // the cap the server sets regardless of the quality the client picks
 	start    time.Duration
 	tc       *transcode.Stream
 	started  time.Time
@@ -214,13 +219,13 @@ type play struct {
 // directFile reports whether the play serves a file directly without a
 // transcode, so it can stay dormant past playTimeout.
 func (pl *play) directFile() bool {
-	return pl.decision.Delivery == DeliverFile && pl.tc == nil
+	return pl.Decision.Delivery == delivery.File && pl.tc == nil
 }
 
 // transcodesVideo reports whether the play counts against the server's
 // video transcode limit.
 func (pl *play) transcodesVideo() bool {
-	v, ok := pl.decision.Selected(media.Video)
+	v, ok := pl.Decision.Selected(media.Video)
 	return ok && v.Transcoded()
 }
 
@@ -228,13 +233,13 @@ func (pl *play) transcodesVideo() bool {
 // on the CPU. It does when the play encoded its video on an accelerator,
 // or had already moved it off one.
 func (pl *play) fallbackOnCPU() bool {
-	return pl.cpu || pl.accelerator() != ""
+	return pl.CPU || pl.Accelerator() != ""
 }
 
 // transcodesAll reports whether the play already encodes all its video
 // and audio on the CPU, so a fallback has nothing else to try.
 func (pl *play) transcodesAll() bool {
-	for _, t := range pl.decision.Tracks {
+	for _, t := range pl.Decision.Tracks {
 		if t.Selected && (t.Type == media.Video || t.Type == media.Audio) && (!t.Transcoded() || t.Accelerator != "") {
 			return false
 		}
@@ -245,22 +250,17 @@ func (pl *play) transcodesAll() bool {
 // open starts the play's transcode, if its decision needs one, before
 // the play is published.
 func (s *Service) open(ctx context.Context, pl *play) error {
-	if pl.decision.Delivery == DeliverFile {
+	if pl.Decision.Delivery == delivery.File {
 		return nil
 	}
-	var tc *transcode.Stream
-	err := s.transcodeWithFallback(ctx, &pl.choice, func(spec transcode.Spec) error {
-		var err error
-		tc, err = s.deps.Transcoder.Open(ctx, spec, pl.start)
-		return err
-	})
+	tc, err := s.deps.Planner.OpenStream(ctx, pl.Plan, pl.start)
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
-		return &RefusedError{Err: ErrTranscodeBusy, Reason: RefuseStorageFull}
+		return &mediaplan.RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseStorageFull}
 	case errors.Is(err, transcode.ErrUnsupported):
-		return &RefusedError{Err: ErrNotPlayable, Reason: RefuseKeyframeIndex}
+		return &mediaplan.RefusedError{Err: mediaplan.ErrNotPlayable, Reason: delivery.RefuseKeyframeIndex}
 	case errors.Is(err, transcode.ErrJobFailed), errors.Is(err, media.ErrSourceUnreadable), errors.Is(err, media.ErrSourceCorrupt):
-		return &RefusedError{Err: ErrNotPlayable, Reason: RefuseTranscodeFailed}
+		return &mediaplan.RefusedError{Err: mediaplan.ErrNotPlayable, Reason: delivery.RefuseTranscodeFailed}
 	case err != nil:
 		return err
 	}
@@ -271,28 +271,19 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 // started describes a play that started, for its client.
 func (s *Service) started(ctx context.Context, pl *play) Started {
 	out := Started{
-		ID: pl.id, Work: pl.work, Version: pl.version.ID, Start: pl.start, Local: pl.local,
-		Quality: pl.request.qualityFor(pl.local), MaxBitrate: pl.input.Limit.MaxBitrate, Cap: pl.cap,
-		Bitrate: pl.bitrate(), Decision: pl.decision, ExternalSubtitles: s.externalSubtitles(ctx, pl.files[0], pl.styled, pl.decision.Tracks),
+		ID: pl.id, Work: pl.Work, Version: pl.Version.ID, Start: pl.start, Local: pl.local,
+		Quality: pl.request.qualityFor(pl.local), MaxBitrate: pl.Input.Limit.MaxBitrate, Cap: pl.cap,
+		Bitrate: pl.bitrate(), Decision: pl.Decision, ExternalSubtitles: s.deps.Planner.ExternalSubtitles(ctx, pl.Plan),
 	}
-	if len(pl.files) == 1 {
-		_, _, out.Previews = s.deps.Previews.Previews(ctx, pl.files[0].ID)
+	if len(pl.Files) == 1 {
+		_, _, out.Previews = s.deps.Previews.Previews(ctx, pl.Files[0].ID)
 	}
-	out.Duration = duration(pl.files)
-	for _, f := range pl.files {
+	out.Duration = mediaplan.Duration(pl.Files)
+	for _, f := range pl.Files {
 		out.Parts = append(out.Parts, f.Probe.Duration)
 	}
-	out.Chapters, out.Markers = s.deps.Markers.Markers(ctx, pl.work, pl.files)
+	out.Chapters, out.Markers = s.deps.Markers.Markers(ctx, pl.Work, pl.Files)
 	return out
-}
-
-// duration is a version's length, the sum of its parts' durations.
-func duration(parts []catalog.File) time.Duration {
-	var total time.Duration
-	for _, f := range parts {
-		total += f.Probe.Duration
-	}
-	return total
 }
 
 // Play is an active play, for "Now playing", the player's diagnostics and
@@ -306,7 +297,7 @@ type Play struct {
 	Device                  auth.Device // the app and device that started it
 	Started                 time.Time
 	State                   PlayState // what the player is doing, as its last heartbeat said
-	Decision                Decision
+	Decision                delivery.Decision
 	// Tracks and Subtitles are the selected source tracks. Tracks are the
 	// first part's embedded tracks, and Subtitles holds a subtitle file.
 	Tracks    []catalog.Track
@@ -334,19 +325,19 @@ func (s *Service) Plays() []Play {
 // infoLocked describes the play.
 func (pl *play) infoLocked() Play {
 	out := Play{
-		ID: pl.id, Work: pl.work, User: pl.user, Username: pl.username, Version: pl.version.ID, Client: pl.client,
-		Address: pl.request.ClientIP, Local: pl.local, Device: pl.request.Device, Started: pl.started, State: pl.state, Decision: pl.decision,
-		Seeks: slices.Clone(pl.seeks), Position: pl.position, Duration: duration(pl.files), Bitrate: pl.bitrate(), Bandwidth: pl.bandwidth,
+		ID: pl.id, Work: pl.Work, User: pl.user, Username: pl.username, Version: pl.Version.ID, Client: pl.client,
+		Address: pl.request.ClientIP, Local: pl.local, Device: pl.request.Device, Started: pl.started, State: pl.state, Decision: pl.Decision,
+		Seeks: slices.Clone(pl.seeks), Position: pl.position, Duration: mediaplan.Duration(pl.Files), Bitrate: pl.bitrate(), Bandwidth: pl.bandwidth,
 	}
-	if len(pl.files) > 0 {
-		for _, d := range pl.decision.Tracks {
+	if len(pl.Files) > 0 {
+		for _, d := range pl.Decision.Tracks {
 			if !d.Selected || d.Track.IsZero() {
 				continue
 			}
-			if i := slices.IndexFunc(pl.files[0].Tracks, func(t catalog.Track) bool { return t.ID == d.Track }); i >= 0 {
-				out.Tracks = append(out.Tracks, pl.files[0].Tracks[i])
-			} else if i := slices.IndexFunc(pl.files[0].SubtitleFiles, func(t catalog.SubtitleFile) bool { return t.ID == d.Track }); i >= 0 {
-				out.Subtitles = append(out.Subtitles, pl.files[0].SubtitleFiles[i])
+			if i := slices.IndexFunc(pl.Files[0].Tracks, func(t catalog.Track) bool { return t.ID == d.Track }); i >= 0 {
+				out.Tracks = append(out.Tracks, pl.Files[0].Tracks[i])
+			} else if i := slices.IndexFunc(pl.Files[0].SubtitleFiles, func(t catalog.SubtitleFile) bool { return t.ID == d.Track }); i >= 0 {
+				out.Subtitles = append(out.Subtitles, pl.Files[0].SubtitleFiles[i])
 			}
 		}
 	}
@@ -359,12 +350,12 @@ func (pl *play) infoLocked() Play {
 // bitrate is the play's stream bitrate. For a video transcode it's the
 // target plus any transcoded audio. Otherwise it's the source's bitrate.
 func (pl *play) bitrate() int {
-	v, ok := pl.decision.Selected(media.Video)
+	v, ok := pl.Decision.Selected(media.Video)
 	if !ok || !v.Transcoded() {
-		return pl.input.Source.Bitrate
+		return pl.Input.Source.Bitrate
 	}
 	b := v.Video.Bitrate
-	if a, ok := pl.decision.Selected(media.Audio); ok && a.Transcoded() {
+	if a, ok := pl.Decision.Selected(media.Audio); ok && a.Transcoded() {
 		b += a.Audio.Bitrate
 	}
 	return b
@@ -374,12 +365,12 @@ func (pl *play) bitrate() int {
 // never logged. The work and client identify the play instead.
 func (pl *play) logStart(msg string, extra ...any) {
 	dev := pl.request.Device
-	attrs := []any{"work", pl.work, "version", pl.version.ID, "client", pl.client, "local", pl.local,
+	attrs := []any{"work", pl.Work, "version", pl.Version.ID, "client", pl.client, "local", pl.local,
 		"app", dev.App, "app_version", dev.AppVersion, "platform", dev.Platform, "os_version", dev.OSVersion,
 		"device_model", dev.Model,
-		"delivery", pl.decision.Delivery, "summary", pl.decision.Summary(), "start", pl.start.Round(time.Second),
-		"caps", capsSummary(pl.input.Caps)}
-	for _, t := range pl.decision.Tracks {
+		"delivery", pl.Decision.Delivery, "summary", pl.Decision.Summary(), "start", pl.start.Round(time.Second),
+		"caps", pl.Input.Caps.Summary()}
+	for _, t := range pl.Decision.Tracks {
 		if !t.Selected || t.Track.IsZero() {
 			continue
 		}
@@ -388,21 +379,21 @@ func (pl *play) logStart(msg string, extra ...any) {
 			attrs = append(attrs, "encoder", t.Encoder+reasonSuffix(t.SoftwareReason))
 		}
 	}
-	if pl.input.Limit.MaxBitrate > 0 {
-		attrs = append(attrs, "max_bitrate", pl.input.Limit.MaxBitrate)
+	if pl.Input.Limit.MaxBitrate > 0 {
+		attrs = append(attrs, "max_bitrate", pl.Input.Limit.MaxBitrate)
 	}
 	slog.Info(msg, append(attrs, extra...)...)
 }
 
 // transcodeSuffix marks an encoded track in the log.
-func transcodeSuffix(t TrackDecision) string {
+func transcodeSuffix(t delivery.TrackDecision) string {
 	if t.Transcoded() {
 		return " transcode"
 	}
 	return ""
 }
 
-func reasonSuffix(r Reason) string {
+func reasonSuffix(r delivery.Reason) string {
 	if r == "" {
 		return ""
 	}

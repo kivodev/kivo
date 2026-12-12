@@ -9,6 +9,6 @@
 // WorkDetail.
 //
 // A library's grid, a smart list, a smart list's row on Home and a query a
-// client sends are each a WorkQuery, and compile turns every one of them
+// client sends are each a workquery.Query, and compile turns every one of them
 // into its statements.
 package query

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -69,7 +70,7 @@ func (f *flow) wire(lost bool) {
 	// Identify looks for NFO files in the library's real folder, which is
 	// empty.
 	open := func(string) (fs.FS, func() error, error) { return f.fsys, func() error { return nil }, nil }
-	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, CacheDir: f.t.TempDir(), ImageDir: f.t.TempDir()}, metadata.Options{})
+	meta := metadata.New(db, metadata.Deps{Catalog: f.b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: ask, Cache: cachedir.New(f.t.TempDir()), ImageDir: f.t.TempDir()}, metadata.Options{})
 	f.find.Service = meta
 	act := activity.New(db, events.NewBus())
 	state := userstate.New(db, userstate.Deps{Catalog: f.b.Catalog, Settings: settings, Activity: act, Events: events.NewBus()})
@@ -79,9 +80,7 @@ func (f *flow) wire(lost bool) {
 	f.s = New(db, Deps{
 		Catalog: f.b.Catalog, Tasks: ask, Prober: f.prob, Settings: settings, Identifier: f.id, Previews: noPreviews{}, Subtitles: noSubtitles{},
 	}, Options{OpenFolder: open})
-	for _, t := range slices.Concat(f.s.Tasks(), f.id.Tasks(), meta.Tasks()) {
-		f.r.Add(t)
-	}
+	f.r.AddGroups(f.s.Tasks(), f.id.Tasks(), meta.Tasks())
 }
 
 // start wires a server and runs it.
@@ -129,14 +128,7 @@ type noMatches struct {
 	searches int
 }
 
-func (n *noMatches) SearchMovies(context.Context, metadata.Query) ([]metadata.Match, error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.searches++
-	return nil, nil
-}
-
-func (n *noMatches) SearchSeries(context.Context, metadata.Query) ([]metadata.Match, error) {
+func (n *noMatches) SearchVideo(context.Context, catalog.WorkKind, metadata.Query) ([]metadata.Match, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.searches++

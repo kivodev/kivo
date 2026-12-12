@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -115,15 +116,7 @@ type fakeVideo struct {
 	hook     func()   // runs at each search, outside the lock, to make a change while identify waits on the provider
 }
 
-func (f *fakeVideo) SearchMovies(ctx context.Context, q metadata.Query) ([]metadata.Match, error) {
-	return f.search(ctx, catalog.KindMovie, q)
-}
-
-func (f *fakeVideo) SearchSeries(ctx context.Context, q metadata.Query) ([]metadata.Match, error) {
-	return f.search(ctx, catalog.KindSeries, q)
-}
-
-func (f *fakeVideo) search(_ context.Context, kind catalog.WorkKind, q metadata.Query) ([]metadata.Match, error) {
+func (f *fakeVideo) SearchVideo(_ context.Context, kind catalog.WorkKind, q metadata.Query) ([]metadata.Match, error) {
 	if f.hook != nil {
 		f.hook()
 	}
@@ -255,7 +248,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{t: t, b: b, video: &fakeVideo{}, disk: map[string]fstest.MapFS{}}
-	e.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: e, CacheDir: t.TempDir(), ImageDir: t.TempDir()}, metadata.Options{})
+	e.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Settings: settings, Events: events.NewBus(), Tasks: e, Cache: cachedir.New(t.TempDir()), ImageDir: t.TempDir()}, metadata.Options{})
 	e.video.Service = e.meta
 	e.activity = activity.New(b.DB, events.NewBus())
 	e.state = userstate.New(b.DB, userstate.Deps{Catalog: b.Catalog, Settings: settings, Activity: e.activity, Events: events.NewBus()})

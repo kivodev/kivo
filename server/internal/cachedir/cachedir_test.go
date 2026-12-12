@@ -32,8 +32,7 @@ func (f *files) generations(_ context.Context, ids []id.ID) (map[id.ID]int64, er
 func newResults(t *testing.T, version int, gens map[id.ID]int64) (Results, *files) {
 	t.Helper()
 	f := &files{gens: gens}
-	dir := filepath.Join(t.TempDir(), "results")
-	return Results{Dir: dir, Version: version, Generations: f.generations, Room: &disk.Room{Dir: dir}}, f
+	return New(t.TempDir()).OpenResults("results", version, f.generations), f
 }
 
 // build makes a result in a temp folder holding one file with body.
@@ -161,5 +160,46 @@ func TestPruneKeepsOnlyCurrentResults(t *testing.T) {
 		if _, err := os.Stat(p); !os.IsNotExist(err) {
 			t.Fatalf("%s wasn't removed", p)
 		}
+	}
+}
+
+func TestOpenClearsOnlyUnfinishedWorkForOneService(t *testing.T) {
+	c := New(t.TempDir())
+	previews := filepath.Join(c.Dir, "previews")
+	pending := filepath.Join(previews, Temp, "pending")
+	completed := filepath.Join(previews, "finished")
+	images := filepath.Join(c.Dir, "images", Temp, "pending")
+	for _, path := range []string{pending, completed, images} {
+		if err := os.MkdirAll(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := c.OpenResults("previews", 0, nil)
+	if r.Dir != previews {
+		t.Fatalf("opened %q, want %q", r.Dir, previews)
+	}
+	if _, err := os.Stat(pending); !os.IsNotExist(err) {
+		t.Fatalf("unfinished preview still present or inaccessible, stat returned %v", err)
+	}
+	for _, path := range []string{completed, images} {
+		if _, err := os.Stat(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestResultsShareDiskWarnings(t *testing.T) {
+	c := New(t.TempDir())
+	warnings := 0
+	c.OnFull = func() { warnings++ }
+	c.Free = func(string) (uint64, error) { return 0, nil }
+	for _, name := range []string{"previews", "markers"} {
+		r := c.OpenResults(name, 0, nil)
+		if err := r.cache.Check(); err != disk.ErrFull {
+			t.Fatalf("%s disk check returned %v, want disk full", name, err)
+		}
+	}
+	if warnings != 1 {
+		t.Fatalf("got %d disk warnings, want one", warnings)
 	}
 }
