@@ -402,23 +402,29 @@ func TestARunEndsInOneStep(t *testing.T) {
 	})
 }
 
+// holdFirstCancellation keeps the first worker in flight after it is stopped.
+func (f *feature) holdFirstCancellation() (Items, chan struct{}) {
+	w := f.items()
+	do := w.Do
+	release := make(chan struct{})
+	var calls atomic.Int32
+	w.Do = func(ctx context.Context, item id.ID) error {
+		if calls.Add(1) == 1 {
+			<-ctx.Done()
+			<-release
+			return ctx.Err()
+		}
+		return do(ctx, item)
+	}
+	return w, release
+}
+
 // A worker may take time to return after cancellation. Its item is still
 // pending and must be considered when Run now starts the next pass.
 func TestRunNowWaitsForCancelledItems(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(1, time.Minute)
-		w := f.items()
-		do := w.Do
-		release := make(chan struct{})
-		var calls atomic.Int32
-		w.Do = func(ctx context.Context, item id.ID) error {
-			if calls.Add(1) == 1 {
-				<-ctx.Done()
-				<-release
-				return ctx.Err()
-			}
-			return do(ctx, item)
-		}
+		w, release := f.holdFirstCancellation()
 		h := newHarness(t, Task{Name: "previews", Schedule: Nightly, Work: w})
 		h.window(6, 2)
 		h.start()
@@ -442,6 +448,33 @@ func TestRunNowWaitsForCancelledItems(t *testing.T) {
 		h.start()
 		if s := h.status("previews"); s.Running || s.Last == nil || s.Last.Summary != "1 done" || f.done() != 1 {
 			t.Fatalf("after restart: %+v, want the rerun to finish the pending item once", s.Last)
+		}
+	})
+}
+
+func TestStopOneLibraryWhileScanAllWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(2, time.Minute)
+		first := f.left[0]
+		w, release := f.holdFirstCancellation()
+		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
+		h.start()
+		ctx := context.Background()
+		h.r.Enqueue("scan", first)
+		synctest.Wait()
+		if err := h.r.Stop(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Start(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Stop(ctx, "scan", first); err != nil {
+			t.Fatal(err)
+		}
+		close(release)
+		sleep(3 * time.Minute)
+		if s := h.status("scan"); s.Running || s.Last == nil || !slices.Equal(f.left, []id.ID{first}) {
+			t.Fatalf("after queued scan: %+v, left %v, want only the stopped library left", s.Last, f.left)
 		}
 	})
 }

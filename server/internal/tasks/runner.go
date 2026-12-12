@@ -360,8 +360,13 @@ func (r *Runner) Start(ctx context.Context, name string) error {
 		t.open.toEnd = true
 		r.goOnLocked(t, time.Now())
 		t.signal() // resume a pass paused at the window's close
-	} else {
+	} else if requested {
 		t.runRequested = true
+		// Reserve the pass now so a Stop for one library applies even
+		// while the run is waiting. Only an open run can work the pass.
+		if t.items != nil {
+			t.items.preparePassLocked()
+		}
 		r.startRequestedLocked(t)
 	}
 	r.mu.Unlock()
@@ -394,9 +399,9 @@ func (r *Runner) startRequestedLocked(t *task) {
 		return
 	}
 	t.runRequested = false
-	now := time.Now()
-	t.open = &run{started: now, toEnd: true}
-	r.goOnLocked(t, now)
+	t.open = &run{started: time.Now(), toEnd: true}
+	t.signal()
+	r.changed()
 }
 
 // Stop stops a task. It cancels the work in flight, which stays pending,
