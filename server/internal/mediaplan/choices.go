@@ -8,6 +8,7 @@ import (
 	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -33,7 +34,7 @@ func (s *Planner) RememberTracks(ctx context.Context, plan *Plan, prefs Preferen
 	if prefs.choice != nil {
 		c = *prefs.choice
 	}
-	c, err := picked(c, []versionFile{{version: plan.Version.ID, file: plan.Files[0]}}, pick)
+	c, err := picked(c, plan.Files[:1], pick)
 	if err == nil {
 		err = s.deps.Userstate.SetTrackChoice(ctx, prefs.user, prefs.series, c)
 	}
@@ -90,7 +91,7 @@ func (s *Planner) ChooseTracks(ctx context.Context, v users.Viewer, work id.ID, 
 
 // picked applies only the fields the viewer changed. Audio and subtitles
 // can come from different versions of an episode.
-func picked(c userstate.TrackChoice, parts []versionFile, pick TrackPick) (userstate.TrackChoice, error) {
+func picked(c userstate.TrackChoice, parts []catalog.File, pick TrackPick) (userstate.TrackChoice, error) {
 	if pick.ForgetAudio {
 		c.AudioLanguage = ""
 	}
@@ -114,9 +115,9 @@ func picked(c userstate.TrackChoice, parts []versionFile, pick TrackPick) (users
 	return c, nil
 }
 
-func audioLanguage(parts []versionFile, track id.ID) (string, bool) {
+func audioLanguage(parts []catalog.File, track id.ID) (string, bool) {
 	for _, part := range parts {
-		for _, t := range part.file.Tracks {
+		for _, t := range part.Tracks {
 			if t.ID == track && media.TrackKind(t.Type) == media.Audio {
 				return media.BaseLanguage(t.Language), true
 			}
@@ -125,31 +126,26 @@ func audioLanguage(parts []versionFile, track id.ID) (string, bool) {
 	return "", false
 }
 
-func subtitleChoice(parts []versionFile, track id.ID) (language, kind string, ok bool) {
+func subtitleChoice(parts []catalog.File, track id.ID) (language, kind string, ok bool) {
 	if track.IsZero() {
 		return "", "off", true
 	}
 	for _, part := range parts {
-		if sub, ok := subtitleTrack(part.file, track); ok {
+		if sub, ok := subtitleTrack(part, track); ok {
 			return media.BaseLanguage(sub.lang), sub.kind(), true
 		}
 	}
 	return "", "", false
 }
 
-type versionFile struct {
-	version id.ID
-	file    catalog.File
-}
-
 // firstParts returns the first part's file of each of a work's versions,
 // which hold the tracks its plays choose from.
-func (s *Planner) firstParts(ctx context.Context, work id.ID) ([]versionFile, error) {
+func (s *Planner) firstParts(ctx context.Context, work id.ID) ([]catalog.File, error) {
 	versions, err := s.deps.Catalog.VersionsOf(ctx, work)
 	if err != nil {
 		return nil, err
 	}
-	var out []versionFile
+	var out []catalog.File
 	for _, ver := range versions {
 		if len(ver.Parts) == 0 {
 			continue
@@ -158,7 +154,7 @@ func (s *Planner) firstParts(ctx context.Context, work id.ID) ([]versionFile, er
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, versionFile{version: ver.ID, file: f})
+		out = append(out, f)
 	}
 	return out, nil
 }
@@ -178,24 +174,24 @@ type Preferred struct {
 	Remembered bool
 }
 
-// Preferred returns the tracks that the viewer's play of each of a work's
-// versions starts with when the request chooses none. They come from the
-// user's preferences and, for an episode, the series' last choice.
-func (s *Planner) Preferred(ctx context.Context, v users.Viewer, work id.ID) (Preferred, error) {
+// Preferred chooses the starting tracks for the versions visible on the
+// viewer's work page, using the first-part tracks already loaded by Detail.
+func (s *Planner) Preferred(ctx context.Context, v users.Viewer, detail *query.WorkDetail) (Preferred, error) {
 	u, err := s.deps.Users.User(ctx, v.User())
 	if err != nil {
 		return Preferred{}, err
 	}
-	p := s.Preferences(ctx, u, work)
-	parts, err := s.firstParts(ctx, work)
-	if err != nil {
-		return Preferred{}, err
-	}
+	p := s.Preferences(ctx, u, detail.Summary.ID)
 	out := Preferred{Versions: map[id.ID]Tracks{}, Defaults: map[id.ID]Tracks{}, Remembers: !p.series.IsZero(), Remembered: p.choice != nil}
 	defaults := p
 	defaults.choice = nil
-	for _, vf := range parts {
-		out.Versions[vf.version], out.Defaults[vf.version] = preferredTracks(vf.file, p), preferredTracks(vf.file, defaults)
+	for _, version := range detail.Versions {
+		tracks := preferredTracks(version.Tracks, defaults)
+		out.Defaults[version.ID] = tracks
+		if p.choice != nil {
+			tracks = preferredTracks(version.Tracks, p)
+		}
+		out.Versions[version.ID] = tracks
 	}
 	return out, nil
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -64,11 +65,15 @@ type Tracks struct {
 
 // preferredTracks is the tracks a play of a file starts with when its
 // request chooses none.
-func preferredTracks(f catalog.File, p Preferences) Tracks {
+func preferredTracks(tracks []query.Track, p Preferences) Tracks {
 	var audio []delivery.SourceTrack
-	for _, t := range f.Tracks {
-		if media.TrackKind(t.Type) == media.Audio {
-			audio = append(audio, delivery.SourceTrack{ID: t.ID, Track: probed(t)})
+	var subs []subTrack
+	for _, t := range tracks {
+		switch t.Media.Kind {
+		case media.Audio:
+			audio = append(audio, delivery.SourceTrack{ID: t.ID, Track: t.Media})
+		case media.Subtitle:
+			subs = append(subs, subTrack{id: t.ID, lang: t.Media.Language, forced: t.Media.Forced, hi: t.Media.HearingImpaired})
 		}
 	}
 	var out Tracks
@@ -77,7 +82,7 @@ func preferredTracks(f catalog.File, p Preferences) Tracks {
 		i := pickAudio(audio, p)
 		out.Audio, a = audio[i].ID, &audio[i].Track
 	}
-	out.Subtitle = pickSubtitle(f, a, p)
+	out.Subtitle = pickSubtitle(subs, a, p)
 	return out
 }
 
@@ -158,8 +163,7 @@ func subtitleTrack(f catalog.File, track id.ID) (subTrack, bool) {
 // language, for the parts spoken in another language. A file's default
 // flag isn't trusted, because mkvmerge sets it on the first track of every
 // kind.
-func pickSubtitle(f catalog.File, audio *media.Track, p Preferences) id.ID {
-	subs := subtitlesOf(f)
+func pickSubtitle(subs []subTrack, audio *media.Track, p Preferences) id.ID {
 	audioLang := ""
 	if audio != nil {
 		audioLang = media.BaseLanguage(audio.Language)

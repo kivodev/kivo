@@ -1,13 +1,13 @@
 package mediaplan
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -30,7 +30,7 @@ func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 			{ID: forced, Type: "subtitle", Language: "fra", Forced: true},
 		}}
 		p := Preferences{subtitle: "fr", mode: users.SubtitlesSmart}
-		if got := pickSubtitle(f, &audio[0].Track, p); got != forced {
+		if got := pickSubtitle(subtitlesOf(f), &audio[0].Track, p); got != forced {
 			t.Errorf("%s audio: subtitles %v, want the French forced track %v", tag, got, forced)
 		}
 	}
@@ -39,18 +39,14 @@ func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 // dualAudio is an anime release with an English dub and the Japanese
 // original, English signs as a forced track, and full English subtitles.
 // The audio track named by def is flagged default.
-func dualAudio(def string) (f catalog.File, eng, jpn, signs, full id.ID) {
+func dualAudio(def string) (f []query.Track, eng, jpn, signs, full id.ID) {
 	eng, jpn, signs, full = id.New(), id.New(), id.New(), id.New()
-	track := func(i int, tid id.ID, kind media.TrackKind, codec, lang string, def, forced bool) catalog.Track {
-		info, _ := json.Marshal(media.Track{Index: i, Kind: kind, Codec: media.Codec(codec), Language: lang, Default: def})
-		return catalog.Track{ID: tid, Index: i, Type: string(kind), Codec: codec, Language: lang, Default: def, Forced: forced, Info: info}
-	}
-	f.Tracks = []catalog.Track{
-		track(0, id.New(), media.Video, "h264", "", true, false),
-		track(1, eng, media.Audio, "aac", "eng", def == "eng", false),
-		track(2, jpn, media.Audio, "aac", "jpn", def == "jpn", false),
-		track(3, signs, media.Subtitle, "ass", "eng", false, true),
-		track(4, full, media.Subtitle, "subrip", "eng", false, false),
+	f = []query.Track{
+		{ID: id.New(), Media: media.Track{Kind: media.Video}},
+		{ID: eng, Media: media.Track{Kind: media.Audio, Language: "eng", Default: def == "eng"}},
+		{ID: jpn, Media: media.Track{Kind: media.Audio, Language: "jpn", Default: def == "jpn"}},
+		{ID: signs, Media: media.Track{Kind: media.Subtitle, Language: "eng", Forced: true}},
+		{ID: full, Source: "external", Media: media.Track{Kind: media.Subtitle, Language: "eng"}},
 	}
 	return f, eng, jpn, signs, full
 }
@@ -63,7 +59,7 @@ func TestDualAudioWithNoPreferencePlaysTheDefaultTrack(t *testing.T) {
 	orig, _, origJpn, _, origFull := dualAudio("jpn")
 	tests := []struct {
 		name                string
-		f                   catalog.File
+		f                   []query.Track
 		p                   Preferences
 		wantAudio, wantSubs id.ID
 	}{

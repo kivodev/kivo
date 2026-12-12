@@ -239,7 +239,7 @@ func (s *Planner) buildSource(ctx context.Context, first catalog.File, r Selecti
 	if r.SubtitleTrack != nil {
 		subID = *r.SubtitleTrack
 	} else {
-		subID = pickSubtitle(first, mediaTracks(src.Audio), prefs)
+		subID = pickSubtitle(subtitlesOf(first), mediaTracks(src.Audio), prefs)
 	}
 	st := s.styledOf(ctx, first)
 	for _, sub := range subtitleSources(first) {

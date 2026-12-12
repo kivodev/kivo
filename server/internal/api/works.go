@@ -58,7 +58,7 @@ func (h *workHandlers) detail(ctx context.Context, v users.Viewer, w id.ID) (gen
 	var tracks mediaplan.Preferred
 	var marks map[id.ID][]markers.Marker
 	if len(d.Versions) > 0 {
-		if tracks, err = h.planner.Preferred(ctx, v, w); err != nil {
+		if tracks, err = h.planner.Preferred(ctx, v, &d); err != nil {
 			return gen.WorkDetail{}, err
 		}
 		if marks, err = h.markers.WorkMarkers(ctx, w); err != nil {

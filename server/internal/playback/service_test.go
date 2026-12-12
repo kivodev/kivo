@@ -999,7 +999,7 @@ func TestAnotherWorksVersionIsNotFound(t *testing.T) {
 	if _, err := f.svc.Start(ctx, f.Caller, v, StartRequest{Work: heat.Work, Version: ronin.Version, Caps: plantest.Browser, ClientIP: lan}); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("playing another work's version: %v", err)
 	}
-	p, err := f.svc.deps.Planner.Preferred(ctx, v, heat.Work)
+	p, err := f.svc.deps.Planner.Preferred(ctx, v, f.Detail(v, heat.Work))
 	if _, ok := p.Versions[heat.Version]; err != nil || !ok || len(p.Versions) != 1 {
 		t.Fatalf("track lists: %v (%v), want only %s", p.Versions, err, heat.Version)
 	}
@@ -1849,7 +1849,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// play starts with.
 	matches := func(e catalogtest.Item) bool {
 		t.Helper()
-		p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, e.Work)
+		p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, e.Work))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1881,7 +1881,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// A movie's choices aren't remembered.
 	m := f.Builder.Movie(f.Folder, "Akira", 1988)
 	f.Anime(m.File)
-	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, m.Work); err != nil || p.Remembers {
+	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, m.Work)); err != nil || p.Remembers {
 		t.Fatalf("a movie: %+v, %v", p, err)
 	}
 }

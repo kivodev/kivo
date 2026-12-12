@@ -3,6 +3,7 @@ package mediaplan_test
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/fault"
@@ -11,6 +12,29 @@ import (
 	"github.com/mmcdole/kivo/internal/mediaplan/plantest"
 	"github.com/mmcdole/kivo/internal/users"
 )
+
+func TestPreferredUsesTheTracksOnThePage(t *testing.T) {
+	f := plantest.New(t, 0)
+	m := f.Movie("Akira", "mkv", 8_000_000)
+	f.Anime(m.File)
+	viewer, err := f.Users.Viewer(t.Context(), f.Caller.User)
+	if err != nil {
+		t.Fatal(err)
+	}
+	detail := f.Detail(viewer, m.Work)
+	want := mediaplan.Tracks{Audio: f.Stream(m.File, 1), Subtitle: f.Stream(m.File, 4)}
+
+	// A scan between Detail and Preferred must not put IDs on the page
+	// that aren't in its track list.
+	f.ProbeWith(m.File, "mkv", time.Hour, 8_000_000)
+	p, err := f.Planner().Preferred(t.Context(), viewer, detail)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Versions[m.Version] != want || p.Defaults[m.Version] != want {
+		t.Fatalf("preferred and default tracks %+v, want %+v", p, want)
+	}
+}
 
 func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 	ctx := t.Context()
@@ -24,6 +48,7 @@ func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 	e1, e2 := f.Builder.Episode(shows, series, 1, 1), f.Builder.Episode(shows, series, 1, 2)
 	f.Anime(e1.File)
 	f.Anime(e2.File)
+	detail := f.Detail(viewer, e2.Work)
 	choose := func(pick mediaplan.TrackPick) {
 		t.Helper()
 		if err := planner.ChooseTracks(ctx, viewer, e1.Work, pick); err != nil {
@@ -34,7 +59,7 @@ func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 	// stream indexes (-1 for none), and whether its series has a choice.
 	next := func() (audio, sub, defAudio, defSub int, remembered bool) {
 		t.Helper()
-		p, err := planner.Preferred(ctx, viewer, e2.Work)
+		p, err := planner.Preferred(ctx, viewer, detail)
 		if err != nil {
 			t.Fatal(err)
 		}

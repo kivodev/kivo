@@ -27,6 +27,7 @@ import (
 	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/previews"
+	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/transcode"
@@ -501,6 +502,16 @@ func (f *Fixture) Anime(file id.ID) {
 type Discard struct{}
 
 func (Discard) Enqueue(string, ...id.ID) {}
+
+// Detail loads the work page as seen by the viewer.
+func (f *Fixture) Detail(v users.Viewer, work id.ID) *query.WorkDetail {
+	f.T.Helper()
+	d, err := query.New(f.Builder.DB).Detail(ctx, v, work)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	return &d
+}
 
 // Planner builds a planner with the fixture's current transcoder.
 func (f *Fixture) Planner() *mediaplan.Planner {
