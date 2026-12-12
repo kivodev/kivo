@@ -14,17 +14,26 @@ import (
 	"github.com/mmcdole/kivo/internal/users"
 )
 
-// libraries lists the libraries the caller sees, each with its count of
-// visible items. For admins, each library also has its folders, settings,
-// unmatched works and scan status.
-func (h *libraryHandlers) libraries(ctx context.Context, v users.Viewer) ([]gen.Library, error) {
-	return h.librariesOf(ctx, v, nil)
+func (h *libraryHandlers) ListLibraries(ctx context.Context, _ gen.ListLibrariesRequestObject) (gen.ListLibrariesResponseObject, error) {
+	all, err := h.visibleLibraries(ctx, callerOf(ctx).viewer, nil)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ListLibraries200JSONResponse{Items: all}, nil
+}
+
+func (h *libraryHandlers) GetLibrary(ctx context.Context, req gen.GetLibraryRequestObject) (gen.GetLibraryResponseObject, error) {
+	l, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetLibrary200JSONResponse(l), nil
 }
 
 // visibleLibrary returns one library the caller sees. A library the caller
 // can't see is not found.
 func (h *libraryHandlers) visibleLibrary(ctx context.Context, v users.Viewer, lib id.ID) (gen.Library, error) {
-	libs, err := h.librariesOf(ctx, v, &lib)
+	libs, err := h.visibleLibraries(ctx, v, &lib)
 	if err != nil {
 		return gen.Library{}, err
 	}
@@ -34,8 +43,9 @@ func (h *libraryHandlers) visibleLibrary(ctx context.Context, v users.Viewer, li
 	return libs[0], nil
 }
 
-// librariesOf is libraries limited to one library when only is set.
-func (h *libraryHandlers) librariesOf(ctx context.Context, v users.Viewer, only *id.ID) ([]gen.Library, error) {
+// visibleLibraries includes scan status and settings for admins.
+// A non-nil only restricts the result to one library.
+func (h *libraryHandlers) visibleLibraries(ctx context.Context, v users.Viewer, only *id.ID) ([]gen.Library, error) {
 	other := func(lib id.ID) bool { return only != nil && lib != *only }
 	if !v.Admin() {
 		libs, err := h.query.Libraries(ctx, v)
@@ -56,22 +66,6 @@ func (h *libraryHandlers) librariesOf(ctx context.Context, v users.Viewer, only 
 		out[i] = adminLibrary(l, libraryScanStatus(l, scans, asked, now))
 	}
 	return out, nil
-}
-
-func (h *libraryHandlers) ListLibraries(ctx context.Context, _ gen.ListLibrariesRequestObject) (gen.ListLibrariesResponseObject, error) {
-	all, err := h.libraries(ctx, callerOf(ctx).viewer)
-	if err != nil {
-		return nil, err
-	}
-	return gen.ListLibraries200JSONResponse{Items: all}, nil
-}
-
-func (h *libraryHandlers) GetLibrary(ctx context.Context, req gen.GetLibraryRequestObject) (gen.GetLibraryResponseObject, error) {
-	l, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID)
-	if err != nil {
-		return nil, err
-	}
-	return gen.GetLibrary200JSONResponse(l), nil
 }
 
 // ListLibraryCollections is a page of a library's collections.

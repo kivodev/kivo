@@ -25,7 +25,7 @@ func (s *Service) Prune(ctx context.Context) error {
 		return err
 	}
 	if removed := expired + orphans; removed > 0 {
-		slog.InfoContext(ctx, "playback: removed expired downloads", "count", removed)
+		slog.InfoContext(ctx, "downloads: removed expired downloads", "count", removed)
 	}
 	return nil
 }

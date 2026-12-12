@@ -117,25 +117,21 @@ func (h *workHandlers) UpdateWorks(ctx context.Context, req gen.UpdateWorksReque
 // series and returns the episode's detail, which now starts with it.
 func (h *workHandlers) UpdateWorkTracks(ctx context.Context, req gen.UpdateWorkTracksRequestObject) (gen.UpdateWorkTracksResponseObject, error) {
 	var pick playback.TrackPick
-	if a := req.Body.AudioTrackID; a != nil {
-		if *a == "default" {
-			pick.ForgetAudio = true
-		} else {
-			t, err := id.Parse(*a)
-			if err != nil {
-				return nil, invalid("audioTrackId: a track ID or default", field("/audioTrackId", "invalid"))
-			}
-			pick.Audio = &t
+	if a := req.Body.AudioTrackID; a != nil && *a == "default" {
+		pick.ForgetAudio = true
+	} else if a != nil {
+		t, err := id.Parse(*a)
+		if err != nil {
+			return nil, invalid("audioTrackId: a track ID or default", field("/audioTrackId", "invalid"))
 		}
+		pick.Audio = &t
 	}
-	if s := req.Body.SubtitleTrackID; s != nil {
-		if *s == "default" {
-			pick.ForgetSubtitle = true
-		} else {
-			var err error
-			if pick.Subtitle, err = parseSubtitleChoice(s); err != nil {
-				return nil, err
-			}
+	if s := req.Body.SubtitleTrackID; s != nil && *s == "default" {
+		pick.ForgetSubtitle = true
+	} else if s != nil {
+		var err error
+		if pick.Subtitle, err = parseSubtitleChoice(s); err != nil {
+			return nil, err
 		}
 	}
 	v := callerOf(ctx).viewer
@@ -198,39 +194,21 @@ func (h *workHandlers) RefreshWorkMetadata(ctx context.Context, req gen.RefreshW
 }
 
 func (h *catalogHandlers) ListContentRatings(ctx context.Context, req gen.ListContentRatingsRequestObject) (gen.ListContentRatingsResponseObject, error) {
-	ratings, err := h.contentRatings(ctx, req.Params.WorkID)
-	if err != nil {
-		return nil, err
+	var ratings []metadata.ContentRating
+	if work := req.Params.WorkID; work != nil {
+		var err error
+		ratings, err = h.metadata.WorkContentRatings(ctx, callerOf(ctx).viewer, *work)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		ratings = h.metadata.ContentRatings("") // server default country
 	}
 	out := gen.ListContentRatings200JSONResponse{Items: []gen.ContentRating{}}
 	for _, r := range ratings {
 		out.Items = append(out.Items, gen.ContentRating{Name: r.Name, Age: r.Age})
 	}
 	return out, nil
-}
-
-// contentRatings lists the content ratings of a work's content rating
-// country. Without a work it uses the server's country.
-func (h *catalogHandlers) contentRatings(ctx context.Context, work *id.ID) ([]metadata.ContentRating, error) {
-	if work == nil {
-		return h.metadata.ContentRatings(""), nil
-	}
-	return h.metadata.WorkContentRatings(ctx, callerOf(ctx).viewer, *work)
-}
-
-// match is a "Fix match" result on the wire. A book's result also carries
-// its authors, narrators, subtitle, overview and running time.
-func match(m metadata.Match) gen.Match {
-	out := gen.Match{
-		ID: matchID(m.ID), Provider: gen.ExternalProvider(m.ID.Provider), Kind: gen.MatchKind(m.ID.Kind), Title: m.Title,
-		OriginalTitle: opt(m.OriginalTitle), Year: opt(m.Year),
-	}
-	if m.ID.Provider == catalog.ASIN.Provider {
-		out.Subtitle, out.Overview = m.Subtitle, m.Overview
-		out.Authors, out.Narrators = &m.Authors, &m.Narrators
-		out.DurationMs = opt(int(m.Duration.Milliseconds()))
-	}
-	return out
 }
 
 // matchID is a match's opaque ID. It encodes the provider, the kind and

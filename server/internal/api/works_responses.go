@@ -9,6 +9,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
@@ -171,4 +172,19 @@ func lockedFieldName(kind catalog.WorkKind, f string) string {
 		return n
 	}
 	return f
+}
+
+// match is a "Fix match" result on the wire. A book's result also carries
+// its authors, narrators, subtitle, overview and running time.
+func match(m metadata.Match) gen.Match {
+	out := gen.Match{
+		ID: matchID(m.ID), Provider: gen.ExternalProvider(m.ID.Provider), Kind: gen.MatchKind(m.ID.Kind), Title: m.Title,
+		OriginalTitle: opt(m.OriginalTitle), Year: opt(m.Year),
+	}
+	if m.ID.Provider == catalog.ASIN.Provider {
+		out.Subtitle, out.Overview = m.Subtitle, m.Overview
+		out.Authors, out.Narrators = &m.Authors, &m.Narrators
+		out.DurationMs = opt(int(m.Duration.Milliseconds()))
+	}
+	return out
 }

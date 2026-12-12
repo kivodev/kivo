@@ -252,7 +252,7 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 		return nil
 	}
 	var tc *transcode.Stream
-	err := mediaplan.RunTranscode(ctx, s.deps.Planner, pl.Plan, s.deps.Activity, func(spec transcode.Spec) error {
+	err := s.deps.Planner.RunTranscode(ctx, pl.Plan, s.deps.Activity, func(spec transcode.Spec) error {
 		var err error
 		tc, err = s.deps.Transcoder.Open(ctx, spec, pl.start)
 		return err

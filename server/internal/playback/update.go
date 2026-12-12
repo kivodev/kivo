@@ -407,7 +407,7 @@ func (s *Service) Fallback(ctx context.Context, p auth.Caller, v users.Viewer, s
 		return Started{}, err
 	}
 	s.mu.Lock()
-	r := pl.again(f.Position)
+	r := pl.fallbackRequest(f.Position)
 	s.mu.Unlock()
 	return s.start(ctx, p, v, r, pl)
 }
@@ -453,9 +453,9 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 	}
 }
 
-// again is the request that starts the play again at pos, with the same
+// fallbackRequest is the request that starts the play again at pos, with the same
 // version and the tracks showing now. The caller holds s.mu.
-func (pl *play) again(pos time.Duration) StartRequest {
+func (pl *play) fallbackRequest(pos time.Duration) StartRequest {
 	r := pl.request
 	r.Version, r.Position = pl.Version.ID, &pos
 	if !pl.audio.IsZero() {

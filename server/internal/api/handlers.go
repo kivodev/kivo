@@ -32,7 +32,7 @@ type handlers struct {
 	catalogHandlers
 	workHandlers
 	personalHandlers
-	playHandlers
+	playbackHandlers
 	downloadHandlers
 	adminHandlers
 }
@@ -78,7 +78,7 @@ type personalHandlers struct {
 	userstate *userstate.Service
 }
 
-type playHandlers struct {
+type playbackHandlers struct {
 	playback *playback.Service
 	query    *query.Service
 	settings *config.Store
@@ -111,7 +111,7 @@ func (s *Server) newHandlers(d Deps) *handlers {
 			query: d.Query, catalog: d.Catalog, identify: d.Identify, markers: d.Markers, playback: d.Playback,
 		},
 		personalHandlers: personalHandlers{query: d.Query, userstate: d.Userstate},
-		playHandlers:     playHandlers{playback: d.Playback, query: d.Query, settings: d.Settings},
+		playbackHandlers: playbackHandlers{playback: d.Playback, query: d.Query, settings: d.Settings},
 		downloadHandlers: downloadHandlers{downloads: d.Downloads},
 		adminHandlers: adminHandlers{
 			logs: d.Logs, log: s.log, settings: d.Settings, subtitles: d.Subtitles,

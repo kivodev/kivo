@@ -214,11 +214,11 @@ func (s *Service) changed(user id.ID) {
 	s.deps.Events.Publish(events.Event{Kind: events.DownloadsChanged, Scope: events.Scope{User: user}})
 }
 
-// asksFor reports whether two requests ask for the same download: the
+// sameDownload reports whether two requests ask for the same download: the
 // same version and tracks of the work, at the same quality, with the same
 // settings. What the device plays isn't compared, since an app reports it
 // anew each time it asks, and differently after an update.
-func (r Request) asksFor(o Request) bool {
+func (r Request) sameDownload(o Request) bool {
 	same := func(a, b *id.ID) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
 	quality := func(name string) delivery.DownloadQuality {
 		q, _ := delivery.DownloadQualityNamed(cmp.Or(name, delivery.DefaultDownloadQuality))
@@ -233,7 +233,7 @@ func (r Request) asksFor(o Request) bool {
 func sameDownload(rows []dbq.Download, r Request) (dbq.Download, bool) {
 	for _, d := range rows {
 		var asked Request
-		if err := json.Unmarshal([]byte(d.Request), &asked); err == nil && asked.asksFor(r) {
+		if err := json.Unmarshal([]byte(d.Request), &asked); err == nil && asked.sameDownload(r) {
 			return d, true
 		}
 	}
@@ -268,7 +268,7 @@ func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r 
 	if same, ok := sameDownload(rows, r); ok {
 		return s.status(ctx, same)
 	}
-	c, planned, err := s.planAsked(ctx, user, r)
+	c, planned, err := s.planRequest(ctx, user, r)
 	if err != nil {
 		return Status{}, err
 	}
@@ -290,7 +290,7 @@ func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r 
 	if !inserted {
 		return s.status(ctx, stored)
 	}
-	slog.InfoContext(ctx, "playback: download", "work", r.Work, "version", c.Version.ID, "client", p.Name, "quality", c.Input.Quality.Name,
+	slog.InfoContext(ctx, "downloads: download", "work", r.Work, "version", c.Version.ID, "client", p.Name, "quality", c.Input.Quality.Name,
 		"delivery", c.Decision.Delivery, "summary", c.Decision.Summary(), "prepare", prepare)
 	if prepare {
 		s.changed(p.User)
@@ -353,7 +353,7 @@ func (s *Service) Retry(ctx context.Context, p auth.Caller, v users.Viewer, down
 	if err != nil {
 		return Status{}, err
 	}
-	c, planned, err := s.planAsked(ctx, user, r)
+	c, planned, err := s.planRequest(ctx, user, r)
 	if err != nil {
 		return Status{}, err
 	}
@@ -377,7 +377,7 @@ func (s *Service) Retry(ctx context.Context, p auth.Caller, v users.Viewer, down
 	if err != nil {
 		return Status{}, err
 	}
-	slog.InfoContext(ctx, "playback: download retried", "work", d.WorkID, "delivery", c.Decision.Delivery)
+	slog.InfoContext(ctx, "downloads: download retried", "work", d.WorkID, "delivery", c.Decision.Delivery)
 	if prepare {
 		s.changed(p.User)
 	}
@@ -419,7 +419,7 @@ func (s *Service) Status(ctx context.Context, p auth.Caller, download id.ID) (St
 // files, subtitles and markers as they are now. Once it's ready, a
 // subtitle delivered external that couldn't be extracted isn't in it.
 func (s *Service) status(ctx context.Context, d dbq.Download) (Status, error) {
-	dl, files, err := s.kept(ctx, d)
+	dl, files, err := s.loadDelivery(ctx, d)
 	if err != nil {
 		return Status{}, err
 	}
@@ -458,17 +458,14 @@ func (s *Service) status(ctx context.Context, d dbq.Download) (Status, error) {
 	}
 	if out.State == Queued || out.State == Preparing {
 		s.mu.Lock()
-		p := s.preparing[d.ID]
-		if p != nil {
+		if p := s.preparing[d.ID]; p != nil {
 			out.State = Preparing
 			out.Progress, out.Remaining = p.progressLocked(time.Now())
-		}
-		s.mu.Unlock()
-		if p == nil {
-			// This process isn't preparing it, so it's in line, or back in
-			// line after a restart.
+		} else {
+			// After a restart, unfinished downloads wait in the queue again.
 			out.State = Queued
 		}
+		s.mu.Unlock()
 	}
 	return out, nil
 }

@@ -95,7 +95,7 @@ The main components:
 - **`query`** compiles work queries into SQL and answers UI reads, applying the caller's permissions, ordering and pagination. Invalid smart lists stay off Home and return no works.
 - **`tasks`** runs all background work, and **`events`** fans out live-update hints.
 - **`version`** holds the server's version and checks once a day whether a newer Kivo release is out, for the admin's notice.
-- **`api`** exposes it all over HTTP and WebSocket. In `internal/api`, `api.go` registers routes and `handlers.go` groups the generated operations by the services they call. Handlers may combine reads from several services. They run no SQL and hold no domain rules. `media.go` serves live and offline files through the same HTTP range and cache handling. Playback checks the play ID and current grants. Downloads also require the requesting session.
+- **`api`** exposes it all over HTTP and WebSocket. In `internal/api`, `api.go` registers routes and `handlers.go` groups the generated operations by the services they call. Handlers may combine reads from several services. They run no SQL and hold no domain rules. `media.go` serves live and offline files through the same HTTP range and cache handling. Playback checks the play ID and current grants. Download files require the owner and current download permission.
 
 Tests in `internal/archtest` enforce the layers and check the imports of pure packages such as `delivery`. They also check that only `egress` makes outbound requests, each component writes only the tables and columns it owns, and only `store` begins and ends transactions.
 
@@ -259,7 +259,7 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
-The planner chooses an accelerator and names the device in the transcode request. Plays and downloads share `mediaplan.RunTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
+The planner chooses an accelerator and names the device in the transcode request. Plays and downloads share `mediaplan.Planner.RunTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
 
 HDR sources are tone-mapped to SDR for transcodes, on the GPU when the accelerator supports it and on the CPU otherwise, all to the same target. A Dolby Vision file plays as Dolby Vision on a device that lists its profile, and otherwise by its base layer where that layer is HDR10, HLG or SDR. Profile 7, which can't be rewritten to a single-layer profile, is stripped to HDR10 when its video is copied.
 

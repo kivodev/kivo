@@ -63,7 +63,7 @@ func (s *Service) servable(ctx context.Context, v users.Viewer, download id.ID) 
 	if _, err := s.downloader(ctx, v, v.User(), d.WorkID); err != nil {
 		return d, delivered{}, nil, fmt.Errorf("%w: download %s", mediaplan.ErrNotFound, download)
 	}
-	dl, files, err := s.kept(ctx, d)
+	dl, files, err := s.loadDelivery(ctx, d)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return d, dl, nil, fmt.Errorf("%w: download %s", mediaplan.ErrNotFound, download)
 	}

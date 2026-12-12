@@ -86,9 +86,8 @@ func (s *Service) plan(ctx context.Context, req mediaplan.Request, quality strin
 	return c, nil
 }
 
-// planAsked plans a download as its user asks for it now. It returns the
-// plan, and what it delivers as planned, to store.
-func (s *Service) planAsked(ctx context.Context, user users.User, r Request) (*mediaplan.Plan, string, error) {
+// planRequest applies current preferences and returns the plan and its stored JSON.
+func (s *Service) planRequest(ctx context.Context, user users.User, r Request) (*mediaplan.Plan, string, error) {
 	c, err := s.plan(ctx, mediaplan.Request{
 		User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, r.Work),
 		Selection: mediaplan.Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
@@ -97,7 +96,7 @@ func (s *Service) planAsked(ctx context.Context, user users.User, r Request) (*m
 	if err != nil {
 		return nil, "", err
 	}
-	planned, err := s.deliveredBy(ctx, c, nil)
+	planned, err := s.encodeDelivery(ctx, c, nil)
 	return c, planned, err
 }
 
@@ -115,15 +114,15 @@ func (s *Service) replan(ctx context.Context, d dbq.Download) (*mediaplan.Plan, 
 	}
 	return s.plan(ctx, mediaplan.Request{
 		User: d.UserID,
-		Selection: mediaplan.Selection{Work: r.Work, Version: d.VersionID, AudioTrack: dl.chose(media.Audio),
-			SubtitleTrack: cmp.Or(dl.chose(media.Subtitle), &id.ID{})},
+		Selection: mediaplan.Selection{Work: r.Work, Version: d.VersionID, AudioTrack: dl.selectedTrack(media.Audio),
+			SubtitleTrack: cmp.Or(dl.selectedTrack(media.Subtitle), &id.ID{})},
 		Input: delivery.Input{Caps: r.Caps, Settings: r.Settings},
 	}, r.Quality)
 }
 
-// chose is the track of a kind a download selected, or nil for none. For
+// selectedTrack is the track of a kind a download selected, or nil for none. For
 // subtitles, the zero ID is the choice off.
-func (dl delivered) chose(kind media.TrackKind) *id.ID {
+func (dl delivered) selectedTrack(kind media.TrackKind) *id.ID {
 	for _, t := range dl.Tracks {
 		if t.Type == kind && t.Selected {
 			return &t.Track
@@ -132,9 +131,8 @@ func (dl delivered) chose(kind media.TrackKind) *id.ID {
 	return nil
 }
 
-// deliveredBy is what a plan delivers as a download, as JSON to store:
-// as planned, or once converted is made, as made.
-func (s *Service) deliveredBy(ctx context.Context, c *mediaplan.Plan, converted *transcode.ConvertedFile) (string, error) {
+// encodeDelivery serializes the planned download or the finished conversion.
+func (s *Service) encodeDelivery(ctx context.Context, c *mediaplan.Plan, converted *transcode.ConvertedFile) (string, error) {
 	dl := delivered{Delivery: c.Decision.Delivery, Quality: c.Input.Quality.Name, Size: estimateBytes(c.Input, c.Decision, c.Files)}
 	for i, f := range c.Files {
 		p := deliveredPart{File: f.ID}
@@ -143,7 +141,7 @@ func (s *Service) deliveredBy(ctx context.Context, c *mediaplan.Plan, converted 
 		}
 		dl.Parts = append(dl.Parts, p)
 	}
-	for _, t := range s.downloaded(ctx, c) {
+	for _, t := range s.offlineTracks(ctx, c) {
 		dt := deliveredTrack{
 			Type: t.Type, Track: t.Track, Index: t.Index, Selected: t.Selected, Delivery: t.Delivery, Codec: t.Codec, HDR: t.HDR,
 			Reason: t.Reason, Unmet: t.Unmet, Encoder: t.Encoder,
@@ -179,9 +177,9 @@ func (dl delivered) decision() delivery.Decision {
 	return d
 }
 
-// kept reads what a stored download delivers, with its parts' files as the
+// loadDelivery reads what a stored download delivers, with its parts' files as the
 // catalog has them now.
-func (s *Service) kept(ctx context.Context, d dbq.Download) (delivered, []catalog.File, error) {
+func (s *Service) loadDelivery(ctx context.Context, d dbq.Download) (delivered, []catalog.File, error) {
 	var dl delivered
 	if err := json.Unmarshal([]byte(d.Delivered), &dl); err != nil {
 		return dl, nil, err
@@ -213,11 +211,11 @@ func (s *Service) subtitlesToExtract(ctx context.Context, c *mediaplan.Plan) boo
 	return s.deps.Planner.SubtitleToExtract(ctx, c) || s.deps.Planner.ExternalSubtitlesToExtract(ctx, c)
 }
 
-// downloaded is a plan's tracks as an app plays its download offline. A
+// offlineTracks is a plan's tracks as an app plays its download offline. A
 // conversion's tracks are inside its file, the video first, then the
 // audio, then each text track it carries, so each has its stream index
 // there.
-func (s *Service) downloaded(ctx context.Context, c *mediaplan.Plan) []delivery.TrackDecision {
+func (s *Service) offlineTracks(ctx context.Context, c *mediaplan.Plan) []delivery.TrackDecision {
 	tracks := slices.Clone(c.Decision.Tracks)
 	if c.Decision.Delivery != delivery.Conversion {
 		return tracks

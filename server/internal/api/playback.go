@@ -17,7 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/users"
 )
 
-func (h *playHandlers) StartPlay(ctx context.Context, req gen.StartPlayRequestObject) (gen.StartPlayResponseObject, error) {
+func (h *playbackHandlers) StartPlay(ctx context.Context, req gen.StartPlayRequestObject) (gen.StartPlayResponseObject, error) {
 	r, err := parseStartRequest(req.Body, requestOf(ctx))
 	if err != nil {
 		return nil, err
@@ -32,13 +32,13 @@ func (h *playHandlers) StartPlay(ctx context.Context, req gen.StartPlayRequestOb
 
 // playbackError adds the user's plays to a stream-limit refusal, so the
 // client can offer to stop one.
-func (h *playHandlers) playbackError(ctx context.Context, v users.Viewer, err error) error {
+func (h *playbackHandlers) playbackError(ctx context.Context, v users.Viewer, err error) error {
 	limit, ok := errors.AsType[*playback.StreamLimitError](err)
 	if !ok {
 		return err
 	}
 	p, _ := problemFor(err)
-	titles, _ := h.query.Titles(ctx, v, works(limit.Plays)) // best effort, on an error path
+	titles, _ := h.query.Titles(ctx, v, playWorkIDs(limit.Plays)) // best effort, on an error path
 	for _, pl := range limit.Plays {
 		p.plays = append(p.plays, gen.PlaySummary{
 			ID: pl.ID, WorkID: pl.Work, Title: titles[pl.Work], ClientName: opt(pl.Client), StartedAt: pl.Started.UTC(),
@@ -47,8 +47,8 @@ func (h *playHandlers) playbackError(ctx context.Context, v users.Viewer, err er
 	return p
 }
 
-// works lists the works being played, for their titles.
-func works(plays []playback.Play) []id.ID {
+// playWorkIDs returns one work ID per play, including repeats.
+func playWorkIDs(plays []playback.Play) []id.ID {
 	out := make([]id.ID, len(plays))
 	for i, pl := range plays {
 		out[i] = pl.Work
@@ -56,7 +56,7 @@ func works(plays []playback.Play) []id.ID {
 	return out
 }
 
-func (h *playHandlers) ListPlays(ctx context.Context, _ gen.ListPlaysRequestObject) (gen.ListPlaysResponseObject, error) {
+func (h *playbackHandlers) ListPlays(ctx context.Context, _ gen.ListPlaysRequestObject) (gen.ListPlaysResponseObject, error) {
 	plays := h.playback.Plays()
 	byWork, err := h.playSummaries(ctx, plays)
 	if err != nil {
@@ -71,8 +71,8 @@ func (h *playHandlers) ListPlays(ctx context.Context, _ gen.ListPlaysRequestObje
 
 // playSummaries reads the summaries of the played works that the admin may
 // see.
-func (h *playHandlers) playSummaries(ctx context.Context, plays []playback.Play) (map[id.ID]query.WorkSummary, error) {
-	ws := slices.Compact(slices.SortedFunc(slices.Values(works(plays)), func(a, b id.ID) int { return bytes.Compare(a[:], b[:]) }))
+func (h *playbackHandlers) playSummaries(ctx context.Context, plays []playback.Play) (map[id.ID]query.WorkSummary, error) {
+	ws := slices.Compact(slices.SortedFunc(slices.Values(playWorkIDs(plays)), func(a, b id.ID) int { return bytes.Compare(a[:], b[:]) }))
 	found, err := h.query.Summaries(ctx, callerOf(ctx).viewer, ws)
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func (h *playHandlers) playSummaries(ctx context.Context, plays []playback.Play)
 
 // UpdatePlay is the play's heartbeat. It reports the position, which also
 // keeps the play alive.
-func (h *playHandlers) UpdatePlay(ctx context.Context, req gen.UpdatePlayRequestObject) (gen.UpdatePlayResponseObject, error) {
+func (h *playbackHandlers) UpdatePlay(ctx context.Context, req gen.UpdatePlayRequestObject) (gen.UpdatePlayResponseObject, error) {
 	b := req.Body
 	sub, err := parseSubtitleChoice(b.SubtitleTrackID)
 	if err != nil {
@@ -104,7 +104,7 @@ func (h *playHandlers) UpdatePlay(ctx context.Context, req gen.UpdatePlayRequest
 
 // StopPlay stops a play, with a message of at most 500 characters for its
 // viewer.
-func (h *playHandlers) StopPlay(ctx context.Context, req gen.StopPlayRequestObject) (gen.StopPlayResponseObject, error) {
+func (h *playbackHandlers) StopPlay(ctx context.Context, req gen.StopPlayRequestObject) (gen.StopPlayResponseObject, error) {
 	b := req.Body
 	if utf8.RuneCountInString(deref(b.Message)) > 500 {
 		return nil, invalid("message: at most 500 characters", field("/message", "tooLarge"))
@@ -147,7 +147,7 @@ func stopFailure(b *gen.StopPlayJSONRequestBody, c caller) (*playback.FailReport
 	return &playback.FailReport{Position: duration(*b.PositionMs), Code: string(*b.Code), Detail: deref(b.Detail)}, nil
 }
 
-func (h *playHandlers) FallbackPlay(ctx context.Context, req gen.FallbackPlayRequestObject) (gen.FallbackPlayResponseObject, error) {
+func (h *playbackHandlers) FallbackPlay(ctx context.Context, req gen.FallbackPlayRequestObject) (gen.FallbackPlayResponseObject, error) {
 	c := callerOf(ctx)
 	b := req.Body
 	failed := playback.FailReport{Position: duration(b.PositionMs), Code: string(b.Code), Detail: deref(b.Detail)}
@@ -164,7 +164,7 @@ const maxBandwidthTest = 10_000_000
 
 // GetBandwidthTest sends bytes for a remote client to time its download
 // rate. A local client needs no measurement.
-func (h *playHandlers) GetBandwidthTest(ctx context.Context, req gen.GetBandwidthTestRequestObject) (gen.GetBandwidthTestResponseObject, error) {
+func (h *playbackHandlers) GetBandwidthTest(ctx context.Context, req gen.GetBandwidthTestRequestObject) (gen.GetBandwidthTestResponseObject, error) {
 	size := req.Params.Size
 	if size < 1 || size > maxBandwidthTest {
 		return nil, invalid("size is out of range", field("size", "outOfRange"))

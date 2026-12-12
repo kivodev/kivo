@@ -15,7 +15,7 @@ import (
 // the plan is rebuilt for the CPU, and the job runs again. The
 // reason goes on the decision's video track. A plan whose codec no
 // accelerator encodes any more is decided again before it runs.
-func RunTranscode(ctx context.Context, p *Planner, c *Plan, problems *activity.Service, run func(transcode.Spec) error) error {
+func (p *Planner) RunTranscode(ctx context.Context, c *Plan, problems *activity.Service, run func(transcode.Spec) error) error {
 	// try chooses the encoder for the video, if it transcodes video, and
 	// runs the transcode the decision describes.
 	try := func() error {

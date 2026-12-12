@@ -23,7 +23,7 @@ func TestRemuxPreservesKeyframes(t *testing.T) {
 		t.Fatal(err)
 	}
 	var spec transcode.Spec
-	err = mediaplan.RunTranscode(t.Context(), planner, plan, f.Activity, func(s transcode.Spec) error { spec = s; return nil })
+	err = planner.RunTranscode(t.Context(), plan, f.Activity, func(s transcode.Spec) error { spec = s; return nil })
 	if err != nil {
 		t.Fatal(err)
 	}

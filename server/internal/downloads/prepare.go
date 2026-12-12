@@ -95,7 +95,7 @@ func (s *Service) prepare(ctx context.Context, download id.ID) error {
 		requeued = true
 		return ctx.Err()
 	case errors.Is(err, media.ErrSourceUnreadable) && s.attempt(d.ID) < downloadAttempts:
-		slog.WarnContext(ctx, "playback: download's file unreadable; trying again later", "work", d.WorkID, "err", err)
+		slog.WarnContext(ctx, "downloads: download's file unreadable; trying again later", "work", d.WorkID, "err", err)
 		s.requeue(ctx, d.ID)
 		requeued = true
 		return err
@@ -148,7 +148,7 @@ func (s *Service) prepareFiles(ctx context.Context, d dbq.Download, c *mediaplan
 		}
 	}
 	var file transcode.ConvertedFile
-	err := mediaplan.RunTranscode(ctx, s.deps.Planner, c, s.deps.Activity, func(spec transcode.Spec) error {
+	err := s.deps.Planner.RunTranscode(ctx, c, s.deps.Activity, func(spec transcode.Spec) error {
 		var err error
 		file, err = s.deps.Transcoder.Download(ctx, d.ID.String(), spec, reached)
 		return err
@@ -191,7 +191,7 @@ func (s *Service) extractSubtitles(ctx context.Context, c *mediaplan.Plan) error
 	case missing:
 		return fmt.Errorf("%w: track %d of %s", errSubtitleUnprepared, c.Input.Source.Subtitle.Index, f.ID)
 	case err != nil:
-		slog.WarnContext(ctx, "playback: download's subtitles weren't extracted; going without them", "file", f.ID, "err", err)
+		slog.WarnContext(ctx, "downloads: download's subtitles weren't extracted; going without them", "file", f.ID, "err", err)
 	}
 	return nil
 }
@@ -200,7 +200,7 @@ func (s *Service) extractSubtitles(ctx context.Context, c *mediaplan.Plan) error
 func (s *Service) requeue(ctx context.Context, download id.ID) {
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error { return dbq.New(tx).RequeueDownload(ctx, download) })
 	if err != nil {
-		slog.WarnContext(ctx, "playback: requeue download", "err", err)
+		slog.WarnContext(ctx, "downloads: requeue download", "err", err)
 	}
 }
 
@@ -211,15 +211,15 @@ func (s *Service) settle(ctx context.Context, d dbq.Download, c *mediaplan.Plan,
 	state, reason, made := Ready, sql.NullString{}, sql.NullString{}
 	if cause != nil {
 		state, reason = Failed, sql.NullString{String: string(why), Valid: true}
-		slog.WarnContext(ctx, "playback: download failed", "work", d.WorkID, "reason", why, "err", cause)
+		slog.WarnContext(ctx, "downloads: download failed", "work", d.WorkID, "reason", why, "err", cause)
 	} else {
-		b, err := s.deliveredBy(ctx, c, file)
+		b, err := s.encodeDelivery(ctx, c, file)
 		if err != nil {
 			return err
 		}
 		made = sql.NullString{String: b, Valid: true}
 		if file != nil {
-			slog.InfoContext(ctx, "playback: download ready", "work", d.WorkID, "took", time.Since(time.UnixMilli(d.QueuedAt)).Round(time.Second))
+			slog.InfoContext(ctx, "downloads: download ready", "work", d.WorkID, "took", time.Since(time.UnixMilli(d.QueuedAt)).Round(time.Second))
 		}
 	}
 	var n int64
