@@ -174,11 +174,10 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 
 func (w *items) endPassLocked() {
 	w.pass = nil
-	w.invalidateCountsLocked()
+	w.resetIfIdleLocked()
 }
 
 func (w *items) preparePassLocked() {
-	w.fromIdleLocked()
 	w.pass = &pass{skip: map[id.ID]bool{}}
 }
 
@@ -219,9 +218,7 @@ func (r *Runner) do(t *task, it *item) {
 	} else if settled {
 		w.settled++
 	}
-	if w.pass == nil && len(w.busy) == 0 && len(w.queue.ids) == 0 {
-		w.invalidateCountsLocked()
-	}
+	w.resetIfIdleLocked()
 	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
@@ -270,7 +267,6 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 		panic("tasks: enqueue on a task with no items: " + name)
 	}
 	w := t.items
-	w.fromIdleLocked()
 	for _, i := range items {
 		if it := w.busy[i]; it != nil {
 			it.rerun = true
@@ -282,11 +278,11 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 	r.changed()
 }
 
-// fromIdleLocked starts the settled count again if work is beginning from
-// idle.
-func (w *items) fromIdleLocked() {
+// A burst ends when its last item finishes or Stop drops the rest.
+func (w *items) resetIfIdleLocked() {
 	if w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0 {
 		w.settled = 0
+		w.invalidateCountsLocked()
 	}
 }
 
@@ -313,6 +309,7 @@ func (w *items) stopLocked(ids []id.ID) {
 			}
 		}
 		w.queue.remove(drop)
+		w.resetIfIdleLocked()
 	}
 	if w.Discard != nil {
 		w.Discard(ids...)

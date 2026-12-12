@@ -1437,3 +1437,16 @@ func TestStatusAfterSkippingLastItem(t *testing.T) {
 		}
 	})
 }
+
+// A worker just finished and Stop removes the last request before the
+// next worker starts. No worker remains to refresh the cached count.
+func TestStopLastQueuedItemExpiresCounts(t *testing.T) {
+	var w items
+	i := id.New()
+	w.queue.push(i)
+	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
+	w.stopLocked([]id.ID{i})
+	if w.counted.until.After(time.Now()) {
+		t.Fatal("pending count still cached after Stop drained the queue")
+	}
+}
