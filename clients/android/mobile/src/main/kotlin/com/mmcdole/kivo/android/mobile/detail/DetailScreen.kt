@@ -471,7 +471,7 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
     Box(modifier) {
         RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = seasons.isNotEmpty() && state.download?.asking != true) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }) {
-            state.page.season?.let { season ->
+            state.page.displayedSeason?.let { season ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.mobile_download_named, season.title)) },
                     onClick = {

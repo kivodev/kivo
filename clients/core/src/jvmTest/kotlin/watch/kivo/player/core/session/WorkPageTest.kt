@@ -119,7 +119,7 @@ private fun TestScope.page(reads: Reads, id: String, card: WorkSummary? = null, 
 
 private suspend fun WorkPage.until(test: (WorkPageState) -> Boolean): WorkPageState = state.first(test)
 
-private fun WorkPageState.episodeIds() = episodes?.getOrNull()?.map { it.id }
+private fun WorkPageState.episodeIds() = episodes?.items?.map { it.id }
 
 class WorkPageTest {
     private val reads = Reads().apply {
@@ -156,8 +156,8 @@ class WorkPageTest {
 
         assertEquals("Show", state.head?.title)
         assertEquals(listOf("s1", "s2", "s0"), state.seasons?.getOrNull()?.map { it.id })
-        assertEquals("s1", state.season?.id)
-        assertEquals("s1", state.episodesOf)
+        assertEquals("s1", state.selectedSeason?.id)
+        assertEquals("s1", state.episodes?.seasonId)
         assertEquals(listOf("e1"), state.episodeIds())
     }
 
@@ -167,7 +167,7 @@ class WorkPageTest {
         val page = page(reads, "show")
 
         assertEquals(listOf("e3", "e4"), page.until { it.episodeIds()?.size == 2 }.episodeIds())
-        assertEquals("s2", page.state.value.season?.id)
+        assertEquals("s2", page.state.value.selectedSeason?.id)
         assertTrue("children s1" !in reads.started, "it waits for the series to know which season")
     }
 
@@ -180,14 +180,67 @@ class WorkPageTest {
         page.chooseSeason("s2")
         runCurrent()
         val switching = page.state.value
-        assertEquals("s2", switching.season?.id)
-        assertEquals("s1", switching.episodesOf)
+        assertEquals("s2", switching.selectedSeason?.id)
+        assertEquals(season1, switching.displayedSeason)
         assertEquals(listOf("e1"), switching.episodeIds())
 
         reads.held.getValue("s2").complete(Unit)
-        val switched = page.until { it.episodesOf == "s2" }
+        val switched = page.until { it.episodes?.seasonId == "s2" }
+        assertEquals(season2, switched.displayedSeason)
         assertEquals(listOf("e3", "e4"), switched.episodeIds())
         assertFalse("children s1" in reads.following, "the last season's episodes stop being read")
+    }
+
+    @Test
+    fun switchingAgainCancelsThePendingSeason() = runTest {
+        reads.held["s2"] = CompletableDeferred()
+        val page = page(reads, "show")
+        page.until { it.episodeIds() == listOf("e1") }
+        page.chooseSeason("s2")
+        runCurrent()
+        page.chooseSeason("s0")
+        runCurrent()
+        reads.held.getValue("s2").complete(Unit)
+        runCurrent()
+        assertEquals(specials, page.state.value.displayedSeason)
+        assertEquals(listOf("e0"), page.state.value.episodeIds())
+        assertFalse("children s2" in reads.following)
+    }
+
+    @Test
+    fun aFailedSwitchRetriesTheChosenSeason() = runTest {
+        val page = page(reads, "show")
+        page.until { it.episodeIds() == listOf("e1") }
+        reads.refused += "s2"
+        page.chooseSeason("s2")
+        val failed = page.until { it.episodes?.problem != null }
+        assertEquals(season2, failed.displayedSeason)
+        assertNull(failed.episodeIds())
+        reads.refused -= "s2"
+        page.retry()
+        assertEquals(listOf("e3", "e4"), page.until { it.episodeIds() != null }.episodeIds())
+    }
+
+    @Test
+    fun removingTheDisplayedSeasonClearsItsEpisodesWhileTheReplacementLoads() = runTest {
+        val page = page(reads, "show")
+        page.until { it.episodeIds() == listOf("e1") }
+        reads.held["s2"] = CompletableDeferred()
+        reads.children["show"] = listOf(season2)
+        reads.changed()
+        runCurrent()
+        assertEquals(season2, page.state.value.displayedSeason)
+        assertNull(page.state.value.episodeIds())
+        assertFalse("children s1" in reads.following)
+
+        reads.children["show"] = emptyList()
+        reads.changed()
+        runCurrent()
+        reads.held.getValue("s2").complete(Unit)
+        runCurrent()
+        assertNull(page.state.value.selectedSeason)
+        assertNull(page.state.value.episodes)
+        assertFalse("children s2" in reads.following)
     }
 
     @Test
@@ -199,7 +252,7 @@ class WorkPageTest {
         assertEquals("show", page.state.value.head?.id, "the series' card shows at once")
         val state = page.until { it.work != null && it.episodeIds() != null }
         assertEquals("show", state.work?.id)
-        assertEquals("s2", state.season?.id)
+        assertEquals("s2", state.selectedSeason?.id)
         assertEquals(listOf("e3", "e4"), state.episodeIds())
         assertTrue("work s2" !in reads.started, "the season's own page isn't read")
     }
@@ -224,7 +277,7 @@ class WorkPageTest {
         val state = page.until { it.work?.id == "show" && it.episodeIds() != null }
 
         assertEquals("show", state.head?.id)
-        assertEquals("s2", state.season?.id)
+        assertEquals("s2", state.selectedSeason?.id)
         assertEquals(listOf("e3", "e4"), state.episodeIds())
         assertEquals("show", state.choice.workId)
     }
@@ -236,9 +289,11 @@ class WorkPageTest {
         runCurrent()
 
         assertTrue("children s2" in reads.started, "the season asked for is read before the seasons say it's there")
+        assertEquals(listOf("e3", "e4"), page.state.value.episodeIds())
+        assertNull(page.state.value.selectedSeason)
         reads.held.getValue("show").complete(Unit)
-        val state = page.until { it.season != null && it.episodeIds() != null }
-        assertEquals("s2", state.season?.id)
+        val state = page.until { it.selectedSeason != null && it.episodeIds() != null }
+        assertEquals("s2", state.selectedSeason?.id)
         assertEquals(listOf("e3", "e4"), state.episodeIds())
     }
 
@@ -246,20 +301,20 @@ class WorkPageTest {
     fun goToSeriesFindsTheSeasonByNumberWithoutItsId() = runTest {
         val page = page(reads, "show", openOn = SeasonRef(null, 0))
 
-        assertEquals("s0", page.until { it.season != null }.season?.id)
+        assertEquals("s0", page.until { it.selectedSeason != null }.selectedSeason?.id)
     }
 
     @Test
     fun theSeasonItOpenedOnStaysAsNextUpMoves() = runTest {
         reads.pages["show"] = show(nextUp = episode("e1", 1, "s1"))
         val page = page(reads, "show")
-        page.until { it.season?.id == "s1" && it.episodeIds() != null }
+        page.until { it.selectedSeason?.id == "s1" && it.episodeIds() != null }
 
         reads.pages["show"] = show(nextUp = episode("e3", 2, "s2"))
         reads.changed()
         page.until { it.work?.series?.nextUp?.id == "e3" }
 
-        assertEquals("s1", page.state.value.season?.id)
+        assertEquals("s1", page.state.value.selectedSeason?.id)
     }
 
     @Test
@@ -268,10 +323,10 @@ class WorkPageTest {
 
         val state = page.until { it.episodeIds() != null }
 
-        assertEquals("s2", state.episodesOf)
+        assertEquals("s2", state.episodes?.seasonId)
         assertEquals(listOf("e3", "e4"), state.episodeIds())
         assertNull(state.seasons)
-        assertNull(state.season)
+        assertNull(state.selectedSeason)
     }
 
     @Test
@@ -329,7 +384,7 @@ class WorkPageTest {
         reads.refused -= "show"
         page.retry()
 
-        assertEquals("s1", page.until { it.season != null }.season?.id)
+        assertEquals("s1", page.until { it.selectedSeason != null }.selectedSeason?.id)
     }
 
     @Test
@@ -405,11 +460,12 @@ class WorkPageTest {
         val session = h.core.restore(home)
 
         val page = session.library.workPage("s2")
-        val state = page.until { it.work != null && it.episodeIds() != null && it.myListId != null }
+        // The requested season's episodes can arrive before the series lists its seasons.
+        val state = page.until { it.work != null && it.seasons is Load.Loaded && it.episodeIds() != null && it.myListId != null }
         page.close()
 
         assertEquals("show", state.work?.id)
-        assertEquals("s2", state.season?.id)
+        assertEquals("s2", state.selectedSeason?.id)
         assertEquals(listOf("e3"), state.episodeIds())
         assertEquals("my", state.myListId)
     }

@@ -615,8 +615,8 @@ private fun EpisodeDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     OverviewSlot(hero, page, head.title, work?.overview, lines = 5, width = EpisodeOverviewWidth)
                     Spacer(Modifier.height(HeroGap))
                     if (e != null) page.state.episodes?.let { state ->
-                        val episodes = state.getOrNull()
-                        val problem = state.problemOrNull()
+                        val episodes = state.items
+                        val problem = state.problem
                         hero.below = cards.takeIf { episodes != null }
                         Text(
                             if (e.seasonNumber == 0) stringResource(R.string.specials) else stringResource(R.string.season_n, e.seasonNumber),

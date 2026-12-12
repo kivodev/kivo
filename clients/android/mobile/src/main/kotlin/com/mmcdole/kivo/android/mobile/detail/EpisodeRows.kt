@@ -69,7 +69,6 @@ import watch.kivo.player.api.models.Credit
 import watch.kivo.player.api.models.ImageRef
 import watch.kivo.player.api.models.Trailer
 import watch.kivo.player.api.models.WorkSummary
-import watch.kivo.player.core.Load
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.runtime
@@ -79,7 +78,8 @@ import watch.kivo.player.core.display.timeLeft
 /** A series' season picker, "Season 1 ▾", then the open season's episodes. */
 internal fun LazyListScope.seasonItems(state: DetailUiState, model: DetailViewModel, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
     val seasons = state.page.seasons?.getOrNull() ?: return
-    val season = state.page.season
+    if (seasons.isEmpty()) return
+    val season = state.page.displayedSeason
     item(key = "seasons") {
         var open by remember { mutableStateOf(false) }
         Row(Modifier.padding(horizontal = space(2), vertical = space(2)).wideWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -99,7 +99,7 @@ internal fun LazyListScope.seasonItems(state: DetailUiState, model: DetailViewMo
                     val unplayed = s.season?.unplayedCount ?: 0
                     Choice(s.id, s.title, if (unplayed > 0) pluralStringResource(R.plurals.mobile_n_unwatched, unplayed, unplayed) else stringResource(R.string.mobile_watched))
                 },
-                season?.id,
+                state.page.selectedSeason?.id,
                 onPick = { it?.let(model.page::chooseSeason) },
                 onDismiss = { open = false },
             )
@@ -119,16 +119,17 @@ internal fun LazyListScope.episodeItems(heading: String, state: DetailUiState, c
 
 /** A season's episodes: rows, or in a wide window a shelf of cards opening on [current], else Next Up. */
 private fun LazyListScope.episodeRows(state: DetailUiState, current: String?, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
-    when (val episodes = state.page.episodes) {
-        is Load.Loaded -> {
+    val episodes = state.page.episodes?.items
+    when {
+        episodes != null -> {
             item(key = "shelf", contentType = "shelf") {
-                if (LocalWide.current) EpisodeShelf(episodes.value, current, current ?: state.page.work?.series?.nextUp?.id, nav, openMenu)
+                if (LocalWide.current) EpisodeShelf(episodes, current, current ?: state.page.work?.series?.nextUp?.id, nav, openMenu)
             }
-            items(episodes.value, key = { "e" + it.id }, contentType = { "episode" }) { episode ->
+            items(episodes, key = { "e" + it.id }, contentType = { "episode" }) { episode ->
                 if (!LocalWide.current) EpisodeRow(episode, episode.id == current, { nav.openWork(episode) }, { openMenu(WorkMenu(episode)) })
             }
         }
-        is Load.Failed -> item(key = "episodesFailed") {
+        state.page.episodes?.problem != null -> item(key = "episodesFailed") {
             Text(stringResource(R.string.mobile_couldnt_load_season), Modifier.padding(space(4)), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         else -> items(3, key = { "skeleton$it" }) { EpisodeSkeleton() }

@@ -2582,6 +2582,18 @@ public final class watch/kivo/player/core/session/SearchState {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class watch/kivo/player/core/session/SeasonEpisodes {
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/util/List;
+	public final fun component3 ()Lwatch/kivo/player/core/RequestProblem;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public final fun getProblem ()Lwatch/kivo/player/core/RequestProblem;
+	public final fun getSeasonId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class watch/kivo/player/core/session/SessionAccount {
 	public static final field Companion Lwatch/kivo/player/core/session/SessionAccount$Companion;
 	public static final field MIN_PASSWORD_LENGTH I
@@ -2796,21 +2808,20 @@ public final class watch/kivo/player/core/session/WorkPageState {
 	public final fun component3 ()Lwatch/kivo/player/core/RequestProblem;
 	public final fun component4 ()Lwatch/kivo/player/core/Load;
 	public final fun component5 ()Lwatch/kivo/player/api/models/WorkSummary;
-	public final fun component6 ()Lwatch/kivo/player/core/Load;
-	public final fun component7 ()Ljava/lang/String;
-	public final fun component8 ()Lwatch/kivo/player/core/player/PlayChoice;
-	public final fun component9 ()Ljava/lang/String;
+	public final fun component6 ()Lwatch/kivo/player/core/session/SeasonEpisodes;
+	public final fun component7 ()Lwatch/kivo/player/core/player/PlayChoice;
+	public final fun component8 ()Ljava/lang/String;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getChoice ()Lwatch/kivo/player/core/player/PlayChoice;
-	public final fun getEpisodes ()Lwatch/kivo/player/core/Load;
-	public final fun getEpisodesOf ()Ljava/lang/String;
+	public final fun getDisplayedSeason ()Lwatch/kivo/player/api/models/WorkSummary;
+	public final fun getEpisodes ()Lwatch/kivo/player/core/session/SeasonEpisodes;
 	public final fun getHead ()Lwatch/kivo/player/api/models/WorkSummary;
 	public final fun getMyListId ()Ljava/lang/String;
 	public final fun getOnMyList ()Z
 	public final fun getPlayed ()Z
 	public final fun getProblem ()Lwatch/kivo/player/core/RequestProblem;
-	public final fun getSeason ()Lwatch/kivo/player/api/models/WorkSummary;
 	public final fun getSeasons ()Lwatch/kivo/player/core/Load;
+	public final fun getSelectedSeason ()Lwatch/kivo/player/api/models/WorkSummary;
 	public final fun getWork ()Lwatch/kivo/player/api/models/WorkDetail;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;

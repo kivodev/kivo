@@ -52,9 +52,6 @@ class WorkPage internal constructor(
     /** The season asked for, by Go to series or by opening a season. */
     private var asked: SeasonRef? = openOn
 
-    /** The season chosen, or the one the page opened on. */
-    private var chosen: String? = null
-
     private var workRead: Job? = null
     private var seasonsRead: Pair<String, Job>? = null
     private var episodesRead: Pair<String, Job>? = null
@@ -76,9 +73,8 @@ class WorkPage internal constructor(
                 work = null,
                 problem = null,
                 seasons = null,
-                season = null,
+                selectedSeason = null,
                 episodes = null,
-                episodesOf = null,
                 choice = PlayChoice(target),
                 myListId = null,
             ),
@@ -93,8 +89,7 @@ class WorkPage internal constructor(
 
     /** Opens the season [id] of a series' page, which then stays open. */
     fun chooseSeason(id: String) {
-        chosen = id
-        reopen()
+        reopen(chosen = id)
     }
 
     /** Plays the version [id]: its tracks are its own, so the track choices go back to the server's. */
@@ -168,33 +163,43 @@ class WorkPage internal constructor(
         seasonsRead = seriesId to scope.launch {
             reads.children(seriesId).collect { load ->
                 if (load == Load.Loading) return@collect
-                show { it.copy(seasons = load) }
-                reopen()
+                if (load is Load.Loaded) reopen(load) else show { it.copy(seasons = load) }
             }
         }
     }
 
-    /**
-     * Opens the season chosen, else, once the seasons are read, the one the
-     * page opens on, which then stays; and reads its episodes.
-     */
-    private fun reopen() {
+    /** Publish the season list, selection and surviving episodes together. */
+    private fun reopen(
+        seasons: Load<List<WorkSummary>>? = state.value.seasons,
+        chosen: String? = state.value.selectedSeason?.id,
+    ) {
         val now = state.value
-        val seasons = now.seasons?.getOrNull() ?: return
-        val open = chosen?.let { id -> seasons.firstOrNull { it.id == id } }
-            ?: Seasons.openSeason(seasons, asked, now.work?.series?.nextUp?.episode, seriesRead = now.work != null || now.problem != null)
-        if (open != null && chosen == null) chosen = open.id
-        if (open != now.season) show { it.copy(season = open) }
-        open?.let { readEpisodes(it.id) }
+        val available = seasons?.getOrNull() ?: return
+        val selected = available.firstOrNull { it.id == chosen }
+            ?: Seasons.openSeason(available, asked, now.work?.series?.nextUp?.episode, seriesRead = now.work != null || now.problem != null)
+        // Keep previous rows during a switch, but discard removed seasons and other seasons' errors.
+        val episodes = now.episodes?.takeIf { row ->
+            row.seasonId == selected?.id || (row.items != null && available.any { it.id == row.seasonId })
+        }
+        show { it.copy(seasons = seasons, selectedSeason = selected, episodes = episodes) }
+        if (selected == null) {
+            episodesRead?.second?.cancel()
+            episodesRead = null
+        } else {
+            readEpisodes(selected.id)
+        }
     }
 
     private fun readEpisodes(seasonId: String) {
+        if (state.value.episodes == null) show { it.copy(episodes = SeasonEpisodes(seasonId)) }
         if (episodesRead?.first == seasonId) return
         episodesRead?.second?.cancel()
-        if (state.value.episodes == null) show { it.copy(episodes = Load.Loading, episodesOf = seasonId) }
         episodesRead = seasonId to scope.launch {
             reads.children(seasonId).collect { load ->
-                if (load != Load.Loading) show { it.copy(episodes = load, episodesOf = seasonId) }
+                if (load != Load.Loading) {
+                    val episodes = SeasonEpisodes(seasonId, load.getOrNull(), load.problemOrNull())
+                    show { it.copy(episodes = episodes) }
+                }
             }
         }
     }
@@ -233,27 +238,33 @@ data class WorkPageState internal constructor(
     val problem: RequestProblem?,
     /** A series' seasons as the server orders them; null for any other work. */
     val seasons: Load<List<WorkSummary>>?,
-    /** The season open on a series' page, once its seasons are read. */
-    val season: WorkSummary?,
-    /**
-     * The open season's episodes, or an episode's own season's; null when
-     * there are none to read. Another season's stay until the next one's
-     * are read, so [episodesOf] says whose they are.
-     */
-    val episodes: Load<List<WorkSummary>>?,
-    /** The season whose episodes [episodes] are. */
-    val episodesOf: String?,
+    /** The picker's selection, even while its episodes load. */
+    val selectedSeason: WorkSummary?,
+    /** The episode rows on a series or episode page. */
+    val episodes: SeasonEpisodes?,
     /** The work with the version and tracks chosen here for its next play. */
     val choice: PlayChoice,
     /** My List's ID, once the lists are read. */
     val myListId: String?,
 ) {
+    /** The season to name above the rows and target with season actions. */
+    val displayedSeason: WorkSummary?
+        get() = seasons?.getOrNull()?.firstOrNull { it.id == episodes?.seasonId } ?: selectedSeason
+
     /** Whether the work is on My List, once its page and the lists are read. */
     val onMyList: Boolean = myListId != null && work?.listIds?.contains(myListId) == true
 
     /** Whether the work is marked played. */
     val played: Boolean = head?.userState?.played == true
 }
+
+/** A season's rows and their owner. Both items and problem are null during the initial read. */
+@ConsistentCopyVisibility
+data class SeasonEpisodes internal constructor(
+    val seasonId: String,
+    val items: List<WorkSummary>? = null,
+    val problem: RequestProblem? = null,
+)
 
 /** What a [WorkPage] reads, from the session's library. */
 internal class WorkPageReads(
