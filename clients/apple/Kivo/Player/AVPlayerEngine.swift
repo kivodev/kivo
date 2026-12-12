@@ -30,9 +30,10 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     /// A seek during loading changes the destination without replacing the item.
     private struct PendingStart {
         var offsetMs: Int64
-        let resume: Bool
+        var resume: Bool
     }
     private var pendingStart: PendingStart?
+    private var seekSequence = 0
     private var reportedReady = false
     private var failed = false
     /// How the play's subtitle shows, as the controller last said; nil for none.
@@ -124,10 +125,12 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     func play() {
+        pendingStart?.resume = true
         player.play()
     }
 
     func pause() {
+        pendingStart?.resume = false
         player.pause()
     }
 
@@ -217,11 +220,13 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     private func seek(_ item: AVPlayerItem, to ms: Int64) {
+        // A completed seek can still be waiting on the main queue when the next one starts.
+        seekSequence += 1
+        let sequence = seekSequence
         player.seek(to: time(ms), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self, weak item] finished in
             guard finished else { return }
             DispatchQueue.main.async {
-                guard let self, let item, item === self.player.currentItem else { return }
-                if let pending = self.pendingStart, pending.offsetMs != ms { return }
+                guard let self, let item, item === self.player.currentItem, sequence == self.seekSequence else { return }
                 self.finishPositioning()
             }
         }

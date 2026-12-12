@@ -124,6 +124,35 @@ final class AVPlayerEngineTests: XCTestCase {
         XCTAssertTrue(engine.paused)
     }
 
+    func testPausingDuringAPartChangeSurvivesAnotherJump() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        defer { engine.unload() }
+        let events = Events()
+        engine.load(play: Self.play("parts", url: url.absoluteString, partCount: 2), events: events)
+        try await until("first part ready", seconds: 60) { events.readyCount == 1 }
+        engine.play()
+        engine.seek(positionMs: 1_250)
+        engine.pause()
+        engine.seek(positionMs: 200)
+        try await until("jump back completed") { events.seekCount == 1 }
+        XCTAssertTrue(engine.paused)
+    }
+
+    func testOnlyTheLatestSeekReportsCompletionOnAReadyItem() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
+        let engine = Self.engine()
+        defer { engine.unload() }
+        let events = Events()
+        engine.load(play: Self.play("seeks", url: url.absoluteString), events: events)
+        try await until("file ready", seconds: 60) { events.readyCount == 1 }
+        engine.seek(positionMs: 100)
+        engine.seek(positionMs: 300)
+        engine.seek(positionMs: 550)
+        try await until("last position") { events.seekCount > 0 && engine.positionMs > 450 }
+        XCTAssertEqual(events.seekCount, 1)
+    }
+
     func testFailedSubtitleLoadDoesNotRetryForTheSameKey() async throws {
         let engine = Self.engine()
         let surface = PlayerSurfaceView(player: engine.player)
