@@ -24,8 +24,9 @@ type run struct {
 	folder catalog.Folder
 	files  files // the names the library's kind catalogues
 	fsys   fs.FS
-	dir    string // where the run starts, or "." for the whole folder
-	full   bool   // whether every directory is listed, changed or not
+	dir    string          // where the run starts, or "." for the whole folder
+	watch  map[string]bool // directories the watcher reported
+	full   bool            // whether every directory is listed, changed or not
 	now    time.Time
 	known  map[string]dbq.ListDirsRow // directories as of the last run
 	kids   map[string][]string        // known directories by parent, sorted
@@ -37,12 +38,23 @@ type run struct {
 	failed int // directories that couldn't be read this run
 }
 
-// scan scans one library. It walks the library's folders, or only the
-// directories the watcher asked for. It then probes the files not probed
+// A sweep always walks the whole library. Watcher requests arriving
+// during the sweep belong to the next direct scan.
+func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
+	return s.scanLibrary(ctx, lib, request{all: true})
+}
+
+func (s *Scanner) scanRequested(ctx context.Context, lib id.ID) (bool, error) {
+	req := s.take(lib)
+	return req.all, s.scanLibrary(ctx, lib, req)
+}
+
+// scanLibrary walks the requested directories, or every folder when
+// req.all is set. It then probes the files not probed
 // at their generation, and asks for their folders to be identified. A
 // folder that can't be reached is left as it is, and the library is
 // scanned again in an hour.
-func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
+func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req request) error {
 	l, err := s.deps.Catalog.Library(ctx, lib)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return nil // the library is being deleted
@@ -50,15 +62,14 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 	if err != nil {
 		return err
 	}
-	dirs := s.take(lib)
 	tasks.Progress(ctx, StepWalk, 0, len(l.Folders))
 	for i, f := range l.Folders {
 		walk := []string{"."}
-		if dirs != nil {
-			walk = dirs[f.ID]
+		if !req.all {
+			walk = slices.Sorted(maps.Keys(req.dirs[f.ID]))
 		}
 		for _, d := range walk {
-			err := s.scanFolder(ctx, f.ID, d)
+			err := s.scanFolder(ctx, f.ID, d, req.dirs[f.ID])
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -78,7 +89,7 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 // below that directory. New and changed files are committed as each
 // directory is listed. Gone files and directory mtimes are committed only
 // at the end, so a crash never marks anything missing.
-func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string) error {
+func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string, watched map[string]bool) error {
 	folder, err := s.deps.Catalog.Folder(ctx, folderID)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return nil // the folder was removed from its library
@@ -96,6 +107,7 @@ func (s *Scanner) scanFolder(ctx context.Context, folderID id.ID, dir string) er
 	}
 	defer closeFolder()
 	r.fsys = fsys
+	r.watch = watched
 	if err := r.reachable(); err != nil {
 		return s.unreachable(ctx, folder, err)
 	}

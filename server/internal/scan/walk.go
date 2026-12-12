@@ -79,9 +79,8 @@ const racyWindow = 2 * time.Second
 // mustList reports whether dir has to be listed rather than only stat'ed.
 func (r *run) mustList(dir string, mtime time.Time) bool {
 	k, ok := r.known[dir]
-	// A partial scan's own directory is listed whatever its mtime: a file
-	// written in place doesn't change it.
-	if r.full || dir == r.dir && dir != "." || !ok || k.Mtime != mtime.UnixMilli() || time.Duration(k.ListedAt-k.Mtime)*time.Millisecond < racyWindow {
+	// A file written in place doesn't change its directory's mtime.
+	if r.full || r.watch[dir] || !ok || k.Mtime != mtime.UnixMilli() || time.Duration(k.ListedAt-k.Mtime)*time.Millisecond < racyWindow {
 		return true
 	}
 	// A subtitles folder's change is a change to the videos beside it.

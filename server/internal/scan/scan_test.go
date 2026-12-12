@@ -190,7 +190,7 @@ func TestCrashMidRunMarksNothingGone(t *testing.T) {
 			crash()
 		}
 	}
-	err := h.s.scanFolder(runCtx, folder, ".")
+	err := h.s.scanFolder(runCtx, folder, ".", nil)
 	fsys.onList = nil
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err %v", err)
@@ -989,7 +989,7 @@ func (h *harness) scanRequests() []string {
 	var out []string
 	for _, req := range h.s.asked {
 		for folder, dirs := range req.dirs {
-			for _, d := range dirs {
+			for d := range dirs {
 				out = append(out, folder.String()+" "+d)
 			}
 		}
@@ -1558,4 +1558,29 @@ func TestUnreachableFolderIsScannedAgainInAnHour(t *testing.T) {
 			t.Fatalf("asked for %v after an hour; want the library", got)
 		}
 	})
+}
+
+func TestLibraryScanListsWatchedDirectory(t *testing.T) {
+	h := newHarness(t)
+	l := h.library(catalog.Movies, "/m")
+	folder, fsys := l.Folders[0].ID, h.folders["/m"]
+	fsys.write("A/a.mkv", "a", old)
+	fsys.write("B/b.mkv", "b", old)
+	h.scanLibrary(l.ID)
+	for _, first := range []bool{true, false} {
+		if first {
+			h.s.askAll(l.ID)
+		}
+		if err := h.s.RequestDir(ctx, folder, "A"); err != nil {
+			t.Fatal(err)
+		}
+		if !first {
+			h.s.askAll(l.ID)
+		}
+		fsys.resetCounts()
+		h.scanLibrary(l.ID)
+		if lists, _ := fsys.counts(); lists != 1 {
+			t.Fatalf("library requested first = %v: listed %d directories, want only A", first, lists)
+		}
+	}
 }

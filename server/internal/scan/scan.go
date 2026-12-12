@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"slices"
 	"sync"
 	"time"
 
@@ -30,14 +29,14 @@ type Scanner struct {
 	foldersChanged  chan struct{} // buffered 1; signals that a library's folders were added or removed
 
 	mu    sync.Mutex
-	asked map[id.ID]*request // what each library's next scan covers
+	asked map[id.ID]request // what each library's next scan covers
 }
 
 // request is what a library's next scan covers: every folder, or only the
 // directories the watcher saw change, keyed by folder.
 type request struct {
 	all  bool
-	dirs map[id.ID][]string
+	dirs map[id.ID]map[string]bool // list these even when their mtimes are unchanged
 }
 
 // Options configures a Scanner.
@@ -99,7 +98,7 @@ func New(db *store.DB, d Deps, opt Options) *Scanner {
 	return &Scanner{
 		db: db, q: dbq.New(db.Reader()), deps: d, opt: opt,
 		newNotifier: newFSNotifier, watchingChanged: make(chan struct{}, 1), foldersChanged: make(chan struct{}, 1),
-		asked: map[id.ID]*request{},
+		asked: map[id.ID]request{},
 	}
 }
 
@@ -127,7 +126,8 @@ const (
 func (s *Scanner) Tasks() []tasks.Task {
 	return []tasks.Task{
 		{Name: TaskScanLibraries, Schedule: tasks.Every(rescanEvery), Work: tasks.Items{
-			Pending: s.libraries, Do: s.scan, Limit: func(config.Settings) int { return 2 },
+			Pending: s.libraries, Do: s.scan, DoRequested: s.scanRequested,
+			Limit:     func(config.Settings) int { return 2 },
 			Uncounted: true, Failed: s.failed, Retry: s.retry}},
 		{Name: taskPruneGone, Schedule: tasks.Nightly, Work: tasks.Func(s.pruneGone)},
 	}
@@ -156,7 +156,9 @@ func (s *Scanner) Resume(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("find scans to resume: %w", err)
 	}
-	s.deps.Tasks.Enqueue(TaskScanLibraries, libs...)
+	for _, lib := range libs {
+		s.askAll(lib)
+	}
 	return nil
 }
 
@@ -257,14 +259,14 @@ func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) erro
 	}
 	s.mu.Lock()
 	req := s.asked[r.Library]
-	if req == nil {
-		req = &request{dirs: map[id.ID][]string{}}
-		s.asked[r.Library] = req
+	if req.dirs == nil {
+		req.dirs = make(map[id.ID]map[string]bool)
 	}
-	// A scan of every folder already covers dir.
-	if !req.all && !slices.Contains(req.dirs[folder], dir) {
-		req.dirs[folder] = append(req.dirs[folder], dir)
+	if req.dirs[folder] == nil {
+		req.dirs[folder] = make(map[string]bool)
 	}
+	req.dirs[folder][dir] = true
+	s.asked[r.Library] = req
 	s.mu.Unlock()
 	s.deps.Tasks.Enqueue(TaskScanLibraries, r.Library)
 	return nil
@@ -273,28 +275,30 @@ func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) erro
 // askAll asks for a scan of every folder of a library.
 func (s *Scanner) askAll(lib id.ID) {
 	s.mu.Lock()
-	s.asked[lib] = &request{all: true}
+	req := s.asked[lib]
+	req.all = true
+	s.asked[lib] = req
 	s.mu.Unlock()
 	s.deps.Tasks.Enqueue(TaskScanLibraries, lib)
 }
 
-// take removes and returns what a library's scan covers: the directories
-// asked for, keyed by folder, or nil for every folder.
-func (s *Scanner) take(lib id.ID) map[id.ID][]string {
+// Resume a whole library when the runner has no specific request,
+// for example when retrying failed probes.
+func (s *Scanner) take(lib id.ID) request {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	req := s.asked[lib]
+	req, ok := s.asked[lib]
 	delete(s.asked, lib)
-	if req == nil || req.all {
-		return nil
+	if !ok {
+		req.all = true
 	}
-	return req.dirs
+	return req
 }
 
 // askLater asks for a scan of a library after d, such as when a folder
 // can't be reached.
 func (s *Scanner) askLater(lib id.ID, d time.Duration) {
-	time.AfterFunc(d, func() { s.deps.Tasks.Enqueue(TaskScanLibraries, lib) })
+	time.AfterFunc(d, func() { s.askAll(lib) })
 }
 
 // failed lists the files that failed to probe at their generation.

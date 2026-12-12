@@ -115,6 +115,11 @@ func (w *items) needsRefillLocked(p *pass) bool {
 	if p == nil || len(p.remaining) != 0 {
 		return false
 	}
+	// Read the first list immediately so other items can start. Before
+	// reading again, let direct requests report which items they covered.
+	if w.DoRequested != nil && p.remaining != nil {
+		return len(w.busy) == 0 && len(w.queue.ids) == 0
+	}
 	for _, it := range w.busy {
 		if it.pass == p {
 			return false
@@ -139,7 +144,7 @@ func (w *items) takeLocked(p *pass) *item {
 }
 
 // refillLocked sets a pass's next list from what Pending read, less the
-// items in flight, enqueued, or already done this pass. If nothing new is
+// items already attempted or claimed in full. If nothing new is
 // left, the pass ends and so does the run, which refillLocked returns.
 func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 	w := t.items
@@ -151,7 +156,9 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 		w.pass = nil // a later tick begins another pass
 		return nil
 	}
-	list = slices.DeleteFunc(list, func(i id.ID) bool { return p.skip[i] || w.busy[i] != nil || w.queue.present[i] })
+	list = slices.DeleteFunc(list, func(i id.ID) bool {
+		return p.skip[i] || (w.DoRequested == nil && (w.busy[i] != nil || w.queue.present[i]))
+	})
 	if len(list) == 0 {
 		w.pass = nil
 		return t.endOpenLocked()
@@ -175,14 +182,23 @@ func (r *Runner) limit(t *task) int {
 
 // do runs one item outside the lock, then settles it or queues its repeat.
 func (r *Runner) do(t *task, it *item) {
-	err := guard(it.ctx, func() error { return t.items.Do(it.ctx, it.id) }, "task", t.Name, "item", it.id)
+	w := t.items
+	requested := it.pass == nil && w.DoRequested != nil
+	whole := !requested
+	err := guard(it.ctx, func() error {
+		if requested {
+			var err error
+			whole, err = w.DoRequested(it.ctx, it.id)
+			return err
+		}
+		return w.Do(it.ctx, it.id)
+	}, "task", t.Name, "item", it.id)
 	cancelled := it.ctx.Err() != nil
 	settled := err == nil && !cancelled
 	it.cancel()
 	r.mu.Lock()
-	w := t.items
 	delete(w.busy, it.id)
-	if p := w.pass; p != nil && !t.runRequested && (it.pass == nil || it.pass == p) {
+	if p := w.pass; whole && p != nil && !t.runRequested && (it.pass == nil || it.pass == p) {
 		p.skip[it.id] = true
 		if t.open != nil && settled {
 			t.open.done++
