@@ -11,6 +11,7 @@ import SwiftUI
 struct SignInView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.kivoPalette) private var palette
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: SignInModel?
     let saved: SavedServer?
 
@@ -41,6 +42,10 @@ struct SignInView: View {
             if model == nil { model = SignInModel(app: app, saved: saved) }
             await model?.discover()
         }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, let model, case .findServer = model.step, model.discovered.isEmpty else { return }
+            Task { await model.refreshDiscovery() }
+        }
         .onDisappear { model?.stopDiscovering() }
     }
 }
@@ -48,6 +53,7 @@ struct SignInView: View {
 private struct FindServerForm: View {
     @Bindable var model: SignInModel
     @Environment(\.kivoPalette) private var palette
+    @FocusState private var addressFocused: Bool
     @State private var scanning = false
 
     var body: some View {
@@ -86,6 +92,9 @@ private struct FindServerForm: View {
                 } else if model.discovered.isEmpty {
                     Text("No servers found. Enter the address, or find it on a signed-in device under Settings › Link a device.")
                         .foregroundStyle(palette.textMuted)
+                    Button(String(localized: "Search again")) {
+                        Task { await model.refreshDiscovery() }
+                    }
                 }
             } header: {
                 Text("On this network")
@@ -98,6 +107,7 @@ private struct FindServerForm: View {
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .focused($addressFocused)
                     .submitLabel(.continue)
                     .onSubmit { Task { await model.connect() } }
                 Button("Continue") { Task { await model.connect() } }
@@ -118,12 +128,17 @@ private struct FindServerForm: View {
                 Section { Text(message).foregroundStyle(palette.danger) }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(model.busy)
         .overlay { if model.busy { ProgressView() } }
         // The lockup above the title, at the leading edge, as on the web.
         .toolbar {
             ToolbarItem(placement: .topBarLeading) { KivoLockup() }
                 .kivoPlainBackground()
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(String(localized: "Done")) { addressFocused = false }
+            }
         }
         .sheet(isPresented: $scanning) {
             NavigationStack {
@@ -191,6 +206,7 @@ private struct PasswordForm: View {
                 Text("Approve a code on a device that's signed in.")
             }
         }
+        .scrollDismissesKeyboard(.interactively)
         .disabled(model.busy)
         .overlay { if model.busy { ProgressView() } }
         .navigationDestination(isPresented: $model.linking) {
@@ -200,8 +216,11 @@ private struct PasswordForm: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button(String(localized: "Change server")) { model.back() }
             }
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button(String(localized: "Done")) { focus = nil }
+            }
         }
-        .onAppear { focus = .username }
     }
 }
 

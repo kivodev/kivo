@@ -12,7 +12,7 @@ struct UserStateMenuItems: View {
         // that fails leaves it as it was, and the app says why.
         Button {
             Haptics.success()
-            server.session.library.marks.setPlayed(workId: work.id, played: !played)
+            server.session.workActions.setPlayed(workId: work.id, played: !played)
         } label: {
             Label(Words.markPlayed(!played, kind: work.kind), systemImage: played ? "eye.slash" : "checkmark.circle")
         }

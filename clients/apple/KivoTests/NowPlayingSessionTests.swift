@@ -15,6 +15,7 @@ final class NowPlayingSessionTests: XCTestCase {
     private var server: StubServer!
     private var session: KivoSession!
     private var book: BookPlayer!
+    private var videoCommands: RemoteCommands?
 
     nonisolated private static func answer(_ request: StubServer.Request) -> (Int, String) {
         switch request.path {
@@ -38,6 +39,7 @@ final class NowPlayingSessionTests: XCTestCase {
     }
 
     override func tearDown() async throws {
+        videoCommands = nil
         book.close()
         session.close()
         server.stop()
@@ -46,6 +48,7 @@ final class NowPlayingSessionTests: XCTestCase {
     func testABookAfterAVideoIsTheActiveNowPlayingWithItsCommands() async throws {
         var video: MPNowPlayingSession? = playVideo()
         try await until("the video active") { video?.isActive == true }
+        videoCommands = nil
         video = nil
 
         book.play("w1")
@@ -78,7 +81,7 @@ final class NowPlayingSessionTests: XCTestCase {
     private func playVideo() -> MPNowPlayingSession {
         let video = MPNowPlayingSession(players: [AVPlayer()])
         video.automaticallyPublishesNowPlayingInfo = true
-        _ = RemoteCommands.setUp(video.remoteCommandCenter, for: .video) { _, _ in .success }
+        videoCommands = RemoteCommands(video.remoteCommandCenter, for: .video) { _, _ in .success }
         video.becomeActiveIfPossible { _ in }
         return video
     }

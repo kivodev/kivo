@@ -49,6 +49,14 @@ sealed class RequestProblem {
         val problem: Problem?,
     ) : RequestProblem()
 
+    /**
+     * Plain HTTP sign-in couldn't prove the server is on its local network
+     * (for example, over a VPN whose range isn't in Local Networks).
+     */
+    data object Untrusted : RequestProblem() {
+        override val code: String get() = "untrustedAddress"
+    }
+
     /** Something other than the server failed, such as an answer the app couldn't read. */
     data object Unexpected : RequestProblem() {
         override val code: String get() = "unknown"
@@ -62,6 +70,7 @@ sealed class RequestProblem {
                 error.status == 401 && (error.problem == null || error.code == SignedOut.code) -> SignedOut
                 else -> Refused(error.status, error.code, error.problem?.message, error.problem)
             }
+            is UntrustedSignIn -> Untrusted
             is IOException -> Unreachable
             else -> Unexpected
         }
@@ -70,6 +79,9 @@ sealed class RequestProblem {
         private val GATEWAY_DOWN = 502..504
     }
 }
+
+/** Sign-in over plain HTTP couldn't prove the server is on its local network ([RequestProblem.Untrusted]). */
+internal class UntrustedSignIn : Exception("this server can't be signed in to over plain HTTP from this network")
 
 /**
  * The codes the apps act on themselves rather than word as any other: a

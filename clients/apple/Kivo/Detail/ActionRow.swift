@@ -198,7 +198,7 @@ struct UserStateButtons: View {
             guard let myListId else { return }
             Haptics.success()
             askedOnList = !onMyList
-            server.session.library.marks.setOnList(listId: myListId, workId: work.id, on: !onMyList)
+            server.session.workActions.setOnList(listId: myListId, workId: work.id, on: !onMyList)
         } label: {
             Image(systemName: Symbols.myList(onMyList))
                 .roundButtonSymbol()
@@ -213,7 +213,7 @@ struct UserStateButtons: View {
         Button {
             Haptics.success()
             askedPlayed = !played
-            server.session.library.marks.setPlayed(workId: work.id, played: !played)
+            server.session.workActions.setPlayed(workId: work.id, played: !played)
         } label: {
             Image(systemName: Symbols.watched(played))
                 .roundButtonSymbol()

@@ -68,12 +68,12 @@ struct PlayerMenus: Equatable {
     @MainActor
     init(_ playback: VideoPlayback) {
         guard let version = playback.version else { return }
-        let audio = version.tracks.filter { $0.type == .audio && playback.offers($0) }
+        let audio = playback.options?.audioTracks ?? []
         if audio.count > 1 {
             self.audio = audio.map { Choice(id: $0.id, title: $0.pickerName.name, detail: $0.pickerName.note, chosen: $0.id == playback.audioTrackId) }
         }
         boost = playback.dialogueBoost?.enabled
-        let subtitles = version.tracks.filter { $0.type == .subtitle && playback.offers($0) }
+        let subtitles = playback.options?.subtitleTracks ?? []
         searches = playback.searchesSubtitles
         if !subtitles.isEmpty || searches {
             self.subtitles = [Choice(id: SUBTITLES_OFF, title: String(localized: "Off"), chosen: playback.subtitle == SUBTITLES_OFF)]
@@ -81,7 +81,7 @@ struct PlayerMenus: Equatable {
         }
         if !playback.offline {
             let current = playback.quality
-            qualities = playback.qualities.map { option in
+            qualities = (playback.options?.qualities ?? []).map { option in
                 Choice(
                     id: option.quality.key,
                     title: playback.display.quality(option: option, sourceBps: version.bitrateBps),
@@ -89,8 +89,8 @@ struct PlayerMenus: Equatable {
                     enabled: option.allowedUnder(capBps: playback.limitBps.map { KotlinLong(value: $0) })
                 )
             }
-            if let work = playback.work, work.versions.count > 1 {
-                versions = work.versions.map { Choice(id: $0.id, title: $0.name, detail: Display.app.size(bytes: $0.sizeBytes), chosen: $0.id == version.id) }
+            if let available = playback.options?.versions, available.count > 1 {
+                versions = available.map { Choice(id: $0.id, title: $0.name, detail: Display.app.size(bytes: $0.sizeBytes), chosen: $0.id == version.id) }
             }
         }
     }
@@ -367,7 +367,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             var settings: [UIMenuElement] = []
             if !menus.qualities.isEmpty {
                 settings.append(UIMenu(title: String(localized: "Quality"), children: choices(menus.qualities) { key in
-                    if let option = playback.qualities.first(where: { $0.quality.key == key }) { playback.chooseQuality(option) }
+                    if let option = playback.options?.qualities.first(where: { $0.quality.key == key }) { playback.chooseQuality(option) }
                 }))
             }
             if !menus.versions.isEmpty {

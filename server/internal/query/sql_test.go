@@ -115,7 +115,7 @@ func canonicalFilter(t *testing.T) string {
 	return squeeze(group(sql, i+len("EXISTS ")))
 }
 
-// checkCompiledFilter checks that a statement a WorkQuery compiled to
+// checkCompiledFilter checks that a statement a work query compiled to
 // carries the Viewer predicate on every read of the works it selects from,
 // once each, before any cap or page is cut.
 //
@@ -173,7 +173,7 @@ func checkCompiledFilter(t *testing.T, canonical, sql string) {
 // TestViewerFilter checks that every statement carries the Viewer
 // predicate behind a "-- viewer-filter" marker, and every copy of it is the
 // same as WorkSummary's (or, for the statements that list libraries, as
-// Libraries'). The statements a WorkQuery compiles to, a library grid's
+// Libraries'). The statements a work query compiles to, a library grid's
 // among them, carry it in the form checkCompiledFilter checks.
 func TestViewerFilter(t *testing.T) {
 	stmts := own()

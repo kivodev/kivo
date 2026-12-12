@@ -37,7 +37,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// Picture in Picture's handler, told once the player's screen is back.
     @ObservationIgnored private var restoring: ((Bool) -> Void)?
     @ObservationIgnored private var nowPlaying: MPNowPlayingSession?
-    @ObservationIgnored private var commands: [(MPRemoteCommand, Any)] = []
+    @ObservationIgnored private var commands: RemoteCommands?
     @ObservationIgnored private var externalObservation: NSKeyValueObservation?
 
     init(_ choice: PlayChoice, at positionMs: Int64?, downloadId: String?, server: ServerModel) {
@@ -77,7 +77,6 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var offline: Bool { playback.offline }
     var work: WorkDetail? { playback.work }
     var next: WorkDetail? { playback.next }
-    var qualities: [QualityOption] { playback.qualities }
     var previews: ScrubPreviews? { playback.previews }
     var marker: SkipMarker? { playback.marker }
     var upNext: UpNext { playback.upNext }
@@ -96,7 +95,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var chapters: [Chapter] { playback.chapters }
     var dialogueBoost: DialogueBoost? { playback.dialogueBoost }
     var streamFacts: StreamFacts? { playback.streamFacts }
-    var handoff: (choice: PlayChoice, positionMs: Int64)? { playback.handoff }
+    var options: PlaybackOptions? { playback.options }
     var title: String { playback.title }
     var subtitleLine: String? { playback.subtitleLine }
     var searchesSubtitles: Bool { playback.searchesSubtitles }
@@ -104,7 +103,11 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// Casting, which the top bar's Cast button connects.
     var cast: CastModel { server.cast }
 
-    func offers(_ track: Track) -> Bool { playback.offers(track) }
+    func handOffToCast() -> Bool {
+        guard let player = playback.player else { return false }
+        return cast.handOff(player)
+    }
+
     func read(_ url: String) async throws -> Data { try await playback.read(url) }
     func endsAt(from now: Date) -> String? { playback.endsAt(from: now) }
 
@@ -157,11 +160,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         pictureInPicture?.stopPictureInPicture()
         restoring?(false)
         restoring = nil
-        for (command, target) in commands {
-            command.isEnabled = false
-            command.removeTarget(target)
-        }
-        commands = []
+        commands = nil
         playback.close()
         nowPlaying = nil
     }
@@ -214,7 +213,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     private func setUpNowPlaying() {
         let session = MPNowPlayingSession(players: [engine.player])
         session.automaticallyPublishesNowPlayingInfo = true
-        commands = RemoteCommands.setUp(session.remoteCommandCenter, for: .video) { [weak self] action, event in
+        commands = RemoteCommands(session.remoteCommandCenter, for: .video) { [weak self] action, event in
             guard let player = self?.playback.player else { return .success }
             switch action {
             case .play: player.resume()

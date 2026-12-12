@@ -7,25 +7,25 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 )
 
-func (h *handlers) ListCurrentUserPlayEvents(ctx context.Context, req gen.ListCurrentUserPlayEventsRequestObject) (gen.ListCurrentUserPlayEventsResponseObject, error) {
+func (h *personalHandlers) ListCurrentUserPlayEvents(ctx context.Context, req gen.ListCurrentUserPlayEventsRequestObject) (gen.ListCurrentUserPlayEventsResponseObject, error) {
 	pg, err := pagingOf(req.Params.After, req.Params.Limit)
 	if err != nil {
 		return nil, err
 	}
 	v := callerOf(ctx).viewer
-	p, err := h.deps.Query.History(ctx, v, v.User(), query.Cursor(pg.after), pg.limit)
+	p, err := h.query.History(ctx, v, v.User(), query.Cursor(pg.after), pg.limit)
 	if err != nil {
 		return nil, err
 	}
 	return gen.ListCurrentUserPlayEvents200JSONResponse(playEventFeed(p)), nil
 }
 
-func (h *handlers) ListPlayEvents(ctx context.Context, req gen.ListPlayEventsRequestObject) (gen.ListPlayEventsResponseObject, error) {
+func (h *personalHandlers) ListPlayEvents(ctx context.Context, req gen.ListPlayEventsRequestObject) (gen.ListPlayEventsResponseObject, error) {
 	pg, err := pagingOf(req.Params.After, req.Params.Limit)
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.deps.Query.History(ctx, callerOf(ctx).viewer, deref(req.Params.UserID), query.Cursor(pg.after), pg.limit)
+	p, err := h.query.History(ctx, callerOf(ctx).viewer, deref(req.Params.UserID), query.Cursor(pg.after), pg.limit)
 	if err != nil {
 		return nil, err
 	}

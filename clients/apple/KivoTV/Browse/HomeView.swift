@@ -74,7 +74,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .task {
-            for await load in server.session.library.home() {
+            for await load in server.session.home.feed() {
                 if let read = load.getOrNull() {
                     failure = nil
                     if home != read { home = read }

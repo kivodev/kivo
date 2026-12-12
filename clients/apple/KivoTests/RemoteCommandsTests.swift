@@ -69,24 +69,27 @@ final class RemoteCommandsTests: XCTestCase {
         for kind in [RemoteCommands.Kind.book, .video] {
             let session = MPNowPlayingSession(players: [AVPlayer()])
             let center = session.remoteCommandCenter
-            let answered = RemoteCommands.setUp(center, for: kind) { _, _ in .success }
+            let commands = RemoteCommands(center, for: kind) { _, _ in .success }
 
             XCTAssertEqual(center.skipBackwardCommand.preferredIntervals, [10])
             XCTAssertEqual(center.skipForwardCommand.preferredIntervals, [30])
-            XCTAssertEqual(answered.count, RemoteCommands.actions(kind).count)
             for command in RemoteCommands.Command.allCases {
                 let answers = RemoteCommands.actions(kind)[command] != nil
                 XCTAssertEqual(command.of(center).isEnabled, answers, "\(kind) \(command)")
             }
-            for (command, target) in answered { command.removeTarget(target) }
+            withExtendedLifetime(commands) {}
         }
     }
 
-    func testABookLoadsWithItsCommandsOff() {
+    func testBookCommandsStartDisabledAndAreRemovedOnRelease() {
         let session = MPNowPlayingSession(players: [AVPlayer()])
         let center = session.remoteCommandCenter
-        let answered = RemoteCommands.setUp(center, for: .book, enabled: false) { _, _ in .success }
-        XCTAssertTrue(answered.allSatisfy { !$0.0.isEnabled })
-        for (command, target) in answered { command.removeTarget(target) }
+        var commands: RemoteCommands? = RemoteCommands(center, for: .book, enabled: false) { _, _ in .success }
+        let all = RemoteCommands.Command.allCases.map { $0.of(center) }
+        XCTAssertTrue(all.allSatisfy { !$0.isEnabled })
+        commands?.setEnabled(true)
+        XCTAssertTrue(all.allSatisfy { $0.isEnabled })
+        commands = nil
+        XCTAssertTrue(all.allSatisfy { !$0.isEnabled })
     }
 }

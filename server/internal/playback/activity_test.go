@@ -10,15 +10,15 @@ import (
 // local. A fallback replacing a play doesn't count as another start.
 func TestPlayStartedActivity(t *testing.T) {
 	f := newFixture(t, 0)
-	m := f.movie("Ronin", "mkv", 1)
+	m := f.Movie("Ronin", "mkv", 1)
 	st, err := f.start(m.Work, lan)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.svc.Fallback(ctx, f.p, f.v, st.ID, FailReport{Code: "mediaDecodeError"}); err != nil {
+	if _, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, st.ID, FailReport{Code: "mediaDecodeError"}); err != nil {
 		t.Fatal(err)
 	}
-	got, _, err := f.activity.List(ctx, activity.GroupPlays, activity.Position{}, 10)
+	got, _, err := f.Activity.List(ctx, activity.GroupPlays, activity.Position{}, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

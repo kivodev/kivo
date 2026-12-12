@@ -36,7 +36,7 @@ final class VideoPlayback {
     var work: WorkDetail? { shown?.value.work }
     /// The next episode, for up next: none without the server unless it's downloaded.
     var next: WorkDetail? { shown?.value.next }
-    var qualities: [QualityOption] { shown?.value.qualities ?? [] }
+    var options: PlaybackOptions? { shown?.value.options }
     var previews: ScrubPreviews? { shown?.value.previews }
     /// What shows over the video by the core's timed rules: the controls, Skip and up next.
     var ui: PlayerUi? { shown?.value.ui }
@@ -166,19 +166,6 @@ final class VideoPlayback {
                 convertedFrom: downloadSource?.convertedFrom
             )
         }
-    }
-
-    /// A download has the tracks it kept, which play from its files; the server's play, every track.
-    func offers(_ track: Track) -> Bool {
-        guard offline, let play else { return true }
-        return play.tracks.contains { $0.trackId == track.id && ($0.selected?.boolValue == true || $0.delivery != nil) }
-    }
-
-    /// Where the play is, to carry on from elsewhere: the work, its version and tracks, and the position.
-    var handoff: (choice: PlayChoice, positionMs: Int64)? {
-        guard let play else { return nil }
-        let choice = PlayChoice(workId: workId, versionId: play.versionId, audioTrackId: audioTrackId, subtitleTrackId: subtitle)
-        return (choice, player?.positionMs() ?? Int64(state?.positionMs ?? 0))
     }
 
     /// Reads a subtitle file or font the play names: a download's from its

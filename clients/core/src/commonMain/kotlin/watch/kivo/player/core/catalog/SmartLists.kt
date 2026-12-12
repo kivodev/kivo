@@ -25,6 +25,14 @@ object SmartLists {
     /** The field the Libraries row saves its choice under. */
     const val LIBRARY_FIELD = "library"
 
+    /** Known kinds in catalog order. */
+    fun offeredKinds(fields: List<WorkField>): List<WorkKind> = fields.flatMap { it.kinds }.distinct() - WorkKind.Unknown
+
+    /** Retain a rule's existing field even after changing kinds. Libraries have their own picker. */
+    fun offeredFields(fields: List<WorkField>, kinds: List<WorkKind>, kept: String?): List<WorkField> = fields.filter { field ->
+        field.field == kept || (field.field != LIBRARY_FIELD && field.kinds.any { it in kinds })
+    }
+
     /** A draft of [query] named [name], or of a new list when null. */
     fun draft(name: String, query: WorkQuery?, fields: List<WorkField>): SmartListDraft {
         val base = SmartListDraft(name, query?.kinds ?: NEW_LIST_KINDS, sort = query?.sort.orEmpty(), maxWorks = query?.maxWorks)
@@ -182,6 +190,8 @@ data class RuleDraft(
         return copy(op = op.op, arity = op.arity, values = if (sameShape) values else slots(op.arity))
     }
 
+    fun togglingValue(value: String): RuleDraft = withValues(if (value in values) values.filterNot { it == value } else values + value)
+
     fun withValues(values: List<String>): RuleDraft = copy(values = values)
 
     private fun validValue(value: String): Boolean = when {
@@ -190,6 +200,12 @@ data class RuleDraft(
         type == WorkFieldType.Date -> isValidDate(value)
         else -> value.isNotBlank()
     }
+}
+
+/** A native picker supplies the localized label. A null field denotes Random. */
+class SmartListSort internal constructor(val field: WorkField?, val direction: SortDirection) {
+    val key = if (field == null) SortKey(SmartLists.RANDOM_SORT) else SortKey(field.field, direction)
+    val tag = if (field == null) SmartLists.RANDOM_SORT else "${field.field}:${direction.value}"
 }
 
 /** A group of rules the root holds. */
@@ -218,6 +234,9 @@ data class SmartListDraft(
     val isReady: Boolean
         get() = name.isNotBlank() && kinds.isNotEmpty() && (rules + groups.flatMap { it.rules }).all { it.isComplete }
 
+    /** An empty selection clears the count without querying the server. */
+    val previewQuery: WorkQuery? get() = if (kinds.isEmpty()) null else query
+
     /** The query of the complete rules, for the count and for saving. */
     val query: WorkQuery
         get() {
@@ -238,6 +257,29 @@ data class SmartListDraft(
     fun showing(kinds: List<WorkKind>): SmartListDraft = copy(kinds = kinds)
 
     fun inLibraries(libraries: Set<String>): SmartListDraft = copy(libraries = libraries)
+
+    fun togglingKind(kind: WorkKind, offered: List<WorkKind>): SmartListDraft =
+        showing(offered.filter { (it in kinds) != (it == kind) })
+
+    fun togglingLibrary(id: String): SmartListDraft = inLibraries(if (id in libraries) libraries - id else libraries + id)
+
+    fun sortTag(fields: List<WorkField>): String {
+        val key = sort.firstOrNull() ?: return "title:asc"
+        if (key.field == SmartLists.RANDOM_SORT) return key.field
+        val direction = key.direction ?: fields.firstOrNull { it.field == key.field }?.defaultDirection ?: SortDirection.Asc
+        return "${key.field}:${direction.value}"
+    }
+
+    /** Keep the saved sort after a kind change and offer each field's default direction first. */
+    fun sortChoices(fields: List<WorkField>): List<SmartListSort> = buildList {
+        for (field in SmartLists.offeredFields(fields, kinds, sort.firstOrNull()?.field ?: "title")) {
+            if (!field.sortable) continue
+            val first = field.defaultDirection ?: SortDirection.Asc
+            add(SmartListSort(field, first))
+            add(SmartListSort(field, if (first == SortDirection.Asc) SortDirection.Desc else SortDirection.Asc))
+        }
+        add(SmartListSort(null, SortDirection.Asc))
+    }
 
     fun sorted(sort: List<SortKey>): SmartListDraft = copy(sort = sort)
 

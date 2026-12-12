@@ -34,7 +34,7 @@ enum TopShelf {
     /// Reads Continue Watching from [session] and keeps it for Top Shelf; a
     /// server that doesn't answer leaves it as it was.
     static func publish(_ session: KivoSession, artwork: ArtworkSource) async {
-        guard let home = await session.library.home(kind: .continueWatching).answer(), let folder = TopShelfItems.folder else { return }
+        guard let home = await session.home.feed(kind: .continueWatching).answer(), let folder = TopShelfItems.folder else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var items: [TopShelfItem] = []
         for work in shelved(home) {

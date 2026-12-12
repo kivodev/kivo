@@ -146,11 +146,6 @@ SELECT count(*) FROM list WHERE user_id = @user_id;
 -- name: GetList :one
 SELECT id, built_in, query IS NOT NULL AS smart FROM list WHERE id = @id AND user_id = @user_id;
 
--- name: MovePersonInListQueries :exec
--- A person merged into another keeps the rules that name them.
-UPDATE list SET query = replace(query, CAST(@from AS TEXT), CAST(@into AS TEXT))
-WHERE query LIKE '%' || CAST(@from AS TEXT) || '%';
-
 -- name: SetListQuery :exec
 UPDATE list SET query = @query WHERE id = @id;
 
@@ -163,8 +158,9 @@ UPDATE list SET sort = @sort WHERE id = @id;
 -- name: DeleteList :exec
 DELETE FROM list WHERE id = @id;
 
--- name: SavedListQueries :many
-SELECT id, query FROM list WHERE query IS NOT NULL;
+-- name: SmartListsForPersonMerge :many
+-- IDs in saved JSON are UUID strings. Only parse lists containing this ID.
+SELECT id, query FROM list WHERE query LIKE '%' || CAST(@person AS TEXT) || '%';
 
 -- name: AddToList :exec
 -- The work goes first in the list's custom order, before its lowest

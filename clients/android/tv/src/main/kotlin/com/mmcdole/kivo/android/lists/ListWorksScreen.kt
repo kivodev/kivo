@@ -53,7 +53,7 @@ internal val tvWorkKinds = setOf(WorkKind.Movie, WorkKind.Series, WorkKind.Episo
 
 /** An open list as a grid, its pages read again in place as the list changes. */
 class ListWorksViewModel(session: ServerSession, listId: String) : ViewModel() {
-    val paged = session.session.library.pagedListWorks(listId, tvWorkKinds.toList())
+    val paged = session.session.lists.grid(listId, tvWorkKinds.toList())
 
     /** Reads the grid again, after its first page failed. */
     fun retry() {
@@ -77,7 +77,7 @@ private val HeadingPadding = PaddingValues(start = 24.dp, top = 39.5.dp, end = S
 fun ListWorksScreen(session: ServerSession, listId: String, name: String, navigator: Navigator) {
     val model = viewModel(key = listId) { ListWorksViewModel(session, listId) }
     val pages by model.paged.state.collectAsStateWithLifecycle()
-    val lists by remember(session) { session.session.library.lists() }.collectAsStateWithLifecycle(Load.Loading)
+    val lists by remember(session) { session.session.lists.all() }.collectAsStateWithLifecycle(Load.Loading)
     val failed = pages.problem
     if (failed != null) {
         Failed(failed, session.session.baseUrl, model::retry, session.graph::changeServer)
