@@ -126,7 +126,7 @@ const (
 func (s *Scanner) Tasks() []tasks.Task {
 	return []tasks.Task{
 		{Name: TaskScanLibraries, Schedule: tasks.Every(rescanEvery), Work: tasks.Items{
-			Pending: s.libraries, Do: s.scan, DoRequested: s.scanRequested,
+			Pending: s.libraries, Do: s.scan, DoRequested: s.scanRequested, Discard: s.discard,
 			Limit:     func(config.Settings) int { return 2 },
 			Uncounted: true, Failed: s.failed, Retry: s.retry}},
 		{Name: taskPruneGone, Schedule: tasks.Nightly, Work: tasks.Func(s.pruneGone)},
@@ -274,25 +274,43 @@ func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) erro
 
 // askAll asks for a scan of every folder of a library.
 func (s *Scanner) askAll(lib id.ID) {
-	s.mu.Lock()
-	req := s.asked[lib]
-	req.all = true
-	s.asked[lib] = req
-	s.mu.Unlock()
+	s.markAll(lib)
 	s.deps.Tasks.Enqueue(TaskScanLibraries, lib)
 }
 
-// Resume a whole library when the runner has no specific request,
-// for example when retrying failed probes.
-func (s *Scanner) take(lib id.ID) request {
+// Both direct scans and probe retries enqueue whole libraries. Keep
+// watcher hints so edits with unchanged directory mtimes stay visible.
+func (s *Scanner) markAll(libs ...id.ID) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, lib := range libs {
+		req := s.asked[lib]
+		req.all = true
+		s.asked[lib] = req
+	}
+}
+
+func (s *Scanner) discard(libs ...id.ID) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(libs) == 0 {
+		clear(s.asked)
+	}
+	for _, lib := range libs {
+		delete(s.asked, lib)
+	}
+}
+
+// A cancelled worker must not take a request made after Stop.
+func (s *Scanner) take(ctx context.Context, lib id.ID) (request, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ctx.Err() != nil {
+		return request{}, false
+	}
 	req, ok := s.asked[lib]
 	delete(s.asked, lib)
-	if !ok {
-		req.all = true
-	}
-	return req
+	return req, ok
 }
 
 // askLater asks for a scan of a library after d, such as when a folder
@@ -331,6 +349,9 @@ func (s *Scanner) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
 	err = store.Batches(ctx, s.db, files, func(ctx context.Context, tx *store.Tx, batch []id.ID) error {
 		return dbq.New(tx).ForgetProbeFailed(ctx, id.Set(batch...))
 	})
+	if err == nil {
+		s.markAll(libs...)
+	}
 	return libs, err
 }
 

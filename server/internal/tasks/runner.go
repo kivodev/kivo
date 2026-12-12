@@ -416,20 +416,15 @@ func (r *Runner) Stop(ctx context.Context, name string, items ...id.ID) error {
 		r.mu.Unlock()
 		return ErrNotStoppable
 	}
+	if w := t.items; w != nil {
+		w.stopLocked(items)
+	}
 	if len(items) > 0 {
-		drop := make(map[id.ID]bool, len(items))
-		for _, i := range items {
-			drop[i] = true
-		}
-		t.items.stopManyLocked(drop)
 		r.mu.Unlock()
 		r.changed()
 		return nil
 	}
 	t.runRequested = false
-	if w := t.items; w != nil {
-		w.stopAllLocked()
-	}
 	ended := t.cancelRunLocked()
 	r.mu.Unlock()
 	switch {

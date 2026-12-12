@@ -682,14 +682,14 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 	f.await(d.ID, Preparing)
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		// The download reports its step. The runner counts the downloads.
-		if items := f.runner.Items(TaskPrepareDownloads); len(items) == 1 && items[0].Step == StepExtractSubtitles {
-			if items[0].Done != 0 || items[0].Total != 0 {
-				t.Fatalf("its count: %+v", items[0])
+		if items := f.runner.Activity(TaskPrepareDownloads); len(items) == 1 && items[d.ID].Step == StepExtractSubtitles {
+			if items[d.ID].Done != 0 || items[d.ID].Total != 0 {
+				t.Fatalf("its count: %+v", items[d.ID])
 			}
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("items %+v, want the download extracting its subtitles", f.runner.Items(TaskPrepareDownloads))
+			t.Fatalf("items %+v, want the download extracting its subtitles", f.runner.Activity(TaskPrepareDownloads))
 		}
 	}
 	release()

@@ -441,7 +441,11 @@ func (h *harness) scanDir(folder id.ID, dir string) {
 // probes and its identify step.
 func (h *harness) scanLibrary(lib id.ID) {
 	h.t.Helper()
-	if _, err := h.s.scanRequested(context.Background(), lib); err != nil {
+	req, ok := h.s.take(context.Background(), lib)
+	if !ok {
+		req.all = true
+	}
+	if err := h.s.scanLibrary(context.Background(), lib, req); err != nil {
 		h.t.Fatal(err)
 	}
 }

@@ -118,6 +118,10 @@ type Items struct {
 	// part of an item. Only a whole attempt counts toward a concurrent
 	// pass. Nil means Do handles both kinds of work.
 	DoRequested func(ctx context.Context, item id.ID) (whole bool, err error)
+	// Discard drops the stored requests for stopped items, or all requests
+	// if no IDs are given. It runs under the runner lock and must not
+	// call the runner or do I/O.
+	Discard func(items ...id.ID)
 	// Limit is how many items may run at once. It is read each time an item
 	// could start. Nil means one.
 	Limit func(config.Settings) int
@@ -203,14 +207,12 @@ type RunEnd struct {
 	Failed int
 }
 
-// Item is an item in flight, with the progress it reported.
-type Item struct {
-	ID          id.ID
+// ItemProgress describes a running item's current step. A queued item
+// has zero progress and a zero Since.
+type ItemProgress struct {
 	Step        string
 	Done, Total int
-	Since       time.Time // when it reached Step
-
-	started time.Time
+	Since       time.Time
 }
 
 // flightKey is the context key that holds the flight of a Func or Do call.

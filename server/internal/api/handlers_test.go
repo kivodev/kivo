@@ -1002,28 +1002,29 @@ func TestLibraryScanStatusAndStop(t *testing.T) {
 func TestLibraryScanStatusFromItsScan(t *testing.T) {
 	now := time.Now()
 	lib := query.AdminLibrary{Library: query.Library{ID: id.New()}, Folders: []catalog.Folder{{Reachable: true}}}
-	if a := libraryScanStatus(lib, nil, nil, now); a.LibraryID != lib.ID || a.State != "idle" || a.Progress != nil {
+	if a := libraryScanStatus(lib, nil, now); a.LibraryID != lib.ID || a.State != "idle" || a.Progress != nil {
 		t.Errorf("no scan: %+v", a)
 	}
-	other := tasks.Item{ID: id.New(), Step: "probe", Done: 1, Total: 2, Since: now.Add(-time.Minute)}
-	if a := libraryScanStatus(lib, []tasks.Item{other}, nil, now); a.State != "idle" || a.Progress != nil {
+	scans := map[id.ID]tasks.ItemProgress{id.New(): {Step: "probe", Done: 1, Total: 2, Since: now.Add(-time.Minute)}}
+	if a := libraryScanStatus(lib, scans, now); a.State != "idle" || a.Progress != nil {
 		t.Errorf("another library's scan: %+v", a)
 	}
-	if a := libraryScanStatus(lib, nil, []id.ID{lib.ID}, now); a.State != "scanning" || a.Progress != nil {
+	scans[lib.ID] = tasks.ItemProgress{}
+	if a := libraryScanStatus(lib, scans, now); a.State != "scanning" || a.Progress != nil {
 		t.Errorf("a scan asked for, not started: %+v", a)
 	}
-	started := tasks.Item{ID: lib.ID}
-	if a := libraryScanStatus(lib, []tasks.Item{other, started}, nil, now); a.State != "scanning" || a.Progress != nil {
+	scans[lib.ID] = tasks.ItemProgress{Since: now}
+	if a := libraryScanStatus(lib, scans, now); a.State != "scanning" || a.Progress != nil {
 		t.Errorf("a scan with no step yet: %+v", a)
 	}
-	probing := tasks.Item{ID: lib.ID, Step: "probe", Done: 10, Total: 40, Since: now.Add(-time.Minute)}
-	a := libraryScanStatus(lib, []tasks.Item{other, probing}, nil, now)
+	scans[lib.ID] = tasks.ItemProgress{Step: "probe", Done: 10, Total: 40, Since: now.Add(-time.Minute)}
+	a := libraryScanStatus(lib, scans, now)
 	if p := a.Progress; a.State != "scanning" || p == nil || p.Step != gen.ScanStep("probe") || p.Done != 10 || p.Total != 40 ||
 		p.RemainingMs == nil || *p.RemainingMs != int((3*time.Minute).Milliseconds()) {
 		t.Errorf("probing 10 of 40 in a minute: %+v %+v", a, a.Progress)
 	}
 	lib.Folders = append(lib.Folders, catalog.Folder{Reachable: false})
-	if a := libraryScanStatus(lib, nil, nil, now); a.State != "unreachable" {
+	if a := libraryScanStatus(lib, nil, now); a.State != "unreachable" {
 		t.Errorf("a folder unreachable: %+v", a)
 	}
 }

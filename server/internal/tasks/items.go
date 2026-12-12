@@ -40,7 +40,7 @@ type item struct {
 	flight
 	ctx     context.Context // the context Do gets, carrying the flight for Progress
 	id      id.ID
-	started time.Time // used to log how long the item took
+	started time.Time // oldest worker supplies the task step
 	pass    *pass     // the pass it came from, or nil if it was enqueued
 	rerun   bool      // requested while in flight, so run once more after returning
 }
@@ -214,6 +214,9 @@ func (r *Runner) do(t *task, it *item) {
 	} else if settled {
 		w.settled++
 	}
+	if len(w.busy) == 0 && len(w.queue.ids) == 0 && (w.pass == nil || len(w.pass.remaining) == 0) {
+		w.invalidateCountsLocked()
+	}
 	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
@@ -282,27 +285,32 @@ func (w *items) fromIdleLocked() {
 	}
 }
 
-// stopAllLocked cancels the workers and clears the queue. The caller
-// discards the whole pass, including any individual exclusions.
-func (w *items) stopAllLocked() {
-	for _, it := range w.busy {
-		it.rerun = false
-		it.cancel()
-	}
-	w.settled = 0
-	w.queue = itemQueue{}
-}
-
-func (w *items) stopManyLocked(drop map[id.ID]bool) {
-	w.queue.remove(drop)
-	for i := range drop {
-		if it := w.busy[i]; it != nil {
+// Cancel workers before discarding their requests. A late worker must
+// see cancellation before it can take a new request for the same ID.
+func (w *items) stopLocked(ids []id.ID) {
+	if len(ids) == 0 {
+		for _, it := range w.busy {
 			it.rerun = false
 			it.cancel()
 		}
-		if w.pass != nil {
-			w.pass.skip[i] = true
+		w.settled = 0
+		w.queue = itemQueue{}
+	} else {
+		drop := make(map[id.ID]bool, len(ids))
+		for _, i := range ids {
+			drop[i] = true
+			if it := w.busy[i]; it != nil {
+				it.rerun = false
+				it.cancel()
+			}
+			if w.pass != nil {
+				w.pass.skip[i] = true
+			}
 		}
+		w.queue.remove(drop)
+	}
+	if w.Discard != nil {
+		w.Discard(ids...)
 	}
 }
 
@@ -319,7 +327,7 @@ func (r *Runner) Retry(ctx context.Context, name string, items ...id.ID) error {
 		return err
 	}
 	r.mu.Lock()
-	t.items.counted = counted{}
+	t.items.invalidateCountsLocked()
 	r.mu.Unlock()
 	r.Enqueue(name, again...)
 	return nil

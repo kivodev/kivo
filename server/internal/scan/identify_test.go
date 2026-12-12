@@ -375,3 +375,35 @@ func TestScanAllIncludesLibraryWithWatcherRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestStoppedScanDoesNotWidenNextWatcherRequest(t *testing.T) {
+	for _, stop := range []string{"library", "task"} {
+		t.Run(stop, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := newFlow(t)
+				lib, folder := f.b.Library(catalog.Movies)
+				f.fsys.write("Arrival (2016)/Arrival.mkv", "a", old)
+				f.fsys.write("Heat (1995)/Heat.mkv", "b", old)
+				f.wire(false)
+				if err := f.s.ScanLibrary(ctx, lib, false); err != nil {
+					t.Fatal(err)
+				}
+				var ids []id.ID
+				if stop == "library" {
+					ids = []id.ID{lib}
+				}
+				if err := f.r.Stop(ctx, TaskScanLibraries, ids...); err != nil {
+					t.Fatal(err)
+				}
+				if err := f.s.RequestDir(ctx, folder, "Arrival (2016)"); err != nil {
+					t.Fatal(err)
+				}
+				f.run()
+				synctest.Wait()
+				if got := f.prob.took(); !slices.Equal(got, []string{"Arrival.mkv"}) {
+					t.Fatalf("probed %v, want only the watched directory", got)
+				}
+			})
+		})
+	}
+}

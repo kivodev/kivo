@@ -45,7 +45,10 @@ func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
 }
 
 func (s *Scanner) scanRequested(ctx context.Context, lib id.ID) (bool, error) {
-	req := s.take(lib)
+	req, ok := s.take(ctx, lib)
+	if !ok {
+		return false, ctx.Err() // stopped or already taken by a previous worker
+	}
 	return req.all, s.scanLibrary(ctx, lib, req)
 }
 

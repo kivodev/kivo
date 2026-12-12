@@ -212,7 +212,7 @@ func TestWindowReopensBetweenChecks(t *testing.T) {
 		// sees it open at both the startup check and the next minute.
 		h.window(6, 2)
 		sleep(40 * time.Second)
-		if f.done() != 1 || len(h.r.Items("previews")) != 0 {
+		if f.done() != 1 || len(h.r.Activity("previews")) != 0 {
 			t.Fatal("expected the pass to pause after its first item")
 		}
 		h.window(0, 2)
@@ -370,12 +370,14 @@ func TestEnqueuedItemsRunNowWithoutTheBacklog(t *testing.T) {
 		synctest.Wait()
 		h.r.Enqueue("markers", ids[0], ids[4])
 		synctest.Wait()
-		items := h.r.Items("markers")
-		if s := h.status("markers"); !s.Running || len(items) != 1 || items[0].ID != ids[3] {
-			t.Fatalf("%+v: want the first enqueued in flight, alone", items)
+		items := h.r.Activity("markers")
+		if !h.status("markers").Running || len(items) != 3 || items[ids[3]].Since.IsZero() {
+			t.Fatalf("%+v: want the first enqueued in flight", items)
 		}
-		if asked := h.r.Asked("markers"); !slices.Equal(asked, []id.ID{ids[4], ids[0]}) {
-			t.Fatalf("asked %v, want the rest in the order enqueued", asked)
+		for _, i := range []id.ID{ids[4], ids[0]} {
+			if it, ok := items[i]; !ok || !it.Since.IsZero() {
+				t.Fatalf("want %v queued, got %v", i, items)
+			}
 		}
 		sleep(3 * time.Minute)
 		if want := []id.ID{ids[3], ids[4], ids[0]}; !slices.Equal(f.order, want) || f.done() != 3 {
@@ -398,8 +400,8 @@ func TestRepeatedRequestsRunOnceMoreAtTheBackOfTheQueue(t *testing.T) {
 		h.r.Enqueue("scan", a, b)
 		synctest.Wait()
 		h.r.Enqueue("scan", a, c, a, b)
-		if got := h.r.Asked("scan"); !slices.Equal(got, []id.ID{b, c}) {
-			t.Fatalf("waiting %v, want B then C", got)
+		if got := h.r.Activity("scan"); len(got) != 3 || got[a].Since.IsZero() {
+			t.Fatalf("want A running once with B and C waiting, got %v", got)
 		}
 		sleep(4 * time.Minute)
 		if !slices.Equal(f.order, []id.ID{a, b, c, a}) {
@@ -855,7 +857,7 @@ func TestOnDemandDoesWhatItFindsAtStartup(t *testing.T) {
 		h := newHarness(t, Task{Name: "downloads", Schedule: OnDemand, Unstoppable: true, Work: w})
 		h.window(6, 2)
 		h.start()
-		if s := h.status("downloads"); !s.Running || len(h.r.Items("downloads")) != 1 || s.Total != 0 {
+		if s := h.status("downloads"); !s.Running || len(h.r.Activity("downloads")) != 1 || s.Total != 0 {
 			t.Fatalf("%+v, want one found at startup in flight, with no count", s)
 		}
 		sleep(3 * time.Minute)
@@ -968,7 +970,7 @@ func TestRunNowOnAFuncTask(t *testing.T) {
 		}
 		synctest.Wait()
 		s := h.status("prune-previews")
-		if !s.Running || s.Done != 1 || s.Total != 4 || len(h.r.Items("prune-previews")) != 0 {
+		if !s.Running || s.Done != 1 || s.Total != 4 || len(h.r.Activity("prune-previews")) != 0 {
 			t.Fatalf("in flight: %+v, want running at 1 of 4 with no items", s)
 		}
 		sleep(time.Hour)
@@ -1351,6 +1353,51 @@ func TestPassResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
 		h.stop()
 		if !slices.Equal(f.order, []id.ID{fast, slow}) {
 			t.Fatalf("pass did %v, want both items once", f.order)
+		}
+	})
+}
+
+func TestStatusAfterQuickRun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(2, time.Second)
+		h := newHarness(t, f.task("refresh"))
+		h.window(6, 2)
+		h.start()
+		if got := h.status("refresh").PendingCount; got != 2 {
+			t.Fatalf("pending before run = %d, want 2", got)
+		}
+		if err := h.r.Start(context.Background(), "refresh"); err != nil {
+			t.Fatal(err)
+		}
+		sleep(3 * time.Second)
+		if s := h.status("refresh"); s.Running || s.PendingCount != 0 {
+			t.Fatalf("after finishing, want idle with no pending items, got %+v", s)
+		}
+	})
+}
+
+func TestCountReadDuringRunCannotRefillCacheAfterItEnds(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(1, time.Second)
+		w := f.items()
+		wait := make(chan struct{})
+		count := w.PendingCount
+		w.PendingCount = func(ctx context.Context) (int, error) {
+			n, err := count(ctx)
+			<-wait
+			return n, err
+		}
+		h := newHarness(t, Task{Name: "refresh", Schedule: Nightly, Work: w})
+		h.window(6, 2)
+		h.start()
+		h.r.Enqueue("refresh", f.left[0])
+		go func() { _, _ = h.r.Tasks(context.Background()) }()
+		synctest.Wait()
+		sleep(2 * time.Second)
+		close(wait)
+		synctest.Wait()
+		if got := h.status("refresh").PendingCount; got != 0 {
+			t.Fatalf("pending after a stale read = %d, want 0", got)
 		}
 	})
 }
