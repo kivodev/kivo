@@ -3,6 +3,7 @@ package watch.kivo.player.core.display
 import watch.kivo.player.api.models.PlayTrack
 import watch.kivo.player.api.models.Resolution
 import watch.kivo.player.api.models.TrackDelivery
+import watch.kivo.player.api.models.Version
 import watch.kivo.player.core.kivoJson
 import kotlinx.serialization.Serializable
 
@@ -69,6 +70,16 @@ object Display {
 
     /** A resolution class in words: "4K", "1080p", "SD". */
     fun resolution(resolution: Resolution): String = media.resolutions[resolution.value] ?: resolution.value
+
+    /**
+     * A version's quality badges, its resolution then its HDR: "4K", "Dolby
+     * Vision"; no resolution badge for audio, and no HDR badge for SDR or an
+     * HDR this version doesn't know.
+     */
+    fun qualityBadges(version: Version?): List<String> = listOfNotNull(
+        version?.resolution?.takeIf { it != Resolution.Unknown }?.let(::resolution),
+        version?.hdr?.let { media.versionHdr[it] },
+    )
 
     /** A language tag in words, "English", "Chinese (Traditional)"; "Unknown language" for none. */
     fun language(tag: String?): String = LanguageNames.table.name(tag, table.tracks.unknownLanguage)
@@ -181,4 +192,6 @@ internal data class MediaTable(
     val containers: Map<String, String>,
     val channels: Map<String, String>,
     val resolutions: Map<String, String>,
+    /** A version's HDR as its badge says it: "HDR", "Dolby Vision". */
+    val versionHdr: Map<String, String>,
 )

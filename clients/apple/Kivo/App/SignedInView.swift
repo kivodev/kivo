@@ -318,24 +318,7 @@ struct BrowseStack<Root: View>: View {
     }
 }
 
-/// Pushes a work's page onto the tab's stack.
-struct OpenWork {
-    let open: (WorkRoute) -> Void
-
-    func callAsFunction(_ route: WorkRoute) {
-        open(route)
-    }
-}
-
 extension EnvironmentValues {
-    @Entry var openWork = OpenWork { _ in }
-    /// The library a screen shows, so a long press doesn't offer to go to it.
-    @Entry var currentLibraryId: String?
-    /// The Home row a card is in, Continue Watching or Continue Listening,
-    /// so a long press offers to remove it from that row.
-    @Entry var continueRow: HomeRowKind?
-    /// The list a card is shown in, so a long press offers to remove it from that list.
-    @Entry var currentList: ListRef?
     /// The window has the wider grids and pages: a regular-width iPad's, which
     /// also has the sidebar, where each library is a tab, or an
     /// unfolded iPhone Duo's, which keeps its tab bar.
@@ -365,18 +348,6 @@ struct UnreachableView: View {
             guard let reload else { return }
             try? await server.session.awaitReachable()
             if !Task.isCancelled { reload() }
-        }
-    }
-}
-
-extension Library {
-    /// The library's kind as an SF Symbol.
-    var symbol: String {
-        switch kind {
-        case .movies: "film"
-        case .shows: "tv"
-        case .audiobooks: "headphones"
-        case .videos, .unknown: "play.rectangle"
         }
     }
 }

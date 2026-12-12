@@ -1,24 +1,6 @@
 import KivoUI
 import SwiftUI
 
-/// What a sort menu sorts by, with the sort in a word or two for the count line.
-protocol SortMenuKey: Hashable {
-    /// "A–Z", "Recently added"; nil to show the sort's label.
-    var short: String? { get }
-}
-
-/// A sort a sort menu offers: a library's [GridSort] or a list's [ListSort].
-struct SortOption<Key: SortMenuKey>: Hashable, Identifiable {
-    let value: Key
-    let label: String
-    /// The direction it sorts in: "A to Z", "Newest first".
-    let direction: String
-    var id: Key { value }
-
-    /// The sort in a word or two, for the count line: "A–Z", "Recently added".
-    var short: String { value.short ?? label }
-}
-
 /// The sort in a word or two ("A–Z", "Recently added"), which opens a menu
 /// of [sorts], each with the direction it sorts in.
 struct SortMenu<Key: SortMenuKey>: View {
