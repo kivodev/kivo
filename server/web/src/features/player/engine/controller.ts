@@ -200,11 +200,11 @@ export class PlayerController {
 
   /** The quality pick follows this video at home and away. Keep the subtitle the viewer sees. */
   chooseQuality(quality: QualityRequest): Promise<void> {
-    return this.#restart({
-      localQuality: quality,
-      remoteQuality: quality,
-      subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
-    });
+    // During a restart the pending request already carries the selection.
+    const subtitleTrackId = this.#play
+      ? (this.#subtitleShowing()?.trackId ?? subtitlesOff)
+      : this.#request?.subtitleTrackId;
+    return this.#restart({ localQuality: quality, remoteQuality: quality, subtitleTrackId });
   }
 
   /** Tracks belong to one version. Let the server pick them again. */

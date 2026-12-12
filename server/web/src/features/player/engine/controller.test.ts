@@ -39,7 +39,21 @@ vi.mock("./engine", () => ({
   },
 }));
 
-describe("PlayerController bandwidth", () => {
+describe("PlayerController", () => {
+  const play: PlayStarted = {
+    id: "p1",
+    workId: "w1",
+    versionId: "v1",
+    startMs: 0,
+    durationMs: 600_000,
+    local: false,
+    delivery: "stream",
+    url: "plays/p1/master.m3u8",
+    tracks: [],
+    parts: [{ durationMs: 600_000 }],
+    chapters: [],
+  };
+
   afterEach(() => {
     localStorage.clear();
     vi.clearAllMocks();
@@ -47,22 +61,35 @@ describe("PlayerController bandwidth", () => {
     attachedEvents = undefined;
   });
 
+  it("keeps the subtitle when a second quality choice overtakes the first", async () => {
+    let finishFirst!: (play: PlayStarted) => void;
+    const pending = new Promise<PlayStarted>((resolve) => {
+      finishFirst = resolve;
+    });
+    startPlay
+      .mockResolvedValueOnce({ ...play, tracks: [{ type: "subtitle", trackId: "en", selected: true }] })
+      .mockReturnValueOnce(pending)
+      .mockResolvedValueOnce({ ...play, id: "latest" });
+    const controller = new PlayerController(
+      document.createElement("video"),
+      () => {},
+      () => {},
+    );
+    await controller.play({ workId: "w1" });
+    const first = controller.chooseQuality({ mode: "limit", maxBitrateBps: 2_000_000 });
+    await controller.chooseQuality({ mode: "limit", maxBitrateBps: 4_000_000 });
+    finishFirst({ ...play, id: "late" });
+    await first;
+
+    expect(startPlay).toHaveBeenLastCalledWith(expect.objectContaining({ subtitleTrackId: "en" }));
+    expect(controller.started?.id).toBe("latest");
+    controller.dispose();
+  });
+
   it("keeps the measured bandwidth instead of overwriting it with the engine's estimate on remote heartbeats", async () => {
     localStorage.setItem("kivo.bandwidth", JSON.stringify({ bps: 50_000_000, at: Date.now() }));
     engineBandwidth = 1_000_000;
-    startPlay.mockResolvedValue({
-      id: "p1",
-      workId: "w1",
-      versionId: "v1",
-      startMs: 0,
-      durationMs: 600_000,
-      local: false,
-      delivery: "stream",
-      url: "plays/p1/master.m3u8",
-      tracks: [],
-      parts: [{ durationMs: 600_000 }],
-      chapters: [],
-    });
+    startPlay.mockResolvedValueOnce(play);
 
     const controller = new PlayerController(
       document.createElement("video"),
