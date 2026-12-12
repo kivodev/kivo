@@ -2,8 +2,6 @@ package playback
 
 import (
 	"context"
-	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 
@@ -11,93 +9,6 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/media"
 )
-
-// Accelerators is what the startup accelerator test found. It's the media
-// package's runner, wired in cmd/kivo. It's empty until the test finishes,
-// and the CPU always works in the meantime.
-type Accelerators interface {
-	Capabilities() media.Capabilities
-}
-
-// accelerators returns the accelerators plays may use under the
-// accelerator setting, best first. When there are none, it also returns
-// why the CPU is used.
-func (s *planner) accelerators(cpu bool) ([]media.Caps, Reason) {
-	caps := s.deps.Accelerators.Capabilities()
-	accel := slices.Clone(caps.Accelerators)
-	setting := s.deps.Settings.Get().Accelerator
-	switch {
-	case len(accel) == 0 && len(caps.Problems) == 0:
-		return nil, "" // there's no accelerator, so the CPU is the only choice
-	case setting == config.AcceleratorNone:
-		return nil, ReasonNoAccelerator
-	case cpu:
-		return nil, ReasonAcceleratorFailed
-	case setting != config.AcceleratorAuto:
-		accel = slices.DeleteFunc(accel, func(a media.Caps) bool { return string(a.Accelerator) != setting })
-	}
-	if len(accel) == 0 {
-		return nil, ReasonAcceleratorUnsupported
-	}
-	return accel, ""
-}
-
-// encoders lists what a video transcode may be encoded on: the CPU's
-// H.264, and each accelerator's codecs. The CPU's HEVC isn't listed,
-// because it's too slow for playback.
-func (s *planner) encoders(cpu bool) []Encoder {
-	out := []Encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
-	accel, _ := s.accelerators(cpu)
-	for _, a := range accel {
-		for _, e := range a.Encoders {
-			out = append(out, encoderOn(a, e.Codec))
-		}
-	}
-	return out
-}
-
-// encoderOn is codec as accelerator a encodes it.
-func encoderOn(a media.Caps, codec media.Codec) Encoder {
-	return Encoder{Codec: codec, ToneMap: a.ToneMap != "", BurnIn: a.BurnIn != ""}
-}
-
-// chooseAccelerator names the device for a play's or a download's video
-// transcode, if it has one, on the decision's video track. It's the best
-// accelerator whose test passed the decided codec, plus tone mapping and
-// subtitle drawing when the job needs them. Otherwise it's the CPU, with
-// the reason when the server has an accelerator. It reports false when
-// the CPU would have to encode a codec other than H.264.
-func (s *planner) chooseAccelerator(c *choice) bool {
-	i := slices.IndexFunc(c.decision.Tracks, func(t TrackDecision) bool { return t.Type == media.Video && t.Selected && t.Transcoded() })
-	if i < 0 {
-		return true
-	}
-	t, v := &c.decision.Tracks[i], c.decision.Tracks[i].Video
-	accel, why := s.accelerators(c.cpu)
-	for _, a := range accel {
-		if _, ok := a.Encoder(v.Codec); ok && encoderOn(a, v.Codec).does(v.Codec, v.HDR == media.ToneMap, c.decision.burned()) {
-			t.Accelerator, t.Encoder, t.SoftwareReason = a.Accelerator, a.Name, ""
-			return true
-		}
-	}
-	if why == "" && len(accel) > 0 {
-		why = ReasonAcceleratorUnsupported
-	}
-	t.Accelerator, t.Encoder, t.SoftwareReason = "", "CPU", why
-	return v.Codec == media.H264
-}
-
-// acceleratorFailed records an accelerator failing a play or a download,
-// for the log and the activity feed.
-func (s *planner) acceleratorFailed(c *choice, accelerator media.Accelerator, err error) {
-	slog.Warn("playback: accelerator failed; using the CPU", "work", c.work, "accelerator", accelerator, "err", err)
-	if s.deps.Activity != nil {
-		s.deps.Activity.RecordProblem(context.Background(), activity.Problem{
-			Component: "playback", Code: "gpuFailed", Severity: activity.Warning,
-			Message: fmt.Sprintf("A stream switched to the CPU after accelerator %s failed: %s", accelerator, err),
-		})
-	}
-}
 
 // ReportAcceleratorProblems records startup accelerator warnings in the
 // activity feed once the startup accelerator test finishes.

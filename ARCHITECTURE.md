@@ -55,7 +55,7 @@ flowchart TB
 
 ### The server
 
-The server is one Go process (`server/cmd/kivo`). It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
+The server is one Go process (`server/cmd/kivo`). `run` in `server.go` creates the directories, opens the database and passes it to `newServer` in `wiring.go`, which constructs the services and registers background tasks in display order. `run` starts workers and listeners, drains HTTP requests and stops the workers before closing the database. It serves the HTTP API and the web client, runs the background work, and plans transcodes. It runs ffmpeg and ffprobe as child processes, one per job, so a crash or hang costs one job and never the server. Container parsing that Kivo does itself, such as reading Matroska cues and MP4 boxes, runs in-process.
 
 State lives in SQLite, opened by the pure-Go `ncruces/go-sqlite3` driver, so the server builds without cgo and cross-compiles easily. Queries are SQL files compiled by sqlc. Everything that can be rebuilt (artwork, preview thumbnails, extracted subtitles, transcode segments) lives in the cache directory and can be deleted at any time.
 
@@ -64,13 +64,15 @@ The server's packages live under `server/internal`, one component per package, a
 ```
  cmd/kivo   builds every component, wires them together, runs them
  api        HTTP, WebSocket, authentication, access, diagnostics
- delivery   transcode  playback
+ serving    playback  downloads
+ planning   mediaplan
+ transcoding transcode
  pipeline   scan  metadata  identify  previews  markers  subtitles
- domain     catalog  userstate  query
+ domain     catalog  workquery  userstate  query
  accounts   users  auth
  runtime    store  config  tasks  activity  discovery
  leaves     fault  id  events  disk  keylock  atomicfile  cachedir  egress
-            media  parse  version
+            media  parse  version  delivery
 ```
 
 The main components:
@@ -83,15 +85,19 @@ The main components:
 - **`metadata`** fetches provider data and artwork through `egress`, reads NFO files and local artwork, and normalizes it all into the catalog.
 - **`media`** is the typed interface to media work: probing, keyframe indexes, artwork re-encoding, transcodes and conversions. Its `ffmpeg` subpackage turns those requests into command lines and its `container` subpackage parses MP4 and Matroska.
 - **`transcode`** writes HLS playlists, runs one ffmpeg job per play, handles seeks, paces jobs and stores segments. It also runs download conversions.
-- **`playback`** decides how each track of a play is delivered, runs plays, enforces stream limits, authorizes media requests, and plans and prepares downloads.
+- **`delivery`** decides how to deliver each track from the source, client capabilities, quality limits and available encoders. It depends only on `media` and `id` inside the server.
+- **`mediaplan`** chooses versions and tracks, checks available encoders and prepared subtitles, and builds transcode requests for both live and offline use.
+- **`playback`** runs live plays, enforces stream limits, authorizes media requests and saves progress.
+- **`downloads`** owns the download table and its background tasks. It queues, prepares, serves and prunes offline files. Neither serving package imports the other in production.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
 - **`users`**, **`auth`** and **`userstate`** hold accounts, permissions and sidebar library pins, credentials and sessions, and watch state, lists and each account's Home layout.
-- **`query`** answers every read the UI needs, filtered by the caller's permissions.
+- **`workquery`** defines fields, operators, rule groups and sorting for grids and smart lists. It validates requests and saved JSON. When people merge, it rewrites only person rules and `userstate` saves the changes in the merge transaction.
+- **`query`** compiles work queries into SQL and answers UI reads, applying the caller's permissions, ordering and pagination. Invalid smart lists stay off Home and return no works.
 - **`tasks`** runs all background work, and **`events`** fans out live-update hints.
 - **`version`** holds the server's version and checks once a day whether a newer Kivo release is out, for the admin's notice.
-- **`api`** exposes it all over HTTP and WebSocket. It runs no SQL and holds no domain rules, though a handler may combine reads from several services into one response.
+- **`api`** exposes it all over HTTP and WebSocket. In `internal/api`, `api.go` registers routes and `handlers.go` groups the generated operations by the services they call. Handlers may combine reads from several services. They run no SQL and hold no domain rules. `media.go` serves live and offline files through the same HTTP range and cache handling. Playback checks the play ID and current grants. Download files require the owner and current download permission.
 
-Several of these rules are enforced by tests in `internal/archtest` rather than left to review: the layering, that only `egress` makes outbound requests, that each component writes only the tables and columns it owns, and that only `store` begins and ends transactions.
+Tests in `internal/archtest` enforce the layers and check the imports of pure packages such as `delivery`. They also check that only `egress` makes outbound requests, each component writes only the tables and columns it owns, and only `store` begins and ends transactions.
 
 ### The API contract
 
@@ -146,9 +152,9 @@ Changes are found three ways: a file watcher on local disks (fsnotify), a period
 
 Each new or changed file is probed with ffprobe. The probe stores tracks, chapters and a summary, and a hash of the file's first and last bytes. When a new file matches a known file that has disappeared (same size, same edge hash), the scan treats it as a move and keeps the old row's ID and everything attached to it.
 
-Identification runs at the end of each library scan (with a worker pool) and on demand for admin match/refresh actions. It works per top-level folder. It classifies files (extras, ignored files), groups them into versions, and decides which work the folder is. It trusts sources in order: a manual match, an ID in a folder or file name such as `{tmdb-438631}`, an NFO file or embedded tags, the folder structure, and finally the file name alone, which is parsed and searched. The parser (`parse`) follows the folder and naming conventions people already use, and is tested against published fixture sets in `server/testdata/naming`. Audiobooks are identified from their folder layout and tags and then filled in from Audible.
+Identification runs at the end of each library scan (with a worker pool) and on demand for admin match/refresh actions. It works per top-level folder. It classifies files (extras, ignored files), groups them into versions, and decides which work the folder is. For movies and series, a manual match or unmatch takes precedence. Next come IDs in paths such as `{tmdb-438631}`, then IDs in NFO files, then a title search. An unchanged successful lookup is reused. A provider outage leaves the folder pending for retry. The parser (`parse`) follows the folder and naming conventions people already use, and is tested against published fixture sets in `server/testdata/naming`. Audiobooks are identified from their folder layout and tags and then filled in from Audible.
 
-A file shows up as soon as it's probed: before any provider has answered, it appears as a provisional work titled from its name. Metadata and artwork arrive later from TMDb (movies and shows) and Audible through Audnexus (books), all fetched through `egress`. A movie's trailers on YouTube are kept as links; the thumbnail of each is fetched from YouTube's image server (`i.ytimg.com`) by the server and stored like any artwork, so no app loads anything from YouTube until a trailer is opened there.
+A probed file appears as a provisional work before any provider answers. Automatic identification and manual fixes plan episode placements before entering the write transaction. A manual fix applies all affected folders, clears artwork for a replaced identity and schedules one refresh of the root and its matched descendants. Queued work starts after commit. Metadata and artwork arrive later from TMDb (movies and shows) and Audible through Audnexus (books), all fetched through `egress`. A movie's trailers on YouTube are kept as links; the thumbnail of each is fetched from YouTube's image server (`i.ytimg.com`) by the server and stored like any artwork, so no app loads anything from YouTube until a trailer is opened there.
 
 ### Data model and identity
 
@@ -192,7 +198,9 @@ sequenceDiagram
 
 **The capability report.** A client starts a play by reporting what the device can decode, measured on the device: each codec it plays, with ceilings such as profile, level, bit depth, resolution, channels and HDR formats, and whether it works in a whole file, inside an HLS stream, or (for subtitles) as a separate file. The report is facts, never policy. User choices (allow direct play, burn subtitles, quality) travel separately, so a decision can tell "can't" apart from "chose not to".
 
-**The decision.** The server decides each track separately with a pure function, `playback`'s decision ladder, covered by golden tests. The first rung that works wins:
+**Selecting media.** Plays, downloads and download estimates use the same planner in `mediaplan`. A `Selection` identifies the work and any requested version and tracks. A track can select its version. With neither specified, the planner prefers the last version played when available. An omitted subtitle follows preferences, while an explicit zero ID disables subtitles. A queued download keeps its original selections when prepared, even if preferences change.
+
+**The decision.** The server decides each track separately with `delivery.Decide`, a pure function covered by golden tests. The first rung that works wins:
 
 1. **Direct play.** The file as it is, over HTTP range requests.
 2. **Direct stream.** The same tracks repackaged into fragmented MP4 over HLS by an ffmpeg copy job. This needs a usable keyframe index in the container.
@@ -251,7 +259,7 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
-`transcode` and `media` never choose an accelerator; `playback` does, and names the exact device in each request. If an accelerator is busy or fails before a play's first segment, playback reopens the transcode on the CPU and the play's reason says so. A failure later in the play falls back through the client's fallback request.
+The planner chooses an accelerator and names the device in the transcode request. Plays and downloads share `mediaplan.Planner.RunTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
 
 HDR sources are tone-mapped to SDR for transcodes, on the GPU when the accelerator supports it and on the CPU otherwise, all to the same target. A Dolby Vision file plays as Dolby Vision on a device that lists its profile, and otherwise by its base layer where that layer is HDR10, HLG or SDR. Profile 7, which can't be rewritten to a single-layer profile, is stripped to HDR10 when its video is copied.
 
@@ -281,6 +289,7 @@ server/
   internal/            one package per component (see "The server" above)
     api/openapi.yaml   the API contract
     archtest/          tests that enforce layering, egress, table ownership and transactions
+    delivery/          track decisions for plays and downloads, with golden tests
     media/container/   MP4 and Matroska parsing, keyframes, the fMP4 segment splitter
     media/ffmpeg/      ffmpeg command lines, accelerator detection
     parse/             the file and folder name parser, for video and audiobook paths

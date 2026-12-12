@@ -17,6 +17,7 @@ import (
 	"github.com/mmcdole/kivo/internal/store/storetest"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // largeTables grow with the library or with use. A query may search them
@@ -35,29 +36,28 @@ var largeTables = []string{
 // of a field's values, and the test suite's
 // invariants.
 var wholeLibrary = map[string]string{
-	"userstate/userstate.sql.SavedListQueries": "once at startup, to log smart lists that no longer compile",
-	"catalog/invariants.sql":                   "CheckInvariants, run after every test",
-	"previews/previews.sql.Pending":            "what the previews task has left, or Make preview thumbnails on a library",
-	"subtitles/subtitles.sql.Pending":          "media_track_extracted holds only ASS, SSA and PGS tracks",
-	"markers/markers.sql.CountPending":         "how many files the markers task has left, for Tasks",
-	"markers/markers.sql.MarkerSeasons":        "what the markers task has left, or Find intro and credits on a library",
-	"markers/markers.sql.PruneMarkers":         "the nightly cache prune",
-	"scan/scan.sql.AllDirs":                    "the file watcher's startup listing of every directory",
-	"query/MissingCount":                       "the Missing files total: media_file_gone holds only gone files",
-	"catalog/work.sql.EmptyWorks":              "the nightly deletion of works with nothing left",
-	"scan/scan.sql.Behind":                     "media_file_behind holds only files a scan hasn't caught up with",
-	"scan/scan.sql.ProbeFailures":              "media_file_probe_failed holds only files that failed to probe",
-	"metadata/work.sql.FailedRefreshes":        "work_refresh_failed holds only works whose refresh failed",
-	"query/ValuesActor":                        "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesAuthor":                       "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesBookSeries":                   "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesCollection":                   "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesCompany":                      "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesContentRating":                "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesDirector":                     "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesGenre":                        "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesNarrator":                     "a field's values for a rule, read when the builder opens the field",
-	"query/ValuesTag":                          "a field's values for a rule, read when the builder opens the field",
+	"catalog/invariants.sql":            "CheckInvariants, run after every test",
+	"previews/previews.sql.Pending":     "what the previews task has left, or Make preview thumbnails on a library",
+	"subtitles/subtitles.sql.Pending":   "media_track_extracted holds only ASS, SSA and PGS tracks",
+	"markers/markers.sql.CountPending":  "how many files the markers task has left, for Tasks",
+	"markers/markers.sql.MarkerSeasons": "what the markers task has left, or Find intro and credits on a library",
+	"markers/markers.sql.PruneMarkers":  "the nightly cache prune",
+	"scan/scan.sql.AllDirs":             "the file watcher's startup listing of every directory",
+	"query/MissingCount":                "the Missing files total: media_file_gone holds only gone files",
+	"catalog/work.sql.EmptyWorks":       "the nightly deletion of works with nothing left",
+	"scan/scan.sql.Behind":              "media_file_behind holds only files a scan hasn't caught up with",
+	"scan/scan.sql.ProbeFailures":       "media_file_probe_failed holds only files that failed to probe",
+	"metadata/work.sql.FailedRefreshes": "work_refresh_failed holds only works whose refresh failed",
+	"query/ValuesActor":                 "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesAuthor":                "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesBookSeries":            "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesCollection":            "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesCompany":               "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesContentRating":         "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesDirector":              "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesGenre":                 "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesNarrator":              "a field's values for a rule, read when the builder opens the field",
+	"query/ValuesTag":                   "a field's values for a rule, read when the builder opens the field",
 }
 
 var (
@@ -91,10 +91,10 @@ func TestQueryPlans(t *testing.T) {
 	}
 }
 
-// smartSample is a WorkQuery the plan and Viewer tests compile.
+// smartSample is a work query the plan and Viewer tests compile.
 type smartSample struct {
 	name string
-	q    query.WorkQuery
+	q    workquery.Query
 }
 
 // smartSamples are queries over the fixture that between them use each
@@ -107,42 +107,42 @@ func smartSamples(h *household) []smartSample {
 	shows := []catalog.WorkKind{catalog.KindSeries, catalog.KindSeason, catalog.KindEpisode}
 	ten := 10
 	samples := []smartSample{
-		{"title", query.WorkQuery{Kinds: movies, Where: where(query.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})}},
-		{"year", query.WorkQuery{Kinds: movies, Where: where(query.Rule{Field: "year", Op: "between", Values: []string{"1990", "2020"}}),
-			Sort: []query.SortKey{{Field: "year"}}}},
-		{"playState", query.WorkQuery{Kinds: shows, Where: where(query.Rule{Field: "playState", Op: "anyOf", Values: []string{"inProgress"}}),
-			Sort: []query.SortKey{{Field: "lastPlayedAt"}}}},
-		{"people", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "genre", Op: "allOf", Values: []string{"Adventure", "Science Fiction"}},
-			query.Rule{Field: "actor", Op: "anyOf", Values: []string{h.villeneuve.String()}},
-			query.Rule{Field: "director", Op: "noneOf", Values: []string{h.villeneuve.String()}})}},
-		{"resolution", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "resolution", Op: "anyOf", Values: []string{"4k"}},
-			query.Rule{Field: "dynamicRange", Op: "allOf", Values: []string{"hdr"}}),
-			Sort: []query.SortKey{{Field: "addedAt"}}}},
-		{"within", query.WorkQuery{Kinds: movies, Where: where(
-			query.Rule{Field: "releaseDate", Op: "within", Values: []string{"P30D"}},
-			query.Rule{Field: "lastPlayedAt", Op: "notWithin", Values: []string{"P1Y"}}),
-			Sort: []query.SortKey{{Field: "releaseDate"}}}},
-		{"any", query.WorkQuery{Kinds: movies, Where: &query.RuleGroup{Match: "any", Rules: []query.Rule{
+		{"title", workquery.Query{Kinds: movies, Where: where(workquery.Rule{Field: "title", Op: "contains", Values: []string{"toy"}})}},
+		{"year", workquery.Query{Kinds: movies, Where: where(workquery.Rule{Field: "year", Op: "between", Values: []string{"1990", "2020"}}),
+			Sort: []workquery.SortKey{{Field: "year"}}}},
+		{"playState", workquery.Query{Kinds: shows, Where: where(workquery.Rule{Field: "playState", Op: "anyOf", Values: []string{"inProgress"}}),
+			Sort: []workquery.SortKey{{Field: "lastPlayedAt"}}}},
+		{"people", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "genre", Op: "allOf", Values: []string{"Adventure", "Science Fiction"}},
+			workquery.Rule{Field: "actor", Op: "anyOf", Values: []string{h.villeneuve.String()}},
+			workquery.Rule{Field: "director", Op: "noneOf", Values: []string{h.villeneuve.String()}})}},
+		{"resolution", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "resolution", Op: "anyOf", Values: []string{"4k"}},
+			workquery.Rule{Field: "dynamicRange", Op: "allOf", Values: []string{"hdr"}}),
+			Sort: []workquery.SortKey{{Field: "addedAt"}}}},
+		{"within", workquery.Query{Kinds: movies, Where: where(
+			workquery.Rule{Field: "releaseDate", Op: "within", Values: []string{"P30D"}},
+			workquery.Rule{Field: "lastPlayedAt", Op: "notWithin", Values: []string{"P1Y"}}),
+			Sort: []workquery.SortKey{{Field: "releaseDate"}}}},
+		{"any", workquery.Query{Kinds: movies, Where: &workquery.RuleGroup{Match: "any", Rules: []workquery.Rule{
 			{Field: "rating", Op: "gte", Values: []string{"8"}},
 			{Field: "year", Op: "gte", Values: []string{"2020"}}}},
-			Sort: []query.SortKey{{Field: "rating"}, {Field: "year"}}}},
-		{"nested", query.WorkQuery{Kinds: movies, Where: &query.RuleGroup{Match: "all",
-			Rules: []query.Rule{{Field: "library", Op: "anyOf", Values: []string{h.movies.String()}}},
-			Groups: []query.RuleGroup{
-				{Match: "any", Rules: []query.Rule{{Field: "tag", Op: "anyOf", Values: []string{"Space"}}, {Field: "company", Op: "isSet"}}},
-				{Match: "any", Rules: []query.Rule{{Field: "collection", Op: "anyOf", Values: []string{h.toyStoryCollection.String()}},
+			Sort: []workquery.SortKey{{Field: "rating"}, {Field: "year"}}}},
+		{"nested", workquery.Query{Kinds: movies, Where: &workquery.RuleGroup{Match: "all",
+			Rules: []workquery.Rule{{Field: "library", Op: "anyOf", Values: []string{h.movies.String()}}},
+			Groups: []workquery.RuleGroup{
+				{Match: "any", Rules: []workquery.Rule{{Field: "tag", Op: "anyOf", Values: []string{"Space"}}, {Field: "company", Op: "isSet"}}},
+				{Match: "any", Rules: []workquery.Rule{{Field: "collection", Op: "anyOf", Values: []string{h.toyStoryCollection.String()}},
 					{Field: "inList", Op: "anyOf", Values: []string{mine.String()}}}},
 			}},
-			Sort: []query.SortKey{{Field: "random"}}}},
-		{"maxWorks", query.WorkQuery{Kinds: movies, Sort: []query.SortKey{{Field: "addedAt"}}, MaxWorks: &ten}},
-		{"series", query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindSeries}, Where: where(query.Rule{Field: "contentRating", Op: "noneOf", Values: []string{"TV-MA"}}),
-			Sort: []query.SortKey{{Field: "lastEpisodeAddedAt"}}}},
-		{"books", query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindBook}, Where: where(
-			query.Rule{Field: "author", Op: "anyOf", Values: []string{h.weir.String()}},
-			query.Rule{Field: "bookSeries", Op: "isNotSet"}),
-			Sort: []query.SortKey{{Field: "runtimeMs"}}}},
+			Sort: []workquery.SortKey{{Field: "random"}}}},
+		{"maxWorks", workquery.Query{Kinds: movies, Sort: []workquery.SortKey{{Field: "addedAt"}}, MaxWorks: &ten}},
+		{"series", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindSeries}, Where: where(workquery.Rule{Field: "contentRating", Op: "noneOf", Values: []string{"TV-MA"}}),
+			Sort: []workquery.SortKey{{Field: "lastEpisodeAddedAt"}}}},
+		{"books", workquery.Query{Kinds: []catalog.WorkKind{catalog.KindBook}, Where: where(
+			workquery.Rule{Field: "author", Op: "anyOf", Values: []string{h.weir.String()}},
+			workquery.Rule{Field: "bookSeries", Op: "isNotSet"}),
+			Sort: []workquery.SortKey{{Field: "runtimeMs"}}}},
 	}
 	for _, s := range samples {
 		if problems := s.q.Validate(); len(problems) > 0 {
@@ -190,7 +190,7 @@ func (s gridSample) compiled(h *household) (counted, page string, args []any) {
 // bare and with every filter at once.
 func gridSamples(h *household) []gridSample {
 	every := filter{Played: "inProgress", Genres: []string{"Drama", "Crime"}, YearFrom: 1990, YearTo: 2020,
-		ContentRatings: []string{"PG-13"}, Resolutions: []query.Resolution{query.Resolution4K}, Ranges: []query.Range{query.HDR},
+		ContentRatings: []string{"PG-13"}, Resolutions: []workquery.Resolution{workquery.Resolution4K}, Ranges: []workquery.Range{workquery.HDR},
 		Unmatched: true, Narrator: h.porter}
 	var out []gridSample
 	for _, sort := range gridSorts {
@@ -290,7 +290,7 @@ func TestSmartQueriesStartAtWorkLibrary(t *testing.T) {
 			}
 			indexes := map[string]string{} // by field
 			for column, f := range query.IndexedSorts() {
-				indexes[f.Field] = query.SortIndex(column)
+				indexes[f.Key] = query.SortIndex(column)
 			}
 			unplayedDrama := filter{Genres: []string{"Drama"}, Played: "unplayed"}
 			for _, sort := range gridSorts {

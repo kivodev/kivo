@@ -8,7 +8,7 @@ import (
 	"github.com/mmcdole/kivo/internal/userstate"
 )
 
-func (h *handlers) GetHome(ctx context.Context, req gen.GetHomeRequestObject) (gen.GetHomeResponseObject, error) {
+func (h *personalHandlers) GetHome(ctx context.Context, req gen.GetHomeRequestObject) (gen.GetHomeResponseObject, error) {
 	var kinds []query.RowKind
 	if req.Params.Kind != nil {
 		for _, k := range *req.Params.Kind {
@@ -18,7 +18,7 @@ func (h *handlers) GetHome(ctx context.Context, req gen.GetHomeRequestObject) (g
 			kinds = append(kinds, query.RowKind(k))
 		}
 	}
-	rows, allHidden, err := h.deps.Query.Home(ctx, callerOf(ctx).viewer, kinds...)
+	rows, allHidden, err := h.query.Home(ctx, callerOf(ctx).viewer, kinds...)
 	if err != nil {
 		return nil, err
 	}
@@ -54,7 +54,7 @@ func libraryRef(l query.Library) *gen.LibraryRef {
 	return &gen.LibraryRef{ID: l.ID, Name: l.Name, Kind: gen.LibraryKind(l.Kind)}
 }
 
-func (h *handlers) ListHomeRows(ctx context.Context, _ gen.ListHomeRowsRequestObject) (gen.ListHomeRowsResponseObject, error) {
+func (h *personalHandlers) ListHomeRows(ctx context.Context, _ gen.ListHomeRowsRequestObject) (gen.ListHomeRowsResponseObject, error) {
 	rows, err := h.homeRowInfos(ctx)
 	if err != nil {
 		return nil, err
@@ -62,13 +62,13 @@ func (h *handlers) ListHomeRows(ctx context.Context, _ gen.ListHomeRowsRequestOb
 	return gen.ListHomeRows200JSONResponse(rows), nil
 }
 
-func (h *handlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHomeRowsRequestObject) (gen.UpdateHomeRowsResponseObject, error) {
+func (h *personalHandlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHomeRowsRequestObject) (gen.UpdateHomeRowsResponseObject, error) {
 	v := callerOf(ctx).viewer
 	changes := make([]userstate.HomeRow, len(req.Body.Items))
 	for i, c := range req.Body.Items {
 		changes[i] = userstate.HomeRow{ID: c.ID, Shown: c.Shown}
 	}
-	if err := h.deps.Userstate.SetHomeRows(ctx, v, changes); err != nil {
+	if err := h.userstate.SetHomeRows(ctx, v, changes); err != nil {
 		return nil, err
 	}
 	infos, err := h.homeRowInfos(ctx)
@@ -78,9 +78,9 @@ func (h *handlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHomeRowsReq
 	return gen.UpdateHomeRows200JSONResponse(infos), nil
 }
 
-func (h *handlers) ResetHomeRows(ctx context.Context, _ gen.ResetHomeRowsRequestObject) (gen.ResetHomeRowsResponseObject, error) {
+func (h *personalHandlers) ResetHomeRows(ctx context.Context, _ gen.ResetHomeRowsRequestObject) (gen.ResetHomeRowsResponseObject, error) {
 	v := callerOf(ctx).viewer
-	if err := h.deps.Userstate.ResetHomeRows(ctx, v); err != nil {
+	if err := h.userstate.ResetHomeRows(ctx, v); err != nil {
 		return nil, err
 	}
 	infos, err := h.homeRowInfos(ctx)
@@ -91,8 +91,8 @@ func (h *handlers) ResetHomeRows(ctx context.Context, _ gen.ResetHomeRowsRequest
 }
 
 // homeRowInfos reads the caller's Home layout.
-func (h *handlers) homeRowInfos(ctx context.Context) (gen.HomeRowInfoList, error) {
-	rows, err := h.deps.Query.HomeRows(ctx, callerOf(ctx).viewer)
+func (h *personalHandlers) homeRowInfos(ctx context.Context) (gen.HomeRowInfoList, error) {
+	rows, err := h.query.HomeRows(ctx, callerOf(ctx).viewer)
 	if err != nil {
 		return gen.HomeRowInfoList{}, err
 	}

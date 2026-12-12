@@ -129,14 +129,7 @@ type noMatches struct {
 	searches int
 }
 
-func (n *noMatches) SearchMovies(context.Context, metadata.Query) ([]metadata.Match, error) {
-	n.mu.Lock()
-	defer n.mu.Unlock()
-	n.searches++
-	return nil, nil
-}
-
-func (n *noMatches) SearchSeries(context.Context, metadata.Query) ([]metadata.Match, error) {
+func (n *noMatches) SearchVideo(context.Context, catalog.WorkKind, metadata.Query) ([]metadata.Match, error) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	n.searches++

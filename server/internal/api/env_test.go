@@ -29,11 +29,13 @@ import (
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
+	"github.com/mmcdole/kivo/internal/downloads"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/previews"
@@ -258,11 +260,18 @@ func newEnv(t *testing.T, o serving) *env {
 		t.Fatal(err)
 	}
 	e.d.Accelerators = noMedia{}
-	e.d.Playback = playback.New(db, playback.Deps{
-		Catalog: e.b.Catalog, Users: e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Transcoder: tc, Settings: e.d.Settings, Markers: e.d.Markers,
-		Activity: e.d.Activity, Subtitles: e.d.Subtitles, Previews: pv, Accelerators: e.d.Accelerators, Events: e.d.Events,
+	planner := mediaplan.New(mediaplan.Deps{
+		Catalog: e.b.Catalog, Userstate: e.d.Userstate, Settings: e.d.Settings, Subtitles: e.d.Subtitles, Transcoder: tc, Accelerators: e.d.Accelerators,
 	})
-	e.d.Downloads = playback.NewDownloads(e.d.Playback, e.asks)
+	e.d.Playback = playback.New(db, playback.Deps{
+		Planner: planner,
+		Catalog: e.b.Catalog, Users: e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Transcoder: tc, Settings: e.d.Settings, Markers: e.d.Markers,
+		Activity: e.d.Activity, Previews: pv, Accelerators: e.d.Accelerators, Events: e.d.Events,
+	})
+	e.d.Downloads = downloads.New(db, downloads.Deps{
+		Planner: planner, Catalog: e.b.Catalog, Users: e.d.Users, Events: e.d.Events, Activity: e.d.Activity,
+		Transcoder: tc, Subtitles: e.d.Subtitles, Markers: e.d.Markers, Tasks: e.asks,
+	})
 	for _, ts := range [][]tasks.Task{e.d.Scan.Tasks(), e.d.Identify.Tasks(), e.d.Metadata.Tasks(), pv.Tasks(), e.d.Markers.Tasks(), e.d.Subtitles.Tasks(), e.d.Downloads.Tasks(), e.b.Catalog.Tasks()} {
 		for _, task := range ts {
 			e.d.Tasks.Add(task)

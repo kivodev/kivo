@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/store"
 )
 
@@ -17,7 +18,7 @@ const searchPath = "/3/search/movie"
 func TestCacheServesRepeats(t *testing.T) {
 	e := newEnv(t)
 	for range 3 {
-		if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune"}); err != nil {
+		if _, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -25,7 +26,7 @@ func TestCacheServesRepeats(t *testing.T) {
 		t.Fatalf("%d requests for one search", n)
 	}
 	// A different query is a different entry.
-	if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune", Year: 1984}); err != nil {
+	if _, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune", Year: 1984}); err != nil {
 		t.Fatal(err)
 	}
 	if n := e.fx.count(searchPath); n != 2 {
@@ -63,7 +64,7 @@ func TestCacheLifetimes(t *testing.T) {
 
 	// What the pipeline records for each response.
 	e := newEnv(t)
-	if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune"}); err != nil {
+	if _, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.s.Episodes(ctx, catalogID("tmdb", "series", "63639"), Aired, "", 0); err != nil {
@@ -98,7 +99,7 @@ func TestSingleFlight(t *testing.T) {
 	errs := make(chan error, 8)
 	for range 8 {
 		wg.Go(func() {
-			_, err := e.s.SearchMovies(ctx, Query{Title: "Dune"})
+			_, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"})
 			errs <- err
 		})
 	}
@@ -125,13 +126,13 @@ func TestSingleFlight(t *testing.T) {
 
 func TestOutageServesStaleThenFails(t *testing.T) {
 	e := newEnv(t)
-	if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune"}); err != nil {
+	if _, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"}); err != nil {
 		t.Fatal(err)
 	}
 	expireCache(t, e)
 	e.fx.set(searchPath, http.StatusServiceUnavailable)
 
-	got, err := e.s.SearchMovies(ctx, Query{Title: "Dune"})
+	got, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"})
 	if err != nil || len(got) != 3 {
 		t.Fatalf("expired entry during an outage: %v, %v", got, err)
 	}
@@ -139,7 +140,7 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 		t.Fatalf("%d requests, want the cache, one failed try, then the stale entry", n)
 	}
 	// With nothing cached, the outage is the answer, and the provider rests.
-	_, err = e.s.SearchSeries(ctx, Query{Title: "Firefly"})
+	_, err = e.s.SearchVideo(ctx, catalog.KindSeries, Query{Title: "Firefly"})
 	var o *outage
 	if !errors.Is(err, ErrUnavailable) || !errors.As(err, &o) || !o.until.After(time.Now()) {
 		t.Fatalf("got %v, want an outage", err)
@@ -154,7 +155,7 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 	// Once the rest is over, a success recovers the provider.
 	e.fx.set(searchPath, 0)
 	e.s.fetcher.provider("tmdb").Failed(time.Now().Add(-time.Hour), 0) // a rest that's over
-	if _, err := e.s.SearchMovies(ctx, Query{Title: "Dune"}); err != nil {
+	if _, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"}); err != nil {
 		t.Fatal(err)
 	}
 	if o := e.s.fetcher.provider("tmdb").Outage(); o.Failures != 0 {
@@ -165,7 +166,7 @@ func TestOutageServesStaleThenFails(t *testing.T) {
 func TestRejectedKeyPausesProvider(t *testing.T) {
 	e := newEnv(t)
 	e.s.video = newTMDb(e.s.fetcher, "revoked")
-	_, err := e.s.SearchMovies(ctx, Query{Title: "Dune"})
+	_, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"})
 	if !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("got %v, want ErrUnavailable", err)
 	}
@@ -186,7 +187,7 @@ func TestRetryAfter(t *testing.T) {
 	e := newEnv(t)
 	e.fx.set(searchPath, http.StatusTooManyRequests)
 	// The fixture sends no Retry-After, so the first backoff applies.
-	_, err := e.s.SearchMovies(ctx, Query{Title: "Dune"})
+	_, err := e.s.SearchVideo(ctx, catalog.KindMovie, Query{Title: "Dune"})
 	var o *outage
 	if !errors.As(err, &o) {
 		t.Fatalf("got %v", err)

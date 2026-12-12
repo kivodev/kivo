@@ -26,6 +26,7 @@ import (
 	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 var ctx = context.Background()
@@ -105,7 +106,7 @@ func TestAudiobookPipeline(t *testing.T) {
 	lib := p.library(dir)
 	p.runAll()
 
-	page, err := p.q.QueryWorks(ctx, p.admin, query.WorkQuery{Kinds: []catalog.WorkKind{catalog.KindBook}, Sort: []query.SortKey{{Field: "author"}}}, query.Scope{Library: lib}, query.GridOptions{})
+	page, err := p.q.QueryWorks(ctx, p.admin, workquery.Query{Kinds: []catalog.WorkKind{catalog.KindBook}, Sort: []workquery.SortKey{{Field: "author"}}}, query.Scope{Library: lib}, query.GridOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

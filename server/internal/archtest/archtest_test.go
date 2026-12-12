@@ -318,3 +318,15 @@ func write(t *testing.T, dir, name, content string) {
 		t.Fatal(err)
 	}
 }
+
+func TestServingBoundaries(t *testing.T) {
+	for _, edge := range [][2]string{
+		{"playback", "downloads/dbq"}, {"downloads", "playback"},
+		{"mediaplan", "downloads"}, {"mediaplan", "playback"}, {"transcode", "mediaplan"},
+	} {
+		at, _ := layerOf(layers, edge[0])
+		if _, bad := checkImport(edge[0]+"/example.go", module+"/internal/"+edge[1], layers, at); !bad {
+			t.Errorf("allowed %s to import %s", edge[0], edge[1])
+		}
+	}
+}

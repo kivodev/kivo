@@ -36,7 +36,7 @@ var errCastOnly = problem{status: http.StatusForbidden, code: codeForbidden, det
 // The token comes from a Bearer Authorization header, else from the
 // live-events upgrade's kivo-bearer subprotocol, else from the session
 // cookie, and never from the query string.
-func (s *Server) authenticate(r *http.Request, lv level) (caller, error) {
+func (h *identityHandlers) authenticate(r *http.Request, lv level) (caller, error) {
 	token, cookie := credentials(r)
 	if token == "" {
 		return caller{}, errUnauthenticated
@@ -44,7 +44,7 @@ func (s *Server) authenticate(r *http.Request, lv level) (caller, error) {
 	if cookie && (unsafeMethod(r.Method) || isUpgrade(r)) && !sameOrigin(r) {
 		return caller{}, problem{status: http.StatusForbidden, code: codeCrossOrigin}
 	}
-	a, err := s.deps.Auth.Authenticate(r.Context(), token)
+	a, err := h.auth.Authenticate(r.Context(), token)
 	if errors.Is(err, auth.ErrUnauthenticated) {
 		return caller{}, errUnauthenticated
 	}
@@ -55,13 +55,13 @@ func (s *Server) authenticate(r *http.Request, lv level) (caller, error) {
 	if !a.CastToken.IsZero() && lv != cast {
 		return caller{}, errCastOnly
 	}
-	if err := s.deps.Auth.SeeDevice(r.Context(), a, requestOf(r.Context()).device); err != nil {
+	if err := h.auth.SeeDevice(r.Context(), a, requestOf(r.Context()).device); err != nil {
 		slog.WarnContext(r.Context(), "api: record a session's device", "err", err) // the request goes on without it
 	}
 	if lv == signedIn {
 		return c, nil
 	}
-	if c.viewer, err = s.viewerOf(r.Context(), a); err != nil {
+	if c.viewer, err = h.viewerOf(r.Context(), a); err != nil {
 		return caller{}, err
 	}
 	if lv == admin && !c.viewer.Admin() {
@@ -72,8 +72,8 @@ func (s *Server) authenticate(r *http.Request, lv level) (caller, error) {
 
 // viewerOf builds the caller's Viewer from its user's current grants. A
 // cast token's Viewer never has admin power.
-func (s *Server) viewerOf(ctx context.Context, a auth.Caller) (users.Viewer, error) {
-	v, err := s.deps.Users.Viewer(ctx, a.User)
+func (h *identityHandlers) viewerOf(ctx context.Context, a auth.Caller) (users.Viewer, error) {
+	v, err := h.users.Viewer(ctx, a.User)
 	if errors.Is(err, users.ErrDisabled) || errors.Is(err, users.ErrNotFound) {
 		return users.Viewer{}, errUnauthenticated
 	}
@@ -142,8 +142,8 @@ func cookieName(name string, secure bool) string {
 	return name
 }
 
-func (s *Server) sessionCookie(ctx context.Context, token string) string {
-	c := s.cookie(ctx, sessionCookieName, token)
+func (h *identityHandlers) sessionCookie(ctx context.Context, token string) string {
+	c := h.cookie(ctx, sessionCookieName, token)
 	c.SameSite = http.SameSiteStrictMode
 	if token == "" {
 		c.MaxAge = -1
@@ -151,16 +151,16 @@ func (s *Server) sessionCookie(ctx context.Context, token string) string {
 	return c.String()
 }
 
-func (s *Server) clientCookie(ctx context.Context, clientID string) string {
-	c := s.cookie(ctx, clientCookieName, clientID)
+func (h *identityHandlers) clientCookie(ctx context.Context, clientID string) string {
+	c := h.cookie(ctx, clientCookieName, clientID)
 	c.SameSite = http.SameSiteLaxMode
 	return c.String()
 }
 
-func (s *Server) cookie(ctx context.Context, name, value string) *http.Cookie {
+func (h *identityHandlers) cookie(ctx context.Context, name, value string) *http.Cookie {
 	secure := requestOf(ctx).secure
 	c := &http.Cookie{
-		Name: cookieName(name, secure), Value: value, Path: s.deps.BasePath + "/",
+		Name: cookieName(name, secure), Value: value, Path: h.basePath + "/",
 		MaxAge: int(cookieMaxAge.Seconds()), HttpOnly: true, Secure: secure,
 	}
 	if secure {

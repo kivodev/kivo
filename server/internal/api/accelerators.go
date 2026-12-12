@@ -8,8 +8,8 @@ import (
 
 // ListAccelerators lists the accelerators that passed, followed by those
 // that can't be used, each with its problem.
-func (h *handlers) ListAccelerators(context.Context, gen.ListAcceleratorsRequestObject) (gen.ListAcceleratorsResponseObject, error) {
-	caps := h.deps.Accelerators.Capabilities()
+func (h *adminHandlers) ListAccelerators(context.Context, gen.ListAcceleratorsRequestObject) (gen.ListAcceleratorsResponseObject, error) {
+	caps := h.accelerators.Capabilities()
 	out := gen.AcceleratorList{Tested: caps.Tested, Items: []gen.Accelerator{}}
 	for _, a := range caps.Accelerators {
 		item := gen.Accelerator{

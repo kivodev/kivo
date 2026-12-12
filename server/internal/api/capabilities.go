@@ -4,17 +4,17 @@ import (
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/media"
-	"github.com/mmcdole/kivo/internal/playback"
 )
 
 // parseSettings reads the client's playback settings. Absent, Direct Play
 // is on and subtitles aren't burned in.
-func parseSettings(s *gen.PlaybackSettings) playback.Settings {
+func parseSettings(s *gen.PlaybackSettings) delivery.Settings {
 	if s == nil {
-		return playback.Settings{}
+		return delivery.Settings{}
 	}
-	return playback.Settings{DisableDirectPlay: s.DirectPlay != nil && !*s.DirectPlay, BurnSubtitles: deref(s.BurnSubtitles)}
+	return delivery.Settings{DisableDirectPlay: s.DirectPlay != nil && !*s.DirectPlay, BurnSubtitles: deref(s.BurnSubtitles)}
 }
 
 // The values the capability enums take. Any other value is skipped, so a
@@ -31,13 +31,13 @@ var (
 // codec or a known delivery is dropped, and so is an audio entry without
 // its channels. A video or audio entry's external
 // delivery means nothing, and is left out.
-func parseCapabilities(c gen.Capabilities) playback.Capabilities {
-	var out playback.Capabilities
+func parseCapabilities(c gen.Capabilities) delivery.Capabilities {
+	var out delivery.Capabilities
 	if c.Stream != nil {
-		out.Stream = playback.StreamCaps{MuxedAudio: deref(c.Stream.MuxedAudio)}
+		out.Stream = delivery.StreamCaps{MuxedAudio: deref(c.Stream.MuxedAudio)}
 	}
 	if c.File != nil {
-		out.File = &playback.FileCaps{Containers: c.File.Containers, TrackSelection: deref(c.File.TrackSelection)}
+		out.File = &delivery.FileCaps{Containers: c.File.Containers, TrackSelection: deref(c.File.TrackSelection)}
 	}
 	for _, v := range c.Video {
 		e, ok := videoEntry(v)
@@ -50,7 +50,7 @@ func parseCapabilities(c gen.Capabilities) playback.Capabilities {
 		if !ok || a.Codec == "" || a.MaxChannels <= 0 {
 			continue
 		}
-		out.Audio = append(out.Audio, playback.AudioEntry{
+		out.Audio = append(out.Audio, delivery.AudioEntry{
 			Codec: media.Codec(a.Codec), Delivery: d, Containers: deref(a.Containers), MaxChannels: a.MaxChannels,
 			MaxSampleRate: deref(a.MaxSampleRate), MaxBitDepth: deref(a.MaxBitDepth), Profiles: deref(a.Profiles),
 			MinFrameSamples: deref(a.MinFrameSamples),
@@ -61,17 +61,17 @@ func parseCapabilities(c gen.Capabilities) playback.Capabilities {
 		if !ok || s.Codec == "" {
 			continue
 		}
-		out.Subtitles = append(out.Subtitles, playback.SubtitleEntry{Codec: media.Codec(s.Codec), Delivery: d, Containers: deref(s.Containers)})
+		out.Subtitles = append(out.Subtitles, delivery.SubtitleEntry{Codec: media.Codec(s.Codec), Delivery: d, Containers: deref(s.Containers)})
 	}
 	return out
 }
 
-func videoEntry(v gen.VideoEntry) (playback.VideoEntry, bool) {
+func videoEntry(v gen.VideoEntry) (delivery.VideoEntry, bool) {
 	d, ok := deliveries(v.Delivery, false)
 	if !ok || v.Codec == "" {
-		return playback.VideoEntry{}, false
+		return delivery.VideoEntry{}, false
 	}
-	e := playback.VideoEntry{
+	e := delivery.VideoEntry{
 		Codec: media.Codec(v.Codec), Delivery: d, Containers: deref(v.Containers), Tags: deref(v.Tags), Profiles: deref(v.Profiles),
 		MaxLevel: deref(v.MaxLevel), MaxBitDepth: deref(v.MaxBitDepth), MaxWidth: deref(v.MaxWidth), MaxHeight: deref(v.MaxHeight),
 		MaxFramerate: deref(v.MaxFrameRate), MaxBitrate: int(deref(v.MaxBitrateBps)), MaxRefFrames: deref(v.MaxRefFrames),
@@ -83,18 +83,18 @@ func videoEntry(v gen.VideoEntry) (playback.VideoEntry, bool) {
 		}
 	}
 	for _, dv := range deref(v.DolbyVision) {
-		e.DolbyVision = append(e.DolbyVision, playback.DolbyVisionEntry{Profile: dv.Profile, Compat: deref(dv.Compat), EL: dv.El})
+		e.DolbyVision = append(e.DolbyVision, delivery.DolbyVisionEntry{Profile: dv.Profile, Compat: deref(dv.Compat), EL: dv.El})
 	}
 	return e, true
 }
 
 // deliveries reads an entry's deliveries, skipping any it doesn't know.
 // It's false when none is left; external counts only for a subtitle.
-func deliveries(in []gen.CapabilityDelivery, subtitle bool) ([]playback.Delivery, bool) {
-	var out []playback.Delivery
+func deliveries(in []gen.CapabilityDelivery, subtitle bool) ([]delivery.Mode, bool) {
+	var out []delivery.Mode
 	for _, d := range in {
 		if slices.Contains(knownDeliveries, d) && (d != gen.CapabilityDeliveryExternal || subtitle) {
-			out = append(out, playback.Delivery(d))
+			out = append(out, delivery.Mode(d))
 		}
 	}
 	return out, len(out) > 0

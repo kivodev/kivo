@@ -10,20 +10,20 @@ import (
 	"github.com/mmcdole/kivo/internal/metadata"
 )
 
-func (h *handlers) ListWorkArtwork(ctx context.Context, req gen.ListWorkArtworkRequestObject) (gen.ListWorkArtworkResponseObject, error) {
-	all, err := h.deps.Metadata.Artwork(ctx, callerOf(ctx).viewer, req.ID, string(deref(req.Params.Type)))
+func (h *catalogHandlers) ListWorkArtwork(ctx context.Context, req gen.ListWorkArtworkRequestObject) (gen.ListWorkArtworkResponseObject, error) {
+	all, err := h.metadata.Artwork(ctx, callerOf(ctx).viewer, req.ID, string(deref(req.Params.Type)))
 	if err != nil {
 		return nil, err
 	}
 	return gen.ListWorkArtwork200JSONResponse{Items: each(all, artwork)}, nil
 }
 
-func (h *handlers) UploadWorkArtwork(ctx context.Context, req gen.UploadWorkArtworkRequestObject) (gen.UploadWorkArtworkResponseObject, error) {
+func (h *catalogHandlers) UploadWorkArtwork(ctx context.Context, req gen.UploadWorkArtworkRequestObject) (gen.UploadWorkArtworkResponseObject, error) {
 	kind, data, err := readUpload(req.Body)
 	if err != nil {
 		return nil, err
 	}
-	a, err := h.deps.Metadata.UploadArtwork(ctx, callerOf(ctx).viewer, req.ID, kind, data)
+	a, err := h.metadata.UploadArtwork(ctx, callerOf(ctx).viewer, req.ID, kind, data)
 	if err != nil {
 		return nil, err
 	}
@@ -67,8 +67,8 @@ func readUpload(r *multipart.Reader) (kind string, data []byte, err error) {
 	return kind, data, nil
 }
 
-func (h *handlers) SelectWorkArtwork(ctx context.Context, req gen.SelectWorkArtworkRequestObject) (gen.SelectWorkArtworkResponseObject, error) {
-	a, err := h.deps.Metadata.SelectArtwork(ctx, callerOf(ctx).viewer, req.ID, string(req.Body.Type), req.Body.URL)
+func (h *catalogHandlers) SelectWorkArtwork(ctx context.Context, req gen.SelectWorkArtworkRequestObject) (gen.SelectWorkArtworkResponseObject, error) {
+	a, err := h.metadata.SelectArtwork(ctx, callerOf(ctx).viewer, req.ID, string(req.Body.Type), req.Body.URL)
 	if err != nil {
 		return nil, err
 	}

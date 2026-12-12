@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/workquery"
+
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/mmcdole/kivo/internal/api/internal/display"
@@ -250,7 +252,7 @@ func subtitleFileTrack(x catalog.SubtitleFile) gen.Track {
 // resolution class, profile and HDR format.
 func videoInfo(m media.Track) *gen.VideoTrackInfo {
 	out := &gen.VideoTrackInfo{
-		Width: m.Width, Height: m.Height, Resolution: ptr(gen.Resolution(query.ResolutionOf(m.Width))),
+		Width: m.Width, Height: m.Height, Resolution: ptr(gen.Resolution(workquery.ResolutionOf(m.Width))),
 		FrameRate: opt(float32(m.FrameRate)), Profile: opt(m.Profile),
 	}
 	switch {

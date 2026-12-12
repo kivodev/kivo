@@ -6,12 +6,12 @@ import (
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 )
 
-func (h *handlers) SearchWorks(ctx context.Context, req gen.SearchWorksRequestObject) (gen.SearchWorksResponseObject, error) {
+func (h *personalHandlers) SearchWorks(ctx context.Context, req gen.SearchWorksRequestObject) (gen.SearchWorksResponseObject, error) {
 	pg, err := pagingOf(nil, req.Params.Limit)
 	if err != nil {
 		return nil, err
 	}
-	r, err := h.deps.Query.Search(ctx, callerOf(ctx).viewer, req.Params.Q, pg.limit)
+	r, err := h.query.Search(ctx, callerOf(ctx).viewer, req.Params.Q, pg.limit)
 	if err != nil {
 		return nil, err
 	}
