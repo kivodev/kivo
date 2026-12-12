@@ -7,21 +7,21 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 )
 
-func (h *handlers) GetSettings(context.Context, gen.GetSettingsRequestObject) (gen.GetSettingsResponseObject, error) {
-	return gen.GetSettings200JSONResponse(h.settings()), nil
+func (h *adminHandlers) GetSettings(context.Context, gen.GetSettingsRequestObject) (gen.GetSettingsResponseObject, error) {
+	return gen.GetSettings200JSONResponse(h.currentSettings()), nil
 }
 
-func (h *handlers) UpdateSettings(ctx context.Context, req gen.UpdateSettingsRequestObject) (gen.UpdateSettingsResponseObject, error) {
+func (h *adminHandlers) UpdateSettings(ctx context.Context, req gen.UpdateSettingsRequestObject) (gen.UpdateSettingsResponseObject, error) {
 	b := req.Body
 	// Changed OpenSubtitles credentials are saved only once it accepts them.
-	next := h.deps.Settings.Get()
+	next := h.settings.Get()
 	set(&next.OpenSubtitlesKey, b.OpenSubtitlesKey)
 	set(&next.OpenSubtitlesUsername, b.OpenSubtitlesUsername)
 	set(&next.OpenSubtitlesPassword, b.OpenSubtitlesPassword)
-	if err := h.deps.Subtitles.CheckCredentials(ctx, next.OpenSubtitlesKey, next.OpenSubtitlesUsername, next.OpenSubtitlesPassword); err != nil {
+	if err := h.subtitles.CheckCredentials(ctx, next.OpenSubtitlesKey, next.OpenSubtitlesUsername, next.OpenSubtitlesPassword); err != nil {
 		return nil, err
 	}
-	err := h.deps.Settings.Update(ctx, func(st *config.Settings) error {
+	err := h.settings.Update(ctx, func(st *config.Settings) error {
 		set(&st.ServerName, b.ServerName)
 		set(&st.MetadataLanguage, b.MetadataLanguage)
 		set(&st.ContentRatingCountry, b.ContentRatingCountry)
@@ -45,15 +45,15 @@ func (h *handlers) UpdateSettings(ctx context.Context, req gen.UpdateSettingsReq
 	if err != nil {
 		return nil, err
 	}
-	return gen.UpdateSettings200JSONResponse(h.settings()), nil
+	return gen.UpdateSettings200JSONResponse(h.currentSettings()), nil
 }
 
 // settings is the saved settings, with what OpenSubtitles refuses of its
 // credentials.
-func (h *handlers) settings() gen.Settings {
-	st := h.deps.Settings.Get()
+func (h *adminHandlers) currentSettings() gen.Settings {
+	st := h.settings.Get()
 	return gen.Settings{
-		OpenSubtitlesRefused: optAs[gen.SettingsOpenSubtitlesRefused](h.deps.Subtitles.Refused()),
+		OpenSubtitlesRefused: optAs[gen.SettingsOpenSubtitlesRefused](h.subtitles.Refused()),
 		ServerName:           st.ServerName, MetadataLanguage: st.MetadataLanguage, ContentRatingCountry: st.ContentRatingCountry,
 		PlayedThreshold: st.PlayedThreshold, OpenSubtitlesKey: st.OpenSubtitlesKey,
 		OpenSubtitlesUsername: st.OpenSubtitlesUsername, OpenSubtitlesPasswordSet: st.OpenSubtitlesPassword != "",

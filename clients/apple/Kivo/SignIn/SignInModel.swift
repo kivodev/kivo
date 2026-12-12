@@ -47,8 +47,7 @@ final class SignInModel {
     /// The servers Bonjour found.
     var discovered: [FoundServer] { browser.found }
 
-    /// Browses for servers; one found within 3 seconds, while nothing else
-    /// was chosen, goes straight to its password. The browse goes on while
+    /// Browses for servers on the local network; the browse goes on while
     /// sign-in shows. A server the launch names is connected to instead.
     func discover() async {
         if let server = Launch.server {
@@ -61,9 +60,15 @@ final class SignInModel {
         browser.start()
         try? await Task.sleep(for: .seconds(3))
         discovering = false
-        if saved == nil, discovered.count == 1, address.isEmpty, case .findServer = step {
-            choose(discovered[0])
-        }
+    }
+
+    /// Restarts the Bonjour browse, e.g. after toggling Wi-Fi or a VPN.
+    func refreshDiscovery() async {
+        guard Launch.server == nil, !discovering else { return }
+        discovering = true
+        browser.restart()
+        try? await Task.sleep(for: .seconds(3))
+        discovering = false
     }
 
     func stopDiscovering() {

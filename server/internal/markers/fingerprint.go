@@ -114,7 +114,7 @@ func (s *Service) fingerprintAt(file id.ID, gen int64) (*detect.Fingerprint, boo
 func (s *Service) keepFingerprint(ctx context.Context, f catalog.File, fp *detect.Fingerprint) error {
 	tmp, err := cachedir.MakeTemp(s.results.Dir)
 	if err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	defer os.RemoveAll(tmp)
 	b, err := json.Marshal(fp)
@@ -122,7 +122,7 @@ func (s *Service) keepFingerprint(ctx context.Context, f catalog.File, fp *detec
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(tmp, fingerprintFile), b, 0o644); err != nil {
-		return s.room.Err(err)
+		return s.deps.Cache.Err(err)
 	}
 	_, err = s.results.Place(ctx, tmp, f.ID, f.Generation) // a stale fingerprint is dropped, and decide skips its file
 	return err

@@ -34,7 +34,7 @@ struct ListGrid: View {
 
     init(list: ListRef, session: KivoSession) {
         self.list = list
-        let grid = session.library.pagedListWorks(listId: list.id, kinds: nil, settleMs: PagedGrid.settleMs)
+        let grid = session.lists.grid(listId: list.id, kinds: nil, settleMs: PagedGrid.settleMs)
         _model = State(initialValue: PagedGrid(grid))
     }
 
@@ -237,7 +237,7 @@ struct ListGrid: View {
     private func choose(_ sort: SortOption<ListSort>) {
         chosenSort = sort
         Task {
-            guard let failed = try? await server.session.library.setListSort(id: list.id, sort: sort.value).problemOrNull() else { return }
+            guard let failed = try? await server.session.lists.setSort(id: list.id, sort: sort.value).problemOrNull() else { return }
             chosenSort = nil
             problem = failed.sentence
         }
@@ -265,8 +265,8 @@ struct ListGrid: View {
     private func readRules() async {
         guard let query = smart?.query else { return }
         do {
-            let fields = try await server.session.library.workFields()
-            let names = try await server.session.library.smartListNames(query: query, fields: fields)
+            let fields = try await server.session.lists.editor.fields()
+            let names = try await server.session.lists.editor.names(query: query, fields: fields)
             rulesLine = SmartListWords.summary(of: query, fields: fields, names: names)
         } catch {
             guard !Task.isCancelled else { return }
@@ -289,14 +289,14 @@ struct ListGrid: View {
 
     private func rename(_ name: String) {
         Task {
-            guard let failed = try? await server.session.library.updateList(id: list.id, name: name).problemOrNull() else { return }
+            guard let failed = try? await server.session.lists.rename(id: list.id, name: name).problemOrNull() else { return }
             problem = namePrompt.fail(failed)
         }
     }
 
     private func delete() {
         Task {
-            guard let done = try? await server.session.library.deleteList(id: list.id) else { return }
+            guard let done = try? await server.session.lists.delete(id: list.id) else { return }
             if let failed = done.problemOrNull() {
                 problem = failed.sentence
             } else {

@@ -11,7 +11,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-func (h *handlers) ListActivity(ctx context.Context, req gen.ListActivityRequestObject) (gen.ListActivityResponseObject, error) {
+func (h *adminHandlers) ListActivity(ctx context.Context, req gen.ListActivityRequestObject) (gen.ListActivityResponseObject, error) {
 	p := req.Params
 	var g activity.Group
 	if p.Group != nil {
@@ -28,7 +28,7 @@ func (h *handlers) ListActivity(ctx context.Context, req gen.ListActivityRequest
 	if err != nil {
 		return nil, err
 	}
-	events, more, err := h.deps.Activity.List(ctx, g, pos, pg.limit)
+	events, more, err := h.activity.List(ctx, g, pos, pg.limit)
 	if err != nil {
 		return nil, err
 	}

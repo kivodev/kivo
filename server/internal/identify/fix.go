@@ -129,14 +129,11 @@ func (i *Identifier) fixMatch(ctx context.Context, root id.ID, c metadata.Match)
 		if err != nil {
 			return err
 		}
-		p := plan{s: h.snap, root: root, ps: stored.ps, d: d, ordering: stored.ordering}
-		if h.snap.unit.kind == catalog.KindSeries {
-			rctx, cancel := context.WithTimeout(ctx, requestWait)
-			p.eps, err = i.placeEpisodes(rctx, h.snap, stored, d)
-			cancel()
-			if err != nil {
-				return err
-			}
+		rctx, cancel := context.WithTimeout(ctx, requestWait)
+		p, err := i.planMatch(rctx, h.snap, stored, d)
+		cancel()
+		if err != nil {
+			return err
 		}
 		plans = append(plans, p)
 	}
@@ -146,30 +143,37 @@ func (i *Identifier) fixMatch(ctx context.Context, root id.ID, c metadata.Match)
 				return err
 			}
 		}
-		if err := i.deps.Metadata.Refresh(ctx, tx, root); err != nil || len(plans) > 0 {
-			return err
+		if len(plans) == 0 {
+			if err := i.fixRoot(ctx, tx, root, d); err != nil {
+				return err
+			}
 		}
-		q := dbq.New(tx)
-		st, err := q.WorkState(ctx, root)
-		if err != nil {
-			return err
-		}
-		err = i.deps.Catalog.Batch(ctx, tx, func(b *catalog.Batch) error {
-			_, err := i.describe(ctx, tx, b, root, st, c, true)
-			return err
-		})
-		if err != nil {
-			return err
-		}
-		f, err := q.FolderOf(ctx, root)
-		if errors.Is(err, sql.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		return putMatch(ctx, q, f.LibraryID, f.Subject, d, "")
+		return i.deps.Metadata.Refresh(ctx, tx, root)
 	})
+}
+
+// fixRoot locks the root when none of its folders can be reassigned.
+func (i *Identifier) fixRoot(ctx context.Context, tx *store.Tx, root id.ID, d decision) error {
+	q := dbq.New(tx)
+	st, err := q.WorkState(ctx, root)
+	if err != nil {
+		return err
+	}
+	err = i.deps.Catalog.Batch(ctx, tx, func(b *catalog.Batch) error {
+		_, err := i.describe(ctx, tx, b, root, st, *d.match, true)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	f, err := q.FolderOf(ctx, root)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return putMatch(ctx, q, f.LibraryID, f.Subject, d, "")
 }
 
 // folder is a held folder that a work's files are in.

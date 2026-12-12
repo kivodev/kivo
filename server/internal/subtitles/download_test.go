@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -51,11 +52,11 @@ func newDownloads(t *testing.T) *downloads {
 	d.userstate = userstate.New(d.b.DB, userstate.Deps{Catalog: d.b.Catalog, Settings: settings, Events: events.NewBus()})
 	d.s = New(d.b.DB, Deps{
 		Catalog: d.b.Catalog, Users: d.users, Userstate: d.userstate, Settings: settings, Media: &fakeMedia{}, Tasks: &fakeTasks{},
-		CacheDir: t.TempDir(), SubtitleDir: d.subDir,
+		Cache: cachedir.New(t.TempDir()), SubtitleDir: d.subDir,
 		Problems: func(_ context.Context, p activity.Problem) { d.problems = append(d.problems, p) },
 	})
 	d.s.openSubtitles.get = d.remote
-	d.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	d.s.deps.Cache.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return d
 }
 

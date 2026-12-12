@@ -15,6 +15,7 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 func ids(cs []query.WorkSummary) []id.ID {
@@ -152,7 +153,7 @@ func TestBrowsePaging(t *testing.T) {
 		}
 	}
 	for _, o := range []grid{{Sort: "popularity"}, {Filter: filter{Played: "maybe"}}} {
-		var invalid *query.InvalidQueryError
+		var invalid *workquery.InvalidError
 		if _, err := h.browse(h.admin, h.movies, o); !errors.As(err, &invalid) {
 			t.Errorf("Browse(%+v): %v, want an invalid query", o, err)
 		}
@@ -290,7 +291,7 @@ func TestBrowseFilters(t *testing.T) {
 		{"years", h.movies, filter{YearFrom: 1995, YearTo: 1999}, []id.ID{h.toyStory.Work, h.toyStory2.Work}},
 		{"years to", h.movies, filter{YearTo: 1995}, []id.ID{h.bladeRunner.Work, h.toyStory.Work}},
 		{"ratings", h.movies, filter{ContentRatings: []string{"R", "PG-13"}}, []id.ID{h.bladeRunner.Work, h.dune.Work}},
-		{"1080p", h.movies, filter{Resolutions: []query.Resolution{query.Resolution1080p}}, []id.ID{h.dune.Work}},
+		{"1080p", h.movies, filter{Resolutions: []workquery.Resolution{workquery.Resolution1080p}}, []id.ID{h.dune.Work}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -305,7 +306,7 @@ func TestBrowseFilters(t *testing.T) {
 	}
 	// The Final Cut's 4K HDR copy is its own root work in the 4K library.
 	p, err := h.browse(h.admin, h.uhd, grid{Filter: filter{
-		Resolutions: []query.Resolution{query.Resolution4K}, Ranges: []query.Range{query.DolbyVision},
+		Resolutions: []workquery.Resolution{workquery.Resolution4K}, Ranges: []workquery.Range{workquery.DolbyVision},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -688,7 +689,7 @@ func TestGoneVersionHidden(t *testing.T) {
 		if !slices.Equal(catalogOrder, want) {
 			t.Errorf("%s: the catalog's versions = %v, want %v", when, catalogOrder, want)
 		}
-		p, err := h.browse(h.admin, h.movies, grid{Filter: filter{Resolutions: []query.Resolution{query.Resolution4K}}})
+		p, err := h.browse(h.admin, h.movies, grid{Filter: filter{Resolutions: []workquery.Resolution{workquery.Resolution4K}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1173,7 +1174,7 @@ func TestLastPlayedIsAWorksOwn(t *testing.T) {
 			h.admin.User(), trailer, time.Now().Add(time.Hour).UnixMilli(), time.Now().UnixMilli())
 		return err
 	})
-	played := where(query.Rule{Field: "lastPlayedAt", Op: "isSet"})
+	played := where(workquery.Rule{Field: "lastPlayedAt", Op: "isSet"})
 	for _, tt := range []struct {
 		name  string
 		lib   id.ID
@@ -1195,7 +1196,7 @@ func TestLastPlayedIsAWorksOwn(t *testing.T) {
 		if !slices.IsSortedFunc(rest, func(a, b query.WorkSummary) int { return cmp.Compare(a.SortTitle, b.SortTitle) }) {
 			t.Errorf("the %s never played aren't by title: %v", tt.name, ids(rest))
 		}
-		q := query.WorkQuery{Kinds: []catalog.WorkKind{tt.kind}, Where: played, Sort: []query.SortKey{{Field: "lastPlayedAt"}}}
+		q := workquery.Query{Kinds: []catalog.WorkKind{tt.kind}, Where: played, Sort: []workquery.SortKey{{Field: "lastPlayedAt"}}}
 		if got := ids(h.runQuery(h.admin, q).Items); !slices.Equal(got, tt.first) {
 			t.Errorf("the %s with a last play are %v, want %v", tt.name, got, tt.first)
 		}

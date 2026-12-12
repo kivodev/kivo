@@ -16,9 +16,9 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-func (h *handlers) CreateSession(ctx context.Context, req gen.CreateSessionRequestObject) (gen.CreateSessionResponseObject, error) {
+func (h *identityHandlers) CreateSession(ctx context.Context, req gen.CreateSessionRequestObject) (gen.CreateSessionResponseObject, error) {
 	r := parseSignIn(ctx, req.Body)
-	issued, err := h.deps.Auth.SignIn(ctx, r)
+	issued, err := h.auth.SignIn(ctx, r)
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +28,7 @@ func (h *handlers) CreateSession(ctx context.Context, req gen.CreateSessionReque
 // issued is a new session on the wire. A browser session gets the session
 // cookie and the client cookie. An app session gets its token, which is
 // shown only once, and the server's key.
-func (h *handlers) issued(ctx context.Context, is auth.IssuedSession) signInResponse {
+func (h *identityHandlers) issued(ctx context.Context, is auth.IssuedSession) signInResponse {
 	out := signInResponse{body: session(is.Session, is.Session.ID)}
 	if is.Session.Kind != auth.SessionBrowser {
 		out.body.Token = &is.Token
@@ -69,9 +69,9 @@ func (s signInResponse) VisitCompleteSetupResponse(w http.ResponseWriter) error 
 func (s signInResponse) VisitAcceptInviteLinkResponse(w http.ResponseWriter) error { return s.write(w) }
 func (s signInResponse) VisitPollDeviceCodeResponse(w http.ResponseWriter) error   { return s.write(w) }
 
-func (h *handlers) DeleteCurrentSession(ctx context.Context, _ gen.DeleteCurrentSessionRequestObject) (gen.DeleteCurrentSessionResponseObject, error) {
+func (h *identityHandlers) DeleteCurrentSession(ctx context.Context, _ gen.DeleteCurrentSessionRequestObject) (gen.DeleteCurrentSessionResponseObject, error) {
 	c := callerOf(ctx)
-	if err := h.deps.Auth.SignOut(ctx, c.Caller); err != nil {
+	if err := h.auth.SignOut(ctx, c.Caller); err != nil {
 		return nil, err
 	}
 	var resp gen.DeleteCurrentSession204Response
@@ -81,13 +81,13 @@ func (h *handlers) DeleteCurrentSession(ctx context.Context, _ gen.DeleteCurrent
 	return resp, nil
 }
 
-func (h *handlers) ListSessions(ctx context.Context, req gen.ListSessionsRequestObject) (gen.ListSessionsResponseObject, error) {
+func (h *identityHandlers) ListSessions(ctx context.Context, req gen.ListSessionsRequestObject) (gen.ListSessionsResponseObject, error) {
 	c := callerOf(ctx)
 	user := c.User
 	if req.Params.UserID != nil {
 		user = *req.Params.UserID
 	}
-	list, err := h.deps.Auth.Sessions(ctx, c.Caller, user)
+	list, err := h.auth.Sessions(ctx, c.Caller, user)
 	if err != nil {
 		return nil, err
 	}
@@ -101,20 +101,20 @@ func (h *handlers) ListSessions(ctx context.Context, req gen.ListSessionsRequest
 // DeleteOtherSessions signs the caller's user out everywhere except the
 // calling session. Each other client's next request fails, and its
 // live-events sockets close at once.
-func (h *handlers) DeleteOtherSessions(ctx context.Context, req gen.DeleteOtherSessionsRequestObject) (gen.DeleteOtherSessionsResponseObject, error) {
+func (h *identityHandlers) DeleteOtherSessions(ctx context.Context, req gen.DeleteOtherSessionsRequestObject) (gen.DeleteOtherSessionsResponseObject, error) {
 	if !req.Params.Except.Valid() {
 		return nil, invalid("except is current", field("except", "invalid"))
 	}
-	if err := h.deps.Auth.SignOutOthers(ctx, callerOf(ctx).Caller); err != nil {
+	if err := h.auth.SignOutOthers(ctx, callerOf(ctx).Caller); err != nil {
 		return nil, err
 	}
 	return gen.DeleteOtherSessions204Response{}, nil
 }
 
 // UpdateSession renames a browser or app.
-func (h *handlers) UpdateSession(ctx context.Context, req gen.UpdateSessionRequestObject) (gen.UpdateSessionResponseObject, error) {
+func (h *identityHandlers) UpdateSession(ctx context.Context, req gen.UpdateSessionRequestObject) (gen.UpdateSessionResponseObject, error) {
 	c := callerOf(ctx)
-	s, err := h.deps.Auth.RenameSession(ctx, c.Caller, req.ID, req.Body.Name)
+	s, err := h.auth.RenameSession(ctx, c.Caller, req.ID, req.Body.Name)
 	if err != nil {
 		return nil, err
 	}
@@ -123,8 +123,8 @@ func (h *handlers) UpdateSession(ctx context.Context, req gen.UpdateSessionReque
 
 // DeleteSession signs a browser or app out. Its next request fails, and
 // its live-events sockets close at once.
-func (h *handlers) DeleteSession(ctx context.Context, req gen.DeleteSessionRequestObject) (gen.DeleteSessionResponseObject, error) {
-	if err := h.deps.Auth.RevokeSession(ctx, callerOf(ctx).Caller, req.ID); err != nil {
+func (h *identityHandlers) DeleteSession(ctx context.Context, req gen.DeleteSessionRequestObject) (gen.DeleteSessionResponseObject, error) {
+	if err := h.auth.RevokeSession(ctx, callerOf(ctx).Caller, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteSession204Response{}, nil
@@ -141,16 +141,16 @@ func session(s auth.Session, current id.ID) gen.Session {
 	return out
 }
 
-func (h *handlers) ListAPIKeys(ctx context.Context, _ gen.ListAPIKeysRequestObject) (gen.ListAPIKeysResponseObject, error) {
-	keys, err := h.deps.Auth.APIKeys(ctx)
+func (h *identityHandlers) ListAPIKeys(ctx context.Context, _ gen.ListAPIKeysRequestObject) (gen.ListAPIKeysResponseObject, error) {
+	keys, err := h.auth.APIKeys(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return gen.ListAPIKeys200JSONResponse{Items: each(keys, apiKey)}, nil
 }
 
-func (h *handlers) CreateAPIKey(ctx context.Context, req gen.CreateAPIKeyRequestObject) (gen.CreateAPIKeyResponseObject, error) {
-	issued, err := h.deps.Auth.CreateAPIKey(ctx, callerOf(ctx).Caller, auth.NewAPIKey{Name: req.Body.Name})
+func (h *identityHandlers) CreateAPIKey(ctx context.Context, req gen.CreateAPIKeyRequestObject) (gen.CreateAPIKeyResponseObject, error) {
+	issued, err := h.auth.CreateAPIKey(ctx, callerOf(ctx).Caller, auth.NewAPIKey{Name: req.Body.Name})
 	if err != nil {
 		return nil, err
 	}
@@ -161,8 +161,8 @@ func (h *handlers) CreateAPIKey(ctx context.Context, req gen.CreateAPIKeyRequest
 
 // DeleteAPIKey revokes an API key. Its next request fails, and its
 // live-events sockets close at once.
-func (h *handlers) DeleteAPIKey(ctx context.Context, req gen.DeleteAPIKeyRequestObject) (gen.DeleteAPIKeyResponseObject, error) {
-	if err := h.deps.Auth.RevokeAPIKey(ctx, req.ID); err != nil {
+func (h *identityHandlers) DeleteAPIKey(ctx context.Context, req gen.DeleteAPIKeyRequestObject) (gen.DeleteAPIKeyResponseObject, error) {
+	if err := h.auth.RevokeAPIKey(ctx, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteAPIKey204Response{}, nil
@@ -179,11 +179,11 @@ func apiKey(k auth.APIKey) gen.APIKey {
 // CreateCastToken gives a Cast receiver a token to play as the caller's
 // user. It includes the addresses the caller would use to reach the
 // server.
-func (h *handlers) CreateCastToken(ctx context.Context, req gen.CreateCastTokenRequestObject) (gen.CreateCastTokenResponseObject, error) {
+func (h *identityHandlers) CreateCastToken(ctx context.Context, req gen.CreateCastTokenRequestObject) (gen.CreateCastTokenResponseObject, error) {
 	c := callerOf(ctx)
 	ip := requestOf(ctx).ip
 	n := auth.NewCastToken{Name: req.Body.ReceiverName, Receiver: auth.CastReceiver(req.Body.ReceiverKind)}
-	issued, err := h.deps.Auth.IssueCastToken(ctx, c.Caller, n)
+	issued, err := h.auth.IssueCastToken(ctx, c.Caller, n)
 	if err != nil {
 		return nil, err
 	}
@@ -193,14 +193,14 @@ func (h *handlers) CreateCastToken(ctx context.Context, req gen.CreateCastTokenR
 		urls = append(urls, public)
 	}
 	return gen.CreateCastToken201JSONResponse{
-		Token: issued.Token, ExpiresAt: issued.Expires.UTC(), ServerID: h.deps.Settings.ServerID(), Urls: urls,
+		Token: issued.Token, ExpiresAt: issued.Expires.UTC(), ServerID: h.settings.ServerID(), Urls: urls,
 	}, nil
 }
 
 // DeleteCurrentCastToken ends the caller's cast token. A receiver calls it
 // as it closes.
-func (h *handlers) DeleteCurrentCastToken(ctx context.Context, _ gen.DeleteCurrentCastTokenRequestObject) (gen.DeleteCurrentCastTokenResponseObject, error) {
-	if err := h.deps.Auth.RevokeCastToken(ctx, callerOf(ctx).Caller); err != nil {
+func (h *identityHandlers) DeleteCurrentCastToken(ctx context.Context, _ gen.DeleteCurrentCastTokenRequestObject) (gen.DeleteCurrentCastTokenResponseObject, error) {
+	if err := h.auth.RevokeCastToken(ctx, callerOf(ctx).Caller); err != nil {
 		return nil, err
 	}
 	return gen.DeleteCurrentCastToken204Response{}, nil
@@ -209,7 +209,7 @@ func (h *handlers) DeleteCurrentCastToken(ctx context.Context, _ gen.DeleteCurre
 // CreateDeviceCode starts a code for a device. The device polls for a
 // session while a signed-in user looks the code up and approves or denies
 // it.
-func (h *handlers) CreateDeviceCode(ctx context.Context, req gen.CreateDeviceCodeRequestObject) (gen.CreateDeviceCodeResponseObject, error) {
+func (h *identityHandlers) CreateDeviceCode(ctx context.Context, req gen.CreateDeviceCodeRequestObject) (gen.CreateDeviceCodeResponseObject, error) {
 	b, r := req.Body, requestOf(ctx)
 	start := auth.DeviceCodeStart{
 		Name: b.Name, Kind: auth.SessionKind(deref(b.Kind)),
@@ -218,7 +218,7 @@ func (h *handlers) CreateDeviceCode(ctx context.Context, req gen.CreateDeviceCod
 	if start.Kind == auth.SessionBrowser { // a browser's client ID is its client cookie
 		start.ClientID = browserClientID(ctx)
 	}
-	dl, err := h.deps.Auth.StartDeviceCode(ctx, start)
+	dl, err := h.auth.StartDeviceCode(ctx, start)
 	if err != nil {
 		return nil, err
 	}
@@ -229,13 +229,13 @@ func (h *handlers) CreateDeviceCode(ctx context.Context, req gen.CreateDeviceCod
 
 // linkURL is the web client's /link page for code, at the address the
 // request reached the server by, with the server's ID.
-func (h *handlers) linkURL(r *request, code string) string {
+func (h *identityHandlers) linkURL(r *request, code string) string {
 	scheme := "http"
 	if r.secure {
 		scheme = "https"
 	}
-	query := url.Values{"code": {code}, "server": {h.deps.Settings.ServerID().String()}}
-	link := url.URL{Scheme: scheme, Host: r.host, Path: h.deps.BasePath + "/link", RawQuery: query.Encode()}
+	query := url.Values{"code": {code}, "server": {h.settings.ServerID().String()}}
+	link := url.URL{Scheme: scheme, Host: r.host, Path: h.basePath + "/link", RawQuery: query.Encode()}
 	return link.String()
 }
 
@@ -246,9 +246,9 @@ const qrScale = 10
 // GetDeviceCodeQr draws a waiting code's link as a QR code, for a device
 // that can show an image but can't draw one. It encodes only the link
 // createDeviceCode gives, never the caller's text.
-func (h *handlers) GetDeviceCodeQr(ctx context.Context, req gen.GetDeviceCodeQrRequestObject) (gen.GetDeviceCodeQrResponseObject, error) {
+func (h *identityHandlers) GetDeviceCodeQr(ctx context.Context, req gen.GetDeviceCodeQrRequestObject) (gen.GetDeviceCodeQrResponseObject, error) {
 	r := requestOf(ctx)
-	if err := h.deps.Auth.DeviceCodeWaiting(req.Code, r.ip); err != nil {
+	if err := h.auth.DeviceCodeWaiting(req.Code, r.ip); err != nil {
 		return nil, err
 	}
 	code, err := qr.Encode(h.linkURL(r, req.Code), qr.M)
@@ -263,8 +263,8 @@ func (h *handlers) GetDeviceCodeQr(ctx context.Context, req gen.GetDeviceCodeQrR
 	}, nil
 }
 
-func (h *handlers) PollDeviceCode(ctx context.Context, req gen.PollDeviceCodeRequestObject) (gen.PollDeviceCodeResponseObject, error) {
-	issued, ok, err := h.deps.Auth.PollDeviceCode(ctx, req.Body.Secret, requestOf(ctx).ip)
+func (h *identityHandlers) PollDeviceCode(ctx context.Context, req gen.PollDeviceCodeRequestObject) (gen.PollDeviceCodeResponseObject, error) {
+	issued, ok, err := h.auth.PollDeviceCode(ctx, req.Body.Secret, requestOf(ctx).ip)
 	if err != nil {
 		return nil, err
 	}
@@ -274,8 +274,8 @@ func (h *handlers) PollDeviceCode(ctx context.Context, req gen.PollDeviceCodeReq
 	return h.issued(ctx, issued), nil
 }
 
-func (h *handlers) GetDeviceCode(ctx context.Context, req gen.GetDeviceCodeRequestObject) (gen.GetDeviceCodeResponseObject, error) {
-	pending, err := h.deps.Auth.LookUpDeviceCode(ctx, callerOf(ctx).Caller, req.Code, requestOf(ctx).ip)
+func (h *identityHandlers) GetDeviceCode(ctx context.Context, req gen.GetDeviceCodeRequestObject) (gen.GetDeviceCodeResponseObject, error) {
+	pending, err := h.auth.LookUpDeviceCode(ctx, callerOf(ctx).Caller, req.Code, requestOf(ctx).ip)
 	if err != nil {
 		return nil, err
 	}
@@ -286,36 +286,36 @@ func (h *handlers) GetDeviceCode(ctx context.Context, req gen.GetDeviceCodeReque
 	return out, nil
 }
 
-func (h *handlers) ApproveDeviceCode(ctx context.Context, req gen.ApproveDeviceCodeRequestObject) (gen.ApproveDeviceCodeResponseObject, error) {
-	if err := h.deps.Auth.ApproveDeviceCode(ctx, callerOf(ctx).Caller, req.Code, requestOf(ctx).ip); err != nil {
+func (h *identityHandlers) ApproveDeviceCode(ctx context.Context, req gen.ApproveDeviceCodeRequestObject) (gen.ApproveDeviceCodeResponseObject, error) {
+	if err := h.auth.ApproveDeviceCode(ctx, callerOf(ctx).Caller, req.Code, requestOf(ctx).ip); err != nil {
 		return nil, err
 	}
 	return gen.ApproveDeviceCode204Response{}, nil
 }
 
-func (h *handlers) DenyDeviceCode(ctx context.Context, req gen.DenyDeviceCodeRequestObject) (gen.DenyDeviceCodeResponseObject, error) {
-	if err := h.deps.Auth.DenyDeviceCode(ctx, callerOf(ctx).Caller, req.Code, requestOf(ctx).ip); err != nil {
+func (h *identityHandlers) DenyDeviceCode(ctx context.Context, req gen.DenyDeviceCodeRequestObject) (gen.DenyDeviceCodeResponseObject, error) {
+	if err := h.auth.DenyDeviceCode(ctx, callerOf(ctx).Caller, req.Code, requestOf(ctx).ip); err != nil {
 		return nil, err
 	}
 	return gen.DenyDeviceCode204Response{}, nil
 }
 
-func (h *handlers) ListInvites(ctx context.Context, _ gen.ListInvitesRequestObject) (gen.ListInvitesResponseObject, error) {
-	is, err := h.deps.Auth.Invites(ctx)
+func (h *identityHandlers) ListInvites(ctx context.Context, _ gen.ListInvitesRequestObject) (gen.ListInvitesResponseObject, error) {
+	is, err := h.auth.Invites(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return gen.ListInvites200JSONResponse{Items: each(is, invite)}, nil
 }
 
-func (h *handlers) CreateInvite(ctx context.Context, req gen.CreateInviteRequestObject) (gen.CreateInviteResponseObject, error) {
+func (h *identityHandlers) CreateInvite(ctx context.Context, req gen.CreateInviteRequestObject) (gen.CreateInviteResponseObject, error) {
 	b := req.Body
 	n := auth.NewInvite{Grants: parseGrants(b.Libraries), Expires: b.ExpiresAt}
 	if b.Limits != nil {
 		n.Limits = parseLimits(*b.Limits)
 	}
 	c := callerOf(ctx)
-	issued, err := h.deps.Auth.CreateInvite(ctx, c.Caller, n)
+	issued, err := h.auth.CreateInvite(ctx, c.Caller, n)
 	if err != nil {
 		return nil, err
 	}
@@ -324,26 +324,26 @@ func (h *handlers) CreateInvite(ctx context.Context, req gen.CreateInviteRequest
 	return gen.CreateInvite201JSONResponse(out), nil
 }
 
-func (h *handlers) DeleteInvite(ctx context.Context, req gen.DeleteInviteRequestObject) (gen.DeleteInviteResponseObject, error) {
-	if err := h.deps.Auth.RevokeInvite(ctx, req.ID); err != nil {
+func (h *identityHandlers) DeleteInvite(ctx context.Context, req gen.DeleteInviteRequestObject) (gen.DeleteInviteResponseObject, error) {
+	if err := h.auth.RevokeInvite(ctx, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.DeleteInvite204Response{}, nil
 }
 
-func (h *handlers) GetInviteLink(ctx context.Context, req gen.GetInviteLinkRequestObject) (gen.GetInviteLinkResponseObject, error) {
-	inv, err := h.deps.Auth.InviteByToken(ctx, req.Token)
+func (h *identityHandlers) GetInviteLink(ctx context.Context, req gen.GetInviteLinkRequestObject) (gen.GetInviteLinkResponseObject, error) {
+	inv, err := h.auth.InviteByToken(ctx, req.Token)
 	if err != nil {
 		return nil, err
 	}
 	return gen.GetInviteLink200JSONResponse{
-		InvitedBy: inv.CreatedBy, ServerName: h.deps.Settings.Get().ServerName, ExpiresAt: inv.Expires.UTC(),
+		InvitedBy: inv.CreatedBy, ServerName: h.settings.Get().ServerName, ExpiresAt: inv.Expires.UTC(),
 	}, nil
 }
 
-func (h *handlers) AcceptInviteLink(ctx context.Context, req gen.AcceptInviteLinkRequestObject) (gen.AcceptInviteLinkResponseObject, error) {
+func (h *identityHandlers) AcceptInviteLink(ctx context.Context, req gen.AcceptInviteLinkRequestObject) (gen.AcceptInviteLinkResponseObject, error) {
 	r := parseSignIn(ctx, req.Body)
-	issued, err := h.deps.Auth.AcceptInvite(ctx, req.Token, r)
+	issued, err := h.auth.AcceptInvite(ctx, req.Token, r)
 	if err != nil {
 		return nil, err
 	}

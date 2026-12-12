@@ -36,7 +36,7 @@ import watch.kivo.player.api.models.ListRef
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.episodeCode
-import watch.kivo.player.core.session.WorkMarks
+import watch.kivo.player.core.session.SessionWorkActions
 import kotlinx.coroutines.launch
 
 /** What a card's long press offers. */
@@ -65,8 +65,8 @@ fun workActions(menu: WorkMenu, seriesPage: String? = null): List<WorkAction> = 
 }
 
 
-/** Carries out [action]'s mark on [work]; the others are the screen's to do. */
-fun WorkMarks.mark(action: WorkAction, work: WorkSummary) {
+/** Applies playback status changes from the card menu. */
+fun SessionWorkActions.perform(action: WorkAction, work: WorkSummary) {
     when (action) {
         WorkAction.TogglePlayed -> setPlayed(work.id, work.userState?.played != true)
         WorkAction.RemoveFromContinue -> removeFromContinue(work.id)

@@ -10,6 +10,7 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // Statements returns every statement the package runs, its SQL by name.
@@ -25,14 +26,14 @@ func Statements() map[string]string {
 }
 
 // QueryWorksAt is QueryWorks as of now.
-func (s *Service) QueryWorksAt(ctx context.Context, v users.Viewer, q WorkQuery, in Scope, o GridOptions, now time.Time) (GridPage[WorkSummary], error) {
+func (s *Service) QueryWorksAt(ctx context.Context, v users.Viewer, q workquery.Query, in Scope, o GridOptions, now time.Time) (GridPage[WorkSummary], error) {
 	return s.queryWorksAt(ctx, v, q, in, o, now)
 }
 
 // Compiled returns the statements q compiles to as the Viewer, as a read of
 // it compiles them: the first page's with its count, and a later page's,
 // with their arguments for the first page.
-func (s *Service) Compiled(t *testing.T, q WorkQuery, v users.Viewer, now time.Time, only []catalog.WorkKind) (counted, page string, args []any) {
+func (s *Service) Compiled(t *testing.T, q workquery.Query, v users.Viewer, now time.Time, only []catalog.WorkKind) (counted, page string, args []any) {
 	t.Helper()
 	vw, seed := viewerOf(v), seedOf(q, now)
 	c := compile(q, vw, now, seed, only, reading{})
@@ -42,7 +43,7 @@ func (s *Service) Compiled(t *testing.T, q WorkQuery, v users.Viewer, now time.T
 // CompiledIn returns the statements q compiles to as the Viewer when it is
 // read in lib, as QueryWorks compiles them, with their arguments for the
 // first page.
-func (s *Service) CompiledIn(q WorkQuery, v users.Viewer, in Scope) (counted, page string, args []any) {
+func (s *Service) CompiledIn(q workquery.Query, v users.Viewer, in Scope) (counted, page string, args []any) {
 	c := compile(q, viewerOf(v), time.Now(), "", nil, reading{library: in.Library, unmatched: in.Unmatched, letters: titled(q)})
 	return c.counted, c.page, append(c.args, sql.Named("limit", 60), sql.Named("offset", 0))
 }
@@ -56,15 +57,17 @@ func (s *Service) CompiledList(v users.Viewer, list id.ID, sort userstate.ListSo
 }
 
 // Bits returns the bit each resolution and each range has in work_library.
-func Bits() (map[Resolution]int64, map[Range]int64) { return resolutionBits, rangeBits }
+func Bits() (map[workquery.Resolution]int64, map[workquery.Range]int64) {
+	return resolutionBits, rangeBits
+}
 
 // IndexedSorts returns the fields whose sort an index holds, by the
 // work_library column they sort by.
-func IndexedSorts() map[string]WorkField {
-	out := map[string]WorkField{}
-	for _, f := range workFields {
+func IndexedSorts() map[string]workquery.Field {
+	out := map[string]workquery.Field{}
+	for _, f := range fieldsByKey {
 		if f.indexed != "" {
-			out[f.indexed] = f.WorkField
+			out[f.indexed] = f.Field
 		}
 	}
 	return out

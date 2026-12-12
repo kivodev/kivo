@@ -3,7 +3,9 @@ package playback
 import (
 	"slices"
 
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
@@ -11,17 +13,17 @@ import (
 // the quality the client picked (its remote setting when the play is
 // remote), the server's cap c, and, for "auto", the client's measured
 // bandwidth.
-func limitFor(r StartRequest, c Limit, local bool) Limit {
-	var l Limit
-	apply := func(bitrate int, why Reason) {
+func limitFor(r StartRequest, c delivery.Limit, local bool) delivery.Limit {
+	var l delivery.Limit
+	apply := func(bitrate int, why delivery.Reason) {
 		if bitrate > 0 && (l.MaxBitrate == 0 || bitrate < l.MaxBitrate) {
-			l = Limit{MaxBitrate: bitrate, Reason: why}
+			l = delivery.Limit{MaxBitrate: bitrate, Reason: why}
 		}
 	}
 	q := r.qualityFor(local)
-	apply(q.MaxBitrate, ReasonClientQualityLimit)
+	apply(q.MaxBitrate, delivery.ReasonClientQualityLimit)
 	apply(c.MaxBitrate, c.Reason)
-	apply(q.Bandwidth*4/5, ReasonBandwidthLimit)
+	apply(q.Bandwidth*4/5, delivery.ReasonBandwidthLimit)
 	return l
 }
 
@@ -29,12 +31,12 @@ func limitFor(r StartRequest, c Limit, local bool) Limit {
 // quality its client picks. It applies only to remote plays, and it's the
 // user's remote cap, else the server's, as Jellyfin's user and server
 // limits are.
-func capFor(user users.User, server int64, local bool) Limit {
+func capFor(user users.User, server int64, local bool) delivery.Limit {
 	c := RemoteCap(user, server)
 	if local || c <= 0 {
-		return Limit{}
+		return delivery.Limit{}
 	}
-	return Limit{MaxBitrate: int(c), Reason: ReasonRemoteQualityLimit}
+	return delivery.Limit{MaxBitrate: int(c), Reason: delivery.ReasonRemoteQualityLimit}
 }
 
 // RemoteCap is the most a user's stream outside the local networks may
@@ -106,7 +108,7 @@ func (s *Service) reserveTranscode() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if limit > 0 && s.videoTranscodesLocked() >= limit {
-		return &RefusedError{Err: ErrTranscodeBusy, Reason: RefuseTranscodeLimit}
+		return &mediaplan.RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseTranscodeLimit}
 	}
 	s.reserved++
 	return nil
