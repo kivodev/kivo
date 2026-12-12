@@ -17,11 +17,6 @@ export function useListening(book: WorkDetail) {
   const positionMs = Math.min(state.positionMs, durationMs);
   const chapters = bookChapters(play?.chapters ?? book.versions[0]?.chapters ?? [], durationMs);
   const index = chapterIndexAt(chapters, positionMs);
-  const seekAndPlay = (ms: number) =>
-    run((c) => {
-      c.seek(ms);
-      c.resume();
-    });
   return {
     ...player,
     ...playback,
@@ -34,7 +29,6 @@ export function useListening(book: WorkDetail) {
     togglePlay: () => run((c) => c.togglePlay()),
     skip: (deltaMs: number) => run((c) => c.skip(deltaMs)),
     seek: (ms: number) => run((c) => c.seek(ms)),
-    seekAndPlay,
     previous: () => run((c) => c.seek(previousChapterMs(chapters, c.positionMs()))),
     next: () =>
       run((c) => {
