@@ -75,9 +75,17 @@ func (r *Runner) Tasks(ctx context.Context) ([]Status, error) {
 func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 	now := time.Now()
 	r.mu.Lock()
-	s := Status{Task: t.Task, Last: t.last, Next: r.nextLocked(t, now), Every: r.every(t)}
+	s := Status{Task: t.Task, Last: t.last}
+	st := r.settings.Get()
+	switch t.Schedule.kind {
+	case nightly:
+		s.Next = maintenanceWindow(st).Next(now)
+	case periodic:
+		s.Every = t.Schedule.interval(st)
+		s.Next = r.nextIntervalLocked(t, now, s.Every)
+	}
 	if t.items == nil {
-		s.Running = t.call != nil || t.open != nil && r.workingLocked(t, now) || t.ending
+		s.Running = t.call != nil || t.open != nil && r.canWorkLocked(t, now) || t.ending
 		if c := t.call; c != nil {
 			s.Step, s.Done, s.Total = c.step, c.done, c.total
 		}
@@ -108,7 +116,7 @@ func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Ti
 	r.mu.Lock()
 	w := t.items
 	busy := w.listLocked()
-	working := t.open != nil && w.pass != nil && r.workingLocked(t, now)
+	working := t.open != nil && w.pass != nil && r.canWorkLocked(t, now)
 	settled, inLine := w.settled, len(w.queue.ids)+len(w.busy)
 	s.Running = inLine > 0 || working || t.ending
 	r.mu.Unlock()

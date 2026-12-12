@@ -87,7 +87,7 @@ func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *pass) {
 	defer r.mu.Unlock()
 	w := t.items
 	p := w.pass
-	if p != nil && !r.workingLocked(t, time.Now()) {
+	if p != nil && !r.canWorkLocked(t, time.Now()) {
 		p = nil
 	}
 	if w.needsRefillLocked(p) {
@@ -158,25 +158,6 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 	}
 	p.remaining = list
 	return nil
-}
-
-// keepPassingLocked gives an Items task a pass when it has none and should
-// have one. An on-demand task gets one each hour. Any other task gets one
-// while its open run is working.
-func (r *Runner) keepPassingLocked(t *task, now time.Time) {
-	w := t.items
-	if w.pass != nil || !r.workingLocked(t, now) {
-		return
-	}
-	if t.Schedule == OnDemand {
-		if now.Before(w.nextLook) {
-			return
-		}
-		w.nextLook = now.Add(onDemandRun)
-	}
-	w.preparePassLocked()
-	t.signal()
-	r.changed()
 }
 
 func (w *items) preparePassLocked() {

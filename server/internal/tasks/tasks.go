@@ -53,13 +53,22 @@ type Task struct {
 	Wanted func(ctx context.Context) (bool, error)
 }
 
-// Schedule is when a task's runs begin: Nightly, Every some interval, or
-// OnDemand.
+type scheduleKind uint8
+
+const (
+	onDemand scheduleKind = iota
+	nightly
+	periodic
+)
+
+// Schedule determines when the runner starts work. Its zero value is OnDemand.
 type Schedule struct {
-	nightly bool
-	// every gives the interval. It is a pointer so that schedules compare.
-	every *func(config.Settings) time.Duration
+	kind     scheduleKind
+	interval func(config.Settings) time.Duration
 }
+
+// IsNightly reports whether the task runs in the maintenance window.
+func (s Schedule) IsNightly() bool { return s.kind == nightly }
 
 var (
 	// OnDemand is the zero Schedule. The task has no runs. It does items
@@ -71,7 +80,7 @@ var (
 	// run has ended since it opened, a run begins at startup. The run ends
 	// when the window closes, unless Run now started it or asked it to
 	// finish.
-	Nightly = Schedule{nightly: true}
+	Nightly = Schedule{kind: nightly}
 )
 
 // Every begins a run an interval after the last one ended, whichever start
@@ -80,7 +89,7 @@ var (
 // the server's start. The interval is read each time the schedule is
 // checked.
 func Every(interval func(config.Settings) time.Duration) Schedule {
-	return Schedule{every: &interval}
+	return Schedule{kind: periodic, interval: interval}
 }
 
 // Enqueuer schedules items of a task to run now. *Runner implements it.
@@ -136,7 +145,7 @@ func (w Items) pendingCount(ctx context.Context) (int, error) {
 // Section is the table the task is listed in.
 func (t Task) Section() Section {
 	switch {
-	case t.Schedule == OnDemand:
+	case t.Schedule.kind == onDemand:
 		return SectionOnDemand
 	case t.Maintenance:
 		return SectionMaintenance
