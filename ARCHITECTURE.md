@@ -173,7 +173,9 @@ Each component is the only writer of its own tables, and writes that span compon
 
 ### Background work
 
-All background work runs as tasks of one in-memory runner (`internal/tasks`): scans, identification, metadata refreshes, previews, markers, subtitle extraction, download preparation, removing libraries and folders, cache prunes and database backups. Each task is one row on the admin Tasks page, and the runner counts every task's progress the same way, from its items.
+All background work runs as tasks of one in-memory runner (`internal/tasks`): scans, identification, metadata refreshes, previews, markers, subtitle extraction, download preparation, removing libraries and folders, cache prunes and database backups. The Tasks page shows one row per visible task. Run now lets an active run continue past the maintenance window. While the runner records a result or waits for cancelled workers to return, it holds at most one request for the next run. Stopping the task clears that request.
+
+Scan on the Libraries page queues one library. Its progress appears on that library and on the shared scan task. Scan all libraries on either page starts the same task as the periodic scan. It checks every library, skipping unchanged directories unless a full walk is due or requested. Stop on a library affects just that library. Stop on the task applies to all its scans.
 
 A task's work is either one function or a list of items, and it runs nightly, every so often, or on demand. The runner keeps no durable queue. A task that works through items reads what's pending from its feature's own tables every time it looks for work (for example, the files with no previews at their current generation), and records each outcome in those same tables. A feature can also enqueue items to be done now; those wait in memory only. So a restart loses nothing: whatever wasn't finished, enqueued or not, is still pending in the database. Every file has a generation number that changes when its content does, and background results are committed only if the generation still matches, so a result for an old version of a file is dropped.
 

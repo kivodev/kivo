@@ -229,6 +229,7 @@ func (r *Runner) do(t *task, it *item) {
 	} else if settled {
 		w.settled++
 	}
+	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
 		slog.Warn("tasks: item left for a later pass", "task", t.Name, "item", it.id, "err", err)

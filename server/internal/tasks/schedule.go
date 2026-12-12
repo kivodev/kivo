@@ -63,7 +63,7 @@ func (r *Runner) look(ctx context.Context, now time.Time) {
 // interval task is due once its time comes.
 func (r *Runner) dueLocked(t *task, now time.Time, open bool) bool {
 	switch {
-	case t.open != nil || t.ending != nil:
+	case !t.canStartLocked():
 		return false
 	case t.Schedule == Nightly:
 		return open && (t.last == nil || t.last.At.Before(r.window().Opened(now)))
