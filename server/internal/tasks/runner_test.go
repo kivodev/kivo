@@ -354,8 +354,8 @@ func TestStopEndsTheRun(t *testing.T) {
 }
 
 // While a run's end is being recorded, the task still shows as running and
-// its last run is unchanged. A Run now in that time begins a new run, which
-// stays open after the old run's end is recorded.
+// its last run is unchanged. Run now waits for that record before
+// starting the next run.
 func TestARunEndsInOneStep(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(4, time.Hour)
@@ -389,12 +389,130 @@ func TestARunEndsInOneStep(t *testing.T) {
 		if err := h.r.Start(context.Background(), "previews"); err != nil {
 			t.Fatal(err)
 		}
+		sleep(4 * time.Hour)
+		if f.done() != 1 || h.status("previews").Last != nil {
+			t.Error("a new run overtook the stopped run while its result was being saved")
+		}
 		close(gate)
 		synctest.Wait()
 		if s := h.status("previews"); !s.Running || s.Last == nil || s.Last.Summary != "Stopped: 1 done, 3 left" {
 			t.Fatalf("after: %+v, want the stopped run recorded and the new one running", s.Last)
 		}
 		h.stop()
+	})
+}
+
+// holdFirstCancellation keeps the first worker in flight after it is stopped.
+func (f *feature) holdFirstCancellation() (Items, chan struct{}) {
+	w := f.items()
+	do := w.Do
+	release := make(chan struct{})
+	var calls atomic.Int32
+	w.Do = func(ctx context.Context, item id.ID) error {
+		if calls.Add(1) == 1 {
+			<-ctx.Done()
+			<-release
+			return ctx.Err()
+		}
+		return do(ctx, item)
+	}
+	return w, release
+}
+
+// A worker may take time to return after cancellation. Its item is still
+// pending and must be considered when Run now starts the next pass.
+func TestRunNowWaitsForCancelledItems(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(1, time.Minute)
+		w, release := f.holdFirstCancellation()
+		h := newHarness(t, Task{Name: "previews", Schedule: Nightly, Work: w})
+		h.window(6, 2)
+		h.start()
+		ctx := context.Background()
+		if err := h.r.Start(ctx, "previews"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if err := h.r.Stop(ctx, "previews"); err != nil {
+			t.Fatal(err)
+		}
+		for range 2 {
+			if err := h.r.Start(ctx, "previews"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		synctest.Wait()
+		close(release)
+		sleep(2 * time.Minute)
+		h.stop()
+		h.start()
+		if s := h.status("previews"); s.Running || s.Last == nil || s.Last.Summary != "1 done" || f.done() != 1 {
+			t.Fatalf("after restart: %+v, want the rerun to finish the pending item once", s.Last)
+		}
+	})
+}
+
+func TestStopOneLibraryWhileScanAllWaits(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(2, time.Minute)
+		first := f.left[0]
+		w, release := f.holdFirstCancellation()
+		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
+		h.start()
+		ctx := context.Background()
+		h.r.Enqueue("scan", first)
+		synctest.Wait()
+		if err := h.r.Stop(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Start(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Stop(ctx, "scan", first); err != nil {
+			t.Fatal(err)
+		}
+		close(release)
+		sleep(3 * time.Minute)
+		if s := h.status("scan"); s.Running || s.Last == nil || !slices.Equal(f.left, []id.ID{first}) {
+			t.Fatalf("after queued scan: %+v, left %v, want only the stopped library left", s.Last, f.left)
+		}
+	})
+}
+
+// Stop on one library leaves the rest of Scan all libraries running.
+// A later scan of that library alone doesn't start a new all-library run.
+func TestStopOneLibraryDuringScanAll(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(3, time.Minute)
+		first := f.left[0]
+		w := f.items()
+		w.Uncounted = true
+		w.Limit = func(config.Settings) int { return 2 }
+		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
+		h.start()
+		ctx := context.Background()
+		if err := h.r.Start(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if err := h.r.Stop(ctx, "scan", first); err != nil {
+			t.Fatal(err)
+		}
+		sleep(2 * time.Minute)
+		last := h.status("scan").Last
+		if last == nil || last.Summary != "2 done" || !slices.Equal(f.left, []id.ID{first}) {
+			t.Fatalf("after stopping one library: %+v, left %v", last, f.left)
+		}
+
+		h.r.Enqueue("scan", first)
+		synctest.Wait()
+		if s := h.status("scan"); !s.Running || s.Last != last {
+			t.Fatalf("individual scan: %+v", s)
+		}
+		sleep(time.Minute)
+		if s := h.status("scan"); s.Running || s.Last != last || f.done() != 3 {
+			t.Fatalf("individual scan changed the last run or left work: %+v", s)
+		}
 	})
 }
 
@@ -817,6 +935,36 @@ func TestAFuncRunAcrossTheWindow(t *testing.T) {
 		s := h.status("prune-previews")
 		if calls, ended := p.counts(); calls != 2 || ended != 1 || s.Last == nil || s.Last.Summary != "Removed 3" {
 			t.Fatalf("%d calls, %d ended, last %+v: want the run ended in the window", calls, ended, s.Last)
+		}
+	})
+}
+
+func TestStopCancelsQueuedRunNow(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		p := &plain{took: time.Minute}
+		h := newHarness(t, p.task("backup"))
+		gate := make(chan struct{})
+		h.opt.Ended = func(context.Context, *store.Tx, RunEnd) error {
+			<-gate
+			return nil
+		}
+		h.window(6, 2)
+		h.start()
+		ctx := context.Background()
+		if err := h.r.Start(ctx, "backup"); err != nil {
+			t.Fatal(err)
+		}
+		sleep(2 * time.Minute)
+		if err := h.r.Start(ctx, "backup"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Stop(ctx, "backup"); err != nil {
+			t.Fatal(err)
+		}
+		close(gate)
+		sleep(2 * time.Minute)
+		if calls, _ := p.counts(); calls != 1 || h.status("backup").Running {
+			t.Fatalf("got %d calls, want only the first", calls)
 		}
 	})
 }

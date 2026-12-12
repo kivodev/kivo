@@ -70,11 +70,10 @@ type task struct {
 	// wake is buffered 1. A send means the task's work may go on.
 	wake chan struct{}
 
-	open *run // the open run, or nil
-	// ending is a run that has ended while end records how it ended.
-	// No run begins meanwhile.
-	ending *run
-	last   *Outcome // how the last run ended, or nil if none has
+	open         *run     // the active run, if any
+	ending       bool     // its result is being recorded
+	runRequested bool     // Run now requested while the previous run was finishing
+	last         *Outcome // the last recorded run
 
 	fn    Func    // a Func task's work, or nil
 	call  *flight // fn in flight, or nil
@@ -172,12 +171,11 @@ func (r *Runner) Run(ctx context.Context) error {
 	return nil
 }
 
-// endOpenLocked ends t's open run, if any, and returns it. The run stays in
-// t.ending until end records how it ended, so no run begins meanwhile.
+// endOpenLocked reserves the task until end has recorded this run.
 func (t *task) endOpenLocked() *run {
 	ended := t.open
 	if ended != nil {
-		t.open, t.ending = nil, ended
+		t.open, t.ending = nil, true
 	}
 	return ended
 }
@@ -205,9 +203,8 @@ func (r *Runner) end(ctx context.Context, t *task, ended *run, out Outcome, did 
 	}
 	r.mu.Lock()
 	t.last = &out
-	if t.ending == ended {
-		t.ending = nil
-	}
+	t.ending = false
+	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if out.Error != "" {
 		slog.WarnContext(ctx, "tasks: run failed", "task", t.Name, "err", out.Error)
@@ -273,6 +270,7 @@ func (r *Runner) callFunc(ctx context.Context, t *task) (*run, Outcome) {
 	if !cancelled && t.open == open {
 		ended = t.endOpenLocked()
 	}
+	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if ended == nil {
 		r.changed()
@@ -348,9 +346,8 @@ func (t *task) signal() {
 	}
 }
 
-// Start is Run now. It begins a run of a scheduled task, or marks the open
-// run to keep going past the window's close. Either way the run lasts
-// until its work is done or Stop is called.
+// Start is Run now. It lets an active run continue past the window's close.
+// If the previous run is still finishing, the request waits for it.
 func (r *Runner) Start(ctx context.Context, name string) error {
 	r.mu.Lock()
 	t := r.listedLocked(name)
@@ -358,18 +355,53 @@ func (r *Runner) Start(ctx context.Context, name string) error {
 		r.mu.Unlock()
 		return fmt.Errorf("%w: task %s", ErrNotFound, name)
 	}
-	now, begun := time.Now(), t.open == nil
-	if begun {
-		t.open = &run{started: now}
+	requested := t.open == nil && !t.runRequested
+	if t.open != nil {
+		t.open.toEnd = true
+		r.goOnLocked(t, time.Now())
+		t.signal() // resume a pass paused at the window's close
+	} else if requested {
+		t.runRequested = true
+		// Reserve the pass now so a Stop for one library applies even
+		// while the run is waiting. Only an open run can work the pass.
+		if t.items != nil {
+			t.items.preparePassLocked()
+		}
+		r.startRequestedLocked(t)
 	}
-	t.open.toEnd = true
-	r.goOnLocked(t, now)
-	t.signal() // wakes a pass that the window's close had paused
 	r.mu.Unlock()
-	if begun {
-		slog.InfoContext(ctx, "tasks: run began", "task", t.Name)
+	if requested {
+		slog.InfoContext(ctx, "tasks: run requested", "task", t.Name)
 	}
 	return nil
+}
+
+// canStartLocked reports whether a new run can read its backlog. A cancelled
+// worker still owns its item until it returns. Starting sooner could skip it.
+func (t *task) canStartLocked() bool {
+	if t.open != nil || t.ending || t.call != nil {
+		return false
+	}
+	if t.items != nil {
+		for _, it := range t.items.busy {
+			if it.ctx.Err() != nil {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// startRequestedLocked starts one requested run once both the workers and
+// the previous result write have finished.
+func (r *Runner) startRequestedLocked(t *task) {
+	if !t.runRequested || !t.canStartLocked() {
+		return
+	}
+	t.runRequested = false
+	t.open = &run{started: time.Now(), toEnd: true}
+	t.signal()
+	r.changed()
 }
 
 // Stop stops a task. It cancels the work in flight, which stays pending,
@@ -397,6 +429,7 @@ func (r *Runner) Stop(ctx context.Context, name string, items ...id.ID) error {
 		r.changed()
 		return nil
 	}
+	t.runRequested = false
 	if w := t.items; w != nil {
 		w.stopAllLocked()
 	}

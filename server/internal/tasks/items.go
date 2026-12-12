@@ -137,24 +137,23 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 // while its open run is working.
 func (r *Runner) keepPassingLocked(t *task, now time.Time) {
 	w := t.items
-	switch {
-	case w.pass != nil:
-	case t.Schedule == OnDemand:
-		if !now.Before(w.nextLook) {
-			w.nextLook = now.Add(onDemandRun)
-			r.startPassLocked(t)
-		}
-	case t.open != nil && r.workingLocked(t, now):
-		r.startPassLocked(t)
+	if w.pass != nil || !r.workingLocked(t, now) {
+		return
 	}
-}
-
-// startPassLocked begins a pass over the items t has left.
-func (r *Runner) startPassLocked(t *task) {
-	t.items.fromIdleLocked()
-	t.items.pass = &pass{did: map[id.ID]bool{}}
+	if t.Schedule == OnDemand {
+		if now.Before(w.nextLook) {
+			return
+		}
+		w.nextLook = now.Add(onDemandRun)
+	}
+	w.preparePassLocked()
 	t.signal()
 	r.changed()
+}
+
+func (w *items) preparePassLocked() {
+	w.fromIdleLocked()
+	w.pass = &pass{did: map[id.ID]bool{}}
 }
 
 // claimLocked picks the next item t should start now, if its limit allows
@@ -217,7 +216,7 @@ func (r *Runner) do(t *task, it *item) {
 	r.mu.Lock()
 	w := t.items
 	delete(w.busy, it.id)
-	if p := w.pass; p != nil && (it.pass == nil || it.pass == p) {
+	if p := w.pass; p != nil && !t.runRequested && (it.pass == nil || it.pass == p) {
 		p.did[it.id] = true
 		if t.open != nil && settled {
 			t.open.done++
@@ -229,6 +228,7 @@ func (r *Runner) do(t *task, it *item) {
 	} else if settled {
 		w.settled++
 	}
+	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
 		slog.Warn("tasks: item left for a later pass", "task", t.Name, "item", it.id, "err", err)
@@ -302,20 +302,13 @@ func (w *items) fromIdleLocked() {
 	}
 }
 
-// stopAllLocked cancels every item in flight, clears the line in one pass,
-// and marks those items done for the current pass.
+// stopAllLocked cancels the workers and clears the queue. The caller
+// discards the whole pass, including any individual exclusions.
 func (w *items) stopAllLocked() {
-	for i, it := range w.busy {
+	for _, it := range w.busy {
 		it.cancel()
-		if w.pass != nil {
-			w.pass.did[i] = true
-		}
 	}
-	for _, i := range w.asked {
-		if w.pass != nil {
-			w.pass.did[i] = true
-		}
-	}
+	w.settled = 0
 	clear(w.queued)
 	w.asked = nil
 	clear(w.requeue)

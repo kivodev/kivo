@@ -77,7 +77,7 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 	r.mu.Lock()
 	s := Status{Task: t.Task, Last: t.last, Next: r.nextLocked(t, now), Every: r.every(t)}
 	if t.items == nil {
-		s.Running = t.call != nil || t.open != nil && r.workingLocked(t, now) || t.ending != nil
+		s.Running = t.call != nil || t.open != nil && r.workingLocked(t, now) || t.ending
 		if c := t.call; c != nil {
 			s.Step, s.Done, s.Total = c.step, c.done, c.total
 		}
@@ -109,7 +109,7 @@ func (r *Runner) itemStatus(ctx context.Context, t *task, s *Status, now time.Ti
 	w := t.items
 	busy := w.listLocked()
 	working := t.open != nil && w.pass != nil && r.workingLocked(t, now)
-	s.Running = len(w.busy) > 0 || len(w.queued) > 0 || working || t.ending != nil
+	s.Running = len(w.busy) > 0 || len(w.queued) > 0 || working || t.ending
 	settled, inLine := w.settled, len(w.asked)+len(w.busy)
 	r.mu.Unlock()
 
