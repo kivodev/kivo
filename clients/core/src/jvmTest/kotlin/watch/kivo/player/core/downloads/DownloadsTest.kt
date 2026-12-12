@@ -339,6 +339,72 @@ class DownloadsTest {
     }
 
     @Test
+    fun cancellingTheFirstTapReleasesTheWaitingTapAndAllowsAnotherRequest() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val created = CompletableDeferred<Unit>()
+        h.server.on("POST", "/api/v1/downloads") {
+            created.await()
+            json(ServerDownload.serializer(), h.remote, HttpStatusCode.Created)
+        }
+        val first = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        val waiting = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
+        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertTrue(waiting.isActive)
+
+        first.cancel()
+        runCurrent()
+        assertTrue(first.isCompleted)
+        assertTrue(waiting.isCompleted && waiting.isCancelled)
+        assertEquals(emptySet(), h.downloads.asking.first())
+        assertNull(h.item())
+
+        created.complete(Unit)
+        val id = h.downloads.download(DownloadRequest("w1"))
+        assertEquals(id, h.item()?.id)
+        assertEquals(2, h.server.to("POST", "/api/v1/downloads").size)
+    }
+
+    @Test
+    fun switchingServersKeepsRequestsForTheSameWorkIdSeparate() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val other = h.server.connection(at = PUBLIC, serverId = "server-2")
+        other.signIn("other", SERVER_KEY.encoded)
+        val originalAnswer = CompletableDeferred<Unit>()
+        val otherAnswer = CompletableDeferred<Unit>()
+        h.server.on("POST", "/api/v1/downloads") { request ->
+            if (request.url.host == "kivo.test") originalAnswer.await() else otherAnswer.await()
+            json(ServerDownload.serializer(), h.remote, HttpStatusCode.Created)
+        }
+        val original = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
+
+        h.downloads.attach(DownloadServer(other, { caps }))
+        runCurrent()
+        assertEquals(emptySet(), h.downloads.asking.first())
+        val current = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        assertEquals(listOf("Bearer token", "Bearer other"), h.server.to("POST", "/api/v1/downloads").map { it.authorization })
+        assertEquals(setOf("w1"), h.downloads.asking.first())
+
+        originalAnswer.complete(Unit)
+        original.join()
+        assertTrue(current.isActive)
+        assertEquals(setOf("w1"), h.downloads.asking.first(), "the first server's answer can't clear the second request")
+        assertNull(h.item())
+
+        otherAnswer.complete(Unit)
+        assertEquals(current.await(), h.item()?.id)
+        assertEquals(emptySet(), h.downloads.asking.first())
+    }
+
+    @Test
     fun aFileThatArrivesWrongIsFetchedAgainThenFails() = runTest {
         val h = Harness(this)
         h.connect()

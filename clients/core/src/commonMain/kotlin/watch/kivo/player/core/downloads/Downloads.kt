@@ -118,8 +118,10 @@ internal class Downloads(
     private var refreshedAt = 0L
     private val server = MutableStateFlow<DownloadServer?>(null)
 
-    /** The works being asked for now, each with the download it's becoming; changed under [lock]. */
-    private val inFlight = MutableStateFlow<Map<String, Deferred<String>>>(emptyMap())
+    private data class WorkKey(val serverId: String, val workId: String)
+
+    /** Pending requests use the same identity as the stored download. */
+    private val inFlight = MutableStateFlow<Map<WorkKey, Deferred<String>>>(emptyMap())
 
     /** Downloads currently being re-asked on the server after a 404 or missing remote copy; changed under [lock]. */
     private val reasking = mutableMapOf<String, Deferred<Unit>>()
@@ -156,12 +158,17 @@ internal class Downloads(
     }
 
     /** The works being asked of the server now, before their downloads are listed. */
-    val asking: Flow<Set<String>> = inFlight.map { it.keys }
+    val asking: Flow<Set<String>> = combine(server, inFlight) { current, pending ->
+        pending.keys.workIds(current?.connection?.serverId)
+    }.distinctUntilChanged()
+
+    private fun Set<WorkKey>.workIds(serverId: String?): Set<String> =
+        filter { it.serverId == serverId }.mapTo(mutableSetOf()) { it.workId }
 
     /** The episode picker only needs IDs. Reread when a request leaves [asking] so its new row is already visible. */
     fun requestedWorks(serverId: String): Flow<Set<String>> =
-        combine(q.downloadedWorkIds(serverId).asFlow(), asking) { query, pending ->
-            pending + query.executeAsList()
+        combine(q.downloadedWorkIds(serverId).asFlow(), inFlight) { query, pending ->
+            pending.keys.workIds(serverId) + query.executeAsList()
         }.flowOn(background).distinctUntilChanged()
 
     /** How many downloads the last checks deleted because the user may no longer have them, until [deletionsSeen]. */
@@ -307,10 +314,10 @@ internal class Downloads(
      * server, for the download menu's sizes; a season's or a series'
      * episodes in one call.
      */
-    suspend fun estimate(items: List<DownloadEstimateItem>): List<DownloadEstimate> {
-        val s = attached()
-        return s.connection.downloads.estimateDownloads(DownloadEstimateRequest(items = items, capabilities = s.capabilities())).result().items
-    }
+    suspend fun estimate(items: List<DownloadEstimateItem>): List<DownloadEstimate> = attached().estimate(items)
+
+    private suspend fun DownloadServer.estimate(items: List<DownloadEstimateItem>): List<DownloadEstimate> =
+        connection.downloads.estimateDownloads(DownloadEstimateRequest(items = items, capabilities = capabilities())).result().items
 
     /**
      * Downloads a work: asks the server for it, unless this work is
@@ -322,7 +329,8 @@ internal class Downloads(
      * Returns the download's ID.
      */
     suspend fun download(request: DownloadRequest): String {
-        val work = request.workId
+        val s = attached()
+        val work = WorkKey(s.connection.serverId, request.workId)
         val mine = CompletableDeferred<String>()
         val pending = lock.withLock {
             val asked = inFlight.value[work]
@@ -331,7 +339,7 @@ internal class Downloads(
         }
         if (pending != null) return pending.await()
         try {
-            return ask(request).also { mine.complete(it) }
+            return ask(s, request).also { mine.complete(it) }
         } catch (e: Throwable) {
             mine.completeExceptionally(e)
             throw e
@@ -340,15 +348,14 @@ internal class Downloads(
         }
     }
 
-    private suspend fun ask(request: DownloadRequest): String {
-        val s = attached()
+    private suspend fun ask(s: DownloadServer, request: DownloadRequest): String {
         val c = s.connection
         q.downloadByWork(c.serverId, request.workId).executeAsOneOrNull()?.let {
-            if (it.state == FAILED) retry(it.id)
+            if (it.state == FAILED) retry(it.id, s)
             return it.id
         }
         val quality = request.quality ?: settings().downloadQuality
-        val estimate = estimate(
+        val estimate = s.estimate(
             listOf(DownloadEstimateItem(workId = request.workId, versionId = request.versionId, audioTrackId = request.audioTrackId, subtitleTrackId = request.subtitleTrackId)),
         ).single()
         if (!estimate.playable) throw DownloadRefusedException(estimate.reason ?: DownloadStatus.NOT_PLAYABLE)
@@ -393,14 +400,15 @@ internal class Downloads(
      * failure, and the device fetches again what failed here. A download
      * the server forgot is asked for afresh.
      */
-    suspend fun retry(id: String) {
+    suspend fun retry(id: String, s: DownloadServer = attached()) {
         val row = lock.withLock { row(id) } ?: return
+        if (row.server_id != s.connection.serverId) return
         if (readablePlan(row) == null) {
-            renew(row)
+            renew(s, row)
             transfers.startTransfers(id)
             return
         }
-        val c = attached().connection
+        val c = s.connection
         if (row.reason == DownloadStatus.NOT_ENOUGH_SPACE) room.ensureRoom(row.size_bytes - transfers.received(id), excluding = id)
         val remote = row.remote_id
         val d = try {
@@ -804,9 +812,9 @@ internal class Downloads(
      * the old one. Files already here that the new plan names unchanged
      * are kept.
      */
-    private suspend fun renew(row: Row) {
+    private suspend fun renew(s: DownloadServer, row: Row) {
         val remote = row.remote_id
-        if (remote != null) quietly { attached().connection.downloads.deleteDownload(remote).check() }
+        if (remote != null) quietly { s.connection.downloads.deleteDownload(remote).check() }
         reask(row)
     }
 
