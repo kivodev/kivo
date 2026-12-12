@@ -188,7 +188,7 @@ struct SeriesDetail: View {
         guard let season else { return }
         Haptics.success()
         askedSeasonPlayed[season.id] = played
-        server.session.library.marks.setPlayed(workId: season.id, played: played)
+        server.session.marks.setPlayed(workId: season.id, played: played)
     }
 
     private var markSeasonButton: some View {

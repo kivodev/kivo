@@ -50,7 +50,7 @@ class WorkMarksTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { json(UserState.serializer(), played) }
 
-        val done = session.library.setPlayed("m1", true)
+        val done = session.marks.updatePlayed("m1", true)
 
         assertEquals(Done.Ok(played), done)
         assertEquals(played, done.getOrNull())
@@ -62,7 +62,7 @@ class WorkMarksTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "POST", "/api/v1/lists") { problem(HttpStatusCode.Conflict, "nameTaken") }
 
-        val done = session.library.createList("Favourites")
+        val done = session.lists.create("Favourites")
 
         val problem = assertIs<RequestProblem.Refused>(assertIs<Done.Failed>(done).problem)
         assertEquals("nameTaken", problem.code)
@@ -82,7 +82,7 @@ class WorkMarksTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/remove-from-continue") { empty() }
 
-        assertEquals(Done.Ok(Unit), session.library.removeFromContinue("e1"))
+        assertEquals(Done.Ok(Unit), session.marks.dismissFromContinue("e1"))
     }
 
     @Test
@@ -92,11 +92,11 @@ class WorkMarksTest {
         h.servers.on("home.test", "PATCH", "/api/v1/works/m2/user-state") { json(UserState.serializer(), played) }
         h.servers.on("home.test", "POST", "/api/v1/lists/my/works") { throw IOException("no route to host") }
         val told = CopyOnWriteArrayList<RequestProblem>()
-        val listening = launch(start = CoroutineStart.UNDISPATCHED) { session.library.marks.problems.collect { told += it } }
+        val listening = launch(start = CoroutineStart.UNDISPATCHED) { session.marks.problems.collect { told += it } }
 
-        session.library.marks.setPlayed("m1", true)
-        session.library.marks.setPlayed("m2", true)
-        session.library.marks.setOnList("my", "m2", on = true)
+        session.marks.setPlayed("m1", true)
+        session.marks.setPlayed("m2", true)
+        session.marks.setOnList("my", "m2", on = true)
         withContext(Dispatchers.Default) {
             while (told.size < 2) delay(10)
             // Long enough for a third, were one coming.
@@ -118,13 +118,13 @@ class WorkMarksTest {
             answered.complete(Unit)
             problem(HttpStatusCode.NotFound, "notFound")
         }
-        session.library.marks.removeFromContinue("e1")
+        session.marks.removeFromContinue("e1")
         answered.await()
         withContext(Dispatchers.Default) { delay(100) }
 
         h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { throw IOException("no route to host") }
-        val next = async(start = CoroutineStart.UNDISPATCHED) { session.library.marks.problems.take(1).toList() }
-        session.library.marks.setPlayed("m1", false)
+        val next = async(start = CoroutineStart.UNDISPATCHED) { session.marks.problems.take(1).toList() }
+        session.marks.setPlayed("m1", false)
 
         assertEquals(listOf<RequestProblem>(RequestProblem.Unreachable), next.await())
     }
@@ -142,9 +142,9 @@ class WorkMarksTest {
     fun theFirstProblemsCollectorGetsIt() = runTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "DELETE", "/api/v1/lists/my/works/m1") { problem(HttpStatusCode.Forbidden, "forbidden") }
-        val first = async(start = CoroutineStart.UNDISPATCHED) { session.library.marks.problems.first() }
+        val first = async(start = CoroutineStart.UNDISPATCHED) { session.marks.problems.first() }
 
-        session.library.marks.setOnList("my", "m1", on = false)
+        session.marks.setOnList("my", "m1", on = false)
 
         assertEquals("forbidden", first.await().code)
     }

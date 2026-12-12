@@ -11,6 +11,12 @@ import watch.kivo.player.api.models.DeviceCode
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.DownloadEstimateList
 import watch.kivo.player.api.models.DownloadEstimateRequest
+import watch.kivo.player.api.models.Home
+import watch.kivo.player.api.models.HomeRow
+import watch.kivo.player.api.models.HomeRowKind
+import watch.kivo.player.api.models.ListKind
+import watch.kivo.player.api.models.WorkList
+import watch.kivo.player.api.models.WorkListList
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.LibraryList
@@ -829,7 +835,31 @@ class KivoSessionTest {
     }
 
     @Test
-    fun aCardReadInAListIsKnownAndAWorkReadEarlierShowsAtOnce() = runTest {
+    fun homeAndListPreviewsShareCardsWithDetailPagesAndMarks() = runTest {
+        val h = Harness(this)
+        h.servers.server("home.test", info("server-1"))
+        val movie = WorkSummary("m1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages())
+        val other = movie.copy(id = "m2", title = "Charade")
+        val feed = Home(listOf(HomeRow("recentlyAdded:l1", HomeRowKind.RecentlyAdded, listOf(movie))))
+        val list = WorkList("my", "My List", ListKind.Manual, builtIn = true, items = listOf(other))
+        h.servers.on("home.test", "GET", "/api/v1/home") { json(Home.serializer(), feed) }
+        h.servers.on("home.test", "GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(listOf(list))) }
+        h.servers.on("home.test", "POST", "/api/v1/works/m1/user-state/remove-from-continue") { empty() }
+        h.device.signedInTo("server-1")
+        val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
+
+        assertEquals(Load.Loaded(feed), session.home.feed().first())
+        assertEquals(Load.Loaded(listOf(list)), session.lists.all(previews = true).first())
+        assertEquals(movie, session.library.known("m1"))
+        assertEquals(other, session.library.known("m2"))
+
+        assertEquals(Done.Ok(Unit), session.marks.dismissFromContinue("m1"))
+        assertNull(session.library.known("m1"))
+        assertEquals(other, session.library.known("m2"))
+    }
+
+    @Test
+    fun aCardReadInAGridIsKnownAndAWorkReadEarlierShowsAtOnce() = runTest {
         val h = Harness(this)
         h.servers.server("home.test", info("server-1"))
         val summary = WorkSummary("w1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages(), year = 1995, libraryId = "l1")

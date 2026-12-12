@@ -2323,9 +2323,12 @@ public final class watch/kivo/player/core/session/KivoSession {
 	public final fun getCast ()Lwatch/kivo/player/core/session/SessionCast;
 	public final fun getCompatibility ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getDownloads ()Lwatch/kivo/player/core/session/SessionDownloads;
+	public final fun getHome ()Lwatch/kivo/player/core/session/SessionHome;
 	public final fun getHttp ()Lio/ktor/client/HttpClient;
 	public final fun getLibrary ()Lwatch/kivo/player/core/session/SessionLibrary;
 	public final fun getLink ()Lwatch/kivo/player/core/session/SessionLink;
+	public final fun getLists ()Lwatch/kivo/player/core/session/SessionLists;
+	public final fun getMarks ()Lwatch/kivo/player/core/session/WorkMarks;
 	public final fun getPlayback ()Lwatch/kivo/player/core/session/SessionPlayback;
 	public final fun getSavedServer ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
@@ -2623,20 +2626,18 @@ public final class watch/kivo/player/core/session/SessionDownloads {
 	public final fun sync (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class watch/kivo/player/core/session/SessionHome {
+	public final fun feed (Lwatch/kivo/player/api/models/HomeRowKind;)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun feed$default (Lwatch/kivo/player/core/session/SessionHome;Lwatch/kivo/player/api/models/HomeRowKind;ILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public final fun resetRows (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun rows ()Lkotlinx/coroutines/flow/Flow;
+	public final fun setRows (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class watch/kivo/player/core/session/SessionLibrary {
-	public final fun addToList (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun bookSeries (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 	public final fun children (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
 	public final fun collection (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
-	public final fun countMatching (Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun createList (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun createSmartList (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun deleteList (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun getMarks ()Lwatch/kivo/player/core/session/WorkMarks;
-	public final fun getSmartListEditor ()Lwatch/kivo/player/core/session/SmartListEditor;
-	public final fun home ()Lkotlinx/coroutines/flow/Flow;
-	public final fun home (Lwatch/kivo/player/api/models/HomeRowKind;)Lkotlinx/coroutines/flow/Flow;
-	public final fun homeRows ()Lkotlinx/coroutines/flow/Flow;
 	public final fun known (Ljava/lang/String;)Lwatch/kivo/player/api/models/WorkSummary;
 	public final fun knownBookSeries (Ljava/lang/String;)Lwatch/kivo/player/core/session/Heading;
 	public final fun knownCollection (Ljava/lang/String;)Lwatch/kivo/player/api/models/CollectionSummary;
@@ -2644,28 +2645,10 @@ public final class watch/kivo/player/core/session/SessionLibrary {
 	public final fun libraries ()Lkotlinx/coroutines/flow/Flow;
 	public final fun libraryGrid (Ljava/lang/String;Lwatch/kivo/player/core/catalog/GridSort;J)Lwatch/kivo/player/core/session/LibraryGrid;
 	public static synthetic fun libraryGrid$default (Lwatch/kivo/player/core/session/SessionLibrary;Ljava/lang/String;Lwatch/kivo/player/core/catalog/GridSort;JILjava/lang/Object;)Lwatch/kivo/player/core/session/LibraryGrid;
-	public final fun listWorksInCustomOrder (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun lists (Z)Lkotlinx/coroutines/flow/Flow;
-	public static synthetic fun lists$default (Lwatch/kivo/player/core/session/SessionLibrary;ZILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
-	public final fun moveInList (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun pagedListWorks (Ljava/lang/String;Ljava/util/List;J)Lwatch/kivo/player/core/session/GridPager;
-	public static synthetic fun pagedListWorks$default (Lwatch/kivo/player/core/session/SessionLibrary;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lwatch/kivo/player/core/session/GridPager;
 	public final fun person (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
-	public final fun removeFromContinue (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun removeFromList (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun rereadLibraries ()V
-	public final fun resetHomeRows (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun search (Ljava/lang/String;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun searchScreen (Ljava/lang/String;Ljava/lang/Integer;Z)Lwatch/kivo/player/core/session/LibrarySearch;
-	public final fun setHomeRows (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun setListSort (Ljava/lang/String;Lwatch/kivo/player/api/models/ListSort;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun setPlayed (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun smartListNames (Lwatch/kivo/player/api/models/WorkQuery;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun updateList (Ljava/lang/String;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun updateList$default (Lwatch/kivo/player/core/session/SessionLibrary;Ljava/lang/String;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun work (Ljava/lang/String;)Lkotlinx/coroutines/flow/Flow;
-	public final fun workFieldValues (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun workFields (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun workPage (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkSummary;Lwatch/kivo/player/core/catalog/SeasonRef;)Lwatch/kivo/player/core/session/WorkPage;
 	public static synthetic fun workPage$default (Lwatch/kivo/player/core/session/SessionLibrary;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkSummary;Lwatch/kivo/player/core/catalog/SeasonRef;ILjava/lang/Object;)Lwatch/kivo/player/core/session/WorkPage;
 }
@@ -2674,6 +2657,22 @@ public final class watch/kivo/player/core/session/SessionLink {
 	public final fun approve (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun deny (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun pendingDevice (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class watch/kivo/player/core/session/SessionLists {
+	public final fun add (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun all (Z)Lkotlinx/coroutines/flow/Flow;
+	public static synthetic fun all$default (Lwatch/kivo/player/core/session/SessionLists;ZILjava/lang/Object;)Lkotlinx/coroutines/flow/Flow;
+	public final fun create (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun customOrder (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getEditor ()Lwatch/kivo/player/core/session/SmartListEditor;
+	public final fun grid (Ljava/lang/String;Ljava/util/List;J)Lwatch/kivo/player/core/session/GridPager;
+	public static synthetic fun grid$default (Lwatch/kivo/player/core/session/SessionLists;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lwatch/kivo/player/core/session/GridPager;
+	public final fun move (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun remove (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun rename (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setSort (Ljava/lang/String;Lwatch/kivo/player/api/models/ListSort;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class watch/kivo/player/core/session/SessionPlayback {
@@ -2728,7 +2727,9 @@ public final class watch/kivo/player/core/session/SignedInDevice {
 
 public final class watch/kivo/player/core/session/SmartListEditor {
 	public final fun count (Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun fields (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun load (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun names (Lwatch/kivo/player/api/models/WorkQuery;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun save (Ljava/lang/String;Lwatch/kivo/player/core/catalog/SmartListDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun values (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

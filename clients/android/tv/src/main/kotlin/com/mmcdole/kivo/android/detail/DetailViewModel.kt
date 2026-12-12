@@ -13,7 +13,7 @@ import watch.kivo.player.core.session.WorkPage
 class DetailViewModel(session: ServerSession, id: String, episode: EpisodeInfo?) : ViewModel() {
     val page: WorkPage = session.session.library.workPage(id, openOn = episode?.let { SeasonRef(it.seasonId, it.seasonNumber) })
 
-    val marks = session.session.library.marks
+    val marks = session.session.marks
 
     /** Marks played or unplayed; the live events refresh every screen showing it. */
     fun setPlayed(workId: String, played: Boolean) = marks.setPlayed(workId, played)

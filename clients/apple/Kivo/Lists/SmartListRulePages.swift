@@ -118,7 +118,7 @@ struct RulePage: View {
     /// Reads the field's values, a moment after a search stops changing.
     private func readValues() async {
         guard let field, field.valueSource != nil else { return }
-        if let values = try? await session.library.smartListEditor.values(field: field.field, search: search), !Task.isCancelled {
+        if let values = try? await session.lists.editor.values(field: field.field, search: search), !Task.isCancelled {
             found = values
         }
     }

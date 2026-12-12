@@ -46,7 +46,7 @@ class DetailViewModel(
 ) : ViewModel() {
     val page: WorkPage = session.library.workPage(id, openOn = openOn)
 
-    val marks = session.library.marks
+    val marks = session.marks
 
     /** The server's name, for a page that can't reach it. */
     val serverName: String = session.savedServer.value.name

@@ -81,7 +81,7 @@ struct SmartListBuilder: View {
 
     private func load() async {
         do {
-            let start = try await server.session.library.smartListEditor.load(name: name, query: query)
+            let start = try await server.session.lists.editor.load(name: name, query: query)
             fields = start.fields
             failure = nil
             refusal = start.refusal
@@ -94,7 +94,7 @@ struct SmartListBuilder: View {
     private func save() {
         guard let draft else { return }
         Task {
-            guard let saved = try? await server.session.library.smartListEditor.save(listId: list?.id, draft: draft) else { return }
+            guard let saved = try? await server.session.lists.editor.save(listId: list?.id, draft: draft) else { return }
             if let failed = saved.problemOrNull() {
                 problem = failed.listNameSentence
                 return
@@ -200,7 +200,7 @@ private struct SmartListForm: View {
         }
         .task {
             if let startingQuery {
-                names = (try? await server.session.library.smartListNames(query: startingQuery, fields: fields)) ?? [:]
+                names = (try? await server.session.lists.editor.names(query: startingQuery, fields: fields)) ?? [:]
             }
         }
         .task(id: draft.previewQuery?.description) { await count() }
@@ -321,7 +321,7 @@ private struct SmartListForm: View {
             return
         }
         do {
-            let total = Int(try await server.session.library.smartListEditor.count(query: query))
+            let total = Int(try await server.session.lists.editor.count(query: query))
             guard !Task.isCancelled else { return }
             let line = SmartListWords.count(total, kinds: query.kinds)
             matching = total == 1 ? String(localized: "\(line) matches") : String(localized: "\(line) match")

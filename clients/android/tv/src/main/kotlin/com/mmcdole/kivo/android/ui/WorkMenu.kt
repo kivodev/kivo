@@ -62,7 +62,7 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
     val playable = work.available && work.kind in setOf(WorkKind.Movie, WorkKind.Episode, WorkKind.Video, WorkKind.Extra)
     val started = work.userState?.positionMs != null
     val played = work.userState?.played == true
-    val lists by remember(session) { session.session.library.lists() }.collectAsStateWithLifecycle(Load.Loading)
+    val lists by remember(session) { session.session.lists.all() }.collectAsStateWithLifecycle(Load.Loading)
     // A smart list's works are its rules', so only a manual list offers Remove.
     val openList = (screen as? Screen.ListWorks)?.takeIf { open -> lists.getOrNull()?.any { it.id == open.id && it.kind == ListKind.Manual } == true }
     val seriesId = work.episode?.seriesId
@@ -78,7 +78,7 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
         if (seriesId != null && (screen as? Screen.Work)?.id != seriesId) add(Choice("series", stringResource(R.string.go_to_series)))
         if (screen !is Screen.Library && libraryId != null) add(Choice("library", stringResource(R.string.go_to_library)))
     }
-    val marks = session.session.library.marks
+    val marks = session.session.marks
     ChoicePanel(
         title = listOfNotNull(cardTitle(work), work.episode?.let(Display::episodeCode)).joinToString(" · "),
         choices = choices,

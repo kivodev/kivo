@@ -251,7 +251,7 @@ final class GridModelTests: XCTestCase {
     }
 
     func testAListsGridReadsOnlyThePagesWhereItComesToRest() async throws {
-        let grid = PagedGrid(session.library.pagedListWorks(listId: "l1", kinds: nil, settleMs: PagedGrid.settleMs))
+        let grid = PagedGrid(session.lists.grid(listId: "l1", kinds: nil, settleMs: PagedGrid.settleMs))
         let run = Task { await grid.run() }
         defer { run.cancel() }
         await grid.ready()

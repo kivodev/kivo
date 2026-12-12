@@ -93,7 +93,7 @@ class SmartListBuilderViewModel(
             return
         }
         try {
-            val total = session.library.smartListEditor.count(query)
+            val total = session.lists.editor.count(query)
             mutable.update { it.copy(matching = total, matchingProblem = null) }
         } catch (e: CancellationException) {
             throw e
@@ -106,10 +106,10 @@ class SmartListBuilderViewModel(
     fun load() {
         viewModelScope.launch {
             try {
-                val start = session.library.smartListEditor.load(name, query)
+                val start = session.lists.editor.load(name, query)
                 mutable.update { it.copy(fields = start.fields, failure = null, refusal = start.refusal, draft = start.draft) }
                 if (query != null && start.draft != null) {
-                    val names = session.library.smartListNames(query, start.fields)
+                    val names = session.lists.editor.names(query, start.fields)
                     mutable.update { it.copy(names = it.names + names) }
                 }
             } catch (e: CancellationException) {
@@ -168,7 +168,7 @@ class SmartListBuilderViewModel(
 
     /** The values of [field] a search finds, null when they couldn't be read. */
     suspend fun values(field: String, search: String): List<WorkFieldValue>? = try {
-        session.library.smartListEditor.values(field, search)
+        session.lists.editor.values(field, search)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -181,7 +181,7 @@ class SmartListBuilderViewModel(
     fun save(onSaved: (WorkList?) -> Unit) {
         val draft = mutable.value.draft ?: return
         viewModelScope.launch {
-            when (val saved = session.library.smartListEditor.save(listId, draft) ?: return@launch) {
+            when (val saved = session.lists.editor.save(listId, draft) ?: return@launch) {
                 is Done.Ok -> onSaved(saved.value.takeIf { listId == null })
                 is Done.Failed -> mutable.update { it.copy(problem = saved.problem) }
             }

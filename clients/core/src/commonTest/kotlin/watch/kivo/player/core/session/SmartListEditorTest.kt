@@ -11,14 +11,11 @@ import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.api.models.WorkSummaryPage
 import watch.kivo.player.core.FakeServer
-import watch.kivo.player.core.MemoryPreferences
 import watch.kivo.player.core.catalog.SmartListDraft
 import watch.kivo.player.core.catalog.SmartListRefusal
 import watch.kivo.player.core.json
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -27,11 +24,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SmartListEditorTest {
-    private fun TestScope.editor(server: FakeServer): SmartListEditor {
-        val connection = server.connection()
-        val prefs = MemoryPreferences()
-        return SessionLibrary(connection, emptyFlow(), connection.reachability, backgroundScope, prefs, SavedGrids(prefs, backgroundScope)).smartListEditor
-    }
+    private fun editor(server: FakeServer) = SmartListEditor(server.connection())
 
     @Test
     fun aNewerQueryNeverOpensAsAnEditableDraft() = runTest {

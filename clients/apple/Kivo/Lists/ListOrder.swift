@@ -88,7 +88,7 @@ final class ListOrderModel {
 
     func load() async {
         do {
-            works = try await session.library.listWorksInCustomOrder(listId: listId)
+            works = try await session.lists.customOrder(listId: listId)
             failure = nil
         } catch {
             guard !Task.isCancelled else { return }
@@ -106,7 +106,7 @@ final class ListOrderModel {
         let after = first > 0 ? order[first - 1].id : nil
         sending = Task { [sending, listId, session] in
             await sending?.value
-            guard let failed = try? await session.library.moveInList(listId: listId, workIds: moved, after: after).problemOrNull() else { return }
+            guard let failed = try? await session.lists.move(listId: listId, workIds: moved, after: after).problemOrNull() else { return }
             problem = failed.sentence
             await load()
         }

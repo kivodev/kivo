@@ -21,6 +21,7 @@ import watch.kivo.player.core.problem
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -82,7 +83,7 @@ class GridPagerTest {
 
         fun paged(kept: Int = GridPager.KEPT_PAGES, settleMs: Long = 0): GridPager {
             val prefs = MemoryPreferences()
-            val library = SessionLibrary(connection, invalidations, connection.reachability, scope.backgroundScope, prefs, SavedGrids(prefs, scope.backgroundScope))
+            val library = SessionLibrary(connection, invalidations, known, emptyFlow(), scope.backgroundScope, prefs, SavedGrids(prefs, scope.backgroundScope))
             return GridPager(
                 read = { offset, limit ->
                     library.gridWorksPage(GridQuery("l1"), LibraryKind.Movies, offset, limit)

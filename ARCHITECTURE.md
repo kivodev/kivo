@@ -103,7 +103,9 @@ The contract is long-lived and grows by addition. Clients treat enum values as o
 
 The native apps are two UI codebases on one Kotlin Multiplatform core (`clients/core`). Everything that must behave the same on every device lives there: the server connection and sign-in, discovery, the play protocol, capability reports, live events, downloads, settings, format words and the main screens' models. The core imports no UI toolkit and no player; each platform implements a handful of small interfaces (the device, the player engine, book audio, the capability probe, download transport, secure storage and, on phones, the Cast link).
 
-Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. A session hands out screen models, each a state flow the screen draws plus the actions it takes:
+Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. Each session exposes `home` for the feed and its layout, `lists` for manual lists and the smart list editor, `library` for browsing, search and detail pages, and `marks` for card actions that survive navigation. They share one cache of recently seen cards. Live events invalidate that cache for the whole session.
+
+The apps use these screen models and actions.
 
 - **Library grid.** A library's tabs, sort and filters, remembered per device, and its paged grid.
 - **Library search.** Each screen gets a `LibrarySearch`. It waits for typing to pause, cancels obsolete requests and keeps the last answer while fetching the next one. Core groups matches in display order. The apps choose labels and which rows to show.
