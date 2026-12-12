@@ -74,6 +74,7 @@ function fakeSdk() {
     sdk,
     messages,
     loads,
+    loadMedia: session.loadMedia,
     ended: () => ended,
     connect() {
       current = session;
@@ -82,10 +83,10 @@ function fakeSdk() {
       emit("sessionstatechanged", { sessionState: "SESSION_STARTED" });
     },
     /** Sends the receiver's media status, playing the work at a position with its custom data. */
-    plays(workId: string, positionSec: number, customData?: unknown) {
+    plays(workId: string, positionSec: number, customData?: unknown, playerState = "PLAYING") {
       media = {
         media: { contentId: workId, duration: 3600 },
-        playerState: "PLAYING",
+        playerState,
         idleReason: null,
         playbackRate: 1,
         customData,
@@ -157,6 +158,60 @@ describe("CastLink", () => {
     expect(now.loading).toBeUndefined();
     expect(now.media).toEqual({ workId: "w", state: "playing", positionMs: 31_000, durationMs: 3_600_000, rate: 1 });
     expect(now.status).toMatchObject({ versionId: "v", audioTrackId: "a", subtitleTrackId: "off" });
+  });
+
+  it("keeps a rejected handoff for Stop casting when the TV never started it", async () => {
+    const link = await started();
+    fake.connect();
+    const request = { workId: "w", positionMs: 61_000, versionId: "v", audioTrackId: "a", subtitleTrackId: "off" };
+    fake.loadMedia.mockRejectedValueOnce(new Error("refused"));
+    await link.cast(request, { title: "Tremors" });
+    expect(link.getSnapshot().failure).toBeTruthy();
+    expect(link.end(true)).toMatchObject(request);
+  });
+
+  it("keeps the original position when the TV buffers and then rejects the load", async () => {
+    const link = await started();
+    fake.connect();
+    fake.loadMedia.mockImplementationOnce(async () => {
+      fake.plays("w", 0, undefined, "BUFFERING");
+      throw new Error("refused");
+    });
+    await link.cast({ workId: "w", positionMs: 61_000 }, { title: "Tremors" });
+    expect(link.getSnapshot().failure).toBeTruthy();
+    expect(link.end(true)?.positionMs).toBe(61_000);
+  });
+
+  it("retries the requested episode even when the TV keeps reporting the previous one", async () => {
+    const link = await started();
+    fake.connect();
+    fake.plays("old", 90);
+    fake.loadMedia.mockRejectedValueOnce(new Error("refused"));
+    await link.cast({ workId: "next", positionMs: 23_000, subtitleTrackId: "off" }, { title: "Next" });
+    fake.plays("old", 91, { status: { workId: "old", versionId: "old-version" } });
+    expect(link.getSnapshot().failure).toBeTruthy();
+    link.retry({ request: { workId: "next" }, label: { title: "Next" } });
+    await waitFor(() => expect(fake.loads).toHaveLength(1));
+    expect(fake.loads[0]).toMatchObject({
+      contentId: "next",
+      currentTimeSec: 23,
+      customData: { subtitleTrackId: "off" },
+    });
+    fake.plays("next", 26, { status: { workId: "next", versionId: "v" } });
+    expect(link.getSnapshot().failure).toBeUndefined();
+    expect(link.end(true)).toMatchObject({ workId: "next", positionMs: 26_000, versionId: "v" });
+  });
+
+  it("forgets a refused load on disconnect so a new session retries its own work", async () => {
+    const link = await started();
+    fake.connect();
+    fake.loadMedia.mockRejectedValueOnce(new Error("refused"));
+    await link.cast({ workId: "old" }, { title: "Old" });
+    expect(link.end(false)).toBeUndefined();
+    fake.connect();
+    link.retry({ request: { workId: "new" }, label: { title: "New" } });
+    await waitFor(() => expect(fake.loads).toHaveLength(1));
+    expect(fake.loads[0]).toMatchObject({ contentId: "new" });
   });
 
   it("says why when the receiver stops with an error, but keeps trying while the server is unreachable", async () => {

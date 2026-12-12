@@ -1,8 +1,11 @@
-import { act, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { playTo } from "@/test/media";
+import { playing, plays, video } from "@/test/player";
 import { locationOf, renderApp, screen } from "@/test/render";
 import { mockIds, serveMockApi } from "@/test/server";
 import type { MediaSession } from "./castSdk";
+import { castLink } from "./castSession";
 
 vi.mock("@/api/cast", () => ({
   createCastToken: async () => ({ token: "t", expiresAt: "2026-10-25T00:00:00Z", serverId: "srv", urls: [] }),
@@ -24,7 +27,8 @@ const tv = vi.hoisted(() => {
   const session = {
     getCastDevice: () => ({ friendlyName: "Living Room TV" }),
     getMediaSession: () => media,
-    loadMedia: async () => {},
+    loadMedia: vi.fn(async () => {}),
+    endSession: () => {},
     sendMessage: async () => {},
     addMessageListener: () => {},
     removeMessageListener: () => {},
@@ -52,6 +56,11 @@ const tv = vi.hoisted(() => {
   };
   return {
     sdk,
+    loadMedia: session.loadMedia,
+    connect() {
+      media = null;
+      for (const listener of listeners.sessionstatechanged ?? []) listener({ sessionState: "SESSION_STARTED" });
+    },
     /** Sends the receiver's media status, playing the work, with the receiver's status when given. */
     plays(workId: string, status?: Record<string, unknown>) {
       media = {
@@ -71,6 +80,28 @@ const tv = vi.hoisted(() => {
 vi.mock("./castSdk", () => ({ loadCastSdk: async () => tv.sdk }));
 
 describe("CastRemote", () => {
+  beforeEach(() => tv.connect());
+
+  it("continues locally from the handoff position after a refused load", async () => {
+    serveMockApi();
+    castLink.start();
+    await waitFor(() => expect(castLink.getSnapshot().connection).toBe("connected"));
+    castLink.end(false);
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    act(() => playTo(video(), 5000));
+    tv.loadMedia.mockRejectedValueOnce(new Error("refused"));
+    act(() => tv.connect());
+    await screen.findByRole("button", { name: "Try again" });
+    act(() => tv.plays(mockIds.severancePilot));
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Casting to Living Room TV" }));
+    await user.click(await screen.findByRole("button", { name: /Stop casting/ }));
+    await playing();
+    expect(plays()).toHaveLength(2);
+    expect(plays().at(-1)).toMatchObject({ workId: mockIds.dunePartTwo, positionMs: 5_000_000 });
+  });
+
   it("stays on the next episode chosen while the TV still plays this one", async () => {
     const api = serveMockApi();
     const nextId = api.works[mockIds.severancePilot]?.episode?.nextId;
