@@ -6,6 +6,7 @@ import { lastBandwidth, measureBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
 import { attachEngine } from "./engine";
 import type { Engine, EngineFailure } from "./engineTypes";
+import { playTrack } from "./playTrack";
 import type { PlayerAction, PlayerFailure } from "./reducer";
 
 // PlayerController runs the play behind the player. It starts plays and
@@ -25,7 +26,7 @@ const heartbeatMs = 10_000;
 const maxFallbacks = 2;
 
 /** What to play: the route's choices, or the player's own on a switch. */
-export type PlayRequest = {
+type PlayRequest = {
   workId: string;
   /** The version to play. Absent or empty lets the server pick, as absent tracks do. */
   versionId?: string;
@@ -68,6 +69,7 @@ export class PlayerController {
   #timer: ReturnType<typeof setInterval> | undefined;
   #bandwidthAbort: AbortController | undefined;
   #ready = false;
+  #pendingSeekMs: number | undefined;
   #seekStartedAt: number | undefined;
   #waiting = false;
   #lastPositionMs = 0;
@@ -75,10 +77,9 @@ export class PlayerController {
   #fallbacks = 0;
   /** Whether a failure is retried as a transcode. Books aren't, because they play directly or not at all. */
   readonly #canFallBack: boolean;
-  /** A subtitle shown without a new play, as a track's ID or `off`. The heartbeats report it. */
-  #shownSubtitle: string | undefined;
-  /** An audio track of the file played without a new play. The heartbeats report it. */
-  #shownAudio: string | undefined;
+  /** Heartbeats report only in-place changes, never the server's defaults. */
+  #subtitleOverride: string | undefined;
+  #audioOverride: string | undefined;
   /** Whether the play was started in picture-in-picture, and so has no external subtitles. */
   #playInPictureInPicture = false;
   /** Whether the play starting should stay paused when ready, as one paused before a suspend does. */
@@ -145,8 +146,6 @@ export class PlayerController {
     const generation = this.#end();
     this.#request = request;
     this.#startPaused = paused;
-    this.#shownSubtitle = undefined;
-    this.#shownAudio = undefined;
     this.#fallbacks = 0;
     const pictureInPicture = this.#inPictureInPicture();
     if (request.positionMs !== undefined) this.#lastPositionMs = request.positionMs;
@@ -193,14 +192,23 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes such as another audio track. */
-  switchTo(changes: Partial<PlayRequest>): Promise<void> {
+  #restart(changes: Partial<PlayRequest>): Promise<void> {
     if (!this.#request) return Promise.resolve();
     return this.play({ ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() });
   }
 
-  /** Plays other tracks from the current position. It stays on the play's version, because a track belongs to one version. */
-  switchTracks(tracks: Pick<PlayRequest, "audioTrackId" | "subtitleTrackId">): Promise<void> {
-    return this.#onThisVersion(tracks);
+  /** The quality pick follows this video at home and away. Keep the subtitle the viewer sees. */
+  chooseQuality(quality: QualityRequest): Promise<void> {
+    // During a restart the pending request already carries the selection.
+    const subtitleTrackId = this.#play
+      ? (this.#subtitleShowing()?.trackId ?? subtitlesOff)
+      : this.#request?.subtitleTrackId;
+    return this.#restart({ localQuality: quality, remoteQuality: quality, subtitleTrackId });
+  }
+
+  /** Tracks belong to one version. Let the server pick them again. */
+  chooseVersion(versionId: string): Promise<void> {
+    return this.#restart({ versionId, audioTrackId: undefined, subtitleTrackId: undefined });
   }
 
   /** Plays on from the current position with the dialogue boost on or off. The server applies the boost only to a new play. */
@@ -211,7 +219,7 @@ export class PlayerController {
   /** Plays the current request again from the current position, with changes, on the play's version. */
   #onThisVersion(changes: Partial<PlayRequest>): Promise<void> {
     const versionId = this.#play?.versionId ?? this.#request?.versionId;
-    return this.switchTo({ ...changes, versionId });
+    return this.#restart({ ...changes, versionId });
   }
 
   /**
@@ -225,17 +233,17 @@ export class PlayerController {
     if (!play) return Promise.resolve();
     const current = this.#subtitleShowing()?.trackId ?? subtitlesOff;
     if (trackId === current) return Promise.resolve();
-    const delivery = play.tracks.find((t) => t.type === "subtitle" && t.trackId === trackId)?.delivery;
+    const delivery = playTrack(play, "subtitle", trackId)?.delivery;
     this.#dispatch({ type: "subtitleTrack", trackId });
     if (delivery === "external" || delivery === "stream" || delivery === "file" || delivery === "none") {
-      this.#shownSubtitle = trackId;
+      this.#subtitleOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, subtitleTrackId: trackId };
       this.#engine?.showSubtitle(delivery === "stream" || delivery === "file" ? trackId : undefined);
       this.#beat();
       this.#followPictureInPicture();
       return Promise.resolve();
     }
-    return this.switchTracks({ subtitleTrackId: trackId });
+    return this.#onThisVersion({ subtitleTrackId: trackId });
   }
 
   /**
@@ -246,18 +254,18 @@ export class PlayerController {
   chooseAudio(trackId: string): Promise<void> {
     const play = this.#play;
     if (!play) return Promise.resolve();
-    const current = this.#shownAudio ?? play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId;
+    const current = playTrack(play, "audio", this.#audioOverride)?.trackId;
     if (trackId === current) return Promise.resolve();
-    const delivery = play.tracks.find((t) => t.type === "audio" && t.trackId === trackId)?.delivery;
+    const delivery = playTrack(play, "audio", trackId)?.delivery;
     this.#dispatch({ type: "audioTrack", trackId });
     if (delivery === "file") {
-      this.#shownAudio = trackId;
+      this.#audioOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, audioTrackId: trackId };
       this.#engine?.selectAudio?.(trackId);
       this.#beat();
       return Promise.resolve();
     }
-    return this.switchTracks({
+    return this.#onThisVersion({
       audioTrackId: trackId,
       subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
     });
@@ -265,13 +273,17 @@ export class PlayerController {
 
   /** Tries the last request again after a failure, from where it stopped. */
   retry(): Promise<void> {
-    return this.switchTo({});
+    return this.#restart({});
   }
 
   seek(positionMs: number): void {
     const engine = this.#engine;
     const duration = this.#play?.durationMs;
-    if (!engine || !this.#ready || duration === undefined) return;
+    if (duration === undefined) return;
+    if (!engine || !this.#ready) {
+      this.#pendingSeekMs = positionMs;
+      return;
+    }
     const target = Math.min(Math.max(0, positionMs), duration);
     this.#seekStartedAt = performance.now();
     this.#dispatch({ type: "seek", positionMs: target });
@@ -288,13 +300,17 @@ export class PlayerController {
   }
 
   resume(): void {
+    this.#startPaused = false;
     const engine = this.#engine;
-    if (!engine) return;
+    if (!engine || !this.#ready) return;
     if (engine.ended()) this.seek(0);
-    engine.play().catch(() => this.#dispatch({ type: "pause" }));
+    engine.play().catch(() => {
+      if (engine === this.#engine) this.#dispatch({ type: "pause" });
+    });
   }
 
   pause(): void {
+    if (!this.#engine || !this.#ready) this.#startPaused = true;
     this.#engine?.pause();
   }
 
@@ -399,34 +415,39 @@ export class PlayerController {
       // Nothing plays once the engine is gone, and it reports nothing more.
       this.#dispatch({ type: "pause" });
     }
+    this.#pendingSeekMs = undefined;
     this.#seekStartedAt = undefined;
     this.#waiting = false;
   }
 
   async #load(play: PlayStarted, generation: number): Promise<void> {
-    this.#shownSubtitle = undefined;
-    this.#shownAudio = undefined;
+    this.#subtitleOverride = undefined;
+    this.#audioOverride = undefined;
     this.#ready = false;
     this.#play = play;
     this.#lastPositionMs = play.startMs;
     this.#dispatch({ type: "started", play });
     const current = () => generation === this.#generation;
-    const start = (engine: Engine) => engine.play().catch(() => this.#dispatch({ type: "pause" }));
-    // An engine may be ready before it's handed over here, and then plays once it is.
-    let attached: Engine | undefined;
-    let readyFirst = false;
+    // The engine can signal readiness before attachEngine returns or afterwards.
+    const startWhenReady = () => {
+      if (!this.#engine || !this.#ready) return;
+      this.#dispatch({ type: "ready" });
+      if (this.#pendingSeekMs !== undefined) {
+        this.seek(this.#pendingSeekMs);
+        this.#pendingSeekMs = undefined;
+      }
+      if (this.#startPaused) {
+        this.#startPaused = false;
+        this.#dispatch({ type: "pause" });
+      } else {
+        this.resume();
+      }
+    };
     const engine = await attachEngine(this.#media, play, {
       onReady: () => {
         if (!current()) return;
         this.#ready = true;
-        this.#dispatch({ type: "ready" });
-        if (this.#startPaused) {
-          this.#startPaused = false;
-          this.#dispatch({ type: "pause" });
-          return;
-        }
-        if (attached) void start(attached);
-        else readyFirst = true;
+        startWhenReady();
       },
       onPlay: () => {
         if (current()) this.#dispatch({ type: "play" });
@@ -471,9 +492,8 @@ export class PlayerController {
       return;
     }
     this.#engine = engine;
-    attached = engine;
-    if (engine && readyFirst) void start(engine);
-    if (this.#shownAudio) engine?.selectAudio?.(this.#shownAudio);
+    startWhenReady();
+    if (this.#audioOverride) engine?.selectAudio?.(this.#audioOverride);
     const subtitle = this.#subtitleShowing();
     engine?.showSubtitle(
       subtitle?.delivery === "stream" || subtitle?.delivery === "file" ? subtitle.trackId : undefined,
@@ -489,9 +509,7 @@ export class PlayerController {
 
   /** The subtitle choice showing: the one shown since the play started, or the play's own. */
   #subtitleShowing(): PlayTrack | undefined {
-    const tracks = this.#play?.tracks.filter((t) => t.type === "subtitle") ?? [];
-    const id = this.#shownSubtitle ?? tracks.find((t) => t.selected)?.trackId;
-    return tracks.find((t) => t.trackId === id);
+    return playTrack(this.#play, "subtitle", this.#subtitleOverride);
   }
 
   /** Starts a new play at the position when picture-in-picture started or ended and the subtitle needs one to show. */
@@ -544,7 +562,7 @@ export class PlayerController {
       if (isGone(error)) {
         // The server restarted and forgot the play, so start a new one.
         this.#play = undefined;
-        void this.switchTo({ positionMs });
+        void this.#restart({ positionMs });
         return;
       }
       this.#end();
@@ -560,15 +578,15 @@ export class PlayerController {
       positionMs: Math.round(this.positionMs()),
       state: state ?? (this.#engine.paused() ? "paused" : this.#waiting ? "buffering" : "playing"),
       bandwidthBps,
-      subtitleTrackId: this.#shownSubtitle,
-      audioTrackId: this.#shownAudio,
+      subtitleTrackId: this.#subtitleOverride,
+      audioTrackId: this.#audioOverride,
       ...extra,
     };
     updatePlay(play.id, body).catch((error: unknown) => {
       // An unknown play means the server restarted, so start again at the saved position.
       if (isGone(error) && play === this.#play) {
         this.#play = undefined;
-        void this.switchTo({ positionMs: body.positionMs });
+        void this.#restart({ positionMs: body.positionMs });
       }
     });
   }

@@ -78,14 +78,13 @@ export class CastLink {
   #local: (() => LocalPlay | undefined) | undefined;
   /** What played in this browser when the session started, for the TV to carry on with. */
   #handoff: LocalPlay | undefined;
-  /** The last cast asked for. Try again uses it before the TV has a play. */
-  #last: { request: CastRequest; label: CastLabel } | undefined;
-  #castGeneration = 0;
+  /** Keep the requested position and tracks until the TV takes over, even if it refuses the load. */
+  #pending: { request: CastRequest; label: CastLabel; sent: boolean } | undefined;
   #started = false;
 
   readonly #onMessage = (_namespace: string, message: string) => {
     const status = castStatus(message);
-    if (status) this.#statusChanged(status);
+    if (status) this.#set(this.#statusChanges(status));
   };
 
   subscribe = (listener: () => void) => {
@@ -138,16 +137,17 @@ export class CastLink {
     const session = this.#session;
     const device = this.#snapshot.device;
     if (!session || !this.#sdk || device === undefined) return;
-    const generation = ++this.#castGeneration;
-    this.#last = { request, label };
-    this.#set({ loading: request.workId, failure: undefined, status: undefined });
+    const pending = { request, label, sent: false };
+    this.#pending = pending;
+    this.#set({ loading: request.workId, failure: undefined, status: undefined, media: undefined });
     try {
       const token = await createCastToken(device);
-      if (generation !== this.#castGeneration || this.#session !== session || !this.#sdk) return;
+      if (this.#pending !== pending || this.#session !== session || !this.#sdk) return;
       const load = castLoad(token, request);
+      pending.sent = true;
       await session.loadMedia(this.#sdk.loadRequest({ ...load, label }));
     } catch (error) {
-      if (generation !== this.#castGeneration || this.#snapshot.loading !== request.workId) return;
+      if (this.#pending !== pending || this.#snapshot.loading !== request.workId) return;
       // A LOAD the TV refused fails without a problem document. Its reason comes in the status.
       this.#set({ loading: undefined, failure: describeProblem(isProblem(error) ? error.code : "network") });
     }
@@ -155,25 +155,9 @@ export class CastLink {
 
   /** Casts the work again with a fresh token, from where the TV was. This is Try again. */
   retry(fallback: { request: CastRequest; label: CastLabel }): void {
-    const { media, status } = this.#snapshot;
-    const workId = media?.workId ?? status?.workId;
-    const last = this.#last ?? fallback;
-    if (workId && status?.workId === workId) {
-      const positionMs = media?.positionMs;
-      void this.cast(
-        {
-          ...last.request,
-          workId,
-          versionId: status.versionId,
-          audioTrackId: status.audioTrackId,
-          subtitleTrackId: status.subtitleTrackId,
-          positionMs: positionMs ?? last.request.positionMs,
-        },
-        last.label,
-      );
-    } else {
-      void this.cast(last.request, last.label);
-    }
+    const { request, label } = this.#pending ?? fallback;
+    const carry = this.#continuation();
+    void this.cast({ ...request, ...carry, positionMs: carry?.positionMs ?? request.positionMs }, label);
   }
 
   togglePlay(): void {
@@ -221,22 +205,26 @@ export class CastLink {
    * Disconnect lets go, and the TV plays on.
    */
   end(stopCasting: boolean): CastRequest | undefined {
-    const { media, status } = this.#snapshot;
-    const workId = media?.workId ?? status?.workId;
-    const same = status?.workId === workId ? status : undefined;
-    const carry =
-      stopCasting && workId
-        ? {
-            workId,
-            versionId: same?.versionId,
-            audioTrackId: same?.audioTrackId,
-            subtitleTrackId: same?.subtitleTrackId,
-            positionMs: media?.positionMs,
-          }
-        : undefined;
+    const carry = stopCasting ? this.#continuation() : undefined;
     this.#session?.endSession(stopCasting);
     this.#disconnected();
     return carry;
+  }
+
+  /** Both Try again and Stop casting continue from the same place. */
+  #continuation(): CastRequest | undefined {
+    if (this.#pending) return this.#pending.request;
+    const { media, status } = this.#snapshot;
+    const workId = media?.workId ?? status?.workId;
+    if (!workId) return undefined;
+    if (status?.workId !== workId) return { workId, positionMs: media?.positionMs };
+    return {
+      workId,
+      versionId: status.versionId,
+      audioTrackId: status.audioTrackId,
+      subtitleTrackId: status.subtitleTrackId,
+      positionMs: media?.positionMs,
+    };
   }
 
   #set(changes: Partial<CastSnapshot>): void {
@@ -288,7 +276,7 @@ export class CastLink {
   #disconnected(
     connection: CastConnection = this.#snapshot.connection === "unavailable" ? "unavailable" : "disconnected",
   ): void {
-    this.#castGeneration++;
+    this.#pending = undefined;
     this.#session?.removeMessageListener(castNamespace, this.#onMessage);
     this.#session = undefined;
     this.#handoff = undefined;
@@ -301,12 +289,26 @@ export class CastLink {
     });
   }
 
+  /** While fetching the token, even an update for the same work belongs to the previous play. */
+  #acceptsUpdate(workId: string | undefined): boolean {
+    const pending = this.#pending;
+    if (!pending) return true;
+    if (!pending.sent && this.#snapshot.loading) return false;
+    return !workId || workId === pending.request.workId;
+  }
+
   #mediaChanged(): void {
     const player = this.#player;
     const session = this.#session;
     if (!player || !session) return;
     const ms = session.getMediaSession();
     const workId = ms?.media?.contentId;
+    const volume = player.isMuted ? 0 : player.volumeLevel;
+    // Volume changes can repeat the previous episode's media after a refused load.
+    if (!this.#acceptsUpdate(workId)) {
+      this.#set({ volume });
+      return;
+    }
     let media: CastMedia | undefined;
     if (ms && workId) {
       const state = mediaState(ms.playerState, ms.idleReason);
@@ -320,28 +322,25 @@ export class CastLink {
         };
       }
     }
-    const loading = media && media.workId === this.#snapshot.loading ? undefined : this.#snapshot.loading;
     const status = ms?.customData ? castStatus(ms.customData) : undefined;
+    const changes = this.#statusChanges(status);
+    // A receiver can report buffering at zero before rejecting the load.
+    if ((media?.state === "playing" || media?.state === "paused") && !status?.error) this.#pending = undefined;
     this.#set({
       media,
-      loading,
-      volume: player.isMuted ? 0 : player.volumeLevel,
-      ...(media ? { failure: undefined } : {}),
-      ...(status ? statusChanges(status) : {}),
+      volume,
+      ...(media && !this.#pending ? { loading: undefined, failure: undefined } : {}),
+      ...changes,
     });
   }
 
-  #statusChanged(status: CastStatus): void {
-    this.#set(statusChanges(status));
+  #statusChanges(status: CastStatus | undefined): Partial<CastSnapshot> {
+    if (!status || !this.#acceptsUpdate(status.workId)) return {};
+    if (status.error && status.error !== unreachable) {
+      return { status, loading: undefined, failure: castFailure(status.error, status.message) };
+    }
+    return { status };
   }
-}
-
-function statusChanges(status: CastStatus): Partial<CastSnapshot> {
-  const failing = status.error !== undefined && status.error !== unreachable;
-  return {
-    status,
-    ...(failing ? { loading: undefined, failure: castFailure(status.error ?? "", status.message) } : {}),
-  };
 }
 
 /**

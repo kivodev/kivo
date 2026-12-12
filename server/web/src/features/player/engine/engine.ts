@@ -11,6 +11,7 @@ import {
   type FailureCode,
   isMediaTrack,
 } from "./engineTypes";
+import { playTrack } from "./playTrack";
 
 // The engine adapter is one interface over the ways a play's media reaches
 // the screen. `file` plays each part's URL directly, in turn, and on the
@@ -129,7 +130,7 @@ export function subtitleIndex(play: PlayStarted, trackId: string | undefined, id
   if (trackId === undefined) return -1;
   const byId = ids.indexOf(trackId);
   if (byId >= 0) return byId;
-  const track = play.tracks.find((t) => t.type === "subtitle" && t.trackId === trackId);
+  const track = playTrack(play, "subtitle", trackId);
   if (track?.delivery !== "stream" && track?.delivery !== "file") return -1;
   const order = play.tracks.filter((t) => t.type === "subtitle" && t.delivery === track.delivery);
   if (track.delivery === "file") order.sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
@@ -209,7 +210,7 @@ function fileEngine(media: HTMLMediaElement, play: PlayStarted, events: EngineEv
   let ready = false;
   const subtitles = mediaSubtitles(media, play);
   // The audio track to play, which each part's file is told as it loads.
-  let audio = play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId;
+  let audio = playTrack(play, "audio")?.trackId;
   const applyAudio = () => {
     const tracks = (media as { audioTracks?: AudioTracks }).audioTracks;
     const i = audio === undefined ? -1 : audioIndex(play, audio);

@@ -1,17 +1,7 @@
 import { useState } from "react";
-import type { PlayStarted } from "@/api/schemas";
 import type { PlayerController } from "./engine/controller";
+import { isLive, type PlayerState } from "./engine/reducer";
 import { scrubStepMs } from "./keys";
-
-type Options = {
-  play: PlayStarted | undefined;
-  live: boolean;
-  positionMs: number;
-  paused: boolean;
-  /** Shows the controls. */
-  reveal: () => void;
-  run: (command: (controller: PlayerController) => void) => void;
-};
 
 /**
  * useScrubTarget tracks where a remote's Left and Right have moved the scrub
@@ -19,11 +9,13 @@ type Options = {
  * until commit, which seeks to the target. Cancel drops it where playback
  * stands. Either plays on if it played before the scrub.
  */
-export function useScrubTarget({ play, live, positionMs, paused, reveal, run }: Options) {
+export function useScrubTarget(
+  { play, status, positionMs, paused }: PlayerState,
+  run: (command: (controller: PlayerController) => void) => void,
+) {
   const [scrub, setScrub] = useState<{ target: number; wasPlaying: boolean }>();
   const move = (deltaMs: number) => {
-    reveal();
-    if (!play || !live) return;
+    if (!play || !isLive(status)) return;
     const wasPlaying = scrub ? scrub.wasPlaying : !paused;
     if (!scrub && wasPlaying) run((c) => c.pause());
     const from = scrub?.target ?? positionMs;
@@ -36,7 +28,6 @@ export function useScrubTarget({ play, live, positionMs, paused, reveal, run }: 
     /** Back 10 or forward 30 seconds, from the target while there is one and otherwise from the position. */
     skipBy: (deltaMs: number) => {
       if (scrub) return move(deltaMs);
-      reveal();
       run((c) => c.skip(deltaMs));
     },
     /**
