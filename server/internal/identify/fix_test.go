@@ -103,13 +103,37 @@ func TestFixMatchRedescribesInPlace(t *testing.T) {
 	if !ok || !s.played || s.plays != 1 {
 		t.Fatalf("state on the root: %+v, %v", s, ok)
 	}
-	if !e.refreshed(right.ID) || e.artwork(right.ID) != 0 {
+	if got := e.takeRefreshes(); !slices.Equal(got, []id.ID{right.ID}) {
+		t.Errorf("refreshes after fixing the match: %v, want just %v", got, right.ID)
+	}
+	if !e.due(right.ID) || e.artwork(right.ID) != 0 {
 		t.Fatal("the root wasn't refreshed from the new match, its old artwork cleared")
 	}
 	// The folder's next run keeps the manual decision.
 	e.again(f)
 	if got := e.workOf(f)[0]; got.ID != right.ID || !slices.Equal(got.ExternalIDs, []catalog.ExternalID{thing1982.ID}) {
 		t.Fatalf("re-identifying undid the fix: %+v", got)
+	}
+}
+
+// A pending move into a sample folder leaves no unit to reassign.
+// The refresh must see the new identity before deciding which works are due.
+func TestFixMatchDuringPendingMove(t *testing.T) {
+	e := newEnv(t)
+	lib := e.library(catalog.Movies)
+	file := e.add(lib, "Unknown/Unknown.mkv")[0]
+	e.run(file)
+	w := e.workOf(file)[0]
+	if !w.Provisional {
+		t.Fatal("expected a provisional movie")
+	}
+	e.move(lib, file, "Samples/Unknown-sample.mkv")
+	e.takeRefreshes()
+	if _, err := e.id.FixMatch(ctx, e.viewer(), w.ID, thing1982.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := e.takeRefreshes(); !slices.Equal(got, []id.ID{w.ID}) {
+		t.Errorf("refreshes %v, want %v", got, w.ID)
 	}
 }
 

@@ -2,7 +2,7 @@ import { fallbackPlay, startPlay, stopPlay, subtitlesOff, updatePlay } from "@/a
 import { isProblem } from "@/api/problem";
 import type { PlayCreate, PlayStarted, PlayTrack, PlayUpdate, QualityRequest } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
-import { lastBandwidth, measureBandwidth, rememberBandwidth, withBandwidth } from "./bandwidth";
+import { lastBandwidth, measureBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
 import { attachEngine } from "./engine";
 import type { Engine, EngineFailure } from "./engineTypes";
@@ -556,7 +556,6 @@ export class PlayerController {
     const play = this.#play;
     if (!play || !this.#engine) return;
     const bandwidthBps = this.#engine.bandwidthBps();
-    if (bandwidthBps !== undefined && !play.local) rememberBandwidth(bandwidthBps);
     const body: PlayUpdate = {
       positionMs: Math.round(this.positionMs()),
       state: state ?? (this.#engine.paused() ? "paused" : this.#waiting ? "buffering" : "playing"),

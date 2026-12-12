@@ -24,7 +24,7 @@ func (s *Server) serveImage(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	path, err := s.deps.Metadata.ImagePath(r.Context(), img, width)
+	path, err := s.metadata.ImagePath(r.Context(), img, width)
 	if err != nil {
 		s.writeError(w, r, err)
 		return

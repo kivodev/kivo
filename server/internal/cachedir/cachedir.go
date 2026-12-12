@@ -22,6 +22,30 @@ import (
 // complete. Anything in Temp is unfinished and may be removed.
 const Temp = ".tmp"
 
+// Cache shares one free-space monitor across background services.
+type Cache struct {
+	disk.Room
+}
+
+func New(dir string) *Cache {
+	return &Cache{Room: disk.Room{Dir: dir}}
+}
+
+// OpenDir clears unfinished work left by the previous run. Call it once
+// per service at startup, before any workers start writing.
+func (c *Cache) OpenDir(name string) string {
+	dir := filepath.Join(c.Dir, name)
+	_ = os.RemoveAll(filepath.Join(dir, Temp))
+	return dir
+}
+
+type generations func(ctx context.Context, files []id.ID) (map[id.ID]int64, error)
+
+// OpenResults opens a service directory for generation-based results.
+func (c *Cache) OpenResults(name string, version int, lookup generations) Results {
+	return Results{Dir: c.OpenDir(name), Version: version, generations: lookup, cache: c}
+}
+
 // Path returns the path in dir where an entry for x is cached:
 // dir/xx/elem..., where xx is the last two hex digits of x. Using the last
 // digits spreads the entries over 256 folders, because UUIDv7s share their
@@ -63,13 +87,9 @@ type Results struct {
 	// Dir is the cache folder.
 	Dir string
 	// Version is the current version of the results, as in leaf.
-	Version int
-	// Generations reads the current generation of each given file that
-	// still has a row.
-	Generations func(ctx context.Context, files []id.ID) (map[id.ID]int64, error)
-	// Room watches the disk Dir is on. A Place that runs out of space
-	// tells it.
-	Room *disk.Room
+	Version     int
+	generations generations
+	cache       *Cache
 }
 
 // Path returns the folder of a file's result at a generation.
@@ -89,7 +109,7 @@ func (r Results) Has(file id.ID, gen int64) bool {
 // current generation stays pending. A result already in place counts as
 // placed, and tmp is left for the caller to remove.
 func (r Results) Place(ctx context.Context, tmp string, file id.ID, gen int64) (bool, error) {
-	gens, err := r.Generations(ctx, []id.ID{file})
+	gens, err := r.generations(ctx, []id.ID{file})
 	if err != nil {
 		return false, err
 	}
@@ -102,7 +122,7 @@ func (r Results) Place(ctx context.Context, tmp string, file id.ID, gen int64) (
 		slog.DebugContext(ctx, filepath.Base(r.Dir)+": stale result dropped", "file", file)
 		return false, nil
 	}
-	return true, r.Room.Err(atomicfile.RenameDir(tmp, r.Path(file, gen)))
+	return true, r.cache.Err(atomicfile.RenameDir(tmp, r.Path(file, gen)))
 }
 
 // pruneStep is how many files Prune looks at between progress reports
@@ -127,7 +147,7 @@ func (r Results) Prune(ctx context.Context, progress func(ctx context.Context, s
 	for i, c := range all {
 		ids[i] = c.file
 	}
-	gens, err := r.Generations(ctx, ids)
+	gens, err := r.generations(ctx, ids)
 	if err != nil {
 		return 0, 0, err
 	}
@@ -153,7 +173,7 @@ func (r Results) Prune(ctx context.Context, progress func(ctx context.Context, s
 
 // latestGen reads a file's current generation, or -1 once its row is gone.
 func (r Results) latestGen(ctx context.Context, file id.ID) (int64, error) {
-	g, err := r.Generations(ctx, []id.ID{file})
+	g, err := r.generations(ctx, []id.ID{file})
 	if gen, ok := g[file]; ok {
 		return gen, err
 	}

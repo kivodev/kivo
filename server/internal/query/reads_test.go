@@ -14,6 +14,7 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store/storetest"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/workquery"
 )
 
 // TestQueryReadsAgree runs a matrix of queries on generated works and
@@ -52,13 +53,13 @@ func TestQueryReadsAgree(t *testing.T) {
 	}
 	// read is a query's works, whole: its first page of any length, and
 	// its total.
-	read := func(q query.WorkQuery, v users.Viewer, only []catalog.WorkKind) ([]id.ID, int) {
+	read := func(q workquery.Query, v users.Viewer, only []catalog.WorkKind) ([]id.ID, int) {
 		counted, _, args := svc.Compiled(t, q, v, now, only)
 		checkCompiledFilter(t, canonical, counted)
 		return readCompiled(t, db.Reader(), counted, paged(args, 100000, 0), true)
 	}
 	var ran, found int
-	check := func(name string, v users.Viewer, sees map[id.ID]catalog.WorkKind, q query.WorkQuery, n int) {
+	check := func(name string, v users.Viewer, sees map[id.ID]catalog.WorkKind, q workquery.Query, n int) {
 		t.Helper()
 		if problems := q.Validate(); len(problems) > 0 {
 			t.Fatalf("%s: %v", describe(q), problems)
@@ -155,14 +156,14 @@ func TestQueryReadsAgree(t *testing.T) {
 		// holds: these Viewers have one library of a kind.
 		n := vi
 		for _, kind := range []catalog.WorkKind{catalog.KindMovie, catalog.KindSeries, catalog.KindVideo, catalog.KindBook} {
-			for _, f := range query.WorkFields() {
+			for _, f := range workquery.Fields() {
 				if !f.Sortable {
 					continue
 				}
 				if n++; raceDetector && n%5 != 0 {
 					continue
 				}
-				q := query.WorkQuery{Kinds: []catalog.WorkKind{kind}, Sort: []query.SortKey{{Field: f.Field}}}
+				q := workquery.Query{Kinds: []catalog.WorkKind{kind}, Sort: []workquery.SortKey{{Field: f.Key}}}
 				if n%3 > 0 {
 					q.Where = where(g.rules[n*7%len(g.rules)])
 				}
@@ -197,23 +198,23 @@ func TestGridReadsAgree(t *testing.T) {
 		every = 293
 	}
 	sorts := append([]string{""}, gridSorts...)
-	resolutions := func(rs ...query.Resolution) filter { return filter{Resolutions: rs} }
+	resolutions := func(rs ...workquery.Resolution) filter { return filter{Resolutions: rs} }
 	filters := []filter{
 		{},
 		{Played: "unplayed"}, {Played: "inProgress"}, {Played: "played"},
 		{Genres: []string{"Drama"}}, {Genres: []string{"Comedy", "Action"}}, {Genres: []string{"Western"}},
 		{YearFrom: 1990}, {YearTo: 1980}, {YearFrom: 1965, YearTo: 2000}, {YearFrom: 2001, YearTo: 2001},
 		{ContentRatings: []string{"PG-13"}}, {ContentRatings: []string{"G", "R", "TV-MA"}},
-		resolutions(query.Resolution4K), resolutions(query.Resolution1080p), resolutions(query.Resolution720p),
-		resolutions(query.ResolutionSD), resolutions(query.Resolution4K, query.ResolutionSD),
-		{Ranges: []query.Range{query.HDR}}, {Ranges: []query.Range{query.DolbyVision}}, {Ranges: []query.Range{query.HDR, query.DolbyVision}},
+		resolutions(workquery.Resolution4K), resolutions(workquery.Resolution1080p), resolutions(workquery.Resolution720p),
+		resolutions(workquery.ResolutionSD), resolutions(workquery.Resolution4K, workquery.ResolutionSD),
+		{Ranges: []workquery.Range{workquery.HDR}}, {Ranges: []workquery.Range{workquery.DolbyVision}}, {Ranges: []workquery.Range{workquery.HDR, workquery.DolbyVision}},
 		{Unmatched: true},
 		{Narrator: blobID('p', 6)},
 		{Played: "played", Genres: []string{"Drama", "Horror"}},
 		{Unmatched: true, YearFrom: 1970, Played: "unplayed"},
-		{Genres: []string{"Comedy"}, YearFrom: 1960, YearTo: 2010, ContentRatings: []string{"PG-13", "R"}, Resolutions: []query.Resolution{query.Resolution1080p, query.Resolution4K}},
+		{Genres: []string{"Comedy"}, YearFrom: 1960, YearTo: 2010, ContentRatings: []string{"PG-13", "R"}, Resolutions: []workquery.Resolution{workquery.Resolution1080p, workquery.Resolution4K}},
 		{Narrator: blobID('p', 5), Played: "inProgress"},
-		{Ranges: []query.Range{query.HDR}, Resolutions: []query.Resolution{query.Resolution720p}, YearTo: 1999},
+		{Ranges: []workquery.Range{workquery.HDR}, Resolutions: []workquery.Resolution{workquery.Resolution720p}, YearTo: 1999},
 	}
 	libraries := []struct {
 		name string
@@ -263,13 +264,13 @@ func TestGridReadsAgree(t *testing.T) {
 					// second key that changes no order, so that it is read
 					// whole and sorted.
 					q := o.query(l.kind)
-					in := query.Rule{Field: "library", Op: "anyOf", Values: []string{lib.String()}}
+					in := workquery.Rule{Field: "library", Op: "anyOf", Values: []string{lib.String()}}
 					if q.Where == nil {
 						q.Where = where(in)
 					} else {
 						q.Where.Rules = append(q.Where.Rules, in)
 					}
-					q.Sort = append(q.Sort, query.SortKey{Field: "title"})
+					q.Sort = append(q.Sort, workquery.SortKey{Field: "title"})
 					counted, _, args := svc.Compiled(t, q, v.v, now, nil)
 					want, _ := readCompiled(t, db.Reader(), counted, paged(args, 100000, 0), true)
 					if filter.Unmatched {
@@ -317,7 +318,7 @@ func run(works []id.ID, offset, limit int) []id.ID {
 
 // readsOwn reports whether q reads what is the user's own, so that two
 // Viewers who see the same works may still have different ones.
-func readsOwn(q query.WorkQuery) bool {
+func readsOwn(q workquery.Query) bool {
 	text := describe(q)
 	return slices.ContainsFunc([]string{"playState", "lastPlayedAt", "inList"}, func(field string) bool {
 		return strings.Contains(text, `"`+field+`"`)

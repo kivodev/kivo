@@ -424,9 +424,7 @@ func TestClearArtwork(t *testing.T) {
 func TestRefreshInFlightAcrossAMatchChange(t *testing.T) {
 	e := newEnv(t)
 	r := tasks.New(e.b.DB, e.cfg, events.NewBus(), tasks.Options{})
-	for _, tk := range e.s.Tasks() {
-		r.Add(tk)
-	}
+	r.AddGroups(e.s.Tasks())
 	e.s.deps.Tasks = r
 	_, folder := e.b.Library(catalog.Movies)
 	w := e.movie(folder, "Dune (2021)/Dune (2021).mkv")

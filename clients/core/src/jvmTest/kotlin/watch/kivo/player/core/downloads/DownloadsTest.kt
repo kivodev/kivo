@@ -340,6 +340,76 @@ class DownloadsTest {
     }
 
     @Test
+    fun cancellingTheFirstTapReleasesTheWaitingTapAndAllowsAnotherRequest() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val created = CompletableDeferred<Unit>()
+        h.server.on("POST", "/api/v1/downloads") {
+            created.await()
+            json(ServerDownload.serializer(), h.remote, HttpStatusCode.Created)
+        }
+        val first = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        val waiting = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
+        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertTrue(waiting.isActive)
+
+        first.cancel()
+        runCurrent()
+        assertTrue(first.isCompleted)
+        assertTrue(waiting.isCompleted && waiting.isCancelled)
+        assertEquals(emptySet(), h.downloads.asking.first())
+        assertNull(h.item())
+
+        created.complete(Unit)
+        val id = h.downloads.download(DownloadRequest("w1"))
+        assertEquals(id, h.item()?.id)
+        assertEquals(2, h.server.to("POST", "/api/v1/downloads").size)
+    }
+
+    @Test
+    fun switchingServersKeepsRequestsForTheSameWorkIdSeparate() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val other = h.server.connection(at = PUBLIC, serverId = "server-2")
+        other.signIn("other", SERVER_KEY.encoded)
+        val originalAnswer = CompletableDeferred<Unit>()
+        val otherAnswer = CompletableDeferred<Unit>()
+        h.server.on("POST", "/api/v1/downloads") { request ->
+            if (request.url.host == "kivo.test") originalAnswer.await() else otherAnswer.await()
+            json(ServerDownload.serializer(), h.remote, HttpStatusCode.Created)
+        }
+        val original = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        assertEquals(setOf("w1"), h.downloads.asking.first())
+        assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
+
+        h.downloads.attach(DownloadServer(other, { caps }))
+        runCurrent()
+        assertEquals(emptySet(), h.downloads.asking.first())
+        val current = async { h.downloads.download(DownloadRequest("w1")) }
+        runCurrent()
+        assertEquals(listOf("Bearer token", "Bearer other"), h.server.to("POST", "/api/v1/downloads").map { it.authorization })
+        assertEquals(setOf("w1"), h.downloads.asking.first())
+
+        originalAnswer.complete(Unit)
+        val originalId = original.await()
+        assertIs<DownloadStart.Failed>(started {
+            h.downloads.retry(originalId)
+            originalId
+        })
+        assertTrue(current.isActive)
+        assertEquals(setOf("w1"), h.downloads.asking.first(), "the first server's answer can't clear the second request")
+        assertNull(h.item())
+
+        otherAnswer.complete(Unit)
+        assertEquals(current.await(), h.item()?.id)
+        assertEquals(emptySet(), h.downloads.asking.first())
+    }
+
+    @Test
     fun aFileThatArrivesWrongIsFetchedAgainThenFails() = runTest {
         val h = Harness(this)
         h.connect()
@@ -379,7 +449,7 @@ class DownloadsTest {
         advanceUntilIdle()
         assertEquals(DownloadStatus.Downloading(10, movie.size.toLong(), 0), h.item()?.status)
         h.downloads.transferred(TransferEvent.Failed(part.id, 0, "The network connection was lost."))
-        advanceTimeBy(Downloads.backoff(0).inWholeMilliseconds - 1)
+        advanceTimeBy(Transfers.backoff(0).inWholeMilliseconds - 1)
         assertEquals(1, h.transport.started.count { it.id == part.id }, "it waits before starting again")
         assertFalse(part.id in h.transport.cancelled, "what arrived is kept")
         advanceUntilIdle()
@@ -387,7 +457,7 @@ class DownloadsTest {
 
         // A second drop waits longer.
         h.downloads.transferred(TransferEvent.Failed(part.id, 0, "The network connection was lost."))
-        advanceTimeBy(Downloads.backoff(1).inWholeMilliseconds - 1)
+        advanceTimeBy(Transfers.backoff(1).inWholeMilliseconds - 1)
         assertEquals(2, h.transport.started.count { it.id == part.id })
         advanceUntilIdle()
 
@@ -879,12 +949,12 @@ class DownloadsTest {
         h.arriveAll()
         h.driver.execute(null, "UPDATE download SET plan = '{\"decision\":{}}' WHERE id = '$id'", 0)
         // The old plan's file under a name the new plan doesn't give.
-        val part = h.downloads.files(id).first { it.role == Downloads.PART }
+        val part = h.downloads.files(id).first { it.role == PART }
         val old = h.downloads.path(part).parent!! / "part-0.m4v"
         FileSystem.SYSTEM.atomicMove(h.downloads.path(part), old)
         h.driver.execute(null, "UPDATE download_file SET name = 'part-0.m4v' WHERE download_id = '$id' AND name = '${part.name}'", 0)
 
-        assertEquals(DownloadStatus.Failed(Downloads.PLAN_UNREADABLE), h.item()?.status)
+        assertEquals(DownloadStatus.Failed(PLAN_UNREADABLE), h.item()?.status)
         assertNull(h.downloads.playable("w1"), "it streams instead")
         val asked = h.server.to("POST", "/api/v1/downloads").size
         h.downloads.retry(id)
@@ -1140,7 +1210,7 @@ class DownloadsTest {
         assertEquals(setOf("$id/part-0.mp4", "$id/subtitle-t3.vtt"), moved.map { it.id }.toSet(), "the one under way and the one waiting to start again")
         assertEquals("https://kivo.example.com/api/v1/downloads/d1/files/0", h.transfer("part-0.mp4").url)
         assertTrue(h.transport.cancelled.isEmpty(), "what arrived is kept")
-        advanceTimeBy(Downloads.backoff(0).inWholeMilliseconds)
+        advanceTimeBy(Transfers.backoff(0).inWholeMilliseconds)
         assertEquals(1, h.transport.started.count { it.id == subtitle.id && it.url.startsWith("https://kivo.example.com/") }, "the retry it waited for is the move")
 
         h.arriveAll()
@@ -1164,7 +1234,7 @@ class DownloadsTest {
         // The app reaches the server before the wait is out: it starts now.
         val failedAt = currentTime
         h.downloads.sync()
-        assertTrue(currentTime - failedAt < Downloads.backoff(0).inWholeMilliseconds)
+        assertTrue(currentTime - failedAt < Transfers.backoff(0).inWholeMilliseconds)
         assertEquals(2, h.transport.started.count { it.id == part.id })
         assertEquals(DownloadStatus.Downloading(0, size, 0), h.item()?.status)
 

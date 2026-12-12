@@ -477,10 +477,11 @@ private struct PlayerErrorView: View {
                 }
                 HStack {
                     Button(String(localized: "Try again"), action: model.retry).buttonStyle(PlayerPillStyle(prominent: true))
-                    if let work = model.work, work.versions.count > 1 {
+                    if model.versions.count > 1 {
                         Menu(String(localized: "Play another version")) {
-                            ForEach(work.versions, id: \.id) { version in
+                            ForEach(model.versions, id: \.id) { version in
                                 Button(version.name) { model.chooseVersion(version.id) }
+                                    .disabled(!version.available)
                             }
                         }
                         .buttonStyle(PlayerPillStyle(prominent: false))

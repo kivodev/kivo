@@ -13,7 +13,7 @@ import (
 
 // ListDirectories browses the server's folders for the library folder
 // picker, from where it starts when no path is given.
-func (h *handlers) ListDirectories(_ context.Context, req gen.ListDirectoriesRequestObject) (gen.ListDirectoriesResponseObject, error) {
+func (h *libraryHandlers) ListDirectories(_ context.Context, req gen.ListDirectoriesRequestObject) (gen.ListDirectoriesResponseObject, error) {
 	items, err := listDirectories(deref(req.Params.Path))
 	if err != nil {
 		return nil, err

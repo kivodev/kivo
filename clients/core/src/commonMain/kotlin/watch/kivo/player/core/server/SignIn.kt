@@ -2,6 +2,7 @@ package watch.kivo.player.core.server
 
 import watch.kivo.player.api.ProblemException
 import watch.kivo.player.api.check
+import watch.kivo.player.api.infrastructure.HttpResponse
 import watch.kivo.player.api.models.CurrentUser
 import watch.kivo.player.api.models.DeviceCodePoll
 import watch.kivo.player.api.models.DeviceCodeCreate
@@ -9,6 +10,7 @@ import watch.kivo.player.api.models.Session
 import watch.kivo.player.api.models.SessionCreate
 import watch.kivo.player.api.models.SessionKind
 import watch.kivo.player.api.result
+import watch.kivo.player.core.UntrustedSignIn
 import watch.kivo.player.core.quietly
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
@@ -53,10 +55,12 @@ internal class SignIn(
         val interval = link.interval.seconds
         while (true) {
             var wait = interval
+            var approved: HttpResponse<Session>? = null
             val done: LinkState? = try {
                 val poll = connection.sessions.pollDeviceCode(DeviceCodePoll(link.secret))
                 poll.check()
-                if (poll.status == 201) LinkState.SignedIn(signedIn(poll.body())) else null
+                if (poll.status == 201) approved = poll
+                null
             } catch (e: ProblemException) {
                 when (e.code) {
                     "expired" -> LinkState.Expired
@@ -71,6 +75,10 @@ internal class SignIn(
                 throw e
             } catch (_: Exception) {
                 null // The server can't be reached: poll again at the next interval.
+            }
+            if (approved != null) {
+                emit(LinkState.SignedIn(signedIn(approved.body())))
+                return@flow
             }
             if (done != null) {
                 emit(done)
@@ -88,6 +96,7 @@ internal class SignIn(
             connection.users.getCurrentUser().result().also { connection.keep(it) }
         } catch (t: Throwable) {
             withContext(NonCancellable) { quietly { connection.signOut() } }
+            if (t is UntrustedAddress) throw UntrustedSignIn()
             throw t
         }
     }

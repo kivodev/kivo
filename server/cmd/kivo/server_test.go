@@ -1,7 +1,6 @@
 package main
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,25 +10,57 @@ import (
 
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
+	"github.com/mmcdole/kivo/internal/store"
 )
+
+func testBootstrap(t *testing.T) config.Bootstrap {
+	dir := t.TempDir()
+	boot := config.DefaultBootstrap()
+	boot.DataDir, boot.CacheDir, boot.BackupDir = filepath.Join(dir, "data"), filepath.Join(dir, "cache"), filepath.Join(dir, "backups")
+	boot.FFmpeg, boot.FFprobe = filepath.Join(dir, "ffmpeg"), filepath.Join(dir, "ffprobe")
+	return boot
+}
+
+func TestRunClosesDatabaseOnSetupFailure(t *testing.T) {
+	boot := testBootstrap(t)
+	// Block creation of the downloads directory after the database opens.
+	if err := os.MkdirAll(boot.CacheDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(boot.CacheDir, "downloads"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	bus := events.NewBus()
+	defer bus.Close()
+	err := run(t.Context(), boot, newLogs(10, bus), bus)
+	if err == nil || !strings.Contains(err.Error(), "set up transcoding") {
+		t.Fatalf("expected transcoding setup to fail, got %v", err)
+	}
+	// SQLite removes the write-ahead log when the last connection closes.
+	if _, err := os.Stat(boot.DatabasePath() + "-wal"); !os.IsNotExist(err) {
+		t.Errorf("expected no WAL after setup failed, stat returned %v", err)
+	}
+}
 
 // TestTaskNames checks the tasks the server lists against the names used
 // outside it. The OpenAPI spec's TaskName enum must match in the order the
 // server lists them. The web client's task names must match too, in any
 // order, since the web client lists them in its own order.
 func TestTaskNames(t *testing.T) {
-	dir := t.TempDir()
-	boot := config.DefaultBootstrap()
-	boot.DataDir, boot.CacheDir, boot.BackupDir = filepath.Join(dir, "data"), filepath.Join(dir, "cache"), filepath.Join(dir, "backups")
-	boot.FFmpeg, boot.FFprobe = filepath.Join(dir, "ffmpeg"), filepath.Join(dir, "ffprobe")
+	boot := testBootstrap(t)
 	bus := events.NewBus()
-	s, err := newServer(context.Background(), boot, newLogs(10, bus), bus)
+	defer bus.Close()
+	db, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "kivo.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer s.db.Close()
+	defer db.Close()
+	s, err := newServer(t.Context(), boot, db, newLogs(10, bus), bus)
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	rows, err := s.runner.Tasks(context.Background())
+	rows, err := s.runner.Tasks(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -2,7 +2,6 @@ package com.mmcdole.kivo.android.books
 
 import android.content.Context
 import androidx.annotation.OptIn
-import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -13,11 +12,11 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.mmcdole.kivo.android.player.ExoPlayerBridge
 import com.mmcdole.kivo.android.player.SessionPlayer
 import com.mmcdole.kivo.android.player.SessionPlayers
+import com.mmcdole.kivo.android.player.configurePlayback
+import com.mmcdole.kivo.android.player.updateMetadata
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.core.session.BookAudio
-import watch.kivo.player.core.player.SKIP_BACK_MS
-import watch.kivo.player.core.player.SKIP_FORWARD_MS
 import watch.kivo.player.core.player.PartTimeline
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.TrackShow
@@ -50,10 +49,7 @@ class Media3BookEngine(
     var metadata: MediaMetadata = MediaMetadata.EMPTY
         set(value) {
             field = value
-            val player = player ?: return
-            for (i in 0 until player.mediaItemCount) {
-                player.replaceMediaItem(i, player.getMediaItemAt(i).buildUpon().setMediaMetadata(value).build())
-            }
+            player?.updateMetadata(value)
         }
 
     /** The session's previous and next: the chapter before and after; null where there's none. */
@@ -62,7 +58,7 @@ class Media3BookEngine(
 
     private var player: ExoPlayer? = null
     private var withdraw: (() -> Unit)? = null
-    private val bridge = ExoPlayerBridge()
+    private var bridge: ExoPlayerBridge? = null
     private var timeline = PartTimeline(emptyList())
     private var fade: Job? = null
     private var speed = 1f
@@ -76,7 +72,7 @@ class Media3BookEngine(
     override val bandwidthBps: Long? get() = null
 
     override fun load(play: PlayStarted, events: PlayerEngine.Events) {
-        bridge.attach(events)
+        bridge?.detach()
         timeline = PartTimeline(play.parts.map { it.durationMs.toLong() })
         startMs = play.startMs.toLong()
         val player = player ?: build().also { built ->
@@ -85,18 +81,18 @@ class Media3BookEngine(
         }
         val start = timeline.locate(startMs)
         player.playWhenReady = false
+        bridge = ExoPlayerBridge(player, scope, events)
         player.setMediaItems(mediaItems(play), start.part, start.offsetMs)
         player.prepare()
-        bridge.startTicker(scope, player)
     }
 
     override fun unload() {
-        bridge.reset()
+        bridge?.detach()
+        bridge = null
         fade?.cancel()
         fade = null
         player?.stop()
         player?.clearMediaItems()
-        if (withdraw == null) player?.release()
         player = null
         withdraw?.invoke()
         withdraw = null
@@ -116,7 +112,7 @@ class Media3BookEngine(
             return
         }
         val to = timeline.locate(positionMs)
-        bridge.markSeeking()
+        bridge?.markSeeking()
         player.seekTo(to.part, to.offsetMs)
     }
 
@@ -153,17 +149,11 @@ class Media3BookEngine(
     private fun build(): ExoPlayer {
         val renderers = DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val player = ExoPlayer.Builder(context, renderers)
-            .setSeekBackIncrementMs(SKIP_BACK_MS)
-            .setSeekForwardIncrementMs(SKIP_FORWARD_MS)
-            .setAudioAttributes(
-                AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
-                /* handleAudioFocus = */ true,
-            )
+            .configurePlayback(C.AUDIO_CONTENT_TYPE_SPEECH)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
         player.setPlaybackSpeed(speed)
-        player.addListener(bridge.listener)
         return player
     }
 

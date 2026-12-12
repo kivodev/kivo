@@ -4,15 +4,17 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan/plantest"
 )
 
 // dolbyTV plays Matroska directly, chooses a file's audio track itself, and
 // decodes Dolby Digital and Dolby Digital Plus, but not TrueHD or DTS.
-var dolbyTV = func() Capabilities {
-	c := alike([]string{"mkv"}, true, []VideoEntry{{Codec: "h264", MaxBitDepth: 8}},
-		[]AudioEntry{{Codec: "aac", MaxChannels: 6}, {Codec: "ac3", MaxChannels: 6}, {Codec: "eac3", MaxChannels: 6}}, vttFile)
+var dolbyTV = func() delivery.Capabilities {
+	c := plantest.Alike([]string{"mkv"}, true, []delivery.VideoEntry{{Codec: "h264", MaxBitDepth: 8}},
+		[]delivery.AudioEntry{{Codec: "aac", MaxChannels: 6}, {Codec: "ac3", MaxChannels: 6}, {Codec: "eac3", MaxChannels: 6}}, plantest.VTTFile)
 	c.File.TrackSelection = true
 	return c
 }()
@@ -31,7 +33,7 @@ func TestStartPicksPlayableAudio(t *testing.T) {
 	stereoDTS := media.Track{Index: 1, Kind: media.Audio, Codec: "dts", Channels: 2, Default: true, Language: "eng"}
 	cases := []struct {
 		name  string
-		caps  Capabilities
+		caps  delivery.Capabilities
 		def   *media.Track // the file's default audio; TrueHD 7.1 when nil
 		other []media.Track
 		ask   int // the index of the audio track the request names, or zero
@@ -55,7 +57,7 @@ func TestStartPicksPlayableAudio(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f := newFixture(t, 0)
-			m := f.b.Movie(f.folder, "Blade Runner 2049", 2017)
+			m := f.Builder.Movie(f.Folder, "Blade Runner 2049", 2017)
 			def := truehd
 			if c.def != nil {
 				def = *c.def
@@ -65,8 +67,8 @@ func TestStartPicksPlayableAudio(t *testing.T) {
 				o.Index, o.Kind = 2+i, media.Audio
 				tracks = append(tracks, o)
 			}
-			f.probeWith(m.File, "mkv", 2*time.Hour, 20_000_000, tracks...)
-			cur, err := f.b.Catalog.File(ctx, m.File)
+			f.ProbeWith(m.File, "mkv", 2*time.Hour, 20_000_000, tracks...)
+			cur, err := f.Builder.Catalog.File(ctx, m.File)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -76,14 +78,14 @@ func TestStartPicksPlayableAudio(t *testing.T) {
 				asked := trackID(cur, "audio", c.ask)
 				r.AudioTrack = &asked
 			}
-			s, err := f.svc.Start(ctx, f.p, f.v, r)
+			s, err := f.svc.Start(ctx, f.Caller, f.Viewer, r)
 			if err != nil {
 				t.Fatal(err)
 			}
 			if got, want := audioOf(s), trackID(cur, "audio", c.want); got != want {
 				t.Errorf("played audio %v, want track %d (%v)", got, c.want, want)
 			}
-			if got := s.Decision.Delivery == DeliverFile; got != c.file {
+			if got := s.Decision.Delivery == delivery.File; got != c.file {
 				t.Errorf("delivery %v, want file %v", s.Decision.Delivery, c.file)
 			}
 		})
@@ -92,7 +94,7 @@ func TestStartPicksPlayableAudio(t *testing.T) {
 
 // assTVWithDolby is a TV that decodes Dolby but plays only a file's default
 // audio track.
-func assTVWithDolby() Capabilities {
+func assTVWithDolby() delivery.Capabilities {
 	c := dolbyTV
 	file := *c.File
 	file.TrackSelection = false

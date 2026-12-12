@@ -21,6 +21,8 @@ final class ServerBrowser {
     @ObservationIgnored private var browser: NWBrowser?
     /// The services being resolved or already confirmed, by name.
     @ObservationIgnored private var seen: Set<String> = []
+    /// Increments on each stop/restart so stale resolve tasks are ignored.
+    @ObservationIgnored private var generation = 0
 
     init(core: KivoClient) {
         self.core = core
@@ -46,12 +48,21 @@ final class ServerBrowser {
         self.browser = browser
     }
 
+    /// Stops and starts a fresh browse so services that failed during a network change are retried.
+    func restart() {
+        stop()
+        start()
+    }
+
     func stop() {
+        generation += 1
         browser?.cancel()
         browser = nil
+        seen.removeAll()
     }
 
     private func resolve(_ results: Set<NWBrowser.Result>) {
+        let current = generation
         for result in results {
             guard case let .service(name, _, _, _) = result.endpoint, !seen.contains(name),
                   case let .bonjour(txt) = result.metadata, let id = txt["id"]
@@ -60,14 +71,24 @@ final class ServerBrowser {
             let tls = txt["tls"] == "1"
             let path = txt["path"] ?? ""
             Task {
-                guard let (host, port) = await Self.address(of: result.endpoint),
-                      let server = try? await core.confirmDiscovered(id: id, hosts: [host], port: Int32(port), tls: tls, path: path),
-                      !found.contains(where: { $0.info.id == server.info.id })
-                else {
-                    seen.remove(name)
-                    return
+                for attempt in 0 ..< 2 {
+                    if attempt > 0 {
+                        try? await Task.sleep(for: .seconds(2))
+                    }
+                    guard generation == current else { return }
+                    if let (host, port) = await Self.address(of: result.endpoint),
+                       let server = try? await core.confirmDiscovered(id: id, hosts: [host], port: Int32(port), tls: tls, path: path)
+                    {
+                        guard generation == current else { return }
+                        if !found.contains(where: { $0.info.id == server.info.id }) {
+                            found.append(server)
+                        }
+                        return
+                    }
                 }
-                found.append(server)
+                if generation == current {
+                    seen.remove(name)
+                }
             }
         }
     }

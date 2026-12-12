@@ -4,6 +4,8 @@ import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import watch.kivo.player.api.models.DownloadEstimate
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.core.Done
+import watch.kivo.player.core.Load
+import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.done
 import watch.kivo.player.core.downloads.DownloadItem
 import watch.kivo.player.core.downloads.DownloadRequest
@@ -14,11 +16,16 @@ import watch.kivo.player.core.downloads.started
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.settings.DownloadQuality
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 
 /** A server's downloads on the device ([KivoSession.downloads]): the list, and what the user does with them. */
-class SessionDownloads internal constructor(private val downloads: Downloads) {
+class SessionDownloads internal constructor(private val downloads: Downloads, private val session: KivoSession) {
     /** This server's downloads on the device, newest first. */
     val items: Flow<List<DownloadItem>> = downloads.items.catch { emit(emptyList()) }
 
@@ -36,6 +43,46 @@ class SessionDownloads internal constructor(private val downloads: Downloads) {
     suspend fun estimates(choices: List<PlayChoice>): List<DownloadEstimate> = downloads.estimate(
         choices.map { DownloadEstimateItem(workId = it.workId, versionId = it.versionId, audioTrackId = it.audioTrackId, subtitleTrackId = it.subtitleTrackId) },
     )
+
+    private val kept = downloads.requestedWorks(session.connection.serverId)
+
+    /** Read every season before offering the batch. Only local availability changes while the sheet is open. */
+    fun episodePlan(seasonIds: List<String>): Flow<Load<EpisodePlan>> = flow<Load<EpisodePlan>> {
+        emit(Load.Loading)
+        val ids = linkedSetOf<String>()
+        for (season in seasonIds.distinct()) {
+            val read = session.library.children(season).first { it !is Load.Loading }
+            if (read is Load.Failed) {
+                emit(read)
+                return@flow
+            }
+            read.getOrNull().orEmpty().mapTo(ids) { it.id }
+        }
+        val episodeEstimates = ids.chunked(ESTIMATE_LIMIT).flatMap { batch ->
+            session.scope.ensureActive()
+            estimates(batch.map { PlayChoice(it) })
+        }
+        emitAll(kept.map { Load.Loaded(episodePlanFor(episodeEstimates, it)) })
+    }.catch { error ->
+        if (error is CancellationException) throw error
+        emit(Load.Failed(RequestProblem.of(error)))
+    }
+
+    /** Recheck the selection in case another request started while the sheet was open. */
+    @Throws(CancellationException::class)
+    suspend fun downloadEpisodes(plan: EpisodePlan, quality: DownloadQuality): EpisodeDownloadResult {
+        val existing = try {
+            kept.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            return EpisodeDownloadResult(0, 0, plan.count, DownloadStart.Failed(RequestProblem.of(e)))
+        }
+        return startEpisodes(plan.workIds.filterNot { it in existing }) { id ->
+            session.scope.ensureActive()
+            download(PlayChoice(id), quality)
+        }
+    }
 
     /** Downloads [choice] at [quality], or the download quality setting's when null. */
     @DefaultArgumentInterop.Enabled
@@ -82,3 +129,6 @@ class SessionDownloads internal constructor(private val downloads: Downloads) {
     /** The Downloads list has said how many downloads the checks deleted. */
     fun deletionsSeen() = downloads.deletionsSeen()
 }
+
+// Maximum items in the server's DownloadEstimateRequest.
+private const val ESTIMATE_LIMIT = 1_000

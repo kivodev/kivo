@@ -100,8 +100,8 @@ data class DownloadSource(val convertedFrom: String?)
  */
 internal fun Downloads.startedOffline(row: Download, plan: ServerDownload, positionMs: Long): PlayStarted {
     val files = files(row.id)
-    val here = files.filter { it.state == Downloads.DONE }.associateBy { it.url }
-    val parts = files.filter { it.role == Downloads.PART }.sortedBy { it.name.substringAfter('-').substringBefore('.').toInt() }
+    val here = files.filter { it.state == DONE }.associateBy { it.url }
+    val parts = files.filter { it.role == PART }.sortedBy { it.name.substringAfter('-').substringBefore('.').toInt() }
     val partUrls = parts.map { fileUrl(path(it).toString()) }
     val local = { url: String -> here[url]?.let { fileUrl(path(it).toString()) } }
     return PlayStarted(

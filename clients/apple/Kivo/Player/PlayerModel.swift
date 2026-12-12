@@ -21,14 +21,14 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// What the core's player shows around the video.
     private var shown: Observed<PlayerScreenState>?
     var state: PlayerState? { playing?.value }
-    /// Playing a download from its files: no quality, version or other track to choose.
+    /// A download has a fixed quality and version. Its tracks depend on the files on this device.
     var offline: Bool { shown?.value.offline ?? false }
     /// Where a download playing came from, for stream info's Source line.
     var downloadSource: DownloadSource? { shown?.value.downloadSource }
     var work: WorkDetail? { shown?.value.work }
     /// The next episode, for up next: none without the server unless it's downloaded.
     var next: WorkDetail? { shown?.value.next }
-    var qualities: [QualityOption] { shown?.value.qualities ?? [] }
+    var options: PlaybackOptions? { shown?.value.options }
     var previews: ScrubPreviews? { shown?.value.previews }
     /// What shows over the video by the core's timed rules: the controls, Skip and up next.
     var ui: PlayerUi? { shown?.value.ui }
@@ -71,7 +71,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     /// Picture in Picture's handler, told once the player's screen is back.
     @ObservationIgnored private var restoring: ((Bool) -> Void)?
     @ObservationIgnored private var nowPlaying: MPNowPlayingSession?
-    @ObservationIgnored private var commands: [(MPRemoteCommand, Any)] = []
+    @ObservationIgnored private var commands: RemoteCommands?
     /// Now Playing's artwork, and the image it is.
     @ObservationIgnored private var artwork: (id: String, data: Data?)?
     @ObservationIgnored private var externalObservation: NSKeyValueObservation?
@@ -175,17 +175,9 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         }
     }
 
-    /// A download has the tracks it kept, which play from its files; the server's play, every track.
-    func offers(_ track: Track) -> Bool {
-        guard offline, let play else { return true }
-        return play.tracks.contains { $0.trackId == track.id && ($0.selected?.boolValue == true || $0.delivery != nil) }
-    }
-
-    /// Where the play is, to carry on from on a Cast device: the work, its version and tracks, and the position.
-    var handoff: (choice: PlayChoice, positionMs: Int64)? {
-        guard let play else { return nil }
-        let choice = PlayChoice(workId: workId, versionId: play.versionId, audioTrackId: audioTrackId, subtitleTrackId: subtitle)
-        return (choice, player?.positionMs() ?? Int64(state?.positionMs ?? 0))
+    func handOffToCast() -> Bool {
+        guard let player else { return false }
+        return cast.handOff(player)
     }
 
     /// Reads a subtitle file or font the play names: a download's from its
@@ -355,11 +347,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
         pictureInPicture?.stopPictureInPicture()
         restoring?(false)
         restoring = nil
-        for (command, target) in commands {
-            command.isEnabled = false
-            command.removeTarget(target)
-        }
-        commands = []
+        commands = nil
         player?.dispose()
         player = nil
         nowPlaying = nil
@@ -437,7 +425,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     private func setUpNowPlaying() {
         let session = MPNowPlayingSession(players: [engine.player])
         session.automaticallyPublishesNowPlayingInfo = true
-        commands = RemoteCommands.setUp(session.remoteCommandCenter, for: .video) { [weak self] action, event in
+        commands = RemoteCommands(session.remoteCommandCenter, for: .video) { [weak self] action, event in
             guard let player = self?.player else { return .success }
             switch action {
             case .play: player.resume()

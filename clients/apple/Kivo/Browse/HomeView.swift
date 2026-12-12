@@ -100,7 +100,7 @@ struct HomeView: View {
         }
         // Coming back to Home reads it again behind the rows already showing.
         .task {
-            for await load in server.session.library.home() {
+            for await load in server.session.home.feed() {
                 if let home = load.getOrNull() {
                     failure = nil
                     show(home)
@@ -123,7 +123,7 @@ struct HomeView: View {
 
     /// Reads Home again now, for a pull to refresh.
     private func refresh() async {
-        if let home = await server.session.library.home().answer() { show(home) }
+        if let home = await server.session.home.feed().answer() { show(home) }
     }
 
     /// Shows [home] only if it changed, so a read that finds nothing new redraws nothing.

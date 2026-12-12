@@ -81,14 +81,11 @@ struct SmartListBuilder: View {
 
     private func load() async {
         do {
-            let catalog = try await server.session.library.workFields().filter { $0.type != .unknown }
-            fields = catalog
+            let start = try await server.session.lists.editor.load(name: name, query: query)
+            fields = start.fields
             failure = nil
-            if let query, let refusal = SmartLists.shared.refusal(query: query, fields: catalog) {
-                self.refusal = refusal
-            } else {
-                draft = SmartLists.shared.draft(name: name, query: query, fields: catalog)
-            }
+            refusal = start.refusal
+            draft = start.draft
         } catch {
             failure = error.problemSentence
         }
@@ -96,16 +93,8 @@ struct SmartListBuilder: View {
 
     private func save() {
         guard let draft else { return }
-        let name = draft.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        let query = draft.query
         Task {
-            let library = server.session.library
-            let saving: Done<WorkList>? = if let list {
-                try? await library.updateList(id: list.id, name: name, query: query)
-            } else {
-                try? await library.createSmartList(name: name, query: query)
-            }
-            guard let saved = saving else { return }
+            guard let saved = try? await server.session.lists.editor.save(listId: list?.id, draft: draft) else { return }
             if let failed = saved.problemOrNull() {
                 problem = failed.listNameSentence
                 return
@@ -211,22 +200,19 @@ private struct SmartListForm: View {
         }
         .task {
             if let startingQuery {
-                names = (try? await server.session.library.smartListNames(query: startingQuery, fields: fields)) ?? [:]
+                names = (try? await server.session.lists.editor.names(query: startingQuery, fields: fields)) ?? [:]
             }
         }
-        .task(id: draft.query.description) { await count() }
+        .task(id: draft.previewQuery?.description) { await count() }
     }
 
     private var offeredKinds: [WorkKind] {
-        var seen: Set<WorkKind> = []
-        return fields.flatMap(\.kinds).filter { $0 != .unknown && seen.insert($0).inserted }
+        SmartLists.shared.offeredKinds(fields: fields)
     }
 
     /// The fields a rule can use for the kinds showing, and the one a rule already has.
     private func offeredFields(keeping kept: String?) -> [WorkField] {
-        fields.filter { field in
-            field.field == kept || (field.field != "library" && !Set(field.kinds).isDisjoint(with: draft.kinds))
-        }
+        SmartLists.shared.offeredFields(fields: fields, kinds: draft.kinds, kept: kept)
     }
 
     /// Removes the rules at [offsets] of [rules], the root's or a group's.
@@ -311,43 +297,32 @@ private struct SmartListForm: View {
     /// The sorts: each sortable field the kinds offer, and the one saved,
     /// in either direction, its own first, and Random.
     private var sortPicker: some View {
-        let current = draft.sort.first
-        let currentTag = current.map { key in
-            key.field == SmartLists.shared.RANDOM_SORT ? key.field : "\(key.field):\(direction(of: key).value)"
-        } ?? "title:asc"
-        let chosenField = current?.field ?? "title"
-        var choices: [(tag: String, label: String, keys: [SortKey])] = fields
-            .filter { $0.sortable && ($0.field == chosenField || !Set($0.kinds).isDisjoint(with: draft.kinds)) }
-            .flatMap { field -> [(tag: String, label: String, keys: [SortKey])] in
-                let own = field.defaultDirection ?? .asc
-                return [own, own == .asc ? SortDirection.desc : .asc].map { way in
-                    ("\(field.field):\(way.value)", SmartListWords.sort(field, direction: way), [SortKey(field: field.field, direction: way)])
+        let choices = draft.sortChoices(fields: fields)
+        return Picker(String(localized: "Sort"), selection: Binding(
+            get: { draft.sortTag(fields: fields) },
+            set: { tag in
+                if let choice = choices.first(where: { $0.tag == tag }) {
+                    draft = draft.sorted(sort: [choice.key])
                 }
             }
-        choices.append((SmartLists.shared.RANDOM_SORT, String(localized: "Random"), [SortKey(field: SmartLists.shared.RANDOM_SORT, direction: nil)]))
-        return Picker(String(localized: "Sort"), selection: Binding(
-            get: { currentTag },
-            set: { tag in draft = draft.sorted(sort: choices.first { $0.tag == tag }?.keys ?? []) }
         )) {
-            ForEach(choices, id: \.tag) { Text($0.label).tag($0.tag) }
+            ForEach(choices, id: \.tag) { choice in
+                let label = choice.field.map { SmartListWords.sort($0, direction: choice.direction) } ?? String(localized: "Random")
+                Text(label).tag(choice.tag)
+            }
         }
         .accessibilityIdentifier("smart-list-sort")
     }
 
-    private func direction(of key: SortKey) -> SortDirection {
-        key.direction ?? fields.first { $0.field == key.field }?.defaultDirection ?? .asc
-    }
-
     /// Reads the count a moment after the rules stop changing.
     private func count() async {
-        guard !draft.kinds.isEmpty else {
+        guard let query = draft.previewQuery else {
             matching = nil
             return
         }
         do {
-            try await Task.sleep(for: .milliseconds(350))
-            let query = draft.query
-            let total = Int(try await server.session.library.countMatching(query: query))
+            let total = Int(try await server.session.lists.editor.count(query: query))
+            guard !Task.isCancelled else { return }
             let line = SmartListWords.count(total, kinds: query.kinds)
             matching = total == 1 ? String(localized: "\(line) matches") : String(localized: "\(line) match")
         } catch {

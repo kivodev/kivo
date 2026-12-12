@@ -9,8 +9,8 @@ import (
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
-func (h *handlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestObject) (gen.ListTasksResponseObject, error) {
-	all, err := h.deps.Tasks.Tasks(ctx)
+func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestObject) (gen.ListTasksResponseObject, error) {
+	all, err := h.tasks.Tasks(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -45,22 +45,22 @@ func task(t tasks.Status) gen.Task {
 	return out
 }
 
-func (h *handlers) RunTask(ctx context.Context, req gen.RunTaskRequestObject) (gen.RunTaskResponseObject, error) {
-	if err := h.deps.Tasks.Start(ctx, req.Task); err != nil {
+func (h *libraryHandlers) RunTask(ctx context.Context, req gen.RunTaskRequestObject) (gen.RunTaskResponseObject, error) {
+	if err := h.tasks.Start(ctx, req.Task); err != nil {
 		return nil, err
 	}
 	return gen.RunTask204Response{}, nil
 }
 
-func (h *handlers) StopTask(ctx context.Context, req gen.StopTaskRequestObject) (gen.StopTaskResponseObject, error) {
-	if err := h.deps.Tasks.Stop(ctx, req.Task); err != nil {
+func (h *libraryHandlers) StopTask(ctx context.Context, req gen.StopTaskRequestObject) (gen.StopTaskResponseObject, error) {
+	if err := h.tasks.Stop(ctx, req.Task); err != nil {
 		return nil, err
 	}
 	return gen.StopTask204Response{}, nil
 }
 
-func (h *handlers) ListTaskFailures(ctx context.Context, req gen.ListTaskFailuresRequestObject) (gen.ListTaskFailuresResponseObject, error) {
-	failed, err := h.deps.Tasks.Failed(ctx, req.Task)
+func (h *libraryHandlers) ListTaskFailures(ctx context.Context, req gen.ListTaskFailuresRequestObject) (gen.ListTaskFailuresResponseObject, error) {
+	failed, err := h.tasks.Failed(ctx, req.Task)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ func (h *handlers) ListTaskFailures(ctx context.Context, req gen.ListTaskFailure
 	for i, f := range failed {
 		ids[i] = f.Item
 	}
-	names, err := h.deps.Catalog.Subjects(ctx, ids)
+	names, err := h.catalog.Subjects(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -79,12 +79,12 @@ func (h *handlers) ListTaskFailures(ctx context.Context, req gen.ListTaskFailure
 	return gen.ListTaskFailures200JSONResponse(out), nil
 }
 
-func (h *handlers) RetryTask(ctx context.Context, req gen.RetryTaskRequestObject) (gen.RetryTaskResponseObject, error) {
+func (h *libraryHandlers) RetryTask(ctx context.Context, req gen.RetryTaskRequestObject) (gen.RetryTaskResponseObject, error) {
 	var items []id.ID
 	if req.Body != nil {
 		items = deref(req.Body.ItemIds)
 	}
-	if err := h.deps.Tasks.Retry(ctx, req.Task, items...); err != nil {
+	if err := h.tasks.Retry(ctx, req.Task, items...); err != nil {
 		return nil, err
 	}
 	return gen.RetryTask204Response{}, nil

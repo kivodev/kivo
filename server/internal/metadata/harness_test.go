@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -235,13 +236,13 @@ func newEnvWith(t *testing.T, img Imager) *env {
 	}
 	e := &env{t: t, b: b, fx: newFixtures(t), img: img, tasks: &fakeTasks{}, cfg: cfg, cache: t.TempDir(), uploads: t.TempDir()}
 	e.s = New(b.DB, Deps{
-		Catalog: b.Catalog, Imager: img, Settings: cfg, Events: events.NewBus(), Tasks: e.tasks, CacheDir: e.cache, ImageDir: e.uploads,
+		Catalog: b.Catalog, Imager: img, Settings: cfg, Events: events.NewBus(), Tasks: e.tasks, Cache: cachedir.New(e.cache), ImageDir: e.uploads,
 		Problems: func(_ context.Context, p activity.Problem) { e.problems = append(e.problems, p) },
 	}, Options{
 		Audible: true, TMDbKey: "tmdb-key",
 	})
 	e.s.fetcher.get = fixtureGetter{e.fx}
-	e.s.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	e.s.deps.Cache.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return e
 }
 

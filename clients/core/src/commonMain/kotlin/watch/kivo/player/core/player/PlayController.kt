@@ -87,7 +87,7 @@ internal class PlayController(
     /** Whether the current play was asked for without subtitle files. */
     private var playWithoutExternal = false
 
-    /** Whether the media loading now stays paused once ready, as it was before it got no answer. */
+    /** A reconnect or a pause during loading can suppress autoplay for this load. */
     private var startPaused = false
 
     /** Whether the media loading now is loaded again after it got no answer: no answer again before it's ready falls back. */
@@ -254,17 +254,16 @@ internal class PlayController(
     fun togglePlay() = if (engine.paused) resume() else pause()
 
     fun resume() {
-        if (!loaded) {
-            // Asked to play while its media loads: it plays once ready.
-            startPaused = false
-            return
-        }
+        startPaused = false
+        if (!loaded) return
         if (state.value.ended) seek(0)
         engine.play()
     }
 
     fun pause() {
-        if (loaded) engine.pause()
+        if (!loaded) return
+        startPaused = true
+        engine.pause()
     }
 
     /**
@@ -381,7 +380,7 @@ internal class PlayController(
             if (!latest) return
             reconnected = false
             dispatch(PlayerAction.Ready)
-            if (startPaused) startPaused = false else engine.play()
+            if (startPaused) dispatch(PlayerAction.Pause) else engine.play()
         }
 
         override fun onPlay() {

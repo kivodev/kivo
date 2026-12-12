@@ -78,7 +78,7 @@ final class ServerModel {
         }
         reloadLibraries()
         listsTask = Task { [weak self, session] in
-            for await load in session.library.lists() {
+            for await load in session.lists.all() {
                 if let problem = load.problemOrNull(), !problem.isUnreachable { self?.listsFailure = problem }
                 guard let lists = load.getOrNull() as? [WorkList] else { continue }
                 self?.listsFailure = nil
@@ -86,7 +86,7 @@ final class ServerModel {
             }
         }
         marksTask = Task { [weak self, session] in
-            for await failed in session.library.marks.problems {
+            for await failed in session.workActions.problems {
                 self?.problem = failed.sentence
             }
         }
