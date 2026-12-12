@@ -25,7 +25,7 @@ const heartbeatMs = 10_000;
 const maxFallbacks = 2;
 
 /** What to play: the route's choices, or the player's own on a switch. */
-export type PlayRequest = {
+type PlayRequest = {
   workId: string;
   /** The version to play. Absent or empty lets the server pick, as absent tracks do. */
   versionId?: string;
@@ -193,14 +193,23 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes such as another audio track. */
-  switchTo(changes: Partial<PlayRequest>): Promise<void> {
+  #restart(changes: Partial<PlayRequest>): Promise<void> {
     if (!this.#request) return Promise.resolve();
     return this.play({ ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() });
   }
 
-  /** Plays other tracks from the current position. It stays on the play's version, because a track belongs to one version. */
-  switchTracks(tracks: Pick<PlayRequest, "audioTrackId" | "subtitleTrackId">): Promise<void> {
-    return this.#onThisVersion(tracks);
+  /** The quality pick follows this video at home and away. Keep the subtitle the viewer sees. */
+  chooseQuality(quality: QualityRequest): Promise<void> {
+    return this.#restart({
+      localQuality: quality,
+      remoteQuality: quality,
+      subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
+    });
+  }
+
+  /** Tracks belong to one version. Let the server pick them again. */
+  chooseVersion(versionId: string): Promise<void> {
+    return this.#restart({ versionId, audioTrackId: undefined, subtitleTrackId: undefined });
   }
 
   /** Plays on from the current position with the dialogue boost on or off. The server applies the boost only to a new play. */
@@ -211,7 +220,7 @@ export class PlayerController {
   /** Plays the current request again from the current position, with changes, on the play's version. */
   #onThisVersion(changes: Partial<PlayRequest>): Promise<void> {
     const versionId = this.#play?.versionId ?? this.#request?.versionId;
-    return this.switchTo({ ...changes, versionId });
+    return this.#restart({ ...changes, versionId });
   }
 
   /**
@@ -235,7 +244,7 @@ export class PlayerController {
       this.#followPictureInPicture();
       return Promise.resolve();
     }
-    return this.switchTracks({ subtitleTrackId: trackId });
+    return this.#onThisVersion({ subtitleTrackId: trackId });
   }
 
   /**
@@ -257,7 +266,7 @@ export class PlayerController {
       this.#beat();
       return Promise.resolve();
     }
-    return this.switchTracks({
+    return this.#onThisVersion({
       audioTrackId: trackId,
       subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
     });
@@ -265,7 +274,7 @@ export class PlayerController {
 
   /** Tries the last request again after a failure, from where it stopped. */
   retry(): Promise<void> {
-    return this.switchTo({});
+    return this.#restart({});
   }
 
   seek(positionMs: number): void {
@@ -544,7 +553,7 @@ export class PlayerController {
       if (isGone(error)) {
         // The server restarted and forgot the play, so start a new one.
         this.#play = undefined;
-        void this.switchTo({ positionMs });
+        void this.#restart({ positionMs });
         return;
       }
       this.#end();
@@ -568,7 +577,7 @@ export class PlayerController {
       // An unknown play means the server restarted, so start again at the saved position.
       if (isGone(error) && play === this.#play) {
         this.#play = undefined;
-        void this.switchTo({ positionMs: body.positionMs });
+        void this.#restart({ positionMs: body.positionMs });
       }
     });
   }

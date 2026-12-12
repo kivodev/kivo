@@ -457,15 +457,9 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
                     onTracks={() => menus.open("tracks")}
                     onQuality={(q) => {
                       setPicked({ quality: q });
-                      // The pick lasts for this video, at home or away.
-                      control((c) => void c.switchTo({ localQuality: q, remoteQuality: q, subtitleTrackId: subtitle }));
+                      control((c) => void c.chooseQuality(q));
                     }}
-                    onVersion={(versionId) => {
-                      // A version has its own tracks, so the server picks them again.
-                      control(
-                        (c) => void c.switchTo({ versionId, audioTrackId: undefined, subtitleTrackId: undefined }),
-                      );
-                    }}
+                    onVersion={(versionId) => control((c) => void c.chooseVersion(versionId))}
                     onSpeed={atSpeed ? setSpeed : undefined}
                     onStreamInfo={() => menus.open("info")}
                     isOpen={menu === "settings"}

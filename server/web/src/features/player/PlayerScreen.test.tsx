@@ -145,6 +145,23 @@ describe("Player", () => {
     }
   });
 
+  it.each(["t3", "off"])("keeps subtitle %s on a quality change without locking the server's version", async (id) => {
+    const api = serveMockApi();
+    withTracks(api, [embedded("t3", "subrip", "en", "English")]);
+    deliver(api, external("t3", true), { trackId: "off", type: "subtitle", delivery: "none" });
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    if (id === "off") {
+      await user.click(within(await tracksMenu(user)).getByRole("menuitemradio", { name: "Off" }));
+      await waitFor(() => expect(heartbeats().at(-1)).toMatchObject({ subtitleTrackId: "off" }));
+    }
+    await settingsSubmenu(user, "Quality");
+    await user.click(screen.getByRole("menuitemradio", { name: "480p · 2 Mb/s" }));
+    await waitFor(() => expect(plays()).toHaveLength(2));
+    expect(plays()[1]).toMatchObject({ subtitleTrackId: id, positionMs: resumeMs });
+    expect(plays()[1]).not.toHaveProperty("versionId");
+  });
+
   it("offers the qualities over the one picked", async () => {
     const api = serveMockApi();
     // A play at a picked 2 Mb/s. The play's cap is the pick, not the server's.
@@ -825,8 +842,9 @@ describe("Player menus", () => {
   it("plays another version from the position, its tracks the server's pick", async () => {
     const api = serveMockApi();
     const other = api.works[mockIds.dunePartTwo]?.versions[0];
-    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}?audio=t1&subtitle=t2`);
     await playing();
+    expect(plays()[0]).toMatchObject({ audioTrackId: "t1", subtitleTrackId: "t2" });
     await user.click(
       within(await settingsSubmenu(user, "Version")).getByRole("menuitemradio", {
         name: /^4K HDR/,
