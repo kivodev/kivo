@@ -18,12 +18,7 @@ type items struct {
 	pass     *pass
 	nextLook time.Time // when an on-demand task next looks for pending items
 
-	asked  []id.ID
-	queued map[id.ID]bool // the items in asked
-	// requeue holds items enqueued while in flight. Each is done once more
-	// after it finishes.
-	requeue map[id.ID]bool
-
+	queue   itemQueue       // direct requests, in arrival order
 	busy    map[id.ID]*item // in flight
 	counted counted
 	// settled counts the items settled since the task was last idle: no
@@ -36,9 +31,8 @@ type items struct {
 // already did, until nothing new turns up. A failed item counts as done for
 // the pass, so the next pass tries it again, not this one.
 type pass struct {
-	list []id.ID
-	pos  int
-	did  map[id.ID]bool
+	remaining []id.ID
+	skip      map[id.ID]bool // already attempted or explicitly stopped this pass
 }
 
 // item is an item in flight.
@@ -48,6 +42,7 @@ type item struct {
 	id      id.ID
 	started time.Time // used to log how long the item took
 	pass    *pass     // the pass it came from, or nil if it was enqueued
+	rerun   bool      // requested while in flight, so run once more after returning
 }
 
 // itemLoop starts an Items task's items whenever one may start, then waits
@@ -67,16 +62,7 @@ func (r *Runner) itemLoop(ctx context.Context, t *task, wg *sync.WaitGroup) {
 // whenever the pass runs out.
 func (r *Runner) fill(ctx context.Context, t *task, wg *sync.WaitGroup) {
 	for ctx.Err() == nil {
-		r.mu.Lock()
-		var it *item
-		p := r.ranOutLocked(t)
-		if p == nil {
-			it = r.claimLocked(ctx, t)
-			if it == nil {
-				p = r.ranOutLocked(t) // the claim went through the rest of the list
-			}
-		}
-		r.mu.Unlock()
+		it, p := r.nextWork(ctx, t)
 		switch {
 		case it != nil:
 			wg.Go(func() { r.do(t, it) })
@@ -94,20 +80,62 @@ func (r *Runner) fill(ctx context.Context, t *task, wg *sync.WaitGroup) {
 	}
 }
 
-// ranOutLocked returns t's pass when it is time to read Pending again: the
-// task is working, the pass's list is used up, and none of the pass's items
-// are in flight. Otherwise it returns nil.
-func (r *Runner) ranOutLocked(t *task) *pass {
-	p := t.items.pass
-	if p == nil || p.pos < len(p.list) || !r.workingLocked(t, time.Now()) {
-		return nil
+// nextWork reserves one worker or returns the pass that needs a fresh
+// Pending list. Both nil means wait for a wake-up.
+func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *pass) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	w := t.items
+	p := w.pass
+	if p != nil && !r.workingLocked(t, time.Now()) {
+		p = nil
 	}
-	for _, it := range t.items.busy {
+	if w.needsRefillLocked(p) {
+		return nil, p
+	}
+	if len(w.busy) >= r.limit(t) {
+		return nil, nil
+	}
+	it := w.takeLocked(p)
+	if it == nil {
+		// All remaining entries may have been stopped or handled directly.
+		if w.needsRefillLocked(p) {
+			return nil, p
+		}
+		return nil, nil
+	}
+	it.ctx = it.start(ctx, r)
+	it.started = it.since
+	w.busy[it.id] = it
+	r.changed()
+	return it, nil
+}
+
+func (w *items) needsRefillLocked(p *pass) bool {
+	if p == nil || len(p.remaining) != 0 {
+		return false
+	}
+	for _, it := range w.busy {
 		if it.pass == p {
-			return nil
+			return false
 		}
 	}
-	return p
+	return true
+}
+
+// Direct requests get the next free worker, even outside the window.
+func (w *items) takeLocked(p *pass) *item {
+	if len(w.queue.ids) > 0 {
+		return &item{id: w.queue.pop()}
+	}
+	for p != nil && len(p.remaining) > 0 {
+		i := p.remaining[0]
+		p.remaining = p.remaining[1:]
+		if !p.skip[i] && w.busy[i] == nil {
+			return &item{id: i, pass: p}
+		}
+	}
+	return nil
 }
 
 // refillLocked sets a pass's next list from what Pending read, less the
@@ -123,12 +151,12 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 		w.pass = nil // a later tick begins another pass
 		return nil
 	}
-	list = slices.DeleteFunc(list, func(i id.ID) bool { return p.did[i] || w.busy[i] != nil || w.queued[i] })
+	list = slices.DeleteFunc(list, func(i id.ID) bool { return p.skip[i] || w.busy[i] != nil || w.queue.present[i] })
 	if len(list) == 0 {
 		w.pass = nil
 		return t.endOpenLocked()
 	}
-	p.list, p.pos = list, 0
+	p.remaining = list
 	return nil
 }
 
@@ -153,32 +181,7 @@ func (r *Runner) keepPassingLocked(t *task, now time.Time) {
 
 func (w *items) preparePassLocked() {
 	w.fromIdleLocked()
-	w.pass = &pass{did: map[id.ID]bool{}}
-}
-
-// claimLocked picks the next item t should start now, if its limit allows
-// one. Enqueued items come first. Otherwise it takes the pass's next item,
-// while the task is working.
-func (r *Runner) claimLocked(ctx context.Context, t *task) *item {
-	w, limit := t.items, r.limit(t)
-	var it *item
-	switch {
-	case len(w.busy) >= limit:
-	case len(w.asked) > 0:
-		it = &item{id: w.asked[0]}
-		w.asked = w.asked[1:]
-	case w.pass != nil && r.workingLocked(t, time.Now()):
-		it = w.nextListedLocked() // nil when the list ran out, so fill reads Pending again
-	}
-	if it == nil {
-		return nil
-	}
-	delete(w.queued, it.id)
-	it.ctx = it.start(ctx, r)
-	it.started = it.since
-	w.busy[it.id] = it
-	r.changed()
-	return it
+	w.pass = &pass{skip: map[id.ID]bool{}}
 }
 
 // limit is how many of t's items may run at once now, at least one.
@@ -189,25 +192,7 @@ func (r *Runner) limit(t *task) int {
 	return max(1, t.items.Limit(r.settings.Get()))
 }
 
-// nextListedLocked takes the pass's next item that isn't done, in flight,
-// or enqueued. It returns nil when the list runs out.
-func (w *items) nextListedLocked() *item {
-	p := w.pass
-	for p.pos < len(p.list) {
-		i := p.list[p.pos]
-		p.pos++
-		if !p.did[i] && w.busy[i] == nil && !w.queued[i] {
-			return &item{id: i, pass: p}
-		}
-	}
-	return nil
-}
-
-// do does one item and then updates the in-memory state. The item's slot
-// is freed and the current pass marks it done, if it came from that pass
-// or was enqueued. If it settled, the current pass's run counts it. If it
-// was enqueued again while in flight, it goes back in line. Otherwise the
-// task counts it settled if it settled.
+// do runs one item outside the lock, then settles it or queues its repeat.
 func (r *Runner) do(t *task, it *item) {
 	err := guard(it.ctx, func() error { return t.items.Do(it.ctx, it.id) }, "task", t.Name, "item", it.id)
 	cancelled := it.ctx.Err() != nil
@@ -217,14 +202,13 @@ func (r *Runner) do(t *task, it *item) {
 	w := t.items
 	delete(w.busy, it.id)
 	if p := w.pass; p != nil && !t.runRequested && (it.pass == nil || it.pass == p) {
-		p.did[it.id] = true
+		p.skip[it.id] = true
 		if t.open != nil && settled {
 			t.open.done++
 		}
 	}
-	if w.requeue[it.id] {
-		delete(w.requeue, it.id)
-		w.enqueueLocked(it.id)
+	if it.rerun {
+		w.queue.push(it.id)
 	} else if settled {
 		w.settled++
 	}
@@ -275,29 +259,23 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 	if t == nil || t.items == nil {
 		panic("tasks: enqueue on a task with no items: " + name)
 	}
-	t.items.fromIdleLocked()
-	t.items.enqueueLocked(items...)
-	t.signal()
-	r.changed()
-}
-
-// enqueueLocked puts items in line, each once.
-func (w *items) enqueueLocked(items ...id.ID) {
+	w := t.items
+	w.fromIdleLocked()
 	for _, i := range items {
-		switch {
-		case w.busy[i] != nil:
-			w.requeue[i] = true
-		case !w.queued[i]:
-			w.asked = append(w.asked, i)
-			w.queued[i] = true
+		if it := w.busy[i]; it != nil {
+			it.rerun = true
+		} else {
+			w.queue.push(i)
 		}
 	}
+	t.signal()
+	r.changed()
 }
 
 // fromIdleLocked starts the settled count again if work is beginning from
 // idle.
 func (w *items) fromIdleLocked() {
-	if w.pass == nil && len(w.asked) == 0 && len(w.busy) == 0 {
+	if w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0 {
 		w.settled = 0
 	}
 }
@@ -306,36 +284,23 @@ func (w *items) fromIdleLocked() {
 // discards the whole pass, including any individual exclusions.
 func (w *items) stopAllLocked() {
 	for _, it := range w.busy {
+		it.rerun = false
 		it.cancel()
 	}
 	w.settled = 0
-	clear(w.queued)
-	w.asked = nil
-	clear(w.requeue)
+	w.queue = itemQueue{}
 }
 
-// stopManyLocked cancels and removes every item in drop in a single pass
-// over w.asked.
 func (w *items) stopManyLocked(drop map[id.ID]bool) {
-	if len(drop) == 0 {
-		return
-	}
-	var removeQueued bool
+	w.queue.remove(drop)
 	for i := range drop {
 		if it := w.busy[i]; it != nil {
+			it.rerun = false
 			it.cancel()
 		}
-		if w.queued[i] {
-			delete(w.queued, i)
-			removeQueued = true
-		}
-		delete(w.requeue, i)
 		if w.pass != nil {
-			w.pass.did[i] = true
+			w.pass.skip[i] = true
 		}
-	}
-	if removeQueued {
-		w.asked = slices.DeleteFunc(w.asked, func(x id.ID) bool { return drop[x] })
 	}
 }
 

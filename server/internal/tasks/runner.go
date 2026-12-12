@@ -124,9 +124,7 @@ func (r *Runner) Add(t Task) {
 		if w.Pending == nil || w.Do == nil {
 			panic("tasks: Items needs Pending and Do: " + t.Name)
 		}
-		tk.items = &items{
-			Items: w, queued: map[id.ID]bool{}, requeue: map[id.ID]bool{}, busy: map[id.ID]*item{},
-		}
+		tk.items = &items{Items: w, busy: map[id.ID]*item{}}
 	default:
 		panic("tasks: a task needs Work, a Func or Items: " + t.Name)
 	}
