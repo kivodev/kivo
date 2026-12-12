@@ -444,7 +444,7 @@ class DownloadsTest {
         advanceUntilIdle()
         assertEquals(DownloadStatus.Downloading(10, movie.size.toLong(), 0), h.item()?.status)
         h.downloads.transferred(TransferEvent.Failed(part.id, 0, "The network connection was lost."))
-        advanceTimeBy(Downloads.backoff(0).inWholeMilliseconds - 1)
+        advanceTimeBy(Transfers.backoff(0).inWholeMilliseconds - 1)
         assertEquals(1, h.transport.started.count { it.id == part.id }, "it waits before starting again")
         assertFalse(part.id in h.transport.cancelled, "what arrived is kept")
         advanceUntilIdle()
@@ -452,7 +452,7 @@ class DownloadsTest {
 
         // A second drop waits longer.
         h.downloads.transferred(TransferEvent.Failed(part.id, 0, "The network connection was lost."))
-        advanceTimeBy(Downloads.backoff(1).inWholeMilliseconds - 1)
+        advanceTimeBy(Transfers.backoff(1).inWholeMilliseconds - 1)
         assertEquals(2, h.transport.started.count { it.id == part.id })
         advanceUntilIdle()
 
@@ -923,12 +923,12 @@ class DownloadsTest {
         h.arriveAll()
         h.driver.execute(null, "UPDATE download SET plan = '{\"decision\":{}}' WHERE id = '$id'", 0)
         // The old plan's file under a name the new plan doesn't give.
-        val part = h.downloads.files(id).first { it.role == Downloads.PART }
+        val part = h.downloads.files(id).first { it.role == PART }
         val old = h.downloads.path(part).parent!! / "part-0.m4v"
         FileSystem.SYSTEM.atomicMove(h.downloads.path(part), old)
         h.driver.execute(null, "UPDATE download_file SET name = 'part-0.m4v' WHERE download_id = '$id' AND name = '${part.name}'", 0)
 
-        assertEquals(DownloadStatus.Failed(Downloads.PLAN_UNREADABLE), h.item()?.status)
+        assertEquals(DownloadStatus.Failed(PLAN_UNREADABLE), h.item()?.status)
         assertNull(h.downloads.playable("w1"), "it streams instead")
         val asked = h.server.to("POST", "/api/v1/downloads").size
         h.downloads.retry(id)
@@ -1184,7 +1184,7 @@ class DownloadsTest {
         assertEquals(setOf("$id/part-0.mp4", "$id/subtitle-t3.vtt"), moved.map { it.id }.toSet(), "the one under way and the one waiting to start again")
         assertEquals("https://kivo.example.com/api/v1/downloads/d1/files/0", h.transfer("part-0.mp4").url)
         assertTrue(h.transport.cancelled.isEmpty(), "what arrived is kept")
-        advanceTimeBy(Downloads.backoff(0).inWholeMilliseconds)
+        advanceTimeBy(Transfers.backoff(0).inWholeMilliseconds)
         assertEquals(1, h.transport.started.count { it.id == subtitle.id && it.url.startsWith("https://kivo.example.com/") }, "the retry it waited for is the move")
 
         h.arriveAll()
@@ -1208,7 +1208,7 @@ class DownloadsTest {
         // The app reaches the server before the wait is out: it starts now.
         val failedAt = currentTime
         h.downloads.sync()
-        assertTrue(currentTime - failedAt < Downloads.backoff(0).inWholeMilliseconds)
+        assertTrue(currentTime - failedAt < Transfers.backoff(0).inWholeMilliseconds)
         assertEquals(2, h.transport.started.count { it.id == part.id })
         assertEquals(DownloadStatus.Downloading(0, size, 0), h.item()?.status)
 

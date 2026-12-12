@@ -222,6 +222,8 @@ The iPhone, iPad and Android phone apps download books, movies and episodes to p
 - **High.** A 1080p conversion aimed at a quality suitable for any screen, keeping surround audio.
 - **Standard.** A smaller 1080p conversion aimed at phone viewing, with stereo audio.
 
+In Core, `Downloads` coordinates the device lifecycle. `DownloadRequests` shares one pending request per server and work across callers. `DownloadSync` reconciles the server queue and recovers missing copies. `DownloadStore` writes each file manifest in a transaction under the same lock used by transfers and availability checks.
+
 For a season or series, Core reads every season before showing a plan. It omits episodes already requested or stored on the device and totals the sizes at each quality available for every remaining playable episode. It submits requests in episode order. An individual refusal leaves later episodes eligible. If the device runs out of space or the server becomes unreachable, Core stops and reports how many requests started, failed or remain unattempted.
 
 The server plans a download the way it plans a play, but always as whole files. It sends the original when the device plays it and it's no larger than the tier allows; otherwise it converts to an MP4 in **one pass**, copying what it can (remuxing when only the container is wrong, copying video and converting audio when that's enough) and encoding video only when it must. Unlike a stream, a conversion aims at a picture quality under the tier's cap rather than filling the cap, so easy material produces smaller files. Subtitles are prepared before a download is ready, so a finished download is complete even if the device goes offline as soon as it has it.
