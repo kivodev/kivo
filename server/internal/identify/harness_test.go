@@ -115,15 +115,7 @@ type fakeVideo struct {
 	hook     func()   // runs at each search, outside the lock, to make a change while identify waits on the provider
 }
 
-func (f *fakeVideo) SearchMovies(ctx context.Context, q metadata.Query) ([]metadata.Match, error) {
-	return f.search(ctx, catalog.KindMovie, q)
-}
-
-func (f *fakeVideo) SearchSeries(ctx context.Context, q metadata.Query) ([]metadata.Match, error) {
-	return f.search(ctx, catalog.KindSeries, q)
-}
-
-func (f *fakeVideo) search(_ context.Context, kind catalog.WorkKind, q metadata.Query) ([]metadata.Match, error) {
+func (f *fakeVideo) SearchVideo(_ context.Context, kind catalog.WorkKind, q metadata.Query) ([]metadata.Match, error) {
 	if f.hook != nil {
 		f.hook()
 	}

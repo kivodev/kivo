@@ -171,20 +171,8 @@ type Episode struct {
 	Title, AirDate string // AirDate is YYYY-MM-DD
 }
 
-// SearchMovies returns the provider's matches for q, best first by the
-// provider's own ranking.
-func (s *Service) SearchMovies(ctx context.Context, q Query) ([]Match, error) {
-	return s.search(ctx, catalog.KindMovie, q)
-}
-
-// SearchSeries returns the provider's matches for q, best first by the
-// provider's own ranking.
-func (s *Service) SearchSeries(ctx context.Context, q Query) ([]Match, error) {
-	return s.search(ctx, catalog.KindSeries, q)
-}
-
-// search backs SearchMovies and SearchSeries.
-func (s *Service) search(ctx context.Context, kind catalog.WorkKind, q Query) ([]Match, error) {
+// SearchVideo returns movies or series in the provider's ranking order.
+func (s *Service) SearchVideo(ctx context.Context, kind catalog.WorkKind, q Query) ([]Match, error) {
 	return s.video.search(ctx, kind, q, s.language(q.Language))
 }
 
