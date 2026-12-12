@@ -202,6 +202,27 @@ func TestWindowChangeStopsOnlyAutomaticRuns(t *testing.T) {
 	})
 }
 
+func TestWindowReopensBetweenChecks(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(2, 30*time.Second)
+		h := newHarness(t, f.task("previews"))
+		h.window(0, 2)
+		h.start()
+		// The first worker sees the closed window, but the scheduler
+		// sees it open at both the startup check and the next minute.
+		h.window(6, 2)
+		sleep(40 * time.Second)
+		if f.done() != 1 || len(h.r.Items("previews")) != 0 {
+			t.Fatal("expected the pass to pause after its first item")
+		}
+		h.window(0, 2)
+		sleep(time.Minute)
+		if s := h.status("previews"); f.done() != 2 || s.Running || s.Last == nil {
+			t.Fatalf("after reopening: %+v, want both items finished", s)
+		}
+	})
+}
+
 func TestOnDemandChecksAgainAfterAnHour(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(0, time.Minute)

@@ -35,10 +35,8 @@ func (r *Runner) checkSchedule(ctx context.Context, now time.Time) {
 		case t.windowLimitedLocked() && !windowOpen:
 			closed[t] = t.cancelRunLocked()
 			continue
-		case t.items != nil && t.items.pass != nil:
-			continue // an existing pass wakes as each worker finishes
 		case t.Schedule.kind == onDemand:
-			if now.Before(t.items.nextLook) {
+			if t.items.pass != nil || now.Before(t.items.nextLook) {
 				continue
 			}
 			t.items.nextLook = now.Add(onDemandRun)
@@ -49,6 +47,8 @@ func (r *Runner) checkSchedule(ctx context.Context, now time.Time) {
 			t.open = &run{started: now}
 			begun = append(begun, t)
 		}
+		// Wake open runs too. A worker may have seen the window close
+		// and paused before the admin reopened it between ticks.
 		r.wakeLocked(t)
 	}
 	r.mu.Unlock()
