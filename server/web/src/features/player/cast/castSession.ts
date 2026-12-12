@@ -289,10 +289,12 @@ export class CastLink {
     });
   }
 
-  /** Until LOAD is sent, even an update for the same work belongs to the previous play. */
+  /** While fetching the token, even an update for the same work belongs to the previous play. */
   #acceptsUpdate(workId: string | undefined): boolean {
     const pending = this.#pending;
-    return !pending || (pending.sent && (!workId || workId === pending.request.workId));
+    if (!pending) return true;
+    if (!pending.sent && this.#snapshot.loading) return false;
+    return !workId || workId === pending.request.workId;
   }
 
   #mediaChanged(): void {

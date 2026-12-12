@@ -213,6 +213,18 @@ describe("CastLink", () => {
     expect(fake.loads[0]).toMatchObject({ contentId: "w", currentTimeSec: 61 });
   });
 
+  it("follows the TV again if it recovers after a retry token failed", async () => {
+    const link = await started();
+    fake.connect();
+    fake.plays("w", 61, { status: { workId: "w", error: "serverUnreachable" } });
+    createCastToken.mockRejectedValueOnce(new Error("offline"));
+    await link.cast({ workId: "w", positionMs: 61_000 }, { title: "Tremors" });
+    expect(link.getSnapshot().failure).toBeTruthy();
+    fake.plays("w", 70, { status: { workId: "w" } });
+    expect(link.getSnapshot().failure).toBeUndefined();
+    expect(link.end(true)?.positionMs).toBe(70_000);
+  });
+
   it("forgets a refused load on disconnect so a new session retries its own work", async () => {
     const link = await started();
     fake.connect();
