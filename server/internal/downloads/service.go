@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/delivery"
@@ -54,7 +53,6 @@ type Deps struct {
 	Users      *users.Service
 	Events     *events.Bus
 	Catalog    *catalog.Catalog
-	Activity   *activity.Service
 	Transcoder *transcode.Transcoder
 	Subtitles  *subtitles.Service
 	Markers    *markers.Service

@@ -251,12 +251,7 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 	if pl.Decision.Delivery == delivery.File {
 		return nil
 	}
-	var tc *transcode.Stream
-	err := s.deps.Planner.RunTranscode(ctx, pl.Plan, s.deps.Activity, func(spec transcode.Spec) error {
-		var err error
-		tc, err = s.deps.Transcoder.Open(ctx, spec, pl.start)
-		return err
-	})
+	tc, err := s.deps.Planner.OpenStream(ctx, pl.Plan, pl.start)
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
 		return &mediaplan.RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseStorageFull}

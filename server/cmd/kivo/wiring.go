@@ -113,17 +113,17 @@ func newServer(ctx context.Context, boot config.Bootstrap, db *store.DB, logs *a
 	}
 	planner := mediaplan.New(mediaplan.Deps{
 		Catalog: library, Userstate: state, Settings: settings,
-		Subtitles: subtitleService, Transcoder: tc, Accelerators: tools,
+		Subtitles: subtitleService, Transcoder: tc, Accelerators: tools, Problems: recorder.RecordProblem,
 	})
 	s.playback = playback.New(db, playback.Deps{
-		Planner: planner, Transcoder: tc,
+		Planner: planner,
 		Catalog: library, Users: accounts, Auth: s.auth, Userstate: state,
 		Markers: markerService, Previews: previewService,
 		Settings: settings, Activity: recorder, Events: bus,
 	})
 	downloadService := downloads.New(db, downloads.Deps{
 		Planner: planner, Transcoder: tc, Tasks: s.runner,
-		Catalog: library, Users: accounts, Activity: recorder, Events: bus,
+		Catalog: library, Users: accounts, Events: bus,
 		Subtitles: subtitleService, Markers: markerService,
 	})
 

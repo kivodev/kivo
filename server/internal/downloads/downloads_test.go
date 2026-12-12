@@ -55,7 +55,7 @@ func newFixture(t *testing.T, free uint64) *fixture {
 
 func (f *fixture) service(r tasks.Enqueuer) *Service {
 	return New(f.Builder.DB, Deps{Planner: f.Planner(), Users: f.Users, Events: f.Bus, Catalog: f.Builder.Catalog,
-		Activity: f.Activity, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Markers: f.Markers, Tasks: r})
+		Transcoder: f.Transcoder, Subtitles: f.Subtitles, Markers: f.Markers, Tasks: r})
 }
 
 // iPhone is what an iPhone plays offline: MP4, H.264 and HEVC with HDR,
@@ -805,6 +805,9 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 	f.Media.Mu.Unlock()
 	if first.Accelerator != plantest.QSV.Accelerator || retry.Accelerator != "" || retry.Video.Codec != media.H264 {
 		t.Fatalf("on the GPU %+v, then %+v", first, retry)
+	}
+	if !f.HasProblem("gpuFailed") {
+		t.Fatal("missing accelerator failure in the activity feed")
 	}
 	// Once ready, it reports the codec and encoder its file was made with.
 	if v, _ := d.Decision.Selected("video"); v.Codec != media.H264 || v.Video.Codec != media.H264 || v.Encoder != "CPU" {

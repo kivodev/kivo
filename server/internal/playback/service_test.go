@@ -18,7 +18,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -70,7 +69,7 @@ func newFixture(t *testing.T, free uint64) *fixture {
 // deps returns the fixture's services.
 func (f *fixture) deps() Deps {
 	return Deps{
-		Catalog: f.Builder.Catalog, Users: f.Users, Auth: f.Auth, Userstate: f.State, Transcoder: f.Transcoder, Settings: f.Cfg, Markers: f.Markers,
+		Catalog: f.Builder.Catalog, Users: f.Users, Auth: f.Auth, Userstate: f.State, Settings: f.Cfg, Markers: f.Markers,
 		Activity: f.Activity, Planner: f.Planner(), Previews: f.Previews, Events: f.Bus,
 	}
 }
@@ -1007,19 +1006,6 @@ func TestAnotherWorksVersionIsNotFound(t *testing.T) {
 	}
 }
 
-func hasProblem(f *fixture, code string) bool {
-	events, _, err := f.Activity.List(ctx, "", activity.Position{}, 20)
-	if err != nil {
-		f.T.Fatal(err)
-	}
-	for _, e := range events {
-		if e.Kind == activity.ProblemRaised && e.Code == code {
-			return true
-		}
-	}
-	return false
-}
-
 func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
@@ -1080,7 +1066,7 @@ func TestABusyAcceleratorFallsBackToTheCPU(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorFailed || v.Video.Codec != media.H264 {
 		t.Fatalf("busy GPU: %+v", v)
 	}
-	if f.Media.Last().Accelerator != "" || !hasProblem(f, "gpuFailed") {
+	if f.Media.Last().Accelerator != "" || !f.HasProblem("gpuFailed") {
 		t.Fatalf("job on %q; expected gpuFailed problem", f.Media.Last().Accelerator)
 	}
 }
@@ -1190,7 +1176,7 @@ func TestMidStreamFailureFallsBackToTheCPU(t *testing.T) {
 	if a, _ := s2.Decision.Selected("audio"); a.Method() != delivery.Transcode || a.Reason != delivery.ReasonFallback {
 		t.Fatalf("the fallback's audio: %+v", a)
 	}
-	if !hasProblem(f, "gpuFailed") {
+	if !f.HasProblem("gpuFailed") {
 		t.Fatal("no problem reported")
 	}
 	// The CPU fails too, so nothing else is left to try. Its job starts at

@@ -16,7 +16,6 @@ import (
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/previews"
 	"github.com/mmcdole/kivo/internal/store"
-	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -39,13 +38,12 @@ type Service struct {
 
 // Deps supplies the services used by live plays.
 type Deps struct {
-	Planner    *mediaplan.Planner
-	Catalog    *catalog.Catalog
-	Users      *users.Service
-	Auth       *auth.Service
-	Userstate  *userstate.Service
-	Transcoder *transcode.Transcoder
-	Settings   *config.Store
+	Planner   *mediaplan.Planner
+	Catalog   *catalog.Catalog
+	Users     *users.Service
+	Auth      *auth.Service
+	Userstate *userstate.Service
+	Settings  *config.Store
 	// Markers gives a play its chapters and markers.
 	Markers *markers.Service
 	// Activity records each play's start.

@@ -504,7 +504,7 @@ func (Discard) Enqueue(string, ...id.ID) {}
 
 // Planner builds a planner with the fixture's current transcoder.
 func (f *Fixture) Planner() *mediaplan.Planner {
-	return mediaplan.New(mediaplan.Deps{Catalog: f.Builder.Catalog, Userstate: f.State, Settings: f.Cfg, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Accelerators: f.Accel})
+	return mediaplan.New(mediaplan.Deps{Catalog: f.Builder.Catalog, Userstate: f.State, Settings: f.Cfg, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Accelerators: f.Accel, Problems: f.Activity.RecordProblem})
 }
 
 // TwoVersions returns a film and a smaller version with Japanese audio and English subtitles.
@@ -521,4 +521,18 @@ func (f *Fixture) TwoVersions() (catalogtest.Item, id.ID, id.ID, id.ID) {
 		media.Track{Index: 3, Kind: media.Subtitle, Codec: "subrip", Language: "eng"},
 	)
 	return m, smallVersion, f.Stream(small, 2), f.Stream(small, 3)
+}
+
+// HasProblem reports whether the activity feed recorded the given problem.
+func (f *Fixture) HasProblem(code string) bool {
+	events, _, err := f.Activity.List(f.T.Context(), "", activity.Position{}, 20)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	for _, e := range events {
+		if e.Kind == activity.ProblemRaised && e.Code == code {
+			return true
+		}
+	}
+	return false
 }

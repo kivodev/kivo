@@ -259,7 +259,7 @@ The web client uses an HttpOnly, SameSite cookie. Apps send their session's toke
 
 At startup the server finds the devices that might encode video (Intel Quick Sync and VA-API, AMD VA-API, NVIDIA NVENC) and test-encodes short clips on each through the real segment pipeline, covering each output codec, decoding, tone mapping and subtitle drawing. It uses only what passed. The startup check in `cmd/kivo` reports hardware and configuration problems to the activity feed. Admins can leave it on Automatic, choose one accelerator or turn acceleration off, and the transcoding settings explain why an accelerator can't be used.
 
-The planner chooses an accelerator and names the device in the transcode request. Plays and downloads share `mediaplan.Planner.RunTranscode`. If an accelerator is busy or fails at startup, it records the failure, asks the planner for a CPU decision and retries once. A failure later in the play falls back through the client's fallback request.
+The planner chooses an accelerator and names the device in the transcode request. The planner opens streams with `OpenStream` and converts downloads with `ConvertDownload`. If an accelerator is busy or fails at startup, the planner records the failure, rebuilds the plan for the CPU and retries once. A failure later in the play falls back through the client's fallback request.
 
 HDR sources are tone-mapped to SDR for transcodes, on the GPU when the accelerator supports it and on the CPU otherwise, all to the same target. A Dolby Vision file plays as Dolby Vision on a device that lists its profile, and otherwise by its base layer where that layer is HDR10, HLG or SDR. Profile 7, which can't be rewritten to a single-layer profile, is stripped to HDR10 when its video is copied.
 

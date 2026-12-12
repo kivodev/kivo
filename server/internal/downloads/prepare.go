@@ -147,12 +147,7 @@ func (s *Service) prepareFiles(ctx context.Context, d dbq.Download, c *mediaplan
 			s.changed(p.user)
 		}
 	}
-	var file transcode.ConvertedFile
-	err := s.deps.Planner.RunTranscode(ctx, c, s.deps.Activity, func(spec transcode.Spec) error {
-		var err error
-		file, err = s.deps.Transcoder.Download(ctx, d.ID.String(), spec, reached)
-		return err
-	})
+	file, err := s.deps.Planner.ConvertDownload(ctx, c, d.ID.String(), reached)
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
 		return nil, delivery.RefuseStorageFull, err

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/delivery"
@@ -29,9 +30,10 @@ type Deps struct {
 	Subtitles    *subtitles.Service
 	Transcoder   *transcode.Transcoder
 	Accelerators Accelerators
+	Problems     activity.ProblemSink
 }
 
-// Planner resolves versions and tracks without starting a play or a conversion.
+// Planner selects media and runs the transcodes a plan requires.
 type Planner struct{ deps Deps }
 
 // New returns a planner shared by live plays and offline downloads.

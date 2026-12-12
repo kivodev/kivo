@@ -10,7 +10,6 @@ import (
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/id"
-	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -449,7 +448,7 @@ func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallin
 	slog.WarnContext(ctx, msg, "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 		"position", f.Position.Round(time.Second), "code", f.Code, "detail", f.Detail, "job_err", failure)
 	if a := pl.Accelerator(); a != "" && failure != nil {
-		mediaplan.AcceleratorFailed(s.deps.Activity, pl.Plan, failure)
+		s.deps.Planner.AcceleratorFailed(pl.Plan, failure)
 	}
 }
 

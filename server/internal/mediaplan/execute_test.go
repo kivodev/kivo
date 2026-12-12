@@ -7,7 +7,6 @@ import (
 	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/mediaplan/plantest"
-	"github.com/mmcdole/kivo/internal/transcode"
 )
 
 // The transcode must receive the exact index used to plan a remux.
@@ -22,8 +21,7 @@ func TestRemuxPreservesKeyframes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var spec transcode.Spec
-	err = planner.RunTranscode(t.Context(), plan, f.Activity, func(s transcode.Spec) error { spec = s; return nil })
+	spec, err := planner.TranscodeSpec(t.Context(), plan)
 	if err != nil {
 		t.Fatal(err)
 	}

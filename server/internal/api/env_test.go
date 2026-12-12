@@ -262,15 +262,15 @@ func newEnv(t *testing.T, o serving) *env {
 	}
 	e.d.Accelerators = noMedia{}
 	planner := mediaplan.New(mediaplan.Deps{
-		Catalog: e.b.Catalog, Userstate: e.d.Userstate, Settings: e.d.Settings, Subtitles: e.d.Subtitles, Transcoder: tc, Accelerators: e.d.Accelerators,
+		Catalog: e.b.Catalog, Userstate: e.d.Userstate, Settings: e.d.Settings, Subtitles: e.d.Subtitles, Transcoder: tc, Accelerators: e.d.Accelerators, Problems: e.d.Activity.RecordProblem,
 	})
 	e.d.Playback = playback.New(db, playback.Deps{
 		Planner: planner,
-		Catalog: e.b.Catalog, Users: e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Transcoder: tc, Settings: e.d.Settings, Markers: e.d.Markers,
+		Catalog: e.b.Catalog, Users: e.d.Users, Auth: e.d.Auth, Userstate: e.d.Userstate, Settings: e.d.Settings, Markers: e.d.Markers,
 		Activity: e.d.Activity, Previews: pv, Events: e.d.Events,
 	})
 	e.d.Downloads = downloads.New(db, downloads.Deps{
-		Planner: planner, Catalog: e.b.Catalog, Users: e.d.Users, Events: e.d.Events, Activity: e.d.Activity,
+		Planner: planner, Catalog: e.b.Catalog, Users: e.d.Users, Events: e.d.Events,
 		Transcoder: tc, Subtitles: e.d.Subtitles, Markers: e.d.Markers, Tasks: e.asks,
 	})
 	for _, ts := range [][]tasks.Task{e.d.Scan.Tasks(), e.d.Identify.Tasks(), e.d.Metadata.Tasks(), pv.Tasks(), e.d.Markers.Tasks(), e.d.Subtitles.Tasks(), e.d.Downloads.Tasks(), e.b.Catalog.Tasks()} {
