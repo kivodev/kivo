@@ -83,10 +83,10 @@ type task struct {
 // run is a task's open run. It is held in memory only.
 type run struct {
 	started time.Time // used to log how long the run took
-	// toEnd means Run now asked the run to finish, so it keeps working
+	// manual means Run now asked the run to finish, so it keeps working
 	// after the window closes.
-	toEnd bool
-	done  int // items its passes settled
+	manual bool
+	done   int // items its passes settled
 }
 
 // AddGroups registers each service's tasks in display order.
@@ -116,7 +116,7 @@ func (r *Runner) Add(t Task) {
 		if w == nil {
 			panic("tasks: a task needs Work, a Func or Items: " + t.Name)
 		}
-		if t.Schedule == OnDemand {
+		if t.Schedule.kind == onDemand {
 			panic("tasks: a Func needs a schedule: " + t.Name)
 		}
 		tk.fn = w
@@ -183,7 +183,7 @@ func (t *task) endOpenLocked() *run {
 func (r *Runner) end(ctx context.Context, t *task, ended *run, out Outcome, did bool) {
 	out.At = time.Now()
 	var tell *RunEnd
-	if (t.Schedule == Nightly || ended.toEnd) && (did || out.Error != "") {
+	if (t.Schedule.IsNightly() || ended.manual) && (did || out.Error != "") {
 		e := r.runEnd(ctx, t, out)
 		tell = &e
 	}
@@ -247,7 +247,7 @@ func (r *Runner) funcLoop(ctx context.Context, t *task) {
 // end the run themselves. A shutdown leaves the run unrecorded.
 func (r *Runner) callFunc(ctx context.Context, t *task) (*run, Outcome) {
 	r.mu.Lock()
-	if t.call != nil || t.open == nil || !r.workingLocked(t, time.Now()) {
+	if t.call != nil || t.open == nil || !r.canWorkLocked(t, time.Now()) {
 		r.mu.Unlock()
 		return nil, Outcome{}
 	}
@@ -349,15 +349,14 @@ func (t *task) signal() {
 func (r *Runner) Start(ctx context.Context, name string) error {
 	r.mu.Lock()
 	t := r.listedLocked(name)
-	if t == nil || t.Schedule == OnDemand {
+	if t == nil || t.Schedule.kind == onDemand {
 		r.mu.Unlock()
 		return fmt.Errorf("%w: task %s", ErrNotFound, name)
 	}
 	requested := t.open == nil && !t.runRequested
 	if t.open != nil {
-		t.open.toEnd = true
-		r.goOnLocked(t, time.Now())
-		t.signal() // resume a pass paused at the window's close
+		t.open.manual = true
+		r.wakeLocked(t)
 	} else if requested {
 		t.runRequested = true
 		// Reserve the pass now so a Stop for one library applies even
@@ -397,7 +396,7 @@ func (r *Runner) startRequestedLocked(t *task) {
 		return
 	}
 	t.runRequested = false
-	t.open = &run{started: time.Now(), toEnd: true}
+	t.open = &run{started: time.Now(), manual: true}
 	t.signal()
 	r.changed()
 }
@@ -431,7 +430,7 @@ func (r *Runner) Stop(ctx context.Context, name string, items ...id.ID) error {
 	if w := t.items; w != nil {
 		w.stopAllLocked()
 	}
-	ended := r.cutLocked(t)
+	ended := t.cancelRunLocked()
 	r.mu.Unlock()
 	switch {
 	case ended == nil:

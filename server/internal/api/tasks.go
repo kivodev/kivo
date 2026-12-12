@@ -24,7 +24,7 @@ func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestO
 // task puts a task on the wire.
 func task(t tasks.Status) gen.Task {
 	out := gen.Task{
-		ID: gen.TaskName(t.Name), Section: gen.TaskSection(t.Section()), Nightly: t.Schedule == tasks.Nightly, PendingCount: t.PendingCount,
+		ID: gen.TaskName(t.Name), Section: gen.TaskSection(t.Section()), Nightly: t.Schedule.IsNightly(), PendingCount: t.PendingCount,
 		Running: t.Running, Stoppable: t.Running && !t.Unstoppable,
 	}
 	if items, ok := t.Work.(tasks.Items); ok && items.Failed != nil {

@@ -111,6 +111,13 @@ func newHarness(t *testing.T, tasks ...Task) *harness {
 // window sets the maintenance window to open in `in` hours, for `long`.
 func (h *harness) window(in, long int) {
 	h.t.Helper()
+	// synctest starts at midnight UTC. Align the initial window to a local
+	// hour so an opening in one hour is 60 minutes away in every time zone.
+	if h.r == nil {
+		if m := time.Now().Local().Minute(); m != 0 {
+			time.Sleep(time.Duration(60-m) * time.Minute)
+		}
+	}
 	start := time.Now().Add(time.Duration(in) * time.Hour).Local().Hour()
 	err := h.settings.Update(context.Background(), func(s *config.Settings) error {
 		s.MaintenanceStart, s.MaintenanceEnd = start, (start+long)%24
@@ -167,6 +174,53 @@ func fixed(d time.Duration) func(config.Settings) time.Duration {
 func sleep(d time.Duration) {
 	time.Sleep(d)
 	synctest.Wait()
+}
+
+func TestWindowChangeStopsOnlyAutomaticRuns(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		auto, manual := newFeature(1, time.Hour), newFeature(1, time.Hour)
+		h := newHarness(t, auto.task("previews"), manual.task("markers"))
+		h.window(6, 2)
+		h.start()
+		h.window(0, 2)
+		sleep(time.Minute)
+		if !h.status("previews").Running || !h.status("markers").Running {
+			t.Fatal("both nightly runs should start when the window moves to now")
+		}
+		if err := h.r.Start(context.Background(), "markers"); err != nil {
+			t.Fatal(err)
+		}
+		h.window(6, 2)
+		sleep(time.Minute)
+		if h.status("previews").Running || !h.status("markers").Running {
+			t.Fatal("only the run requested by the admin should continue")
+		}
+		sleep(time.Hour)
+		if auto.done() != 0 || manual.done() != 1 {
+			t.Fatalf("automatic %d, manual %d, want only the manual run finished", auto.done(), manual.done())
+		}
+	})
+}
+
+func TestOnDemandChecksAgainAfterAnHour(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(0, time.Minute)
+		h := newHarness(t, Task{Name: "downloads", Work: f.items()})
+		h.start()
+		// Simulate a request saved in the feature's tables but never enqueued.
+		f.mu.Lock()
+		f.left = append(f.left, id.New())
+		f.mu.Unlock()
+		sleep(59 * time.Minute)
+		if f.done() != 0 || h.status("downloads").Running {
+			t.Fatal("on-demand work picked up before the hourly check")
+		}
+		sleep(3 * time.Minute)
+		s := h.status("downloads")
+		if f.done() != 1 || s.Running || s.Last != nil || !s.Next.IsZero() {
+			t.Fatalf("hourly recovery should settle the item without a scheduled run: %+v", s)
+		}
+	})
 }
 
 // A night run ends when the window closes, recording what it did and what
@@ -356,11 +410,12 @@ func TestStopDropsRepeatedAndWaitingRequests(t *testing.T) {
 func TestRequestedItemSurvivesTheWindowClosing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(1, 2*time.Hour)
+		file := f.left[0]
 		h := newHarness(t, f.task("previews"))
 		h.window(1, 1)
 		h.start()
 		sleep(90 * time.Minute)
-		h.r.Enqueue("previews", f.left[0])
+		h.r.Enqueue("previews", file)
 		sleep(3 * time.Hour)
 		if len(f.order) != 2 || f.done() != 1 {
 			t.Fatalf("got %d calls, %d done, want a cancelled pass and a completed request", len(f.order), f.done())
@@ -1195,6 +1250,7 @@ func TestAskedItemsAreCounted(t *testing.T) {
 func TestItemsAskedDuringARunKeepItsCount(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(6, time.Minute)
+		last := f.left[len(f.left)-1]
 		h := newHarness(t, f.task("previews"))
 		h.window(6, 2)
 		h.start()
@@ -1205,7 +1261,7 @@ func TestItemsAskedDuringARunKeepItsCount(t *testing.T) {
 		if s := h.status("previews"); s.Done != 1 || s.Total != 6 {
 			t.Fatalf("run: %d of %d, want 1 of 6", s.Done, s.Total)
 		}
-		h.r.Enqueue("previews", f.left[len(f.left)-1])
+		h.r.Enqueue("previews", last)
 		sleep(time.Minute)
 		if s := h.status("previews"); s.Done != 2 || s.Total != 6 {
 			t.Fatalf("run with an asked item: %d of %d, want 2 of 6", s.Done, s.Total)

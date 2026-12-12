@@ -264,7 +264,7 @@ func TestPrune(t *testing.T) {
 		return nil
 	})
 	ts := f.a.Tasks()
-	if len(ts) != 1 || ts[0].Name != activity.TaskPrune || ts[0].Schedule != tasks.Nightly || !ts[0].Maintenance {
+	if len(ts) != 1 || ts[0].Name != activity.TaskPrune || !ts[0].Schedule.IsNightly() || !ts[0].Maintenance {
 		t.Fatalf("tasks %+v", ts)
 	}
 	if err := ts[0].Work.(tasks.Func)(ctx); err != nil {
