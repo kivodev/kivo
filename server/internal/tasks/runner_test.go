@@ -1450,3 +1450,13 @@ func TestStopLastQueuedItemExpiresCounts(t *testing.T) {
 		t.Fatal("pending count still cached after Stop drained the queue")
 	}
 }
+
+func TestPassEndRefreshesCountsWhileDirectWorkContinues(t *testing.T) {
+	w := items{pass: &pass{}, settled: 1}
+	w.queue.push(id.New())
+	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
+	w.endPassLocked()
+	if w.counted.until.After(time.Now()) || w.settled != 1 {
+		t.Fatalf("pass end should expire counts and keep progress, got %+v and %d settled", w.counted, w.settled)
+	}
+}

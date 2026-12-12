@@ -174,7 +174,10 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 
 func (w *items) endPassLocked() {
 	w.pass = nil
-	w.resetIfIdleLocked()
+	w.invalidateCountsLocked()
+	if w.idleLocked() {
+		w.settled = 0
+	}
 }
 
 func (w *items) preparePassLocked() {
@@ -278,9 +281,13 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 	r.changed()
 }
 
+func (w *items) idleLocked() bool {
+	return w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0
+}
+
 // A burst ends when its last item finishes or Stop drops the rest.
 func (w *items) resetIfIdleLocked() {
-	if w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0 {
+	if w.idleLocked() {
 		w.settled = 0
 		w.invalidateCountsLocked()
 	}
