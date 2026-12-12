@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/id"
@@ -67,8 +68,8 @@ func newShowFixture(t *testing.T) *showFixture {
 		t.Fatal(err)
 	}
 	f.season = w.Parent
-	f.a = New(f.b.DB, Deps{Catalog: f.b.Catalog, Media: f.m, Tasks: f.tasks, CacheDir: t.TempDir()})
-	f.a.room.Free = func(string) (uint64, error) { return 100 << 30, nil }
+	f.a = New(f.b.DB, Deps{Catalog: f.b.Catalog, Media: f.m, Tasks: f.tasks, Cache: cachedir.New(t.TempDir())})
+	f.a.deps.Cache.Free = func(string) (uint64, error) { return 100 << 30, nil }
 	return f
 }
 

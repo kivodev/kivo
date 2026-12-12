@@ -7,7 +7,6 @@ import (
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
-	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
@@ -16,7 +15,6 @@ import (
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/previews"
 	"github.com/mmcdole/kivo/internal/store"
-	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
 	"github.com/mmcdole/kivo/internal/userstate"
 )
@@ -24,9 +22,8 @@ import (
 // Service runs plays. They live in memory, so a restart ends them and the
 // client starts again from its saved position.
 type Service struct {
-	deps    Deps
-	db      *store.DB
-	created time.Time
+	deps Deps
+	db   *store.DB
 
 	// mu guards plays, dormant, and the fields of each play that heartbeats
 	// and media requests update, stopped, reserved and starting.
@@ -40,21 +37,17 @@ type Service struct {
 
 // Deps supplies the services used by live plays.
 type Deps struct {
-	Planner    *mediaplan.Planner
-	Catalog    *catalog.Catalog
-	Users      *users.Service
-	Auth       *auth.Service
-	Userstate  *userstate.Service
-	Transcoder *transcode.Transcoder
-	Settings   *config.Store
+	Planner   *mediaplan.Planner
+	Users     *users.Service
+	Auth      *auth.Service
+	Userstate *userstate.Service
+	Settings  *config.Store
 	// Markers gives a play its chapters and markers.
 	Markers *markers.Service
 	// Activity records each play's start.
 	Activity *activity.Service
 	// Previews gives the scrub previews the previews package made.
 	Previews *previews.Service
-	// Accelerators is what the accelerator test found.
-	Accelerators mediaplan.Accelerators
 	// Events receives two kinds of event:
 	//   - each play that ends before the server stops, except by a
 	//     fallback, so a player whose play was stopped elsewhere or
@@ -67,7 +60,7 @@ type Deps struct {
 // New returns the service.
 func New(db *store.DB, d Deps) *Service {
 	return &Service{
-		deps: d, db: db, created: time.Now(),
+		deps: d, db: db,
 		plays:    map[id.ID]*play{},
 		dormant:  map[id.ID]*play{},
 		stopped:  map[id.ID]stoppedPlay{},

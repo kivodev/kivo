@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"sync"
 	"syscall"
 	"time"
@@ -19,7 +18,6 @@ import (
 	"github.com/mmcdole/kivo/internal/config"
 	"github.com/mmcdole/kivo/internal/discovery"
 	"github.com/mmcdole/kivo/internal/events"
-	"github.com/mmcdole/kivo/internal/media/ffmpeg"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/scan"
 	"github.com/mmcdole/kivo/internal/store"
@@ -29,15 +27,15 @@ import (
 
 // server owns the components that run until shutdown.
 type server struct {
-	boot      config.Bootstrap
-	runner    *tasks.Runner
-	auth      *auth.Service
-	scanner   *scan.Scanner
-	playback  *playback.Service
-	ffmpeg    *ffmpeg.Runner
-	discovery *discovery.Responder
-	release   *kivoversion.Checker
-	api       *api.Server
+	boot               config.Bootstrap
+	runner             *tasks.Runner
+	auth               *auth.Service
+	scanner            *scan.Scanner
+	playback           *playback.Service
+	detectAccelerators func(context.Context)
+	discovery          *discovery.Responder
+	release            *kivoversion.Checker
+	api                *api.Server
 }
 
 func serve(configPath string) error {
@@ -127,10 +125,7 @@ func run(ctx context.Context, boot config.Bootstrap, logs *api.Logs, bus *events
 		})
 	}
 	// Capabilities stays empty until the accelerator test finishes, seconds after start.
-	wg.Go(func() {
-		s.ffmpeg.DetectAccelerators(work, filepath.Join(boot.CacheDir, "media"))
-		s.playback.ReportAcceleratorProblems(work)
-	})
+	wg.Go(func() { s.detectAccelerators(work) })
 	shutdown, err := s.listen(ctx, errs, stop)
 	if err != nil {
 		stopWork()

@@ -55,7 +55,7 @@ func newFixture(t *testing.T, free uint64) *fixture {
 
 func (f *fixture) service(r tasks.Enqueuer) *Service {
 	return New(f.Builder.DB, Deps{Planner: f.Planner(), Users: f.Users, Events: f.Bus, Catalog: f.Builder.Catalog,
-		Activity: f.Activity, Transcoder: f.Transcoder, Subtitles: f.Subtitles, Markers: f.Markers, Tasks: r})
+		Transcoder: f.Transcoder, Markers: f.Markers, Tasks: r})
 }
 
 // iPhone is what an iPhone plays offline: MP4, H.264 and HEVC with HDR,
@@ -80,9 +80,7 @@ func (f *fixture) runTasks() (stop func()) {
 	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
 	f.runner = r
 	f.dl = f.service(r)
-	for _, t := range f.dl.Tasks() {
-		r.Add(t)
-	}
+	r.AddGroups(f.dl.Tasks())
 	runCtx, cancel := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() { _ = r.Run(runCtx); close(done) }()
@@ -372,6 +370,12 @@ func TestADownloadSurvivesARestart(t *testing.T) {
 	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
 	f.await(d.ID, Preparing)
 
+	// Preparing is live progress. The durable queue is already ready for
+	// a restart, even if the process stops without a final write.
+	if row, err := f.dl.q.GetDownload(ctx, d.ID); err != nil || State(row.State) != Queued {
+		t.Fatalf("stored state during conversion: %q, %v", row.State, err)
+	}
+
 	// The server stops partway through.
 	stop()
 	if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Queued {
@@ -388,6 +392,58 @@ func TestADownloadSurvivesARestart(t *testing.T) {
 	if got.Parts[0].SHA256 == "" || len(f.Media.Converts) != 2 {
 		t.Fatalf("after a restart: %+v, %d conversions", got, len(f.Media.Converts))
 	}
+}
+
+// Stop the worker after the encoder succeeds, while the transcoder
+// still has to publish and hash the completed file.
+type cancelAfterConvert struct {
+	*plantest.InstantMedia
+	cancel context.CancelFunc
+}
+
+func (m cancelAfterConvert) Convert(ctx context.Context, req media.ConvertRequest) error {
+	err := m.InstantMedia.Convert(ctx, req)
+	m.cancel()
+	return err
+}
+
+func TestStoppingAfterConversionLeavesOnlyTheQueuedDownload(t *testing.T) {
+	f := newFixture(t, 0)
+	run, cancel := context.WithCancel(ctx)
+	defer cancel()
+	f.Transcoder = mustTranscoder(t, cancelAfterConvert{f.Media, cancel}, 0)
+	f.dl = f.service(plantest.Discard{})
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	if err := f.dl.prepare(run, d.ID); !errors.Is(err, context.Canceled) {
+		t.Fatalf("stopping: %v", err)
+	}
+	if names, err := f.Transcoder.Downloads(); err != nil || len(names) != 0 {
+		t.Fatalf("unpublished conversion left on disk: %v, %v", names, err)
+	}
+	f.await(d.ID, Queued)
+	if err := f.dl.prepare(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.await(d.ID, Ready)
+}
+
+func TestConversionIsDiscardedWhenReadyCannotCommit(t *testing.T) {
+	f := newFixture(t, 0)
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	f.Exec(`CREATE TRIGGER reject_ready BEFORE UPDATE ON download WHEN NEW.state = 'ready'
+		BEGIN SELECT RAISE(ABORT, 'reject ready'); END`)
+	if err := f.dl.prepare(ctx, d.ID); err == nil || !strings.Contains(err.Error(), "reject ready") {
+		t.Fatalf("writing ready: %v", err)
+	}
+	if names, err := f.Transcoder.Downloads(); err != nil || len(names) != 0 {
+		t.Fatalf("unpublished conversion left on disk: %v, %v", names, err)
+	}
+	f.await(d.ID, Queued)
+	f.Exec("DROP TRIGGER reject_ready")
+	if err := f.dl.prepare(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.await(d.ID, Ready)
 }
 
 func TestAFailedDownloadSaysWhyAndRetries(t *testing.T) {
@@ -461,7 +517,8 @@ func TestAQueuedDownloadKeepsItsTracksWhenPreferencesChange(t *testing.T) {
 	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &change}); err != nil {
 		t.Fatal(err)
 	}
-	pref, err := f.playback().Preferred(ctx, f.currentViewer(), a.work)
+	viewer := f.currentViewer()
+	pref, err := f.dl.deps.Planner.Preferred(ctx, viewer, f.Detail(viewer, a.work))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -806,6 +863,9 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 	if first.Accelerator != plantest.QSV.Accelerator || retry.Accelerator != "" || retry.Video.Codec != media.H264 {
 		t.Fatalf("on the GPU %+v, then %+v", first, retry)
 	}
+	if !f.HasProblem("gpuFailed") {
+		t.Fatal("missing accelerator failure in the activity feed")
+	}
 	// Once ready, it reports the codec and encoder its file was made with.
 	if v, _ := d.Decision.Selected("video"); v.Codec != media.H264 || v.Video.Codec != media.H264 || v.Encoder != "CPU" {
 		t.Fatalf("ready, it reports %s by %q, want the H.264 the CPU encoded", v.Codec, v.Encoder)
@@ -873,9 +933,7 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
 	f.runner = r
 	f.dl = f.service(r)
-	for _, task := range f.dl.Tasks() {
-		r.Add(task)
-	}
+	r.AddGroups(f.dl.Tasks())
 	// All three are asked for before the runner starts, so they're in
 	// line when the first is prepared.
 	var last Status

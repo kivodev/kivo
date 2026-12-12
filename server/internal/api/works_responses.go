@@ -9,15 +9,15 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/media"
+	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/metadata"
-	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
 )
 
 // workDetail is a detail page on the wire. For each version it carries the
 // tracks the user's play would start with and the markers a play would have.
-func workDetail(d query.WorkDetail, tracks playback.Preferred, marks map[id.ID][]markers.Marker, v users.Viewer) gen.WorkDetail {
+func workDetail(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID][]markers.Marker, v users.Viewer) gen.WorkDetail {
 	out := gen.WorkDetail{
 		WorkSummary:   summary(d.Summary),
 		OriginalTitle: opt(d.OriginalTitle), SortTitle: opt(d.Summary.SortTitle), Overview: opt(d.Overview),
@@ -95,7 +95,7 @@ func setTrailers(out *gen.WorkDetail, trailers []query.Trailer) {
 // versions converts a detail page's versions. For an episode or a movie,
 // each version carries the tracks the user's play would start with and the
 // markers a play would have.
-func versions(d query.WorkDetail, tracks playback.Preferred, marks map[id.ID][]markers.Marker) []gen.Version {
+func versions(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID][]markers.Marker) []gen.Version {
 	out := []gen.Version{}
 	for _, ver := range d.Versions {
 		gv := version(ver, d.OriginalLanguage)

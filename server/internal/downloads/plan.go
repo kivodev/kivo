@@ -3,10 +3,12 @@ package downloads
 import (
 	"cmp"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -86,18 +88,30 @@ func (s *Service) plan(ctx context.Context, req mediaplan.Request, quality strin
 	return c, nil
 }
 
-// planRequest applies current preferences and returns the plan and its stored JSON.
-func (s *Service) planRequest(ctx context.Context, user users.User, r Request) (*mediaplan.Plan, string, error) {
+// planRequest gives new requests and explicit retries the same starting
+// state. Both use current preferences. A queued worker keeps that selection.
+func (s *Service) planRequest(ctx context.Context, user users.User, r Request, d *dbq.Download) (*mediaplan.Plan, error) {
 	c, err := s.plan(ctx, mediaplan.Request{
 		User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, r.Work),
 		Selection: mediaplan.Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
 		Input:     delivery.Input{Caps: r.Caps, Settings: r.Settings},
 	}, r.Quality)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	planned, err := s.encodeDelivery(ctx, c, nil)
-	return c, planned, err
+	if err != nil {
+		return nil, err
+	}
+	d.VersionID, d.Delivered = c.Version.ID, planned
+	d.QueuedAt = time.Now().UnixMilli()
+	d.Reason = sql.NullString{}
+	if c.Decision.Delivery == delivery.Conversion || s.deps.Planner.NeedsSubtitleExtraction(ctx, c) {
+		d.State, d.SettledAt = string(Queued), sql.NullInt64{}
+	} else {
+		d.State, d.SettledAt = string(Ready), sql.NullInt64{Int64: d.QueuedAt, Valid: true}
+	}
+	return c, nil
 }
 
 // replan decides a stored download again from what its device asked, for
@@ -196,19 +210,6 @@ func (s *Service) loadDelivery(ctx context.Context, d dbq.Download) (delivered, 
 		files[i] = f
 	}
 	return dl, files, nil
-}
-
-// needsPreparing reports whether the server must work on a download
-// before it's ready, either to convert it or to extract subtitles.
-func (s *Service) needsPreparing(ctx context.Context, c *mediaplan.Plan) bool {
-	return c.Decision.Delivery == delivery.Conversion || s.subtitlesToExtract(ctx, c)
-}
-
-// subtitlesToExtract reports whether a download needs its file's subtitles
-// extracted before it's ready. That's either its chosen subtitle or the
-// tracks it delivers as separate files.
-func (s *Service) subtitlesToExtract(ctx context.Context, c *mediaplan.Plan) bool {
-	return s.deps.Planner.SubtitleToExtract(ctx, c) || s.deps.Planner.ExternalSubtitlesToExtract(ctx, c)
 }
 
 // offlineTracks is a plan's tracks as an app plays its download offline. A

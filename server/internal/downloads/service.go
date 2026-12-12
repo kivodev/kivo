@@ -13,7 +13,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/auth"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/delivery"
@@ -23,7 +22,6 @@ import (
 	"github.com/mmcdole/kivo/internal/markers"
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/store"
-	"github.com/mmcdole/kivo/internal/subtitles"
 	"github.com/mmcdole/kivo/internal/tasks"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
@@ -54,9 +52,7 @@ type Deps struct {
 	Users      *users.Service
 	Events     *events.Bus
 	Catalog    *catalog.Catalog
-	Activity   *activity.Service
 	Transcoder *transcode.Transcoder
-	Subtitles  *subtitles.Service
 	Markers    *markers.Service
 	Tasks      tasks.Enqueuer
 }
@@ -268,22 +264,13 @@ func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r 
 	if same, ok := sameDownload(rows, r); ok {
 		return s.status(ctx, same)
 	}
-	c, planned, err := s.planRequest(ctx, user, r)
+	row := dbq.Download{ID: id.New(), UserID: p.User, SessionID: p.Session, WorkID: r.Work, Request: string(request)}
+	c, err := s.planRequest(ctx, user, r, &row)
 	if err != nil {
 		return Status{}, err
 	}
-	now := time.Now()
-	row := dbq.Download{
-		ID: id.New(), UserID: p.User, SessionID: p.Session, WorkID: r.Work, VersionID: c.Version.ID, Request: string(request), Delivered: planned,
-		State: string(Ready), CreatedAt: now.UnixMilli(), QueuedAt: now.UnixMilli(),
-	}
-	prepare := s.needsPreparing(ctx, c)
-	if prepare {
-		row.State = string(Queued)
-	} else {
-		row.SettledAt = sql.NullInt64{Int64: now.UnixMilli(), Valid: true}
-	}
-	stored, inserted, err := s.store(ctx, row, r, prepare)
+	row.CreatedAt = row.QueuedAt
+	stored, inserted, err := s.store(ctx, row, r)
 	if err != nil {
 		return Status{}, err
 	}
@@ -291,8 +278,8 @@ func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r 
 		return s.status(ctx, stored)
 	}
 	slog.InfoContext(ctx, "downloads: download", "work", r.Work, "version", c.Version.ID, "client", p.Name, "quality", c.Input.Quality.Name,
-		"delivery", c.Decision.Delivery, "summary", c.Decision.Summary(), "prepare", prepare)
-	if prepare {
+		"delivery", c.Decision.Delivery, "summary", c.Decision.Summary(), "prepare", State(row.State) == Queued)
+	if State(row.State) == Queued {
 		s.changed(p.User)
 	}
 	return s.status(ctx, row)
@@ -302,7 +289,7 @@ func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r 
 // it needs it, unless the same download was stored while this one was
 // planned. Writes take turns, so the first stored is the one, and it's
 // returned instead.
-func (s *Service) store(ctx context.Context, row dbq.Download, r Request, prepare bool) (stored dbq.Download, inserted bool, err error) {
+func (s *Service) store(ctx context.Context, row dbq.Download, r Request) (stored dbq.Download, inserted bool, err error) {
 	stored = row
 	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
@@ -320,7 +307,7 @@ func (s *Service) store(ctx context.Context, row dbq.Download, r Request, prepar
 		}); err != nil {
 			return err
 		}
-		if prepare {
+		if State(row.State) == Queued {
 			s.enqueue(tx, row.ID)
 		}
 		inserted = true
@@ -353,23 +340,16 @@ func (s *Service) Retry(ctx context.Context, p auth.Caller, v users.Viewer, down
 	if err != nil {
 		return Status{}, err
 	}
-	c, planned, err := s.planRequest(ctx, user, r)
+	c, err := s.planRequest(ctx, user, r, &d)
 	if err != nil {
 		return Status{}, err
 	}
-	now := time.Now().UnixMilli()
-	was := d.State
-	d.VersionID, d.Delivered, d.QueuedAt, d.State, d.SettledAt = c.Version.ID, planned, now, string(Ready), sql.NullInt64{Int64: now, Valid: true}
-	prepare := s.needsPreparing(ctx, c)
-	if prepare {
-		d.State, d.SettledAt = string(Queued), sql.NullInt64{}
-	}
-	d.Reason = sql.NullString{}
+	queued := State(d.State) == Queued
 	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		n, err := dbq.New(tx).ReplanDownload(ctx, dbq.ReplanDownloadParams{
-			ID: d.ID, Was: was, VersionID: d.VersionID, Delivered: d.Delivered, State: d.State, QueuedAt: d.QueuedAt, SettledAt: d.SettledAt,
+			ID: d.ID, Was: string(Failed), VersionID: d.VersionID, Delivered: d.Delivered, State: d.State, QueuedAt: d.QueuedAt, SettledAt: d.SettledAt,
 		})
-		if err == nil && n > 0 && prepare {
+		if err == nil && n > 0 && queued {
 			s.enqueue(tx, d.ID)
 		}
 		return err
@@ -378,7 +358,7 @@ func (s *Service) Retry(ctx context.Context, p auth.Caller, v users.Viewer, down
 		return Status{}, err
 	}
 	slog.InfoContext(ctx, "downloads: download retried", "work", d.WorkID, "delivery", c.Decision.Delivery)
-	if prepare {
+	if queued {
 		s.changed(p.User)
 	}
 	return s.status(ctx, d)
@@ -458,7 +438,7 @@ func (s *Service) status(ctx context.Context, d dbq.Download) (Status, error) {
 	}
 	if out.State == Queued || out.State == Preparing {
 		s.mu.Lock()
-		if p := s.preparing[d.ID]; p != nil {
+		if p := s.preparing[d.ID]; p != nil && !p.user.IsZero() {
 			out.State = Preparing
 			out.Progress, out.Remaining = p.progressLocked(time.Now())
 		} else {
@@ -489,8 +469,9 @@ func (s *Service) Delete(ctx context.Context, p auth.Caller, download id.ID) err
 	if prep != nil {
 		prep.removed = true
 		prep.cancel()
+	} else {
+		delete(s.attempts, d.ID)
 	}
-	delete(s.attempts, d.ID)
 	s.mu.Unlock()
 	if prep != nil {
 		select {
@@ -499,8 +480,5 @@ func (s *Service) Delete(ctx context.Context, p auth.Caller, download id.ID) err
 			return ctx.Err()
 		}
 	}
-	if err := s.deps.Transcoder.DeleteDownload(d.ID.String()); err != nil {
-		return err
-	}
-	return nil
+	return s.deps.Transcoder.DeleteDownload(d.ID.String())
 }

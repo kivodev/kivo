@@ -66,8 +66,7 @@ func New(d Deps, opt Options) (*Transcoder, error) {
 // containing start.
 // When the spec encodes video, Open waits for the job's first segment. An
 // accelerator that is busy or fails at the start is then reported here as
-// ErrAcceleratorFailed, and the playback package can open the stream again
-// in software.
+// ErrAcceleratorFailed so the planner can retry on the CPU.
 func (t *Transcoder) Open(ctx context.Context, s Spec, start time.Duration) (*Stream, error) {
 	plan, err := planSpec(s)
 	if err != nil {
@@ -112,8 +111,7 @@ var (
 	ErrUnsupported = errors.New("can't plan this rendition")
 	// ErrAcceleratorFailed means an accelerator reported busy or failed
 	// before a job's first segment. This package never switches
-	// accelerators. The playback package opens the stream's transcode again
-	// in software instead.
+	// accelerators. The planner owns the CPU retry for streams and downloads.
 	ErrAcceleratorFailed = errors.New("accelerator busy or failed before the first segment")
 	// ErrJobFailed means the stream's job failed. The source is corrupt,
 	// the rendition can't be made, or the encoder failed after the job's
@@ -139,7 +137,7 @@ type FileRef struct {
 	Keyframes []media.Keyframe
 }
 
-// Spec is what a stream's job makes. The playback package chooses it.
+// Spec describes the stream or download chosen by the media planner.
 type Spec struct {
 	File       FileRef
 	VideoTrack int

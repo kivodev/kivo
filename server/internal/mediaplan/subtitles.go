@@ -337,23 +337,39 @@ func (s *Planner) StoredSubtitles(ctx context.Context, f catalog.File, tracks []
 	return s.externalSubtitles(ctx, f, s.styledOf(ctx, f), tracks)
 }
 
-// RefreshSubtitles reads the results of subtitle extraction for a queued job.
-func (s *Planner) RefreshSubtitles(ctx context.Context, c *Plan) {
-	c.styled = s.styledOf(ctx, c.Files[0])
-}
-
-// ExternalSubtitlesToExtract reports whether a download delivers an
-// embedded subtitle track external, as a file that isn't ready yet, while the file's
-// subtitles aren't extracted. The download waits so every track comes
-// down with it. A track still missing after extraction couldn't be
-// extracted, and is left out.
-func (s *Planner) ExternalSubtitlesToExtract(ctx context.Context, c *Plan) bool {
+// NeedsSubtitleExtraction reports whether an offline copy must wait for
+// the selected subtitle or for embedded tracks offered as separate files.
+func (s *Planner) NeedsSubtitleExtraction(ctx context.Context, c *Plan) bool {
+	if s.selectedSubtitleMissing(ctx, c) {
+		return true
+	}
 	f := c.Files[0]
-	waits := slices.ContainsFunc(s.externalSubtitles(ctx, f, c.styled, c.Decision.Tracks), func(d ExternalSubtitle) bool {
+	waits := slices.ContainsFunc(s.ExternalSubtitles(ctx, c), func(d ExternalSubtitle) bool {
 		_, embedded := embeddedSubtitle(f, d.Track)
 		return embedded && !d.Ready
 	})
 	return waits && !c.styled.ok && !s.extractedAll(ctx, f)
+}
+
+// PrepareDownloadSubtitles refreshes the plan after extraction. Only the
+// selected subtitle is required. Other missing tracks can be left out.
+func (s *Planner) PrepareDownloadSubtitles(ctx context.Context, c *Plan) error {
+	f := c.Files[0]
+	err := s.deps.Subtitles.Prepare(ctx, f.ID)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	c.styled = s.styledOf(ctx, f)
+	if s.selectedSubtitleMissing(ctx, c) {
+		if err != nil {
+			return err
+		}
+		return fmt.Errorf("subtitle wasn't prepared: track %d of %s", c.Input.Source.Subtitle.Index, f.ID)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "downloads: some optional subtitles weren't extracted", "file", f.ID, "err", err)
+	}
+	return nil
 }
 
 // extractedAll reports whether a file's subtitle extraction has run and
@@ -366,13 +382,13 @@ func (s *Planner) extractedAll(ctx context.Context, f catalog.File) bool {
 	return ok
 }
 
-// SubtitleToExtract reports whether a download's subtitle isn't prepared
+// selectedSubtitleMissing reports whether a download's subtitle isn't prepared
 // yet. That applies to an embedded text track kept as a file or burned in,
 // and to a PGS track kept as a file. Subtitle files, a track the
 // conversion carries in its file or the client reads from the original,
 // and a burned-in PGS track are all read from the source, so they need
 // nothing.
-func (s *Planner) SubtitleToExtract(ctx context.Context, c *Plan) bool {
+func (s *Planner) selectedSubtitleMissing(ctx context.Context, c *Plan) bool {
 	sub := c.Input.Source.Subtitle
 	t, ok := c.Decision.Selected(media.Subtitle)
 	if sub == nil || !ok || sub.OwnFile || t.Delivery == delivery.Stream || t.Delivery == delivery.File ||

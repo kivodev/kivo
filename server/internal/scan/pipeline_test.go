@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/catalog/catalogtest"
 	"github.com/mmcdole/kivo/internal/config"
@@ -233,7 +234,7 @@ func newPipeline(t *testing.T, ffmpegBin, ffprobeBin string) *pipeline {
 	}
 	p := &pipeline{t: t, b: b, cat: b.Catalog, q: query.New(b.DB)}
 	runner := ffmpeg.New(ffmpegBin, ffprobeBin)
-	p.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Imager: runner, Settings: cfg, Events: events.NewBus(), Tasks: discard{}, CacheDir: t.TempDir(), ImageDir: t.TempDir()}, metadata.Options{})
+	p.meta = metadata.New(b.DB, metadata.Deps{Catalog: b.Catalog, Imager: runner, Settings: cfg, Events: events.NewBus(), Tasks: discard{}, Cache: cachedir.New(t.TempDir()), ImageDir: t.TempDir()}, metadata.Options{})
 	act := activity.New(b.DB, events.NewBus())
 	state := userstate.New(b.DB, userstate.Deps{Catalog: b.Catalog, Settings: cfg, Activity: act, Events: events.NewBus()})
 	p.id = identify.New(b.DB, identify.Deps{

@@ -5,15 +5,12 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
 	"github.com/mmcdole/kivo/internal/cachedir"
 	"github.com/mmcdole/kivo/internal/catalog"
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/disk"
 	"github.com/mmcdole/kivo/internal/egress"
 	"github.com/mmcdole/kivo/internal/events"
 	"github.com/mmcdole/kivo/internal/fault"
@@ -35,7 +32,6 @@ type Service struct {
 	deps Deps
 
 	imageCache string // cache/images
-	room       *disk.Room
 
 	fetcher *fetcher
 	video   *tmdb
@@ -49,9 +45,8 @@ type Deps struct {
 	Settings *config.Store
 	Events   *events.Bus
 	Tasks    tasks.Enqueuer
-	CacheDir string // the server's cache directory; artwork goes in its images folder
+	Cache    *cachedir.Cache
 	ImageDir string // data/images, where uploaded artwork's originals are kept
-	Room     *disk.Room
 	Problems activity.ProblemSink
 }
 
@@ -68,18 +63,12 @@ type Imager interface {
 
 // New returns the service.
 func New(db *store.DB, d Deps, opt Options) *Service {
-	room := d.Room
-	if room == nil {
-		room = &disk.Room{Dir: d.CacheDir}
-	}
 	f := newFetcher(db, egress.New(), d.Problems)
 	s := &Service{
 		db: db, q: dbq.New(db.Reader()), deps: d,
-		imageCache: filepath.Join(d.CacheDir, "images"),
-		room:       room,
+		imageCache: d.Cache.OpenDir("images"),
 		fetcher:    f,
 	}
-	_ = os.RemoveAll(filepath.Join(s.imageCache, cachedir.Temp))
 	s.video = newTMDb(f, opt.TMDbKey)
 	if opt.Audible {
 		s.books = newAudible(f)
