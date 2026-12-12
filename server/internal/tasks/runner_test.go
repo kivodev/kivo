@@ -1391,13 +1391,49 @@ func TestCountReadDuringRunCannotRefillCacheAfterItEnds(t *testing.T) {
 		h.window(6, 2)
 		h.start()
 		h.r.Enqueue("refresh", f.left[0])
-		go func() { _, _ = h.r.Tasks(context.Background()) }()
+		result := make(chan int, 1)
+		go func() {
+			all, err := h.r.Tasks(context.Background())
+			if err != nil {
+				t.Error(err)
+				result <- -1
+				return
+			}
+			result <- all[0].PendingCount
+		}()
 		synctest.Wait()
 		sleep(2 * time.Second)
 		close(wait)
 		synctest.Wait()
+		if got := <-result; got != 0 {
+			t.Fatalf("pending from overlapping read = %d, want 0", got)
+		}
 		if got := h.status("refresh").PendingCount; got != 0 {
 			t.Fatalf("pending after a stale read = %d, want 0", got)
+		}
+	})
+}
+
+func TestStatusAfterSkippingLastItem(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(2, time.Second)
+		last := f.left[1]
+		h := newHarness(t, f.task("refresh"))
+		h.window(6, 2)
+		h.start()
+		if err := h.r.Start(context.Background(), "refresh"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if err := h.r.Stop(context.Background(), "refresh", last); err != nil {
+			t.Fatal(err)
+		}
+		if got := h.status("refresh").Total; got != 2 {
+			t.Fatalf("total during run = %d, want 2", got)
+		}
+		sleep(2 * time.Second)
+		if s := h.status("refresh"); s.Running || s.PendingCount != 1 {
+			t.Fatalf("after skipping last item, want idle with 1 pending, got %+v", s)
 		}
 	})
 }

@@ -130,7 +130,7 @@ func (t *task) cancelRunLocked() *run {
 				it.cancel()
 			}
 		}
-		t.items.pass = nil
+		t.items.endPassLocked()
 	}
 	return t.endOpenLocked()
 }

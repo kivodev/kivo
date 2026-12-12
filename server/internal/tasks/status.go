@@ -71,16 +71,41 @@ func (r *Runner) Tasks(ctx context.Context) ([]Status, error) {
 // status builds one task's Status: its schedule, its last run, and the
 // progress of its Func in flight or its items.
 func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
-	now := time.Now()
-	var c counted
-	if t.items != nil {
-		var err error
-		c, err = r.count(ctx, t, now)
+	s, err := r.snapshot(ctx, t)
+	if err != nil {
+		return Status{}, err
+	}
+	if t.Wanted == nil || s.Next.IsZero() {
+		return s, nil
+	}
+	wanted, err := t.Wanted(ctx)
+	if !wanted {
+		s.Next = time.Time{}
+	}
+	return s, err
+}
+
+// Read the feature's counts outside the lock. If the work ended or was
+// retried during that read, use the new counts with the new runner state.
+func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
+	w := t.items
+	r.mu.Lock()
+	for w != nil && !time.Now().Before(w.counted.until) {
+		version := w.counted.version
+		r.mu.Unlock()
+		counts, err := w.readCounts(ctx)
 		if err != nil {
 			return Status{}, err
 		}
+		r.mu.Lock()
+		if w.counted.version == version {
+			counts.version = version
+			counts.until = time.Now().Add(countFor)
+			w.counted = counts
+		}
 	}
-	r.mu.Lock()
+	defer r.mu.Unlock()
+	now := time.Now()
 	s := Status{Task: t.Task, Last: t.last}
 	st := r.settings.Get()
 	switch t.Schedule.kind {
@@ -97,18 +122,10 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 		}
 	} else {
 		working := t.open != nil && t.items.pass != nil && r.canWorkLocked(t, now)
-		t.items.progressLocked(&s, c, working)
+		t.items.progressLocked(&s, working)
 		s.Running = s.Running || t.ending
 	}
-	r.mu.Unlock()
-	if t.Wanted == nil || s.Next.IsZero() {
-		return s, nil
-	}
-	wanted, err := t.Wanted(ctx)
-	if !wanted {
-		s.Next = time.Time{}
-	}
-	return s, err
+	return s, nil
 }
 
 // progressLocked fills in an Items task's Status. Unless the task is
@@ -117,21 +134,21 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 // otherwise the items in line or in flight. A count of one is left out, so
 // a single item shows only its step. With no count, progress is that of
 // the first item in flight, if it reports any.
-func (w *items) progressLocked(s *Status, c counted, working bool) {
+func (w *items) progressLocked(s *Status, working bool) {
 	inLine := len(w.queue.ids) + len(w.busy)
 	s.Running = inLine > 0 || working
 	if !w.Uncounted {
 		left := inLine
 		if working {
-			left = c.pending
+			left = w.counted.pending
 		} else {
-			s.PendingCount = c.pending
+			s.PendingCount = w.counted.pending
 		}
 		if total := w.settled + left; (working || left > 0) && total > 1 {
 			s.Done, s.Total = w.settled, total
 		}
 	}
-	s.Failures = c.failures
+	s.Failures = w.counted.failures
 	var first *item
 	for _, it := range w.busy {
 		if first == nil || it.started.Before(first.started) {
@@ -149,6 +166,7 @@ func (w *items) progressLocked(s *Status, c counted, working bool) {
 // counted caches a task's pending count and its number of failed items for
 // countFor.
 type counted struct {
+	version           uint64
 	until             time.Time
 	pending, failures int
 }
@@ -156,36 +174,23 @@ type counted struct {
 // Expire the snapshot at the end of a burst or on retry. An earlier
 // database read must not put its stale count back into the cache.
 func (w *items) invalidateCountsLocked() {
-	w.counted = counted{until: time.Now()}
+	w.counted = counted{version: w.counted.version + 1}
 }
 
-// count returns t's pending count and its number of failed items. A result is
-// reused for countFor.
-func (r *Runner) count(ctx context.Context, t *task, now time.Time) (counted, error) {
-	r.mu.Lock()
-	c := t.items.counted
-	r.mu.Unlock()
-	if now.Before(c.until) {
-		return c, nil
-	}
-	c = counted{until: now.Add(countFor)}
-	if !t.items.Uncounted {
+func (w *items) readCounts(ctx context.Context) (counted, error) {
+	var c counted
+	if !w.Uncounted {
 		var err error
-		if c.pending, err = t.items.pendingCount(ctx); err != nil {
+		if c.pending, err = w.pendingCount(ctx); err != nil {
 			return counted{}, err
 		}
 	}
-	if t.items.Failed != nil {
-		failed, err := t.items.Failed(ctx)
+	if w.Failed != nil {
+		failed, err := w.Failed(ctx)
 		if err != nil {
 			return counted{}, err
 		}
 		c.failures = len(failed)
 	}
-	r.mu.Lock()
-	if !t.items.counted.until.After(now) {
-		t.items.counted = c
-	}
-	r.mu.Unlock()
 	return c, nil
 }

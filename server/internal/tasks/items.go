@@ -158,18 +158,23 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 	}
 	if err != nil {
 		slog.Error("tasks: read what's left", "task", t.Name, "err", err)
-		w.pass = nil // a later tick begins another pass
+		w.endPassLocked() // a later tick begins another pass
 		return nil
 	}
 	list = slices.DeleteFunc(list, func(i id.ID) bool {
 		return p.skip[i] || (w.DoRequested == nil && (w.busy[i] != nil || w.queue.present[i]))
 	})
 	if len(list) == 0 {
-		w.pass = nil
+		w.endPassLocked()
 		return t.endOpenLocked()
 	}
 	p.remaining = list
 	return nil
+}
+
+func (w *items) endPassLocked() {
+	w.pass = nil
+	w.invalidateCountsLocked()
 }
 
 func (w *items) preparePassLocked() {
@@ -214,7 +219,7 @@ func (r *Runner) do(t *task, it *item) {
 	} else if settled {
 		w.settled++
 	}
-	if len(w.busy) == 0 && len(w.queue.ids) == 0 && (w.pass == nil || len(w.pass.remaining) == 0) {
+	if w.pass == nil && len(w.busy) == 0 && len(w.queue.ids) == 0 {
 		w.invalidateCountsLocked()
 	}
 	r.startRequestedLocked(t)
