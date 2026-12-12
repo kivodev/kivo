@@ -259,6 +259,20 @@ final enum class watch.kivo.player.core.session/OfferRead : kotlin/Enum<watch.ki
     final fun values(): kotlin/Array<watch.kivo.player.core.session/OfferRead> // watch.kivo.player.core.session/OfferRead.values|values#static(){}[0]
 }
 
+final enum class watch.kivo.player.core.session/SearchCategory : kotlin/Enum<watch.kivo.player.core.session/SearchCategory> { // watch.kivo.player.core.session/SearchCategory|null[0]
+    enum entry Books // watch.kivo.player.core.session/SearchCategory.Books|null[0]
+    enum entry Episodes // watch.kivo.player.core.session/SearchCategory.Episodes|null[0]
+    enum entry Movies // watch.kivo.player.core.session/SearchCategory.Movies|null[0]
+    enum entry Shows // watch.kivo.player.core.session/SearchCategory.Shows|null[0]
+    enum entry Videos // watch.kivo.player.core.session/SearchCategory.Videos|null[0]
+
+    final val entries // watch.kivo.player.core.session/SearchCategory.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<watch.kivo.player.core.session/SearchCategory> // watch.kivo.player.core.session/SearchCategory.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): watch.kivo.player.core.session/SearchCategory // watch.kivo.player.core.session/SearchCategory.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<watch.kivo.player.core.session/SearchCategory> // watch.kivo.player.core.session/SearchCategory.values|values#static(){}[0]
+}
+
 final enum class watch.kivo.player.core.settings/DownloadQuality : kotlin/Enum<watch.kivo.player.core.settings/DownloadQuality> { // watch.kivo.player.core.settings/DownloadQuality|null[0]
     enum entry High // watch.kivo.player.core.settings/DownloadQuality.High|null[0]
     enum entry Original // watch.kivo.player.core.settings/DownloadQuality.Original|null[0]
@@ -1352,6 +1366,7 @@ final class watch.kivo.player.core.catalog/RuleDraft { // watch.kivo.player.core
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.catalog/RuleDraft.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.catalog/RuleDraft.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.catalog/RuleDraft.toString|toString(){}[0]
+    final fun togglingValue(kotlin/String): watch.kivo.player.core.catalog/RuleDraft // watch.kivo.player.core.catalog/RuleDraft.togglingValue|togglingValue(kotlin.String){}[0]
     final fun withField(watch.kivo.player.api.models/WorkField): watch.kivo.player.core.catalog/RuleDraft // watch.kivo.player.core.catalog/RuleDraft.withField|withField(watch.kivo.player.api.models.WorkField){}[0]
     final fun withOp(watch.kivo.player.api.models/WorkFieldOp): watch.kivo.player.core.catalog/RuleDraft // watch.kivo.player.core.catalog/RuleDraft.withOp|withOp(watch.kivo.player.api.models.WorkFieldOp){}[0]
     final fun withValues(kotlin.collections/List<kotlin/String>): watch.kivo.player.core.catalog/RuleDraft // watch.kivo.player.core.catalog/RuleDraft.withValues|withValues(kotlin.collections.List<kotlin.String>){}[0]
@@ -1390,6 +1405,8 @@ final class watch.kivo.player.core.catalog/SmartListDraft { // watch.kivo.player
         final fun <get-maxWorks>(): kotlin/Int? // watch.kivo.player.core.catalog/SmartListDraft.maxWorks.<get-maxWorks>|<get-maxWorks>(){}[0]
     final val name // watch.kivo.player.core.catalog/SmartListDraft.name|{}name[0]
         final fun <get-name>(): kotlin/String // watch.kivo.player.core.catalog/SmartListDraft.name.<get-name>|<get-name>(){}[0]
+    final val previewQuery // watch.kivo.player.core.catalog/SmartListDraft.previewQuery|{}previewQuery[0]
+        final fun <get-previewQuery>(): watch.kivo.player.api.models/WorkQuery? // watch.kivo.player.core.catalog/SmartListDraft.previewQuery.<get-previewQuery>|<get-previewQuery>(){}[0]
     final val query // watch.kivo.player.core.catalog/SmartListDraft.query|{}query[0]
         final fun <get-query>(): watch.kivo.player.api.models/WorkQuery // watch.kivo.player.core.catalog/SmartListDraft.query.<get-query>|<get-query>(){}[0]
     final val rules // watch.kivo.player.core.catalog/SmartListDraft.rules|{}rules[0]
@@ -1417,9 +1434,24 @@ final class watch.kivo.player.core.catalog/SmartListDraft { // watch.kivo.player
     final fun removingRule(kotlin/String): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.removingRule|removingRule(kotlin.String){}[0]
     final fun rule(kotlin/String): watch.kivo.player.core.catalog/RuleDraft? // watch.kivo.player.core.catalog/SmartListDraft.rule|rule(kotlin.String){}[0]
     final fun showing(kotlin.collections/List<watch.kivo.player.api.models/WorkKind>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.showing|showing(kotlin.collections.List<watch.kivo.player.api.models.WorkKind>){}[0]
+    final fun sortChoices(kotlin.collections/List<watch.kivo.player.api.models/WorkField>): kotlin.collections/List<watch.kivo.player.core.catalog/SmartListSort> // watch.kivo.player.core.catalog/SmartListDraft.sortChoices|sortChoices(kotlin.collections.List<watch.kivo.player.api.models.WorkField>){}[0]
+    final fun sortTag(kotlin.collections/List<watch.kivo.player.api.models/WorkField>): kotlin/String // watch.kivo.player.core.catalog/SmartListDraft.sortTag|sortTag(kotlin.collections.List<watch.kivo.player.api.models.WorkField>){}[0]
     final fun sorted(kotlin.collections/List<watch.kivo.player.api.models/SortKey>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.sorted|sorted(kotlin.collections.List<watch.kivo.player.api.models.SortKey>){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.catalog/SmartListDraft.toString|toString(){}[0]
+    final fun togglingKind(watch.kivo.player.api.models/WorkKind, kotlin.collections/List<watch.kivo.player.api.models/WorkKind>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.togglingKind|togglingKind(watch.kivo.player.api.models.WorkKind;kotlin.collections.List<watch.kivo.player.api.models.WorkKind>){}[0]
+    final fun togglingLibrary(kotlin/String): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.togglingLibrary|togglingLibrary(kotlin.String){}[0]
     final fun withGroupMatch(kotlin/String, watch.kivo.player.api.models/RuleGroupMatch): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.withGroupMatch|withGroupMatch(kotlin.String;watch.kivo.player.api.models.RuleGroupMatch){}[0]
+}
+
+final class watch.kivo.player.core.catalog/SmartListSort { // watch.kivo.player.core.catalog/SmartListSort|null[0]
+    final val direction // watch.kivo.player.core.catalog/SmartListSort.direction|{}direction[0]
+        final fun <get-direction>(): watch.kivo.player.api.models/SortDirection // watch.kivo.player.core.catalog/SmartListSort.direction.<get-direction>|<get-direction>(){}[0]
+    final val field // watch.kivo.player.core.catalog/SmartListSort.field|{}field[0]
+        final fun <get-field>(): watch.kivo.player.api.models/WorkField? // watch.kivo.player.core.catalog/SmartListSort.field.<get-field>|<get-field>(){}[0]
+    final val key // watch.kivo.player.core.catalog/SmartListSort.key|{}key[0]
+        final fun <get-key>(): watch.kivo.player.api.models/SortKey // watch.kivo.player.core.catalog/SmartListSort.key.<get-key>|<get-key>(){}[0]
+    final val tag // watch.kivo.player.core.catalog/SmartListSort.tag|{}tag[0]
+        final fun <get-tag>(): kotlin/String // watch.kivo.player.core.catalog/SmartListSort.tag.<get-tag>|<get-tag>(){}[0]
 }
 
 final class watch.kivo.player.core.display/StreamContainer { // watch.kivo.player.core.display/StreamContainer|null[0]
@@ -2443,6 +2475,14 @@ final class watch.kivo.player.core.session/LibraryGridState { // watch.kivo.play
     final fun toString(): kotlin/String // watch.kivo.player.core.session/LibraryGridState.toString|toString(){}[0]
 }
 
+final class watch.kivo.player.core.session/LibrarySearch { // watch.kivo.player.core.session/LibrarySearch|null[0]
+    final val states // watch.kivo.player.core.session/LibrarySearch.states|{}states[0]
+        final fun <get-states>(): kotlinx.coroutines.flow/Flow<watch.kivo.player.core.session/SearchState> // watch.kivo.player.core.session/LibrarySearch.states.<get-states>|<get-states>(){}[0]
+
+    final fun retry() // watch.kivo.player.core.session/LibrarySearch.retry|retry(){}[0]
+    final fun setQuery(kotlin/String) // watch.kivo.player.core.session/LibrarySearch.setQuery|setQuery(kotlin.String){}[0]
+}
+
 final class watch.kivo.player.core.session/PlaybackOptions { // watch.kivo.player.core.session/PlaybackOptions|null[0]
     final val audioTracks // watch.kivo.player.core.session/PlaybackOptions.audioTracks|{}audioTracks[0]
         final fun <get-audioTracks>(): kotlin.collections/List<watch.kivo.player.api.models/Track> // watch.kivo.player.core.session/PlaybackOptions.audioTracks.<get-audioTracks>|<get-audioTracks>(){}[0]
@@ -2533,6 +2573,43 @@ final class watch.kivo.player.core.session/ScrubPreviews { // watch.kivo.player.
     final fun toString(): kotlin/String // watch.kivo.player.core.session/ScrubPreviews.toString|toString(){}[0]
 }
 
+final class watch.kivo.player.core.session/SearchAnswer { // watch.kivo.player.core.session/SearchAnswer|null[0]
+    final val problem // watch.kivo.player.core.session/SearchAnswer.problem|{}problem[0]
+        final fun <get-problem>(): watch.kivo.player.core/RequestProblem? // watch.kivo.player.core.session/SearchAnswer.problem.<get-problem>|<get-problem>(){}[0]
+    final val query // watch.kivo.player.core.session/SearchAnswer.query|{}query[0]
+        final fun <get-query>(): kotlin/String // watch.kivo.player.core.session/SearchAnswer.query.<get-query>|<get-query>(){}[0]
+    final val results // watch.kivo.player.core.session/SearchAnswer.results|{}results[0]
+        final fun <get-results>(): watch.kivo.player.api.models/SearchResults? // watch.kivo.player.core.session/SearchAnswer.results.<get-results>|<get-results>(){}[0]
+    final val rows // watch.kivo.player.core.session/SearchAnswer.rows|{}rows[0]
+        final fun <get-rows>(): kotlin.collections/List<watch.kivo.player.core.session/SearchRow> // watch.kivo.player.core.session/SearchAnswer.rows.<get-rows>|<get-rows>(){}[0]
+}
+
+final class watch.kivo.player.core.session/SearchRow { // watch.kivo.player.core.session/SearchRow|null[0]
+    final val category // watch.kivo.player.core.session/SearchRow.category|{}category[0]
+        final fun <get-category>(): watch.kivo.player.core.session/SearchCategory // watch.kivo.player.core.session/SearchRow.category.<get-category>|<get-category>(){}[0]
+    final val works // watch.kivo.player.core.session/SearchRow.works|{}works[0]
+        final fun <get-works>(): kotlin.collections/List<watch.kivo.player.api.models/WorkSummary> // watch.kivo.player.core.session/SearchRow.works.<get-works>|<get-works>(){}[0]
+}
+
+final class watch.kivo.player.core.session/SearchState { // watch.kivo.player.core.session/SearchState|null[0]
+    constructor <init>(kotlin/String, watch.kivo.player.core.session/SearchAnswer? = ..., kotlin/Boolean = ...) // watch.kivo.player.core.session/SearchState.<init>|<init>(kotlin.String;watch.kivo.player.core.session.SearchAnswer?;kotlin.Boolean){}[0]
+
+    final val answer // watch.kivo.player.core.session/SearchState.answer|{}answer[0]
+        final fun <get-answer>(): watch.kivo.player.core.session/SearchAnswer? // watch.kivo.player.core.session/SearchState.answer.<get-answer>|<get-answer>(){}[0]
+    final val query // watch.kivo.player.core.session/SearchState.query|{}query[0]
+        final fun <get-query>(): kotlin/String // watch.kivo.player.core.session/SearchState.query.<get-query>|<get-query>(){}[0]
+    final val searching // watch.kivo.player.core.session/SearchState.searching|{}searching[0]
+        final fun <get-searching>(): kotlin/Boolean // watch.kivo.player.core.session/SearchState.searching.<get-searching>|<get-searching>(){}[0]
+
+    final fun component1(): kotlin/String // watch.kivo.player.core.session/SearchState.component1|component1(){}[0]
+    final fun component2(): watch.kivo.player.core.session/SearchAnswer? // watch.kivo.player.core.session/SearchState.component2|component2(){}[0]
+    final fun component3(): kotlin/Boolean // watch.kivo.player.core.session/SearchState.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., watch.kivo.player.core.session/SearchAnswer? = ..., kotlin/Boolean = ...): watch.kivo.player.core.session/SearchState // watch.kivo.player.core.session/SearchState.copy|copy(kotlin.String;watch.kivo.player.core.session.SearchAnswer?;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/SearchState.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/SearchState.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // watch.kivo.player.core.session/SearchState.toString|toString(){}[0]
+}
+
 final class watch.kivo.player.core.session/SessionAccount { // watch.kivo.player.core.session/SessionAccount|null[0]
     final suspend fun changePassword(kotlin/String, kotlin/String, kotlin/Boolean): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionAccount.changePassword|changePassword(kotlin.String;kotlin.String;kotlin.Boolean){}[0]
     final suspend fun currentUser(): watch.kivo.player.api.models/CurrentUser // watch.kivo.player.core.session/SessionAccount.currentUser|currentUser(){}[0]
@@ -2583,6 +2660,8 @@ final class watch.kivo.player.core.session/SessionDownloads { // watch.kivo.play
 final class watch.kivo.player.core.session/SessionLibrary { // watch.kivo.player.core.session/SessionLibrary|null[0]
     final val marks // watch.kivo.player.core.session/SessionLibrary.marks|{}marks[0]
         final fun <get-marks>(): watch.kivo.player.core.session/WorkMarks // watch.kivo.player.core.session/SessionLibrary.marks.<get-marks>|<get-marks>(){}[0]
+    final val smartListEditor // watch.kivo.player.core.session/SessionLibrary.smartListEditor|{}smartListEditor[0]
+        final fun <get-smartListEditor>(): watch.kivo.player.core.session/SmartListEditor // watch.kivo.player.core.session/SessionLibrary.smartListEditor.<get-smartListEditor>|<get-smartListEditor>(){}[0]
 
     final fun bookSeries(kotlin/String): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<watch.kivo.player.api.models/BookSeries>> // watch.kivo.player.core.session/SessionLibrary.bookSeries|bookSeries(kotlin.String){}[0]
     final fun children(kotlin/String): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<kotlin.collections/List<watch.kivo.player.api.models/WorkSummary>>> // watch.kivo.player.core.session/SessionLibrary.children|children(kotlin.String){}[0]
@@ -2600,6 +2679,7 @@ final class watch.kivo.player.core.session/SessionLibrary { // watch.kivo.player
     final fun pagedListWorks(kotlin/String, kotlin.collections/List<watch.kivo.player.api.models/WorkKind>?, kotlin/Long = ...): watch.kivo.player.core.session/GridPager // watch.kivo.player.core.session/SessionLibrary.pagedListWorks|pagedListWorks(kotlin.String;kotlin.collections.List<watch.kivo.player.api.models.WorkKind>?;kotlin.Long){}[0]
     final fun person(kotlin/String): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<watch.kivo.player.api.models/Person>> // watch.kivo.player.core.session/SessionLibrary.person|person(kotlin.String){}[0]
     final fun rereadLibraries() // watch.kivo.player.core.session/SessionLibrary.rereadLibraries|rereadLibraries(){}[0]
+    final fun searchScreen(kotlin/String, kotlin/Int?, kotlin/Boolean): watch.kivo.player.core.session/LibrarySearch // watch.kivo.player.core.session/SessionLibrary.searchScreen|searchScreen(kotlin.String;kotlin.Int?;kotlin.Boolean){}[0]
     final fun work(kotlin/String): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<watch.kivo.player.api.models/WorkDetail>> // watch.kivo.player.core.session/SessionLibrary.work|work(kotlin.String){}[0]
     final fun workPage(kotlin/String, watch.kivo.player.api.models/WorkSummary? = ..., watch.kivo.player.core.catalog/SeasonRef? = ...): watch.kivo.player.core.session/WorkPage // watch.kivo.player.core.session/SessionLibrary.workPage|workPage(kotlin.String;watch.kivo.player.api.models.WorkSummary?;watch.kivo.player.core.catalog.SeasonRef?){}[0]
     final suspend fun addToList(kotlin/String, kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionLibrary.addToList|addToList(kotlin.String;kotlin.String){}[0]
@@ -2688,6 +2768,22 @@ final class watch.kivo.player.core.session/SignedInDevice { // watch.kivo.player
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/SignedInDevice.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/SignedInDevice.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.session/SignedInDevice.toString|toString(){}[0]
+}
+
+final class watch.kivo.player.core.session/SmartListEditor { // watch.kivo.player.core.session/SmartListEditor|null[0]
+    final suspend fun count(watch.kivo.player.api.models/WorkQuery): kotlin/Int // watch.kivo.player.core.session/SmartListEditor.count|count(watch.kivo.player.api.models.WorkQuery){}[0]
+    final suspend fun load(kotlin/String, watch.kivo.player.api.models/WorkQuery?): watch.kivo.player.core.session/SmartListStart // watch.kivo.player.core.session/SmartListEditor.load|load(kotlin.String;watch.kivo.player.api.models.WorkQuery?){}[0]
+    final suspend fun save(kotlin/String?, watch.kivo.player.core.catalog/SmartListDraft): watch.kivo.player.core/Done<watch.kivo.player.api.models/WorkList>? // watch.kivo.player.core.session/SmartListEditor.save|save(kotlin.String?;watch.kivo.player.core.catalog.SmartListDraft){}[0]
+    final suspend fun values(kotlin/String, kotlin/String): kotlin.collections/List<watch.kivo.player.api.models/WorkFieldValue> // watch.kivo.player.core.session/SmartListEditor.values|values(kotlin.String;kotlin.String){}[0]
+}
+
+final class watch.kivo.player.core.session/SmartListStart { // watch.kivo.player.core.session/SmartListStart|null[0]
+    final val draft // watch.kivo.player.core.session/SmartListStart.draft|{}draft[0]
+        final fun <get-draft>(): watch.kivo.player.core.catalog/SmartListDraft? // watch.kivo.player.core.session/SmartListStart.draft.<get-draft>|<get-draft>(){}[0]
+    final val fields // watch.kivo.player.core.session/SmartListStart.fields|{}fields[0]
+        final fun <get-fields>(): kotlin.collections/List<watch.kivo.player.api.models/WorkField> // watch.kivo.player.core.session/SmartListStart.fields.<get-fields>|<get-fields>(){}[0]
+    final val refusal // watch.kivo.player.core.session/SmartListStart.refusal|{}refusal[0]
+        final fun <get-refusal>(): watch.kivo.player.core.catalog/SmartListRefusal? // watch.kivo.player.core.session/SmartListStart.refusal.<get-refusal>|<get-refusal>(){}[0]
 }
 
 final class watch.kivo.player.core.session/VideoPlayer { // watch.kivo.player.core.session/VideoPlayer|null[0]
@@ -3321,6 +3417,8 @@ final object watch.kivo.player.core.catalog/SmartLists { // watch.kivo.player.co
     final fun draft(kotlin/String, watch.kivo.player.api.models/WorkQuery?, kotlin.collections/List<watch.kivo.player.api.models/WorkField>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartLists.draft|draft(kotlin.String;watch.kivo.player.api.models.WorkQuery?;kotlin.collections.List<watch.kivo.player.api.models.WorkField>){}[0]
     final fun isPeriod(kotlin/String): kotlin/Boolean // watch.kivo.player.core.catalog/SmartLists.isPeriod|isPeriod(kotlin.String){}[0]
     final fun nameKey(kotlin/String, kotlin/String): kotlin/String // watch.kivo.player.core.catalog/SmartLists.nameKey|nameKey(kotlin.String;kotlin.String){}[0]
+    final fun offeredFields(kotlin.collections/List<watch.kivo.player.api.models/WorkField>, kotlin.collections/List<watch.kivo.player.api.models/WorkKind>, kotlin/String?): kotlin.collections/List<watch.kivo.player.api.models/WorkField> // watch.kivo.player.core.catalog/SmartLists.offeredFields|offeredFields(kotlin.collections.List<watch.kivo.player.api.models.WorkField>;kotlin.collections.List<watch.kivo.player.api.models.WorkKind>;kotlin.String?){}[0]
+    final fun offeredKinds(kotlin.collections/List<watch.kivo.player.api.models/WorkField>): kotlin.collections/List<watch.kivo.player.api.models/WorkKind> // watch.kivo.player.core.catalog/SmartLists.offeredKinds|offeredKinds(kotlin.collections.List<watch.kivo.player.api.models.WorkField>){}[0]
     final fun period(kotlin/String, kotlin/String): kotlin/String // watch.kivo.player.core.catalog/SmartLists.period|period(kotlin.String;kotlin.String){}[0]
     final fun periodAmount(kotlin/String): kotlin/String // watch.kivo.player.core.catalog/SmartLists.periodAmount|periodAmount(kotlin.String){}[0]
     final fun periodUnit(kotlin/String?): kotlin/String // watch.kivo.player.core.catalog/SmartLists.periodUnit|periodUnit(kotlin.String?){}[0]

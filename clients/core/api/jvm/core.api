@@ -760,6 +760,7 @@ public final class watch/kivo/player/core/catalog/RuleDraft {
 	public fun hashCode ()I
 	public final fun isComplete ()Z
 	public fun toString ()Ljava/lang/String;
+	public final fun togglingValue (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/RuleDraft;
 	public final fun withField (Lwatch/kivo/player/api/models/WorkField;)Lwatch/kivo/player/core/catalog/RuleDraft;
 	public final fun withOp (Lwatch/kivo/player/api/models/WorkFieldOp;)Lwatch/kivo/player/core/catalog/RuleDraft;
 	public final fun withValues (Ljava/util/List;)Lwatch/kivo/player/core/catalog/RuleDraft;
@@ -801,6 +802,7 @@ public final class watch/kivo/player/core/catalog/SmartListDraft {
 	public final fun getMatch ()Lwatch/kivo/player/api/models/RuleGroupMatch;
 	public final fun getMaxWorks ()Ljava/lang/Integer;
 	public final fun getName ()Ljava/lang/String;
+	public final fun getPreviewQuery ()Lwatch/kivo/player/api/models/WorkQuery;
 	public final fun getQuery ()Lwatch/kivo/player/api/models/WorkQuery;
 	public final fun getRules ()Ljava/util/List;
 	public final fun getSort ()Ljava/util/List;
@@ -812,8 +814,12 @@ public final class watch/kivo/player/core/catalog/SmartListDraft {
 	public final fun removingRule (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun rule (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/RuleDraft;
 	public final fun showing (Ljava/util/List;)Lwatch/kivo/player/core/catalog/SmartListDraft;
+	public final fun sortChoices (Ljava/util/List;)Ljava/util/List;
+	public final fun sortTag (Ljava/util/List;)Ljava/lang/String;
 	public final fun sorted (Ljava/util/List;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public fun toString ()Ljava/lang/String;
+	public final fun togglingKind (Lwatch/kivo/player/api/models/WorkKind;Ljava/util/List;)Lwatch/kivo/player/core/catalog/SmartListDraft;
+	public final fun togglingLibrary (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun withGroupMatch (Ljava/lang/String;Lwatch/kivo/player/api/models/RuleGroupMatch;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 }
 
@@ -825,6 +831,13 @@ public final class watch/kivo/player/core/catalog/SmartListRefusal : java/lang/E
 	public static fun values ()[Lwatch/kivo/player/core/catalog/SmartListRefusal;
 }
 
+public final class watch/kivo/player/core/catalog/SmartListSort {
+	public final fun getDirection ()Lwatch/kivo/player/api/models/SortDirection;
+	public final fun getField ()Lwatch/kivo/player/api/models/WorkField;
+	public final fun getKey ()Lwatch/kivo/player/api/models/SortKey;
+	public final fun getTag ()Ljava/lang/String;
+}
+
 public final class watch/kivo/player/core/catalog/SmartLists {
 	public static final field INSTANCE Lwatch/kivo/player/core/catalog/SmartLists;
 	public static final field LIBRARY_FIELD Ljava/lang/String;
@@ -834,6 +847,8 @@ public final class watch/kivo/player/core/catalog/SmartLists {
 	public final fun draft (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Ljava/util/List;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun isPeriod (Ljava/lang/String;)Z
 	public final fun nameKey (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+	public final fun offeredFields (Ljava/util/List;Ljava/util/List;Ljava/lang/String;)Ljava/util/List;
+	public final fun offeredKinds (Ljava/util/List;)Ljava/util/List;
 	public final fun period (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 	public final fun periodAmount (Ljava/lang/String;)Ljava/lang/String;
 	public final fun periodUnit (Ljava/lang/String;)Ljava/lang/String;
@@ -2364,6 +2379,12 @@ public final class watch/kivo/player/core/session/LibraryGridState {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class watch/kivo/player/core/session/LibrarySearch {
+	public final fun getStates ()Lkotlinx/coroutines/flow/Flow;
+	public final fun retry ()V
+	public final fun setQuery (Ljava/lang/String;)V
+}
+
 public abstract interface class watch/kivo/player/core/session/LinkProgress {
 }
 
@@ -2519,6 +2540,45 @@ public final class watch/kivo/player/core/session/ScrubPreviews {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class watch/kivo/player/core/session/SearchAnswer {
+	public final fun getProblem ()Lwatch/kivo/player/core/RequestProblem;
+	public final fun getQuery ()Ljava/lang/String;
+	public final fun getResults ()Lwatch/kivo/player/api/models/SearchResults;
+	public final fun getRows ()Ljava/util/List;
+}
+
+public final class watch/kivo/player/core/session/SearchCategory : java/lang/Enum {
+	public static final field Books Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field Episodes Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field Movies Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field Shows Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field Videos Lwatch/kivo/player/core/session/SearchCategory;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lwatch/kivo/player/core/session/SearchCategory;
+	public static fun values ()[Lwatch/kivo/player/core/session/SearchCategory;
+}
+
+public final class watch/kivo/player/core/session/SearchRow {
+	public final fun getCategory ()Lwatch/kivo/player/core/session/SearchCategory;
+	public final fun getWorks ()Ljava/util/List;
+}
+
+public final class watch/kivo/player/core/session/SearchState {
+	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Lwatch/kivo/player/core/session/SearchAnswer;
+	public final fun component3 ()Z
+	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;Z)Lwatch/kivo/player/core/session/SearchState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SearchState;Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZILjava/lang/Object;)Lwatch/kivo/player/core/session/SearchState;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAnswer ()Lwatch/kivo/player/core/session/SearchAnswer;
+	public final fun getQuery ()Ljava/lang/String;
+	public final fun getSearching ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class watch/kivo/player/core/session/SessionAccount {
 	public static final field Companion Lwatch/kivo/player/core/session/SessionAccount$Companion;
 	public static final field MIN_PASSWORD_LENGTH I
@@ -2573,6 +2633,7 @@ public final class watch/kivo/player/core/session/SessionLibrary {
 	public final fun createSmartList (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun deleteList (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getMarks ()Lwatch/kivo/player/core/session/WorkMarks;
+	public final fun getSmartListEditor ()Lwatch/kivo/player/core/session/SmartListEditor;
 	public final fun home ()Lkotlinx/coroutines/flow/Flow;
 	public final fun home (Lwatch/kivo/player/api/models/HomeRowKind;)Lkotlinx/coroutines/flow/Flow;
 	public final fun homeRows ()Lkotlinx/coroutines/flow/Flow;
@@ -2595,6 +2656,7 @@ public final class watch/kivo/player/core/session/SessionLibrary {
 	public final fun rereadLibraries ()V
 	public final fun resetHomeRows (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun search (Ljava/lang/String;Ljava/lang/Integer;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun searchScreen (Ljava/lang/String;Ljava/lang/Integer;Z)Lwatch/kivo/player/core/session/LibrarySearch;
 	public final fun setHomeRows (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setListSort (Ljava/lang/String;Lwatch/kivo/player/api/models/ListSort;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setPlayed (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2662,6 +2724,19 @@ public final class watch/kivo/player/core/session/SignedInDevice {
 	public final fun getPlatform ()Lwatch/kivo/player/api/models/ClientPlatform;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/session/SmartListEditor {
+	public final fun count (Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun load (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun save (Ljava/lang/String;Lwatch/kivo/player/core/catalog/SmartListDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun values (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class watch/kivo/player/core/session/SmartListStart {
+	public final fun getDraft ()Lwatch/kivo/player/core/catalog/SmartListDraft;
+	public final fun getFields ()Ljava/util/List;
+	public final fun getRefusal ()Lwatch/kivo/player/core/catalog/SmartListRefusal;
 }
 
 public final class watch/kivo/player/core/session/VideoPlayer {

@@ -6,7 +6,6 @@ import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.RuleGroupMatch
 import watch.kivo.player.api.models.SortKey
 import watch.kivo.player.api.models.WorkField
-import watch.kivo.player.api.models.WorkFieldType
 import watch.kivo.player.api.models.WorkFieldValue
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
@@ -19,22 +18,14 @@ import watch.kivo.player.core.catalog.SmartListRefusal
 import watch.kivo.player.core.catalog.SmartLists
 import watch.kivo.player.core.session.KivoSession
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-
-/** How long the rules or a value search rest before they're read. */
-internal const val READ_DELAY_MS = 350L
-
-/** The field types this app can edit. */
-private val FieldTypes = setOf(WorkFieldType.Choice, WorkFieldType.Set, WorkFieldType.Person, WorkFieldType.Number, WorkFieldType.Date, WorkFieldType.Text)
 
 /** Where the builder is: its form, or a page the form opened. */
 sealed interface BuilderPage {
@@ -77,7 +68,6 @@ data class BuilderUiState(
  * [listId] on its saved query. The live count follows the complete rules a
  * moment after they stop changing.
  */
-@OptIn(FlowPreview::class)
 class SmartListBuilderViewModel(
     private val session: KivoSession,
     private val listId: String?,
@@ -93,17 +83,17 @@ class SmartListBuilderViewModel(
             session.library.libraries().collect { load -> load.getOrNull()?.let { read -> mutable.update { it.copy(libraries = read) } } }
         }
         viewModelScope.launch {
-            mutable.map { it.draft?.query }.distinctUntilChanged().debounce(READ_DELAY_MS).collectLatest(::count)
+            mutable.map { it.draft?.previewQuery }.distinctUntilChanged().collectLatest(::count)
         }
     }
 
     private suspend fun count(query: WorkQuery?) {
-        if (query == null || query.kinds.isEmpty()) {
+        if (query == null) {
             mutable.update { it.copy(matching = null, matchingProblem = null) }
             return
         }
         try {
-            val total = session.library.countMatching(query)
+            val total = session.library.smartListEditor.count(query)
             mutable.update { it.copy(matching = total, matchingProblem = null) }
         } catch (e: CancellationException) {
             throw e
@@ -116,13 +106,10 @@ class SmartListBuilderViewModel(
     fun load() {
         viewModelScope.launch {
             try {
-                val catalog = session.library.workFields().filter { it.type in FieldTypes }
-                val refusal = query?.let { SmartLists.refusal(it, catalog) }
-                mutable.update {
-                    it.copy(fields = catalog, failure = null, refusal = refusal, draft = if (refusal != null) null else SmartLists.draft(name, query, catalog))
-                }
-                if (query != null && refusal == null) {
-                    val names = session.library.smartListNames(query, catalog)
+                val start = session.library.smartListEditor.load(name, query)
+                mutable.update { it.copy(fields = start.fields, failure = null, refusal = start.refusal, draft = start.draft) }
+                if (query != null && start.draft != null) {
+                    val names = session.library.smartListNames(query, start.fields)
                     mutable.update { it.copy(names = it.names + names) }
                 }
             } catch (e: CancellationException) {
@@ -138,16 +125,11 @@ class SmartListBuilderViewModel(
     fun setName(name: String) = changeDraft { it.named(name) }
 
     /** Turns [kind] on or off, keeping the catalog's order [offered]. */
-    fun toggleKind(kind: WorkKind, offered: List<WorkKind>) = changeDraft { draft ->
-        val others = if (kind in draft.kinds) draft.kinds - kind else draft.kinds + kind
-        draft.showing(offered.filter { it in others })
-    }
+    fun toggleKind(kind: WorkKind, offered: List<WorkKind>) = changeDraft { it.togglingKind(kind, offered) }
 
     fun clearLibraries() = changeDraft { it.inLibraries(emptySet()) }
 
-    fun toggleLibrary(id: String) = changeDraft { draft ->
-        draft.inLibraries(if (id in draft.libraries) draft.libraries - id else draft.libraries + id)
-    }
+    fun toggleLibrary(id: String) = changeDraft { it.togglingLibrary(id) }
 
     fun show(page: BuilderPage) = mutable.update { it.copy(page = page) }
 
@@ -155,7 +137,7 @@ class SmartListBuilderViewModel(
     fun chooseField(page: BuilderPage) {
         val state = mutable.value
         val draft = state.draft ?: return
-        if (offeredFields(state.fields ?: return, draft.kinds, null).isNotEmpty()) show(page)
+        if (SmartLists.offeredFields(state.fields ?: return, draft.kinds, null).isNotEmpty()) show(page)
     }
 
     /** A new rule on [field], opened at once; in [groupId], or the root's. */
@@ -186,7 +168,7 @@ class SmartListBuilderViewModel(
 
     /** The values of [field] a search finds, null when they couldn't be read. */
     suspend fun values(field: String, search: String): List<WorkFieldValue>? = try {
-        session.library.workFieldValues(field, search.ifEmpty { null }, null)
+        session.library.smartListEditor.values(field, search)
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
@@ -199,20 +181,10 @@ class SmartListBuilderViewModel(
     fun save(onSaved: (WorkList?) -> Unit) {
         val draft = mutable.value.draft ?: return
         viewModelScope.launch {
-            val trimmed = draft.name.trim()
-            val saved = if (listId != null) session.library.updateList(listId, trimmed, draft.query) else session.library.createSmartList(trimmed, draft.query)
-            when (saved) {
+            when (val saved = session.library.smartListEditor.save(listId, draft) ?: return@launch) {
                 is Done.Ok -> onSaved(saved.value.takeIf { listId == null })
                 is Done.Failed -> mutable.update { it.copy(problem = saved.problem) }
             }
         }
     }
-}
-
-/** The kinds the catalog offers, in its order, leaving out one this version doesn't know. */
-fun offeredKinds(fields: List<WorkField>): List<WorkKind> = fields.flatMap { it.kinds }.distinct() - WorkKind.Unknown
-
-/** The fields a rule can use for the [kinds] showing, and the one a rule already has, [kept]; `library` is never offered. */
-fun offeredFields(fields: List<WorkField>, kinds: List<WorkKind>, kept: String?): List<WorkField> = fields.filter { field ->
-    field.field == kept || (field.field != SmartLists.LIBRARY_FIELD && field.kinds.any { it in kinds })
 }

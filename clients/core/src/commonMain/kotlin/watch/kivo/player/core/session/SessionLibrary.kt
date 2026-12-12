@@ -95,6 +95,8 @@ class SessionLibrary internal constructor(
     private val preferences: DataStore<Preferences>,
     private val savedGrids: SavedGrids,
 ) {
+    val smartListEditor = SmartListEditor(this)
+
     private val librariesKey = stringPreferencesKey("kivo.libraries.${connection.serverId}")
 
     /** Asks for the user's libraries again, beside the live events. */
@@ -413,6 +415,9 @@ class SessionLibrary internal constructor(
                 (it is Invalidation.LibraryChanged && libraryId in it.libraryIds)
         }
         .map { }
+
+    fun searchScreen(initial: String, limit: Int?, immediate: Boolean): LibrarySearch =
+        LibrarySearch(initial, immediate) { query -> search(query, limit) }
 
     /** The works, people and collections matching [query], each best first, [limit] of each or the server's number. */
     @Throws(Exception::class)

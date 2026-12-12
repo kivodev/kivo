@@ -106,6 +106,8 @@ The native apps are two UI codebases on one Kotlin Multiplatform core (`clients/
 Apps reach the core through two objects in its `session` package: `KivoClient`, one per app, and `KivoSession`, one per signed-in server. The client's state is what the app's root shows: starting, signing in, can't reach the server, or signed in. A session hands out screen models, each a state flow the screen draws plus the actions it takes:
 
 - **Library grid.** A library's tabs, sort and filters, remembered per device, and its paged grid.
+- **Library search.** Each screen gets a `LibrarySearch`. It waits for typing to pause, cancels obsolete requests and keeps the last answer while fetching the next one. Core groups matches in display order. The apps choose labels and which rows to show.
+- **Smart lists.** `SmartListEditor` loads editable drafts, previews counts, finds field values and saves validated changes. The native forms own navigation and cancel reads when inputs change.
 - **Detail page.** A movie, series, season or episode, with seasons, episodes, versions, track choices and My List.
 - **Video player.** The play controller over the platform's engine, and the screen around it: the next episode, qualities, scrub previews, when the controls hide, and where the player goes when it's done.
 - **Playback options.** The video player and Cast remote expose the tracks, versions and qualities their menus can offer. Downloads keep a fixed version and quality and offer only tracks available on the device.

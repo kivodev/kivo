@@ -30,8 +30,7 @@ struct KindsPage: View {
         List {
             ForEach(offered, id: \.self) { kind in
                 ChoiceRow(title: SmartListWords.kind(kind), detail: nil, chosen: draft.kinds.contains(kind)) {
-                    let others = draft.kinds.contains(kind) ? draft.kinds.filter { $0 != kind } : draft.kinds + [kind]
-                    draft = draft.showing(kinds: offered.filter(others.contains))
+                    draft = draft.togglingKind(kind: kind, offered: offered)
                 }
                 .accessibilityIdentifier("kind:\(kind.value)")
             }
@@ -55,7 +54,7 @@ struct LibrariesPage: View {
             }
             ForEach(server.libraries, id: \.id) { library in
                 ChoiceRow(title: library.name, detail: nil, chosen: draft.libraries.contains(library.id)) {
-                    draft = draft.inLibraries(libraries: draft.libraries.symmetricDifference([library.id]))
+                    draft = draft.togglingLibrary(id: library.id)
                 }
             }
         }
@@ -119,15 +118,7 @@ struct RulePage: View {
     /// Reads the field's values, a moment after a search stops changing.
     private func readValues() async {
         guard let field, field.valueSource != nil else { return }
-        if !search.isEmpty {
-            do {
-                try await Task.sleep(for: .milliseconds(350))
-            } catch {
-                return
-            }
-        }
-        let trimmed = search.trimmingCharacters(in: .whitespaces)
-        if let values = try? await session.library.workFieldValues(field: field.field, search: trimmed.isEmpty ? nil : trimmed, ids: nil) {
+        if let values = try? await session.library.smartListEditor.values(field: field.field, search: search), !Task.isCancelled {
             found = values
         }
     }
@@ -236,7 +227,7 @@ private struct ValueChooser: View {
                 Section(String(localized: "Chosen")) {
                     ForEach(rule.values, id: \.self) { value in
                         ChoiceRow(title: names[SmartLists.shared.nameKey(field: field.field, value: value)] ?? value, detail: nil, chosen: true) {
-                            rule = rule.withValues(values: rule.values.filter { $0 != value })
+                            rule = rule.togglingValue(value: value)
                         }
                     }
                 }
@@ -252,6 +243,6 @@ private struct ValueChooser: View {
 
     private func toggle(_ value: WorkFieldValue) {
         names[SmartLists.shared.nameKey(field: field.field, value: value.value)] = value.name
-        rule = rule.withValues(values: rule.values.contains(value.value) ? rule.values.filter { $0 != value.value } : rule.values + [value.value])
+        rule = rule.togglingValue(value: value.value)
     }
 }
