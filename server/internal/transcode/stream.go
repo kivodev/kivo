@@ -28,9 +28,8 @@ type Stream struct {
 	done     []bool        // whether each segment is on disk
 	initDone bool          // whether the init segment is on disk
 	job      *job          // nil when no job is running
-	closed   bool
-	jobs     sync.WaitGroup // tracks every started job until it exits
-	count    int            // the number of jobs started, used to number their scratch files
+	closed   chan struct{} // set when Close begins, closed when cleanup completes
+	count    int           // the number of jobs started, used to number their scratch files
 }
 
 // Playlist returns one of the stream's playlists: PlaylistName, or one of
@@ -54,11 +53,8 @@ func (s *Stream) Playlist(name string) ([]byte, error) {
 // text track's are written along with the video's, so they behave the
 // same way.
 func (s *Stream) Segment(ctx context.Context, name string) (string, error) {
-	if name == initName {
-		return s.init(ctx, name, filepath.Join(s.dir, initName))
-	}
-	if name == audioInitName && s.spec.splitAudio() {
-		return s.init(ctx, name, filepath.Join(s.dir, audioInitName))
+	if name == initName || (name == audioInitName && s.spec.splitAudio()) {
+		return s.wait(ctx, name, filepath.Join(s.dir, name), initSegment)
 	}
 	i, r, ok := parseSegment(name)
 	if !ok || i >= len(s.plan) || int(r) >= len(s.spec.Text) || (r == audioRendition && !s.spec.splitAudio()) {
@@ -73,74 +69,62 @@ func (s *Stream) Segment(ctx context.Context, name string) (string, error) {
 	default:
 		path = s.textPath(int(r), i)
 	}
-	have := func(serving bool) bool {
-		if serving {
-			s.readLocked(i)
-		}
-		return s.done[i]
-	}
-	return s.wait(ctx, name, path, have, func(j *job) (int, error) {
-		if err := s.refusedLocked(j, i); err != nil {
-			return 0, err
-		}
-		if j == nil || j.exited || i < j.next || i > j.next+nearSegments {
-			return i, nil
-		}
-		return -1, nil
-	})
+	return s.wait(ctx, name, path, i)
 }
 
-// wait returns path once have reports that it's on disk. Until then it
-// looks again each time the stream changes. from is given the stream's job.
-// It returns the segment to start a new job at, -1 to wait for the job, or
-// an error when the request can't be met. Once the job the request waited
-// on has been replaced, from isn't asked while another job is running, so
-// the newer request keeps the job. serving tells have whether the stream's
-// job serves the request, which it doesn't while the request yields to a
-// newer one. have and from run under the lock. name is the requested
-// segment, which errors name.
-func (s *Stream) wait(ctx context.Context, name, path string, have func(serving bool) bool, from func(j *job) (int, error)) (string, error) {
-	var on *job // the job the request last waited on
-	look := func() (<-chan struct{}, error) {
-		s.mu.Lock()
-		defer s.mu.Unlock()
-		// A newer request replaced the job, so this one waits for the
-		// running job rather than take it back.
-		yielding := on != nil && on != s.job && s.job != nil && !s.job.exited
-		switch {
-		case s.closed:
-			return nil, fmt.Errorf("%w: segment %s", ErrClosed, name)
-		case have(!yielding):
-			return nil, nil
-		case yielding:
-			return s.changed, nil
-		case on != nil && on == s.job && on.err != nil && !stopped(on.err):
-			return nil, on.err
-		}
-		i, err := from(s.job)
-		if err != nil {
-			return nil, err
-		}
-		if i >= 0 {
-			s.startLocked(i)
-		}
-		on = s.job
-		return s.changed, nil
-	}
+// The init segment can come from any job, regardless of its start point.
+const initSegment = -1
+
+func (s *Stream) wait(ctx context.Context, name, path string, i int) (string, error) {
+	var on *job
 	for {
-		changed, err := look()
-		switch {
-		case err != nil:
+		s.mu.Lock()
+		next, err := s.requestLocked(name, i, on)
+		changed := s.changed
+		s.mu.Unlock()
+		if err != nil {
 			return "", err
-		case changed == nil:
+		}
+		if next == nil {
 			return path, nil
 		}
+		on = next
 		select {
 		case <-ctx.Done():
 			return "", ctx.Err()
 		case <-changed:
 		}
 	}
+}
+
+// requestLocked returns the job to wait on, or nil when the segment is ready.
+func (s *Stream) requestLocked(name string, i int, on *job) (*job, error) {
+	if s.closed != nil {
+		return nil, fmt.Errorf("%w: segment %s", ErrClosed, name)
+	}
+	j := s.job
+	yielding := on != nil && on != j && j != nil && !j.exited
+	if s.readyLocked(i, yielding) {
+		return nil, nil
+	}
+	if yielding {
+		// Keep the old job as our marker so we never undo a newer seek.
+		return on, nil
+	}
+	if on != nil && on == j && on.err != nil && !stopped(on.err) {
+		return nil, on.err
+	}
+	return s.jobForLocked(i)
+}
+
+func (s *Stream) readyLocked(i int, yielding bool) bool {
+	if i == initSegment {
+		return s.initDone
+	}
+	if !yielding {
+		s.readLocked(i)
+	}
+	return s.done[i]
 }
 
 // wakeLocked makes every waiting request look again. Whatever changes what
@@ -151,49 +135,36 @@ func (s *Stream) wakeLocked() {
 	s.changed = make(chan struct{})
 }
 
-// refusedLocked returns why segment i can't come from the stream's job j:
-// the job's own failure, or that j began at i and went past it without
-// writing it. Starting a job at i again would only do the same, so the
-// request fails and playback can fall back. A job that began before i and
-// went past it is started again at i, once, since a job that seeks there
-// may yet write it. It returns nil when j may still write i, or a new job
-// may start at it.
-func (s *Stream) refusedLocked(j *job, i int) error {
+// jobForLocked picks a job for a missing segment. A job that skipped
+// the very segment it started at would do so again, so fail that request
+// and let playback fall back. Otherwise a seek can retry at the gap.
+func (s *Stream) jobForLocked(i int) (*job, error) {
+	j := s.job
 	switch {
 	case j == nil:
-		return nil
+		return s.startLocked(max(0, i)), nil
 	case j.failed():
-		return j.err
+		return nil, j.err
 	case i == j.from && i < j.next && !stopped(j.err):
 		if !j.passed {
 			j.passed = true
 			slog.Warn("transcode: job passed a segment without writing it", "stream", filepath.Base(s.dir),
 				"file", s.spec.File.ID, "segment", i, "from", j.from, "next", j.next)
 		}
-		return fmt.Errorf("%w: segment %d was passed by the job from segment %d", ErrJobFailed, i, j.from)
+		return nil, fmt.Errorf("%w: segment %d was passed by the job from segment %d", ErrJobFailed, i, j.from)
+	case j.exited:
+		return s.startLocked(max(0, i)), nil
+	case i != initSegment && (i < j.next || i > j.next+nearSegments):
+		return s.startLocked(i), nil
+	default:
+		return j, nil
 	}
-	return nil
 }
 
 // nearSegments is how many segments ahead of a running job a request may
 // be and still wait for the job rather than restart it. A seek this close
 // is cheaper to wait out than to restart.
 const nearSegments = 3
-
-// init returns path, the init segment for the video or the audio,
-// once it's on disk. If no job is running, it starts one at segment 0.
-func (s *Stream) init(ctx context.Context, name, path string) (string, error) {
-	have := func(bool) bool { return s.initDone }
-	return s.wait(ctx, name, path, have, func(j *job) (int, error) {
-		switch {
-		case j != nil && j.failed():
-			return 0, j.err
-		case j == nil || j.exited:
-			return 0, nil
-		}
-		return -1, nil
-	})
-}
 
 // Job describes the stream's job.
 func (s *Stream) Job() JobInfo {
@@ -225,11 +196,20 @@ func (s *Stream) Job() JobInfo {
 // every job the stream started, including stopped ones, has exited.
 func (s *Stream) Close() {
 	s.mu.Lock()
-	s.closed = true
-	s.stopLocked()
+	if s.closed != nil {
+		s.mu.Unlock()
+		<-s.closed
+		return
+	}
+	s.closed = make(chan struct{})
+	last := s.stopLocked()
 	s.mu.Unlock()
-	s.jobs.Wait()
+	// Each job waits for its predecessor, including canceled jobs.
+	if last != nil {
+		<-last.done
+	}
 	_ = os.RemoveAll(s.dir)
+	close(s.closed)
 }
 
 func (s *Stream) path(i int) string { return filepath.Join(s.dir, segmentName(i)) }
@@ -255,23 +235,24 @@ func (s *Stream) textSpan(i int) (from, to time.Duration) {
 
 // startLocked replaces the running job with one starting at segment i.
 func (s *Stream) startLocked(i int) *job {
-	prev := s.job
-	s.stopLocked()
+	prev := s.stopLocked()
 	ctx, cancel := context.WithCancel(context.Background())
 	s.count++
 	j := &job{seq: s.count, from: i, next: i, reading: i, cancel: cancel, done: make(chan struct{}), began: time.Now()}
 	s.job = j
-	s.jobs.Go(func() { s.run(ctx, j, prev) })
+	go s.run(ctx, j, prev)
 	return j
 }
 
 // stopLocked cancels the running job, if any.
-func (s *Stream) stopLocked() {
-	if s.job != nil {
-		s.job.cancel()
+func (s *Stream) stopLocked() *job {
+	j := s.job
+	if j != nil {
+		j.cancel()
 		s.job = nil
 	}
 	s.wakeLocked()
+	return j
 }
 
 // readLocked records a request for segment i that the job serves. It

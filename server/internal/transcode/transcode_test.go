@@ -1831,6 +1831,33 @@ func TestJobStopsAtExistingSegment(t *testing.T) {
 	})
 }
 
+func TestCloseWaitsForReplacedJobs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &slowCloseMedia{fakeMedia: &fakeMedia{initAfter: time.Minute}, closeDelay: time.Second}
+		tr, spec := fixture(t, m.fakeMedia)
+		tr.deps.Media = m
+		s, err := tr.Open(ctx, spec, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		s.mu.Lock()
+		s.startLocked(50)
+		s.startLocked(0)
+		s.mu.Unlock()
+		start := time.Now()
+		finished := make(chan time.Duration, 2)
+		for range 2 {
+			go func() { s.Close(); finished <- time.Since(start) }()
+		}
+		for range 2 {
+			if elapsed := <-finished; elapsed < m.closeDelay {
+				t.Fatalf("Close returned after %v while the first job was still exiting", elapsed)
+			}
+		}
+	})
+}
+
 // Rapid seeks must wait for the previous ffmpeg job to exit before spawning
 // the next one, so at most one encoder session is active per stream.
 func TestSeekWaitsForPreviousJobToExit(t *testing.T) {
