@@ -2595,16 +2595,19 @@ paths:
       operationId: stopTask
       summary: Stop task
       description: |
-        Its items in flight stop shortly after, what was asked of it is
-        dropped, and its run ends. Stopping `scan-libraries` also stops its
-        scans' `identify` step. Nothing is lost: what's left is still left
-        for its next run. Downloads and library changes always finish: `409`
-        with code `notStoppable`.
+        Stop a whole run or its separately requested items. Omitting scope
+        stops both. Downloads and library changes always finish.
+      parameters:
+        - in: query
+          name: scope
+          description: Which activity to stop. Omit to stop all work for this task.
+          schema: {type: string, enum: [run, requests]}
       tags: [tasks]
       x-kivo-access: admin
       responses:
         "204":
           description: Stopped.
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -6471,6 +6474,8 @@ components:
             When its next run begins. Absent in `onDemand`, and for a task
             whose work every library is set to never do, such as refreshing
             metadata, preview thumbnails or intro and credits.
+        requests:
+          $ref: "#/components/schemas/TaskRequests"
         progress: {$ref: "#/components/schemas/TaskProgress"}
         pendingCount:
           type: integer
@@ -6483,7 +6488,7 @@ components:
             failures.
         running:
           type: boolean
-          description: It has items in flight or asked for, or a run working.
+          description: A whole run is active, or an on-demand-only task is busy.
         stoppable:
           type: boolean
           description: |
@@ -6520,12 +6525,21 @@ components:
           type: string
           description: Why it failed, in words for an admin.
 
+    TaskRequests:
+      type: object
+      description: Direct work on a scheduled task, present only while queued or running.
+      required: [count, progress, stoppable]
+      properties:
+        count: {type: integer, description: Number of distinct items queued or running.}
+        libraryName: {type: string, description: Library name for a single requested scan.}
+        progress: {$ref: "#/components/schemas/TaskProgress"}
+        stoppable: {type: boolean, description: Whether these requests can be stopped independently.}
+
     TaskProgress:
       type: object
       description: |
-        How far a task has got, present while it's running: the items its
-        run has done, of those and the ones left; else what its item in
-        flight reported. Items asked for outside a run have no count here.
+        Progress for one activity. Counts cover completed and remaining
+        items in the run or request group, or the current worker's step.
         `total` is 0 without a count.
       required: [done, total]
       properties:

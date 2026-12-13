@@ -282,6 +282,32 @@ describe("Tasks", () => {
     });
   });
 
+  it("starts a sweep during a library request and stops only the selected row", async () => {
+    const api = serveMockApi();
+    scenarios.requests(api);
+    const { user } = renderApp("/admin/tasks");
+    await screen.findByRole("heading", { name: "On demand" });
+    const requested = rowOf(section("On demand"), "Library scan");
+    expect(cells(requested).slice(0, 3)).toEqual(["Library scan", "Movies", "Reading files340 of 812"]);
+    const library = section("Library");
+    const start = () => within(library).getByRole("button", { name: "Run Scan all libraries now" });
+    const stop = async (name: string, scope: string) => {
+      await user.click(await screen.findByRole("button", { name }));
+      const dialog = await screen.findByRole("alertdialog");
+      await user.click(within(dialog).getByRole("button", { name: "Stop" }));
+      await waitFor(() => expect(sent("POST", "/tasks/{task}/stop").at(-1)?.url.searchParams.get("scope")).toBe(scope));
+    };
+    await user.click(start());
+    await stop("Stop Scan all libraries", "run");
+    await waitFor(() => expect(start()).toBeInTheDocument());
+    expect(requested).toHaveTextContent("340 of 812");
+    await user.click(start());
+    await screen.findByRole("button", { name: "Stop Scan all libraries" });
+    await stop("Stop Library scan on demand", "requests");
+    await waitFor(() => expect(requested).not.toBeInTheDocument());
+    expect(rowOf(library, "Scan all libraries")).toHaveTextContent("Finding files1 of 3");
+  });
+
   it("shows matching on Scan all libraries with a count and Stop", async () => {
     const api = serveMockApi(scenarios.matching);
     const { user } = renderApp("/admin/tasks");

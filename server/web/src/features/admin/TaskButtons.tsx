@@ -54,13 +54,19 @@ export function RunButton({ task, size = "sm", variant = "secondary", className 
   );
 }
 
-/** Stop. After asking, it ends a task's run and the work in flight. */
-export function StopButton({ task, size = "sm", className = "" }: Omit<Props, "variant">) {
+/** Stop applies only to the activity shown in this row. */
+export function StopButton({
+  task,
+  size = "sm",
+  className = "",
+  requests = false,
+}: Omit<Props, "variant"> & { requests?: boolean }) {
   const { t } = useLingui();
-  const { taskName } = useAdminLabels();
+  const { taskName, requestName } = useAdminLabels();
   const stop = useStopTask();
   const [asking, setAsking] = useState(false);
-  const name = taskName(task);
+  const activity = requestName(task);
+  const name = requests ? t`${activity} on demand` : taskName(task);
   return (
     <>
       <Button
@@ -78,12 +84,18 @@ export function StopButton({ task, size = "sm", className = "" }: Omit<Props, "v
         title={t`Stop ${name}?`}
         confirmLabel={t`Stop`}
         onConfirm={() => {
-          unwatchRun(task);
-          stop.mutate({ params: { path: { task: task.id } } });
+          if (!requests) unwatchRun(task);
+          stop.mutate({ params: { path: { task: task.id }, query: { scope: requests ? "requests" : "run" } } });
           setAsking(false);
         }}
         onCancel={() => setAsking(false)}
-      />
+      >
+        {requests ? (
+          <Trans>This stops the on-demand requests for this task. A whole run can continue.</Trans>
+        ) : task.requests ? (
+          <Trans>This stops the whole run. On-demand requests will continue.</Trans>
+        ) : null}
+      </ConfirmDialog>
     </>
   );
 }

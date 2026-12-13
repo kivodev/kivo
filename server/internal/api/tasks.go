@@ -6,6 +6,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/scan"
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
@@ -17,6 +18,11 @@ func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestO
 	out := gen.TaskList{Items: make([]gen.Task, len(all))}
 	for i, t := range all {
 		out.Items[i] = task(t)
+		if t.Name == scan.TaskScanLibraries && t.Requests != nil && t.Requests.Count == 1 {
+			if l, err := h.catalog.Library(ctx, t.Requests.Item); err == nil {
+				out.Items[i].Requests.LibraryName = &l.Name
+			}
+		}
 	}
 	return gen.ListTasks200JSONResponse(out), nil
 }
@@ -39,6 +45,10 @@ func task(t tasks.Status) gen.Task {
 	if !t.Next.IsZero() {
 		out.NextRunAt = ptr(t.Next.UTC())
 	}
+	if req := t.Requests; req != nil {
+		out.Requests = &gen.TaskRequests{Count: req.Count, Stoppable: !t.Unstoppable,
+			Progress: gen.TaskProgress{Step: optAs[gen.TaskStep](req.Step), Done: req.Done, Total: req.Total}}
+	}
 	if t.Running {
 		out.Progress = &gen.TaskProgress{Step: optAs[gen.TaskStep](t.Step), Done: t.Done, Total: t.Total}
 	}
@@ -53,7 +63,18 @@ func (h *libraryHandlers) RunTask(ctx context.Context, req gen.RunTaskRequestObj
 }
 
 func (h *libraryHandlers) StopTask(ctx context.Context, req gen.StopTaskRequestObject) (gen.StopTaskResponseObject, error) {
-	if err := h.tasks.Stop(ctx, req.Task); err != nil {
+	var err error
+	switch {
+	case req.Params.Scope == nil:
+		err = h.tasks.Stop(ctx, req.Task)
+	case *req.Params.Scope == gen.StopTaskParamsScopeRequests:
+		err = h.tasks.StopRequests(ctx, req.Task)
+	case *req.Params.Scope == gen.StopTaskParamsScopeRun:
+		err = h.tasks.StopRun(ctx, req.Task)
+	default:
+		return nil, invalid("unknown stop scope", field("scope", "invalid"))
+	}
+	if err != nil {
 		return nil, err
 	}
 	return gen.StopTask204Response{}, nil

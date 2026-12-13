@@ -1797,6 +1797,24 @@ func (e DeleteOtherSessionsParamsExcept) Valid() bool {
 	}
 }
 
+// Defines values for StopTaskParamsScope.
+const (
+	StopTaskParamsScopeRequests StopTaskParamsScope = "requests"
+	StopTaskParamsScopeRun      StopTaskParamsScope = "run"
+)
+
+// Valid indicates whether the value is a known member of the StopTaskParamsScope enum.
+func (e StopTaskParamsScope) Valid() bool {
+	switch e {
+	case StopTaskParamsScopeRequests:
+		return true
+	case StopTaskParamsScopeRun:
+		return true
+	default:
+		return false
+	}
+}
+
 // Accelerator A GPU or other device that encodes video, and decodes, tone-maps or draws subtitles too where it passed.
 type Accelerator struct {
 	// Backend The interface an accelerator is driven through.
@@ -4678,13 +4696,15 @@ type Task struct {
 	// PendingCount What's left for its next run, while no run of it works; 0 otherwise.
 	PendingCount int `json:"pendingCount"`
 
-	// Progress How far a task has got, present while it's running: the items its
-	// run has done, of those and the ones left; else what its item in
-	// flight reported. Items asked for outside a run have no count here.
+	// Progress Progress for one activity. Counts cover completed and remaining
+	// items in the run or request group, or the current worker's step.
 	// `total` is 0 without a count.
 	Progress *TaskProgress `json:"progress,omitempty"`
 
-	// Running It has items in flight or asked for, or a run working.
+	// Requests Direct work on a scheduled task, present only while queued or running.
+	Requests *TaskRequests `json:"requests,omitempty"`
+
+	// Running A whole run is active, or an on-demand-only task is busy.
 	Running bool `json:"running"`
 
 	// Section The Tasks page's table a row is in: `onDemand`, work done as it's
@@ -4728,9 +4748,8 @@ type TaskList struct {
 // TaskName A task's name. Skip tasks you don't know.
 type TaskName string
 
-// TaskProgress How far a task has got, present while it's running: the items its
-// run has done, of those and the ones left; else what its item in
-// flight reported. Items asked for outside a run have no count here.
+// TaskProgress Progress for one activity. Counts cover completed and remaining
+// items in the run or request group, or the current worker's step.
 // `total` is 0 without a count.
 type TaskProgress struct {
 	Done int `json:"done"`
@@ -4738,6 +4757,23 @@ type TaskProgress struct {
 	// Step The step of the first item in flight.
 	Step  *TaskStep `json:"step,omitempty"`
 	Total int       `json:"total"`
+}
+
+// TaskRequests Direct work on a scheduled task, present only while queued or running.
+type TaskRequests struct {
+	// Count Number of distinct items queued or running.
+	Count int `json:"count"`
+
+	// LibraryName Library name for a single requested scan.
+	LibraryName *string `json:"libraryName,omitempty"`
+
+	// Progress Progress for one activity. Counts cover completed and remaining
+	// items in the run or request group, or the current worker's step.
+	// `total` is 0 without a count.
+	Progress TaskProgress `json:"progress"`
+
+	// Stoppable Whether these requests can be stopped independently.
+	Stoppable bool `json:"stoppable"`
 }
 
 // TaskRetry defines model for TaskRetry.
@@ -5746,6 +5782,15 @@ type ListSessionsParams struct {
 	UserID *ID `form:"userId,omitempty" json:"userId,omitempty"`
 }
 
+// StopTaskParams defines parameters for StopTask.
+type StopTaskParams struct {
+	// Scope Which activity to stop. Omit to stop all work for this task.
+	Scope *StopTaskParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+}
+
+// StopTaskParamsScope defines parameters for StopTask.
+type StopTaskParamsScope string
+
 // ListCurrentUserPlayEventsParams defines parameters for ListCurrentUserPlayEvents.
 type ListCurrentUserPlayEventsParams struct {
 	// After The `next` cursor from the previous page.
@@ -6347,7 +6392,7 @@ type ServerInterface interface {
 	RunTask(w http.ResponseWriter, r *http.Request, task TaskID)
 	// StopTask Stop task
 	// (POST /api/v1/tasks/{task}/stop)
-	StopTask(w http.ResponseWriter, r *http.Request, task TaskID)
+	StopTask(w http.ResponseWriter, r *http.Request, task TaskID, params StopTaskParams)
 	// ListUsers List users
 	// (GET /api/v1/users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
@@ -8758,8 +8803,24 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StopTaskParams
+
+	// ------------- Optional query parameter "scope" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StopTask(w, r, task)
+		siw.Handler.StopTask(w, r, task, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16934,7 +16995,8 @@ func (response RunTaskdefaultApplicationProblemPlusJSONResponse) VisitRunTaskRes
 }
 
 type StopTaskRequestObject struct {
-	Task TaskID `json:"task"`
+	Task   TaskID `json:"task"`
+	Params StopTaskParams
 }
 
 type StopTaskResponseObject interface {
@@ -16947,6 +17009,22 @@ type StopTask204Response struct {
 func (response StopTask204Response) VisitStopTaskResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
+}
+
+type StopTask400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response StopTask400ApplicationProblemPlusJSONResponse) VisitStopTaskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type StopTask401ApplicationProblemPlusJSONResponse struct {
@@ -22412,10 +22490,11 @@ func (sh *strictHandler) RunTask(w http.ResponseWriter, r *http.Request, task Ta
 }
 
 // StopTask operation middleware
-func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, task TaskID) {
+func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, task TaskID, params StopTaskParams) {
 	var request StopTaskRequestObject
 
 	request.Task = task
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.StopTask(ctx, request.(StopTaskRequestObject))

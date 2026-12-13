@@ -2466,13 +2466,17 @@ GET /api/v1/tasks
       "id": "refresh-metadata",
       "nightly": true,
       "pendingCount": 5,
-      "progress": {
-        "done": 0,
-        "total": 2
+      "requests": {
+        "count": 2,
+        "progress": {
+          "done": 0,
+          "total": 2
+        },
+        "stoppable": true
       },
-      "running": true,
+      "running": false,
       "section": "library",
-      "stoppable": true
+      "stoppable": false
     },
     {
       "id": "prune-provider-cache",

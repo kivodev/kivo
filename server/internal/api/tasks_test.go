@@ -189,7 +189,7 @@ func TestTaskFailures(t *testing.T) {
 	if got := decode[list](t, e.do("GET", path+"/failures", e.adminToken, nil)); len(got.Items) != 1 || got.Items[0]["itemId"] != e.episode.Work.String() {
 		t.Errorf("after retrying the movie: %v", got.Items)
 	}
-	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 1.0 || task["running"] != true || task["progress"].(map[string]any)["total"] != 0.0 {
+	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 1.0 || task["running"] != false || task["requests"].(map[string]any)["progress"].(map[string]any)["total"] != 0.0 {
 		t.Errorf("refreshes after retrying the movie %v", task)
 	}
 
@@ -200,7 +200,7 @@ func TestTaskFailures(t *testing.T) {
 	if got := decode[list](t, e.do("GET", path+"/failures", e.adminToken, nil)); len(got.Items) != 0 {
 		t.Errorf("after retrying all: %v", got.Items)
 	}
-	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 0.0 || task["running"] != true || task["pendingCount"] != before["pendingCount"].(float64)+2 {
+	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 0.0 || task["running"] != false || task["requests"].(map[string]any)["count"] != 2.0 || task["pendingCount"] != before["pendingCount"].(float64)+2 {
 		t.Errorf("refreshes after retrying all %v", task)
 	}
 
@@ -210,5 +210,28 @@ func TestTaskFailures(t *testing.T) {
 	}
 	if w := e.do("POST", "/api/v1/tasks/prepare-downloads/retry", e.adminToken, nil); w.Code != http.StatusNotFound {
 		t.Errorf("retry downloads: %d", w.Code)
+	}
+}
+
+func TestTaskStopScope(t *testing.T) {
+	e := newEnv(t, serving{})
+	const path = "/api/v1/tasks/scan-libraries"
+	post := func(action string, want int) {
+		t.Helper()
+		if w := e.do("POST", path+action, e.adminToken, nil); w.Code != want {
+			t.Fatalf("%s: %d %s", action, w.Code, w.Body.String())
+		}
+	}
+	e.d.Tasks.Enqueue(scan.TaskScanLibraries, e.lib)
+	post("/run", http.StatusNoContent)
+	post("/stop?scope=unknown", http.StatusBadRequest)
+	post("/stop?scope=run", http.StatusNoContent)
+	if s := e.task(scan.TaskScanLibraries); s["running"] != false || s["requests"] == nil {
+		t.Fatalf("stopping run affected requests: %v", s)
+	}
+	post("/run", http.StatusNoContent)
+	post("/stop?scope=requests", http.StatusNoContent)
+	if s := e.task(scan.TaskScanLibraries); s["running"] != true || s["requests"] != nil {
+		t.Fatalf("stopping requests affected run: %v", s)
 	}
 }

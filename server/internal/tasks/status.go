@@ -121,44 +121,68 @@ func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
 			s.Step, s.Done, s.Total = c.step, c.done, c.total
 		}
 	} else {
-		working := t.open != nil && t.items.pass != nil && r.canWorkLocked(t, now)
-		t.items.progressLocked(&s, working)
-		s.Running = s.Running || t.ending
+		t.items.progressLocked(&s, t)
 	}
 	return s, nil
 }
 
-// progressLocked fills in an Items task's Status. Unless the task is
-// Uncounted, progress is the items settled since it was last idle, out of
-// those plus the items left: everything pending while its run is working,
-// otherwise the items in line or in flight. A count of one is left out, so
-// a single item shows only its step. With no count, progress is that of
-// the first item in flight, if it reports any.
-func (w *items) progressLocked(s *Status, working bool) {
-	inLine := len(w.queue.ids) + len(w.busy)
-	s.Running = inLine > 0 || working
-	if !w.Uncounted {
-		left := inLine
-		if working {
-			left = w.counted.pending
-		} else {
-			s.PendingCount = w.counted.pending
-		}
-		if total := w.settled + left; (working || left > 0) && total > 1 {
-			s.Done, s.Total = w.settled, total
-		}
+// Group direct requests separately from the oldest whole-run worker.
+// A request waiting on a busy item counts once, even if repeated.
+func (w *items) requestsLocked(onDemand bool) (RequestStatus, *item) {
+	req := RequestStatus{Count: len(w.queue.ids)}
+	if req.Count == 1 {
+		req.Item = w.queue.ids[0]
 	}
-	s.Failures = w.counted.failures
-	var first *item
+	var direct, run *item
 	for _, it := range w.busy {
-		if first == nil || it.started.Before(first.started) {
-			first = it
+		if it.pass == nil || onDemand {
+			req.Count++
+			req.Item = it.id
+			if direct == nil || it.started.Before(direct.started) {
+				direct = it
+			}
+			continue
+		}
+		if it.rerun {
+			req.Count++
+			req.Item = it.id
+		}
+		if run == nil || it.started.Before(run.started) {
+			run = it
 		}
 	}
-	if first != nil {
-		s.Step = first.step
-		if s.Total == 0 {
-			s.Done, s.Total = first.done, first.total
+	if direct != nil {
+		req.Step, req.Done, req.Total = direct.step, direct.done, direct.total
+	}
+	if total := w.settled + req.Count; !w.Uncounted && total > 1 {
+		req.Done, req.Total = w.settled, total
+	}
+	return req, run
+}
+
+func (w *items) progressLocked(s *Status, t *task) {
+	s.Failures = w.counted.failures
+	s.PendingCount = w.counted.pending
+	onDemand := t.Schedule.kind == onDemand
+	req, run := w.requestsLocked(onDemand)
+	if onDemand {
+		s.Running = req.Count > 0
+		if s.Running {
+			s.Step, s.Done, s.Total = req.Step, req.Done, req.Total
+		}
+		return
+	}
+	if req.Count > 0 {
+		s.Requests = &req
+	}
+	s.Running = t.open != nil || t.ending || t.runRequested || run != nil
+	if run != nil {
+		s.Step, s.Done, s.Total = run.step, run.done, run.total
+	}
+	if t.open != nil {
+		s.PendingCount = 0
+		if total := t.open.done + w.counted.pending; !w.Uncounted && total > 1 {
+			s.Done, s.Total = t.open.done, total
 		}
 	}
 }

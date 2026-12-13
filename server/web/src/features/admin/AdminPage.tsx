@@ -95,25 +95,25 @@ export function AdminListItem({ part, children }: { part?: string; children: Rea
  * A table in a bordered box, with its column headers, if any, and then its
  * rows. `columns` are the columns' widths. The first is left empty so it
  * fills the rest, which lets tables with the same columns line up one
- * under another. The cells keep to one line. On a narrow screen the table
- * scrolls sideways in its box.
+ * under another. Narrow rows stack progress beneath the task name
+ * and keep the action visible.
  */
 export function AdminTable({ head, columns, children }: { head?: ReactNode; columns: string[]; children: ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border bg-surface">
-      <table className="w-full min-w-215 table-fixed text-sm">
-        <colgroup>
+    <div className="@container overflow-hidden rounded-lg border border-border bg-surface">
+      <table className="w-full table-fixed text-sm @max-settings-split:block">
+        <colgroup className="@max-settings-split:hidden">
           {columns.map((width, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: the columns are fixed.
             <col key={i} className={width} />
           ))}
         </colgroup>
         {head && (
-          <thead>
+          <thead className="@max-settings-split:sr-only">
             <tr className="border-b border-border">{head}</tr>
           </thead>
         )}
-        <tbody>{children}</tbody>
+        <tbody className="@max-settings-split:block">{children}</tbody>
       </table>
     </div>
   );
@@ -134,7 +134,10 @@ export function AdminColumn({ children }: { children?: ReactNode }) {
 /** A row of an AdminTable. Every row but the first has a line above it. */
 export function AdminTableRow({ part, children }: { part?: string; children: ReactNode }) {
   return (
-    <tr data-part={part} className="border-t border-border first:border-t-0">
+    <tr
+      data-part={part}
+      className="border-t border-border first:border-t-0 @max-settings-split:grid @max-settings-split:grid-cols-12 @max-settings-split:items-center @max-settings-split:gap-y-1 @max-settings-split:px-4 @max-settings-split:py-3"
+    >
       {children}
     </tr>
   );
@@ -143,6 +146,10 @@ export function AdminTableRow({ part, children }: { part?: string; children: Rea
 /** A cell of an AdminTable. `action` marks the last cell, which holds the row's action at its end. */
 export function AdminCell({ action = false, children }: { action?: boolean; children?: ReactNode }) {
   return (
-    <td className={`px-3 whitespace-nowrap first:pl-4 last:pr-4 ${action ? "py-2 text-right" : "py-3"}`}>{children}</td>
+    <td
+      className={`px-3 first:pl-4 last:pr-4 ${action ? "py-2 text-right" : "py-3"} @max-settings-split:p-0! @max-settings-split:col-span-8 @max-settings-split:first:font-medium @max-settings-split:last:col-span-4 @max-settings-split:last:col-start-9 @max-settings-split:last:row-start-1 @max-settings-split:nth-2:text-xs @max-settings-split:nth-3:col-span-12 @max-settings-split:nth-3:row-start-3 @max-settings-split:nth-4:col-span-4 @max-settings-split:nth-4:text-right @max-settings-split:nth-4:text-xs @max-settings-split:empty:hidden`}
+    >
+      {children}
+    </td>
   );
 }

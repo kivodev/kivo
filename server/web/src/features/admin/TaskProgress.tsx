@@ -9,9 +9,8 @@ import { useAdminLabels } from "./useAdminLabels";
  * "37 of 120" over a thin bar when there's a count. Otherwise it shows a muted
  * "18,489 left", or nothing when nothing is left.
  */
-export function TaskProgress({ task }: { task: Task }) {
+export function TaskProgress({ task, progress: p = task.progress }: { task: Task; progress?: Task["progress"] }) {
   const { doing } = useAdminLabels();
-  const p = task.progress;
   if (!p) {
     if (task.pendingCount === 0) return null;
     const left = formatCount(task.pendingCount);
@@ -26,7 +25,7 @@ export function TaskProgress({ task }: { task: Task }) {
   return (
     <div data-part="task-progress" className="flex flex-col gap-1">
       <div className="flex items-baseline justify-between gap-2 whitespace-nowrap text-xs">
-        <span>{doing(task)}</span>
+        <span>{doing({ id: task.id, progress: p })}</span>
         {p.total > 0 && (
           <span className="text-text-muted tabular-nums">
             <Trans>

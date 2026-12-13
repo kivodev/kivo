@@ -371,7 +371,7 @@ func TestEnqueuedItemsRunNowWithoutTheBacklog(t *testing.T) {
 		h.r.Enqueue("markers", ids[0], ids[4])
 		synctest.Wait()
 		items := h.r.Activity("markers")
-		if !h.status("markers").Running || len(items) != 3 || items[ids[3]].Since.IsZero() {
+		if h.status("markers").Requests == nil || len(items) != 3 || items[ids[3]].Since.IsZero() {
 			t.Fatalf("%+v: want the first enqueued in flight", items)
 		}
 		for _, i := range []id.ID{ids[4], ids[0]} {
@@ -639,11 +639,11 @@ func TestStopOneLibraryDuringScanAll(t *testing.T) {
 
 		h.r.Enqueue("scan", first)
 		synctest.Wait()
-		if s := h.status("scan"); !s.Running || s.Last != last {
+		if s := h.status("scan"); s.Running || s.Requests == nil || s.Last != last {
 			t.Fatalf("individual scan: %+v", s)
 		}
 		sleep(time.Minute)
-		if s := h.status("scan"); s.Running || s.Last != last || f.done() != 3 {
+		if s := h.status("scan"); s.Running || s.Requests != nil || s.Last != last || f.done() != 3 {
 			t.Fatalf("individual scan changed the last run or left work: %+v", s)
 		}
 	})
@@ -1227,8 +1227,8 @@ func TestAskedItemsAreCounted(t *testing.T) {
 		ids := slices.Clone(f.left)
 		count := func(done, total int) {
 			t.Helper()
-			if s := h.status("refresh"); !s.Running || s.Done != done || s.Total != total {
-				t.Fatalf("running %v, %d of %d, want %d of %d", s.Running, s.Done, s.Total, done, total)
+			if s := h.status("refresh"); s.Running || s.Requests == nil || s.Requests.Done != done || s.Requests.Total != total {
+				t.Fatalf("requests %+v, want %d of %d", s.Requests, done, total)
 			}
 		}
 
@@ -1250,7 +1250,7 @@ func TestAskedItemsAreCounted(t *testing.T) {
 		sleep(2 * time.Minute)
 		count(3, 5)
 		sleep(2 * time.Minute)
-		if s := h.status("refresh"); s.Running || s.Done != 0 || s.Total != 0 || s.PendingCount != 4 {
+		if s := h.status("refresh"); s.Running || s.Requests != nil || s.Done != 0 || s.Total != 0 || s.PendingCount != 4 {
 			t.Fatalf("drained: %+v, want idle with 4 left", s)
 		}
 
@@ -1313,7 +1313,7 @@ func TestUncountedAskedItemsShowTheirOwnProgress(t *testing.T) {
 		h.start()
 		h.r.Enqueue("scan", f.left...)
 		synctest.Wait()
-		if s := h.status("scan"); !s.Running || s.Step != "probe" || s.Done != 2 || s.Total != 9 {
+		if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests.Step != "probe" || s.Requests.Done != 2 || s.Requests.Total != 9 {
 			t.Fatalf("%+v, want the first item's own progress", s)
 		}
 		h.stop()
@@ -1458,5 +1458,59 @@ func TestPassEndRefreshesCountsWhileDirectWorkContinues(t *testing.T) {
 	w.endPassLocked()
 	if w.counted.until.After(time.Now()) || w.settled != 1 {
 		t.Fatalf("pass end should expire counts and keep progress, got %+v and %d settled", w.counted, w.settled)
+	}
+}
+
+func TestStopRequestsAndRunIndependently(t *testing.T) {
+	for _, stop := range []string{"run", "requests"} {
+		t.Run(stop, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := newFeature(2, time.Minute)
+				a, b := f.left[0], f.left[1]
+				w := f.items()
+				w.Limit = func(config.Settings) int { return 2 }
+				w.DoRequested = func(ctx context.Context, i id.ID) (bool, error) {
+					Progress(ctx, "probe", 2, 8)
+					<-ctx.Done()
+					return false, ctx.Err()
+				}
+				h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
+				h.start()
+				ctx := context.Background()
+				h.r.Enqueue("scan", a)
+				synctest.Wait()
+				if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests.Item != a {
+					t.Fatalf("request alone: %+v", s)
+				}
+				if err := h.r.Start(ctx, "scan"); err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+				if s := h.status("scan"); !s.Running || s.Step != "" || s.Requests == nil || s.Requests.Step != "probe" {
+					t.Fatalf("overlap: %+v", s)
+				}
+				if stop == "run" {
+					if err := h.r.StopRun(ctx, "scan"); err != nil {
+						t.Fatal(err)
+					}
+					synctest.Wait()
+					if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests.Item != a || len(h.r.Activity("scan")) != 1 {
+						t.Fatalf("after stopping run: %+v", s)
+					}
+				} else {
+					if err := h.r.StopRequests(ctx, "scan"); err != nil {
+						t.Fatal(err)
+					}
+					synctest.Wait()
+					if s := h.status("scan"); !s.Running || s.Requests != nil {
+						t.Fatalf("after stopping requests: %+v", s)
+					}
+					sleep(2 * time.Minute)
+					if f.done() != 2 || !slices.Contains(f.order, b) {
+						t.Fatal("sweep lost a library")
+					}
+				}
+			})
+		})
 	}
 }

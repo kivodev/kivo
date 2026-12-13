@@ -1908,11 +1908,8 @@ export interface paths {
         put?: never;
         /**
          * Stop task
-         * @description Its items in flight stop shortly after, what was asked of it is
-         *     dropped, and its run ends. Stopping `scan-libraries` also stops its
-         *     scans' `identify` step. Nothing is lost: what's left is still left
-         *     for its next run. Downloads and library changes always finish: `409`
-         *     with code `notStoppable`.
+         * @description Stop a whole run or its separately requested items. Omitting scope
+         *     stops both. Downloads and library changes always finish.
          */
         post: operations["stopTask"];
         delete?: never;
@@ -4654,6 +4651,7 @@ export interface components {
              *     metadata, preview thumbnails or intro and credits.
              */
             nextRunAt?: string;
+            requests?: components["schemas"]["TaskRequests"];
             progress?: components["schemas"]["TaskProgress"];
             /** @description What's left for its next run, while no run of it works; 0 otherwise. */
             pendingCount: number;
@@ -4663,7 +4661,7 @@ export interface components {
              *     failures.
              */
             failedCount?: number;
-            /** @description It has items in flight or asked for, or a run working. */
+            /** @description A whole run is active, or an on-demand-only task is busy. */
             running: boolean;
             /**
              * @description Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
@@ -4694,10 +4692,19 @@ export interface components {
             /** @description Why it failed, in words for an admin. */
             error?: string;
         };
+        /** @description Direct work on a scheduled task, present only while queued or running. */
+        TaskRequests: {
+            /** @description Number of distinct items queued or running. */
+            count: number;
+            /** @description Library name for a single requested scan. */
+            libraryName?: string;
+            progress: components["schemas"]["TaskProgress"];
+            /** @description Whether these requests can be stopped independently. */
+            stoppable: boolean;
+        };
         /**
-         * @description How far a task has got, present while it's running: the items its
-         *     run has done, of those and the ones left; else what its item in
-         *     flight reported. Items asked for outside a run have no count here.
+         * @description Progress for one activity. Counts cover completed and remaining
+         *     items in the run or request group, or the current worker's step.
          *     `total` is 0 without a count.
          */
         TaskProgress: {
@@ -8440,7 +8447,10 @@ export interface operations {
     };
     stopTask: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which activity to stop. Omit to stop all work for this task. */
+                scope?: "run" | "requests";
+            };
             header?: never;
             path: {
                 /** @description A task's `id` (a `TaskName`). */
@@ -8457,6 +8467,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

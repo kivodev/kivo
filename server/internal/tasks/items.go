@@ -21,8 +21,8 @@ type items struct {
 	queue   itemQueue       // direct requests, in arrival order
 	busy    map[id.ID]*item // in flight
 	counted counted
-	// settled counts the items settled since the task was last idle: no
-	// pass, and nothing in line or in flight.
+	// settled counts finished requests in the current burst. A scheduled
+	// run counts its own completions on run.done.
 	settled int
 }
 
@@ -205,12 +205,12 @@ func (r *Runner) do(t *task, it *item) {
 		}
 		return w.Do(it.ctx, it.id)
 	}, "task", t.Name, "item", it.id)
+	r.mu.Lock()
 	cancelled := it.ctx.Err() != nil
 	settled := err == nil && !cancelled
 	it.cancel()
-	r.mu.Lock()
 	delete(w.busy, it.id)
-	if p := w.pass; whole && p != nil && !t.runRequested && (it.pass == nil || it.pass == p) {
+	if p := w.pass; whole && !cancelled && p != nil && !p.skip[it.id] && !t.runRequested && (it.pass == nil || it.pass == p) {
 		p.skip[it.id] = true
 		if t.open != nil && settled {
 			t.open.done++
@@ -218,8 +218,11 @@ func (r *Runner) do(t *task, it *item) {
 	}
 	if it.rerun {
 		w.queue.push(it.id)
-	} else if settled {
+	} else if settled && (it.pass == nil || t.Schedule.kind == onDemand) {
 		w.settled++
+	}
+	if t.Schedule.kind != onDemand && !w.hasRequestsLocked() {
+		w.settled = 0
 	}
 	w.resetIfIdleLocked()
 	r.startRequestedLocked(t)
@@ -281,6 +284,18 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 	r.changed()
 }
 
+func (w *items) hasRequestsLocked() bool {
+	if len(w.queue.ids) != 0 {
+		return true
+	}
+	for _, it := range w.busy {
+		if it.pass == nil || it.rerun {
+			return true
+		}
+	}
+	return false
+}
+
 func (w *items) idleLocked() bool {
 	return w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0
 }
@@ -297,9 +312,12 @@ func (w *items) resetIfIdleLocked() {
 // see cancellation before it can take a new request for the same ID.
 func (w *items) stopLocked(ids []id.ID) {
 	if len(ids) == 0 {
+		// Whole-run cancellation belongs to cancelRunLocked.
 		for _, it := range w.busy {
 			it.rerun = false
-			it.cancel()
+			if it.pass == nil {
+				it.cancel()
+			}
 		}
 		w.settled = 0
 		w.queue = itemQueue{}
@@ -316,6 +334,9 @@ func (w *items) stopLocked(ids []id.ID) {
 			}
 		}
 		w.queue.remove(drop)
+		if !w.hasRequestsLocked() {
+			w.settled = 0
+		}
 		w.resetIfIdleLocked()
 	}
 	if w.Discard != nil {

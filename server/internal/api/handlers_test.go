@@ -973,7 +973,8 @@ func TestLibraryScanStatusAndStop(t *testing.T) {
 		t.Fatalf("status while a scan walks: %v", st)
 	}
 	scans := e.task("scan-libraries")
-	if p, _ := scans["progress"].(map[string]any); scans["running"] != true || scans["stoppable"] != true || p["step"] != "walk" {
+	requests, _ := scans["requests"].(map[string]any)
+	if p, _ := requests["progress"].(map[string]any); scans["running"] != false || requests["stoppable"] != true || requests["libraryName"] == nil || p["step"] != "walk" {
 		t.Errorf("scans while one walks %v", scans)
 	}
 
@@ -990,7 +991,7 @@ func TestLibraryScanStatusAndStop(t *testing.T) {
 			t.Fatalf("after cancelling: %v", st)
 		}
 	}
-	if scans := e.task("scan-libraries"); scans["running"] != false {
+	if scans := e.task("scan-libraries"); scans["running"] != false || scans["requests"] != nil {
 		t.Errorf("scans after cancelling %v", scans)
 	}
 }

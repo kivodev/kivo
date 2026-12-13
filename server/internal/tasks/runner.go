@@ -406,20 +406,42 @@ func (r *Runner) startRequestedLocked(t *task) {
 // those, as when one library's scan is stopped. A task whose work always
 // finishes returns ErrNotStoppable.
 func (r *Runner) Stop(ctx context.Context, name string, items ...id.ID) error {
+	return r.stop(ctx, name, stopAll, items)
+}
+
+// StopRun ends the whole run without dropping direct requests.
+func (r *Runner) StopRun(ctx context.Context, name string) error {
+	return r.stop(ctx, name, stopRun, nil)
+}
+
+// StopRequests cancels direct requests without stopping the whole run.
+func (r *Runner) StopRequests(ctx context.Context, name string) error {
+	return r.stop(ctx, name, stopRequests, nil)
+}
+
+type stopScope uint8
+
+const (
+	stopAll stopScope = iota
+	stopRun
+	stopRequests
+)
+
+func (r *Runner) stop(ctx context.Context, name string, scope stopScope, items []id.ID) error {
 	r.mu.Lock()
 	t := r.listedLocked(name)
 	switch {
-	case t == nil || len(items) > 0 && t.items == nil:
+	case t == nil || (len(items) > 0 || scope == stopRequests) && t.items == nil:
 		r.mu.Unlock()
 		return ErrNotFound
 	case t.Unstoppable:
 		r.mu.Unlock()
 		return ErrNotStoppable
 	}
-	if w := t.items; w != nil {
+	if w := t.items; w != nil && scope != stopRun {
 		w.stopLocked(items)
 	}
-	if len(items) > 0 {
+	if len(items) > 0 || scope == stopRequests {
 		r.mu.Unlock()
 		r.changed()
 		return nil

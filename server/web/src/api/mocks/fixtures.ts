@@ -1401,6 +1401,30 @@ export const scenarios = {
       progress: { step: "probe", done: 340, total: 812, remainingMs: 4 * minute },
     };
   },
+  /** A library scan and preview requests alongside scheduled work. */
+  requests(api: MockApi) {
+    const scan = api.tasks.find((t) => t.id === "scan-libraries");
+    const previews = api.tasks.find((t) => t.id === "make-previews");
+    if (scan) {
+      Object.assign(scan, { running: false, stoppable: false });
+      delete scan.progress;
+      scan.requests = {
+        libraryName: "Movies",
+        count: 1,
+        progress: { step: "probe", done: 340, total: 812 },
+        stoppable: true,
+      };
+    }
+    if (previews) previews.requests = { count: 22, progress: { done: 12, total: 34 }, stoppable: true };
+    const movies = api.libraries.find((l) => l.id === mockIds.movies);
+    if (movies && scan?.requests)
+      movies.scan = {
+        libraryId: movies.id,
+        state: "scanning",
+        progress: { ...scan.requests.progress, step: "probe", remainingMs: 4 * minute },
+      };
+    api.tasks = api.tasks.filter((t) => t.id !== "library-changes");
+  },
   /** The Movies library's scan has read its files and is matching them. */
   matching(api: MockApi) {
     const movies = api.libraries.find((l) => l.id === mockIds.movies);

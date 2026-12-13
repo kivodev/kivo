@@ -223,6 +223,10 @@ msgid "Select at least one library."
 msgstr "Select at least one library."
 
 #: src/features/admin/useAdminLabels.ts
+msgid "Library scan"
+msgstr "Library scan"
+
+#: src/features/admin/useAdminLabels.ts
 msgid "Generating"
 msgstr "Generating"
 
@@ -1646,6 +1650,10 @@ msgstr "Continue Watching"
 msgid "Leave empty to use private address ranges. Other addresses are remote."
 msgstr "Leave empty to use private address ranges. Other addresses are remote."
 
+#: src/features/admin/TaskButtons.tsx
+msgid "This stops the whole run. On-demand requests will continue."
+msgstr "This stops the whole run. On-demand requests will continue."
+
 #. placeholder {0}: clauses.join(", ")
 #: src/features/lists/SmartSummary.tsx
 msgid "{noun}. {0}"
@@ -1708,6 +1716,10 @@ msgstr "No {state} {noun}"
 #: src/features/admin/userFields.tsx
 msgid "Simultaneous streams"
 msgstr "Simultaneous streams"
+
+#: src/features/admin/TaskButtons.tsx
+msgid "This stops the on-demand requests for this task. A whole run can continue."
+msgstr "This stops the on-demand requests for this task. A whole run can continue."
 
 #: src/features/lists/SmartListRules.tsx
 msgid "How many"
@@ -1906,6 +1918,10 @@ msgstr "Play {0}"
 #: src/features/setup/SetupWizard.tsx
 msgid "Skip for now"
 msgstr "Skip for now"
+
+#: src/features/admin/TaskButtons.tsx
+msgid "{activity} on demand"
+msgstr "{activity} on demand"
 
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Current"
@@ -2431,6 +2447,7 @@ msgstr "Same"
 msgid "One per line, in order."
 msgstr "One per line, in order."
 
+#: src/features/admin/TaskScreen.tsx
 #: src/features/admin/TasksScreen.tsx
 msgid "On demand"
 msgstr "On demand"
@@ -2501,6 +2518,10 @@ msgstr "App"
 #: src/features/admin/TaskButtons.tsx
 msgid "Run {name} now"
 msgstr "Run {name} now"
+
+#: src/features/admin/TasksScreen.tsx
+msgid "{count} left"
+msgstr "{count} left"
 
 #: src/features/admin/UserScreen.tsx
 msgid "{name} is signed out everywhere and can't sign in until enabled again."
@@ -3811,6 +3832,10 @@ msgstr "Paused"
 #: src/features/lists/ListsScreen.tsx
 msgid "Nothing in this list yet"
 msgstr "Nothing in this list yet"
+
+#: src/features/admin/useAdminLabels.ts
+msgid "Waiting"
+msgstr "Waiting"
 
 #: src/features/history/HistoryScreen.tsx
 msgid "No watch history"

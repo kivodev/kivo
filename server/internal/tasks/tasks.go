@@ -28,7 +28,7 @@ const (
 	SectionMaintenance Section = "maintenance" // cleanups and database upkeep
 )
 
-// Task is one row of the Tasks page, unless Hidden leaves it out. Work says
+// Task defines a kind of background work. Work says
 // what it does: a Func, which is one call per run, or Items, a list worked
 // through an item at a time. Schedule says when its runs begin: Nightly,
 // Every so often, or OnDemand, which has no runs. Whatever the schedule,
@@ -168,6 +168,14 @@ type Failure struct {
 	At     time.Time
 }
 
+// RequestStatus covers only direct requests on a scheduled task.
+type RequestStatus struct {
+	Item        id.ID // meaningful only when Count is one
+	Count       int
+	Step        string
+	Done, Total int
+}
+
 // Status is a task as the Tasks page shows it.
 type Status struct {
 	Task
@@ -178,8 +186,9 @@ type Status struct {
 	// Every is an interval task's interval now. It is zero for any other
 	// task.
 	Every time.Duration
-	// Running is true while the task has items in flight or enqueued, or
-	// has a run working.
+	// Direct requests have their own progress and stop control.
+	Requests *RequestStatus
+	// Running refers to the whole run, or all work on an on-demand task.
 	Running bool
 	// Step is what the running task is doing.
 	Step string

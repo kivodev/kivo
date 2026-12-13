@@ -49,6 +49,17 @@ export function TaskScreen() {
           <TaskProgress task={task} />
         </div>
       )}
+      {task.requests && (
+        <Section
+          title={<Trans>On demand</Trans>}
+          action={task.requests.stoppable && <StopButton task={task} requests />}
+        >
+          <div className="max-w-80 text-sm">
+            {task.requests.libraryName && <div className="mb-1">{task.requests.libraryName}</div>}
+            <TaskProgress task={task} progress={task.requests.progress} />
+          </div>
+        </Section>
+      )}
       <Failed task={task} />
     </AdminPage>
   );
