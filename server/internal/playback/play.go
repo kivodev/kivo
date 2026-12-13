@@ -208,6 +208,7 @@ type play struct {
 
 	// These fields are guarded by the service's mu.
 	seen      time.Time
+	dormant   bool      // direct-file play retained for resume without holding a stream slot
 	state     PlayState // as the last heartbeat reported it
 	seeks     []time.Duration
 	position  time.Duration // as the last heartbeat or the stop reported it
@@ -315,9 +316,11 @@ type Play struct {
 func (s *Service) Plays() []Play {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Play, 0, len(s.plays))
+	out := make([]Play, 0)
 	for _, pl := range s.plays {
-		out = append(out, pl.infoLocked())
+		if !pl.dormant {
+			out = append(out, pl.infoLocked())
+		}
 	}
 	slices.SortFunc(out, func(a, b Play) int { return a.Started.Compare(b.Started) })
 	return out

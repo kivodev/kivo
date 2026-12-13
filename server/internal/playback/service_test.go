@@ -467,6 +467,14 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 		t.Fatalf("saved position %v, want 25m", pos)
 	}
 
+	// A heartbeat that found the play before the sweep cannot bypass wake.
+	f.svc.mu.Lock()
+	idle := f.svc.plays[s.ID]
+	f.svc.mu.Unlock()
+	if err := f.svc.heartbeat(ctx, idle, Heartbeat{Position: 30 * time.Minute}); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("late heartbeat on a dormant play: %v", err)
+	}
+
 	// Stream slot is free while dormant.
 	other := f.mustStart(f.Movie("Ronin", "mp4", 1).Work)
 	if err := f.svc.Stop(ctx, f.Caller, f.Viewer, other.ID, StopRequest{}); err != nil {
@@ -668,7 +676,7 @@ func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
 	}
 
 	f.svc.mu.Lock()
-	f.svc.dormant[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
+	f.svc.plays[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
 	f.svc.mu.Unlock()
 
 	_, expired := f.svc.File(ctx, s.ID, 0)
@@ -685,10 +693,10 @@ func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
 
 	f.svc.endExpired(ctx)
 	f.svc.mu.Lock()
-	remaining := len(f.svc.dormant)
+	remaining := len(f.svc.plays)
 	f.svc.mu.Unlock()
 	if remaining != 0 {
-		t.Fatalf("dormant map still has %d entries after sweep", remaining)
+		t.Fatalf("play registry still has %d entries after sweep", remaining)
 	}
 	if ended := f.Published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
 		t.Fatalf("PlayEnded on dormant expiry: %+v", ended)

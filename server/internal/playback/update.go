@@ -115,7 +115,7 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 // It does nothing once the play has ended, because a report written after
 // the end would overwrite the progress the end wrote. s.mu is held.
 func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress, bool) {
-	if s.plays[pl.id] != pl {
+	if s.plays[pl.id] != pl || pl.dormant {
 		return userstate.Progress{}, false
 	}
 	pl.position, pl.pendingAt = pos, time.Now()
@@ -153,27 +153,17 @@ func (s *Service) owned(p auth.Caller, sid id.ID) (pl *play, dormant bool, err e
 	return nil, false, fmt.Errorf("%w: %s", ErrNoPlay, sid)
 }
 
-// lookupLocked finds a play that can still be used. A direct-file play
-// past playTimeout or in dormant returns wake=true so callers that keep
-// playing check the user's stream limit before activating it again. s.mu
-// is held.
+// lookupLocked reports whether a play needs a stream-limit check.
+// A direct-file play may already be idle before the next expiry sweep.
 func (s *Service) lookupLocked(sid id.ID, now time.Time) (pl *play, wake bool) {
-	if pl = s.plays[sid]; pl != nil {
-		if !s.expiredLocked(pl, now) {
-			return pl, false
-		}
-		if pl.directFile() && !s.dormantExpiredLocked(pl, now) {
-			return pl, true
-		}
+	pl = s.plays[sid]
+	if pl == nil || pl.expiredLocked(now) {
 		return nil, false
 	}
-	if pl = s.dormant[sid]; pl != nil && !s.dormantExpiredLocked(pl, now) {
-		return pl, true
-	}
-	return nil, false
+	return pl, pl.dormant || now.Sub(pl.seen) > playTimeout
 }
 
-// wake re-activates a dormant or idle direct-file play into s.plays after
+// wake reactivates a dormant or idle direct-file play after
 // checking the user's stream limit. When reportStopped is true, an admin
 // stop that raced the lookup surfaces as *StoppedError; otherwise it
 // returns ErrNoPlay.
@@ -211,12 +201,9 @@ func (s *Service) activate(pl *play, limit int, reportStopped bool, now time.Tim
 		}
 	}
 	pl.seen = now
-	if s.dormant[pl.id] != pl {
-		return false, nil
-	}
-	delete(s.dormant, pl.id)
-	s.plays[pl.id] = pl
-	return true, nil
+	activated = pl.dormant
+	pl.dormant = false
+	return activated, nil
 }
 
 // StopRequest is how a play is stopped.
@@ -262,15 +249,11 @@ func (s *Service) endAny(ctx context.Context, sid id.ID, message string) error {
 	s.mu.Lock()
 	now := time.Now()
 	pl := s.plays[sid]
-	if pl == nil {
-		pl = s.dormant[sid]
-		if pl == nil || s.dormantExpiredLocked(pl, now) {
-			s.mu.Unlock()
-			return fmt.Errorf("%w: %s", ErrNoPlay, sid)
-		}
+	if pl == nil || (pl.dormant && pl.expiredLocked(now)) {
+		s.mu.Unlock()
+		return fmt.Errorf("%w: %s", ErrNoPlay, sid)
 	}
 	delete(s.plays, sid)
-	delete(s.dormant, sid)
 	s.stopped[sid] = stoppedPlay{user: pl.user, message: message, at: now}
 	s.mu.Unlock()
 	return s.close(ctx, pl, endStoppedByAdmin, message)
@@ -294,18 +277,17 @@ const (
 func (s *Service) take(pl *play, position *time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.plays[pl.id] != pl && s.dormant[pl.id] != pl {
+	if s.plays[pl.id] != pl {
 		return false
 	}
 	if position != nil {
 		pl.position, pl.pendingAt = *position, time.Now()
 	}
 	delete(s.plays, pl.id)
-	delete(s.dormant, pl.id)
 	return true
 }
 
-// close finishes a play already taken from the maps. It closes the
+// close finishes a play already removed from the registry. It closes the
 // transcode and writes the last position, if the play reported one.
 func (s *Service) close(ctx context.Context, pl *play, reason endReason, message string) error {
 	slog.InfoContext(ctx, "playback: play ended", "work", pl.Work, "client", pl.client, "reason", reason,
@@ -337,7 +319,7 @@ func (s *Service) park(ctx context.Context, pl *play) error {
 	defer s.notify()
 	s.mu.Lock()
 	// The play may have woken or stopped since the expiry sweep.
-	if s.dormant[pl.id] != pl || pl.pendingAt.IsZero() {
+	if s.plays[pl.id] != pl || !pl.dormant || pl.pendingAt.IsZero() {
 		s.mu.Unlock()
 		return nil
 	}
@@ -435,29 +417,19 @@ func (pl *play) fallbackRequest(pos time.Duration) StartRequest {
 	return r
 }
 
-// endExpired moves idle direct-file plays into dormant, ends expired HLS
-// plays, sweeps dormant plays past dormantTimeout, and forgets old admin
-// stops.
+// endExpired retires expired plays and parks idle direct-file plays once.
 func (s *Service) endExpired(ctx context.Context) {
 	now := time.Now()
 	var parked, expired []*play
 	s.mu.Lock()
-	for _, pl := range s.plays {
-		if !s.expiredLocked(pl, now) {
-			continue
-		}
-		delete(s.plays, pl.id)
-		if pl.directFile() && !s.dormantExpiredLocked(pl, now) {
-			s.dormant[pl.id] = pl
+	for sid, pl := range s.plays {
+		switch {
+		case pl.expiredLocked(now):
+			delete(s.plays, sid)
+			expired = append(expired, pl)
+		case !pl.dormant && now.Sub(pl.seen) > playTimeout:
+			pl.dormant = true
 			parked = append(parked, pl)
-		} else {
-			expired = append(expired, pl)
-		}
-	}
-	for sid, pl := range s.dormant {
-		if s.dormantExpiredLocked(pl, now) {
-			delete(s.dormant, sid)
-			expired = append(expired, pl)
 		}
 	}
 	for sid, st := range s.stopped {
@@ -484,15 +456,11 @@ type stoppedPlay struct {
 // endAll ends every active and dormant play, as the server shuts down.
 func (s *Service) endAll(ctx context.Context) {
 	s.mu.Lock()
-	done := make([]*play, 0, len(s.plays)+len(s.dormant))
+	done := make([]*play, 0, len(s.plays))
 	for _, pl := range s.plays {
 		done = append(done, pl)
 	}
-	for _, pl := range s.dormant {
-		done = append(done, pl)
-	}
 	clear(s.plays)
-	clear(s.dormant)
 	s.mu.Unlock()
 	s.closeAll(ctx, done, endShutdown)
 }
@@ -505,14 +473,12 @@ func (s *Service) closeAll(ctx context.Context, plays []*play, reason endReason)
 	}
 }
 
-// expiredLocked reports whether a play has had no heartbeat or request for
-// playTimeout.
-func (s *Service) expiredLocked(pl *play, now time.Time) bool {
-	return now.Sub(pl.seen) > playTimeout
-}
-
-// dormantExpiredLocked reports whether a dormant direct-file play has had
-// no heartbeat or request for dormantTimeout.
-func (s *Service) dormantExpiredLocked(pl *play, now time.Time) bool {
-	return now.Sub(pl.seen) > dormantTimeout
+// Direct-file URLs remain usable while dormant. HLS jobs expire as soon
+// as they go idle.
+func (pl *play) expiredLocked(now time.Time) bool {
+	timeout := playTimeout
+	if pl.directFile() {
+		timeout = dormantTimeout
+	}
+	return now.Sub(pl.seen) > timeout
 }
