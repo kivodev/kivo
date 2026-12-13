@@ -375,6 +375,32 @@ func TestExpiryStopsTheTranscode(t *testing.T) {
 	}
 }
 
+func TestLateParkLeavesFinalPositionForStop(t *testing.T) {
+	ctx := t.Context()
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 1)
+	start := f.mustStart(m.Work)
+	pl, _, err := f.svc.owned(f.Caller, start.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.take(pl, ptr(35*time.Minute)) {
+		t.Fatal("stop lost play")
+	}
+	if err := f.svc.park(ctx, pl); err != nil {
+		t.Fatal(err)
+	}
+	if !pl.dirty {
+		t.Fatal("late park claimed the stop's final position")
+	}
+	if err := f.svc.close(ctx, pl, endStopped, ""); err != nil {
+		t.Fatal(err)
+	}
+	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 35*time.Minute {
+		t.Fatalf("resume after stop = %v, %v", pos, err)
+	}
+}
+
 func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Exec(`UPDATE user SET stream_limit = 1 WHERE id = ?`, f.Caller.User)

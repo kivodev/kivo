@@ -314,7 +314,7 @@ func (s *Service) close(ctx context.Context, pl *play, reason endReason, message
 		pl.tc.Close()
 	}
 	// TODO: no webhook is sent for a play's end.
-	err := s.flushProgress(ctx, pl)
+	err := s.flushProgress(ctx, pl, false)
 	if reason != endShutdown && reason != endFailed {
 		s.deps.Events.Publish(events.Event{Kind: events.PlayEnded, Scope: events.Scope{User: pl.user}, Data: Ended{Play: pl.id, Message: message}})
 	}
@@ -328,17 +328,17 @@ func (s *Service) close(ctx context.Context, pl *play, reason endReason, message
 func (s *Service) park(ctx context.Context, pl *play) error {
 	slog.InfoContext(ctx, "playback: play dormant", "work", pl.Work, "client", pl.client,
 		"open", time.Since(pl.started).Round(time.Second))
-	err := s.flushProgress(ctx, pl)
+	err := s.flushProgress(ctx, pl, true)
 	s.notify()
 	return err
 }
 
 // flushProgress writes the play's last reported position as stopped, if it
 // hasn't already been flushed.
-func (s *Service) flushProgress(ctx context.Context, pl *play) error {
+func (s *Service) flushProgress(ctx context.Context, pl *play, parking bool) error {
 	s.mu.Lock()
-	// A dormant play can wake before park gets here. Leave its new progress alone.
-	if s.plays[pl.id] == pl || !pl.dirty || pl.reported.IsZero() {
+	// A delayed park must leave progress to the play that woke or stopped.
+	if (parking && s.dormant[pl.id] != pl) || !pl.dirty || pl.reported.IsZero() {
 		s.mu.Unlock()
 		return nil
 	}
