@@ -2,7 +2,6 @@ package tasks
 
 import (
 	"context"
-	"database/sql"
 	"fmt"
 	"log/slog"
 	"runtime/debug"
@@ -18,7 +17,7 @@ import (
 
 const (
 	tick        = time.Minute     // how often the schedule and the window are checked
-	noticeEvery = 5 * time.Second // how often progress is published
+	noticeEvery = 5 * time.Second // throttle counts within a step
 	countFor    = 5 * time.Second // how long a task's pending count is reused
 )
 
@@ -49,8 +48,8 @@ type Options struct {
 // New returns a runner over db's task table. The window, the limits and
 // the intervals are read from settings each time they're needed. The
 // runner publishes tasksChanged on bus at every change the Tasks pages
-// show, and for progress at most every 5 seconds. Add the tasks, then call
-// Run.
+// show. Counts within a step are throttled to every 5 seconds.
+// Add the tasks, then call Run.
 func New(db *store.DB, settings *config.Store, bus *events.Bus, opt Options) *Runner {
 	if opt.Ended == nil {
 		opt.Ended = func(context.Context, *store.Tx, RunEnd) error { return nil }
@@ -77,18 +76,6 @@ type task struct {
 	fn    Func    // a Func task's work, or nil
 	call  *flight // fn in flight, or nil
 	items *items  // an Items task's work, or nil
-}
-
-// run is a task's open run. It is held in memory only.
-type run struct {
-	started time.Time // used to log how long the run took
-	// manual means Run now asked the run to finish, so it keeps working
-	// after the window closes.
-	manual bool
-	// Item runs re-read Pending until no untried items remain.
-	remaining []id.ID
-	handled   map[id.ID]bool // every item in the run, true once attempted or stopped
-	done      int            // items settled successfully
 }
 
 // AddGroups registers each service's tasks in display order.
@@ -126,7 +113,11 @@ func (r *Runner) Add(t Task) {
 		if w.Pending == nil || w.Do == nil {
 			panic("tasks: Items needs Pending and Do: " + t.Name)
 		}
+		if w.Queue == nil {
+			w.Queue = &Queue[struct{}]{}
+		}
 		tk.items = &items{Items: w, busy: map[id.ID]*item{}}
+		w.Queue.bind(r, tk)
 	default:
 		panic("tasks: a task needs Work, a Func or Items: " + t.Name)
 	}
@@ -171,72 +162,12 @@ func (r *Runner) Run(ctx context.Context) error {
 	return nil
 }
 
-// endOpenLocked reserves the task until end has recorded this run.
-func (t *task) endOpenLocked() *run {
-	ended := t.open
-	if ended != nil {
-		if t.items != nil {
-			t.items.invalidateCountsLocked()
-		}
-		t.open, t.ending = nil, true
-	}
-	return ended
-}
-
-// end records how a run ended. If the run was a night run or a Run now run,
-// and it did something or failed, end also calls Options.Ended.
-func (r *Runner) end(ctx context.Context, t *task, ended *run, out Outcome, did bool) {
-	out.At = time.Now()
-	var tell *RunEnd
-	if (t.Schedule.IsNightly() || ended.manual) && (did || out.Error != "") {
-		e := r.runEnd(ctx, t, out)
-		tell = &e
-	}
-	err := r.db.Write(context.WithoutCancel(ctx), func(ctx context.Context, tx *store.Tx) error {
-		err := dbq.New(tx).EndRun(ctx, dbq.EndRunParams{
-			Name: t.Name, Finished: out.At.UnixMilli(), Summary: nullString(out.Summary), Error: nullString(out.Error),
-		})
-		if err != nil || tell == nil {
-			return err
-		}
-		return r.ended(ctx, tx, *tell)
-	})
-	if err != nil {
-		slog.ErrorContext(ctx, "tasks: record a run's end", "task", t.Name, "err", err)
-	}
-	r.mu.Lock()
-	t.last = &out
-	t.ending = false
-	r.startRequestedLocked(t)
-	r.mu.Unlock()
-	if out.Error != "" {
-		slog.WarnContext(ctx, "tasks: run failed", "task", t.Name, "err", out.Error)
-	} else {
-		slog.InfoContext(ctx, "tasks: run ended", "task", t.Name, "summary", out.Summary, "took", out.At.Sub(ended.started).Round(time.Second))
-	}
-	r.changed()
-}
-
-// runEnd builds the RunEnd for Options.Ended, counting the task's failed
-// items.
-func (r *Runner) runEnd(ctx context.Context, t *task, out Outcome) RunEnd {
-	e := RunEnd{Task: t.Name, Outcome: out}
-	if t.items != nil && t.items.Failed != nil {
-		if failed, err := t.items.Failed(ctx); err == nil {
-			e.Failed = len(failed)
-		}
-	}
-	return e
-}
-
-func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
-
 // funcLoop calls a Func task's work while its open run is working, then
 // waits to be woken.
 func (r *Runner) funcLoop(ctx context.Context, t *task) {
 	for {
 		if ended, out := r.callFunc(ctx, t); ended != nil {
-			r.end(ctx, t, ended, out, true)
+			r.finish(ctx, t, ended, out)
 		}
 		select {
 		case <-ctx.Done():
@@ -252,7 +183,7 @@ func (r *Runner) funcLoop(ctx context.Context, t *task) {
 // end the run themselves. A shutdown leaves the run unrecorded.
 func (r *Runner) callFunc(ctx context.Context, t *task) (*run, Outcome) {
 	r.mu.Lock()
-	if t.call != nil || t.open == nil || !r.canWorkLocked(t, time.Now()) {
+	if !r.canWorkLocked(t, time.Now()) {
 		r.mu.Unlock()
 		return nil, Outcome{}
 	}
@@ -310,11 +241,12 @@ func (f *flight) start(ctx context.Context, r *Runner) context.Context {
 func (f *flight) progress(step string, done, total int) {
 	r := f.r
 	r.mu.Lock()
-	if step != f.step {
+	changed := step != f.step
+	if changed {
 		f.since = time.Now()
 	}
 	f.step, f.done, f.total = step, done, total
-	tell := time.Since(f.noticed) >= noticeEvery
+	tell := changed || time.Since(f.noticed) >= noticeEvery
 	if tell {
 		f.noticed = time.Now()
 	}
@@ -349,46 +281,6 @@ func (t *task) signal() {
 	}
 }
 
-// Start is Run now. It lets an active run continue past the window's close.
-// If the previous run is still finishing, the request waits for it.
-func (r *Runner) Start(ctx context.Context, name string) error {
-	r.mu.Lock()
-	t := r.listedLocked(name)
-	if t == nil || t.Schedule.kind == onDemand {
-		r.mu.Unlock()
-		return fmt.Errorf("%w: task %s", ErrNotFound, name)
-	}
-	requested := t.open == nil && t.queued == nil
-	if t.open != nil {
-		t.open.manual = true
-		t.signal()
-	} else if requested {
-		t.queued = &run{manual: true, handled: map[id.ID]bool{}}
-		r.startRequestedLocked(t)
-	}
-	r.mu.Unlock()
-	if requested {
-		slog.InfoContext(ctx, "tasks: run requested", "task", t.Name)
-	}
-	return nil
-}
-
-// Item workers reserve only their own IDs until they return.
-func (t *task) canStartLocked() bool {
-	return t.open == nil && !t.ending && t.call == nil
-}
-
-// A requested run waits for a previous function call or result write.
-func (r *Runner) startRequestedLocked(t *task) {
-	if t.queued == nil || !t.canStartLocked() {
-		return
-	}
-	t.open, t.queued = t.queued, nil
-	t.open.started = time.Now()
-	t.signal()
-	r.changed()
-}
-
 // StopItem stops one item in both the run and the request queue.
 func (r *Runner) StopItem(name string, i id.ID) error {
 	return r.stopRequests(name, []id.ID{i}, true)
@@ -412,32 +304,6 @@ func (r *Runner) stopRequests(name string, items []id.ID, skipRun bool) error {
 	t.items.stopRequestsLocked(items)
 	if skipRun {
 		t.skipItemsLocked(items)
-	}
-	r.changed()
-	return nil
-}
-
-// StopRun ends the whole run without dropping direct requests.
-func (r *Runner) StopRun(ctx context.Context, name string) error {
-	r.mu.Lock()
-	t := r.listedLocked(name)
-	if t == nil {
-		r.mu.Unlock()
-		return ErrNotFound
-	}
-	if t.Unstoppable {
-		r.mu.Unlock()
-		return ErrNotStoppable
-	}
-	t.queued = nil
-	ended := t.cancelRunLocked()
-	r.mu.Unlock()
-	switch {
-	case ended == nil:
-	case t.items == nil:
-		r.end(ctx, t, ended, Outcome{Summary: "Stopped"}, true)
-	default:
-		r.endItems(ctx, t, ended, "Stopped")
 	}
 	r.changed()
 	return nil

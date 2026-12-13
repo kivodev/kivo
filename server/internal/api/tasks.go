@@ -13,7 +13,7 @@ import (
 )
 
 func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestObject) (gen.ListTasksResponseObject, error) {
-	all, err := h.tasks.Tasks(ctx)
+	all, err := h.tasks.Tasks(ctx, scan.TaskScanLibraries)
 	if err != nil {
 		return nil, err
 	}

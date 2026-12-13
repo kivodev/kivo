@@ -1,58 +1,97 @@
 package tasks
 
 import (
+	"context"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-// Request describes the work queued for one item. A whole request keeps
-// explicit paths too, since their timestamps may hide changes.
-type Request struct {
-	Whole bool
-	Paths map[id.ID]map[string]bool
+// RequestQueue holds one pending request per item, including repeats waiting
+// for a worker to return. Runner.mu protects it and the ready list together.
+type RequestQueue interface {
+	bind(*Runner, *task)
+	whole(id.ID)
+	has(id.ID) bool
+	take(id.ID) *item
+	remove([]id.ID)
 }
 
-// AddPath records one changed path under its root.
-func (r *Request) AddPath(root id.ID, path string) {
-	if r.Paths == nil {
-		r.Paths = make(map[id.ID]map[string]bool)
-	}
-	if r.Paths[root] == nil {
-		r.Paths[root] = make(map[string]bool)
-	}
-	r.Paths[root][path] = true
+// Queue lets a feature accumulate details for a partial request. Register
+// it on one Items task before calling Add. Ordinary tasks only enqueue IDs.
+type Queue[T any] struct {
+	r       *Runner
+	t       *task
+	pending map[id.ID]request[T]
+	do      func(context.Context, id.ID, T, bool) error
 }
 
-// pending includes repeats. Only IDs ready to run go into ids.
-type itemQueue struct {
-	ids     []id.ID
-	pending map[id.ID]Request
+type request[T any] struct {
+	details T
+	whole   bool
 }
 
-func (q *itemQueue) push(i id.ID, busy bool, req Request) {
-	if q.pending == nil {
-		q.pending = make(map[id.ID]Request)
+// NewQueue calls do with the accumulated details and whether the request
+// must cover the whole item. A whole request retains any partial details.
+func NewQueue[T any](do func(ctx context.Context, i id.ID, details T, whole bool) error) *Queue[T] {
+	return &Queue[T]{do: do}
+}
+
+func (q *Queue[T]) bind(r *Runner, t *task) {
+	if q.t != nil {
+		panic("tasks: request queue already registered")
 	}
-	if _, exists := q.pending[i]; !exists && !busy {
-		q.ids = append(q.ids, i)
+	q.r, q.t = r, t
+	q.pending = make(map[id.ID]request[T])
+}
+
+// Add updates the next request under the runner lock. The update must
+// only change the supplied value and must not retain it or do I/O.
+func (q *Queue[T]) Add(i id.ID, update func(*T)) {
+	q.r.mu.Lock()
+	defer q.r.mu.Unlock()
+	req := q.pending[i]
+	update(&req.details)
+	q.putLocked(i, req)
+	q.t.signal()
+	q.r.changed()
+}
+
+func (q *Queue[T]) whole(i id.ID) {
+	req := q.pending[i]
+	req.whole = true
+	q.putLocked(i, req)
+}
+
+// A busy ID joins the back of the line only when its worker returns.
+func (q *Queue[T]) putLocked(i id.ID, req request[T]) {
+	w := q.t.items
+	if !q.has(i) && w.busy[i] == nil {
+		w.ready = append(w.ready, i)
 	}
 	q.pending[i] = req
 }
 
-func (q *itemQueue) pop() *item {
-	i := q.ids[0]
-	q.ids = q.ids[1:]
-	req := q.pending[i]
-	delete(q.pending, i)
-	return &item{id: i, direct: true, request: req}
+func (q *Queue[T]) has(i id.ID) bool {
+	_, ok := q.pending[i]
+	return ok
 }
 
-// No IDs means drop every request. Avoid scanning the queue when
-// none of the selected items is waiting.
-func (q *itemQueue) remove(ids []id.ID) {
+func (q *Queue[T]) take(i id.ID) *item {
+	req := q.pending[i]
+	delete(q.pending, i)
+	it := &item{id: i, direct: true, partial: !req.whole}
+	if q.do != nil {
+		it.do = func(ctx context.Context, i id.ID) error { return q.do(ctx, i, req.details, req.whole) }
+	}
+	return it
+}
+
+func (q *Queue[T]) remove(ids []id.ID) {
+	w := q.t.items
 	if len(ids) == 0 {
-		*q = itemQueue{}
+		w.ready = nil
+		clear(q.pending)
 		return
 	}
 	before := len(q.pending)
@@ -60,6 +99,6 @@ func (q *itemQueue) remove(ids []id.ID) {
 		delete(q.pending, i)
 	}
 	if len(q.pending) != before {
-		q.ids = slices.DeleteFunc(q.ids, func(i id.ID) bool { _, ok := q.pending[i]; return !ok })
+		w.ready = slices.DeleteFunc(w.ready, func(i id.ID) bool { return !q.has(i) })
 	}
 }

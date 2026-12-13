@@ -23,15 +23,24 @@ type Scanner struct {
 	deps Deps
 	opt  Options
 
+	requests        *tasks.Queue[directories]
+	requestDirs     func(id.ID, func(*directories))
 	newNotifier     func() (notifier, error)
 	watchingChanged chan struct{} // buffered 1; signals that the file watching setting was saved
 	foldersChanged  chan struct{} // buffered 1; signals that a library's folders were added or removed
 }
 
-// TaskQueue schedules whole items and watcher paths on the same queue.
-type TaskQueue interface {
-	tasks.Enqueuer
-	EnqueuePath(task string, item, root id.ID, path string)
+// Watched directories must be listed even when their timestamps are unchanged.
+type directories map[id.ID]map[string]bool
+
+func (d *directories) add(folder id.ID, path string) {
+	if *d == nil {
+		*d = directories{}
+	}
+	if (*d)[folder] == nil {
+		(*d)[folder] = map[string]bool{}
+	}
+	(*d)[folder][path] = true
 }
 
 // Options configures a Scanner.
@@ -70,7 +79,7 @@ type Subtitles interface {
 // Deps are a Scanner's collaborators.
 type Deps struct {
 	Catalog *catalog.Catalog
-	Tasks   TaskQueue
+	Tasks   tasks.Enqueuer
 	Prober  Prober
 	// Settings turns file watching on and off. The watcher runs while the
 	// setting is on.
@@ -90,10 +99,13 @@ func New(db *store.DB, d Deps, opt Options) *Scanner {
 	if opt.OpenFolder == nil {
 		opt.OpenFolder = catalog.OpenFolder
 	}
-	return &Scanner{
+	s := &Scanner{
 		db: db, q: dbq.New(db.Reader()), deps: d, opt: opt,
 		newNotifier: newFSNotifier, watchingChanged: make(chan struct{}, 1), foldersChanged: make(chan struct{}, 1),
 	}
+	s.requests = tasks.NewQueue(s.scanLibrary)
+	s.requestDirs = s.requests.Add
+	return s
 }
 
 // The tasks scan runs.
@@ -120,7 +132,7 @@ const (
 func (s *Scanner) Tasks() []tasks.Task {
 	return []tasks.Task{
 		{Name: TaskScanLibraries, Schedule: tasks.Every(rescanEvery), Work: tasks.Items{
-			Pending: s.libraries, Do: s.scan, DoRequested: s.scanLibrary,
+			Pending: s.libraries, Do: s.scan, Queue: s.requests,
 			Limit:     func(config.Settings) int { return 2 },
 			Uncounted: true, Failed: s.failed, Retry: s.retry}},
 		{Name: taskPruneGone, Schedule: tasks.Nightly, Work: tasks.Func(s.pruneGone)},
@@ -251,7 +263,7 @@ func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) erro
 	if err != nil {
 		return err
 	}
-	s.deps.Tasks.EnqueuePath(TaskScanLibraries, r.Library, folder, dir)
+	s.requestDirs(r.Library, func(d *directories) { d.add(folder, dir) })
 	return nil
 }
 

@@ -152,7 +152,7 @@ func (h *harness) stop() {
 
 func (h *harness) status(name string) Status {
 	h.t.Helper()
-	all, err := h.r.Tasks(context.Background())
+	all, err := h.r.Tasks(context.Background(), "scan")
 	if err != nil {
 		h.t.Fatal(err)
 	}
@@ -1185,6 +1185,35 @@ func TestAFuncRunAcrossTheWindow(t *testing.T) {
 	})
 }
 
+func TestQueuedRunDoesNotShowStoppedFunctionProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		gate := make(chan struct{})
+		h := newHarness(t, Task{Name: "backup", Schedule: Nightly, Work: Func(func(ctx context.Context) error {
+			Progress(ctx, "copy", 3, 4)
+			<-ctx.Done()
+			<-gate
+			return ctx.Err()
+		})})
+		h.window(6, 2)
+		h.start()
+		defer close(gate)
+		ctx := context.Background()
+		if err := h.r.Start(ctx, "backup"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if err := h.r.StopRun(ctx, "backup"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Start(ctx, "backup"); err != nil {
+			t.Fatal(err)
+		}
+		if s := h.status("backup"); !s.Running || s.Step != "" || s.Total != 0 {
+			t.Fatalf("queued run: %+v", s)
+		}
+	})
+}
+
 func TestStopCancelsQueuedRunNow(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := &plain{took: time.Minute}
@@ -1421,8 +1450,16 @@ func TestUncountedAskedItemsShowTheirOwnProgress(t *testing.T) {
 		h.start()
 		h.r.Enqueue("scan", f.left...)
 		synctest.Wait()
-		if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests[0].Step != "probe" || s.Requests[0].Done != 2 || s.Requests[0].Total != 9 {
-			t.Fatalf("%+v, want the first item's own progress", s)
+		s := h.status("scan")
+		want := RequestStatus{Item: f.left[0], Count: 1, Step: "probe", Done: 2, Total: 9}
+		if s.Running || len(s.Requests) != 3 || !slices.Contains(s.Requests, want) {
+			t.Fatalf("per item: %+v", s.Requests)
+		}
+		all, err := h.r.Tasks(context.Background())
+		want.Item = id.ID{}
+		want.Count = 3
+		if err != nil || len(all) != 1 || !slices.Equal(all[0].Requests, []RequestStatus{want}) {
+			t.Fatalf("batch: %+v, %v", all, err)
 		}
 		h.stop()
 	})
@@ -1434,7 +1471,7 @@ func TestRunResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
 		slow, fast := f.left[0], f.left[1]
 		w := f.items()
 		w.Limit = func(config.Settings) int { return 3 }
-		w.DoRequested = func(ctx context.Context, i id.ID, req Request) error {
+		q := NewQueue(func(ctx context.Context, i id.ID, _ struct{}, _ bool) error {
 			delay := time.Second
 			if i == slow {
 				delay = time.Hour
@@ -1445,11 +1482,12 @@ func TestRunResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
 			case <-time.After(delay):
 				return nil
 			}
-		}
+		})
+		w.Queue = q
 		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(24 * time.Hour)), Work: w})
 		h.start()
-		h.r.EnqueuePath("scan", slow, id.New(), ".")
-		h.r.EnqueuePath("scan", fast, id.New(), ".")
+		q.Add(slow, func(*struct{}) {})
+		q.Add(fast, func(*struct{}) {})
 		synctest.Wait()
 		if err := h.r.Start(context.Background(), "scan"); err != nil {
 			t.Fatal(err)
@@ -1579,54 +1617,27 @@ func TestStatusAfterSkippingLastItem(t *testing.T) {
 // A worker just finished and Stop removes the last request before the
 // next worker starts. No worker remains to refresh the cached count.
 func TestStopLastQueuedItemExpiresCounts(t *testing.T) {
-	var w items
 	i := id.New()
-	w.queue.push(i, false, Request{Whole: true})
+	r := New(storetest.New(t), nil, events.NewBus(), Options{})
+	r.Add(newFeature(1, time.Minute).task("previews"))
+	r.Enqueue("previews", i)
+	w := r.byName["previews"].items
 	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
-	w.stopRequestsLocked([]id.ID{i})
+	if err := r.StopRequests("previews", i); err != nil {
+		t.Fatal(err)
+	}
 	if w.counted.until.After(time.Now()) {
 		t.Fatal("pending count still cached after Stop drained the queue")
 	}
 }
 
 func TestRunEndRefreshesCountsWhileDirectWorkContinues(t *testing.T) {
-	w := items{}
-	w.queue.push(id.New(), false, Request{Whole: true})
+	w := items{ready: []id.ID{id.New()}}
 	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
 	tk := task{items: &w, open: &run{}}
 	tk.endOpenLocked()
 	if w.counted.until.After(time.Now()) {
 		t.Fatalf("run end should expire counts, got %+v", w.counted)
-	}
-}
-
-func TestScopedScanProgressAndStop(t *testing.T) {
-	a, b, c := id.New(), id.New(), id.New()
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	w := items{busy: map[id.ID]*item{
-		a: {id: a, direct: true, flight: flight{step: "probe", done: 3, total: 9}},
-		b: {id: b, direct: true, flight: flight{step: "identify", done: 4, total: 10}},
-		c: {id: c, flight: flight{step: "walk", cancel: cancel}},
-	}}
-	w.queue.push(c, true, Request{Whole: true})
-	got := w.scopedRequestsLocked()
-	for _, want := range []RequestStatus{
-		{Item: a, Count: 1, Step: "probe", Done: 3, Total: 9},
-		{Item: b, Count: 1, Step: "identify", Done: 4, Total: 10},
-		{Item: c, Count: 1},
-	} {
-		if len(got) != 3 || !slices.Contains(got, want) {
-			t.Fatalf("missing %+v in %+v", want, got)
-		}
-	}
-	tk := task{items: &w, open: &run{handled: map[id.ID]bool{}}}
-	r := Runner{byName: map[string]*task{"scan": &tk}, bus: events.NewBus()}
-	if err := r.StopRequests("scan", c); err != nil {
-		t.Fatal(err)
-	}
-	if ctx.Err() != nil || tk.open.handled[c] || len(w.queue.pending) > 0 || len(w.scopedRequestsLocked()) != 2 {
-		t.Fatal("stopping a queued request must leave the sweep and other requests alone")
 	}
 }
 
@@ -1638,11 +1649,11 @@ func TestStopRequestsAndRunIndependently(t *testing.T) {
 				a, b := f.left[0], f.left[1]
 				w := f.items()
 				w.Limit = func(config.Settings) int { return 2 }
-				w.DoRequested = func(ctx context.Context, i id.ID, req Request) error {
+				w.Queue = NewQueue(func(ctx context.Context, i id.ID, _ struct{}, _ bool) error {
 					Progress(ctx, "probe", 2, 8)
 					<-ctx.Done()
 					return ctx.Err()
-				}
+				})
 				h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
 				h.start()
 				ctx := context.Background()
@@ -1712,33 +1723,71 @@ func TestRunKeepsPendingItemWhenRequestStops(t *testing.T) {
 	})
 }
 
-func TestScanRequestsBelongToOneWorker(t *testing.T) {
+func TestReplacementWaitsForCancelledWorker(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		lib, root := id.New(), id.New()
-		w := newFeature(1, time.Second).items()
-		calls := make(chan Request, 2)
-		resume := make(chan struct{})
-		w.DoRequested = func(ctx context.Context, i id.ID, req Request) error {
-			calls <- req
-			<-resume
-			return nil
+		f := newFeature(1, time.Second)
+		i := f.left[0]
+		w := f.items()
+		gate := make(chan struct{})
+		type call struct {
+			details string
+			whole   bool
 		}
+		calls := make(chan call, 2)
+		q := NewQueue(func(ctx context.Context, _ id.ID, details string, whole bool) error {
+			calls <- call{details, whole}
+			Progress(ctx, "probe", 9, 10)
+			<-ctx.Done()
+			<-gate
+			return ctx.Err()
+		})
+		w.Queue = q
 		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
 		h.start()
-		h.r.EnqueuePath("scan", lib, root, "first")
-		first := <-calls
-		h.r.EnqueuePath("scan", lib, root, "second")
-		h.r.Enqueue("scan", lib)
-		close(resume)
+		release := sync.OnceFunc(func() { close(gate) })
+		defer release()
+		q.Add(i, func(s *string) { *s = "first" })
 		synctest.Wait()
-		if first.Whole || !first.Paths[root]["first"] || len(first.Paths[root]) != 1 {
-			t.Fatalf("first request changed: %+v", first)
+		if got := <-calls; got != (call{"first", false}) {
+			t.Fatal(got)
 		}
+		if err := h.r.StopRequests("scan", i); err != nil {
+			t.Fatal(err)
+		}
+		q.Add(i, func(s *string) { *s = "next" })
+		h.r.Enqueue("scan", i)
+		synctest.Wait()
+		a, ok := h.r.Activity("scan")[i]
+		if s := h.status("scan"); len(s.Requests) != 1 || s.Requests[0] != (RequestStatus{Item: i, Count: 1}) || !ok || a != (ItemProgress{}) {
+			t.Fatalf("waiting request: %+v, activity: %+v", s.Requests, a)
+		}
+		release()
+		synctest.Wait()
 		if len(calls) != 1 {
 			t.Fatalf("got %d repeats, want one", len(calls))
 		}
-		if next := <-calls; !next.Whole || !next.Paths[root]["second"] || len(next.Paths[root]) != 1 {
-			t.Fatalf("repeat: %+v", next)
+		if got := <-calls; got != (call{"next", true}) {
+			t.Fatal(got)
+		}
+	})
+}
+
+func TestStepChangePublishesDuringThrottle(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		bus := events.NewBus()
+		sub := bus.Subscribe(func(events.Scope) bool { return true })
+		defer sub.Close()
+		var f flight
+		ctx := f.start(context.Background(), &Runner{bus: bus})
+		defer f.cancel()
+		for _, step := range []string{"walk", "probe"} {
+			Progress(ctx, step, 0, 1)
+			sleep(2 * time.Second)
+			select {
+			case <-sub.C():
+			default:
+				t.Fatalf("no progress event for %s", step)
+			}
 		}
 	})
 }

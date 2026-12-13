@@ -170,13 +170,6 @@ func (a *asks) Enqueue(task string, items ...id.ID) {
 	a.r.Enqueue(task, items...)
 }
 
-func (a *asks) EnqueuePath(task string, i, root id.ID, path string) {
-	a.mu.Lock()
-	a.by[task] = append(a.by[task], i)
-	a.mu.Unlock()
-	a.r.EnqueuePath(task, i, root, path)
-}
-
 // of is what was asked of a task, in order.
 func (a *asks) of(task string) []id.ID {
 	a.mu.Lock()

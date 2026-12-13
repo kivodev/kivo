@@ -3,6 +3,7 @@ package tasks
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/id"
@@ -26,15 +27,35 @@ func (r *Runner) Activity(name string) map[id.ID]ItemProgress {
 	if t == nil || t.items == nil {
 		return nil
 	}
-	w := t.items
-	out := make(map[id.ID]ItemProgress, len(w.queue.ids)+len(w.busy))
-	for _, i := range w.queue.ids {
+	return t.items.activityLocked(false)
+}
+
+func (w *items) activityLocked(directOnly bool) map[id.ID]ItemProgress {
+	out := make(map[id.ID]ItemProgress, len(w.ready)+len(w.busy))
+	for _, i := range w.ready {
 		out[i] = ItemProgress{}
 	}
-	for i, it := range w.busy {
-		out[i] = ItemProgress{Step: it.step, Done: it.done, Total: it.total, Since: it.since}
+	for i, worker := range w.busy {
+		it, visible := w.visibleLocked(worker, directOnly)
+		if !visible {
+			continue
+		}
+		var p ItemProgress
+		if it != nil {
+			p = ItemProgress{Step: it.step, Done: it.done, Total: it.total, Since: it.since}
+		}
+		out[i] = p
 	}
 	return out
+}
+
+// A cancelled worker keeps its slot. Only a request waiting behind it
+// is visible, with no progress until it starts.
+func (w *items) visibleLocked(it *item, directOnly bool) (*item, bool) {
+	if it.ctx.Err() == nil && (!directOnly || it.direct) {
+		return it, true
+	}
+	return nil, w.Queue.has(it.id)
 }
 
 func (r *Runner) task(name string) *task {
@@ -52,14 +73,14 @@ func (r *Runner) listedLocked(name string) *task {
 }
 
 // Tasks returns every task as the Tasks page shows it, in the order they
-// were added.
-func (r *Runner) Tasks(ctx context.Context) ([]Status, error) {
+// were added. Pass task names to list their requests individually.
+func (r *Runner) Tasks(ctx context.Context, individual ...string) ([]Status, error) {
 	var out []Status
 	for _, t := range r.tasks {
 		if t.Hidden {
 			continue
 		}
-		s, err := r.status(ctx, t)
+		s, err := r.status(ctx, t, slices.Contains(individual, t.Name))
 		if err != nil {
 			return nil, fmt.Errorf("status of task %s: %w", t.Name, err)
 		}
@@ -70,8 +91,8 @@ func (r *Runner) Tasks(ctx context.Context) ([]Status, error) {
 
 // status builds one task's Status: its schedule, its last run, and the
 // progress of its Func in flight or its items.
-func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
-	s, err := r.snapshot(ctx, t)
+func (r *Runner) status(ctx context.Context, t *task, individual bool) (Status, error) {
+	s, err := r.snapshot(ctx, t, individual)
 	if err != nil {
 		return Status{}, err
 	}
@@ -87,7 +108,7 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 
 // Read the feature's counts outside the lock. If the work ended or was
 // retried during that read, use the new counts with the new runner state.
-func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
+func (r *Runner) snapshot(ctx context.Context, t *task, individual bool) (Status, error) {
 	w := t.items
 	r.mu.Lock()
 	for w != nil && t.Schedule.kind != onDemand && !time.Now().Before(w.counted.until) {
@@ -116,26 +137,27 @@ func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
 		s.Every = t.Schedule.interval(st)
 		s.Next = r.nextIntervalLocked(t, now, s.Every)
 	}
+	s.Running = t.open != nil || t.ending || t.queued != nil
 	if t.items == nil {
-		s.Running = t.call != nil || t.open != nil && r.canWorkLocked(t, now) || t.ending
-		if c := t.call; c != nil {
+		if c := t.call; c != nil && t.open != nil {
 			s.Step, s.Done, s.Total = c.step, c.done, c.total
 		}
 	} else {
-		t.items.progressLocked(&s, t)
+		t.items.progressLocked(&s, t, individual)
 	}
 	return s, nil
 }
 
-func (w *items) progressLocked(s *Status, t *task) {
+func (w *items) progressLocked(s *Status, t *task, individual bool) {
 	s.Failures = w.counted.failures
 	s.PendingCount = w.counted.pending
-	if w.DoRequested != nil {
-		s.Requests = w.scopedRequestsLocked()
+	if individual {
+		for i, p := range w.activityLocked(true) {
+			s.Requests = append(s.Requests, RequestStatus{Item: i, Count: 1, Step: p.Step, Done: p.Done, Total: p.Total})
+		}
 	} else {
 		s.Requests = w.batchLocked()
 	}
-	s.Running = t.open != nil || t.ending || t.queued != nil
 	if run := w.runWorkerLocked(); run != nil {
 		s.Step, s.Done, s.Total = run.step, run.done, run.total
 	}
@@ -147,39 +169,18 @@ func (w *items) progressLocked(s *Status, t *task) {
 	}
 }
 
-// Each library scan has its own steps. A request waiting behind a
-// whole-run worker has no progress until it gets a worker of its own.
-func (w *items) scopedRequestsLocked() []RequestStatus {
-	var out []RequestStatus
-	for _, i := range w.queue.ids {
-		out = append(out, RequestStatus{Item: i, Count: 1})
-	}
-	for _, it := range w.busy {
-		_, waiting := w.queue.pending[it.id]
-		switch {
-		case it.direct:
-			out = append(out, RequestStatus{Item: it.id, Count: 1, Step: it.step, Done: it.done, Total: it.total})
-		case waiting:
-			out = append(out, RequestStatus{Item: it.id, Count: 1})
-		}
-	}
-	return out
-}
-
 // A batch can grow while it runs. Count distinct outstanding items
 // and show the oldest worker's current step.
 func (w *items) batchLocked() []RequestStatus {
-	req := RequestStatus{Count: len(w.queue.ids)}
+	req := RequestStatus{Count: len(w.ready)}
 	var first *item
-	for _, it := range w.busy {
-		if !it.direct {
-			if _, waiting := w.queue.pending[it.id]; waiting {
-				req.Count++
-			}
+	for _, worker := range w.busy {
+		it, visible := w.visibleLocked(worker, true)
+		if !visible {
 			continue
 		}
 		req.Count++
-		if first == nil || it.started.Before(first.started) {
+		if it != nil && (first == nil || it.started.Before(first.started)) {
 			first = it
 		}
 	}

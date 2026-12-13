@@ -284,11 +284,16 @@ func (noSubtitles) Probed(*store.Tx, catalog.Library, id.ID, []catalog.Track) {}
 type fakeTasks struct {
 	mu    sync.Mutex
 	asked map[string][]id.ID
-	scans map[id.ID]tasks.Request
+	scans map[id.ID]scanRequest
+}
+
+type scanRequest struct {
+	dirs  directories
+	whole bool
 }
 
 func newFakeTasks() *fakeTasks {
-	return &fakeTasks{asked: map[string][]id.ID{}, scans: map[id.ID]tasks.Request{}}
+	return &fakeTasks{asked: map[string][]id.ID{}, scans: map[id.ID]scanRequest{}}
 }
 
 func (f *fakeTasks) Enqueue(task string, items ...id.ID) {
@@ -298,18 +303,18 @@ func (f *fakeTasks) Enqueue(task string, items ...id.ID) {
 	if task == TaskScanLibraries {
 		for _, lib := range items {
 			req := f.scans[lib]
-			req.Whole = true
+			req.whole = true
 			f.scans[lib] = req
 		}
 	}
 }
 
-func (f *fakeTasks) EnqueuePath(task string, lib, folder id.ID, path string) {
+func (f *fakeTasks) requestDirs(lib id.ID, update func(*directories)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked[task] = append(f.asked[task], lib)
+	f.asked[TaskScanLibraries] = append(f.asked[TaskScanLibraries], lib)
 	req := f.scans[lib]
-	req.AddPath(folder, path)
+	update(&req.dirs)
 	f.scans[lib] = req
 }
 
@@ -368,6 +373,7 @@ func newHarness(t *testing.T) *harness {
 			return h.folders[p], func() error { return nil }, nil
 		},
 	})
+	h.s.requestDirs = h.tasks.requestDirs
 	return h
 }
 
@@ -465,9 +471,9 @@ func (h *harness) scanLibrary(lib id.ID) {
 	delete(h.tasks.scans, lib)
 	h.tasks.mu.Unlock()
 	if !ok {
-		req.Whole = true
+		req.whole = true
 	}
-	if err := h.s.scanLibrary(context.Background(), lib, req); err != nil {
+	if err := h.s.scanLibrary(context.Background(), lib, req.dirs, req.whole); err != nil {
 		h.t.Fatal(err)
 	}
 }

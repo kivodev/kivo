@@ -42,14 +42,14 @@ type run struct {
 // A sweep always walks the whole library. Watcher requests arriving
 // during the sweep belong to the next direct scan.
 func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
-	return s.scanLibrary(ctx, lib, tasks.Request{Whole: true})
+	return s.scanLibrary(ctx, lib, nil, true)
 }
 
 // scanLibrary walks the requested directories, or every folder when
-// req.Whole is set. It then probes the files not probed
+// whole is set. It then probes the files not probed
 // at their generation, and asks for their folders to be identified. A
 // folder that can't be reached is left as it is until the next scan.
-func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req tasks.Request) error {
+func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, dirs directories, whole bool) error {
 	l, err := s.deps.Catalog.Library(ctx, lib)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return nil // the library is being deleted
@@ -60,11 +60,11 @@ func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req tasks.Request)
 	tasks.Progress(ctx, StepWalk, 0, len(l.Folders))
 	for i, f := range l.Folders {
 		walk := []string{"."}
-		if !req.Whole {
-			walk = slices.Sorted(maps.Keys(req.Paths[f.ID]))
+		if !whole {
+			walk = slices.Sorted(maps.Keys(dirs[f.ID]))
 		}
 		for _, d := range walk {
-			err := s.scanFolder(ctx, f.ID, d, req.Paths[f.ID])
+			err := s.scanFolder(ctx, f.ID, d, dirs[f.ID])
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}

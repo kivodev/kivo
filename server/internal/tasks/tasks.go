@@ -114,9 +114,8 @@ type Items struct {
 	// good, in the task's own tables, so Pending leaves the item out
 	// afterwards. A returned error leaves the item pending for a later attempt.
 	Do func(ctx context.Context, item id.ID) error
-	// DoRequested handles requests that can specify paths within an item.
-	// Only whole requests count toward a concurrent run. Nil uses Do.
-	DoRequested func(ctx context.Context, item id.ID, req Request) error
+	// Queue optionally accumulates feature-specific details for direct work.
+	Queue RequestQueue
 	// Limit is how many items may run at once. It is read each time an item
 	// could start. Nil means one.
 	Limit func(config.Settings) int

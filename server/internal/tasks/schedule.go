@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/config"
-	"github.com/mmcdole/kivo/internal/id"
 )
 
 // Check at startup and once a minute so settings changes take effect live.
@@ -42,9 +41,9 @@ func (r *Runner) checkSchedule(ctx context.Context, now time.Time) {
 			if !t.canStartLocked() || !r.dueLocked(t, now, st) {
 				continue
 			}
-			t.open = &run{started: now, handled: map[id.ID]bool{}}
-			r.changed()
+			r.beginLocked(t, newRun(false), now)
 			begun = append(begun, t)
+			continue
 		}
 		// Wake open runs too. A worker may have seen the window close
 		// and paused before the admin reopened it between ticks.
@@ -52,15 +51,18 @@ func (r *Runner) checkSchedule(ctx context.Context, now time.Time) {
 	}
 	r.mu.Unlock()
 
+	if len(begun) > 0 {
+		r.changed()
+	}
 	for _, t := range begun {
 		slog.InfoContext(ctx, "tasks: run began", "task", t.Name)
 	}
 	for t, ended := range closed {
+		var out Outcome
 		if t.items == nil {
-			r.end(ctx, t, ended, Outcome{Summary: "Stopped at the window's close"}, true)
-		} else {
-			r.endItems(ctx, t, ended, "")
+			out.Summary = "Stopped at the window's close"
 		}
+		r.finish(ctx, t, ended, out)
 	}
 }
 
@@ -106,19 +108,4 @@ func (r *Runner) canWorkLocked(t *task, now time.Time) bool {
 
 func maintenanceWindow(st config.Settings) window {
 	return window{Start: st.MaintenanceStart, End: st.MaintenanceEnd}
-}
-
-// cancelRunLocked leaves direct requests alone when the window closes.
-func (t *task) cancelRunLocked() *run {
-	if t.call != nil {
-		t.call.cancel()
-	}
-	if t.items != nil {
-		for _, it := range t.items.busy {
-			if !it.direct {
-				it.cancel()
-			}
-		}
-	}
-	return t.endOpenLocked()
 }

@@ -62,7 +62,7 @@ func (f *flow) wire(lost bool) {
 	f.settings = settings
 	f.r = tasks.New(db, settings, events.NewBus(), tasks.Options{})
 	f.asks = newFakeTasks()
-	var ask TaskQueue = asking{f.asks, f.r}
+	var ask tasks.Enqueuer = asking{f.asks, f.r}
 	if lost {
 		ask = f.asks
 	}
@@ -114,11 +114,6 @@ type asking struct {
 func (a asking) Enqueue(task string, items ...id.ID) {
 	a.fakeTasks.Enqueue(task, items...)
 	a.r.Enqueue(task, items...)
-}
-
-func (a asking) EnqueuePath(name string, i, root id.ID, path string) {
-	a.fakeTasks.EnqueuePath(name, i, root, path)
-	a.r.EnqueuePath(name, i, root, path)
 }
 
 type noMarkers struct{}

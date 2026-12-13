@@ -988,7 +988,7 @@ func (h *harness) scanRequests() []string {
 	defer h.tasks.mu.Unlock()
 	var out []string
 	for _, req := range h.tasks.scans {
-		for folder, dirs := range req.Paths {
+		for folder, dirs := range req.dirs {
 			for d := range dirs {
 				out = append(out, folder.String()+" "+d)
 			}
