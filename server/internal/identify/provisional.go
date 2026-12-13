@@ -147,7 +147,7 @@ func relabel(ctx context.Context, b *catalog.Batch, e *entry, pl *placedVersion)
 // if those works are under the root work. Otherwise it returns nil.
 func regrouped(e *entry, ps placements, root id.ID) []id.ID {
 	for _, f := range e.parts {
-		if p := ps[f.ID]; p != nil && !p.foreign(root) {
+		if p := ps.byFile[f.ID]; p != nil && !p.foreign(root) {
 			return p.workIDs()
 		}
 	}

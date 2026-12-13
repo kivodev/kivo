@@ -1,7 +1,6 @@
 package identify
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -38,7 +37,7 @@ func (i *Identifier) root(ctx context.Context, tx *store.Tx, s *snapshot, ps pla
 			return a, err
 		}
 	}
-	in := catalog.WorkInput{Kind: u.kind, Title: cmp.Or(u.title, stem(u.files()[0].Rel)), Year: u.year, Edition: u.edition}
+	in := catalog.WorkInput{Kind: u.kind, Title: u.localTitle(), Year: u.year, Edition: u.edition}
 	switch u.kind {
 	case catalog.KindMovie, catalog.KindSeries:
 		in.Provisional = true

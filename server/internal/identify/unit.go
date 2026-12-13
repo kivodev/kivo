@@ -59,27 +59,48 @@ type unit struct {
 	extras   []*entry
 }
 
-func (u *unit) entries() []*entry { return append(slices.Clone(u.versions), u.extras...) }
-
-func (u *unit) files() []file {
-	var out []file
-	for _, e := range u.entries() {
-		out = append(out, e.parts...)
+// A series can consist entirely of extras.
+func (u *unit) firstEntry() *entry {
+	if len(u.versions) > 0 {
+		return u.versions[0]
 	}
-	return out
+	return u.extras[0]
+}
+
+func (u *unit) localTitle() string {
+	if u.title != "" {
+		return u.title
+	}
+	return stem(u.firstEntry().parts[0].Rel)
+}
+
+func (u *unit) entries() []*entry {
+	if len(u.extras) == 0 {
+		return u.versions
+	}
+	return slices.Concat(u.versions, u.extras)
+}
+
+func (u *unit) files(yield func(file) bool) {
+	for _, e := range u.entries() {
+		for _, f := range e.parts {
+			if !yield(f) {
+				return
+			}
+		}
+	}
 }
 
 func (u *unit) fileIDs() []id.ID {
-	files := u.files()
-	ids := make([]id.ID, len(files))
-	for k, f := range files {
-		ids[k] = f.ID
+	ids := make([]id.ID, 0, len(u.versions)+len(u.extras))
+	for f := range u.files {
+		ids = append(ids, f.ID)
 	}
 	return ids
 }
 
 func (u *unit) has(file id.ID) bool {
-	for _, f := range u.files() {
+	for f := range u.files {
 		if f.ID == file {
 			return true
 		}

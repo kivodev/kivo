@@ -1,13 +1,12 @@
 package identify
 
 import (
-	"cmp"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -76,7 +75,10 @@ func (i *Identifier) FixMatch(ctx context.Context, v users.Viewer, work id.ID, m
 	if err != nil {
 		return id.ID{}, err
 	}
-	if err := i.fixMatch(ctx, root, c); err != nil {
+	err = i.withFolders(ctx, root, func(folders []*snapshot) error {
+		return i.fixMatch(ctx, root, c, folders)
+	})
+	if err != nil {
 		return id.ID{}, err
 	}
 	if _, err := i.deps.Catalog.Work(ctx, work); errors.Is(err, catalog.ErrNotFound) {
@@ -113,24 +115,16 @@ func (i *Identifier) matchable(ctx context.Context, w catalog.Work, match catalo
 
 // fixMatch describes the root work as c, locks it, and places its folders'
 // versions under it.
-func (i *Identifier) fixMatch(ctx context.Context, root id.ID, c metadata.Match) error {
-	held, unlock, err := i.holdFolders(ctx, root)
-	if err != nil {
-		return err
-	}
-	defer unlock()
+func (i *Identifier) fixMatch(ctx context.Context, root id.ID, c metadata.Match, folders []*snapshot) error {
 	d := decision{source: sourceManual, match: &c, score: 100}
 	var plans []plan
-	for _, h := range held {
-		if !h.link.IsZero() && h.link != root {
-			continue // another root's folder, holding a file that came from this root
-		}
-		stored, err := i.readStored(ctx, h.snap, root)
+	for _, s := range folders {
+		stored, err := i.readStored(ctx, s, root)
 		if err != nil {
 			return err
 		}
 		rctx, cancel := context.WithTimeout(ctx, requestWait)
-		p, err := i.planMatch(rctx, h.snap, stored, d)
+		p, err := i.planMatch(rctx, s, stored, d)
 		cancel()
 		if err != nil {
 			return err
@@ -176,81 +170,79 @@ func (i *Identifier) fixRoot(ctx context.Context, tx *store.Tx, root id.ID, d de
 	return putMatch(ctx, q, f.LibraryID, f.Subject, d, "")
 }
 
-// folder is a held folder that a work's files are in.
-type folder struct {
-	snap *snapshot  // the folder, with the unit those files belong to
-	ps   placements // where that unit's files are placed
-	link id.ID      // the root work the folder is linked to, if any
-}
-
-// holdFolders locks every folder that holds the work's present files, each
-// decided as one unit, and returns them with their units read. It locks in a
-// fixed order so two requests can't deadlock waiting on each other. A folder
-// whose files belong to no unit, such as samples, is left out. The caller
-// must call unlock.
-func (i *Identifier) holdFolders(ctx context.Context, work id.ID) (held []folder, unlock func(), err error) {
+// withFolders holds the work's folders through the manual edit. Lock in
+// key order so overlapping edits cannot deadlock. One file per key is
+// enough to read its folder, even for a series with hundreds of episodes.
+func (i *Identifier) withFolders(ctx context.Context, work id.ID, edit func([]*snapshot) error) error {
 	files, err := i.q.FilesOfWork(ctx, work)
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	type at struct {
-		key  string
-		lib  catalog.Library
-		file catalog.File
-	}
-	var keys []at
 	libs := map[id.ID]catalog.Library{}
-	for _, row := range files {
-		f, err := i.deps.Catalog.File(ctx, row.ID)
-		if err != nil {
-			return nil, nil, err
-		}
-		lib, ok := libs[f.Library]
+	first := map[string]dbq.FilesOfWorkRow{}
+	for _, f := range files {
+		lib, ok := libs[f.LibraryID]
 		if !ok {
-			if lib, err = i.deps.Catalog.Library(ctx, f.Library); err != nil {
-				return nil, nil, err
+			lib, err = i.deps.Catalog.Library(ctx, f.LibraryID)
+			if err != nil {
+				return err
 			}
-			libs[f.Library] = lib
+			libs[f.LibraryID] = lib
 		}
-		if k := lockKey(lib, f.RelPath); !slices.ContainsFunc(keys, func(x at) bool { return x.key == k }) {
-			keys = append(keys, at{key: k, lib: lib, file: f})
-		}
-	}
-	slices.SortFunc(keys, func(a, b at) int { return strings.Compare(a.key, b.key) })
-	var unlocks []func()
-	unlock = func() {
-		for _, u := range slices.Backward(unlocks) {
-			u()
+		key := lockKey(lib, f.RelPath)
+		if _, ok := first[key]; !ok {
+			first[key] = f
 		}
 	}
-	for _, k := range keys {
-		u, err := i.folders.Lock(ctx, k.key)
+
+	var folders []*snapshot
+	for _, key := range slices.Sorted(maps.Keys(first)) {
+		unlock, err := i.folders.Lock(ctx, key)
 		if err != nil {
-			unlock()
-			return nil, nil, err
+			return err
 		}
-		unlocks = append(unlocks, u)
-		s, err := i.readSnapshot(ctx, k.lib, k.file)
+		defer unlock()
+
+		row := first[key]
+		s, err := i.manualSnapshot(ctx, work, libs[row.LibraryID], row)
 		if err != nil {
-			unlock()
-			return nil, nil, err
+			return err
 		}
-		if s.unit == nil {
+		if s != nil {
+			folders = append(folders, s)
+		}
+	}
+	return edit(folders)
+}
+
+// manualSnapshot skips ignored files and files moved into another work's
+// folder before the next scan. A manual edit must not claim that folder.
+func (i *Identifier) manualSnapshot(ctx context.Context, work id.ID, lib catalog.Library, row dbq.FilesOfWorkRow) (*snapshot, error) {
+	f, err := i.deps.Catalog.File(ctx, row.ID)
+	if err != nil {
+		return nil, err
+	}
+	if f.Library != lib.ID || f.RelPath != row.RelPath {
+		return nil, errStale // the lock is for the old location
+	}
+	units, err := i.classifyFolder(ctx, lib, f)
+	if err != nil {
+		return nil, err
+	}
+	for _, u := range units {
+		if !u.has(f.ID) {
 			continue
 		}
-		ps, err := readPlacements(ctx, i.q, s.unit.fileIDs())
-		if err != nil {
-			unlock()
-			return nil, nil, err
-		}
-		link, err := i.q.FolderWork(ctx, dbq.FolderWorkParams{LibraryID: s.lib.ID, Subject: s.unit.subject})
+		link, err := i.q.FolderWork(ctx, dbq.FolderWorkParams{LibraryID: lib.ID, Subject: u.subject})
 		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			unlock()
-			return nil, nil, err
+			return nil, err
 		}
-		held = append(held, folder{snap: s, ps: ps, link: link})
+		if !link.IsZero() && link != work {
+			return nil, nil
+		}
+		return i.unitSnapshot(lib, u)
 	}
-	return held, unlock, nil
+	return nil, nil
 }
 
 // Unmatch returns a movie or series to the state identify gives files that
@@ -274,35 +266,8 @@ func (i *Identifier) Unmatch(ctx context.Context, v users.Viewer, work id.ID) (i
 		return id.ID{}, fmt.Errorf("%w: only a movie or series can be unmatched", ErrInvalid)
 	}
 
-	held, unlock, err := i.holdFolders(ctx, work)
-	if err != nil {
-		return id.ID{}, err
-	}
-	defer unlock()
-	held = slices.DeleteFunc(held, func(h folder) bool { return !h.link.IsZero() && h.link != work })
-	if len(held) == 0 {
-		return id.ID{}, fmt.Errorf("%w: the work has no files to name it by", ErrInvalid)
-	}
-	u := held[0].snap.unit
-	title, year := cmp.Or(u.title, stem(u.files()[0].Rel)), u.year
-
-	err = i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		return i.deps.Catalog.Batch(ctx, tx, func(b *catalog.Batch) error {
-			// Artwork goes first, while the work still has the trailers that own some of it.
-			if err := i.deps.Metadata.ClearArtwork(ctx, tx, work); err != nil {
-				return err
-			}
-			if err := b.Unmatch(ctx, work, title, year); err != nil {
-				return err
-			}
-			q := dbq.New(tx)
-			for _, h := range held {
-				if err := i.unmatchFolder(ctx, tx, b, q, w.Kind, work, h); err != nil {
-					return err
-				}
-			}
-			return nil
-		})
+	err = i.withFolders(ctx, work, func(folders []*snapshot) error {
+		return i.unmatch(ctx, w, folders)
 	})
 	if err != nil {
 		return id.ID{}, err
@@ -310,14 +275,43 @@ func (i *Identifier) Unmatch(ctx context.Context, v users.Viewer, work id.ID) (i
 	return work, nil
 }
 
-func (i *Identifier) unmatchFolder(ctx context.Context, tx *store.Tx, b *catalog.Batch, q *dbq.Queries, kind catalog.WorkKind, work id.ID, h folder) error {
-	if kind == catalog.KindSeries {
-		for _, e := range h.snap.unit.versions {
-			p := h.ps.of(e)
-			if p == nil || p.foreign(work) {
+func (i *Identifier) unmatch(ctx context.Context, w catalog.Work, folders []*snapshot) error {
+	if len(folders) == 0 {
+		return fmt.Errorf("%w: the work has no files to name it by", ErrInvalid)
+	}
+	u := folders[0].unit
+	return i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		return i.deps.Catalog.Batch(ctx, tx, func(b *catalog.Batch) error {
+			// Artwork goes first, while the work still has the trailers that own some of it.
+			if err := i.deps.Metadata.ClearArtwork(ctx, tx, w.ID); err != nil {
+				return err
+			}
+			if err := b.Unmatch(ctx, w.ID, u.localTitle(), u.year); err != nil {
+				return err
+			}
+			q := dbq.New(tx)
+			for _, s := range folders {
+				if err := i.unmatchFolder(ctx, tx, b, q, w, s); err != nil {
+					return err
+				}
+			}
+			return nil
+		})
+	})
+}
+
+func (i *Identifier) unmatchFolder(ctx context.Context, tx *store.Tx, b *catalog.Batch, q *dbq.Queries, w catalog.Work, s *snapshot) error {
+	if w.Kind == catalog.KindSeries {
+		ps, err := readPlacements(ctx, q, s.unit.fileIDs())
+		if err != nil {
+			return err
+		}
+		for _, e := range s.unit.versions {
+			p := ps.of(e)
+			if p == nil || p.foreign(w.ID) {
 				continue // not an episode of this series
 			}
-			works, err := i.parsedEpisodes(ctx, tx, work, e)
+			works, err := i.parsedEpisodes(ctx, tx, w.ID, e)
 			if err != nil {
 				return err
 			}
@@ -329,5 +323,5 @@ func (i *Identifier) unmatchFolder(ctx context.Context, tx *store.Tx, b *catalog
 			}
 		}
 	}
-	return putMatch(ctx, q, h.snap.lib.ID, h.snap.unit.subject, decision{source: sourceManual}, "")
+	return putMatch(ctx, q, s.lib.ID, s.unit.subject, decision{source: sourceManual}, "")
 }

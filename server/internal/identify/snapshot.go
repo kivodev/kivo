@@ -53,22 +53,6 @@ func lockKey(lib catalog.Library, rel string) string {
 // and air dates.
 func newParser() parse.Parser { return parse.Parser{Today: parse.DateOf(time.Now())} }
 
-// readSnapshot returns the unit that file f belongs to in its folder, with
-// the unit's NFO files. The unit is nil when f isn't catalogued, such as a
-// sample.
-func (i *Identifier) readSnapshot(ctx context.Context, lib catalog.Library, f catalog.File) (*snapshot, error) {
-	units, err := i.classifyFolder(ctx, lib, f)
-	if err != nil {
-		return nil, err
-	}
-	for _, u := range units {
-		if u.has(f.ID) {
-			return i.unitSnapshot(lib, u)
-		}
-	}
-	return &snapshot{lib: lib}, nil
-}
-
 // classifyFolder gathers the present files of the folder that file f is
 // identified with, from every folder of its library, and classifies them
 // into units. A file outside any folder is a unit of its own while it is

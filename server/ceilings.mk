@@ -7,7 +7,7 @@ DEADCODE_MAX     := 0
 DUPL_MAX         := 21
 # Count functions scoring over 20, regardless of how far above 20 they are.
 # Review crossings for readability before splitting a function.
-GOCOGNIT_MAX     := 43
+GOCOGNIT_MAX     := 42
 # Count methods on *...Handlers and (*Server).serve... scoring over 15.
 # Keep request parsing here and move domain decisions into services.
 API_HANDLERS_MAX := 0

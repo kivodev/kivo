@@ -137,6 +137,32 @@ func TestFixMatchDuringPendingMove(t *testing.T) {
 	}
 }
 
+// A moved file still belongs to its old work until the next scan. Neither
+// manual operation may take over the destination folder in the meantime.
+func TestManualMatchLeavesAnotherMoviesFolderAlone(t *testing.T) {
+	e := newEnv(t)
+	lib := e.library(catalog.Movies)
+	files := e.add(lib, "The Thing/The Thing.mkv", "Heat (1995)/Heat (1995).mkv")
+	e.run(files...)
+	source, dest := e.workOf(files[0])[0], e.workOf(files[1])[0]
+	e.move(lib, files[0], "Heat (1995)/Heat (1995) - 4K.mkv")
+	viewer := e.viewer()
+
+	if _, err := e.id.FixMatch(ctx, viewer, source.ID, thing1982.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.id.Unmatch(ctx, viewer, source.ID); !errors.Is(err, identify.ErrInvalid) {
+		t.Fatalf("unmatch with no folder of its own: %v", err)
+	}
+	e.run(files[0])
+	for _, file := range files {
+		got := e.workOf(file)[0]
+		if got.ID != dest.ID || got.Locked || !slices.Equal(got.ExternalIDs, dest.ExternalIDs) {
+			t.Fatalf("destination changed: %+v", got)
+		}
+	}
+}
+
 // A locked match is never changed automatically. Neither the folder's own
 // search, an NFO, nor a path ID changes it, even when the file moves into a
 // folder that names another movie.
