@@ -90,7 +90,7 @@ func (r *Runner) status(ctx context.Context, t *task) (Status, error) {
 func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
 	w := t.items
 	r.mu.Lock()
-	for w != nil && !time.Now().Before(w.counted.until) {
+	for w != nil && t.Schedule.kind != onDemand && !time.Now().Before(w.counted.until) {
 		version := w.counted.version
 		r.mu.Unlock()
 		counts, err := w.readCounts(ctx)
@@ -179,6 +179,14 @@ func (w *items) scopedRequestsLocked() []RequestStatus {
 // and show the oldest worker's current step.
 func (w *items) batchLocked(scheduled bool) []RequestStatus {
 	req := RequestStatus{Count: len(w.queue.ids)}
+	if !scheduled && w.pass != nil {
+		// Recovery can rediscover downloads already queued or in flight.
+		for _, i := range w.pass.remaining {
+			if !w.pass.skip[i] && !w.queue.present[i] && w.busy[i] == nil {
+				req.Count++
+			}
+		}
+	}
 	var first *item
 	for _, it := range w.busy {
 		if scheduled && it.pass != nil {

@@ -849,6 +849,15 @@ func TestUnwantedHasNoNextRun(t *testing.T) {
 	})
 }
 
+func TestRecoveryCountsEachOutstandingItemOnce(t *testing.T) {
+	queued, working, waiting, done := id.New(), id.New(), id.New(), id.New()
+	w := items{pass: &pass{remaining: []id.ID{queued, working, waiting, done}, skip: map[id.ID]bool{done: true}}, busy: map[id.ID]*item{working: {id: working}}}
+	w.queue.push(queued)
+	if got := w.batchLocked(false); len(got) != 1 || got[0].Count != 3 {
+		t.Fatalf("got %+v, want three outstanding items", got)
+	}
+}
+
 func TestOnDemandDoesWhatItFindsAtStartup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(2, time.Minute)

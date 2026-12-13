@@ -1010,7 +1010,7 @@ func TestTheTasksPageCountsOutstandingDownloads(t *testing.T) {
 	at(5, report{StepConvert, 2})
 	stop()
 	f.downloads()
-	at(6, report{StepConvert, 1})
+	at(6, report{StepConvert, 2})
 	next()
 	at(7, report{StepConvert, 1})
 	next()
