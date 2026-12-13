@@ -2552,9 +2552,8 @@ paths:
       operationId: listTasks
       summary: List tasks
       description: |
-        A row per task, in the order the Tasks page lists them in each of
-        its tables: each with when it runs next, its last run, how far its
-        work has got and how many of its items failed.
+        Scheduled tasks with their last and next runs, plus current
+        on-demand work grouped by task or by library for scans.
       tags: [tasks]
       x-kivo-access: admin
       responses:
@@ -2602,6 +2601,10 @@ paths:
           name: scope
           description: Which activity to stop. Omit to stop all work for this task.
           schema: {type: string, enum: [run, requests]}
+        - in: query
+          name: libraryId
+          description: Limit scope=requests to this library's requested scan.
+          schema: {$ref: "#/components/schemas/ID"}
       tags: [tasks]
       x-kivo-access: admin
       responses:
@@ -6443,11 +6446,14 @@ components:
 
     TaskList:
       type: object
-      required: [items]
+      required: [scheduled, onDemand]
       properties:
-        items:
+        scheduled:
           type: array
           items: {$ref: "#/components/schemas/Task"}
+        onDemand:
+          type: array
+          items: {$ref: "#/components/schemas/TaskActivity"}
 
     Task:
       type: object
@@ -6466,16 +6472,14 @@ components:
           type: integer
           description: |
             How long after a run's end its next begins, for a task that runs
-            every so often. Absent in `onDemand` and for a nightly task.
+            every so often. Absent for a nightly task.
         nextRunAt:
           type: string
           format: date-time
           description: |
-            When its next run begins. Absent in `onDemand`, and for a task
+            When its next run begins. Absent for a task
             whose work every library is set to never do, such as refreshing
             metadata, preview thumbnails or intro and credits.
-        requests:
-          $ref: "#/components/schemas/TaskRequests"
         progress: {$ref: "#/components/schemas/TaskProgress"}
         pendingCount:
           type: integer
@@ -6488,7 +6492,7 @@ components:
             failures.
         running:
           type: boolean
-          description: A whole run is active, or an on-demand-only task is busy.
+          description: A whole run is active.
         stoppable:
           type: boolean
           description: |
@@ -6505,12 +6509,7 @@ components:
 
     TaskSection:
       type: string
-      description: |
-        The Tasks page's table a row is in: `onDemand`, work done as it's
-        asked for; `library`, the scheduled tasks on the libraries' media;
-        `maintenance`, the cleanups and the database's tasks. Skip sections
-        you don't know.
-      enum: [onDemand, library, maintenance]
+      enum: [library, maintenance]
 
     TaskRun:
       type: object
@@ -6525,21 +6524,23 @@ components:
           type: string
           description: Why it failed, in words for an admin.
 
-    TaskRequests:
+    TaskActivity:
       type: object
-      description: Direct work on a scheduled task, present only while queued or running.
-      required: [count, progress, stoppable]
+      description: One requested library scan or a group of on-demand items.
+      required: [id, count, progress, stoppable]
       properties:
-        count: {type: integer, description: Number of distinct items queued or running.}
-        libraryName: {type: string, description: Library name for a single requested scan.}
+        id: {$ref: "#/components/schemas/TaskName"}
+        count: {type: integer, description: Distinct items queued or running.}
+        libraryId: {$ref: "#/components/schemas/ID"}
+        libraryName: {type: string}
         progress: {$ref: "#/components/schemas/TaskProgress"}
-        stoppable: {type: boolean, description: Whether these requests can be stopped independently.}
+        stoppable: {type: boolean}
 
     TaskProgress:
       type: object
       description: |
         Progress for one activity. Counts cover completed and remaining
-        items in the run or request group, or the current worker's step.
+        items in the run, or the current worker's step.
         `total` is 0 without a count.
       required: [done, total]
       properties:

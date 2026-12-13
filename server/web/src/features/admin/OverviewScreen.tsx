@@ -118,14 +118,14 @@ function NowPlaying() {
  */
 function WorkingNow() {
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
-  const tasks = useQuery(taskQueries.list()).data?.items ?? [];
+  const tasks = useQuery(taskQueries.list()).data?.scheduled ?? [];
   const { taskName, doing } = useAdminLabels();
   const scanning = libraries.flatMap(({ scan: status, ...library }) =>
     status?.state === "scanning" ? [{ library, status }] : [],
   );
   const running = tasks.flatMap((task) => {
     if (task.id === "scan-libraries") return [];
-    const progress = task.progress ?? task.requests?.progress;
+    const progress = task.progress;
     return progress && progress.total > 0 ? [{ ...task, progress }] : [];
   });
   if (scanning.length === 0 && running.length === 0) return null;

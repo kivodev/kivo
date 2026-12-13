@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Task } from "@/api/schemas";
+import type { Task, TaskActivity } from "@/api/schemas";
 
 /** Names for the states the admin pages show. Unknown values show as sent. */
 export function useAdminLabels() {
@@ -57,7 +57,10 @@ export function useAdminLabels() {
     /** What a running task is doing: its step's word, or else the task's own word. */
     doing: (task: Pick<Task, "id" | "progress">) =>
       (task.progress?.step ? stepNames[task.progress.step] : undefined) ?? doingNames[task.id],
-    requestName: (task: Task) => (task.id === "scan-libraries" ? t`Library scan` : (taskNames[task.id] ?? task.id)),
+    requestName: ({ id, libraryName }: TaskActivity) => {
+      if (id === "scan-libraries") return libraryName ? t`Scan ${libraryName}` : t`Library scan`;
+      return taskNames[id] ?? id;
+    },
     taskName: (task: Pick<Task, "id">) => taskNames[task.id] ?? task.id,
     /** Tasks in the order the Tasks page lists them, with unknown tasks last. */
     byOrder: (tasks: Task[]) => tasks.toSorted((a, b) => rank(order, a.id) - rank(order, b.id)),

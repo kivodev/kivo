@@ -1,7 +1,9 @@
 package api
 
 import (
+	"bytes"
 	"context"
+	"slices"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
@@ -15,16 +17,39 @@ func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestO
 	if err != nil {
 		return nil, err
 	}
-	out := gen.TaskList{Items: make([]gen.Task, len(all))}
-	for i, t := range all {
-		out.Items[i] = task(t)
-		if t.Name == scan.TaskScanLibraries && t.Requests != nil && t.Requests.Count == 1 {
-			if l, err := h.catalog.Library(ctx, t.Requests.Item); err == nil {
-				out.Items[i].Requests.LibraryName = &l.Name
+	out := gen.TaskList{Scheduled: []gen.Task{}, OnDemand: []gen.TaskActivity{}}
+	for _, t := range all {
+		if t.Section() != tasks.SectionOnDemand {
+			out.Scheduled = append(out.Scheduled, task(t))
+		}
+		names, err := h.scanNames(ctx, t)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range t.Requests {
+			activity := gen.TaskActivity{ID: gen.TaskName(t.Name), Count: r.Count, Stoppable: !t.Unstoppable,
+				Progress: gen.TaskProgress{Step: optAs[gen.TaskStep](r.Step), Done: r.Done, Total: r.Total}}
+			if t.Name == scan.TaskScanLibraries {
+				activity.LibraryID = &r.Item
+				activity.LibraryName = opt(names[r.Item])
 			}
+			out.OnDemand = append(out.OnDemand, activity)
 		}
 	}
 	return gen.ListTasks200JSONResponse(out), nil
+}
+
+// Keep scan rows stable between updates and resolve all library names in one read.
+func (h *libraryHandlers) scanNames(ctx context.Context, t tasks.Status) (map[id.ID]string, error) {
+	if t.Name != scan.TaskScanLibraries || len(t.Requests) == 0 {
+		return nil, nil
+	}
+	slices.SortFunc(t.Requests, func(a, b tasks.RequestStatus) int { return bytes.Compare(a.Item[:], b.Item[:]) })
+	ids := make([]id.ID, len(t.Requests))
+	for i, r := range t.Requests {
+		ids[i] = r.Item
+	}
+	return h.catalog.Subjects(ctx, ids)
 }
 
 // task puts a task on the wire.
@@ -45,10 +70,6 @@ func task(t tasks.Status) gen.Task {
 	if !t.Next.IsZero() {
 		out.NextRunAt = ptr(t.Next.UTC())
 	}
-	if req := t.Requests; req != nil {
-		out.Requests = &gen.TaskRequests{Count: req.Count, Stoppable: !t.Unstoppable,
-			Progress: gen.TaskProgress{Step: optAs[gen.TaskStep](req.Step), Done: req.Done, Total: req.Total}}
-	}
 	if t.Running {
 		out.Progress = &gen.TaskProgress{Step: optAs[gen.TaskStep](t.Step), Done: t.Done, Total: t.Total}
 	}
@@ -65,6 +86,11 @@ func (h *libraryHandlers) RunTask(ctx context.Context, req gen.RunTaskRequestObj
 func (h *libraryHandlers) StopTask(ctx context.Context, req gen.StopTaskRequestObject) (gen.StopTaskResponseObject, error) {
 	var err error
 	switch {
+	case req.Params.LibraryID != nil:
+		if req.Task != scan.TaskScanLibraries || deref(req.Params.Scope) != gen.StopTaskParamsScopeRequests {
+			return nil, invalid("libraryId requires a requested scan", field("libraryId", "invalid"))
+		}
+		err = h.tasks.StopRequests(ctx, req.Task, *req.Params.LibraryID)
 	case req.Params.Scope == nil:
 		err = h.tasks.Stop(ctx, req.Task)
 	case *req.Params.Scope == gen.StopTaskParamsScopeRequests:

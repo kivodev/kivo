@@ -143,11 +143,25 @@ export function AdminTableRow({ part, children }: { part?: string; children: Rea
   );
 }
 
-/** A cell of an AdminTable. `action` marks the last cell, which holds the row's action at its end. */
-export function AdminCell({ action = false, children }: { action?: boolean; children?: ReactNode }) {
+/** On small screens progress fills a line below the task and its action. */
+export function AdminCell({
+  kind = "name",
+  children,
+}: {
+  kind?: "name" | "schedule" | "progress" | "next" | "action";
+  children?: ReactNode;
+}) {
+  const mobile = {
+    name: "@max-settings-split:col-span-8 @max-settings-split:font-medium",
+    schedule: "@max-settings-split:col-span-8 @max-settings-split:text-xs",
+    progress: "@max-settings-split:col-span-12",
+    next: "@max-settings-split:col-span-4 @max-settings-split:col-start-9 @max-settings-split:row-start-2 @max-settings-split:text-right @max-settings-split:text-xs",
+    action:
+      "@max-settings-split:col-span-4 @max-settings-split:col-start-9 @max-settings-split:row-start-1 @max-settings-split:empty:hidden",
+  };
   return (
     <td
-      className={`px-3 first:pl-4 last:pr-4 ${action ? "py-2 text-right" : "py-3"} @max-settings-split:p-0! @max-settings-split:col-span-8 @max-settings-split:first:font-medium @max-settings-split:last:col-span-4 @max-settings-split:last:col-start-9 @max-settings-split:last:row-start-1 @max-settings-split:nth-2:text-xs @max-settings-split:nth-3:col-span-12 @max-settings-split:nth-3:row-start-3 @max-settings-split:nth-4:col-span-4 @max-settings-split:nth-4:text-right @max-settings-split:nth-4:text-xs @max-settings-split:empty:hidden`}
+      className={`px-3 first:pl-4 last:pr-4 ${kind === "action" ? "py-2 text-right" : "py-3"} @max-settings-split:p-0! ${mobile[kind]}`}
     >
       {children}
     </td>

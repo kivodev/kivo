@@ -634,10 +634,10 @@ export function createHandlers(api: MockApi) {
     ),
     http.post("/api/v1/files/{id}/subtitles", ({ response }) => response(200).json(api.addedSubtitle)),
 
-    http.get("/api/v1/tasks", ({ response }) => response(200).json({ items: api.tasks })),
+    http.get("/api/v1/tasks", ({ response }) => response(200).json({ scheduled: api.tasks, onDemand: api.onDemand })),
     http.post("/api/v1/tasks/{task}/run", ({ params, response }) => {
-      const task = api.tasks.find((t) => t.id === params.task && t.section !== "onDemand");
-      if (task?.requests) {
+      const task = api.tasks.find((t) => t.id === params.task);
+      if (task && api.onDemand.some((a) => a.id === task.id)) {
         task.running = task.stoppable = true;
         task.progress =
           task.id === "scan-libraries" ? { step: "walk", done: 1, total: 3 } : { done: 1, total: task.pendingCount };
@@ -648,11 +648,13 @@ export function createHandlers(api: MockApi) {
       const task = api.tasks.find((t) => t.id === params.task);
       if (!task) return notFound();
       if (query.get("scope") !== "run") {
-        if (task.id === "scan-libraries" && task.requests?.libraryName) {
-          const library = api.libraries.find((l) => l.name === task.requests?.libraryName);
+        const id = query.get("libraryId");
+        api.onDemand = api.onDemand.filter((a) => {
+          if (a.id !== task.id || (id && a.libraryId !== id)) return true;
+          const library = api.libraries.find((l) => l.id === a.libraryId);
           if (library) library.scan = { libraryId: library.id, state: "idle" };
-        }
-        delete task.requests;
+          return false;
+        });
       }
       if (query.get("scope") !== "requests") {
         Object.assign(task, { running: false, stoppable: false });

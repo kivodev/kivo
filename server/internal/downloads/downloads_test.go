@@ -923,11 +923,9 @@ func TestDownloadsPrepareTwoAtOnceOnAnAccelerator(t *testing.T) {
 	}
 }
 
-// The Tasks page counts the downloads prepared since none were waiting,
-// out of those and the ones asked for, and shows a single download's step
-// without a count. After a restart, the downloads still waiting count once
-// they start.
-func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
+// The Tasks page shows the current step and how many downloads are
+// still queued or running. Recovery picks up pending work after restart.
+func TestTheTasksPageCountsOutstandingDownloads(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Media.Hold = make(chan struct{})
 	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
@@ -946,22 +944,20 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	stop := func() { cancel(); <-done }
 
 	type report struct {
-		Running     bool
-		Step        string
-		Done, Total int
+		Step string
+		Left int
 	}
-	status := func() tasks.Status {
+	status := func() tasks.RequestStatus {
 		all, err := f.runner.Tasks(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, s := range all {
-			if s.Name == TaskPrepareDownloads {
-				return s
+			if s.Name == TaskPrepareDownloads && len(s.Requests) > 0 {
+				return s.Requests[0]
 			}
 		}
-		t.Fatal("no prepare task")
-		return tasks.Status{}
+		return tasks.RequestStatus{}
 	}
 	// at waits until the nth conversion has begun, or until the task is
 	// idle when n is 0, then checks what the task reports.
@@ -972,9 +968,8 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 			converts := len(f.Media.Converts)
 			f.Media.Mu.Unlock()
 			s := status()
-			if n == 0 && !s.Running || n > 0 && converts == n && s.Step == StepConvert {
-				got := report{s.Running, s.Step, s.Done, s.Total}
-				t.Logf("conversion %d: %+v, %d pending", n, got, s.PendingCount)
+			if n == 0 && s.Count == 0 || n > 0 && converts == n && s.Step == StepConvert {
+				got := report{s.Step, s.Count}
 				if got != want {
 					t.Errorf("conversion %d: %+v, want %+v", n, got, want)
 				}
@@ -994,17 +989,17 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 		close(was)
 	}
 
-	at(1, report{true, StepConvert, 0, 3})
+	at(1, report{StepConvert, 3})
 	next()
-	at(2, report{true, StepConvert, 1, 3})
+	at(2, report{StepConvert, 2})
 	next()
-	at(3, report{true, StepConvert, 2, 3})
+	at(3, report{StepConvert, 1})
 	next()
 	f.await(last.ID, Ready)
 	at(0, report{})
 
 	f.mustDownload(f.Movie("Sicario", "mkv", 1).Work, "high")
-	at(4, report{true, StepConvert, 0, 0})
+	at(4, report{StepConvert, 1})
 	next()
 	at(0, report{})
 
@@ -1012,12 +1007,12 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	first := f.mustDownload(f.Movie("Collateral", "mkv", 1).Work, "high")
 	f.mustDownload(f.Movie("Insider", "mkv", 1).Work, "high")
 	f.await(first.ID, Preparing)
-	at(5, report{true, StepConvert, 0, 2})
+	at(5, report{StepConvert, 2})
 	stop()
 	f.downloads()
-	at(6, report{true, StepConvert, 0, 0})
+	at(6, report{StepConvert, 1})
 	next()
-	at(7, report{true, StepConvert, 1, 2})
+	at(7, report{StepConvert, 1})
 	next()
 	at(0, report{})
 }

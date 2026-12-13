@@ -168,9 +168,9 @@ type Failure struct {
 	At     time.Time
 }
 
-// RequestStatus covers only direct requests on a scheduled task.
+// RequestStatus describes one scoped request or a batch of interchangeable items.
 type RequestStatus struct {
-	Item        id.ID // meaningful only when Count is one
+	Item        id.ID // set for individually scoped work
 	Count       int
 	Step        string
 	Done, Total int
@@ -187,8 +187,8 @@ type Status struct {
 	// task.
 	Every time.Duration
 	// Direct requests have their own progress and stop control.
-	Requests *RequestStatus
-	// Running refers to the whole run, or all work on an on-demand task.
+	Requests []RequestStatus
+	// Running refers to the whole run.
 	Running bool
 	// Step is what the running task is doing.
 	Step string

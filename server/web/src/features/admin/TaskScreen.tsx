@@ -7,6 +7,7 @@ import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { Section } from "@/components/Section";
 import { AdminList, AdminListItem, AdminPage } from "./AdminPage";
+import { OnDemand } from "./OnDemand";
 import { useRunNotices } from "./runNotices";
 import { RunButton, StopButton } from "./TaskButtons";
 import { TaskProgress } from "./TaskProgress";
@@ -23,7 +24,7 @@ const taskRoute = getRouteApi("/authed/admin/tasks/$task");
 export function TaskScreen() {
   const { task: id } = taskRoute.useParams();
   const { taskName } = useAdminLabels();
-  const tasks = useSuspenseQuery(taskQueries.list()).data.items;
+  const { scheduled: tasks, onDemand } = useSuspenseQuery(taskQueries.list()).data;
   useRunNotices(tasks);
   const task = tasks.find((t) => t.id === id);
   if (!task) return null;
@@ -37,11 +38,7 @@ export function TaskScreen() {
         </Link>
       }
       actions={
-        task.stoppable ? (
-          <StopButton task={task} size="md" />
-        ) : (
-          task.section !== "onDemand" && <RunButton task={task} size="md" variant="primary" />
-        )
+        task.stoppable ? <StopButton task={task} size="md" /> : <RunButton task={task} size="md" variant="primary" />
       }
     >
       {(task.progress || task.pendingCount > 0) && (
@@ -49,17 +46,7 @@ export function TaskScreen() {
           <TaskProgress task={task} />
         </div>
       )}
-      {task.requests && (
-        <Section
-          title={<Trans>On demand</Trans>}
-          action={task.requests.stoppable && <StopButton task={task} requests />}
-        >
-          <div className="max-w-80 text-sm">
-            {task.requests.libraryName && <div className="mb-1">{task.requests.libraryName}</div>}
-            <TaskProgress task={task} progress={task.requests.progress} />
-          </div>
-        </Section>
-      )}
+      <OnDemand activities={onDemand.filter((a) => a.id === id)} />
       <Failed task={task} />
     </AdminPage>
   );

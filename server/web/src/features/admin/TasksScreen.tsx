@@ -15,6 +15,7 @@ import { Select } from "@/components/Select";
 import { formatCount, formatDateTime, formatUpcoming } from "@/i18n/format";
 import { AdminCell, AdminColumn, AdminPage, AdminTable, AdminTableRow, mutedLink } from "./AdminPage";
 import { useEvery, useRescanOptions } from "./intervals";
+import { OnDemand } from "./OnDemand";
 import { useRunNotices } from "./runNotices";
 import { RunButton, StopButton } from "./TaskButtons";
 import { TaskProgress } from "./TaskProgress";
@@ -39,24 +40,13 @@ export function TasksScreen() {
   const { t } = useLingui();
   const { byOrder } = useAdminLabels();
   const list = useSuspenseQuery(taskQueries.list());
-  const tasks = byOrder(list.data.items);
+  const tasks = byOrder(list.data.scheduled);
   useRunNotices(tasks);
   // Future times are relative to when the list was fetched.
   const now = list.dataUpdatedAt;
-  const busy = tasks.filter(
-    (task) => task.requests || (task.section === "onDemand" && (task.running || task.pendingCount > 0)),
-  );
   return (
     <AdminPage page="tasks" title={t`Tasks`} narrow description={<NightlyWindow />} actions={<ScheduleButton />}>
-      {busy.length > 0 && (
-        <Section title={<Trans>On demand</Trans>}>
-          <AdminTable columns={columns}>
-            {busy.map((task) => (
-              <OnDemandRow key={task.id} task={task} />
-            ))}
-          </AdminTable>
-        </Section>
-      )}
+      <OnDemand activities={list.data.onDemand} />
       <Section title={<Trans>Library</Trans>}>
         <TaskTable tasks={tasks.filter((t) => t.section === "library")} now={now} />
       </Section>
@@ -236,36 +226,6 @@ function TaskTable({ tasks, now }: { tasks: Task[]; now: number }) {
   );
 }
 
-/** Requests share the worker pool with a scheduled run, but have their own controls. */
-function OnDemandRow({ task }: { task: Task }) {
-  const { requestName } = useAdminLabels();
-  const requests = task.requests;
-  const count = formatCount(requests?.count ?? 0);
-  return (
-    <AdminTableRow part="task">
-      <AdminCell>
-        <span className="block truncate">{requestName(task)}</span>
-      </AdminCell>
-      <AdminCell>
-        {requests && (
-          <span className="block truncate text-text-muted" title={requests.libraryName}>
-            {requests.libraryName ?? (requests.count > 1 && <Trans>{count} left</Trans>)}
-          </span>
-        )}
-      </AdminCell>
-      <AdminCell>
-        <TaskProgress task={task} progress={requests?.progress} />
-      </AdminCell>
-      <AdminCell />
-      <AdminCell action>
-        {(requests?.stoppable ?? task.stoppable) && (
-          <StopButton task={task} requests={!!requests} className={actionWidth} />
-        )}
-      </AdminCell>
-    </AdminTableRow>
-  );
-}
-
 /**
  * A task's row. It has the task's name, linking to its page when it keeps
  * failures, then its schedule, its last run or its progress, and its
@@ -285,16 +245,16 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
           <span>{name}</span>
         )}
       </AdminCell>
-      <AdminCell>
+      <AdminCell kind="schedule">
         <TaskSchedule task={task} />
       </AdminCell>
-      <AdminCell>
+      <AdminCell kind="progress">
         <LastRun task={task} />
       </AdminCell>
-      <AdminCell>
+      <AdminCell kind="next">
         <NextRun task={task} now={now} />
       </AdminCell>
-      <AdminCell action>
+      <AdminCell kind="action">
         {task.stoppable ? (
           <StopButton task={task} className={actionWidth} />
         ) : (
@@ -308,8 +268,7 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
 /**
  * A task's progress while it runs, and otherwise when it last finished.
  * What's left for its next run follows on the same line, as in "8 hours
- * ago · 18,489 left". On demand has no runs, so there it is the progress
- * or what's left alone.
+ * ago · 18,489 left".
  */
 function LastRun({ task }: { task: Task }) {
   if (task.progress) return <TaskProgress task={task} />;

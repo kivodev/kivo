@@ -415,8 +415,8 @@ func (r *Runner) StopRun(ctx context.Context, name string) error {
 }
 
 // StopRequests cancels direct requests without stopping the whole run.
-func (r *Runner) StopRequests(ctx context.Context, name string) error {
-	return r.stop(ctx, name, stopRequests, nil)
+func (r *Runner) StopRequests(ctx context.Context, name string, items ...id.ID) error {
+	return r.stop(ctx, name, stopRequests, items)
 }
 
 type stopScope uint8
@@ -439,7 +439,7 @@ func (r *Runner) stop(ctx context.Context, name string, scope stopScope, items [
 		return ErrNotStoppable
 	}
 	if w := t.items; w != nil && scope != stopRun {
-		w.stopLocked(items)
+		w.stopLocked(scope, items)
 	}
 	if len(items) > 0 || scope == stopRequests {
 		r.mu.Unlock()

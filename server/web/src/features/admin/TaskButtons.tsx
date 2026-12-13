@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import type { Task } from "@/api/schemas";
+import type { Task, TaskActivity } from "@/api/schemas";
 import { useRunTask, useStopTask } from "@/api/tasks";
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -59,14 +59,12 @@ export function StopButton({
   task,
   size = "sm",
   className = "",
-  requests = false,
-}: Omit<Props, "variant"> & { requests?: boolean }) {
+}: Omit<Props, "variant" | "task"> & { task: Task | TaskActivity }) {
   const { t } = useLingui();
   const { taskName, requestName } = useAdminLabels();
   const stop = useStopTask();
   const [asking, setAsking] = useState(false);
-  const activity = requestName(task);
-  const name = requests ? t`${activity} on demand` : taskName(task);
+  const name = "count" in task ? requestName(task) : taskName(task);
   return (
     <>
       <Button
@@ -84,17 +82,21 @@ export function StopButton({
         title={t`Stop ${name}?`}
         confirmLabel={t`Stop`}
         onConfirm={() => {
-          if (!requests) unwatchRun(task);
-          stop.mutate({ params: { path: { task: task.id }, query: { scope: requests ? "requests" : "run" } } });
+          const query =
+            "count" in task ? { scope: "requests" as const, libraryId: task.libraryId } : { scope: "run" as const };
+          if ("section" in task) unwatchRun(task);
+          stop.mutate({ params: { path: { task: task.id }, query } });
           setAsking(false);
         }}
         onCancel={() => setAsking(false)}
       >
-        {requests ? (
-          <Trans>This stops the on-demand requests for this task. A whole run can continue.</Trans>
-        ) : task.requests ? (
+        {"section" in task ? (
           <Trans>This stops the whole run. On-demand requests will continue.</Trans>
-        ) : null}
+        ) : task.libraryId ? (
+          <Trans>This stops only this library’s requested scan.</Trans>
+        ) : (
+          <Trans>This stops the on-demand requests for this task. A whole run can continue.</Trans>
+        )}
       </ConfirmDialog>
     </>
   );

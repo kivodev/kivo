@@ -21,9 +21,6 @@ type items struct {
 	queue   itemQueue       // direct requests, in arrival order
 	busy    map[id.ID]*item // in flight
 	counted counted
-	// settled counts finished requests in the current burst. A scheduled
-	// run counts its own completions on run.done.
-	settled int
 }
 
 // pass is one walk through the items a task has left. It reads Pending and
@@ -173,9 +170,6 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 func (w *items) endPassLocked() {
 	w.pass = nil
 	w.invalidateCountsLocked()
-	if w.idleLocked() {
-		w.settled = 0
-	}
 }
 
 func (w *items) preparePassLocked() {
@@ -216,11 +210,6 @@ func (r *Runner) do(t *task, it *item) {
 	}
 	if it.rerun {
 		w.queue.push(it.id)
-	} else if settled && (it.pass == nil || t.Schedule.kind == onDemand) {
-		w.settled++
-	}
-	if t.Schedule.kind != onDemand && !w.hasRequestsLocked() {
-		w.settled = 0
 	}
 	w.resetIfIdleLocked()
 	r.startRequestedLocked(t)
@@ -282,61 +271,37 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 	r.changed()
 }
 
-func (w *items) hasRequestsLocked() bool {
-	if len(w.queue.ids) != 0 {
-		return true
-	}
-	for _, it := range w.busy {
-		if it.pass == nil || it.rerun {
-			return true
-		}
-	}
-	return false
-}
-
-func (w *items) idleLocked() bool {
-	return w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0
-}
-
-// A burst ends when its last item finishes or Stop drops the rest.
 func (w *items) resetIfIdleLocked() {
-	if w.idleLocked() {
-		w.settled = 0
+	if w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0 {
 		w.invalidateCountsLocked()
 	}
 }
 
 // Cancel workers before discarding their requests. A late worker must
 // see cancellation before it can take a new request for the same ID.
-func (w *items) stopLocked(ids []id.ID) {
-	if len(ids) == 0 {
-		// Whole-run cancellation belongs to cancelRunLocked.
-		for _, it := range w.busy {
-			it.rerun = false
-			if it.pass == nil {
-				it.cancel()
-			}
+func (w *items) stopLocked(scope stopScope, ids []id.ID) {
+	drop := make(map[id.ID]bool, len(ids))
+	for _, i := range ids {
+		drop[i] = true
+		if scope == stopAll && w.pass != nil {
+			w.pass.skip[i] = true
 		}
-		w.settled = 0
+	}
+	for i, it := range w.busy {
+		if len(ids) > 0 && !drop[i] {
+			continue
+		}
+		it.rerun = false
+		if it.pass == nil || scope == stopAll && len(ids) > 0 {
+			it.cancel()
+		}
+	}
+	if len(ids) == 0 {
 		w.queue = itemQueue{}
 	} else {
-		drop := make(map[id.ID]bool, len(ids))
-		for _, i := range ids {
-			drop[i] = true
-			if it := w.busy[i]; it != nil {
-				it.rerun = false
-				it.cancel()
-			}
-			if w.pass != nil {
-				w.pass.skip[i] = true
-			}
-		}
 		w.queue.remove(drop)
-		if !w.hasRequestsLocked() {
-			w.settled = 0
-		}
-		w.resetIfIdleLocked()
 	}
+	w.resetIfIdleLocked()
 	if w.Discard != nil {
 		w.Discard(ids...)
 	}

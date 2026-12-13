@@ -233,7 +233,7 @@ func TestOnDemandChecksAgainAfterAnHour(t *testing.T) {
 		f.left = append(f.left, id.New())
 		f.mu.Unlock()
 		sleep(59 * time.Minute)
-		if f.done() != 0 || h.status("downloads").Running {
+		if f.done() != 0 || h.status("downloads").Requests != nil {
 			t.Fatal("on-demand work picked up before the hourly check")
 		}
 		sleep(3 * time.Minute)
@@ -857,7 +857,7 @@ func TestOnDemandDoesWhatItFindsAtStartup(t *testing.T) {
 		h := newHarness(t, Task{Name: "downloads", Schedule: OnDemand, Unstoppable: true, Work: w})
 		h.window(6, 2)
 		h.start()
-		if s := h.status("downloads"); !s.Running || len(h.r.Activity("downloads")) != 1 || s.Total != 0 {
+		if s := h.status("downloads"); len(s.Requests) != 1 || len(h.r.Activity("downloads")) != 1 || s.Requests[0].Total != 0 {
 			t.Fatalf("%+v, want one found at startup in flight, with no count", s)
 		}
 		sleep(3 * time.Minute)
@@ -1215,9 +1215,6 @@ func panicOf(f func()) (p any) {
 	return nil
 }
 
-// Asked items are counted the way a run's are: those settled since the
-// task was last idle, out of those plus the items still in line or in
-// flight. A single asked item has no count.
 func TestAskedItemsAreCounted(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(10, time.Minute)
@@ -1225,30 +1222,29 @@ func TestAskedItemsAreCounted(t *testing.T) {
 		h.window(6, 2)
 		h.start()
 		ids := slices.Clone(f.left)
-		count := func(done, total int) {
+		count := func(left int) {
 			t.Helper()
-			if s := h.status("refresh"); s.Running || s.Requests == nil || s.Requests.Done != done || s.Requests.Total != total {
-				t.Fatalf("requests %+v, want %d of %d", s.Requests, done, total)
+			if s := h.status("refresh"); s.Running || len(s.Requests) != 1 || s.Requests[0].Count != left || s.Requests[0].Total != 0 {
+				t.Fatalf("requests %+v, want %d left", s.Requests, left)
 			}
 		}
 
 		h.r.Enqueue("refresh", ids[0])
 		synctest.Wait()
-		count(0, 0)
+		count(1)
 		sleep(time.Minute)
 
-		// A burst starts from zero after the line drained, and one asked
-		// while it works adds to its total.
+		// Finishing work shrinks the count. New requests increase it.
 		h.r.Enqueue("refresh", ids[1:4]...)
 		synctest.Wait()
-		count(0, 3)
+		count(3)
 		sleep(90 * time.Second)
-		count(1, 3)
+		count(2)
 		h.r.Enqueue("refresh", ids[4:6]...)
 		synctest.Wait()
-		count(1, 5)
+		count(4)
 		sleep(2 * time.Minute)
-		count(3, 5)
+		count(2)
 		sleep(2 * time.Minute)
 		if s := h.status("refresh"); s.Running || s.Requests != nil || s.Done != 0 || s.Total != 0 || s.PendingCount != 4 {
 			t.Fatalf("drained: %+v, want idle with 4 left", s)
@@ -1256,9 +1252,9 @@ func TestAskedItemsAreCounted(t *testing.T) {
 
 		h.r.Enqueue("refresh", ids[6:8]...)
 		synctest.Wait()
-		count(0, 2)
+		count(2)
 		sleep(90 * time.Second)
-		count(1, 2)
+		count(1)
 		sleep(time.Minute)
 		h.stop()
 		if s := h.status("refresh"); s.Last != nil || f.done() != 8 {
@@ -1313,7 +1309,7 @@ func TestUncountedAskedItemsShowTheirOwnProgress(t *testing.T) {
 		h.start()
 		h.r.Enqueue("scan", f.left...)
 		synctest.Wait()
-		if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests.Step != "probe" || s.Requests.Done != 2 || s.Requests.Total != 9 {
+		if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests[0].Step != "probe" || s.Requests[0].Done != 2 || s.Requests[0].Total != 9 {
 			t.Fatalf("%+v, want the first item's own progress", s)
 		}
 		h.stop()
@@ -1445,19 +1441,45 @@ func TestStopLastQueuedItemExpiresCounts(t *testing.T) {
 	i := id.New()
 	w.queue.push(i)
 	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
-	w.stopLocked([]id.ID{i})
+	w.stopLocked(stopAll, []id.ID{i})
 	if w.counted.until.After(time.Now()) {
 		t.Fatal("pending count still cached after Stop drained the queue")
 	}
 }
 
 func TestPassEndRefreshesCountsWhileDirectWorkContinues(t *testing.T) {
-	w := items{pass: &pass{}, settled: 1}
+	w := items{pass: &pass{}}
 	w.queue.push(id.New())
 	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
 	w.endPassLocked()
-	if w.counted.until.After(time.Now()) || w.settled != 1 {
-		t.Fatalf("pass end should expire counts and keep progress, got %+v and %d settled", w.counted, w.settled)
+	if w.counted.until.After(time.Now()) {
+		t.Fatalf("pass end should expire counts, got %+v", w.counted)
+	}
+}
+
+func TestScopedScanProgressAndStop(t *testing.T) {
+	a, b, c := id.New(), id.New(), id.New()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p := &pass{skip: map[id.ID]bool{}}
+	w := items{pass: p, busy: map[id.ID]*item{
+		a: {id: a, flight: flight{step: "probe", done: 3, total: 9}},
+		b: {id: b, flight: flight{step: "identify", done: 4, total: 10}},
+		c: {id: c, pass: p, rerun: true, flight: flight{step: "walk", cancel: cancel}},
+	}}
+	got := w.scopedRequestsLocked()
+	for _, want := range []RequestStatus{
+		{Item: a, Count: 1, Step: "probe", Done: 3, Total: 9},
+		{Item: b, Count: 1, Step: "identify", Done: 4, Total: 10},
+		{Item: c, Count: 1},
+	} {
+		if len(got) != 3 || !slices.Contains(got, want) {
+			t.Fatalf("missing %+v in %+v", want, got)
+		}
+	}
+	w.stopLocked(stopRequests, []id.ID{c})
+	if ctx.Err() != nil || p.skip[c] || w.busy[c].rerun || len(w.scopedRequestsLocked()) != 2 {
+		t.Fatal("stopping a queued request must leave the sweep and other requests alone")
 	}
 }
 
@@ -1479,14 +1501,14 @@ func TestStopRequestsAndRunIndependently(t *testing.T) {
 				ctx := context.Background()
 				h.r.Enqueue("scan", a)
 				synctest.Wait()
-				if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests.Item != a {
+				if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests[0].Item != a {
 					t.Fatalf("request alone: %+v", s)
 				}
 				if err := h.r.Start(ctx, "scan"); err != nil {
 					t.Fatal(err)
 				}
 				synctest.Wait()
-				if s := h.status("scan"); !s.Running || s.Step != "" || s.Requests == nil || s.Requests.Step != "probe" {
+				if s := h.status("scan"); !s.Running || s.Step != "" || s.Requests == nil || s.Requests[0].Step != "probe" {
 					t.Fatalf("overlap: %+v", s)
 				}
 				if stop == "run" {
@@ -1494,7 +1516,7 @@ func TestStopRequestsAndRunIndependently(t *testing.T) {
 						t.Fatal(err)
 					}
 					synctest.Wait()
-					if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests.Item != a || len(h.r.Activity("scan")) != 1 {
+					if s := h.status("scan"); s.Running || s.Requests == nil || s.Requests[0].Item != a || len(h.r.Activity("scan")) != 1 {
 						t.Fatalf("after stopping run: %+v", s)
 					}
 				} else {

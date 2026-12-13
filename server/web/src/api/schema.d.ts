@@ -1855,9 +1855,8 @@ export interface paths {
         };
         /**
          * List tasks
-         * @description A row per task, in the order the Tasks page lists them in each of
-         *     its tables: each with when it runs next, its last run, how far its
-         *     work has got and how many of its items failed.
+         * @description Scheduled tasks with their last and next runs, plus current
+         *     on-demand work grouped by task or by library for scans.
          */
         get: operations["listTasks"];
         put?: never;
@@ -4627,7 +4626,8 @@ export interface components {
             items: components["schemas"]["MediaFile"][];
         };
         TaskList: {
-            items: components["schemas"]["Task"][];
+            scheduled: components["schemas"]["Task"][];
+            onDemand: components["schemas"]["TaskActivity"][];
         };
         /**
          * @description A row of the Tasks page: "Preview thumbnails · 8 h ago · Nightly ·
@@ -4641,17 +4641,16 @@ export interface components {
             nightly: boolean;
             /**
              * @description How long after a run's end its next begins, for a task that runs
-             *     every so often. Absent in `onDemand` and for a nightly task.
+             *     every so often. Absent for a nightly task.
              */
             everyMinutes?: number;
             /**
              * Format: date-time
-             * @description When its next run begins. Absent in `onDemand`, and for a task
+             * @description When its next run begins. Absent for a task
              *     whose work every library is set to never do, such as refreshing
              *     metadata, preview thumbnails or intro and credits.
              */
             nextRunAt?: string;
-            requests?: components["schemas"]["TaskRequests"];
             progress?: components["schemas"]["TaskProgress"];
             /** @description What's left for its next run, while no run of it works; 0 otherwise. */
             pendingCount: number;
@@ -4661,7 +4660,7 @@ export interface components {
              *     failures.
              */
             failedCount?: number;
-            /** @description A whole run is active, or an on-demand-only task is busy. */
+            /** @description A whole run is active. */
             running: boolean;
             /**
              * @description Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
@@ -4675,14 +4674,8 @@ export interface components {
          * @enum {string}
          */
         TaskName: "scan-libraries" | "prune-gone-files" | "refresh-metadata" | "prune-provider-cache" | "make-previews" | "prune-previews" | "find-markers" | "prune-markers" | "extract-subtitles" | "prune-subtitles" | "prepare-downloads" | "prune-downloads" | "library-changes" | "prune-activity" | "make-backup" | "optimize-database";
-        /**
-         * @description The Tasks page's table a row is in: `onDemand`, work done as it's
-         *     asked for; `library`, the scheduled tasks on the libraries' media;
-         *     `maintenance`, the cleanups and the database's tasks. Skip sections
-         *     you don't know.
-         * @enum {string}
-         */
-        TaskSection: "onDemand" | "library" | "maintenance";
+        /** @enum {string} */
+        TaskSection: "library" | "maintenance";
         /** @description How a task's last run ended. */
         TaskRun: {
             /** Format: date-time */
@@ -4692,19 +4685,19 @@ export interface components {
             /** @description Why it failed, in words for an admin. */
             error?: string;
         };
-        /** @description Direct work on a scheduled task, present only while queued or running. */
-        TaskRequests: {
-            /** @description Number of distinct items queued or running. */
+        /** @description One requested library scan or a group of on-demand items. */
+        TaskActivity: {
+            id: components["schemas"]["TaskName"];
+            /** @description Distinct items queued or running. */
             count: number;
-            /** @description Library name for a single requested scan. */
+            libraryId?: components["schemas"]["ID"];
             libraryName?: string;
             progress: components["schemas"]["TaskProgress"];
-            /** @description Whether these requests can be stopped independently. */
             stoppable: boolean;
         };
         /**
          * @description Progress for one activity. Counts cover completed and remaining
-         *     items in the run or request group, or the current worker's step.
+         *     items in the run, or the current worker's step.
          *     `total` is 0 without a count.
          */
         TaskProgress: {
@@ -8450,6 +8443,8 @@ export interface operations {
             query?: {
                 /** @description Which activity to stop. Omit to stop all work for this task. */
                 scope?: "run" | "requests";
+                /** @description Limit scope=requests to this library's requested scan. */
+                libraryId?: components["schemas"]["ID"];
             };
             header?: never;
             path: {

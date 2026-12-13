@@ -1447,7 +1447,6 @@ func (e TaskName) Valid() bool {
 const (
 	TaskSectionLibrary     TaskSection = "library"
 	TaskSectionMaintenance TaskSection = "maintenance"
-	TaskSectionOnDemand    TaskSection = "onDemand"
 )
 
 // Valid indicates whether the value is a known member of the TaskSection enum.
@@ -1456,8 +1455,6 @@ func (e TaskSection) Valid() bool {
 	case TaskSectionLibrary:
 		return true
 	case TaskSectionMaintenance:
-		return true
-	case TaskSectionOnDemand:
 		return true
 	default:
 		return false
@@ -4671,7 +4668,7 @@ type SubtitleTrackInfo struct {
 // 14,486 of 32,975 · 2 failed".
 type Task struct {
 	// EveryMinutes How long after a run's end its next begins, for a task that runs
-	// every so often. Absent in `onDemand` and for a nightly task.
+	// every so often. Absent for a nightly task.
 	EveryMinutes *int `json:"everyMinutes,omitempty"`
 
 	// FailedCount Its items that failed for good (`GET
@@ -4685,7 +4682,7 @@ type Task struct {
 	// LastRun How a task's last run ended.
 	LastRun *TaskRun `json:"lastRun,omitempty"`
 
-	// NextRunAt When its next run begins. Absent in `onDemand`, and for a task
+	// NextRunAt When its next run begins. Absent for a task
 	// whose work every library is set to never do, such as refreshing
 	// metadata, preview thumbnails or intro and credits.
 	NextRunAt *time.Time `json:"nextRunAt,omitempty"`
@@ -4697,26 +4694,37 @@ type Task struct {
 	PendingCount int `json:"pendingCount"`
 
 	// Progress Progress for one activity. Counts cover completed and remaining
-	// items in the run or request group, or the current worker's step.
+	// items in the run, or the current worker's step.
 	// `total` is 0 without a count.
 	Progress *TaskProgress `json:"progress,omitempty"`
 
-	// Requests Direct work on a scheduled task, present only while queued or running.
-	Requests *TaskRequests `json:"requests,omitempty"`
-
-	// Running A whole run is active, or an on-demand-only task is busy.
-	Running bool `json:"running"`
-
-	// Section The Tasks page's table a row is in: `onDemand`, work done as it's
-	// asked for; `library`, the scheduled tasks on the libraries' media;
-	// `maintenance`, the cleanups and the database's tasks. Skip sections
-	// you don't know.
+	// Running A whole run is active.
+	Running bool        `json:"running"`
 	Section TaskSection `json:"section"`
 
 	// Stoppable Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
 	// and isn't work that always finishes, such as downloads and
 	// library changes.
 	Stoppable bool `json:"stoppable"`
+}
+
+// TaskActivity One requested library scan or a group of on-demand items.
+type TaskActivity struct {
+	// Count Distinct items queued or running.
+	Count int `json:"count"`
+
+	// ID A task's name. Skip tasks you don't know.
+	ID TaskName `json:"id"`
+
+	// LibraryID A UUIDv7.
+	LibraryID   *ID     `json:"libraryId,omitempty"`
+	LibraryName *string `json:"libraryName,omitempty"`
+
+	// Progress Progress for one activity. Counts cover completed and remaining
+	// items in the run, or the current worker's step.
+	// `total` is 0 without a count.
+	Progress  TaskProgress `json:"progress"`
+	Stoppable bool         `json:"stoppable"`
 }
 
 // TaskFailure An item a task failed for good.
@@ -4742,14 +4750,15 @@ type TaskFailureList struct {
 
 // TaskList defines model for TaskList.
 type TaskList struct {
-	Items []Task `json:"items"`
+	OnDemand  []TaskActivity `json:"onDemand"`
+	Scheduled []Task         `json:"scheduled"`
 }
 
 // TaskName A task's name. Skip tasks you don't know.
 type TaskName string
 
 // TaskProgress Progress for one activity. Counts cover completed and remaining
-// items in the run or request group, or the current worker's step.
+// items in the run, or the current worker's step.
 // `total` is 0 without a count.
 type TaskProgress struct {
 	Done int `json:"done"`
@@ -4757,23 +4766,6 @@ type TaskProgress struct {
 	// Step The step of the first item in flight.
 	Step  *TaskStep `json:"step,omitempty"`
 	Total int       `json:"total"`
-}
-
-// TaskRequests Direct work on a scheduled task, present only while queued or running.
-type TaskRequests struct {
-	// Count Number of distinct items queued or running.
-	Count int `json:"count"`
-
-	// LibraryName Library name for a single requested scan.
-	LibraryName *string `json:"libraryName,omitempty"`
-
-	// Progress Progress for one activity. Counts cover completed and remaining
-	// items in the run or request group, or the current worker's step.
-	// `total` is 0 without a count.
-	Progress TaskProgress `json:"progress"`
-
-	// Stoppable Whether these requests can be stopped independently.
-	Stoppable bool `json:"stoppable"`
 }
 
 // TaskRetry defines model for TaskRetry.
@@ -4792,10 +4784,7 @@ type TaskRun struct {
 	Summary *string `json:"summary,omitempty"`
 }
 
-// TaskSection The Tasks page's table a row is in: `onDemand`, work done as it's
-// asked for; `library`, the scheduled tasks on the libraries' media;
-// `maintenance`, the cleanups and the database's tasks. Skip sections
-// you don't know.
+// TaskSection defines model for TaskSection.
 type TaskSection string
 
 // TaskStep A step of a task's item in flight: a library scan's (see ScanStep),
@@ -5786,6 +5775,9 @@ type ListSessionsParams struct {
 type StopTaskParams struct {
 	// Scope Which activity to stop. Omit to stop all work for this task.
 	Scope *StopTaskParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// LibraryID Limit scope=requests to this library's requested scan.
+	LibraryID *ID `form:"libraryId,omitempty" json:"libraryId,omitempty"`
 }
 
 // StopTaskParamsScope defines parameters for StopTask.
@@ -8815,6 +8807,19 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scope"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scope", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "libraryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
 		}
 		return
 	}

@@ -1919,10 +1919,6 @@ msgstr "Play {0}"
 msgid "Skip for now"
 msgstr "Skip for now"
 
-#: src/features/admin/TaskButtons.tsx
-msgid "{activity} on demand"
-msgstr "{activity} on demand"
-
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Current"
 msgstr "Current"
@@ -2071,6 +2067,10 @@ msgstr "Runtime: {runtime}"
 #: src/features/admin/FixMatchDialog.tsx
 msgid "Or a provider ID, such as tmdb-438631."
 msgstr "Or a provider ID, such as tmdb-438631."
+
+#: src/features/admin/TaskButtons.tsx
+msgid "This stops only this library’s requested scan."
+msgstr "This stops only this library’s requested scan."
 
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Logo"
@@ -2447,8 +2447,7 @@ msgstr "Same"
 msgid "One per line, in order."
 msgstr "One per line, in order."
 
-#: src/features/admin/TaskScreen.tsx
-#: src/features/admin/TasksScreen.tsx
+#: src/features/admin/OnDemand.tsx
 msgid "On demand"
 msgstr "On demand"
 
@@ -2518,10 +2517,6 @@ msgstr "App"
 #: src/features/admin/TaskButtons.tsx
 msgid "Run {name} now"
 msgstr "Run {name} now"
-
-#: src/features/admin/TasksScreen.tsx
-msgid "{count} left"
-msgstr "{count} left"
 
 #: src/features/admin/UserScreen.tsx
 msgid "{name} is signed out everywhere and can't sign in until enabled again."
@@ -3600,6 +3595,10 @@ msgstr "Remove from Continue Listening"
 #: src/features/search/SearchScreen.tsx
 msgid "Books"
 msgstr "Books"
+
+#: src/features/admin/useAdminLabels.ts
+msgid "Scan {libraryName}"
+msgstr "Scan {libraryName}"
 
 #: src/features/admin/GeneralSettingsScreen.tsx
 msgid "OpenSubtitles username"

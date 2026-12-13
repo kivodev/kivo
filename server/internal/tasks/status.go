@@ -126,54 +126,24 @@ func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
 	return s, nil
 }
 
-// Group direct requests separately from the oldest whole-run worker.
-// A request waiting on a busy item counts once, even if repeated.
-func (w *items) requestsLocked(onDemand bool) (RequestStatus, *item) {
-	req := RequestStatus{Count: len(w.queue.ids)}
-	if req.Count == 1 {
-		req.Item = w.queue.ids[0]
-	}
-	var direct, run *item
-	for _, it := range w.busy {
-		if it.pass == nil || onDemand {
-			req.Count++
-			req.Item = it.id
-			if direct == nil || it.started.Before(direct.started) {
-				direct = it
-			}
-			continue
-		}
-		if it.rerun {
-			req.Count++
-			req.Item = it.id
-		}
-		if run == nil || it.started.Before(run.started) {
-			run = it
-		}
-	}
-	if direct != nil {
-		req.Step, req.Done, req.Total = direct.step, direct.done, direct.total
-	}
-	if total := w.settled + req.Count; !w.Uncounted && total > 1 {
-		req.Done, req.Total = w.settled, total
-	}
-	return req, run
-}
-
+// A pass on an on-demand task just picks up unfinished requests.
 func (w *items) progressLocked(s *Status, t *task) {
 	s.Failures = w.counted.failures
 	s.PendingCount = w.counted.pending
-	onDemand := t.Schedule.kind == onDemand
-	req, run := w.requestsLocked(onDemand)
-	if onDemand {
-		s.Running = req.Count > 0
-		if s.Running {
-			s.Step, s.Done, s.Total = req.Step, req.Done, req.Total
-		}
+	scheduled := t.Schedule.kind != onDemand
+	if w.DoRequested != nil {
+		s.Requests = w.scopedRequestsLocked()
+	} else {
+		s.Requests = w.batchLocked(scheduled)
+	}
+	if !scheduled {
 		return
 	}
-	if req.Count > 0 {
-		s.Requests = &req
+	var run *item
+	for _, it := range w.busy {
+		if it.pass != nil && (run == nil || it.started.Before(run.started)) {
+			run = it
+		}
 	}
 	s.Running = t.open != nil || t.ending || t.runRequested || run != nil
 	if run != nil {
@@ -185,6 +155,50 @@ func (w *items) progressLocked(s *Status, t *task) {
 			s.Done, s.Total = t.open.done, total
 		}
 	}
+}
+
+// Each library scan has its own steps. A request waiting behind a
+// whole-run worker has no progress until it gets a worker of its own.
+func (w *items) scopedRequestsLocked() []RequestStatus {
+	var out []RequestStatus
+	for _, i := range w.queue.ids {
+		out = append(out, RequestStatus{Item: i, Count: 1})
+	}
+	for _, it := range w.busy {
+		switch {
+		case it.pass == nil:
+			out = append(out, RequestStatus{Item: it.id, Count: 1, Step: it.step, Done: it.done, Total: it.total})
+		case it.rerun:
+			out = append(out, RequestStatus{Item: it.id, Count: 1})
+		}
+	}
+	return out
+}
+
+// A batch can grow while it runs. Count distinct outstanding items
+// and show the oldest worker's current step.
+func (w *items) batchLocked(scheduled bool) []RequestStatus {
+	req := RequestStatus{Count: len(w.queue.ids)}
+	var first *item
+	for _, it := range w.busy {
+		if scheduled && it.pass != nil {
+			if it.rerun {
+				req.Count++
+			}
+			continue
+		}
+		req.Count++
+		if first == nil || it.started.Before(first.started) {
+			first = it
+		}
+	}
+	if req.Count == 0 {
+		return nil
+	}
+	if first != nil {
+		req.Step, req.Done, req.Total = first.step, first.done, first.total
+	}
+	return []RequestStatus{req}
 }
 
 // counted caches a task's pending count and its number of failed items for
