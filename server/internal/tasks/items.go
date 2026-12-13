@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -11,25 +12,12 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-// items is an Items task's work: what the task does, its pass, the items
-// enqueued, and the items in flight.
+// Direct requests and the active run share a worker limit.
 type items struct {
 	Items
-	pass     *pass
-	nextLook time.Time // when an on-demand task next looks for pending items
-
 	queue   itemQueue       // direct requests, in arrival order
 	busy    map[id.ID]*item // in flight
 	counted counted
-}
-
-// pass is one walk through the items a task has left. It reads Pending and
-// works through the list. Then it reads Pending again, less the items it
-// already did, until nothing new turns up. A failed item counts as done for
-// the pass, so the next pass tries it again, not this one.
-type pass struct {
-	remaining []id.ID
-	skip      map[id.ID]bool // already attempted or explicitly stopped this pass
 }
 
 // item is an item in flight.
@@ -42,53 +30,84 @@ type item struct {
 	rerun   bool      // requested while in flight, so run once more after returning
 }
 
-// The item loop starts workers and refills the pass from Pending.
-// It sleeps until a worker, request or schedule change wakes it.
+// One loop per task owns dispatch. Only scheduled tasks have runs.
 func (r *Runner) itemLoop(ctx context.Context, t *task, wg *sync.WaitGroup) {
+	var recovery <-chan time.Time
+	if t.Schedule.kind == onDemand {
+		recovery = time.Tick(recoveryInterval)
+		r.recoverRequests(ctx, t)
+	}
 	for ctx.Err() == nil {
-		it, p := r.nextWork(ctx, t)
-		switch {
-		case it != nil:
+		it, open := r.nextWork(ctx, t)
+		if it != nil {
 			wg.Go(func() { r.do(t, it) })
-		case p != nil:
-			list, err := t.items.Pending(ctx)
-			r.mu.Lock()
-			ended := r.refillLocked(t, p, list, err)
-			r.mu.Unlock()
-			if ended != nil {
-				r.endItems(ctx, t, ended, "")
+			continue
+		}
+		if open != nil {
+			err := r.refill(ctx, t, open)
+			if err == nil {
+				continue
 			}
-		default:
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.wake:
-			}
+			slog.ErrorContext(ctx, "tasks: read what's left", "task", t.Name, "err", err)
+			// A failed read waits for a wake-up instead of spinning.
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.wake:
+		case <-recovery:
+			r.recoverRequests(ctx, t)
 		}
 	}
 }
 
-// nextWork reserves one worker or returns the pass that needs a fresh
-// Pending list. Both nil means wait for a wake-up.
-func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *pass) {
+// The item loop cannot start another worker during the read. Ignore
+// workers already started, even if they finish before Pending returns.
+func (r *Runner) recoverRequests(ctx context.Context, t *task) {
+	w := t.items
+	r.mu.Lock()
+	busy := maps.Clone(w.busy)
+	r.mu.Unlock()
+	ids, err := w.Pending(ctx)
+	if err != nil {
+		slog.ErrorContext(ctx, "tasks: recover pending requests", "task", t.Name, "err", err)
+		return
+	}
+	r.mu.Lock()
+	before := len(w.queue.ids)
+	for _, i := range ids {
+		if busy[i] == nil {
+			w.queue.push(i)
+		}
+	}
+	added := len(w.queue.ids) > before
+	r.mu.Unlock()
+	if added {
+		r.changed()
+	}
+}
+
+// Reserve a worker, ask for a fresh Pending list, or wait for a wake-up.
+func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *run) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	w := t.items
-	p := w.pass
-	if p != nil && !r.canWorkLocked(t, time.Now()) {
-		p = nil
+	open := t.open
+	if open != nil && !r.canWorkLocked(t, time.Now()) {
+		open = nil
 	}
-	if w.needsRefillLocked(p) {
-		return nil, p
+	var it *item
+	if len(w.busy) < r.limit(t) {
+		switch {
+		case len(w.queue.ids) > 0:
+			it = &item{id: w.queue.pop(), direct: true}
+		case open != nil:
+			it = open.take(w.busy)
+		}
 	}
-	if len(w.busy) >= r.limit(t) {
-		return nil, nil
-	}
-	it := w.takeLocked(p)
 	if it == nil {
-		// All remaining entries may have been stopped or handled directly.
-		if w.needsRefillLocked(p) {
-			return nil, p
+		if open != nil && open.needsPending(w.busy) {
+			return nil, open
 		}
 		return nil, nil
 	}
@@ -99,11 +118,11 @@ func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *pass) {
 	return it, nil
 }
 
-func (w *items) needsRefillLocked(p *pass) bool {
-	if p == nil || len(p.remaining) != 0 {
+func (r *run) needsPending(busy map[id.ID]*item) bool {
+	if len(r.remaining) != 0 {
 		return false
 	}
-	for _, it := range w.busy {
+	for _, it := range busy {
 		if !it.direct {
 			return false
 		}
@@ -111,60 +130,43 @@ func (w *items) needsRefillLocked(p *pass) bool {
 	return true
 }
 
-// Direct requests get the next free worker, even outside the window.
-func (w *items) takeLocked(p *pass) *item {
-	if len(w.queue.ids) > 0 {
-		return &item{id: w.queue.pop(), direct: true}
-	}
-	if p == nil {
-		return nil
-	}
-	// Keep unresolved direct requests in the pass. Only move the busy
-	// prefix (bounded by the worker limit) when taking an item past it.
-	for n := 0; n < len(p.remaining); {
-		i := p.remaining[n]
-		if w.busy[i] != nil && !p.skip[i] {
+// Leave busy IDs in order until we know whether their requests covered
+// the whole item. Only the busy prefix moves, bounded by the worker limit.
+func (r *run) take(busy map[id.ID]*item) *item {
+	for n := 0; n < len(r.remaining); {
+		i := r.remaining[n]
+		if busy[i] != nil && !r.skip[i] {
 			n++
 			continue
 		}
-		copy(p.remaining[1:n+1], p.remaining[:n])
-		p.remaining = p.remaining[1:]
-		if !p.skip[i] {
+		copy(r.remaining[1:n+1], r.remaining[:n])
+		r.remaining = r.remaining[1:]
+		if !r.skip[i] {
 			return &item{id: i}
 		}
 	}
 	return nil
 }
 
-// refillLocked sets a pass's next list from what Pending read, less the
-// items attempted or stopped in this pass. A queued or running request
-// may still be cancelled, so it only counts once it settles.
-func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
-	w := t.items
-	if w.pass != p {
-		return nil // the pass was stopped or ended meanwhile
-	}
+func (r *Runner) refill(ctx context.Context, t *task, open *run) error {
+	list, err := t.items.Pending(ctx)
 	if err != nil {
-		slog.Error("tasks: read what's left", "task", t.Name, "err", err)
-		w.endPassLocked() // a later tick begins another pass
+		return err
+	}
+	r.mu.Lock()
+	if t.open != open {
+		r.mu.Unlock()
+		return nil // Stopped or replaced during the read.
+	}
+	open.remaining = slices.DeleteFunc(list, func(i id.ID) bool { return open.skip[i] })
+	if len(open.remaining) != 0 {
+		r.mu.Unlock()
 		return nil
 	}
-	list = slices.DeleteFunc(list, func(i id.ID) bool { return p.skip[i] })
-	if len(list) == 0 {
-		w.endPassLocked()
-		return t.endOpenLocked()
-	}
-	p.remaining = list
+	t.endOpenLocked()
+	r.mu.Unlock()
+	r.endItems(ctx, t, open, "")
 	return nil
-}
-
-func (w *items) endPassLocked() {
-	w.pass = nil
-	w.invalidateCountsLocked()
-}
-
-func (w *items) preparePassLocked() {
-	w.pass = &pass{skip: map[id.ID]bool{}}
 }
 
 // limit is how many of t's items may run at once now, at least one.
@@ -192,32 +194,32 @@ func (r *Runner) do(t *task, it *item) {
 	cancelled := it.ctx.Err() != nil
 	it.cancel()
 	delete(w.busy, it.id)
-	if whole && !cancelled {
-		t.recordAttemptLocked(it.id, err)
+	if whole && !cancelled && t.open != nil {
+		t.open.recordAttempt(it.id, err)
 	}
 	if it.rerun {
 		w.queue.push(it.id)
 	}
-	w.resetIfIdleLocked()
+	if t.open == nil {
+		w.resetIfIdleLocked()
+	}
 	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
-		slog.Warn("tasks: item left for a later pass", "task", t.Name, "item", it.id, "err", err)
+		slog.Warn("tasks: item left for a later attempt", "task", t.Name, "item", it.id, "err", err)
 	}
 	t.signal()
 	r.changed()
 }
 
-// A whole attempt from either source covers this pass, even on error.
-// A queued Run now has no claim on work finished before it starts.
-func (t *task) recordAttemptLocked(i id.ID, err error) {
-	p := t.items.pass
-	if p == nil || t.runRequested || p.skip[i] {
+// An unsuccessful whole attempt stays pending until the next run.
+func (r *run) recordAttempt(i id.ID, err error) {
+	if r.skip[i] {
 		return
 	}
-	p.skip[i] = true
-	if t.open != nil && err == nil {
-		t.open.done++
+	r.skip[i] = true
+	if err == nil {
+		r.done++
 	}
 }
 
@@ -272,7 +274,7 @@ func (r *Runner) Enqueue(name string, items ...id.ID) {
 }
 
 func (w *items) resetIfIdleLocked() {
-	if w.pass == nil && len(w.queue.ids) == 0 && len(w.busy) == 0 {
+	if len(w.queue.ids) == 0 && len(w.busy) == 0 {
 		w.invalidateCountsLocked()
 	}
 }
@@ -284,7 +286,7 @@ func (w *items) stopRequestsLocked(ids []id.ID) {
 		if len(ids) > 0 && !slices.Contains(ids, i) {
 			continue
 		}
-		// A request may also be waiting behind a pass worker.
+		// A request may also be waiting behind a run worker.
 		it.rerun = false
 		if it.direct {
 			it.cancel()
@@ -297,21 +299,17 @@ func (w *items) stopRequestsLocked(ids []id.ID) {
 	}
 }
 
-// With no IDs, cancel the entire pass. Otherwise exclude only the
-// selected items, including ones a reserved pass hasn't read yet.
-func (w *items) stopPassLocked(ids []id.ID) {
-	for i, it := range w.busy {
-		if !it.direct && (len(ids) == 0 || slices.Contains(ids, i)) {
-			it.cancel()
+// A library stop applies even while Run now waits for cancelled workers.
+func (t *task) skipItemsLocked(ids []id.ID) {
+	for _, i := range ids {
+		if t.open != nil {
+			t.open.skip[i] = true
 		}
-	}
-	if len(ids) == 0 {
-		w.endPassLocked()
-		return
-	}
-	if w.pass != nil {
-		for _, i := range ids {
-			w.pass.skip[i] = true
+		if t.queued != nil {
+			t.queued.skip[i] = true
+		}
+		if it := t.items.busy[i]; it != nil && !it.direct {
+			it.cancel()
 		}
 	}
 }

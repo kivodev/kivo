@@ -17,10 +17,10 @@ import (
 )
 
 const (
-	tick        = time.Minute     // how often the schedule and the window are checked
-	onDemandRun = time.Hour       // how often an on-demand task looks for pending items
-	noticeEvery = 5 * time.Second // how often progress is published
-	countFor    = 5 * time.Second // how long a task's pending count is reused
+	tick             = time.Minute     // how often the schedule and the window are checked
+	recoveryInterval = time.Hour       // how often an on-demand task looks for pending items
+	noticeEvery      = 5 * time.Second // how often progress is published
+	countFor         = 5 * time.Second // how long a task's pending count is reused
 )
 
 // Runner runs the tasks.
@@ -70,10 +70,10 @@ type task struct {
 	// wake is buffered 1. A send means the task's work may go on.
 	wake chan struct{}
 
-	open         *run     // the active run, if any
-	ending       bool     // its result is being recorded
-	runRequested bool     // Run now requested while the previous run was finishing
-	last         *Outcome // the last recorded run
+	open   *run     // the active run, if any
+	ending bool     // its result is being recorded
+	queued *run     // Run now waiting for the previous run to finish
+	last   *Outcome // the last recorded run
 
 	fn    Func    // a Func task's work, or nil
 	call  *flight // fn in flight, or nil
@@ -86,7 +86,10 @@ type run struct {
 	// manual means Run now asked the run to finish, so it keeps working
 	// after the window closes.
 	manual bool
-	done   int // items its passes settled
+	// Item runs re-read Pending until no untried items remain.
+	remaining []id.ID
+	skip      map[id.ID]bool // already attempted or explicitly stopped
+	done      int            // items settled successfully
 }
 
 // AddGroups registers each service's tasks in display order.
@@ -173,6 +176,9 @@ func (r *Runner) Run(ctx context.Context) error {
 func (t *task) endOpenLocked() *run {
 	ended := t.open
 	if ended != nil {
+		if t.items != nil {
+			t.items.invalidateCountsLocked()
+		}
 		t.open, t.ending = nil, true
 	}
 	return ended
@@ -353,17 +359,12 @@ func (r *Runner) Start(ctx context.Context, name string) error {
 		r.mu.Unlock()
 		return fmt.Errorf("%w: task %s", ErrNotFound, name)
 	}
-	requested := t.open == nil && !t.runRequested
+	requested := t.open == nil && t.queued == nil
 	if t.open != nil {
 		t.open.manual = true
-		r.wakeLocked(t)
+		t.signal()
 	} else if requested {
-		t.runRequested = true
-		// Reserve the pass now so a Stop for one library applies even
-		// while the run is waiting. Only an open run can work the pass.
-		if t.items != nil {
-			t.items.preparePassLocked()
-		}
+		t.queued = &run{manual: true, skip: map[id.ID]bool{}}
 		r.startRequestedLocked(t)
 	}
 	r.mu.Unlock()
@@ -392,11 +393,11 @@ func (t *task) canStartLocked() bool {
 // startRequestedLocked starts one requested run once both the workers and
 // the previous result write have finished.
 func (r *Runner) startRequestedLocked(t *task) {
-	if !t.runRequested || !t.canStartLocked() {
+	if t.queued == nil || !t.canStartLocked() {
 		return
 	}
-	t.runRequested = false
-	t.open = &run{started: time.Now(), manual: true}
+	t.open, t.queued = t.queued, nil
+	t.open.started = time.Now()
 	t.signal()
 	r.changed()
 }
@@ -445,10 +446,10 @@ func (r *Runner) stop(ctx context.Context, name string, scope stopScope, items [
 	var ended *run
 	switch {
 	case stopWholeRun:
-		t.runRequested = false
+		t.queued = nil
 		ended = t.cancelRunLocked()
 	case scope == stopAll:
-		t.items.stopPassLocked(items)
+		t.skipItemsLocked(items)
 	}
 	r.mu.Unlock()
 	switch {

@@ -126,18 +126,13 @@ func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
 	return s, nil
 }
 
-// A pass on an on-demand task just picks up unfinished requests.
 func (w *items) progressLocked(s *Status, t *task) {
 	s.Failures = w.counted.failures
 	s.PendingCount = w.counted.pending
-	scheduled := t.Schedule.kind != onDemand
 	if w.DoRequested != nil {
 		s.Requests = w.scopedRequestsLocked()
 	} else {
-		s.Requests = w.batchLocked(scheduled)
-	}
-	if !scheduled {
-		return
+		s.Requests = w.batchLocked()
 	}
 	var run *item
 	for _, it := range w.busy {
@@ -145,7 +140,7 @@ func (w *items) progressLocked(s *Status, t *task) {
 			run = it
 		}
 	}
-	s.Running = t.open != nil || t.ending || t.runRequested || run != nil
+	s.Running = t.open != nil || t.ending || t.queued != nil || run != nil
 	if run != nil {
 		s.Step, s.Done, s.Total = run.step, run.done, run.total
 	}
@@ -177,19 +172,11 @@ func (w *items) scopedRequestsLocked() []RequestStatus {
 
 // A batch can grow while it runs. Count distinct outstanding items
 // and show the oldest worker's current step.
-func (w *items) batchLocked(scheduled bool) []RequestStatus {
+func (w *items) batchLocked() []RequestStatus {
 	req := RequestStatus{Count: len(w.queue.ids)}
-	if !scheduled && w.pass != nil {
-		// Recovery can rediscover downloads already queued or in flight.
-		for _, i := range w.pass.remaining {
-			if !w.pass.skip[i] && !w.queue.present[i] && w.busy[i] == nil {
-				req.Count++
-			}
-		}
-	}
 	var first *item
 	for _, it := range w.busy {
-		if scheduled && !it.direct {
+		if !it.direct {
 			if it.rerun {
 				req.Count++
 			}

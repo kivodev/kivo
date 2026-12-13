@@ -213,12 +213,33 @@ func TestWindowReopensBetweenChecks(t *testing.T) {
 		h.window(6, 2)
 		sleep(40 * time.Second)
 		if f.done() != 1 || len(h.r.Activity("previews")) != 0 {
-			t.Fatal("expected the pass to pause after its first item")
+			t.Fatal("expected the run to pause after its first item")
 		}
 		h.window(0, 2)
 		sleep(time.Minute)
 		if s := h.status("previews"); f.done() != 2 || s.Running || s.Last == nil {
 			t.Fatalf("after reopening: %+v, want both items finished", s)
+		}
+	})
+}
+
+func TestRecoveryDoesNotRepeatActiveRequests(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(0, 70*time.Minute)
+		h := newHarness(t, Task{Name: "downloads", Work: f.items()})
+		h.start()
+		a, b := id.New(), id.New()
+		f.mu.Lock()
+		f.left = []id.ID{a, b}
+		f.mu.Unlock()
+		h.r.Enqueue("downloads", a, b)
+		sleep(61 * time.Minute)
+		if s := h.status("downloads"); len(s.Requests) != 1 || s.Requests[0].Count != 2 || s.Running || s.Last != nil {
+			t.Fatalf("during recovery: %+v", s)
+		}
+		sleep(90 * time.Minute)
+		if !slices.Equal(f.order, []id.ID{a, b}) || f.done() != 2 {
+			t.Fatalf("recovery replayed work: %v", f.order)
 		}
 	})
 }
@@ -441,12 +462,12 @@ func TestRequestedItemSurvivesTheWindowClosing(t *testing.T) {
 		h.r.Enqueue("previews", file)
 		sleep(3 * time.Hour)
 		if len(f.order) != 2 || f.done() != 1 {
-			t.Fatalf("got %d calls, %d done, want a cancelled pass and a completed request", len(f.order), f.done())
+			t.Fatalf("got %d calls, %d done, want a cancelled run and a completed request", len(f.order), f.done())
 		}
 	})
 }
 
-func TestATransientFailureWaitsForTheNextPass(t *testing.T) {
+func TestATransientFailureWaitsForTheNextRun(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(3, time.Minute)
 		f.failing[f.left[1]] = true
@@ -553,7 +574,7 @@ func (f *feature) holdFirstCancellation() (Items, chan struct{}) {
 }
 
 // A worker may take time to return after cancellation. Its item is still
-// pending and must be considered when Run now starts the next pass.
+// pending and must be considered when Run now starts the next run.
 func TestRunNowWaitsForCancelledItems(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(1, time.Minute)
@@ -887,12 +908,41 @@ func TestUnwantedHasNoNextRun(t *testing.T) {
 	})
 }
 
+func TestRecoveryIgnoresWorkersThatFinishDuringRead(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(0, 61*time.Minute)
+		w := f.items()
+		pending := w.Pending
+		w.Pending = func(ctx context.Context) ([]id.ID, error) {
+			ids, err := pending(ctx)
+			if len(ids) > 0 {
+				time.Sleep(2 * time.Minute)
+			}
+			return ids, err
+		}
+		h := newHarness(t, Task{Name: "downloads", Work: w})
+		h.start()
+		i := id.New()
+		f.mu.Lock()
+		f.left = []id.ID{i}
+		f.mu.Unlock()
+		h.r.Enqueue("downloads", i)
+		sleep(63 * time.Minute)
+		if len(f.order) != 1 || f.done() != 1 {
+			t.Fatalf("stale recovery replayed %v", f.order)
+		}
+	})
+}
+
 func TestRecoveryCountsEachOutstandingItemOnce(t *testing.T) {
-	queued, working, waiting, done := id.New(), id.New(), id.New(), id.New()
-	w := items{pass: &pass{remaining: []id.ID{queued, working, waiting, done}, skip: map[id.ID]bool{done: true}}, busy: map[id.ID]*item{working: {id: working}}}
+	queued, working, waiting := id.New(), id.New(), id.New()
+	w := items{busy: map[id.ID]*item{working: {id: working, direct: true}}}
 	w.queue.push(queued)
-	if got := w.batchLocked(false); len(got) != 1 || got[0].Count != 3 {
-		t.Fatalf("got %+v, want three outstanding items", got)
+	w.Pending = func(context.Context) ([]id.ID, error) { return []id.ID{working, queued, waiting}, nil }
+	r := Runner{bus: events.NewBus()}
+	r.recoverRequests(context.Background(), &task{items: &w})
+	if got := w.batchLocked(); len(got) != 1 || got[0].Count != 3 || !slices.Equal(w.queue.ids, []id.ID{queued, waiting}) {
+		t.Fatalf("got %+v, queue %v, want three outstanding items", got, w.queue.ids)
 	}
 }
 
@@ -904,7 +954,7 @@ func TestOnDemandDoesWhatItFindsAtStartup(t *testing.T) {
 		h := newHarness(t, Task{Name: "downloads", Schedule: OnDemand, Unstoppable: true, Work: w})
 		h.window(6, 2)
 		h.start()
-		if s := h.status("downloads"); len(s.Requests) != 1 || len(h.r.Activity("downloads")) != 1 || s.Requests[0].Total != 0 {
+		if s := h.status("downloads"); len(s.Requests) != 1 || len(h.r.Activity("downloads")) != 2 || s.Requests[0].Total != 0 {
 			t.Fatalf("%+v, want one found at startup in flight, with no count", s)
 		}
 		sleep(3 * time.Minute)
@@ -1311,7 +1361,7 @@ func TestAskedItemsAreCounted(t *testing.T) {
 }
 
 // Items asked during a run are part of the run's count: settling one adds
-// to done and takes it from what's left, so the total holds, and the pass
+// to done and takes it from what's left, so the total holds, and the run
 // doesn't do it again.
 func TestItemsAskedDuringARunKeepItsCount(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -1363,7 +1413,7 @@ func TestUncountedAskedItemsShowTheirOwnProgress(t *testing.T) {
 	})
 }
 
-func TestPassResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
+func TestRunResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(2, time.Second)
 		slow, fast := f.left[0], f.left[1]
@@ -1390,12 +1440,12 @@ func TestPassResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
 		}
 		sleep(3 * time.Second)
 		if got := f.done(); got != 1 {
-			t.Fatalf("pass finished %d items, want one while the slow request runs", got)
+			t.Fatalf("run finished %d items, want one while the slow request runs", got)
 		}
 		sleep(time.Hour)
 		h.stop()
 		if !slices.Equal(f.order, []id.ID{fast, slow}) {
-			t.Fatalf("pass did %v, want both items once", f.order)
+			t.Fatalf("run did %v, want both items once", f.order)
 		}
 	})
 }
@@ -1494,13 +1544,14 @@ func TestStopLastQueuedItemExpiresCounts(t *testing.T) {
 	}
 }
 
-func TestPassEndRefreshesCountsWhileDirectWorkContinues(t *testing.T) {
-	w := items{pass: &pass{}}
+func TestRunEndRefreshesCountsWhileDirectWorkContinues(t *testing.T) {
+	w := items{}
 	w.queue.push(id.New())
 	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
-	w.endPassLocked()
+	tk := task{items: &w, open: &run{}}
+	tk.endOpenLocked()
 	if w.counted.until.After(time.Now()) {
-		t.Fatalf("pass end should expire counts, got %+v", w.counted)
+		t.Fatalf("run end should expire counts, got %+v", w.counted)
 	}
 }
 
@@ -1508,8 +1559,7 @@ func TestScopedScanProgressAndStop(t *testing.T) {
 	a, b, c := id.New(), id.New(), id.New()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	p := &pass{skip: map[id.ID]bool{}}
-	w := items{pass: p, busy: map[id.ID]*item{
+	w := items{busy: map[id.ID]*item{
 		a: {id: a, direct: true, flight: flight{step: "probe", done: 3, total: 9}},
 		b: {id: b, direct: true, flight: flight{step: "identify", done: 4, total: 10}},
 		c: {id: c, rerun: true, flight: flight{step: "walk", cancel: cancel}},
@@ -1524,8 +1574,12 @@ func TestScopedScanProgressAndStop(t *testing.T) {
 			t.Fatalf("missing %+v in %+v", want, got)
 		}
 	}
-	w.stopRequestsLocked([]id.ID{c})
-	if ctx.Err() != nil || p.skip[c] || w.busy[c].rerun || len(w.scopedRequestsLocked()) != 2 {
+	tk := task{items: &w, open: &run{skip: map[id.ID]bool{}}}
+	r := Runner{byName: map[string]*task{"scan": &tk}, bus: events.NewBus()}
+	if err := r.StopRequests(context.Background(), "scan", c); err != nil {
+		t.Fatal(err)
+	}
+	if ctx.Err() != nil || tk.open.skip[c] || w.busy[c].rerun || len(w.scopedRequestsLocked()) != 2 {
 		t.Fatal("stopping a queued request must leave the sweep and other requests alone")
 	}
 }

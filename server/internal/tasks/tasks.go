@@ -112,11 +112,11 @@ type Items struct {
 	// Do does one item. It re-reads the item and returns nil at once if the
 	// item is no longer pending. It records the outcome, done or failed for
 	// good, in the task's own tables, so Pending leaves the item out
-	// afterwards. A returned error leaves the item pending for a later pass.
+	// afterwards. A returned error leaves the item pending for a later attempt.
 	Do func(ctx context.Context, item id.ID) error
 	// DoRequested handles enqueued work when a request can cover only
 	// part of an item. Only a whole attempt counts toward a concurrent
-	// pass. Nil means Do handles both kinds of work.
+	// run. Nil means Do handles both kinds of work.
 	DoRequested func(ctx context.Context, item id.ID) (whole bool, err error)
 	// Discard drops the stored requests for stopped items, or all requests
 	// if no IDs are given. It runs under the runner lock and must not

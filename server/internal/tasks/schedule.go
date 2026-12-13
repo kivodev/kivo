@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/config"
+	"github.com/mmcdole/kivo/internal/id"
 )
 
 // Check at startup and once a minute so settings changes take effect live.
@@ -36,20 +37,18 @@ func (r *Runner) checkSchedule(ctx context.Context, now time.Time) {
 			closed[t] = t.cancelRunLocked()
 			continue
 		case t.Schedule.kind == onDemand:
-			if t.items.pass != nil || now.Before(t.items.nextLook) {
-				continue
-			}
-			t.items.nextLook = now.Add(onDemandRun)
+			continue
 		case t.open == nil:
 			if !t.canStartLocked() || !r.dueLocked(t, now, st) {
 				continue
 			}
-			t.open = &run{started: now}
+			t.open = &run{started: now, skip: map[id.ID]bool{}}
+			r.changed()
 			begun = append(begun, t)
 		}
 		// Wake open runs too. A worker may have seen the window close
 		// and paused before the admin reopened it between ticks.
-		r.wakeLocked(t)
+		t.signal()
 	}
 	r.mu.Unlock()
 
@@ -91,16 +90,6 @@ func (r *Runner) nextIntervalLocked(t *task, now time.Time, interval time.Durati
 	return now
 }
 
-// wakeLocked starts a pass for an open run or an hourly on-demand check.
-// Direct requests wake the worker independently of the schedule.
-func (r *Runner) wakeLocked(t *task) {
-	if t.items != nil && t.items.pass == nil {
-		t.items.preparePassLocked()
-		r.changed()
-	}
-	t.signal()
-}
-
 // Only automatic nightly runs stop at the close. Run now lets an existing
 // run finish even when the admin later changes the window.
 func (t *task) windowLimitedLocked() bool {
@@ -112,7 +101,7 @@ func (r *Runner) canWorkLocked(t *task, now time.Time) bool {
 	if t.windowLimitedLocked() {
 		return maintenanceWindow(r.settings.Get()).Contains(now)
 	}
-	return t.open != nil || t.Schedule.kind == onDemand
+	return t.open != nil
 }
 
 func maintenanceWindow(st config.Settings) window {
@@ -125,7 +114,11 @@ func (t *task) cancelRunLocked() *run {
 		t.call.cancel()
 	}
 	if t.items != nil {
-		t.items.stopPassLocked(nil)
+		for _, it := range t.items.busy {
+			if !it.direct {
+				it.cancel()
+			}
+		}
 	}
 	return t.endOpenLocked()
 }
