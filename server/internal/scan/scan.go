@@ -313,12 +313,6 @@ func (s *Scanner) take(ctx context.Context, lib id.ID) (request, bool) {
 	return req, ok
 }
 
-// askLater asks for a scan of a library after d, such as when a folder
-// can't be reached.
-func (s *Scanner) askLater(lib id.ID, d time.Duration) {
-	time.AfterFunc(d, func() { s.askAll(lib) })
-}
-
 // failed lists the files that failed to probe at their generation.
 func (s *Scanner) failed(ctx context.Context) ([]tasks.Failure, error) {
 	rows, err := s.q.ProbeFailures(ctx)

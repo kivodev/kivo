@@ -1533,8 +1533,7 @@ func TestResumeAsksForLibrariesLeftBehind(t *testing.T) {
 	}
 }
 
-// An unreachable folder's library is asked for again an hour later.
-func TestUnreachableFolderIsScannedAgainInAnHour(t *testing.T) {
+func TestRecoveredFolderDoesNotTriggerAnotherScan(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
 		l := h.library(catalog.Movies, "/m")
@@ -1547,15 +1546,12 @@ func TestUnreachableFolderIsScannedAgainInAnHour(t *testing.T) {
 		if !h.files(l.Folders[0].ID)["A/a.mkv"].Present {
 			t.Fatal("a file under an unreachable folder was marked gone")
 		}
-		time.Sleep(time.Hour - time.Second)
+		h.down["/m"] = false
+		h.scanLibrary(l.ID)
+		time.Sleep(2 * time.Hour)
 		synctest.Wait()
 		if got := h.tasks.of(TaskScanLibraries); len(got) != 0 {
-			t.Fatalf("asked for %v within the hour", got)
-		}
-		time.Sleep(time.Second)
-		synctest.Wait()
-		if got := h.tasks.of(TaskScanLibraries); !slices.Equal(got, []id.ID{l.ID}) {
-			t.Fatalf("asked for %v after an hour; want the library", got)
+			t.Fatalf("unexpected rescan after recovery: %v", got)
 		}
 	})
 }

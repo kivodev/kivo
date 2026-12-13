@@ -55,8 +55,7 @@ func (s *Scanner) scanRequested(ctx context.Context, lib id.ID) (bool, error) {
 // scanLibrary walks the requested directories, or every folder when
 // req.all is set. It then probes the files not probed
 // at their generation, and asks for their folders to be identified. A
-// folder that can't be reached is left as it is, and the library is
-// scanned again in an hour.
+// folder that can't be reached is left as it is until the next scan.
 func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req request) error {
 	l, err := s.deps.Catalog.Library(ctx, lib)
 	if errors.Is(err, catalog.ErrNotFound) {

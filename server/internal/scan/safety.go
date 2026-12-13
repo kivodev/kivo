@@ -38,8 +38,7 @@ func (r *run) reachable() error {
 	return nil
 }
 
-// unreachable records that folder can't be read, and asks for its
-// library's scan again in an hour. Nothing in the folder changes.
+// Keep the catalog intact until a later scan can read the folder.
 func (s *Scanner) unreachable(ctx context.Context, folder catalog.Folder, cause error) error {
 	slog.WarnContext(ctx, "scan: folder unreachable; nothing in it changes", "folder", folder.Path, "err", cause)
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
@@ -49,7 +48,6 @@ func (s *Scanner) unreachable(ctx context.Context, folder catalog.Folder, cause 
 		Component: "scan", Code: "folderUnreachable", Severity: activity.Warning, RaisedAt: time.Now(),
 		Message: fmt.Sprintf("Can't reach %s (%v). No items were removed.", folder.Path, cause),
 	})
-	s.askLater(folder.Library, time.Hour)
 	return err
 }
 
