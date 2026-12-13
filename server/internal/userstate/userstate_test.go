@@ -333,6 +333,20 @@ func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 	}
 }
 
+func TestLateFinishCountsWithoutClearingNewerProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		m := f.movie("Heat", 100*time.Minute)
+		earlier := time.Now()
+		time.Sleep(time.Second)
+		f.report(id.New(), m.Version, 30*time.Minute, time.Now(), false)
+		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
+		if st := f.state(f.user, m.Work); st.PlayCount != 1 || !st.Resumable || st.PositionMs != (30*time.Minute).Milliseconds() {
+			t.Fatalf("late finish should count once and keep the 30m resume point: %+v", st)
+		}
+	})
+}
+
 func TestTwoClientsLatestWinsAndNoPlayIsLost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t)

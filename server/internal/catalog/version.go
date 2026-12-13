@@ -11,6 +11,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog/dbq"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // Version is a playable unit. Parts are its files in play order, and Works
@@ -336,8 +337,8 @@ type VersionLength struct {
 
 // VersionLength returns a version's covered works, summed part duration,
 // and whether it is a book in one query.
-func (c *Catalog) VersionLength(ctx context.Context, v id.ID) (VersionLength, error) {
-	rows, err := c.q.VersionLength(ctx, v)
+func (c *Catalog) VersionLength(ctx context.Context, tx *store.Tx, v id.ID) (VersionLength, error) {
+	rows, err := dbq.New(tx).VersionLength(ctx, v)
 	if err != nil {
 		return VersionLength{}, err
 	}

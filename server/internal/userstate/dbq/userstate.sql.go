@@ -679,8 +679,10 @@ const saveFinished = `-- name: SaveFinished :exec
 INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, last_played_at, updated_at)
 VALUES (?1, ?2, 1, 1, 0, 0, ?3, CAST(?4 AS INTEGER), ?4)
 ON CONFLICT (user_id, work_id) DO UPDATE SET
-  played = 1, play_count = play_count + 1, position_ms = 0, resumable = 0,
-  version_id = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN excluded.version_id ELSE version_id END,
+  played = 1, play_count = play_count + 1,
+  position_ms = CASE WHEN excluded.updated_at >= updated_at THEN 0 ELSE position_ms END,
+  resumable = CASE WHEN excluded.updated_at >= updated_at THEN 0 ELSE resumable END,
+  version_id = CASE WHEN excluded.updated_at >= updated_at THEN excluded.version_id ELSE version_id END,
   last_played_at = max(coalesce(last_played_at, 0), excluded.last_played_at),
   updated_at = max(updated_at, excluded.updated_at)
 `
@@ -692,9 +694,7 @@ type SaveFinishedParams struct {
 	At        int64
 }
 
-// Playback reached the played threshold: one more play, and back to the
-// start. The version stays the last played unless a later play has written
-// since.
+// Count the finish even if another play has since saved a newer position.
 func (q *Queries) SaveFinished(ctx context.Context, arg SaveFinishedParams) error {
 	_, err := q.db.ExecContext(ctx, saveFinished,
 		arg.UserID,
