@@ -2440,7 +2440,27 @@ DELETE /api/v1/libraries/<id39>
 GET /api/v1/tasks
 200
 {
-  "items": [
+  "onDemand": [
+    {
+      "count": 2,
+      "id": "refresh-metadata",
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "stoppable": true
+    },
+    {
+      "count": 1,
+      "id": "library-changes",
+      "progress": {
+        "done": 0,
+        "total": 0
+      },
+      "stoppable": false
+    }
+  ],
+  "scheduled": [
     {
       "everyMinutes": 720,
       "failedCount": 0,
@@ -2466,13 +2486,9 @@ GET /api/v1/tasks
       "id": "refresh-metadata",
       "nightly": true,
       "pendingCount": 5,
-      "progress": {
-        "done": 0,
-        "total": 2
-      },
-      "running": true,
+      "running": false,
       "section": "library",
-      "stoppable": true
+      "stoppable": false
     },
     {
       "id": "prune-provider-cache",
@@ -2541,32 +2557,12 @@ GET /api/v1/tasks
       "stoppable": false
     },
     {
-      "id": "prepare-downloads",
-      "nightly": false,
-      "pendingCount": 0,
-      "running": false,
-      "section": "onDemand",
-      "stoppable": false
-    },
-    {
       "id": "prune-downloads",
       "nextRunAt": "<time>",
       "nightly": true,
       "pendingCount": 0,
       "running": false,
       "section": "maintenance",
-      "stoppable": false
-    },
-    {
-      "id": "library-changes",
-      "nightly": false,
-      "pendingCount": 0,
-      "progress": {
-        "done": 0,
-        "total": 0
-      },
-      "running": true,
-      "section": "onDemand",
       "stoppable": false
     }
   ]
@@ -2577,11 +2573,11 @@ POST /api/v1/tasks/make-previews/run
 204
 
 
-POST /api/v1/tasks/make-previews/stop
+POST /api/v1/tasks/make-previews/stop?scope=run
 204
 
 
-POST /api/v1/tasks/prepare-downloads/stop
+POST /api/v1/tasks/prepare-downloads/stop?scope=requests
 409
 {
   "code": "notStoppable",

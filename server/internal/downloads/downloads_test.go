@@ -576,35 +576,34 @@ func TestADownloadIsAskedForOnceItsRowCommits(t *testing.T) {
 		t.Fatalf("asked %v", got)
 	}
 
-	// The task's passes also see it as an item left to do.
+	// Startup will pick up the unfinished download.
 	if open, err := f.dl.q.OpenDownloads(ctx); err != nil || !slices.Equal(open, []id.ID{d.ID}) {
 		t.Fatalf("open downloads: %v %v", open, err)
 	}
 }
 
-func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
+func TestAnUnreadableFileCanBeRetried(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Media.Fail = media.ErrSourceUnreadable
 	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
-	for try := 1; try < downloadAttempts; try++ {
-		if err := f.dl.prepare(ctx, d.ID); !errors.Is(err, media.ErrSourceUnreadable) {
-			t.Fatalf("try %d: %v", try, err)
-		}
-		if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Queued {
-			t.Fatalf("waiting for a later pass after try %d: %+v", try, got)
-		}
-		if open, _ := f.dl.q.OpenDownloads(ctx); !slices.Contains(open, d.ID) {
-			t.Fatalf("not pending after try %d: %v", try, open)
-		}
-	}
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
-		t.Fatalf("the last try: %v", err)
+		t.Fatal(err)
 	}
 	if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Failed || got.Reason != delivery.RefuseSourceUnreadable {
-		t.Fatalf("after the last try: %+v", got)
+		t.Fatalf("after preparation: %+v", got)
 	}
 	if open, _ := f.dl.q.OpenDownloads(ctx); slices.Contains(open, d.ID) {
 		t.Fatalf("a failed download is still pending: %v", open)
+	}
+	f.Media.Fail = nil
+	if got, err := f.dl.Retry(ctx, f.Caller, f.Viewer, d.ID); err != nil || got.State != Queued {
+		t.Fatalf("retry: %+v, %v", got, err)
+	}
+	if err := f.dl.prepare(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.dl.Status(ctx, f.Caller, d.ID); err != nil || got.State != Ready {
+		t.Fatalf("after retry: %+v, %v", got, err)
 	}
 }
 
@@ -682,14 +681,14 @@ func TestADownloadExtractsItsSubtitle(t *testing.T) {
 	f.await(d.ID, Preparing)
 	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
 		// The download reports its step. The runner counts the downloads.
-		if items := f.runner.Items(TaskPrepareDownloads); len(items) == 1 && items[0].Step == StepExtractSubtitles {
-			if items[0].Done != 0 || items[0].Total != 0 {
-				t.Fatalf("its count: %+v", items[0])
+		if items := f.runner.Activity(TaskPrepareDownloads); len(items) == 1 && items[d.ID].Step == StepExtractSubtitles {
+			if items[d.ID].Done != 0 || items[d.ID].Total != 0 {
+				t.Fatalf("its count: %+v", items[d.ID])
 			}
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("items %+v, want the download extracting its subtitles", f.runner.Items(TaskPrepareDownloads))
+			t.Fatalf("items %+v, want the download extracting its subtitles", f.runner.Activity(TaskPrepareDownloads))
 		}
 	}
 	release()
@@ -923,11 +922,9 @@ func TestDownloadsPrepareTwoAtOnceOnAnAccelerator(t *testing.T) {
 	}
 }
 
-// The Tasks page counts the downloads prepared since none were waiting,
-// out of those and the ones asked for, and shows a single download's step
-// without a count. After a restart, the downloads still waiting count once
-// they start.
-func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
+// The Tasks page shows the current step and how many downloads are
+// still queued or running. Recovery picks up pending work after restart.
+func TestTheTasksPageCountsOutstandingDownloads(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Media.Hold = make(chan struct{})
 	r := tasks.New(f.Builder.DB, f.Cfg, events.NewBus(), tasks.Options{})
@@ -946,22 +943,20 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	stop := func() { cancel(); <-done }
 
 	type report struct {
-		Running     bool
-		Step        string
-		Done, Total int
+		Step string
+		Left int
 	}
-	status := func() tasks.Status {
+	status := func() tasks.RequestStatus {
 		all, err := f.runner.Tasks(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
 		for _, s := range all {
-			if s.Name == TaskPrepareDownloads {
-				return s
+			if s.Name == TaskPrepareDownloads && len(s.Requests) > 0 {
+				return s.Requests[0]
 			}
 		}
-		t.Fatal("no prepare task")
-		return tasks.Status{}
+		return tasks.RequestStatus{}
 	}
 	// at waits until the nth conversion has begun, or until the task is
 	// idle when n is 0, then checks what the task reports.
@@ -972,9 +967,8 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 			converts := len(f.Media.Converts)
 			f.Media.Mu.Unlock()
 			s := status()
-			if n == 0 && !s.Running || n > 0 && converts == n && s.Step == StepConvert {
-				got := report{s.Running, s.Step, s.Done, s.Total}
-				t.Logf("conversion %d: %+v, %d pending", n, got, s.PendingCount)
+			if n == 0 && s.Count == 0 || n > 0 && converts == n && s.Step == StepConvert {
+				got := report{s.Step, s.Count}
 				if got != want {
 					t.Errorf("conversion %d: %+v, want %+v", n, got, want)
 				}
@@ -994,17 +988,17 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 		close(was)
 	}
 
-	at(1, report{true, StepConvert, 0, 3})
+	at(1, report{StepConvert, 3})
 	next()
-	at(2, report{true, StepConvert, 1, 3})
+	at(2, report{StepConvert, 2})
 	next()
-	at(3, report{true, StepConvert, 2, 3})
+	at(3, report{StepConvert, 1})
 	next()
 	f.await(last.ID, Ready)
 	at(0, report{})
 
 	f.mustDownload(f.Movie("Sicario", "mkv", 1).Work, "high")
-	at(4, report{true, StepConvert, 0, 0})
+	at(4, report{StepConvert, 1})
 	next()
 	at(0, report{})
 
@@ -1012,12 +1006,12 @@ func TestTheTasksPageCountsDownloadsPrepared(t *testing.T) {
 	first := f.mustDownload(f.Movie("Collateral", "mkv", 1).Work, "high")
 	f.mustDownload(f.Movie("Insider", "mkv", 1).Work, "high")
 	f.await(first.ID, Preparing)
-	at(5, report{true, StepConvert, 0, 2})
+	at(5, report{StepConvert, 2})
 	stop()
 	f.downloads()
-	at(6, report{true, StepConvert, 0, 0})
+	at(6, report{StepConvert, 2})
 	next()
-	at(7, report{true, StepConvert, 1, 2})
+	at(7, report{StepConvert, 1})
 	next()
 	at(0, report{})
 }

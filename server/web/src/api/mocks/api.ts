@@ -32,6 +32,7 @@ import type {
   SnapshotMessage,
   SubtitleResult,
   Task,
+  TaskActivity,
   TaskFailure,
   Track,
   User,
@@ -123,6 +124,7 @@ export type MockApi = {
   artwork: Artwork[];
   /** The Tasks page's rows. */
   tasks: Task[];
+  onDemand: TaskActivity[];
   /** The failed items of each task that keeps failures. */
   taskFailures: Record<string, TaskFailure[]>;
   logs: LogLine[];

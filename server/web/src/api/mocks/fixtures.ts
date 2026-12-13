@@ -1202,15 +1202,6 @@ export function createMockApi(): MockApi {
         stoppable: false,
       },
       {
-        id: "prepare-downloads",
-        section: "onDemand",
-        nightly: false,
-        progress: { done: 0, total: 0 },
-        pendingCount: 0,
-        running: true,
-        stoppable: false,
-      },
-      {
         id: "extract-subtitles",
         section: "library",
         nightly: true,
@@ -1219,15 +1210,8 @@ export function createMockApi(): MockApi {
         running: false,
         stoppable: false,
       },
-      {
-        id: "library-changes",
-        section: "onDemand",
-        nightly: false,
-        pendingCount: 0,
-        running: false,
-        stoppable: false,
-      },
     ],
+    onDemand: [{ id: "prepare-downloads", count: 1, progress: { done: 0, total: 0 }, stoppable: false }],
     logs: [
       logLine(1, "info", "kivo: starting", { version: "1.0.0" }),
       logLine(2, "info", "scan: finished", { root: "/mnt/user/Movies", seen: "236", took: "4.2s" }),
@@ -1400,6 +1384,33 @@ export const scenarios = {
       state: "scanning",
       progress: { step: "probe", done: 340, total: 812, remainingMs: 4 * minute },
     };
+  },
+  /** A library scan and preview requests alongside scheduled work. */
+  requests(api: MockApi) {
+    const scan = api.tasks.find((t) => t.id === "scan-libraries");
+    if (scan) {
+      Object.assign(scan, { running: false, stoppable: false });
+      delete scan.progress;
+    }
+    api.onDemand = [];
+    for (const [id, step, done, total] of [
+      [mockIds.movies, "probe", 340, 812],
+      [mockIds.shows, "identify", 16, 48],
+    ] as const) {
+      const library = api.libraries.find((l) => l.id === id);
+      if (!library) continue;
+      const progress = { step, done, total };
+      api.onDemand.push({
+        id: "scan-libraries",
+        libraryId: id,
+        libraryName: library.name,
+        count: 1,
+        progress,
+        stoppable: true,
+      });
+      library.scan = { libraryId: id, state: "scanning", progress: { ...progress, remainingMs: 4 * minute } };
+    }
+    api.onDemand.push({ id: "make-previews", count: 22, progress: { done: 0, total: 0 }, stoppable: true });
   },
   /** The Movies library's scan has read its files and is matching them. */
   matching(api: MockApi) {
@@ -1579,6 +1590,7 @@ export const scenarios = {
     api.activity = [];
     api.unmatched = [];
     for (const library of api.libraries) library.unmatchedCount = 0;
+    api.onDemand = [];
     for (const task of api.tasks) {
       task.running = false;
       delete task.progress;

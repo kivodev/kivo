@@ -179,7 +179,6 @@ describe("Tasks", () => {
       text: "Analyzing312 of 1,516",
       bar: expect.anything(),
     });
-    expect(lastRun("On demand", "Downloads")).toEqual({ text: "Preparing", bar: null });
     // Idle, idle with work left, never run, and failed.
     expect(lastRun("Library", "Refresh metadata")).toEqual({ text: "8 hours ago", bar: null });
     expect(lastRun("Library", "Preview thumbnails")).toEqual({ text: "8 hours ago · 18,489 left", bar: null });
@@ -257,7 +256,7 @@ describe("Tasks", () => {
 
   it("shows On demand rows only while they have work, and hides On demand when none does", async () => {
     const api = serveMockApi();
-    Object.assign(taskOf(api.tasks, "library-changes"), { progress: { done: 0, total: 0 }, running: true });
+    api.onDemand.push({ id: "library-changes", count: 1, progress: { done: 0, total: 0 }, stoppable: false });
     renderApp("/admin/tasks");
     await screen.findByRole("heading", { name: "On demand" });
     const onDemand = section("On demand");
@@ -265,21 +264,46 @@ describe("Tasks", () => {
     expect(rows(onDemand).map((r) => cells(r)[0])).toEqual(["Downloads", "Library changes"]);
     // Work that was asked for has no count. It shows only what it's
     // doing, with no bar.
-    expect(cells(rowOf(onDemand, "Downloads"))).toEqual(["Downloads", "", "Preparing", "", ""]);
+    expect(cells(rowOf(onDemand, "Downloads"))).toEqual(["Downloads", "Preparing", ""]);
     expect(within(rowOf(onDemand, "Downloads")).queryByRole("progressbar")).not.toBeInTheDocument();
     // Library changes finishes what it starts, so it has neither Stop nor
     // Run now.
-    expect(cells(rowOf(onDemand, "Library changes"))).toEqual(["Library changes", "", "Removing", "", ""]);
+    expect(cells(rowOf(onDemand, "Library changes"))).toEqual(["Library changes", "Removing", ""]);
 
-    for (const id of ["prepare-downloads", "library-changes"]) {
-      const task = taskOf(api.tasks, id);
-      task.running = false;
-      delete task.progress;
-    }
+    api.onDemand = [];
     sendEvent({ type: "event", kind: "tasksChanged" });
     await waitFor(() => expect(screen.queryByRole("heading", { name: "On demand" })).not.toBeInTheDocument(), {
       timeout: 3000,
     });
+  });
+
+  it("starts a sweep during a library request and stops only the selected row", async () => {
+    const api = serveMockApi();
+    scenarios.requests(api);
+    const { user } = renderApp("/admin/tasks");
+    await screen.findByRole("heading", { name: "On demand" });
+    const requested = rowOf(section("On demand"), "Scan Movies");
+    expect(cells(requested)).toEqual(["Scan Movies", "Reading files340 of 812", "Stop"]);
+    expect(rowOf(section("On demand"), "Scan TV Shows")).toHaveTextContent("Matching16 of 48");
+    expect(rowOf(section("On demand"), "Preview thumbnails")).toHaveTextContent("22 left");
+    const library = section("Library");
+    const start = () => within(library).getByRole("button", { name: "Run Scan all libraries now" });
+    const stop = async (name: string, scope: string) => {
+      await user.click(await screen.findByRole("button", { name }));
+      const dialog = await screen.findByRole("alertdialog");
+      await user.click(within(dialog).getByRole("button", { name: "Stop" }));
+      await waitFor(() => expect(sent("POST", "/tasks/{task}/stop").at(-1)?.url.searchParams.get("scope")).toBe(scope));
+    };
+    await user.click(start());
+    await stop("Stop Scan all libraries", "run");
+    await waitFor(() => expect(start()).toBeInTheDocument());
+    expect(requested).toHaveTextContent("340 of 812");
+    await user.click(start());
+    await screen.findByRole("button", { name: "Stop Scan all libraries" });
+    await stop("Stop Scan Movies", "requests");
+    await waitFor(() => expect(requested).not.toBeInTheDocument());
+    expect(rowOf(library, "Scan all libraries")).toHaveTextContent("Finding files1 of 3");
+    expect(rowOf(section("On demand"), "Scan TV Shows")).toHaveTextContent("Matching16 of 48");
   });
 
   it("shows matching on Scan all libraries with a count and Stop", async () => {

@@ -126,7 +126,7 @@ export function createAdminRouteTree() {
       // This waits, because whether the task keeps failures decides whether
       // its page exists.
       const tasks = await queryClient.ensureQueryData(taskQueries.list());
-      const task = tasks.items.find((t) => t.id === params.task && t.failedCount !== undefined);
+      const task = tasks.scheduled.find((t) => t.id === params.task && t.failedCount !== undefined);
       if (!task) throw notFound();
       void queryClient.prefetchQuery(taskQueries.failures(task.id));
     },

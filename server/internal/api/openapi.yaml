@@ -2552,9 +2552,8 @@ paths:
       operationId: listTasks
       summary: List tasks
       description: |
-        A row per task, in the order the Tasks page lists them in each of
-        its tables: each with when it runs next, its last run, how far its
-        work has got and how many of its items failed.
+        Scheduled tasks with their last and next runs, plus current
+        on-demand work grouped by task or by library for scans.
       tags: [tasks]
       x-kivo-access: admin
       responses:
@@ -2595,16 +2594,23 @@ paths:
       operationId: stopTask
       summary: Stop task
       description: |
-        Its items in flight stop shortly after, what was asked of it is
-        dropped, and its run ends. Stopping `scan-libraries` also stops its
-        scans' `identify` step. Nothing is lost: what's left is still left
-        for its next run. Downloads and library changes always finish: `409`
-        with code `notStoppable`.
+        Stop a whole run or its separately requested items. Downloads and library changes always finish.
+      parameters:
+        - in: query
+          name: scope
+          required: true
+          description: Which activity to stop.
+          schema: {type: string, enum: [run, requests]}
+        - in: query
+          name: libraryId
+          description: Limit scope=requests to this library's requested scan.
+          schema: {$ref: "#/components/schemas/ID"}
       tags: [tasks]
       x-kivo-access: admin
       responses:
         "204":
           description: Stopped.
+        "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -6440,11 +6446,14 @@ components:
 
     TaskList:
       type: object
-      required: [items]
+      required: [scheduled, onDemand]
       properties:
-        items:
+        scheduled:
           type: array
           items: {$ref: "#/components/schemas/Task"}
+        onDemand:
+          type: array
+          items: {$ref: "#/components/schemas/TaskActivity"}
 
     Task:
       type: object
@@ -6463,12 +6472,12 @@ components:
           type: integer
           description: |
             How long after a run's end its next begins, for a task that runs
-            every so often. Absent in `onDemand` and for a nightly task.
+            every so often. Absent for a nightly task.
         nextRunAt:
           type: string
           format: date-time
           description: |
-            When its next run begins. Absent in `onDemand`, and for a task
+            When its next run begins. Absent for a task
             whose work every library is set to never do, such as refreshing
             metadata, preview thumbnails or intro and credits.
         progress: {$ref: "#/components/schemas/TaskProgress"}
@@ -6483,7 +6492,7 @@ components:
             failures.
         running:
           type: boolean
-          description: It has items in flight or asked for, or a run working.
+          description: A whole run is active.
         stoppable:
           type: boolean
           description: |
@@ -6500,12 +6509,7 @@ components:
 
     TaskSection:
       type: string
-      description: |
-        The Tasks page's table a row is in: `onDemand`, work done as it's
-        asked for; `library`, the scheduled tasks on the libraries' media;
-        `maintenance`, the cleanups and the database's tasks. Skip sections
-        you don't know.
-      enum: [onDemand, library, maintenance]
+      enum: [library, maintenance]
 
     TaskRun:
       type: object
@@ -6520,12 +6524,23 @@ components:
           type: string
           description: Why it failed, in words for an admin.
 
+    TaskActivity:
+      type: object
+      description: One requested library scan or a group of on-demand items.
+      required: [id, count, progress, stoppable]
+      properties:
+        id: {$ref: "#/components/schemas/TaskName"}
+        count: {type: integer, description: Distinct items queued or running.}
+        libraryId: {$ref: "#/components/schemas/ID"}
+        libraryName: {type: string}
+        progress: {$ref: "#/components/schemas/TaskProgress"}
+        stoppable: {type: boolean}
+
     TaskProgress:
       type: object
       description: |
-        How far a task has got, present while it's running: the items its
-        run has done, of those and the ones left; else what its item in
-        flight reported. Items asked for outside a run have no count here.
+        Progress for one activity. Counts cover completed and remaining
+        items in the run, or the current worker's step.
         `total` is 0 without a count.
       required: [done, total]
       properties:
