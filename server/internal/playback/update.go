@@ -198,37 +198,25 @@ func (s *Service) wake(ctx context.Context, pl *play, reportStopped bool) error 
 func (s *Service) activate(pl *play, limit int, reportStopped bool, now time.Time) (activated bool, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	switch {
-	case s.plays[pl.id] == pl:
-		if s.dormantExpiredLocked(pl, now) {
-			return false, ErrNoPlay
-		}
-		if s.expiredLocked(pl, now) {
-			if err := s.checkStreamLimitLocked(pl.user, limit, pl); err != nil {
-				return false, err
-			}
-		}
-		pl.seen = now
-		return false, nil
-	case s.dormant[pl.id] == pl:
-		if s.dormantExpiredLocked(pl, now) {
-			return false, ErrNoPlay
-		}
-		if err := s.checkStreamLimitLocked(pl.user, limit, pl); err != nil {
-			return false, err
-		}
-		delete(s.dormant, pl.id)
-		s.plays[pl.id] = pl
-		pl.seen = now
-		return true, nil
-	default:
-		if reportStopped {
-			if st, ok := s.stopped[pl.id]; ok && st.user == pl.user {
-				return false, &StoppedError{Message: st.message}
-			}
+	current, wake := s.lookupLocked(pl.id, now)
+	if current != pl {
+		if st, ok := s.stopped[pl.id]; reportStopped && ok && st.user == pl.user {
+			return false, &StoppedError{Message: st.message}
 		}
 		return false, ErrNoPlay
 	}
+	if wake {
+		if err := s.checkStreamLimitLocked(pl.user, limit, pl); err != nil {
+			return false, err
+		}
+	}
+	pl.seen = now
+	if s.dormant[pl.id] != pl {
+		return false, nil
+	}
+	delete(s.dormant, pl.id)
+	s.plays[pl.id] = pl
+	return true, nil
 }
 
 // StopRequest is how a play is stopped.
@@ -258,36 +246,34 @@ func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid i
 	if err != nil {
 		return err
 	}
-	if r.Position != nil {
-		s.mu.Lock()
-		if s.plays[pl.id] == pl || s.dormant[pl.id] == pl {
-			pl.position, pl.reported, pl.dirty = *r.Position, time.Now(), true
-		}
-		s.mu.Unlock()
+	if !s.take(pl, r.Position) {
+		return nil // another stop, fallback or expiry won
 	}
 	if r.Failure != nil {
 		s.logFailure(ctx, pl, *r.Failure, false)
-		return s.end(ctx, pl, endFailed, "")
+		return s.close(ctx, pl, endFailed, "")
 	}
-	return s.end(ctx, pl, endStopped, "")
+	return s.close(ctx, pl, endStopped, "")
 }
 
-// endAny ends any user's play at the position of its last heartbeat. It's
-// how an admin stops someone else's play.
+// endAny removes the play and records the admin's message in one step,
+// so the next heartbeat sees why the play ended.
 func (s *Service) endAny(ctx context.Context, sid id.ID, message string) error {
-	now := time.Now()
 	s.mu.Lock()
+	now := time.Now()
 	pl := s.plays[sid]
 	if pl == nil {
-		if d := s.dormant[sid]; d != nil && !s.dormantExpiredLocked(d, now) {
-			pl = d
+		pl = s.dormant[sid]
+		if pl == nil || s.dormantExpiredLocked(pl, now) {
+			s.mu.Unlock()
+			return fmt.Errorf("%w: %s", ErrNoPlay, sid)
 		}
 	}
+	delete(s.plays, sid)
+	delete(s.dormant, sid)
+	s.stopped[sid] = stoppedPlay{user: pl.user, message: message, at: now}
 	s.mu.Unlock()
-	if pl == nil {
-		return fmt.Errorf("%w: %s", ErrNoPlay, sid)
-	}
-	return s.end(ctx, pl, endStoppedByAdmin, message)
+	return s.close(ctx, pl, endStoppedByAdmin, message)
 }
 
 // endReason is why a play ended.
@@ -303,34 +289,20 @@ const (
 	endFailed         endReason = "playback failed" // a fallback play replaces the failed one
 )
 
-// end ends a play and tells its player why, with an admin's message if
-// there is one.
-func (s *Service) end(ctx context.Context, pl *play, reason endReason, message string) error {
-	if !s.take(pl) {
-		return nil // something else ended the play first
-	}
-	if reason == endStoppedByAdmin {
-		s.mu.Lock()
-		s.stopped[pl.id] = stoppedPlay{user: pl.user, message: message, at: time.Now()}
-		s.mu.Unlock()
-	}
-	return s.close(ctx, pl, reason, message)
-}
-
-// take removes a play from plays or dormant and reports whether it was
-// there. When a stop, an expiry and a fallback race to end a play, only
-// one takes it.
-func (s *Service) take(pl *play) bool {
+// take claims a play for stop or fallback. A heartbeat cannot replace a
+// final position between the update and removal.
+func (s *Service) take(pl *play, position *time.Duration) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	ok := s.plays[pl.id] == pl || s.dormant[pl.id] == pl
-	if s.plays[pl.id] == pl {
-		delete(s.plays, pl.id)
+	if s.plays[pl.id] != pl && s.dormant[pl.id] != pl {
+		return false
 	}
-	if s.dormant[pl.id] == pl {
-		delete(s.dormant, pl.id)
+	if position != nil {
+		pl.position, pl.reported, pl.dirty = *position, time.Now(), true
 	}
-	return ok
+	delete(s.plays, pl.id)
+	delete(s.dormant, pl.id)
+	return true
 }
 
 // close finishes a play already taken from the maps. It closes the
@@ -365,7 +337,8 @@ func (s *Service) park(ctx context.Context, pl *play) error {
 // hasn't already been flushed.
 func (s *Service) flushProgress(ctx context.Context, pl *play) error {
 	s.mu.Lock()
-	if !pl.dirty || pl.reported.IsZero() {
+	// A dormant play can wake before park gets here. Leave its new progress alone.
+	if s.plays[pl.id] == pl || !pl.dirty || pl.reported.IsZero() {
 		s.mu.Unlock()
 		return nil
 	}
@@ -415,10 +388,10 @@ func (s *Service) endFailed(ctx context.Context, p auth.Caller, sid id.ID, f Fai
 	if err != nil {
 		return nil, err
 	}
-	s.logFailure(ctx, pl, f, true)
-	if !s.take(pl) {
+	if !s.take(pl, nil) {
 		return nil, fmt.Errorf("%w: %s", ErrNoPlay, sid) // the play was stopped or expired in the meantime
 	}
+	s.logFailure(ctx, pl, f, true)
 	if err := s.close(ctx, pl, endFailed, ""); err != nil {
 		return nil, err
 	}
@@ -468,24 +441,24 @@ func (pl *play) fallbackRequest(pos time.Duration) StartRequest {
 // stops.
 func (s *Service) endExpired(ctx context.Context) {
 	now := time.Now()
-	var parked, endPlays, endDormant []*play
+	var parked, expired []*play
 	s.mu.Lock()
 	for _, pl := range s.plays {
 		if !s.expiredLocked(pl, now) {
 			continue
 		}
+		delete(s.plays, pl.id)
 		if pl.directFile() && !s.dormantExpiredLocked(pl, now) {
-			delete(s.plays, pl.id)
 			s.dormant[pl.id] = pl
 			parked = append(parked, pl)
 		} else {
-			endPlays = append(endPlays, pl)
+			expired = append(expired, pl)
 		}
 	}
 	for sid, pl := range s.dormant {
 		if s.dormantExpiredLocked(pl, now) {
 			delete(s.dormant, sid)
-			endDormant = append(endDormant, pl)
+			expired = append(expired, pl)
 		}
 	}
 	for sid, st := range s.stopped {
@@ -499,16 +472,7 @@ func (s *Service) endExpired(ctx context.Context) {
 			slog.ErrorContext(ctx, "playback: park play", "err", err)
 		}
 	}
-	for _, pl := range endPlays {
-		if err := s.end(ctx, pl, endExpired, ""); err != nil {
-			slog.ErrorContext(ctx, "playback: end play", "err", err)
-		}
-	}
-	for _, pl := range endDormant {
-		if err := s.close(ctx, pl, endExpired, ""); err != nil {
-			slog.ErrorContext(ctx, "playback: end dormant play", "err", err)
-		}
-	}
+	s.closeAll(ctx, expired, endExpired)
 }
 
 // stoppedPlay is a play an admin stopped.
@@ -528,9 +492,15 @@ func (s *Service) endAll(ctx context.Context) {
 	for _, pl := range s.dormant {
 		done = append(done, pl)
 	}
+	clear(s.plays)
+	clear(s.dormant)
 	s.mu.Unlock()
-	for _, pl := range done {
-		if err := s.end(ctx, pl, endShutdown, ""); err != nil {
+	s.closeAll(ctx, done, endShutdown)
+}
+
+func (s *Service) closeAll(ctx context.Context, plays []*play, reason endReason) {
+	for _, pl := range plays {
+		if err := s.close(ctx, pl, reason, ""); err != nil {
 			slog.ErrorContext(ctx, "playback: end play", "err", err)
 		}
 	}

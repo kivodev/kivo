@@ -433,6 +433,22 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 		t.Fatalf("saved position after heartbeat wake %v, want 35m", pos)
 	}
 
+	// An earlier sweep might still be finishing the park after the wake.
+	// It must leave the new heartbeat for the next stop to flush.
+	pl, _, err := f.svc.owned(f.Caller, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.park(ctx, pl); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.mu.Lock()
+	dirty := pl.dirty
+	f.svc.mu.Unlock()
+	if !dirty {
+		t.Fatal("late park flushed progress from the resumed play")
+	}
+
 	// Past playTimeout before the expiry ticker runs still serves File().
 	f.svc.mu.Lock()
 	f.svc.plays[s.ID].seen = time.Now().Add(-playTimeout - time.Second)
