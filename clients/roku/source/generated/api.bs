@@ -904,8 +904,9 @@ namespace KivoApi
     end function
 
     ' Stop task: POST /api/v1/tasks/{task}/stop.
-    function stopTask(task as string) as KivoApi.Request
-        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(task) + "/stop", query: invalid, body: invalid, contentType: invalid, auth: true }
+    ' Query: scope, libraryId.
+    function stopTask(task as string, query = invalid as KivoApi.StopTaskQuery) as KivoApi.Request
+        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(task) + "/stop", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
     ' List task failures: GET /api/v1/tasks/{task}/failures.

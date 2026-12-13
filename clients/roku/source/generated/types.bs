@@ -326,7 +326,6 @@ namespace KivoApi
     end enum
 
     enum TaskSection
-        onDemand = "onDemand"
         library = "library"
         maintenance = "maintenance"
     end enum
@@ -1801,6 +1800,11 @@ namespace KivoApi
         optional direction as KivoApi.SortDirection
     end interface
 
+    interface StopTaskQuery
+        scope as string
+        optional libraryId as string
+    end interface
+
     interface StreamCapabilities
         optional muxedAudio as boolean
     end interface
@@ -1843,6 +1847,15 @@ namespace KivoApi
         stoppable as boolean
     end interface
 
+    interface TaskActivity
+        id as KivoApi.TaskName
+        count as integer
+        optional libraryId as string
+        optional libraryName as string
+        progress as KivoApi.TaskProgress
+        stoppable as boolean
+    end interface
+
     interface TaskFailure
         itemId as string
         optional title as string
@@ -1855,7 +1868,8 @@ namespace KivoApi
     end interface
 
     interface TaskList
-        items as KivoApi.Task[]
+        scheduled as KivoApi.Task[]
+        onDemand as KivoApi.TaskActivity[]
     end interface
 
     interface TaskProgress
