@@ -90,10 +90,16 @@ class SessionLibrary internal constructor(
 
     /** A work's page; as read earlier in the session at once, when it was. */
     fun work(id: String): Flow<Load<WorkDetail>> = flow {
-        val stream = refreshing(invalidations, { it.concerns(id) || it == Invalidation.ListsChanged }) {
-            connection.works.getWork(id).result()
+        val cached = seen.work(id)
+        // An episode's event names only the episode, but can change its series' Next Up.
+        // Keep events during the initial read until we know what this page shows.
+        var mayBeSeries = cached == null || cached.series != null
+        val stream = refreshing(invalidations, {
+            it.concerns(id) || it == Invalidation.ListsChanged || (mayBeSeries && it is Invalidation.UserStateChanged)
+        }) {
+            connection.works.getWork(id).result().also { mayBeSeries = it.series != null }
         }.onEach(seen::read)
-        emitAll(reachability.load(stream, seen.work(id)))
+        emitAll(reachability.load(stream, cached))
     }
 
     /**
