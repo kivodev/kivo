@@ -156,6 +156,27 @@ func TestBookMetadataKeepsEditsThroughRescans(t *testing.T) {
 	}
 }
 
+func TestRenameAuthorWhoAlsoNarrates(t *testing.T) {
+	b := catalogtest.New(t)
+	_, folder := b.Library(catalog.Audiobooks)
+	w := newBook(t, b, folder, "Memoir.m4b")
+	m := local("Memoir", []string{"Old Name"}, "", "")
+	m.Book.Narrators = []string{"Old Name"}
+	scanned(t, b, w, m)
+	var person id.ID
+	if err := b.DB.Reader().QueryRow(`SELECT id FROM person WHERE name = 'Old Name'`).Scan(&person); err != nil {
+		t.Fatal(err)
+	}
+	checkSingleRebuild(t, b)
+	if _, err := b.Catalog.RenamePerson(ctx, person, "New Name"); err != nil {
+		t.Fatal(err)
+	}
+	work, err := b.Catalog.Work(ctx, w)
+	if err != nil || !reflect.DeepEqual(work.LockedFields, []string{catalog.FieldAuthors, catalog.FieldNarrators}) {
+		t.Fatalf("locks after rename %v, %v", work.LockedFields, err)
+	}
+}
+
 func TestRenamePersonAndMerge(t *testing.T) {
 	b := catalogtest.New(t)
 	_, folder := b.Library(catalog.Audiobooks)

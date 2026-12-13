@@ -60,7 +60,7 @@ func (c *Catalog) RenamePerson(ctx context.Context, person id.ID, name string) (
 		if err := rename(ctx, tx); err != nil {
 			return err
 		}
-		for _, w := range batch {
+		for i, w := range batch {
 			if into != person {
 				if err := moveCredits(ctx, q, w.WorkID, w.Role, person, into); err != nil {
 					return err
@@ -71,10 +71,11 @@ func (c *Catalog) RenamePerson(ctx context.Context, person id.ID, name string) (
 					return err
 				}
 			}
-			if err := reindex(ctx, tx, w.WorkID); err != nil {
-				return err
+			// PersonWorks groups roles by work. Index once after its last role.
+			if i+1 < len(batch) && batch[i+1].WorkID == w.WorkID {
+				continue
 			}
-			if err := c.rebuildWork(ctx, tx, w.WorkID); err != nil { // work_library holds the author sort key
+			if err := c.refreshWorkIndexes(ctx, tx, w.WorkID); err != nil {
 				return err
 			}
 		}
