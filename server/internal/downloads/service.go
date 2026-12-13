@@ -38,9 +38,6 @@ const (
 	// ready or failed, unless its app reports that it has the download
 	// sooner.
 	keepDownload = 7 * 24 * time.Hour
-	// downloadAttempts is how many times a download whose file can't be
-	// read is tried, each on a later pass, before it fails.
-	downloadAttempts = 3
 	// progressEvery is how often a download's owner is told that its
 	// preparation progressed.
 	progressEvery = 10 * time.Second
@@ -63,20 +60,16 @@ type Service struct {
 	db   *store.DB
 	q    *dbq.Queries
 
-	// mu guards preparing and the fields of each preparation in it, and
-	// attempts.
+	// mu guards preparing and the fields of each preparation in it.
 	mu sync.Mutex
 	// preparing holds the downloads this process is preparing now, by ID.
 	preparing map[id.ID]*preparation
-	// attempts counts the tries at each download whose file couldn't be
-	// read.
-	attempts map[id.ID]int
 }
 
 // New opens the download service. Tasks resume queued work after a restart.
 func New(db *store.DB, d Deps) *Service {
 	return &Service{db: db, deps: d, q: dbq.New(db.Reader()),
-		preparing: map[id.ID]*preparation{}, attempts: map[id.ID]int{}}
+		preparing: map[id.ID]*preparation{}}
 }
 
 // Request is what a client asks to download. Videos use a named
@@ -469,8 +462,6 @@ func (s *Service) Delete(ctx context.Context, p auth.Caller, download id.ID) err
 	if prep != nil {
 		prep.removed = true
 		prep.cancel()
-	} else {
-		delete(s.attempts, d.ID)
 	}
 	s.mu.Unlock()
 	if prep != nil {

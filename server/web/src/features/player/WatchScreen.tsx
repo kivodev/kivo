@@ -1,6 +1,5 @@
 import { getRouteApi, lazyRouteComponent } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { isTv } from "@/tv/flag";
 import { useBookPlayer } from "./book/useBookPlayer";
 import { useCast } from "./cast/useCast";
 
@@ -45,8 +44,6 @@ export function WatchScreen() {
     <PlayerScreen
       // A new work or version gets a new player, with fresh state.
       key={`${workId}:${version ?? ""}`}
-      // The TV build is driven by a remote.
-      remote={isTv}
       autoplayRun={autoplayRun}
       onAutoplayRun={setAutoplayRun}
     />

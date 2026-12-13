@@ -284,15 +284,38 @@ func (noSubtitles) Probed(*store.Tx, catalog.Library, id.ID, []catalog.Track) {}
 type fakeTasks struct {
 	mu    sync.Mutex
 	asked map[string][]id.ID
+	scans map[id.ID]scanRequest
+}
+
+type scanRequest struct {
+	dirs  directories
+	whole bool
+}
+
+func newFakeTasks() *fakeTasks {
+	return &fakeTasks{asked: map[string][]id.ID{}, scans: map[id.ID]scanRequest{}}
 }
 
 func (f *fakeTasks) Enqueue(task string, items ...id.ID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.asked == nil {
-		f.asked = map[string][]id.ID{}
-	}
 	f.asked[task] = append(f.asked[task], items...)
+	if task == TaskScanLibraries {
+		for _, lib := range items {
+			req := f.scans[lib]
+			req.whole = true
+			f.scans[lib] = req
+		}
+	}
+}
+
+func (f *fakeTasks) requestDirs(lib id.ID, update func(*directories)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked[TaskScanLibraries] = append(f.asked[TaskScanLibraries], lib)
+	req := f.scans[lib]
+	update(&req.dirs)
+	f.scans[lib] = req
 }
 
 // EnqueueFor records the items asked for task, as Enqueue does.
@@ -308,7 +331,8 @@ func (f *fakeTasks) of(task string) []id.ID {
 func (f *fakeTasks) reset() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked = nil
+	clear(f.asked)
+	clear(f.scans)
 }
 
 type harness struct {
@@ -327,7 +351,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, b: catalogtest.New(t), tasks: &fakeTasks{}, prob: &fakeProber{}, folders: map[string]*memFS{}, down: map[string]bool{}}
+	h := &harness{t: t, b: catalogtest.New(t), tasks: newFakeTasks(), prob: &fakeProber{}, folders: map[string]*memFS{}, down: map[string]bool{}}
 	settings, err := config.Open(ctx, h.b.DB, config.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -349,6 +373,7 @@ func newHarness(t *testing.T) *harness {
 			return h.folders[p], func() error { return nil }, nil
 		},
 	})
+	h.s.requestDirs = h.tasks.requestDirs
 	return h
 }
 
@@ -419,7 +444,7 @@ func (h *harness) library(kind catalog.LibraryKind, paths ...string) catalog.Lib
 
 // scan walks the whole of folder, without probing.
 func (h *harness) scan(folder id.ID) error {
-	return h.s.scanFolder(context.Background(), folder, ".")
+	return h.s.scanFolder(context.Background(), folder, ".", nil)
 }
 
 func (h *harness) mustScan(folder id.ID) {
@@ -432,7 +457,7 @@ func (h *harness) mustScan(folder id.ID) {
 // scanDir walks one directory of folder and what changed below it.
 func (h *harness) scanDir(folder id.ID, dir string) {
 	h.t.Helper()
-	if err := h.s.scanFolder(context.Background(), folder, dir); err != nil {
+	if err := h.s.scanFolder(context.Background(), folder, dir, map[string]bool{dir: true}); err != nil {
 		h.t.Fatal(err)
 	}
 }
@@ -441,7 +466,14 @@ func (h *harness) scanDir(folder id.ID, dir string) {
 // probes and its identify step.
 func (h *harness) scanLibrary(lib id.ID) {
 	h.t.Helper()
-	if err := h.s.scan(context.Background(), lib); err != nil {
+	h.tasks.mu.Lock()
+	req, ok := h.tasks.scans[lib]
+	delete(h.tasks.scans, lib)
+	h.tasks.mu.Unlock()
+	if !ok {
+		req.whole = true
+	}
+	if err := h.s.scanLibrary(context.Background(), lib, req.dirs, req.whole); err != nil {
 		h.t.Fatal(err)
 	}
 }

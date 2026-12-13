@@ -161,7 +161,7 @@ export function NowPlaying({ book, isOpen, onClose }: Props) {
                       <button
                         type="button"
                         aria-current={i === index ? "true" : undefined}
-                        onClick={() => listening.seekAndPlay(c.startMs)}
+                        onClick={() => listening.play(book, c.startMs)}
                         className={`flex w-full cursor-pointer gap-3 rounded-md px-2 py-2 text-left text-sm hover:bg-surface-hover ${i === index ? "font-semibold text-accent" : "text-text"}`}
                       >
                         <span className="min-w-0 flex-1 truncate">{c.title ?? t`Chapter ${i + 1}`}</span>

@@ -15,6 +15,7 @@ import { Select } from "@/components/Select";
 import { formatCount, formatDateTime, formatUpcoming } from "@/i18n/format";
 import { AdminCell, AdminColumn, AdminPage, AdminTable, AdminTableRow, mutedLink } from "./AdminPage";
 import { useEvery, useRescanOptions } from "./intervals";
+import { OnDemand } from "./OnDemand";
 import { useRunNotices } from "./runNotices";
 import { RunButton, StopButton } from "./TaskButtons";
 import { TaskProgress } from "./TaskProgress";
@@ -22,10 +23,10 @@ import { useAdminLabels, useHours } from "./useAdminLabels";
 import { When } from "./When";
 
 /** The tables' columns: task, schedule, last run, next run, action. */
-const columns = ["", "w-34", "w-68", "w-24", "w-25"];
+const columns = ["", "w-31", "w-54", "w-24", "w-27"];
 
 /** The action buttons' width, the same in every row. */
-const actionWidth = "w-18";
+const actionWidth = "w-20 whitespace-nowrap";
 
 /**
  * The Tasks page. It shows when the nightly tasks run, with Schedule to
@@ -39,22 +40,13 @@ export function TasksScreen() {
   const { t } = useLingui();
   const { byOrder } = useAdminLabels();
   const list = useSuspenseQuery(taskQueries.list());
-  const tasks = byOrder(list.data.items);
+  const tasks = byOrder(list.data.scheduled);
   useRunNotices(tasks);
   // Future times are relative to when the list was fetched.
   const now = list.dataUpdatedAt;
-  const busy = tasks.filter((task) => task.section === "onDemand" && (task.running || task.pendingCount > 0));
   return (
     <AdminPage page="tasks" title={t`Tasks`} narrow description={<NightlyWindow />} actions={<ScheduleButton />}>
-      {busy.length > 0 && (
-        <Section title={<Trans>On demand</Trans>}>
-          <AdminTable columns={columns}>
-            {busy.map((task) => (
-              <TaskRow key={task.id} task={task} now={now} />
-            ))}
-          </AdminTable>
-        </Section>
-      )}
+      <OnDemand activities={list.data.onDemand} />
       <Section title={<Trans>Library</Trans>}>
         <TaskTable tasks={tasks.filter((t) => t.section === "library")} now={now} />
       </Section>
@@ -246,27 +238,27 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
     <AdminTableRow part="task">
       <AdminCell>
         {task.failedCount !== undefined ? (
-          <Link to="/admin/tasks/$task" params={{ task: task.id }} className="truncate hover:underline">
+          <Link to="/admin/tasks/$task" params={{ task: task.id }} className="hover:underline">
             {name}
           </Link>
         ) : (
-          <span className="truncate">{name}</span>
+          <span>{name}</span>
         )}
       </AdminCell>
-      <AdminCell>
+      <AdminCell kind="schedule">
         <TaskSchedule task={task} />
       </AdminCell>
-      <AdminCell>
+      <AdminCell kind="progress">
         <LastRun task={task} />
       </AdminCell>
-      <AdminCell>
+      <AdminCell kind="next">
         <NextRun task={task} now={now} />
       </AdminCell>
-      <AdminCell action>
+      <AdminCell kind="action">
         {task.stoppable ? (
           <StopButton task={task} className={actionWidth} />
         ) : (
-          task.section !== "onDemand" && <RunButton task={task} className={actionWidth} />
+          <RunButton task={task} className={actionWidth} />
         )}
       </AdminCell>
     </AdminTableRow>
@@ -276,11 +268,10 @@ function TaskRow({ task, now }: { task: Task; now: number }) {
 /**
  * A task's progress while it runs, and otherwise when it last finished.
  * What's left for its next run follows on the same line, as in "8 hours
- * ago · 18,489 left". On demand has no runs, so there it is the progress
- * or what's left alone.
+ * ago · 18,489 left".
  */
 function LastRun({ task }: { task: Task }) {
-  if (task.progress || task.section === "onDemand") return <TaskProgress task={task} />;
+  if (task.progress) return <TaskProgress task={task} />;
   return (
     <>
       <Finished task={task} />
@@ -331,13 +322,10 @@ function Finished({ task }: { task: Task }) {
  *  - "Nightly" for a task that runs in the window.
  *  - "Every 12 hours" for a task that runs every so often.
  *  - A muted "—" for a task that says neither.
- *
- * Nothing shows in On demand.
  */
 function TaskSchedule({ task }: { task: Task }) {
   const { t } = useLingui();
   const every = useEvery();
-  if (task.section === "onDemand") return null;
   const schedule = task.nightly ? t`Nightly` : task.everyMinutes ? every(task.everyMinutes) : undefined;
   if (!schedule) return <span className="text-text-muted">—</span>;
   return (
@@ -352,11 +340,8 @@ function TaskSchedule({ task }: { task: Task }) {
  * with its weekday or date when it's past the next day. The exact time
  * shows on hover. A muted "—" shows when every library is set never to do
  * the task's work.
- *
- * Nothing shows in On demand.
  */
 function NextRun({ task, now }: { task: Task; now: number }) {
-  if (task.section === "onDemand") return null;
   if (!task.nextRunAt) return <span className="text-text-muted">—</span>;
   return (
     <time dateTime={task.nextRunAt} title={formatDateTime(task.nextRunAt)} className="text-text-muted">

@@ -60,10 +60,10 @@ func (h *libraryHandlers) visibleLibraries(ctx context.Context, v users.Viewer, 
 		return nil, err
 	}
 	libs = slices.DeleteFunc(libs, func(l query.AdminLibrary) bool { return other(l.ID) })
-	scans, asked, now := h.tasks.Items(scan.TaskScanLibraries), h.tasks.Asked(scan.TaskScanLibraries), time.Now()
+	scans, now := h.tasks.Activity(scan.TaskScanLibraries), time.Now()
 	out := make([]gen.Library, len(libs))
 	for i, l := range libs {
-		out[i] = adminLibrary(l, libraryScanStatus(l, scans, asked, now))
+		out[i] = adminLibrary(l, libraryScanStatus(l, scans, now))
 	}
 	return out, nil
 }
@@ -158,7 +158,7 @@ func (h *libraryHandlers) StopLibraryScan(ctx context.Context, req gen.StopLibra
 	if _, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID); err != nil {
 		return nil, err
 	}
-	if err := h.tasks.Stop(ctx, scan.TaskScanLibraries, req.ID); err != nil {
+	if err := h.tasks.StopItem(scan.TaskScanLibraries, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.StopLibraryScan204Response{}, nil
@@ -222,26 +222,21 @@ func parseSchedule(p *gen.ProcessingSchedule) *catalog.Schedule {
 // far it has got, and the time left in the step at the rate so far
 // ("Reading files · 1,240 of 3,100 · about 4 minutes left"). A scan that
 // was asked for counts as scanning before it starts.
-func libraryScanStatus(l query.AdminLibrary, scans []tasks.Item, asked []id.ID, now time.Time) gen.LibraryScanStatus {
+func libraryScanStatus(l query.AdminLibrary, scans map[id.ID]tasks.ItemProgress, now time.Time) gen.LibraryScanStatus {
 	s := gen.LibraryScanStatus{LibraryID: l.ID, State: gen.LibraryScanStateIdle}
 	for _, f := range l.Folders {
 		if !f.Reachable {
 			s.State = gen.LibraryScanStateUnreachable
 		}
 	}
-	if slices.Contains(asked, l.ID) {
-		s.State = gen.LibraryScanStateScanning
+	it, active := scans[l.ID]
+	if !active {
+		return s
 	}
-	for _, it := range scans {
-		if it.ID != l.ID {
-			continue
-		}
-		s.State = gen.LibraryScanStateScanning
-		if it.Step == "" {
-			break
-		}
+	s.State = gen.LibraryScanStateScanning
+	if it.Step != "" {
 		p := &gen.ScanProgress{Step: gen.ScanStep(it.Step), Done: it.Done, Total: it.Total}
-		if it.Done > 0 {
+		if it.Done > 0 && it.Total >= it.Done {
 			per := now.Sub(it.Since) / time.Duration(it.Done)
 			p.RemainingMs = ptr(int((per * time.Duration(it.Total-it.Done)).Milliseconds()))
 		}

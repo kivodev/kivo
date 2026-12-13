@@ -37,12 +37,12 @@ struct PlayableDetail: View {
 
     /// The season's episodes; nil until they're read.
     private var season: [WorkSummary]? {
-        page.episodes?.getOrNull() as? [WorkSummary]
+        page.episodes?.items
     }
 
     /// Why the season's episodes couldn't be read, when the server refused them.
     private var seasonProblem: RequestProblem? {
-        page.episodes?.problemOrNull().flatMap { $0.isUnreachable ? nil : $0 }
+        page.episodes?.problem.flatMap { $0.isUnreachable ? nil : $0 }
     }
 
     var body: some View {

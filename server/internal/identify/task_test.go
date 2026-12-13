@@ -79,9 +79,8 @@ func TestSetOrderingAsksForTheFolder(t *testing.T) {
 	}
 }
 
-// The task counts the files left to identify. A folder that meets an
-// outage stays counted until a later pass. A folder the provider has no
-// match for is identified, as unmatched, and is no longer counted.
+// A provider outage leaves folders pending. A successful lookup with
+// no match marks the folder unmatched and removes it from the count.
 func TestPendingCountThroughAnOutage(t *testing.T) {
 	e := newEnv(t)
 	movies, shows := e.library(catalog.Movies), e.library(catalog.Shows)

@@ -119,10 +119,9 @@ RETURNING file_id;
 -- name: PruneMarkers :execrows
 -- Markers of files at an earlier generation than they are now.
 DELETE FROM media_marker
-WHERE file_id IN (
-    SELECT m.file_id FROM media_marker m JOIN media_file f ON f.id = m.file_id
-    WHERE m.generation <> f.generation LIMIT @limit)
-  AND generation <> (SELECT f.generation FROM media_file f WHERE f.id = media_marker.file_id);
+WHERE (file_id, kind, source) IN (
+    SELECT m.file_id, m.kind, m.source FROM media_marker m JOIN media_file f ON f.id = m.file_id
+    WHERE m.generation <> f.generation LIMIT @limit);
 
 -- name: PruneDecided :execrows
 -- What detection decided for files at an earlier generation than they are

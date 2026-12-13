@@ -634,17 +634,35 @@ export function createHandlers(api: MockApi) {
     ),
     http.post("/api/v1/files/{id}/subtitles", ({ response }) => response(200).json(api.addedSubtitle)),
 
-    http.get("/api/v1/tasks", ({ response }) => response(200).json({ items: api.tasks })),
+    http.get("/api/v1/tasks", ({ response }) => response(200).json({ scheduled: api.tasks, onDemand: api.onDemand })),
     http.post("/api/v1/tasks/{task}/run", ({ params, response }) => {
-      const task = api.tasks.find((t) => t.id === params.task && t.section !== "onDemand");
+      const task = api.tasks.find((t) => t.id === params.task);
+      if (task && api.onDemand.some((a) => a.id === task.id)) {
+        task.running = task.stoppable = true;
+        task.progress =
+          task.id === "scan-libraries" ? { step: "walk", done: 1, total: 3 } : { done: 1, total: task.pendingCount };
+      }
       return task ? response(204).empty() : notFound();
     }),
-    // Stop ends the task's run, and none of its work is left in flight.
-    http.post("/api/v1/tasks/{task}/stop", ({ params, response }) => {
+    http.post("/api/v1/tasks/{task}/stop", ({ params, query, response }) => {
       const task = api.tasks.find((t) => t.id === params.task);
       if (!task) return notFound();
-      Object.assign(task, { running: false, stoppable: false });
-      delete task.progress;
+      const scope = query.get("scope");
+      const id = query.get("libraryId");
+      if (id && (scope !== "requests" || task.id !== "scan-libraries")) return problem(400, "invalidRequest");
+      if (scope === "requests") {
+        api.onDemand = api.onDemand.filter((a) => {
+          if (a.id !== task.id || (id && a.libraryId !== id)) return true;
+          const library = api.libraries.find((l) => l.id === a.libraryId);
+          if (library) library.scan = { libraryId: library.id, state: "idle" };
+          return false;
+        });
+      } else if (scope === "run") {
+        Object.assign(task, { running: false, stoppable: false });
+        delete task.progress;
+      } else {
+        return problem(400, "invalidRequest");
+      }
       return response(204).empty();
     }),
     http.get("/api/v1/tasks/{task}/failures", ({ params, response }) => {

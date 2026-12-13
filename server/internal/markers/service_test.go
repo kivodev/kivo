@@ -2,6 +2,7 @@ package markers
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"sync"
@@ -91,5 +92,37 @@ func TestPrune(t *testing.T) {
 		if _, err := os.Stat(d); (err == nil) != keep {
 			t.Errorf("%s: kept %v, want %v", d, err == nil, keep)
 		}
+	}
+}
+
+func TestPruneMarkersLimitsRowsWithinOneFile(t *testing.T) {
+	f := newShowFixture(t)
+	file := f.file(0)
+	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
+		q := dbq.New(tx)
+		for _, marker := range []dbq.InsertMarkerParams{
+			{FileID: file.ID, Generation: file.Generation - 1, Kind: "intro", Source: "manual"},
+			{FileID: file.ID, Generation: file.Generation - 1, Kind: "credits", Source: "manual"},
+			{FileID: file.ID, Generation: file.Generation, Kind: "intro", Source: "fingerprint", EndMs: sql.NullInt64{Int64: 2000, Valid: true}},
+		} {
+			if err := q.InsertMarker(ctx, marker); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	for i, want := range []int64{1, 1, 0} {
+		var n int64
+		f.b.Write(func(ctx context.Context, tx *store.Tx) error {
+			var err error
+			n, err = dbq.New(tx).PruneMarkers(ctx, 1)
+			return err
+		})
+		if n != want {
+			t.Fatalf("batch %d deleted %d markers, want %d", i+1, n, want)
+		}
+	}
+	if kept := f.markers(0); len(kept) != 1 || kept[0].Source != "fingerprint" {
+		t.Fatalf("current marker missing: %v", kept)
 	}
 }

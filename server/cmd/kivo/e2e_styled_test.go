@@ -76,23 +76,18 @@ func styledSubtitles(t *testing.T, c *client, boot config.Bootstrap, work string
 	// Probing asked for the file's preparation, which finishes before any
 	// play asks for it.
 	for deadline := time.Now().Add(60 * time.Second); ; time.Sleep(100 * time.Millisecond) {
-		var tasks struct {
-			Items []struct {
-				ID      string
-				Running bool
-			}
-		}
-		c.call("GET", "/api/v1/tasks", nil, http.StatusOK, &tasks)
-		i := slices.IndexFunc(tasks.Items, func(t struct {
+		type row struct {
 			ID      string
 			Running bool
-		}) bool {
-			return t.ID == "extract-subtitles"
-		})
-		if i < 0 {
-			t.Fatalf("no extract-subtitles task: %+v", tasks.Items)
 		}
-		if !tasks.Items[i].Running {
+		var tasks struct{ Scheduled, OnDemand []row }
+		c.call("GET", "/api/v1/tasks", nil, http.StatusOK, &tasks)
+		extraction := func(t row) bool { return t.ID == "extract-subtitles" }
+		i := slices.IndexFunc(tasks.Scheduled, extraction)
+		if i < 0 {
+			t.Fatalf("no extract-subtitles task: %+v", tasks.Scheduled)
+		}
+		if !tasks.Scheduled[i].Running && !slices.ContainsFunc(tasks.OnDemand, extraction) {
 			break
 		}
 		if time.Now().After(deadline) {

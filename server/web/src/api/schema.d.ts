@@ -1882,9 +1882,8 @@ export interface paths {
         };
         /**
          * List tasks
-         * @description A row per task, in the order the Tasks page lists them in each of
-         *     its tables: each with when it runs next, its last run, how far its
-         *     work has got and how many of its items failed.
+         * @description Scheduled tasks with their last and next runs, plus current
+         *     on-demand work grouped by task or by library for scans.
          */
         get: operations["listTasks"];
         put?: never;
@@ -1935,11 +1934,7 @@ export interface paths {
         put?: never;
         /**
          * Stop task
-         * @description Its items in flight stop shortly after, what was asked of it is
-         *     dropped, and its run ends. Stopping `scan-libraries` also stops its
-         *     scans' `identify` step. Nothing is lost: what's left is still left
-         *     for its next run. Downloads and library changes always finish: `409`
-         *     with code `notStoppable`.
+         * @description Stop a whole run or its separately requested items. Downloads and library changes always finish.
          */
         post: operations["stopTask"];
         delete?: never;
@@ -4660,7 +4655,8 @@ export interface components {
             items: components["schemas"]["MediaFile"][];
         };
         TaskList: {
-            items: components["schemas"]["Task"][];
+            scheduled: components["schemas"]["Task"][];
+            onDemand: components["schemas"]["TaskActivity"][];
         };
         /**
          * @description A row of the Tasks page: "Preview thumbnails · 8 h ago · Nightly ·
@@ -4674,12 +4670,12 @@ export interface components {
             nightly: boolean;
             /**
              * @description How long after a run's end its next begins, for a task that runs
-             *     every so often. Absent in `onDemand` and for a nightly task.
+             *     every so often. Absent for a nightly task.
              */
             everyMinutes?: number;
             /**
              * Format: date-time
-             * @description When its next run begins. Absent in `onDemand`, and for a task
+             * @description When its next run begins. Absent for a task
              *     whose work every library is set to never do, such as refreshing
              *     metadata, preview thumbnails or intro and credits.
              */
@@ -4693,7 +4689,7 @@ export interface components {
              *     failures.
              */
             failedCount?: number;
-            /** @description It has items in flight or asked for, or a run working. */
+            /** @description A whole run is active. */
             running: boolean;
             /**
              * @description Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
@@ -4707,14 +4703,8 @@ export interface components {
          * @enum {string}
          */
         TaskName: "scan-libraries" | "prune-gone-files" | "refresh-metadata" | "prune-provider-cache" | "make-previews" | "prune-previews" | "find-markers" | "prune-markers" | "extract-subtitles" | "prune-subtitles" | "prepare-downloads" | "prune-downloads" | "library-changes" | "prune-activity" | "make-backup" | "optimize-database";
-        /**
-         * @description The Tasks page's table a row is in: `onDemand`, work done as it's
-         *     asked for; `library`, the scheduled tasks on the libraries' media;
-         *     `maintenance`, the cleanups and the database's tasks. Skip sections
-         *     you don't know.
-         * @enum {string}
-         */
-        TaskSection: "onDemand" | "library" | "maintenance";
+        /** @enum {string} */
+        TaskSection: "library" | "maintenance";
         /** @description How a task's last run ended. */
         TaskRun: {
             /** Format: date-time */
@@ -4724,10 +4714,19 @@ export interface components {
             /** @description Why it failed, in words for an admin. */
             error?: string;
         };
+        /** @description One requested library scan or a group of on-demand items. */
+        TaskActivity: {
+            id: components["schemas"]["TaskName"];
+            /** @description Distinct items queued or running. */
+            count: number;
+            libraryId?: components["schemas"]["ID"];
+            libraryName?: string;
+            progress: components["schemas"]["TaskProgress"];
+            stoppable: boolean;
+        };
         /**
-         * @description How far a task has got, present while it's running: the items its
-         *     run has done, of those and the ones left; else what its item in
-         *     flight reported. Items asked for outside a run have no count here.
+         * @description Progress for one activity. Counts cover completed and remaining
+         *     items in the run, or the current worker's step.
          *     `total` is 0 without a count.
          */
         TaskProgress: {
@@ -8497,7 +8496,12 @@ export interface operations {
     };
     stopTask: {
         parameters: {
-            query?: never;
+            query: {
+                /** @description Which activity to stop. */
+                scope: "run" | "requests";
+                /** @description Limit scope=requests to this library's requested scan. */
+                libraryId?: components["schemas"]["ID"];
+            };
             header?: never;
             path: {
                 /** @description A task's `id` (a `TaskName`). */
@@ -8514,6 +8518,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];

@@ -16,15 +16,30 @@ import (
 	"github.com/mmcdole/kivo/internal/store"
 )
 
+type taskList struct {
+	Scheduled []map[string]any
+	OnDemand  []map[string]any
+}
+
+func (e *env) activity(name string) map[string]any {
+	e.t.Helper()
+	for _, a := range decode[taskList](e.t, e.do("GET", "/api/v1/tasks", e.adminToken, nil)).OnDemand {
+		if a["id"] == name {
+			return a
+		}
+	}
+	return nil
+}
+
 // task is a task's row from the Tasks page.
 func (e *env) task(name string) map[string]any {
 	e.t.Helper()
-	rows := decode[list](e.t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
-	i := slices.IndexFunc(rows.Items, func(t map[string]any) bool { return t["id"] == name })
+	rows := decode[taskList](e.t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
+	i := slices.IndexFunc(rows.Scheduled, func(t map[string]any) bool { return t["id"] == name })
 	if i < 0 {
-		e.t.Fatalf("tasks %v: no %s", rows.Items, name)
+		e.t.Fatalf("tasks %v: no %s", rows.Scheduled, name)
 	}
-	return rows.Items[i]
+	return rows.Scheduled[i]
 }
 
 // Each row of the Tasks page has its section and schedule. Only tasks that
@@ -33,12 +48,12 @@ func (e *env) task(name string) map[string]any {
 // end.
 func TestTasks(t *testing.T) {
 	e := newEnv(t, serving{})
-	rows := decode[list](t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
+	rows := decode[taskList](t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
 	var names []string
-	for _, r := range rows.Items {
+	for _, r := range rows.Scheduled {
 		names = append(names, r["id"].(string))
 	}
-	if len(names) == 0 || names[0] != "scan-libraries" || names[len(names)-1] != "library-changes" {
+	if len(names) == 0 || names[0] != "scan-libraries" || slices.Contains(names, "library-changes") {
 		t.Fatalf("tasks in the order %v", names)
 	}
 
@@ -54,8 +69,8 @@ func TestTasks(t *testing.T) {
 	if subs := e.task("extract-subtitles"); subs["section"] != "library" || subs["nightly"] != true || subs["nextRunAt"] == nil || subs["failedCount"] != 0.0 {
 		t.Errorf("subtitles %v", subs)
 	}
-	if downloads := e.task("prepare-downloads"); downloads["section"] != "onDemand" || downloads["everyMinutes"] != nil || downloads["failedCount"] != nil || downloads["running"] != false {
-		t.Errorf("downloads %v", downloads)
+	if len(rows.OnDemand) != 0 {
+		t.Errorf("idle requests: %v", rows.OnDemand)
 	}
 	// The scan's interval is the rescan setting's.
 	e.do("PATCH", "/api/v1/settings", e.adminToken, map[string]any{"rescanEveryMinutes": 30})
@@ -72,7 +87,7 @@ func TestTasks(t *testing.T) {
 	if prune["running"] != true || prune["stoppable"] != true || prune["progress"] == nil {
 		t.Errorf("running %v", prune)
 	}
-	if w := e.do("POST", "/api/v1/tasks/prune-previews/stop", e.adminToken, nil); w.Code != http.StatusNoContent {
+	if w := e.do("POST", "/api/v1/tasks/prune-previews/stop?scope=run", e.adminToken, nil); w.Code != http.StatusNoContent {
 		t.Fatalf("stop: %d %s", w.Code, w.Body.String())
 	}
 	prune = e.task("prune-previews")
@@ -83,12 +98,12 @@ func TestTasks(t *testing.T) {
 
 	// Work that always finishes runs without Stop.
 	e.d.Tasks.Enqueue(downloads.TaskPrepareDownloads, id.New())
-	downloads := e.task("prepare-downloads")
-	if p, _ := downloads["progress"].(map[string]any); downloads["running"] != true || downloads["stoppable"] != false || p["total"] != 0.0 {
+	downloads := e.activity("prepare-downloads")
+	if p, _ := downloads["progress"].(map[string]any); downloads["count"] != 1.0 || downloads["stoppable"] != false || p["total"] != 0.0 {
 		t.Errorf("a download asked for %v", downloads)
 	}
 	for _, name := range []string{"prepare-downloads", "library-changes"} {
-		if w := e.do("POST", "/api/v1/tasks/"+name+"/stop", e.adminToken, nil); w.Code != http.StatusConflict || problemCode(w) != "notStoppable" {
+		if w := e.do("POST", "/api/v1/tasks/"+name+"/stop?scope=requests", e.adminToken, nil); w.Code != http.StatusConflict || problemCode(w) != "notStoppable" {
 			t.Errorf("stop %s: %d %s", name, w.Code, problemCode(w))
 		}
 	}
@@ -113,13 +128,13 @@ func TestScanRowMatching(t *testing.T) {
 	})
 	scans := func() map[string]any {
 		t.Helper()
-		rows := decode[list](t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
-		if slices.ContainsFunc(rows.Items, func(r map[string]any) bool { return r["id"] == identify.TaskIdentifyMedia }) {
-			t.Errorf("tasks list identify media: %v", rows.Items)
+		rows := decode[taskList](t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
+		if slices.ContainsFunc(rows.Scheduled, func(r map[string]any) bool { return r["id"] == identify.TaskIdentifyMedia }) {
+			t.Errorf("tasks list identify media: %v", rows.Scheduled)
 		}
 		return e.task(scan.TaskScanLibraries)
 	}
-	for _, req := range [][2]string{{"POST", "run"}, {"POST", "stop"}, {"GET", "failures"}, {"POST", "retry"}} {
+	for _, req := range [][2]string{{"POST", "run"}, {"POST", "stop?scope=run"}, {"GET", "failures"}, {"POST", "retry"}} {
 		if w := e.do(req[0], "/api/v1/tasks/identify-media/"+req[1], e.adminToken, nil); w.Code != http.StatusNotFound {
 			t.Errorf("%s identify media: %d", req[1], w.Code)
 		}
@@ -141,12 +156,12 @@ func TestTasksWithEveryLibrarySetToNever(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tasks := decode[list](t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
-	for _, task := range tasks.Items {
+	tasks := decode[taskList](t, e.do("GET", "/api/v1/tasks", e.adminToken, nil))
+	for _, task := range tasks.Scheduled {
 		switch never := slices.Contains([]string{"refresh-metadata", "make-previews", "find-markers"}, task["id"].(string)); {
 		case never && task["nextRunAt"] != nil:
 			t.Errorf("%v runs next with every library set to never", task["id"])
-		case !never && task["section"] != "onDemand" && task["nextRunAt"] == nil:
+		case !never && task["nextRunAt"] == nil:
 			t.Errorf("%v has no next run", task["id"])
 		}
 	}
@@ -189,7 +204,7 @@ func TestTaskFailures(t *testing.T) {
 	if got := decode[list](t, e.do("GET", path+"/failures", e.adminToken, nil)); len(got.Items) != 1 || got.Items[0]["itemId"] != e.episode.Work.String() {
 		t.Errorf("after retrying the movie: %v", got.Items)
 	}
-	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 1.0 || task["running"] != true || task["progress"].(map[string]any)["total"] != 0.0 {
+	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 1.0 || task["running"] != false || e.activity(metadata.TaskRefreshMetadata)["progress"].(map[string]any)["total"] != 0.0 {
 		t.Errorf("refreshes after retrying the movie %v", task)
 	}
 
@@ -200,7 +215,7 @@ func TestTaskFailures(t *testing.T) {
 	if got := decode[list](t, e.do("GET", path+"/failures", e.adminToken, nil)); len(got.Items) != 0 {
 		t.Errorf("after retrying all: %v", got.Items)
 	}
-	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 0.0 || task["running"] != true || task["pendingCount"] != before["pendingCount"].(float64)+2 {
+	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 0.0 || task["running"] != false || e.activity(metadata.TaskRefreshMetadata)["count"] != 2.0 || task["pendingCount"] != before["pendingCount"].(float64)+2 {
 		t.Errorf("refreshes after retrying all %v", task)
 	}
 
@@ -210,5 +225,36 @@ func TestTaskFailures(t *testing.T) {
 	}
 	if w := e.do("POST", "/api/v1/tasks/prepare-downloads/retry", e.adminToken, nil); w.Code != http.StatusNotFound {
 		t.Errorf("retry downloads: %d", w.Code)
+	}
+}
+
+func TestTaskStopScope(t *testing.T) {
+	e := newEnv(t, serving{})
+	const path = "/api/v1/tasks/scan-libraries"
+	post := func(action string, want int) {
+		t.Helper()
+		if w := e.do("POST", path+action, e.adminToken, nil); w.Code != want {
+			t.Fatalf("%s: %d %s", action, w.Code, w.Body.String())
+		}
+	}
+	e.d.Tasks.Enqueue(scan.TaskScanLibraries, e.lib)
+	post("/run", http.StatusNoContent)
+	post("/stop", http.StatusBadRequest)
+	post("/stop?scope=unknown", http.StatusBadRequest)
+	post("/stop?scope=run", http.StatusNoContent)
+	if s := e.task(scan.TaskScanLibraries); s["running"] != false || e.activity(scan.TaskScanLibraries) == nil {
+		t.Fatalf("stopping run affected requests: %v", s)
+	}
+	post("/run", http.StatusNoContent)
+	other, _ := e.b.Library(catalog.Videos)
+	e.d.Tasks.Enqueue(scan.TaskScanLibraries, other)
+	post("/stop?scope=run&libraryId="+other.String(), http.StatusBadRequest)
+	post("/stop?scope=requests&libraryId="+e.lib.String(), http.StatusNoContent)
+	if a := e.activity(scan.TaskScanLibraries); a["libraryId"] != other.String() {
+		t.Fatalf("expected other scan: %v", a)
+	}
+	post("/stop?scope=requests", http.StatusNoContent)
+	if s := e.task(scan.TaskScanLibraries); s["running"] != true || e.activity(scan.TaskScanLibraries) != nil {
+		t.Fatalf("stopping requests affected run: %v", s)
 	}
 }

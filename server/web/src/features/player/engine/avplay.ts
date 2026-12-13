@@ -2,6 +2,7 @@ import { mediaUrl } from "@/api/playback";
 import type { PlayStarted } from "@/api/schemas";
 import type { Avplay, AvplayListener } from "@/tv/tizen";
 import { type Engine, type EngineEvents, type EngineFailure, isMediaTrack } from "./engineTypes";
+import { playTrack } from "./playTrack";
 
 // Direct play on a Samsung TV through Samsung's own player (webapis.avplay)
 // rather than the video element. It demuxes and decodes the original file
@@ -116,7 +117,7 @@ export function avplayEngine(media: HTMLMediaElement, play: PlayStarted, events:
   let queued: number | undefined;
   let pendingPlay = false;
   let lastTimeUpdate = 0;
-  let audio = play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId;
+  let audio = playTrack(play, "audio")?.trackId;
 
   const fail = (failure: EngineFailure) => {
     if (!destroyed) events.onFailure(failure);

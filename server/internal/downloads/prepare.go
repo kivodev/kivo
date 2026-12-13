@@ -47,15 +47,12 @@ func (s *Service) prepare(ctx context.Context, download id.ID) (err error) {
 		s.mu.Lock()
 		delete(s.preparing, download)
 		removed := p.removed
-		if removed {
-			delete(s.attempts, download)
-		}
 		s.mu.Unlock()
 		close(p.done)
 		if removed {
 			err = nil
 		} else if !user.IsZero() {
-			// Clear live progress before announcing a retry as queued.
+			// Clear live progress before announcing the result.
 			s.changed(user)
 		}
 	}()
@@ -75,8 +72,7 @@ func (s *Service) prepare(ctx context.Context, download id.ID) (err error) {
 }
 
 // prepareQueued keeps the queued selection but checks the files again.
-// A missing version or track fails immediately. An unreadable source gets
-// another pass, and cancellation leaves the download open for a restart.
+// Cancellation leaves the download open for a restart.
 func (s *Service) prepareQueued(ctx context.Context, d dbq.Download, p *preparation) error {
 	plan, err := s.replan(ctx, d)
 	if _, refused := errors.AsType[*mediaplan.RefusedError](err); refused || errors.Is(err, mediaplan.ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
@@ -97,10 +93,6 @@ func (s *Service) prepareQueued(ctx context.Context, d dbq.Download, p *preparat
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	if errors.Is(err, media.ErrSourceUnreadable) && s.attempt(d.ID) < downloadAttempts {
-		slog.WarnContext(ctx, "downloads: download's file unreadable; trying again later", "work", d.WorkID, "err", err)
-		return err
-	}
 	return s.fail(context.WithoutCancel(ctx), d, why, err)
 }
 
@@ -109,15 +101,6 @@ const (
 	StepExtractSubtitles = "extractSubtitles"
 	StepConvert          = "convert"
 )
-
-// attempt counts one more attempt at a download whose file couldn't be
-// read, and returns how many there have been.
-func (s *Service) attempt(download id.ID) int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.attempts[download]++
-	return s.attempts[download]
-}
 
 // prepareFiles extracts a download's subtitles when it needs them, then
 // converts it if its decision says so. It returns the converted file, or
@@ -208,8 +191,5 @@ func (s *Service) settle(ctx context.Context, result dbq.SettleDownloadParams) (
 	if err != nil {
 		return false, err
 	}
-	s.mu.Lock()
-	delete(s.attempts, result.ID)
-	s.mu.Unlock()
 	return n > 0, nil
 }
