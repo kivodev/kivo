@@ -112,13 +112,13 @@ func (w *items) runWorkerLocked() *item {
 func (r *run) take(busy map[id.ID]*item) *item {
 	for n := 0; n < len(r.remaining); {
 		i := r.remaining[n]
-		if busy[i] != nil && !r.skip[i] {
+		if busy[i] != nil && !r.handled[i] {
 			n++
 			continue
 		}
 		copy(r.remaining[1:n+1], r.remaining[:n])
 		r.remaining = r.remaining[1:]
-		if !r.skip[i] {
+		if !r.handled[i] {
 			return &item{id: i}
 		}
 	}
@@ -135,7 +135,15 @@ func (r *Runner) refill(ctx context.Context, t *task, open *run) error {
 		r.mu.Unlock()
 		return nil // Stopped or replaced during the read.
 	}
-	open.remaining = slices.DeleteFunc(list, func(i id.ID) bool { return open.skip[i] })
+	// Reuse the ordered list. The map counts each ID once, including
+	// requests that finished while Pending was being read.
+	open.remaining = list[:0]
+	for _, i := range list {
+		if _, known := open.handled[i]; !known {
+			open.handled[i] = false
+			open.remaining = append(open.remaining, i)
+		}
+	}
 	if len(open.remaining) != 0 {
 		r.mu.Unlock()
 		return nil
@@ -190,10 +198,10 @@ func (r *Runner) do(t *task, it *item) {
 
 // An unsuccessful whole attempt stays pending until the next run.
 func (r *run) recordAttempt(i id.ID, err error) {
-	if r.skip[i] {
+	if r.handled[i] {
 		return
 	}
-	r.skip[i] = true
+	r.handled[i] = true
 	if err == nil {
 		r.done++
 	}
@@ -279,10 +287,10 @@ func (w *items) stopRequestsLocked(ids []id.ID) {
 func (t *task) skipItemsLocked(ids []id.ID) {
 	for _, i := range ids {
 		if t.open != nil {
-			t.open.skip[i] = true
+			t.open.handled[i] = true
 		}
 		if t.queued != nil {
-			t.queued.skip[i] = true
+			t.queued.handled[i] = true
 		}
 		if it := t.items.busy[i]; it != nil && !it.direct {
 			it.cancel()

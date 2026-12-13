@@ -87,7 +87,7 @@ type run struct {
 	manual bool
 	// Item runs re-read Pending until no untried items remain.
 	remaining []id.ID
-	skip      map[id.ID]bool // already attempted or explicitly stopped
+	handled   map[id.ID]bool // every item in the run, true once attempted or stopped
 	done      int            // items settled successfully
 }
 
@@ -363,7 +363,7 @@ func (r *Runner) Start(ctx context.Context, name string) error {
 		t.open.manual = true
 		t.signal()
 	} else if requested {
-		t.queued = &run{manual: true, skip: map[id.ID]bool{}}
+		t.queued = &run{manual: true, handled: map[id.ID]bool{}}
 		r.startRequestedLocked(t)
 	}
 	r.mu.Unlock()

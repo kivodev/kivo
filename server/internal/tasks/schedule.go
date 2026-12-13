@@ -42,7 +42,7 @@ func (r *Runner) checkSchedule(ctx context.Context, now time.Time) {
 			if !t.canStartLocked() || !r.dueLocked(t, now, st) {
 				continue
 			}
-			t.open = &run{started: now, skip: map[id.ID]bool{}}
+			t.open = &run{started: now, handled: map[id.ID]bool{}}
 			r.changed()
 			begun = append(begun, t)
 		}

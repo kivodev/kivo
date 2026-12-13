@@ -193,7 +193,7 @@ type Status struct {
 	// Step is what the running task is doing.
 	Step string
 	// Done of Total is how far the running task has got. For an item run
-	// it is the items done out of those done plus those left.
+	// it counts items settled out of the distinct items in the run.
 	Done, Total int
 	// PendingCount is how many items are left for the next run, while no
 	// run is working.

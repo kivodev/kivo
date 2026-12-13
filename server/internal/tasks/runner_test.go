@@ -1370,12 +1370,11 @@ func TestAskedItemsAreCounted(t *testing.T) {
 	})
 }
 
-// Items asked during a run are part of the run's count: settling one adds
-// to done and takes it from what's left, so the total holds, and the run
-// doesn't do it again.
+// Completing a queued item within the status cache lifetime must not
+// increase the run's total. Only new items add to the total.
 func TestItemsAskedDuringARunKeepItsCount(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := newFeature(6, time.Minute)
+		f := newFeature(6, time.Second)
 		last := f.left[len(f.left)-1]
 		h := newHarness(t, f.task("previews"))
 		h.window(6, 2)
@@ -1383,16 +1382,16 @@ func TestItemsAskedDuringARunKeepItsCount(t *testing.T) {
 		if err := h.r.Start(context.Background(), "previews"); err != nil {
 			t.Fatal(err)
 		}
-		sleep(90 * time.Second)
+		sleep(1500 * time.Millisecond)
 		if s := h.status("previews"); s.Done != 1 || s.Total != 6 {
 			t.Fatalf("run: %d of %d, want 1 of 6", s.Done, s.Total)
 		}
 		h.r.Enqueue("previews", last)
-		sleep(time.Minute)
+		sleep(time.Second)
 		if s := h.status("previews"); s.Done != 2 || s.Total != 6 {
 			t.Fatalf("run with an asked item: %d of %d, want 2 of 6", s.Done, s.Total)
 		}
-		sleep(time.Hour)
+		sleep(5 * time.Second)
 		h.stop()
 		if s := h.status("previews"); s.Last == nil || s.Last.Summary != "6 done" || len(f.order) != 6 {
 			t.Fatalf("%+v after %d tries, want every item done once", s.Last, len(f.order))
@@ -1456,6 +1455,35 @@ func TestRunResumesEachItemAfterItsOwnPartialRequest(t *testing.T) {
 		h.stop()
 		if !slices.Equal(f.order, []id.ID{fast, slow}) {
 			t.Fatalf("run did %v, want both items once", f.order)
+		}
+	})
+}
+
+func TestRunProgressDoesNotReadIdleBacklog(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(3, time.Second)
+		w := f.items()
+		var reads atomic.Int32
+		pending := w.PendingCount
+		w.PendingCount = func(ctx context.Context) (int, error) { reads.Add(1); return pending(ctx) }
+		h := newHarness(t, Task{Name: "previews", Schedule: Nightly, Work: w})
+		h.window(6, 2)
+		h.start()
+		if err := h.r.Start(context.Background(), "previews"); err != nil {
+			t.Fatal(err)
+		}
+		sleep(1500 * time.Millisecond)
+		if s := h.status("previews"); s.Done != 1 || s.Total != 3 || reads.Load() != 0 {
+			t.Fatalf("got %d of %d and %d idle reads", s.Done, s.Total, reads.Load())
+		}
+		extra := id.New()
+		f.mu.Lock()
+		f.left = append(f.left, extra)
+		f.mu.Unlock()
+		h.r.Enqueue("previews", extra)
+		sleep(2 * time.Second)
+		if s := h.status("previews"); s.Done != 3 || s.Total != 4 {
+			t.Fatalf("new request: %d of %d, want 3 of 4", s.Done, s.Total)
 		}
 	})
 }
@@ -1584,12 +1612,12 @@ func TestScopedScanProgressAndStop(t *testing.T) {
 			t.Fatalf("missing %+v in %+v", want, got)
 		}
 	}
-	tk := task{items: &w, open: &run{skip: map[id.ID]bool{}}}
+	tk := task{items: &w, open: &run{handled: map[id.ID]bool{}}}
 	r := Runner{byName: map[string]*task{"scan": &tk}, bus: events.NewBus()}
 	if err := r.StopRequests(context.Background(), "scan", c); err != nil {
 		t.Fatal(err)
 	}
-	if ctx.Err() != nil || tk.open.skip[c] || w.busy[c].rerun || len(w.scopedRequestsLocked()) != 2 {
+	if ctx.Err() != nil || tk.open.handled[c] || w.busy[c].rerun || len(w.scopedRequestsLocked()) != 2 {
 		t.Fatal("stopping a queued request must leave the sweep and other requests alone")
 	}
 }

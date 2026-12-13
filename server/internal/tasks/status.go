@@ -92,8 +92,9 @@ func (r *Runner) snapshot(ctx context.Context, t *task) (Status, error) {
 	r.mu.Lock()
 	for w != nil && t.Schedule.kind != onDemand && !time.Now().Before(w.counted.until) {
 		version := w.counted.version
+		idle := t.open == nil
 		r.mu.Unlock()
-		counts, err := w.readCounts(ctx)
+		counts, err := w.readCounts(ctx, idle)
 		if err != nil {
 			return Status{}, err
 		}
@@ -140,7 +141,7 @@ func (w *items) progressLocked(s *Status, t *task) {
 	}
 	if t.open != nil {
 		s.PendingCount = 0
-		if total := t.open.done + w.counted.pending; !w.Uncounted && total > 1 {
+		if total := len(t.open.handled); !w.Uncounted && total > 1 {
 			s.Done, s.Total = t.open.done, total
 		}
 	}
@@ -204,9 +205,9 @@ func (w *items) invalidateCountsLocked() {
 	w.counted = counted{version: w.counted.version + 1}
 }
 
-func (w *items) readCounts(ctx context.Context) (counted, error) {
+func (w *items) readCounts(ctx context.Context, idle bool) (counted, error) {
 	var c counted
-	if !w.Uncounted {
+	if idle && !w.Uncounted {
 		var err error
 		if c.pending, err = w.pendingCount(ctx); err != nil {
 			return counted{}, err
