@@ -50,12 +50,12 @@ struct SeriesDetail: View {
                 seasonPills
             }
             SeasonRow(
-                title: page.season?.title ?? " ",
-                detail: DetailWords.episodeCount(page.season),
-                episodes: page.episodes?.getOrNull() as? [WorkSummary],
+                title: page.displayedSeason?.title ?? " ",
+                detail: DetailWords.episodeCount(page.displayedSeason),
+                episodes: page.episodes?.items,
                 focus: series.series?.nextUp?.id
             )
-            .id(page.episodesOf)
+            .id(page.episodes?.seasonId)
             if let read = page.work {
                 DetailRows(work: read, collections: false)
             }
@@ -78,7 +78,7 @@ struct SeriesDetail: View {
                             }
                         }
                     }
-                    .buttonStyle(TabStyle(current: season.id == page.season?.id))
+                    .buttonStyle(TabStyle(current: season.id == page.selectedSeason?.id))
                     .accessibilityLabel(Text(season.title))
                     .accessibilityValue(Text(DetailWords.seasonState(season)))
                 }

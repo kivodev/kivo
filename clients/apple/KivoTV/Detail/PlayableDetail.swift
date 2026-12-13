@@ -44,7 +44,7 @@ struct PlayableDetail: View {
             }
         } rows: {
             if let episode = work.episode {
-                SeasonRow(title: String(localized: "Season \(episode.seasonNumber)"), episodes: page.episodes?.getOrNull() as? [WorkSummary], focus: work.id)
+                SeasonRow(title: String(localized: "Season \(episode.seasonNumber)"), episodes: page.episodes?.items, focus: work.id)
             }
             if let read = page.work {
                 DetailRows(work: read)
