@@ -70,6 +70,25 @@ func strings(t *testing.T, b *catalogtest.Builder, q string, args ...any) []stri
 	return out
 }
 
+func TestBookYearSurvivesRefresh(t *testing.T) {
+	for _, field := range []string{catalog.FieldReleaseDate, catalog.FieldYear} {
+		t.Run(field, func(t *testing.T) {
+			b := catalogtest.New(t)
+			_, folder := b.Library(catalog.Audiobooks)
+			w := newBook(t, b, folder, "The Churn.m4b")
+			b.Write(func(ctx context.Context, tx *store.Tx) error {
+				edit := catalog.WorkMetadata{ReleaseDate: "2014-04-29", Year: 2014}
+				return b.Catalog.EditMetadata(ctx, tx, w, edit, field)
+			})
+			scanned(t, b, w, catalog.WorkMetadata{ReleaseDate: "2020-01-01", Year: 2020})
+			work, err := b.Catalog.Work(ctx, w)
+			if err != nil || work.Year != 2014 {
+				t.Fatalf("year after refresh = %d, want 2014 (err %v)", work.Year, err)
+			}
+		})
+	}
+}
+
 func TestBookMetadataKeepsEditsThroughRescans(t *testing.T) {
 	b := catalogtest.New(t)
 	_, folder := b.Library(catalog.Audiobooks)

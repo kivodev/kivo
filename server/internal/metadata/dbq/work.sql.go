@@ -217,19 +217,25 @@ func (q *Queries) MarkDue(ctx context.Context, ids string) error {
 }
 
 const markRefreshFailed = `-- name: MarkRefreshFailed :exec
-UPDATE work SET refreshed_at = ?1, refresh_error = ?2 WHERE id = ?3
+UPDATE work SET refreshed_at = ?1, refresh_error = ?2 WHERE id = ?3 AND match_rev = ?4
 `
 
 type MarkRefreshFailedParams struct {
-	Now    sql.NullInt64
-	Reason sql.NullString
-	ID     id.ID
+	Now      sql.NullInt64
+	Reason   sql.NullString
+	ID       id.ID
+	MatchRev int64
 }
 
 // Records a work's refresh failed now, and why: it waits for its library's
 // next refresh, as one that worked does.
 func (q *Queries) MarkRefreshFailed(ctx context.Context, arg MarkRefreshFailedParams) error {
-	_, err := q.db.ExecContext(ctx, markRefreshFailed, arg.Now, arg.Reason, arg.ID)
+	_, err := q.db.ExecContext(ctx, markRefreshFailed,
+		arg.Now,
+		arg.Reason,
+		arg.ID,
+		arg.MatchRev,
+	)
 	return err
 }
 
@@ -246,6 +252,26 @@ type MarkRefreshedParams struct {
 func (q *Queries) MarkRefreshed(ctx context.Context, arg MarkRefreshedParams) error {
 	_, err := q.db.ExecContext(ctx, markRefreshed, arg.Now, arg.ID)
 	return err
+}
+
+const refreshCurrent = `-- name: RefreshCurrent :one
+SELECT CAST(EXISTS (
+  SELECT 1 FROM work w JOIN work r ON r.id = w.root_id
+  WHERE w.id = ?1 AND w.match_rev = ?2 AND NOT w.provisional AND NOT r.provisional
+) AS BOOLEAN)
+`
+
+type RefreshCurrentParams struct {
+	ID       id.ID
+	MatchRev int64
+}
+
+// Only the match that started the refresh may receive its results.
+func (q *Queries) RefreshCurrent(ctx context.Context, arg RefreshCurrentParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, refreshCurrent, arg.ID, arg.MatchRev)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const refreshWanted = `-- name: RefreshWanted :one
@@ -299,19 +325,6 @@ func (q *Queries) Subtree(ctx context.Context, workID id.ID) ([]SubtreeRow, erro
 		return nil, err
 	}
 	return items, nil
-}
-
-const unmatched = `-- name: Unmatched :one
-SELECT CAST(w.provisional OR r.provisional AS BOOLEAN) FROM work w JOIN work r ON r.id = w.root_id WHERE w.id = ?1
-`
-
-// Whether a work, or the root work it's under, is provisional: nothing
-// describes it.
-func (q *Queries) Unmatched(ctx context.Context, argID id.ID) (bool, error) {
-	row := q.db.QueryRowContext(ctx, unmatched, argID)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const workLibrary = `-- name: WorkLibrary :one

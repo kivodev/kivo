@@ -137,6 +137,12 @@ func (c *Catalog) SetASIN(ctx context.Context, tx *store.Tx, book id.ID, asin st
 
 // edit writes the named fields of an admin's edit and locks them.
 func (c *Catalog) edit(ctx context.Context, tx *store.Tx, cur dbq.Work, m WorkMetadata, fields []string) error {
+	// A manual ASIN selects a different provider record for the book.
+	if slices.Contains(fields, FieldASIN) {
+		if err := dbq.New(tx).BumpMatchRev(ctx, id.Set(cur.ID)); err != nil {
+			return err
+		}
+	}
 	locked := lockedFields(cur)
 	for _, f := range fields {
 		if !slices.Contains(locked, f) {
@@ -179,17 +185,19 @@ func (c *Catalog) writeMetadata(ctx context.Context, tx *store.Tx, cur dbq.Work,
 		b, _ := json.Marshal(m.AltTitles)
 		p.AltTitles = nullString(string(b))
 	}
-	if take(FieldYear) {
-		p.Year = nullInt(m.Year)
-	}
 	if take(FieldOverview) {
 		p.Overview = nullString(m.Overview)
 	}
 	if take(FieldReleaseDate) {
 		p.ReleaseDate = nullString(strings.TrimSpace(m.ReleaseDate))
-		if WorkKind(cur.Kind) == KindBook {
+	}
+	// A book's year follows its release date unless explicitly edited.
+	if WorkKind(cur.Kind) == KindBook && !slices.Contains(locked, FieldYear) {
+		if take(FieldReleaseDate) {
 			p.Year = nullInt(releaseYear(p.ReleaseDate.String))
 		}
+	} else if take(FieldYear) {
+		p.Year = nullInt(m.Year)
 	}
 	if take(FieldContentRating) {
 		p.ContentRating, p.ContentRatingAge = nullString(m.ContentRating), nullIntPtr(m.ContentRatingAge)
