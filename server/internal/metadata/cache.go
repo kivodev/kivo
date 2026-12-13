@@ -65,14 +65,8 @@ func (s *Service) prune(ctx context.Context) error {
 // pruneProviderCache deletes entries expired too long ago to stand in for a
 // provider. It deletes a batch at a time and returns how many it deleted.
 func (s *Service) pruneProviderCache(ctx context.Context) (int64, error) {
-	var total int64
 	before := time.Now().Add(-keepStale).UnixMilli()
-	err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
-		n, err := dbq.New(tx).PruneCached(ctx, dbq.PruneCachedParams{Before: before, Limit: store.BatchSize})
-		if err == nil {
-			tx.AfterCommit(func() { total += n })
-		}
-		return int(n), err
+	return s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
+		return dbq.New(tx).PruneCached(ctx, dbq.PruneCachedParams{Before: before, Limit: store.BatchSize})
 	})
-	return total, err
 }

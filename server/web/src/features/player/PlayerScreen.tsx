@@ -13,11 +13,12 @@ import { isTv } from "@/tv/flag";
 import { useOwnTvRemote } from "@/tv/playerState";
 import { AudioSubtitlesMenu, audioSubtitles } from "./AudioSubtitlesMenu";
 import { CastButton } from "./cast/CastButton";
-import { castLink, type LocalPlay } from "./cast/castSession";
+import { useCastHandoff } from "./cast/useCast";
 import type { PlayerController } from "./engine/controller";
 import { playsAtSpeed } from "./engine/engine";
+import { playTrack } from "./engine/playTrack";
 import { isLive } from "./engine/reducer";
-import { KeyDispatcher, type KeyInput } from "./keyDispatcher";
+import { KeyDispatcher } from "./keyDispatcher";
 import { backMs, forwardMs, type KeyCommand, keyCommand } from "./keys";
 import type { SkipMarker } from "./markers";
 import { useSkipMarker } from "./markers";
@@ -41,19 +42,12 @@ import { usePlayerMenus } from "./usePlayerMenus";
 import { useRemoteFocus } from "./useRemoteFocus";
 import { useScrubTarget } from "./useScrubTarget";
 import { useSurfacePointer } from "./useSurfacePointer";
-import { VolumeControl } from "./VolumeControl";
+import { toggleMute, VolumeControl } from "./VolumeControl";
 import { useWatchNavigation } from "./watchSearch";
 
 const watchRoute = getRouteApi("/authed/watch/$workId");
 
 type Props = {
-  /**
-   * Input comes from a TV's remote. Its arrows scrub and move through the
-   * controls. Play or pause takes focus as the controls appear, or the scrub
-   * bar when the key that showed them scrubs.
-   * The volume and window buttons are left out, because the TV has its own.
-   */
-  remote?: boolean;
   /** How many episodes have played on in a row without input. The page keeps it across episodes. */
   autoplayRun: number;
   onAutoplayRun: (run: number) => void;
@@ -64,7 +58,7 @@ type Props = {
  * playing, track and quality menus, stream info, Skip Intro and Credits, up
  * next for episodes, and the error state with its recovery actions.
  */
-export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Props) {
+export function PlayerScreen({ autoplayRun, onAutoplayRun }: Props) {
   const { workId } = watchRoute.useParams();
   const search = watchRoute.useSearch();
   const { exit, playWork, showSeries } = useWatchNavigation();
@@ -82,49 +76,33 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
 
   // The play's quality comes from this browser's home and remote settings until one is picked here.
   const [device] = useState(deviceSettings);
-  const [picked, setPicked] = useState<{ quality: QualityRequest | undefined }>();
-  const quality = picked ? picked.quality : play?.quality;
+  const [pickedQuality, setPickedQuality] = useState<QualityRequest>();
+  const quality = pickedQuality ?? play?.quality;
 
   // keys dispatches every key press (see usePlayerKeys). The menus and a remote's focus tell it when they move focus.
   const [keys] = useState(() => new KeyDispatcher());
 
-  // A remote's scrub pauses until OK or Play seeks to its target, or Back cancels it.
-  const scrubbing = useScrubTarget({
-    play,
-    live,
-    positionMs: state.positionMs,
-    paused: state.paused,
-    reveal: () => reveal(),
-    run,
-  });
-
-  // Controls show on any input and hide after 3 seconds while playing, 5 with a remote, but not while a scrub
-  // is pending. Pausing shows them.
   const menus = usePlayerMenus(keys);
-  const { menu, searching } = menus;
-  const menuOpen = menu !== undefined || searching;
-  const { visible, reveal, hide } = useControlsVisibility(
-    state.status === "playing" && !state.paused && !menuOpen && scrubbing.target === undefined,
-    { remote },
-  );
-  // A pause shows them however it came: from the controls, the browser's own media keys or the TV.
+  const { menu, searching, menuOpen } = menus;
+  const scrubbing = useScrubTarget(state, run);
+  const playing = state.status === "playing" && !state.paused && !menuOpen;
+  const { visible, reveal, hide } = useControlsVisibility(playing && scrubbing.target === undefined, { remote: isTv });
+
+  // A pause from the browser or TV also reveals hidden controls.
   const showPaused = useEffectEvent(reveal);
   useEffect(() => {
     if (state.paused) showPaused();
   }, [state.paused]);
+
   const control = (command: (c: PlayerController) => void) => {
     reveal();
     run(command);
   };
-  const closeMenu = () => {
-    reveal();
-    menus.close();
-  };
 
   const audioTrackId = state.audioTrackId;
   const subtitle = state.subtitleTrackId ?? subtitlesOff;
-  const shownAudio = play?.tracks.find((t) => t.type === "audio" && t.trackId === audioTrackId);
-  const shownSubtitle = play?.tracks.find((t) => t.type === "subtitle" && t.trackId === subtitle);
+  const shownAudio = playTrack(play, "audio", audioTrackId);
+  const shownSubtitle = playTrack(play, "subtitle", subtitle);
   const subtitleTrack = version?.tracks.find((tr) => tr.type === "subtitle" && tr.id === subtitle);
 
   const upNext = useUpNext({
@@ -132,7 +110,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     play,
     live,
     positionMs: state.positionMs,
-    counting: state.status === "playing" && !state.paused && !menu && !searching,
+    counting: playing,
     autoplayNext,
     run: autoplayRun,
     onRunChange: onAutoplayRun,
@@ -148,9 +126,9 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     controls: visible,
     upNext: upNext.shows,
   });
-  const skipPast = (m: SkipMarker, via: (command: (c: PlayerController) => void) => void) => {
+  const skipPast = (m: SkipMarker) => {
     skipMarker();
-    via((c) => c.seek(m.endMs));
+    run((c) => c.seek(m.endMs));
   };
   // The button over the picture. A remote focuses it while the controls are hidden.
   const overlay = upNext.shows ? "upNext" : marker ? "skip" : undefined;
@@ -167,7 +145,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   };
   const { fullscreen, toggle: toggleFullscreen } = useFullscreen(videoRef);
   const { thumbRef, playRef, transportRef, overlayRef, ...focus } = useRemoteFocus(
-    remote,
+    isTv,
     {
       ready: play !== undefined,
       visible,
@@ -181,8 +159,18 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
   // Scrubbing shows hidden controls with focus on the scrub bar.
   const scrub = (direction: -1 | 1, repeatCount: number) => {
     if (!visible) focus.revealOnBar();
+    reveal();
     scrubbing.scrub(direction, repeatCount);
   };
+
+  const skipBy = (deltaMs: number) => {
+    reveal();
+    scrubbing.skipBy(deltaMs);
+  };
+  const previous = () => {
+    if (previousId) playWork(previousId);
+  };
+  const chooseSubtitle = (trackId: string) => control((c) => void c.chooseSubtitle(trackId));
 
   const commands: Record<KeyCommand, (repeatCount: number) => void> = {
     togglePlay,
@@ -195,8 +183,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       if (!scrubbing.commit(false)) run((c) => c.pause());
     },
     revealAndPause: () => control((c) => c.pause()),
-    skipBack: () => scrubbing.skipBy(-backMs),
-    skipForward: () => scrubbing.skipBy(forwardMs),
+    skipBack: () => skipBy(-backMs),
+    skipForward: () => skipBy(forwardMs),
     scrubBack: (repeatCount) => scrub(-1, repeatCount),
     scrubForward: (repeatCount) => scrub(1, repeatCount),
     scrubOk: () => {
@@ -225,12 +213,15 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       reveal();
       focus.across(1);
     },
-    previous: () => previousId && playWork(previousId),
+    previous,
     next: upNext.playNow,
     showControls: reveal,
-    skip: () => marker && skipPast(marker, run),
+    skip: () => marker && skipPast(marker),
     hideControls: hide,
-    closeMenu,
+    closeMenu: () => {
+      reveal();
+      menus.close();
+    },
     exit,
     info: () => {
       reveal();
@@ -238,28 +229,20 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     },
     fullscreen: toggleFullscreen,
     mute: () => {
-      const video = videoRef.current;
-      if (!video) return;
       reveal();
-      if (video.muted) {
-        video.muted = false;
-        if (video.volume === 0) video.volume = 0.5;
-      } else {
-        video.muted = true;
-      }
+      toggleMute(videoRef.current);
     },
     volumeUp: () => stepVolume(videoRef, 0.1, reveal),
     volumeDown: () => stepVolume(videoRef, -0.1, reveal),
   };
-  const perform = (command: KeyCommand, repeatCount: number) => commands[command](repeatCount);
   usePlayerKeys(
     keys,
-    remote,
-    ({ key, target }: KeyInput) => {
+    isTv,
+    ({ key, target }) => {
       upNext.input();
-      if (state.status === "error") return remote && key === "GoBack" ? "exit" : undefined;
+      if (state.status === "error") return isTv && key === "GoBack" ? "exit" : undefined;
       const command = keyCommand(key, {
-        remote,
+        remote: isTv,
         controlsVisible: visible,
         loading: !live,
         menuOpen,
@@ -269,29 +252,27 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
         onScrubBar: focus.onScrubBar(),
       });
       // OK, Left and Right on Up next over hidden controls leave them hidden.
-      if (!command && (!remote || visible)) reveal();
+      if (!command && (!isTv || visible)) reveal();
       return command;
     },
-    perform,
+    (command, repeatCount) => commands[command](repeatCount),
   );
 
-  // Any input means someone is watching, so up next may play on again.
-  const onInput = () => {
-    upNext.input();
-    reveal();
-  };
   const surface = useSurfacePointer({
     visible,
     menuOpen,
     failed: state.status === "error",
     paused: state.paused,
-    onInput,
-    onTogglePlay: () => perform("togglePlay", 0),
+    onInput: () => {
+      upNext.input();
+      reveal();
+    },
+    onTogglePlay: togglePlay,
     onHideControls: hide,
     onFullscreen: toggleFullscreen,
   });
 
-  const [chosenSpeed, setSpeed] = usePlaybackSpeed(videoRef, workId);
+  const [chosenSpeed, setSpeed] = usePlaybackSpeed(videoRef);
   // AVPlay plays only at normal speed, so its play offers no other.
   const atSpeed = play === undefined || playsAtSpeed(play.delivery);
   const speed = atSpeed ? chosenSpeed : 1;
@@ -307,24 +288,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
     control((c) => void c.boostDialogue(on));
   };
 
-  // A Cast session that starts during this play carries the play on to the TV from here.
-  const local = useRef<LocalPlay | undefined>(undefined);
-  useEffect(() => {
-    local.current = play && {
-      workId,
-      versionId: play.versionId,
-      audioTrackId,
-      subtitleTrackId: subtitle,
-      positionMs: state.positionMs,
-      autoplayCount: autoplayRun,
-    };
-  });
-  useEffect(() => {
-    // A TV casts nothing (read directly, as useCast is, so the build drops it).
-    if (import.meta.env.VITE_KIVO_TV === "1") return;
-    castLink.setLocal(() => local.current);
-    return () => castLink.setLocal(undefined);
-  }, []);
+  useCastHandoff(state, autoplayRun);
 
   // On TV the browser draws text subtitles at the foot of the picture,
   // under the controls. While they show, the subtitles lift clear of them
@@ -354,7 +318,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
       pause: () => run((c) => c.pause()),
       seekBy: (deltaMs) => run((c) => c.skip(deltaMs)),
       seekTo: (positionMs) => run((c) => c.seek(positionMs)),
-      previous: previousId ? () => playWork(previousId) : undefined,
+      previous: previousId ? previous : undefined,
       next: nextId ? upNext.playNow : undefined,
     },
     play ? { positionMs: state.positionMs, durationMs: play.durationMs, paused: state.paused, rate: speed } : undefined,
@@ -390,7 +354,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
         data-surface
         className={`absolute inset-0 flex flex-col justify-between pr-(--layout-safe-area-right) pb-(--layout-safe-area-bottom) pl-(--layout-safe-area-left) transition-opacity tv:px-(--layout-tv-overscan-x) tv:py-(--layout-tv-overscan-y) ${visible ? "opacity-100" : "opacity-0"}`}
       >
-        <TopBar remote={remote} title={title} onExit={exit} />
+        <TopBar remote={isTv} title={title} onExit={exit} />
 
         <div
           ref={controlsRef}
@@ -417,7 +381,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
             transport has a row of its own.
           */}
           <div ref={transportRef} className="flex flex-wrap items-center gap-y-2">
-            <div className="flex flex-1 basis-0 items-center">{!remote && <VolumeControl videoRef={videoRef} />}</div>
+            <div className="flex flex-1 basis-0 items-center">{!isTv && <VolumeControl videoRef={videoRef} />}</div>
             <Transport
               episode={episode !== undefined}
               hasPrevious={previousId !== undefined}
@@ -425,8 +389,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
               live={live}
               paused={state.paused}
               playRef={playRef}
-              onPrevious={() => previousId && playWork(previousId)}
-              onSkip={scrubbing.skipBy}
+              onPrevious={previous}
+              onSkip={skipBy}
               onTogglePlay={togglePlay}
               onNext={upNext.playNow}
             />
@@ -438,9 +402,9 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
                       choices={tracks}
                       audioTrackId={audioTrackId}
                       subtitle={subtitle}
-                      keepOpen={remote}
+                      keepOpen={isTv}
                       onAudio={(trackId) => control((c) => void c.chooseAudio(trackId))}
-                      onSubtitle={(trackId) => control((c) => void c.chooseSubtitle(trackId))}
+                      onSubtitle={chooseSubtitle}
                       onSearchSubtitles={() => menus.setSearching(true)}
                       onDialogueBoost={boostDialogue}
                       isOpen={menu === "tracks"}
@@ -456,16 +420,10 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
                     hasTracks={tracks !== undefined}
                     onTracks={() => menus.open("tracks")}
                     onQuality={(q) => {
-                      setPicked({ quality: q });
-                      // The pick lasts for this video, at home or away.
-                      control((c) => void c.switchTo({ localQuality: q, remoteQuality: q, subtitleTrackId: subtitle }));
+                      setPickedQuality(q);
+                      control((c) => void c.chooseQuality(q));
                     }}
-                    onVersion={(versionId) => {
-                      // A version has its own tracks, so the server picks them again.
-                      control(
-                        (c) => void c.switchTo({ versionId, audioTrackId: undefined, subtitleTrackId: undefined }),
-                      );
-                    }}
+                    onVersion={(versionId) => control((c) => void c.chooseVersion(versionId))}
                     onSpeed={atSpeed ? setSpeed : undefined}
                     onStreamInfo={() => menus.open("info")}
                     isOpen={menu === "settings"}
@@ -483,8 +441,8 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
                   />
                 </div>
               )}
-              {!remote && <CastButton />}
-              {!remote && (
+              {!isTv && <CastButton />}
+              {!isTv && (
                 <WindowButtons
                   fullscreen={fullscreen}
                   live={live}
@@ -503,7 +461,10 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
           upNext.card && nextId ? { nextId, card: upNext.card, onPlay: upNext.playNow, onHide: upNext.hide } : undefined
         }
         marker={marker}
-        onSkip={(m) => skipPast(m, control)}
+        onSkip={(m) => {
+          reveal();
+          skipPast(m);
+        }}
       />
 
       {version?.parts[0] && (
@@ -513,7 +474,7 @@ export function PlayerScreen({ remote = false, autoplayRun, onAutoplayRun }: Pro
           onClose={() => menus.setSearching(false)}
           onDownloaded={(trackId) => {
             menus.setSearching(false);
-            control((c) => void c.chooseSubtitle(trackId));
+            chooseSubtitle(trackId);
           }}
         />
       )}

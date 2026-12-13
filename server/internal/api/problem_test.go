@@ -241,7 +241,7 @@ func TestEndpointProblems(t *testing.T) {
 			return e.do("POST", "/api/v1/tasks/library-changes/run", e.adminToken, nil)
 		}, 404, "notFound", ""},
 		{"stop work that always finishes", func() *httptest.ResponseRecorder {
-			return e.do("POST", "/api/v1/tasks/prepare-downloads/stop", e.adminToken, nil)
+			return e.do("POST", "/api/v1/tasks/prepare-downloads/stop?scope=requests", e.adminToken, nil)
 		}, 409, "notStoppable", ""},
 		{"failures of a task that keeps none", func() *httptest.ResponseRecorder {
 			return e.do("GET", "/api/v1/tasks/prune-previews/failures", e.adminToken, nil)

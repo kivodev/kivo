@@ -1,5 +1,6 @@
 import { subtitlesOff } from "@/api/playback";
 import type { CapabilityMismatch, PlayStarted, PlaySummary } from "@/api/schemas";
+import { playTrack } from "./playTrack";
 
 // The player's state is a small reducer over idle, loading, playing,
 // buffering, seeking and error. Pause is a flag rather than a state. A
@@ -87,8 +88,8 @@ export function playerReducer(state: PlayerState, action: PlayerAction): PlayerS
         play: action.play,
         positionMs: action.play.startMs,
         ended: false,
-        audioTrackId: action.play.tracks.find((t) => t.type === "audio" && t.selected)?.trackId,
-        subtitleTrackId: action.play.tracks.find((t) => t.type === "subtitle" && t.selected)?.trackId ?? subtitlesOff,
+        audioTrackId: playTrack(action.play, "audio")?.trackId,
+        subtitleTrackId: playTrack(action.play, "subtitle")?.trackId ?? subtitlesOff,
       };
     case "fallback":
       return {

@@ -223,6 +223,10 @@ msgid "Select at least one library."
 msgstr "Select at least one library."
 
 #: src/features/admin/useAdminLabels.ts
+msgid "Library scan"
+msgstr "Library scan"
+
+#: src/features/admin/useAdminLabels.ts
 msgid "Generating"
 msgstr "Generating"
 
@@ -1646,6 +1650,10 @@ msgstr "Continue Watching"
 msgid "Leave empty to use private address ranges. Other addresses are remote."
 msgstr "Leave empty to use private address ranges. Other addresses are remote."
 
+#: src/features/admin/TaskButtons.tsx
+msgid "This stops the whole run. On-demand requests will continue."
+msgstr "This stops the whole run. On-demand requests will continue."
+
 #. placeholder {0}: clauses.join(", ")
 #: src/features/lists/SmartSummary.tsx
 msgid "{noun}. {0}"
@@ -1708,6 +1716,10 @@ msgstr "No {state} {noun}"
 #: src/features/admin/userFields.tsx
 msgid "Simultaneous streams"
 msgstr "Simultaneous streams"
+
+#: src/features/admin/TaskButtons.tsx
+msgid "This stops the on-demand requests for this task. A whole run can continue."
+msgstr "This stops the on-demand requests for this task. A whole run can continue."
 
 #: src/features/lists/SmartListRules.tsx
 msgid "How many"
@@ -2055,6 +2067,10 @@ msgstr "Runtime: {runtime}"
 #: src/features/admin/FixMatchDialog.tsx
 msgid "Or a provider ID, such as tmdb-438631."
 msgstr "Or a provider ID, such as tmdb-438631."
+
+#: src/features/admin/TaskButtons.tsx
+msgid "This stops only this library’s requested scan."
+msgstr "This stops only this library’s requested scan."
 
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Logo"
@@ -2431,7 +2447,7 @@ msgstr "Same"
 msgid "One per line, in order."
 msgstr "One per line, in order."
 
-#: src/features/admin/TasksScreen.tsx
+#: src/features/admin/OnDemand.tsx
 msgid "On demand"
 msgstr "On demand"
 
@@ -3580,6 +3596,10 @@ msgstr "Remove from Continue Listening"
 msgid "Books"
 msgstr "Books"
 
+#: src/features/admin/useAdminLabels.ts
+msgid "Scan {libraryName}"
+msgstr "Scan {libraryName}"
+
 #: src/features/admin/GeneralSettingsScreen.tsx
 msgid "OpenSubtitles username"
 msgstr "OpenSubtitles username"
@@ -3811,6 +3831,10 @@ msgstr "Paused"
 #: src/features/lists/ListsScreen.tsx
 msgid "Nothing in this list yet"
 msgstr "Nothing in this list yet"
+
+#: src/features/admin/useAdminLabels.ts
+msgid "Waiting"
+msgstr "Waiting"
 
 #: src/features/history/HistoryScreen.tsx
 msgid "No watch history"

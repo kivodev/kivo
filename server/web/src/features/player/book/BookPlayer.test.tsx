@@ -1,11 +1,110 @@
-import { waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, renderHook, waitFor, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { bookIds } from "@/api/mocks/books";
+import { currentUserQueries } from "@/api/users";
+import { createQueryClient } from "@/app/queryClient";
 import { audio, miniPlayer } from "@/test/player";
 import { renderApp, screen } from "@/test/render";
 import { http, mockIds, problem, sent, serveMockApi, server } from "@/test/server";
+import { BookPlayerProvider } from "./BookPlayer";
+import { useBookPlayback, useBookPlayer } from "./useBookPlayer";
 
 const minute = 60_000;
+
+function renderBookPlayer() {
+  const api = serveMockApi();
+  api.playsAsAsked = true;
+  const first = api.works[bookIds.leviathan];
+  const second = api.works[bookIds.hailMary];
+  if (!first || !second) throw new Error("Missing sample books");
+  const client = createQueryClient();
+  client.setQueryData(currentUserQueries.current().queryKey, api.currentUser);
+  const view = renderHook(() => ({ ...useBookPlayer(), ...useBookPlayback() }), {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={client}>
+        <BookPlayerProvider>{children}</BookPlayerProvider>
+      </QueryClientProvider>
+    ),
+  });
+  return { ...view, first, second };
+}
+
+describe("Loading the book player", () => {
+  it("starts only the latest book and chapter requested while loading", async () => {
+    const { result, first, second } = renderBookPlayer();
+    act(() => {
+      result.current.play(first);
+      result.current.play(second, minute);
+    });
+    await waitFor(() => expect(result.current.state.play?.workId).toBe(second.id));
+    expect(sent("POST", "/plays").map((request) => request.body)).toMatchObject([
+      { workId: second.id, positionMs: minute },
+    ]);
+  });
+
+  it("honors a switch back to the loaded book before the next render", async () => {
+    const { result, first, second } = renderBookPlayer();
+    act(() => result.current.play(first));
+    await waitFor(() => expect(result.current.state.status).toBe("playing"));
+    act(() => {
+      result.current.play(second);
+      result.current.play(first, minute);
+    });
+    expect(result.current.book?.id).toBe(first.id);
+    await waitFor(() => expect(result.current.state.play?.workId).toBe(first.id));
+    await waitFor(() => expect(result.current.state.positionMs).toBe(minute));
+    expect(sent("POST", "/plays")).toHaveLength(1);
+  });
+
+  it("starts a replacement only once when picked twice", async () => {
+    const { result, first, second } = renderBookPlayer();
+    act(() => result.current.play(first));
+    await waitFor(() => expect(result.current.state.status).toBe("playing"));
+    act(() => {
+      result.current.play(second);
+      result.current.play(second, minute);
+    });
+    await waitFor(() => expect(result.current.state.play?.workId).toBe(second.id));
+    expect(sent("POST", "/plays")).toHaveLength(2);
+    expect(result.current.state.positionMs).toBe(minute);
+  });
+
+  it("seeks to the requested chapter when the audio becomes ready", async () => {
+    const { result, first } = renderBookPlayer();
+    vi.spyOn(audio(), "load").mockImplementationOnce(() => {});
+    act(() => result.current.play(first));
+    await waitFor(() => expect(result.current.state.play?.workId).toBe(first.id));
+    act(() => {
+      result.current.play(first, minute);
+      audio().dispatchEvent(new Event("loadedmetadata"));
+    });
+    expect(audio().currentTime).toBe(60);
+    expect(sent("POST", "/plays")).toHaveLength(1);
+  });
+
+  it("discards a pending start on sign-out", async () => {
+    const { result, first, unmount } = renderBookPlayer();
+    act(() => result.current.play(first));
+    unmount();
+    await vi.dynamicImportSettled();
+    expect(sent("POST", "/plays")).toHaveLength(0);
+  });
+
+  it("discards a pending start when closed", async () => {
+    const { result, first } = renderBookPlayer();
+    act(() => {
+      result.current.play(first);
+      result.current.close();
+    });
+    await vi.dynamicImportSettled();
+    const command = vi.fn();
+    result.current.run(command);
+    expect(command).not.toHaveBeenCalled();
+    expect(sent("POST", "/plays")).toHaveLength(0);
+    expect(result.current.book).toBeUndefined();
+  });
+});
 
 describe("Audio player", () => {
   it("plays a book from its page in the mini player, which stays while browsing", async () => {

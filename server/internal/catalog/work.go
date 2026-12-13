@@ -485,7 +485,7 @@ func (b *Batch) MoveEpisode(ctx context.Context, episode, season id.ID, number i
 // step. A parent emptied by one batch is deleted by a later one, so the
 // caller drains until a pass deletes nothing. The works' artwork, folder
 // links, watch state, plays and track choices are deleted with them.
-func (c *Catalog) DeleteEmptyWorks(ctx context.Context, tx *store.Tx) (int, error) {
+func (c *Catalog) DeleteEmptyWorks(ctx context.Context, tx *store.Tx) (int64, error) {
 	q := dbq.New(tx)
 	works, err := q.EmptyWorks(ctx, store.BatchSize)
 	if err != nil {
@@ -510,7 +510,7 @@ func (c *Catalog) DeleteEmptyWorks(ctx context.Context, tx *store.Tx) (int, erro
 	if err := q.DeleteEmptySeries(ctx, id.Set(series...)); err != nil {
 		return 0, err
 	}
-	return len(works), nil
+	return int64(len(works)), nil
 }
 
 // SortTitle returns the title to sort under. It drops a leading "¡" or "¿"

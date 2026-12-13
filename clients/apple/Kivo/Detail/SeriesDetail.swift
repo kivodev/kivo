@@ -57,19 +57,19 @@ struct SeriesDetail: View {
         page.seasons?.problemOrNull().flatMap { $0.isUnreachable ? nil : $0 }
     }
 
-    /// The open season, once the seasons are read.
-    private var season: WorkSummary? { page.season }
+    /// The season whose episodes are on screen.
+    private var season: WorkSummary? { page.displayedSeason }
 
-    private var seasonId: String? { page.season?.id }
+    private var seasonId: String? { page.selectedSeason?.id }
 
     /// The episodes shown: the open season's, the last season's kept until the next's are read; nil until the first are.
     private var episodes: [WorkSummary]? {
-        page.episodes?.getOrNull() as? [WorkSummary]
+        page.episodes?.items
     }
 
     /// Why the open season's episodes couldn't be read, when the server refused them.
     private var episodesProblem: RequestProblem? {
-        page.episodes?.problemOrNull().flatMap { $0.isUnreachable ? nil : $0 }
+        page.episodes?.problem.flatMap { $0.isUnreachable ? nil : $0 }
     }
 
     var body: some View {
@@ -101,15 +101,18 @@ struct SeriesDetail: View {
             } else if let episodes, horizontalSizeClass == .regular {
                 EpisodeShelf(episodes: episodes, focus: series.series?.nextUp?.id)
                     // Each season's shelf starts at its own beginning, or its Next Up.
-                    .id(page.episodesOf)
+                    .id(page.episodes?.seasonId)
             } else if let episodes {
                 ForEach(episodes, id: \.id) { episode in
                     EpisodeRow(episode: episode)
                 }
-            } else if seasonsProblem == nil, horizontalSizeClass == .regular {
-                EpisodeShelfSkeleton()
-            } else if seasonsProblem == nil {
-                EpisodeRowSkeletons(count: (season ?? page.episodesOf.flatMap { server.session.library.known(id: $0) })?.season?.episodeCount?.intValue)
+            } else if seasonsProblem == nil, !seasonsRead || !seasons.isEmpty {
+                if horizontalSizeClass == .regular {
+                    EpisodeShelfSkeleton()
+                } else {
+                    let known = season ?? (page.episodes?.seasonId).flatMap { server.session.library.known(id: $0) }
+                    EpisodeRowSkeletons(count: known?.season?.episodeCount?.intValue)
+                }
             }
             if let read = page.work {
                 CardRow(title: String(localized: "More like this"), works: read.similar ?? [])
@@ -136,6 +139,11 @@ struct SeriesDetail: View {
                 }
                 .disabled(seasons.isEmpty)
             }
+        }
+        // A pending confirmation belongs to the season that was on screen.
+        .onChange(of: season?.id) {
+            confirmingPlayed = false
+            confirmingCheck = false
         }
         .sheet(item: $downloading) { what in
             switch what {

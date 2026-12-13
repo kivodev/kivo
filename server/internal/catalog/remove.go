@@ -153,7 +153,7 @@ func (c *Catalog) deleteLibrary(ctx context.Context, lib dbq.Library) error {
 // told how many files each batch deleted.
 func (c *Catalog) removeFolder(ctx context.Context, folder id.ID, progress func(n int)) error {
 	for {
-		err := c.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int, error) {
+		_, err := c.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
 			q := dbq.New(tx)
 			files, err := q.RemovingFolderFiles(ctx, dbq.RemovingFolderFilesParams{FolderID: folder, Limit: store.BatchSize})
 			if err != nil {
@@ -163,7 +163,7 @@ func (c *Catalog) removeFolder(ctx context.Context, folder id.ID, progress func(
 				return 0, err
 			}
 			tx.AfterCommit(func() { progress(len(files)) })
-			return len(files), nil
+			return int64(len(files)), nil
 		})
 		if err != nil {
 			return err

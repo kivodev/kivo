@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { KeyDispatcher } from "./keyDispatcher";
 
 /** What the player has open over the video: Audio & Subtitles, Playback Settings or the stream info. */
-export type PlayerMenuName = "tracks" | "settings" | "info";
+type PlayerMenuName = "tracks" | "settings" | "info";
 
 /**
  * usePlayerMenus tracks the menu open over the video and the subtitle
@@ -33,6 +33,7 @@ export function usePlayerMenus(keys: KeyDispatcher) {
   return {
     menu,
     searching,
+    menuOpen: menu !== undefined || searching,
     setSearching,
     open,
     /**

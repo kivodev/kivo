@@ -61,7 +61,7 @@ func (f *flow) wire(lost bool) {
 	}
 	f.settings = settings
 	f.r = tasks.New(db, settings, events.NewBus(), tasks.Options{})
-	f.asks = &fakeTasks{}
+	f.asks = newFakeTasks()
 	var ask tasks.Enqueuer = asking{f.asks, f.r}
 	if lost {
 		ask = f.asks
@@ -331,4 +331,81 @@ func TestTheRescanFollowsTheSetting(t *testing.T) {
 			t.Fatal("no scan of every library 15 minutes after startup")
 		}
 	})
+}
+
+func TestScanAllIncludesLibraryWithWatcherRequest(t *testing.T) {
+	for _, when := range []string{"queued", "running"} {
+		t.Run(when, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := newFlow(t)
+				_, folder := f.b.Library(catalog.Movies)
+				f.fsys.write("Arrival (2016)/Arrival.mkv", "a", old)
+				f.fsys.write("Heat (1995)/Heat.mkv", "b", old)
+				f.wire(false)
+				if err := f.s.RequestDir(ctx, folder, "Arrival (2016)"); err != nil {
+					t.Fatal(err)
+				}
+				resume := make(chan struct{})
+				if when == "running" {
+					open := f.s.opt.OpenFolder
+					f.s.opt.OpenFolder = func(path string) (fs.FS, func() error, error) {
+						<-resume
+						return open(path)
+					}
+					f.run()
+					synctest.Wait()
+				}
+				err := f.r.Start(ctx, TaskScanLibraries)
+				synctest.Wait()
+				close(resume)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if when == "queued" {
+					f.run()
+				}
+				synctest.Wait()
+				if last := f.scanTask().Last; last == nil || last.Summary != "1 done" {
+					t.Fatalf("scan all result = %+v, want one library done", last)
+				}
+				if got := f.prob.took(); !slices.Equal(got, []string{"Arrival.mkv", "Heat.mkv"}) {
+					t.Fatalf("probed %v, want both movies", got)
+				}
+			})
+		})
+	}
+}
+
+func TestStoppedScanDoesNotWidenNextWatcherRequest(t *testing.T) {
+	for _, stop := range []string{"library", "task"} {
+		t.Run(stop, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := newFlow(t)
+				lib, folder := f.b.Library(catalog.Movies)
+				f.fsys.write("Arrival (2016)/Arrival.mkv", "a", old)
+				f.fsys.write("Heat (1995)/Heat.mkv", "b", old)
+				f.wire(false)
+				if err := f.s.ScanLibrary(ctx, lib, false); err != nil {
+					t.Fatal(err)
+				}
+				var err error
+				if stop == "library" {
+					err = f.r.StopItem(TaskScanLibraries, lib)
+				} else {
+					err = f.r.StopRequests(TaskScanLibraries)
+				}
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := f.s.RequestDir(ctx, folder, "Arrival (2016)"); err != nil {
+					t.Fatal(err)
+				}
+				f.run()
+				synctest.Wait()
+				if got := f.prob.took(); !slices.Equal(got, []string{"Arrival.mkv"}) {
+					t.Fatalf("probed %v, want only the watched directory", got)
+				}
+			})
+		})
+	}
 }

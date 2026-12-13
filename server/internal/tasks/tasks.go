@@ -28,7 +28,7 @@ const (
 	SectionMaintenance Section = "maintenance" // cleanups and database upkeep
 )
 
-// Task is one row of the Tasks page, unless Hidden leaves it out. Work says
+// Task defines a kind of background work. Work says
 // what it does: a Func, which is one call per run, or Items, a list worked
 // through an item at a time. Schedule says when its runs begin: Nightly,
 // Every so often, or OnDemand, which has no runs. Whatever the schedule,
@@ -53,25 +53,34 @@ type Task struct {
 	Wanted func(ctx context.Context) (bool, error)
 }
 
-// Schedule is when a task's runs begin: Nightly, Every some interval, or
-// OnDemand.
+type scheduleKind uint8
+
+const (
+	onDemand scheduleKind = iota
+	nightly
+	periodic
+)
+
+// Schedule determines when the runner starts work. Its zero value is OnDemand.
 type Schedule struct {
-	nightly bool
-	// every gives the interval. It is a pointer so that schedules compare.
-	every *func(config.Settings) time.Duration
+	kind     scheduleKind
+	interval func(config.Settings) time.Duration
 }
+
+// IsNightly reports whether the task runs in the maintenance window.
+func (s Schedule) IsNightly() bool { return s.kind == nightly }
 
 var (
 	// OnDemand is the zero Schedule. The task has no runs. It does items
 	// when they are enqueued, and it also does any pending items it finds
-	// at startup and then each hour. Only Items can be on demand.
+	// at startup. Only Items can be on demand.
 	OnDemand = Schedule{}
 	// Nightly runs the task in the nightly maintenance window. A run begins
 	// when the window opens. If the server starts inside the window and no
 	// run has ended since it opened, a run begins at startup. The run ends
 	// when the window closes, unless Run now started it or asked it to
 	// finish.
-	Nightly = Schedule{nightly: true}
+	Nightly = Schedule{kind: nightly}
 )
 
 // Every begins a run an interval after the last one ended, whichever start
@@ -80,7 +89,7 @@ var (
 // the server's start. The interval is read each time the schedule is
 // checked.
 func Every(interval func(config.Settings) time.Duration) Schedule {
-	return Schedule{every: &interval}
+	return Schedule{kind: periodic, interval: interval}
 }
 
 // Enqueuer schedules items of a task to run now. *Runner implements it.
@@ -103,8 +112,10 @@ type Items struct {
 	// Do does one item. It re-reads the item and returns nil at once if the
 	// item is no longer pending. It records the outcome, done or failed for
 	// good, in the task's own tables, so Pending leaves the item out
-	// afterwards. A returned error leaves the item pending for a later pass.
+	// afterwards. A returned error leaves the item pending for a later attempt.
 	Do func(ctx context.Context, item id.ID) error
+	// Queue optionally accumulates feature-specific details for direct work.
+	Queue RequestQueue
 	// Limit is how many items may run at once. It is read each time an item
 	// could start. Nil means one.
 	Limit func(config.Settings) int
@@ -136,7 +147,7 @@ func (w Items) pendingCount(ctx context.Context) (int, error) {
 // Section is the table the task is listed in.
 func (t Task) Section() Section {
 	switch {
-	case t.Schedule == OnDemand:
+	case t.Schedule.kind == onDemand:
 		return SectionOnDemand
 	case t.Maintenance:
 		return SectionMaintenance
@@ -151,6 +162,14 @@ type Failure struct {
 	At     time.Time
 }
 
+// RequestStatus describes one scoped request or a batch of interchangeable items.
+type RequestStatus struct {
+	Item        id.ID // set for individually scoped work
+	Count       int
+	Step        string
+	Done, Total int
+}
+
 // Status is a task as the Tasks page shows it.
 type Status struct {
 	Task
@@ -161,13 +180,14 @@ type Status struct {
 	// Every is an interval task's interval now. It is zero for any other
 	// task.
 	Every time.Duration
-	// Running is true while the task has items in flight or enqueued, or
-	// has a run working.
+	// Direct requests have their own progress and stop control.
+	Requests []RequestStatus
+	// Running refers to the whole run.
 	Running bool
 	// Step is what the running task is doing.
 	Step string
 	// Done of Total is how far the running task has got. For an item run
-	// it is the items done out of those done plus those left.
+	// it counts items settled out of the distinct items in the run.
 	Done, Total int
 	// PendingCount is how many items are left for the next run, while no
 	// run is working.
@@ -190,14 +210,12 @@ type RunEnd struct {
 	Failed int
 }
 
-// Item is an item in flight, with the progress it reported.
-type Item struct {
-	ID          id.ID
+// ItemProgress describes a running item's current step. A queued item
+// has zero progress and a zero Since.
+type ItemProgress struct {
 	Step        string
 	Done, Total int
-	Since       time.Time // when it reached Step
-
-	started time.Time
+	Since       time.Time
 }
 
 // flightKey is the context key that holds the flight of a Func or Do call.

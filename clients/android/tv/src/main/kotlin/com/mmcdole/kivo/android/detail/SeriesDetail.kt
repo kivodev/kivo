@@ -95,10 +95,8 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val seasonsState = state.seasons
     val seasons = seasonsState?.getOrNull()
     val nextUp = work?.series?.nextUp
-    val open = state.season
-    val episodesState = state.episodes
-    // The season on screen keeps its row until the chosen one's episodes are ready.
-    val shown = episodesState?.getOrNull()?.let { episodes -> seasons?.firstOrNull { it.id == state.episodesOf }?.let { it to episodes } }
+    val heading = state.displayedSeason
+    val episodes = state.episodes?.items
     var confirming by remember { mutableStateOf<Pair<String, Int>?>(null) }
 
     val series = work?.series ?: head.series
@@ -117,9 +115,8 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
     val pills = remember { FocusRequester() }
     val cards = remember { FocusRequester() }
     val strip = seasons != null && seasons.size > 1
-    val current = shown
     // Focus can be sent to the cards only while they're there, as a failure may stand in their place.
-    val cardsShown = current != null && episodesState.problemOrNull() == null
+    val cardsShown = heading != null && episodes != null
     val toCards = { if (cardsShown) cards else FocusRequester.Default }
     hero.below = if (strip) pills else cards.takeIf { cardsShown }
 
@@ -163,7 +160,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                 }
             }
             val seasonsProblem = seasonsState?.problemOrNull()
-            val episodesProblem = episodesState?.problemOrNull()
+            val episodesProblem = state.episodes?.problem
             if (seasonsProblem != null) {
                 item { InlineFailed(seasonsProblem, server, page.retry) }
             } else if (seasons?.isEmpty() != true) {
@@ -173,7 +170,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Column(Modifier.bringsTopIntoView(above).raisedOnFocus()) {
                         when {
                             strip -> {
-                                SeasonStrip(seasons.orEmpty(), open, memory, pills, toCards, model.page::chooseSeason)
+                                SeasonStrip(seasons.orEmpty(), state.selectedSeason, memory, pills, toCards, model.page::chooseSeason)
                                 Spacer(Modifier.height(CardsUnderHeading))
                             }
                             // As many seasons as the series is known to have; a single season has no strip.
@@ -184,7 +181,6 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                                 Spacer(Modifier.height(CardsUnderHeading))
                             }
                         }
-                        val heading = current?.first ?: open
                         SeasonHeading(heading, strip, memory, pills, toCards) { season ->
                             when {
                                 season.userState?.played == true -> model.setPlayed(season.id, false)
@@ -194,9 +190,9 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                         }
                         when {
                             episodesProblem != null -> InlineFailed(episodesProblem, server, page.retry, Modifier.padding(top = CardsUnderHeading))
-                            current != null -> key(current.first.id) {
+                            heading != null && episodes != null -> key(heading.id) {
                                 EpisodeCardRow(
-                                    current.second,
+                                    episodes,
                                     entry = nextUp?.id,
                                     currentId = null,
                                     memory = memory,

@@ -9,6 +9,9 @@ import (
 // fill inserts items 1 to n.
 func fill(t *testing.T, db *DB, n int) {
 	t.Helper()
+	if n == 0 {
+		return
+	}
 	err := db.Write(context.Background(), func(ctx context.Context, tx *Tx) error {
 		_, err := tx.ExecContext(ctx, `WITH RECURSIVE s (i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < ?)
 			INSERT INTO item (id, name) SELECT i, 'item ' || i FROM s`, n)
@@ -29,13 +32,12 @@ func count(t *testing.T, db *DB) int {
 }
 
 // deleteBatch is a Drain step that deletes at most BatchSize items.
-func deleteBatch(ctx context.Context, tx *Tx) (int, error) {
+func deleteBatch(ctx context.Context, tx *Tx) (int64, error) {
 	res, err := tx.ExecContext(ctx, `DELETE FROM item WHERE rowid IN (SELECT rowid FROM item LIMIT ?)`, BatchSize)
 	if err != nil {
 		return 0, err
 	}
-	n, err := res.RowsAffected()
-	return int(n), err
+	return res.RowsAffected()
 }
 
 func TestDrainRepeatsUntilABatchIsShort(t *testing.T) {
@@ -48,12 +50,15 @@ func TestDrainRepeatsUntilABatchIsShort(t *testing.T) {
 		db, _ := testDB(t, basic)
 		fill(t, db, c.rows)
 		steps := 0
-		err := db.Drain(context.Background(), func(ctx context.Context, tx *Tx) (int, error) {
+		total, err := db.Drain(context.Background(), func(ctx context.Context, tx *Tx) (int64, error) {
 			steps++
 			return deleteBatch(ctx, tx)
 		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		if total != int64(c.rows) {
+			t.Errorf("committed %d rows, want %d", total, c.rows)
 		}
 		if steps != c.steps || count(t, db) != 0 {
 			t.Errorf("%d rows: %d steps, %d rows left; want %d steps, none left", c.rows, steps, count(t, db), c.steps)
@@ -66,7 +71,7 @@ func TestDrainResumesAfterAnError(t *testing.T) {
 	fill(t, db, 3*BatchSize+10)
 	boom := errors.New("boom")
 	steps := 0
-	err := db.Drain(context.Background(), func(ctx context.Context, tx *Tx) (int, error) {
+	total, err := db.Drain(context.Background(), func(ctx context.Context, tx *Tx) (int64, error) {
 		if steps++; steps == 2 {
 			n, _ := deleteBatch(ctx, tx) // rolled back with the error
 			return n, boom
@@ -76,11 +81,15 @@ func TestDrainResumesAfterAnError(t *testing.T) {
 	if !errors.Is(err, boom) {
 		t.Fatalf("err = %v, want boom", err)
 	}
+	if total != BatchSize {
+		t.Fatalf("committed %d rows, want %d", total, BatchSize)
+	}
 	if got := count(t, db); got != 2*BatchSize+10 {
 		t.Fatalf("%d rows left; want the first batch committed and the failed one rolled back", got)
 	}
-	if err := db.Drain(context.Background(), deleteBatch); err != nil || count(t, db) != 0 {
-		t.Fatalf("running it again: %v, %d rows left", err, count(t, db))
+	total, err = db.Drain(context.Background(), deleteBatch)
+	if err != nil || total != 2*BatchSize+10 || count(t, db) != 0 {
+		t.Fatalf("running it again: %v, %d committed, %d rows left", err, total, count(t, db))
 	}
 }
 
@@ -90,7 +99,7 @@ func TestDrainStopsWhenCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	steps := 0
-	err := db.Drain(ctx, func(ctx context.Context, tx *Tx) (int, error) {
+	total, err := db.Drain(ctx, func(ctx context.Context, tx *Tx) (int64, error) {
 		if steps++; steps == 2 {
 			cancel() // the batch doesn't commit, and no other starts
 		}
@@ -98,6 +107,9 @@ func TestDrainStopsWhenCancelled(t *testing.T) {
 	})
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+	if total != BatchSize {
+		t.Fatalf("committed %d rows, want %d", total, BatchSize)
 	}
 	if steps != 2 || count(t, db) != 2*BatchSize {
 		t.Fatalf("%d steps, %d rows left; want 2 steps and only the first batch committed", steps, count(t, db))

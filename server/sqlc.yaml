@@ -19,8 +19,6 @@ overrides:
         go_type: bool
       - column: play_event.completed
         go_type: bool
-      - column: scan_folder.full_requested
-        go_type: bool
       - column: user.all_libraries
         go_type: bool
       - column: user.downloads_allowed

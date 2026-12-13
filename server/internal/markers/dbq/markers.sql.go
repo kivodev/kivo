@@ -280,10 +280,9 @@ func (q *Queries) PruneDecided(ctx context.Context, limit int64) (int64, error) 
 
 const pruneMarkers = `-- name: PruneMarkers :execrows
 DELETE FROM media_marker
-WHERE file_id IN (
-    SELECT m.file_id FROM media_marker m JOIN media_file f ON f.id = m.file_id
+WHERE (file_id, kind, source) IN (
+    SELECT m.file_id, m.kind, m.source FROM media_marker m JOIN media_file f ON f.id = m.file_id
     WHERE m.generation <> f.generation LIMIT ?1)
-  AND generation <> (SELECT f.generation FROM media_file f WHERE f.id = media_marker.file_id)
 `
 
 // Markers of files at an earlier generation than they are now.

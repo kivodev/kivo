@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useEffect, useState } from "react";
-import type { Task } from "@/api/schemas";
+import type { Task, TaskActivity } from "@/api/schemas";
 import { useRunTask, useStopTask } from "@/api/tasks";
 import { Button, type ButtonSize, type ButtonVariant } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -54,13 +54,17 @@ export function RunButton({ task, size = "sm", variant = "secondary", className 
   );
 }
 
-/** Stop. After asking, it ends a task's run and the work in flight. */
-export function StopButton({ task, size = "sm", className = "" }: Omit<Props, "variant">) {
+/** Stop applies only to the activity shown in this row. */
+export function StopButton({
+  task,
+  size = "sm",
+  className = "",
+}: Omit<Props, "variant" | "task"> & { task: Task | TaskActivity }) {
   const { t } = useLingui();
-  const { taskName } = useAdminLabels();
+  const { taskName, requestName } = useAdminLabels();
   const stop = useStopTask();
   const [asking, setAsking] = useState(false);
-  const name = taskName(task);
+  const name = "count" in task ? requestName(task) : taskName(task);
   return (
     <>
       <Button
@@ -78,12 +82,22 @@ export function StopButton({ task, size = "sm", className = "" }: Omit<Props, "v
         title={t`Stop ${name}?`}
         confirmLabel={t`Stop`}
         onConfirm={() => {
-          unwatchRun(task);
-          stop.mutate({ params: { path: { task: task.id } } });
+          const query =
+            "count" in task ? { scope: "requests" as const, libraryId: task.libraryId } : { scope: "run" as const };
+          if ("section" in task) unwatchRun(task);
+          stop.mutate({ params: { path: { task: task.id }, query } });
           setAsking(false);
         }}
         onCancel={() => setAsking(false)}
-      />
+      >
+        {"section" in task ? (
+          <Trans>This stops the whole run. On-demand requests will continue.</Trans>
+        ) : task.libraryId ? (
+          <Trans>This stops only this library’s requested scan.</Trans>
+        ) : (
+          <Trans>This stops the on-demand requests for this task. A whole run can continue.</Trans>
+        )}
+      </ConfirmDialog>
     </>
   );
 }

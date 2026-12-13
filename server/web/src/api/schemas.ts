@@ -58,6 +58,7 @@ export type WorkUpdate = Schemas["WorkUpdate"];
 export type Match = Schemas["Match"];
 export type Artwork = Schemas["Artwork"];
 export type MediaFile = Schemas["MediaFile"];
+export type TaskActivity = Schemas["TaskActivity"];
 export type Task = Schemas["Task"];
 export type TaskName = Schemas["TaskName"];
 export type TaskRun = Schemas["TaskRun"];
