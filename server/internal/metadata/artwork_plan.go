@@ -27,6 +27,29 @@ type artworkPlan struct {
 	remove []dbq.Image
 }
 
+// recordArtwork writes a refresh's artwork plan in its transaction.
+func recordArtwork(ctx context.Context, q *dbq.Queries, plan artworkPlan) error {
+	for _, r := range plan.remove {
+		if err := q.DeleteImage(ctx, r.ID); err != nil {
+			return err
+		}
+	}
+	for _, p := range plan.add {
+		if err := q.InsertImage(ctx, p); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func storedImagesByKind(rows []dbq.Image) map[string]dbq.Image {
+	images := make(map[string]dbq.Image, len(rows))
+	for _, r := range rows {
+		images[r.Kind] = r
+	}
+	return images
+}
+
 // maxTries is how many of a kind's provider images are tried before giving
 // up and keeping the current image.
 const maxTries = 3
@@ -41,14 +64,11 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, remotes map[s
 	if err != nil {
 		return plan, err
 	}
-	cur := map[string]dbq.Image{}
-	for _, r := range rows {
-		cur[r.Kind] = r
-	}
+	current := storedImagesByKind(rows)
 	now := time.Now().UnixMilli()
 	for _, kind := range artworkKinds[w.Kind] {
-		c, have := cur[kind]
-		add, remove, err := s.planKindArtwork(ctx, w, kind, c, have, remotes[kind], l)
+		cur := current[kind]
+		add, gone, err := s.planKindArtwork(ctx, w, kind, cur, remotes[kind], l)
 		if err != nil {
 			return plan, err
 		}
@@ -56,8 +76,8 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, remotes map[s
 			add.WorkID, add.FetchedAt = w.ID, now
 			plan.add = append(plan.add, *add)
 		}
-		if remove && have {
-			plan.remove = append(plan.remove, c)
+		if (add != nil || gone) && !cur.ID.IsZero() {
+			plan.remove = append(plan.remove, cur)
 		}
 	}
 	return plan, nil
@@ -66,8 +86,8 @@ func (s *Service) planArtwork(ctx context.Context, w catalog.Work, remotes map[s
 // planKindArtwork picks one artwork kind in precedence order: an admin's
 // choice, a local file next to the media, an embedded book cover (poster
 // only), then the provider's images.
-func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind string, cur dbq.Image, have bool, remotes []remoteImage, l local) (*dbq.InsertImageParams, bool, error) {
-	if have && cur.Chosen {
+func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind string, cur dbq.Image, remotes []remoteImage, l local) (*dbq.InsertImageParams, bool, error) {
+	if cur.Chosen {
 		// An admin's choice stays. Its files are only rebuilt if the cache lost them.
 		if s.present(cur) {
 			return nil, false, nil
@@ -75,7 +95,7 @@ func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind stri
 		p, err := s.rebuild(ctx, cur, l)
 		if err == nil {
 			p.Source, p.Origin, p.OriginMtime, p.Chosen = cur.Source, cur.Origin, cur.OriginMtime, true
-			return &p, true, nil
+			return &p, false, nil
 		}
 		if ctx.Err() != nil || errors.Is(err, ErrUnavailable) || errors.Is(err, disk.ErrFull) {
 			return nil, false, err
@@ -86,12 +106,12 @@ func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind stri
 
 	if lf, ok := l.artwork[kind]; ok {
 		mtime := lf.mtime.UnixMilli()
-		if have && cur.Source == sourceLocal && cur.Origin == lf.origin() && cur.OriginMtime.Int64 == mtime && s.present(cur) {
+		if cur.Source == sourceLocal && cur.Origin == lf.origin() && cur.OriginMtime.Int64 == mtime && s.present(cur) {
 			return nil, false, nil
 		}
 		p, err := s.encodeLocal(ctx, kind, lf)
 		if err == nil {
-			return &p, true, nil
+			return &p, false, nil
 		}
 		if ctx.Err() != nil || !errors.Is(err, ErrBadImage) && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrPermission) {
 			return nil, false, err
@@ -101,12 +121,12 @@ func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind stri
 
 	if cov := l.cover; cov != nil && kind == artworkPoster {
 		mtime := cov.file.mtime.UnixMilli()
-		if have && cov.file.origin() == cur.Origin && cur.OriginMtime.Int64 == mtime && s.present(cur) {
+		if cov.file.origin() == cur.Origin && cur.OriginMtime.Int64 == mtime && s.present(cur) {
 			return nil, false, nil
 		}
 		p, err := s.encodeCover(ctx, *cov)
 		if err == nil {
-			return &p, true, nil
+			return &p, false, nil
 		}
 		if ctx.Err() != nil || !errors.Is(err, ErrBadImage) {
 			return nil, false, err
@@ -114,26 +134,22 @@ func (s *Service) planKindArtwork(ctx context.Context, w catalog.Work, kind stri
 		slog.WarnContext(ctx, "metadata: cover picture skipped", "file", cov.file.origin(), "err", err)
 	}
 
-	p, gone, err := s.remoteArtwork(ctx, kind, remotes, cur, have)
-	if err != nil {
-		return nil, false, err
-	}
-	return p, p != nil || gone, nil
+	return s.remoteArtwork(ctx, kind, remotes, cur)
 }
 
 // remoteArtwork picks a kind's artwork from a provider's images, which are
-// ordered best first. cur is the current image, valid only when have is set.
+// ordered best first. cur is zero if the kind has no image.
 //
 // It returns the first usable image, encoded, to replace cur. It returns nil
 // to keep cur, for example when the best image is already cur. gone reports
 // that nothing offers the kind any more, so cur should be removed.
-func (s *Service) remoteArtwork(ctx context.Context, kind string, remotes []remoteImage, cur dbq.Image, have bool) (_ *dbq.InsertImageParams, gone bool, _ error) {
+func (s *Service) remoteArtwork(ctx context.Context, kind string, remotes []remoteImage, cur dbq.Image) (_ *dbq.InsertImageParams, gone bool, _ error) {
 	if len(remotes) == 0 {
-		return nil, have, nil
+		return nil, !cur.ID.IsZero(), nil
 	}
 	// Providers give a changed image a new URL. So the same URL, with its
 	// files present, is the same image, and it is kept with its ID.
-	if have && cur.Source == sourceProvider && cur.Origin == remotes[0].url && s.present(cur) {
+	if cur.Source == sourceProvider && cur.Origin == remotes[0].url && s.present(cur) {
 		return nil, false, nil
 	}
 	for _, r := range remotes[:min(len(remotes), maxTries)] {
@@ -175,14 +191,10 @@ func (s *Service) planCollectionArt(ctx context.Context, f *found) (plan collect
 	if err != nil {
 		return plan, err
 	}
+	current := storedImagesByKind(rows)
 	now := time.Now().UnixMilli()
 	for _, kind := range collectionKinds {
-		i := slices.IndexFunc(rows, func(r dbq.Image) bool { return r.Kind == kind })
-		var cur dbq.Image
-		if i >= 0 {
-			cur = rows[i]
-		}
-		p, gone, err := s.remoteArtwork(ctx, kind, f.collection[kind], cur, i >= 0)
+		p, gone, err := s.remoteArtwork(ctx, kind, f.collection[kind], current[kind])
 		switch {
 		case err != nil:
 			return plan, err

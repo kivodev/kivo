@@ -5,9 +5,11 @@ SELECT * FROM image WHERE work_id = @work_id ORDER BY kind;
 SELECT * FROM image WHERE id = @id;
 
 -- name: InsertImage :exec
--- An image of a work, person, collection or trailer: the one owner ID set.
+-- A refresh deletes only the work image it saw. Keep any newer choice
+-- an admin made while the replacement was being encoded.
 INSERT INTO image (id, work_id, person_id, collection_id, trailer_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at)
-VALUES (@id, @work_id, @person_id, @collection_id, @trailer_id, @kind, @source, @origin, @origin_mtime, @width, @height, @blurhash, @chosen, @fetched_at);
+VALUES (@id, @work_id, @person_id, @collection_id, @trailer_id, @kind, @source, @origin, @origin_mtime, @width, @height, @blurhash, @chosen, @fetched_at)
+ON CONFLICT(work_id, kind) WHERE work_id IS NOT NULL DO NOTHING;
 
 -- name: DeleteWorkImages :many
 DELETE FROM image WHERE work_id = @work_id AND kind = @kind RETURNING *;

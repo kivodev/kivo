@@ -20,6 +20,7 @@ import (
 // own root.
 type Work struct {
 	ID, Parent, Root id.ID
+	MatchRev         int64 // changes when the work is rematched
 	Kind             WorkKind
 	Title, SortTitle string
 	Year             int
@@ -247,7 +248,7 @@ func (c *Catalog) Work(ctx context.Context, work id.ID) (Work, error) {
 		return Work{}, err
 	}
 	out := Work{
-		ID: w.ID, Parent: w.ParentID, Root: w.RootID, Kind: WorkKind(w.Kind), Title: w.Title,
+		ID: w.ID, Parent: w.ParentID, Root: w.RootID, MatchRev: w.MatchRev, Kind: WorkKind(w.Kind), Title: w.Title,
 		SortTitle: w.SortTitle, Year: int(w.Year.Int64), Number: int(w.Number.Int64), ParentNumber: int(w.ParentNumber.Int64),
 		Provisional: w.Provisional, Locked: w.Locked, LockedFields: lockedFields(w),
 	}

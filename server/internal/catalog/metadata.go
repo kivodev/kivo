@@ -137,6 +137,12 @@ func (c *Catalog) SetASIN(ctx context.Context, tx *store.Tx, book id.ID, asin st
 
 // edit writes the named fields of an admin's edit and locks them.
 func (c *Catalog) edit(ctx context.Context, tx *store.Tx, cur dbq.Work, m WorkMetadata, fields []string) error {
+	// A manual ASIN selects a different provider record for the book.
+	if slices.Contains(fields, FieldASIN) {
+		if err := dbq.New(tx).BumpMatchRev(ctx, id.Set(cur.ID)); err != nil {
+			return err
+		}
+	}
 	locked := lockedFields(cur)
 	for _, f := range fields {
 		if !slices.Contains(locked, f) {

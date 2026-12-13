@@ -78,6 +78,20 @@ func (e *env) author(work id.ID) (person id.ID, name, bio string, ids []string, 
 	return person, name, overview.String, ids, photos
 }
 
+func TestBookRematchedDuringRefresh(t *testing.T) {
+	e := newEnv(t)
+	w := e.book("Andy Weir/The Martian/The Martian.m4b", nil, 653*time.Minute+20*time.Second)
+	e.fx.hook = func(path string) {
+		if path == audibleSearch {
+			e.matchBook(w, "B08G9PRS1K")
+		}
+	}
+	e.mustRefresh(w)
+	if e.asin(w) != "B08G9PRS1K" || e.column(w, "overview") != "" || e.column(w, "refreshed_at") != "" {
+		t.Fatal("the old refresh wrote to the corrected book")
+	}
+}
+
 const audibleSearch = "/1.0/catalog/products"
 
 // A book whose folder names its ASIN is looked up by that ASIN, with no
