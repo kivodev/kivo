@@ -40,7 +40,7 @@ class SessionLists internal constructor(
     /** The user's lists, My List first, read again as they change; [previews] also fills each list's first works and counts each smart list. */
     @DefaultArgumentInterop.Enabled
     fun all(previews: Boolean = false): Flow<Load<List<WorkList>>> = connection.reachability.load(
-        refreshing(invalidations, Invalidation::affectsLists) {
+        refreshing(invalidations, { affectsLists() }) {
             connection.works.listLists(previews = previews.takeIf { it }).result().items
         }.onEach { lists -> lists.forEach { seen.read(it.items.orEmpty()) } },
     )

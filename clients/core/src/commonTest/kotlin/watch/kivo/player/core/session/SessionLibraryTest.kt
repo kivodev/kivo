@@ -20,6 +20,7 @@ import watch.kivo.player.api.models.Resolution
 import watch.kivo.player.api.models.Rule
 import watch.kivo.player.api.models.RuleGroup
 import watch.kivo.player.api.models.RuleGroupMatch
+import watch.kivo.player.api.models.SeriesInfo
 import watch.kivo.player.api.models.SortKey
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkFieldValue
@@ -52,6 +53,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -97,15 +99,43 @@ class SessionLibraryTest {
         assertEquals(3, fetches)
     }
 
+    private val movie = WorkDetail(
+        id = "m", kind = WorkKind.Movie, title = "Dune", matchState = MatchState.Matched, available = true,
+        images = WorkImages(), genres = emptyList(), studios = emptyList(), credits = emptyList(),
+        externalIds = emptyList(), versions = emptyList(), extras = emptyList(), collections = emptyList(),
+    )
+
+    @Test
+    fun anEpisodeEditDuringTheFirstSeriesReadRefreshesNextUp() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        val release = CompletableDeferred<Unit>()
+        var episode = WorkSummary("e1", WorkKind.Episode, "Old title", MatchState.Matched, true, WorkImages())
+        server.on("GET", "/api/v1/works/show") {
+            val show = movie.copy(id = "show", kind = WorkKind.Series, series = SeriesInfo(1, seasonCount = 1, nextUp = episode))
+            release.await()
+            json(WorkDetail.serializer(), show)
+        }
+        val events = MutableSharedFlow<Invalidation>()
+        val library = library(server, events)
+        backgroundScope.launch { library.work("show").collect { } }
+        runCurrent()
+        assertEquals(1, server.seen.size)
+        episode = episode.copy(title = "New title")
+        events.emit(Invalidation.WorkChanged("e1"))
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("New title", library.known("show")?.series?.nextUp?.title)
+
+        events.emit(Invalidation.WorkChanged("other"))
+        runCurrent()
+        assertEquals(2, server.seen.size)
+    }
+
     @Test
     fun anOpenMovieIgnoresOtherWorksButRefreshesItsOwnStateAndLists() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
         server.on("GET", "/api/v1/works/m") {
-            json(WorkDetail.serializer(), WorkDetail(
-                id = "m", kind = WorkKind.Movie, title = "Dune", matchState = MatchState.Matched, available = true,
-                images = WorkImages(), genres = emptyList(), studios = emptyList(), credits = emptyList(),
-                externalIds = emptyList(), versions = emptyList(), extras = emptyList(), collections = emptyList(),
-            ))
+            json(WorkDetail.serializer(), movie)
         }
         val events = MutableSharedFlow<Invalidation>()
         val library = library(server, events)
@@ -135,6 +165,10 @@ class SessionLibraryTest {
         runCurrent()
         assertEquals("Dune Collection", collections.single().name)
         assertEquals(listOf("/api/v1/collections/c1", "/api/v1/works/s1/children"), server.seen.map { it.path }.sorted())
+
+        invalidations.emit(Invalidation.WorkChanged("other"))
+        runCurrent()
+        assertEquals(2, server.seen.size, "unrelated metadata leaves both pages alone")
 
         invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()

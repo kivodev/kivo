@@ -73,7 +73,7 @@ class SessionLibrary internal constructor(
      * show before the server answers.
      */
     fun libraries(): Flow<Load<List<Library>>> = flow {
-        val stream = refreshing(merge(invalidations, libraryRereads), { it is Invalidation.LibraryChanged }) {
+        val stream = refreshing(merge(invalidations, libraryRereads), { this is Invalidation.LibraryChanged }) {
             connection.libraries.listLibraries().result().items
         }.onEach(::keepLibraries)
         emitAll(reachability.load(stream, quietly { keptLibraries() }).onEach { load -> load.getOrNull()?.let { lastLibraries = it } })
@@ -90,13 +90,12 @@ class SessionLibrary internal constructor(
 
     /** A work's page; as read earlier in the session at once, when it was. */
     fun work(id: String): Flow<Load<WorkDetail>> = flow {
-        var current = seen.work(id)
-        val stream = refreshing(invalidations, {
-            it.affectsWork(id, current?.kind, current?.series?.nextUp?.id)
+        val stream = refreshing(invalidations, { work ->
+            affectsWork(id, work?.kind, work?.series?.nextUp?.id)
         }) {
-            connection.works.getWork(id).result().also { current = it }
+            connection.works.getWork(id).result()
         }.onEach(seen::read)
-        emitAll(reachability.load(stream, current))
+        emitAll(reachability.load(stream, seen.work(id)))
     }
 
     /**
@@ -117,7 +116,7 @@ class SessionLibrary internal constructor(
 
     /** A person's page, for a search result, a credit or an author of a library's. */
     fun person(id: String): Flow<Load<Person>> = flow {
-        val stream = refreshing(invalidations, { it.affectsCatalog() }) {
+        val stream = refreshing(invalidations, { affectsCatalog() }) {
             connection.works.getPerson(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.person(id)))
@@ -125,7 +124,7 @@ class SessionLibrary internal constructor(
 
     /** A book series' page, for a book's series or a library's. */
     fun bookSeries(id: String): Flow<Load<BookSeries>> = flow {
-        val stream = refreshing(invalidations, { it.affectsCatalog() }) {
+        val stream = refreshing(invalidations, { affectsCatalog() }) {
             connection.works.getBookSeries(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.bookSeries(id)))
@@ -133,7 +132,7 @@ class SessionLibrary internal constructor(
 
     /** A collection's page with its root works; as read earlier in the session at once, when it was. */
     fun collection(id: String): Flow<Load<Collection>> = flow {
-        val stream = refreshing(invalidations, { it.affectsCatalog() }) {
+        val stream = refreshing(invalidations, { affectsMembers(id, it?.items) }) {
             connection.works.getCollection(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.collection(id)))
@@ -141,7 +140,7 @@ class SessionLibrary internal constructor(
 
     /** A series' seasons or a season's episodes. */
     fun children(workId: String): Flow<Load<List<WorkSummary>>> = reachability.load(
-        refreshing(invalidations, { it.affectsCatalog() }) {
+        refreshing(invalidations, { affectsMembers(workId, it) }) {
             connection.works.listWorkChildren(workId).result().items
         }.onEach(seen::read),
     )
@@ -215,7 +214,7 @@ class SessionLibrary internal constructor(
         ).result()
 
     internal fun libraryFilters(libraryId: String): Flow<LibraryFilters> =
-        refreshing(invalidations, { it is Invalidation.WorkChanged || (it is Invalidation.LibraryChanged && libraryId in it.libraryIds) }) {
+        refreshing(invalidations, { this !is Invalidation.UserStateChanged && affectsCatalog(libraryId) }) {
             val kind = lastLibraries.firstOrNull { it.id == libraryId }?.kind
             coroutineScope {
                 val fields = if (kind == LibraryKind.Audiobooks) AUDIOBOOK_FILTER_FIELDS else FILTER_FIELDS

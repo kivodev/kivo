@@ -124,7 +124,7 @@ internal class Known {
         if (change.affectsCatalog()) {
             people.clear()
             series.clear()
-            collections.clear()
+            collections.removeWhere { id, collection -> change.affectsMembers(id, collection.items) }
             gridStarts.clear()
         }
         when (change) {

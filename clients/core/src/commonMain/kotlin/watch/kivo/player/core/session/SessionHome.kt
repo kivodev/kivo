@@ -25,14 +25,14 @@ class SessionHome internal constructor(
     /** The full feed seeds detail pages. A single row kind is also available for Watch Next. */
     @DefaultArgumentInterop.Enabled
     fun feed(kind: HomeRowKind? = null): Flow<Load<Home>> = connection.reachability.load(
-        refreshing(invalidations, { it == Invalidation.HomeChanged || it.affectsLists() }) {
+        refreshing(invalidations, { this == Invalidation.HomeChanged || affectsLists() }) {
             connection.works.getHome(kind?.let { listOf(it) }).result()
         }.onEach { if (kind == null) seen.read(it) },
     )
 
     /** Every row of Home, in order, shown or not, read again as the layout changes. */
     fun rows(): Flow<Load<List<HomeRowInfo>>> = connection.reachability.load(
-        refreshing(invalidations, { it == Invalidation.HomeChanged || it == Invalidation.ListsChanged || it is Invalidation.LibraryChanged }) {
+        refreshing(invalidations, { this == Invalidation.HomeChanged || this == Invalidation.ListsChanged || this is Invalidation.LibraryChanged }) {
             connection.works.listHomeRows().result().items
         },
     )
