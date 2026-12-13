@@ -680,9 +680,9 @@ INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resum
 VALUES (?1, ?2, 1, 1, 0, 0, ?3, CAST(?4 AS INTEGER), ?4)
 ON CONFLICT (user_id, work_id) DO UPDATE SET
   played = 1, play_count = play_count + 1,
-  position_ms = CASE WHEN excluded.updated_at >= updated_at THEN 0 ELSE position_ms END,
-  resumable = CASE WHEN excluded.updated_at >= updated_at THEN 0 ELSE resumable END,
-  version_id = CASE WHEN excluded.updated_at >= updated_at THEN excluded.version_id ELSE version_id END,
+  position_ms = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN 0 ELSE position_ms END,
+  resumable = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN 0 ELSE resumable END,
+  version_id = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN excluded.version_id ELSE version_id END,
   last_played_at = max(coalesce(last_played_at, 0), excluded.last_played_at),
   updated_at = max(updated_at, excluded.updated_at)
 `

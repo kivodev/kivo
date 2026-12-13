@@ -333,6 +333,22 @@ func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 	}
 }
 
+func TestLateFinishAfterRemovalKeepsLastVersion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		m := f.movie("Heat", 100*time.Minute)
+		earlier := time.Now()
+		time.Sleep(time.Second)
+		if err := f.s.RemoveFromContinue(ctx, f.viewer(), m.Work); err != nil {
+			t.Fatal(err)
+		}
+		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
+		if last, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
+			t.Fatalf("last version = %v, %v, want %v", last, err, m.Version)
+		}
+	})
+}
+
 func TestLateFinishCountsWithoutClearingNewerProgress(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t)
