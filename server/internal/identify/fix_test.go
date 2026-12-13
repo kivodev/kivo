@@ -192,6 +192,13 @@ func TestLockedMatchWinsOverPathIDs(t *testing.T) {
 	}
 }
 
+func (e *env) replaceFile(lib catalog.Library, rel string) {
+	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := e.b.Catalog.UpsertFiles(ctx, tx, lib.Folders[0].ID, []catalog.FileObservation{{RelPath: rel, Size: 5, MTime: time.Now()}})
+		return err
+	})
+}
+
 // A result for a file or a match that changed while identify searched is
 // dropped, and the file is left pending.
 func TestStaleResultsAreDropped(t *testing.T) {
@@ -203,10 +210,7 @@ func TestStaleResultsAreDropped(t *testing.T) {
 		e.run(file)
 		before := e.workOf(file)[0]
 		e.id.SetOpenFolder(func(path string) (fs.FS, func() error, error) {
-			e.b.Write(func(ctx context.Context, tx *store.Tx) error {
-				_, err := e.b.Catalog.UpsertFiles(ctx, tx, lib.Folders[0].ID, []catalog.FileObservation{{RelPath: rel, Size: 5, MTime: time.Now()}})
-				return err
-			})
+			e.replaceFile(lib, rel)
 			return e.disk[path], func() error { return nil }, nil
 		})
 		_, err := e.id.FixMatch(ctx, e.viewer(), before.ID, thing1982.ID)
@@ -218,15 +222,32 @@ func TestStaleResultsAreDropped(t *testing.T) {
 		}
 	})
 
+	t.Run("file changed during an unsuccessful search", func(t *testing.T) {
+		e := newEnv(t)
+		lib := e.library(catalog.Movies)
+		const rel = "Arrival (2016)/Arrival (2016).mkv"
+		file := e.add(lib, rel)[0]
+		e.video.hook = sync.OnceFunc(func() {
+			e.replaceFile(lib, rel)
+		})
+		e.run(file)
+		var status string
+		const query = "SELECT status FROM match WHERE library_id = ? AND subject = ?"
+		if err := e.b.DB.Reader().QueryRow(query, lib.ID, "Arrival (2016)").Scan(&status); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("decision for replaced file: status %q, error %v", status, err)
+		}
+		e.video.hook = nil
+		e.run(file)
+		if err := e.b.DB.Reader().QueryRow(query, lib.ID, "Arrival (2016)").Scan(&status); err != nil || status != "unmatched" {
+			t.Fatalf("decision for new file: status %q, error %v", status, err)
+		}
+	})
 	t.Run("file changed while searching", func(t *testing.T) {
 		e := newEnv(t)
 		lib := e.library(catalog.Movies)
 		f := e.add(lib, "Heat (1995)/Heat (1995).mkv")[0]
 		e.video.hook = func() {
-			e.b.Write(func(ctx context.Context, tx *store.Tx) error {
-				_, err := e.b.Catalog.UpsertFiles(ctx, tx, lib.Folders[0].ID, []catalog.FileObservation{{RelPath: "Heat (1995)/Heat (1995).mkv", Size: 5, MTime: time.Now()}})
-				return err
-			})
+			e.replaceFile(lib, "Heat (1995)/Heat (1995).mkv")
 		}
 		e.run(f)
 		if w := e.workOf(f)[0]; !w.Provisional {

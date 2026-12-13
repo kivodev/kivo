@@ -22,9 +22,9 @@ const (
 	statusUnmatched = "unmatched"
 )
 
-// apply writes a matched decision in tx. The root work becomes what the
-// match describes, in place (see describe). Each version moves to the works
-// the decision gives it under the root. An automatic match queues a
+// apply checks the placement before recording any lookup result.
+// A match describes the root in place and assigns each version to works
+// under that root. An automatic match queues a
 // refresh only when it changes the root or moves a version.
 // A manual fix queues one refresh after applying every folder.
 //
@@ -34,6 +34,9 @@ func (i *Identifier) apply(ctx context.Context, tx *store.Tx, p plan, fix bool) 
 	q := dbq.New(tx)
 	if err := check(ctx, q, p.snapshot.unit, p.placements); err != nil {
 		return err
+	}
+	if p.decision.match == nil {
+		return putMatch(ctx, q, p.snapshot.lib.ID, p.snapshot.unit.subject, p.decision, "")
 	}
 	st, err := q.WorkState(ctx, p.root)
 	if err != nil {

@@ -26,13 +26,9 @@ type storedUnit struct {
 	ordering         string                 // a series' ordering
 }
 
-// readStored reads what the database holds about the snapshot's unit, whose
-// root work is root. It is read after place, which may write any of it.
-func (i *Identifier) readStored(ctx context.Context, s *snapshot, root id.ID) (storedUnit, error) {
-	ps, err := readPlacements(ctx, i.q, s.unit.fileIDs())
-	if err != nil {
-		return storedUnit{}, err
-	}
+// readStored combines the current placements with the last decision and
+// the root's identity. Read failures must never look like a missing match.
+func (i *Identifier) readStored(ctx context.Context, s *snapshot, root id.ID, ps placements) (storedUnit, error) {
 	stored := storedUnit{ps: ps, root: root}
 	row, err := i.q.GetMatch(ctx, dbq.GetMatchParams{LibraryID: s.lib.ID, Subject: s.unit.subject})
 	switch {
@@ -50,39 +46,31 @@ func (i *Identifier) readStored(ctx context.Context, s *snapshot, root id.ID) (s
 	if stored.rootIDs, err = i.q.ExternalIDsOf(ctx, root); err != nil {
 		return storedUnit{}, err
 	}
-	if s.unit.kind == catalog.KindSeries {
-		o, err := i.q.Ordering(ctx, root)
-		if err != nil {
-			return storedUnit{}, err
-		}
-		stored.ordering = o.String
-	}
+	stored.ordering = w.Ordering.String
 	return stored, nil
 }
 
-// records reports whether the stored row already records d with the given
-// ordering.
-func (stored storedUnit) records(d decision, ordering string) bool {
-	return stored.previous.same(d) && stored.previousOrdering == ordering
+// A different root identity or episode ordering requires placing all versions
+// again, even when the folder's search still gives the same answer.
+func (stored storedUnit) samePlacement(d decision) bool {
+	return !stored.rootProvisional && stored.previousOrdering == stored.ordering &&
+		slices.Contains(stored.rootIDs, idRow(d.match.ID))
 }
 
-// describedAs reports whether the root work already is what match c
-// describes, meaning it is matched and carries c's ID.
-func (stored storedUnit) describedAs(c *metadata.Match) bool {
-	return !stored.rootProvisional && slices.Contains(stored.rootIDs, idRow(c.ID))
+func (stored storedUnit) needsPlacement(e *entry) bool {
+	p := stored.ps.of(e)
+	return p == nil || !p.finalUnder(stored.root)
 }
 
-// upToDate reports whether writing matched decision d for unit u would change
-// nothing: the match row records d in the root's ordering, the root is what
-// d describes, and every file of u is placed under it, none provisionally.
+// upToDate checks the decision itself and, for a match, all its placements.
 func (stored storedUnit) upToDate(u *unit, d decision) bool {
-	if !stored.records(d, stored.ordering) || !stored.describedAs(d.match) {
+	if !stored.previous.same(d) {
 		return false
 	}
-	return !slices.ContainsFunc(u.entries(), func(e *entry) bool {
-		p := stored.ps.of(e)
-		return p == nil || !p.finalUnder(stored.root)
-	})
+	if d.match == nil {
+		return stored.previousOrdering == ""
+	}
+	return stored.samePlacement(d) && !slices.ContainsFunc(u.entries(), stored.needsPlacement)
 }
 
 func fromRow(r dbq.Match) decision {
@@ -99,12 +87,12 @@ func fromRow(r dbq.Match) decision {
 // pendingVersions returns every version when the match or ordering changed.
 // Otherwise only new or provisional placements need an episode lookup.
 func (stored storedUnit) pendingVersions(u *unit, d decision) []*entry {
-	if !stored.describedAs(d.match) || stored.previousOrdering != stored.ordering {
+	if !stored.samePlacement(d) {
 		return u.versions
 	}
 	var pending []*entry
 	for _, e := range u.versions {
-		if p := stored.ps.of(e); p == nil || !p.finalUnder(stored.root) {
+		if stored.needsPlacement(e) {
 			pending = append(pending, e)
 		}
 	}

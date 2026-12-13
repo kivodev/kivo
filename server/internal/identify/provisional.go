@@ -16,7 +16,7 @@ import (
 )
 
 // place puts every file of the unit on the unit's root work, the work its
-// folder stands for (see root), and returns that root.
+// folder stands for (see root), and returns the root and placements for matching.
 //
 // A file in no version yet gets a new version. If its regrouped parts
 // already covered works under the root, as when cd2 arrives after cd1, the
@@ -30,20 +30,20 @@ import (
 // movie the label its folder's names give it. New files are recorded as
 // added, under the first new file's work. A folder whose files are all where
 // they belong writes nothing.
-func (i *Identifier) place(ctx context.Context, s *snapshot) (id.ID, error) {
+func (i *Identifier) place(ctx context.Context, s *snapshot) (id.ID, placements, error) {
 	ps, err := readPlacements(ctx, i.q, s.unit.fileIDs())
 	if err != nil {
-		return id.ID{}, err
+		return id.ID{}, placements{}, err
 	}
 	root, err := i.q.FolderWork(ctx, dbq.FolderWorkParams{LibraryID: s.lib.ID, Subject: s.unit.subject})
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 	case err != nil:
-		return id.ID{}, err
+		return id.ID{}, placements{}, err
 	default:
 		settled, err := i.settled(ctx, s.unit, ps, root)
 		if err != nil || settled {
-			return root, err
+			return root, ps, err
 		}
 	}
 	err = i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
@@ -63,7 +63,13 @@ func (i *Identifier) place(ctx context.Context, s *snapshot) (id.ID, error) {
 		}
 		return i.deps.Activity.FilesAdded(ctx, tx, s.lib.ID, news.first, news.n)
 	})
-	return root, err
+	// Only movies and series need placements after this write. A settled
+	// folder returned its original placements above.
+	if err != nil || s.unit.kind == catalog.KindBook || s.unit.kind == catalog.KindVideo {
+		return root, placements{}, err
+	}
+	ps, err = readPlacements(ctx, i.q, s.unit.fileIDs())
+	return root, ps, err
 }
 
 // settled reports whether every file of the unit is on its root work, each

@@ -328,17 +328,6 @@ func (q *Queries) MatchRevs(ctx context.Context, ids string) ([]MatchRevsRow, er
 	return items, nil
 }
 
-const ordering = `-- name: Ordering :one
-SELECT ordering FROM work WHERE id = ?1
-`
-
-func (q *Queries) Ordering(ctx context.Context, argID id.ID) (sql.NullString, error) {
-	row := q.db.QueryRowContext(ctx, ordering, argID)
-	var ordering sql.NullString
-	err := row.Scan(&ordering)
-	return ordering, err
-}
-
 const placements = `-- name: Placements :many
 SELECT f.id AS file_id, vw.version_id, v.edition, vw.work_id, w.kind, w.root_id, w.provisional, w.match_rev
 FROM media_file f
@@ -554,7 +543,7 @@ func (q *Queries) VersionParts(ctx context.Context, versions string) ([]VersionP
 }
 
 const workState = `-- name: WorkState :one
-SELECT kind, root_id, edition, provisional, locked, library_id FROM work WHERE id = ?1
+SELECT kind, root_id, edition, provisional, locked, library_id, ordering FROM work WHERE id = ?1
 `
 
 type WorkStateRow struct {
@@ -564,6 +553,7 @@ type WorkStateRow struct {
 	Provisional bool
 	Locked      bool
 	LibraryID   id.ID
+	Ordering    sql.NullString
 }
 
 func (q *Queries) WorkState(ctx context.Context, argID id.ID) (WorkStateRow, error) {
@@ -576,6 +566,7 @@ func (q *Queries) WorkState(ctx context.Context, argID id.ID) (WorkStateRow, err
 		&i.Provisional,
 		&i.Locked,
 		&i.LibraryID,
+		&i.Ordering,
 	)
 	return i, err
 }

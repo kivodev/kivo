@@ -8,7 +8,8 @@
 // admin's request.
 //
 // identifyUnit is the entry point for one unit. provisional.go makes files
-// playable before lookup. stored.go reads the previous match and placements.
+// playable before lookup. stored.go compares the decision with the current
+// match and placements.
 // resolve.go chooses the source, title_search.go finds candidates and episodes.go
 // plans version placement. commit.go applies the plan in one transaction.
 //

@@ -119,7 +119,11 @@ func (i *Identifier) fixMatch(ctx context.Context, root id.ID, c metadata.Match,
 	d := decision{source: sourceManual, match: &c, score: 100}
 	var plans []plan
 	for _, s := range folders {
-		stored, err := i.readStored(ctx, s, root)
+		ps, err := readPlacements(ctx, i.q, s.unit.fileIDs())
+		if err != nil {
+			return err
+		}
+		stored, err := i.readStored(ctx, s, root, ps)
 		if err != nil {
 			return err
 		}
