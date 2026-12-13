@@ -430,24 +430,26 @@ const (
 func (r *Runner) stop(ctx context.Context, name string, scope stopScope, items []id.ID) error {
 	r.mu.Lock()
 	t := r.listedLocked(name)
+	stopWholeRun := scope != stopRequests && len(items) == 0
 	switch {
-	case t == nil || (len(items) > 0 || scope == stopRequests) && t.items == nil:
+	case t == nil || !stopWholeRun && t.items == nil:
 		r.mu.Unlock()
 		return ErrNotFound
 	case t.Unstoppable:
 		r.mu.Unlock()
 		return ErrNotStoppable
 	}
-	if w := t.items; w != nil && scope != stopRun {
-		w.stopLocked(scope, items)
+	if t.items != nil && scope != stopRun {
+		t.items.stopRequestsLocked(items)
 	}
-	if len(items) > 0 || scope == stopRequests {
-		r.mu.Unlock()
-		r.changed()
-		return nil
+	var ended *run
+	switch {
+	case stopWholeRun:
+		t.runRequested = false
+		ended = t.cancelRunLocked()
+	case scope == stopAll:
+		t.items.stopPassLocked(items)
 	}
-	t.runRequested = false
-	ended := t.cancelRunLocked()
 	r.mu.Unlock()
 	switch {
 	case ended == nil:

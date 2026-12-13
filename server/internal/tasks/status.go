@@ -141,7 +141,7 @@ func (w *items) progressLocked(s *Status, t *task) {
 	}
 	var run *item
 	for _, it := range w.busy {
-		if it.pass != nil && (run == nil || it.started.Before(run.started)) {
+		if !it.direct && (run == nil || it.started.Before(run.started)) {
 			run = it
 		}
 	}
@@ -166,7 +166,7 @@ func (w *items) scopedRequestsLocked() []RequestStatus {
 	}
 	for _, it := range w.busy {
 		switch {
-		case it.pass == nil:
+		case it.direct:
 			out = append(out, RequestStatus{Item: it.id, Count: 1, Step: it.step, Done: it.done, Total: it.total})
 		case it.rerun:
 			out = append(out, RequestStatus{Item: it.id, Count: 1})
@@ -189,7 +189,7 @@ func (w *items) batchLocked(scheduled bool) []RequestStatus {
 	}
 	var first *item
 	for _, it := range w.busy {
-		if scheduled && it.pass != nil {
+		if scheduled && !it.direct {
 			if it.rerun {
 				req.Count++
 			}

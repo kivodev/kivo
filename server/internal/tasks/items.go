@@ -38,26 +38,13 @@ type item struct {
 	ctx     context.Context // the context Do gets, carrying the flight for Progress
 	id      id.ID
 	started time.Time // oldest worker supplies the task step
-	pass    *pass     // the pass it came from, or nil if it was enqueued
+	direct  bool      // taken from the request queue
 	rerun   bool      // requested while in flight, so run once more after returning
 }
 
-// itemLoop starts an Items task's items whenever one may start, then waits
-// to be woken.
+// The item loop starts workers and refills the pass from Pending.
+// It sleeps until a worker, request or schedule change wakes it.
 func (r *Runner) itemLoop(ctx context.Context, t *task, wg *sync.WaitGroup) {
-	for {
-		r.fill(ctx, t, wg)
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.wake:
-		}
-	}
-}
-
-// fill starts every item that may start now. It reads Pending again
-// whenever the pass runs out.
-func (r *Runner) fill(ctx context.Context, t *task, wg *sync.WaitGroup) {
 	for ctx.Err() == nil {
 		it, p := r.nextWork(ctx, t)
 		switch {
@@ -72,7 +59,11 @@ func (r *Runner) fill(ctx context.Context, t *task, wg *sync.WaitGroup) {
 				r.endItems(ctx, t, ended, "")
 			}
 		default:
-			return
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.wake:
+			}
 		}
 	}
 }
@@ -113,7 +104,7 @@ func (w *items) needsRefillLocked(p *pass) bool {
 		return false
 	}
 	for _, it := range w.busy {
-		if it.pass == p {
+		if !it.direct {
 			return false
 		}
 	}
@@ -123,7 +114,7 @@ func (w *items) needsRefillLocked(p *pass) bool {
 // Direct requests get the next free worker, even outside the window.
 func (w *items) takeLocked(p *pass) *item {
 	if len(w.queue.ids) > 0 {
-		return &item{id: w.queue.pop()}
+		return &item{id: w.queue.pop(), direct: true}
 	}
 	if p == nil {
 		return nil
@@ -139,7 +130,7 @@ func (w *items) takeLocked(p *pass) *item {
 		copy(p.remaining[1:n+1], p.remaining[:n])
 		p.remaining = p.remaining[1:]
 		if !p.skip[i] {
-			return &item{id: i, pass: p}
+			return &item{id: i}
 		}
 	}
 	return nil
@@ -187,26 +178,22 @@ func (r *Runner) limit(t *task) int {
 // do runs one item outside the lock, then settles it or queues its repeat.
 func (r *Runner) do(t *task, it *item) {
 	w := t.items
-	requested := it.pass == nil && w.DoRequested != nil
-	whole := !requested
+	var whole bool
 	err := guard(it.ctx, func() error {
-		if requested {
+		if it.direct && w.DoRequested != nil {
 			var err error
 			whole, err = w.DoRequested(it.ctx, it.id)
 			return err
 		}
+		whole = true
 		return w.Do(it.ctx, it.id)
 	}, "task", t.Name, "item", it.id)
 	r.mu.Lock()
 	cancelled := it.ctx.Err() != nil
-	settled := err == nil && !cancelled
 	it.cancel()
 	delete(w.busy, it.id)
-	if p := w.pass; whole && !cancelled && p != nil && !p.skip[it.id] && !t.runRequested && (it.pass == nil || it.pass == p) {
-		p.skip[it.id] = true
-		if t.open != nil && settled {
-			t.open.done++
-		}
+	if whole && !cancelled {
+		t.recordAttemptLocked(it.id, err)
 	}
 	if it.rerun {
 		w.queue.push(it.id)
@@ -219,6 +206,19 @@ func (r *Runner) do(t *task, it *item) {
 	}
 	t.signal()
 	r.changed()
+}
+
+// A whole attempt from either source covers this pass, even on error.
+// A queued Run now has no claim on work finished before it starts.
+func (t *task) recordAttemptLocked(i id.ID, err error) {
+	p := t.items.pass
+	if p == nil || t.runRequested || p.skip[i] {
+		return
+	}
+	p.skip[i] = true
+	if t.open != nil && err == nil {
+		t.open.done++
+	}
 }
 
 // endItems ends an Items task's run. Its summary says how many items the run
@@ -279,31 +279,40 @@ func (w *items) resetIfIdleLocked() {
 
 // Cancel workers before discarding their requests. A late worker must
 // see cancellation before it can take a new request for the same ID.
-func (w *items) stopLocked(scope stopScope, ids []id.ID) {
-	drop := make(map[id.ID]bool, len(ids))
-	for _, i := range ids {
-		drop[i] = true
-		if scope == stopAll && w.pass != nil {
-			w.pass.skip[i] = true
-		}
-	}
+func (w *items) stopRequestsLocked(ids []id.ID) {
 	for i, it := range w.busy {
-		if len(ids) > 0 && !drop[i] {
+		if len(ids) > 0 && !slices.Contains(ids, i) {
 			continue
 		}
+		// A request may also be waiting behind a pass worker.
 		it.rerun = false
-		if it.pass == nil || scope == stopAll && len(ids) > 0 {
+		if it.direct {
+			it.cancel()
+		}
+	}
+	w.queue.remove(ids)
+	w.resetIfIdleLocked()
+	if w.Discard != nil {
+		w.Discard(ids...)
+	}
+}
+
+// With no IDs, cancel the entire pass. Otherwise exclude only the
+// selected items, including ones a reserved pass hasn't read yet.
+func (w *items) stopPassLocked(ids []id.ID) {
+	for i, it := range w.busy {
+		if !it.direct && (len(ids) == 0 || slices.Contains(ids, i)) {
 			it.cancel()
 		}
 	}
 	if len(ids) == 0 {
-		w.queue = itemQueue{}
-	} else {
-		w.queue.remove(drop)
+		w.endPassLocked()
+		return
 	}
-	w.resetIfIdleLocked()
-	if w.Discard != nil {
-		w.Discard(ids...)
+	if w.pass != nil {
+		for _, i := range ids {
+			w.pass.skip[i] = true
+		}
 	}
 }
 

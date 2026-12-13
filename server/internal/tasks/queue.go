@@ -30,13 +30,18 @@ func (q *itemQueue) pop() id.ID {
 	return i
 }
 
-// Skip the queue scan when Stop only targets running items.
-func (q *itemQueue) remove(drop map[id.ID]bool) {
+// No IDs means drop every request. Avoid scanning the queue when
+// none of the selected items is waiting.
+func (q *itemQueue) remove(ids []id.ID) {
+	if len(ids) == 0 {
+		*q = itemQueue{}
+		return
+	}
 	before := len(q.present)
-	for i := range drop {
+	for _, i := range ids {
 		delete(q.present, i)
 	}
 	if len(q.present) != before {
-		q.ids = slices.DeleteFunc(q.ids, func(i id.ID) bool { return drop[i] })
+		q.ids = slices.DeleteFunc(q.ids, func(i id.ID) bool { return !q.present[i] })
 	}
 }

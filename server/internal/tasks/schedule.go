@@ -125,12 +125,7 @@ func (t *task) cancelRunLocked() *run {
 		t.call.cancel()
 	}
 	if t.items != nil {
-		for _, it := range t.items.busy {
-			if it.pass != nil {
-				it.cancel()
-			}
-		}
-		t.items.endPassLocked()
+		t.items.stopPassLocked(nil)
 	}
 	return t.endOpenLocked()
 }

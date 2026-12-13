@@ -585,6 +585,44 @@ func TestRunNowWaitsForCancelledItems(t *testing.T) {
 	})
 }
 
+// A request behind a cancelled sweep worker must survive StopRun.
+// Starting another sweep while the old worker drains must not count
+// the cancelled attempt or launch a second worker for the same item.
+func TestRequestBehindCancelledSweep(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(1, time.Minute)
+		i := f.left[0]
+		w, release := f.holdFirstCancellation()
+		h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
+		h.start()
+		ctx := context.Background()
+		if err := h.r.Start(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		h.r.Enqueue("scan", i)
+		if err := h.r.StopRun(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		if err := h.r.Start(ctx, "scan"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if s := h.status("scan"); len(s.Requests) != 1 || s.Requests[0].Count != 1 {
+			t.Fatalf("waiting request: %+v", s)
+		}
+		close(release)
+		synctest.Wait()
+		if s := h.status("scan"); !s.Running || len(s.Requests) != 1 {
+			t.Fatalf("overlapping request: %+v", s)
+		}
+		sleep(2 * time.Minute)
+		if s := h.status("scan"); s.Running || s.Last == nil || s.Last.Summary != "1 done" || f.done() != 1 {
+			t.Fatalf("after restart: %+v", s)
+		}
+	})
+}
+
 func TestStopOneLibraryWhileScanAllWaits(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(2, time.Minute)
@@ -1450,7 +1488,7 @@ func TestStopLastQueuedItemExpiresCounts(t *testing.T) {
 	i := id.New()
 	w.queue.push(i)
 	w.counted = counted{until: time.Now().Add(countFor), pending: 2}
-	w.stopLocked(stopAll, []id.ID{i})
+	w.stopRequestsLocked([]id.ID{i})
 	if w.counted.until.After(time.Now()) {
 		t.Fatal("pending count still cached after Stop drained the queue")
 	}
@@ -1472,9 +1510,9 @@ func TestScopedScanProgressAndStop(t *testing.T) {
 	defer cancel()
 	p := &pass{skip: map[id.ID]bool{}}
 	w := items{pass: p, busy: map[id.ID]*item{
-		a: {id: a, flight: flight{step: "probe", done: 3, total: 9}},
-		b: {id: b, flight: flight{step: "identify", done: 4, total: 10}},
-		c: {id: c, pass: p, rerun: true, flight: flight{step: "walk", cancel: cancel}},
+		a: {id: a, direct: true, flight: flight{step: "probe", done: 3, total: 9}},
+		b: {id: b, direct: true, flight: flight{step: "identify", done: 4, total: 10}},
+		c: {id: c, rerun: true, flight: flight{step: "walk", cancel: cancel}},
 	}}
 	got := w.scopedRequestsLocked()
 	for _, want := range []RequestStatus{
@@ -1486,7 +1524,7 @@ func TestScopedScanProgressAndStop(t *testing.T) {
 			t.Fatalf("missing %+v in %+v", want, got)
 		}
 	}
-	w.stopLocked(stopRequests, []id.ID{c})
+	w.stopRequestsLocked([]id.ID{c})
 	if ctx.Err() != nil || p.skip[c] || w.busy[c].rerun || len(w.scopedRequestsLocked()) != 2 {
 		t.Fatal("stopping a queued request must leave the sweep and other requests alone")
 	}
