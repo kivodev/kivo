@@ -25,11 +25,9 @@ type Service struct {
 	deps Deps
 	db   *store.DB
 
-	// mu guards plays, dormant, and the fields of each play that heartbeats
-	// and media requests update, stopped, reserved and starting.
+	// mu guards the play registry, mutable play fields, admin stops and reservations.
 	mu       sync.Mutex
-	plays    map[id.ID]*play
-	dormant  map[id.ID]*play       // idle direct-file plays kept past playTimeout so paused players can resume
+	plays    map[id.ID]*play       // active plays and dormant direct-file plays
 	stopped  map[id.ID]stoppedPlay // plays an admin stopped, kept for a while so their players learn of it
 	reserved int                   // video transcodes held for plays still starting
 	starting map[id.ID]int         // streams held for plays still starting, per user
@@ -62,7 +60,6 @@ func New(db *store.DB, d Deps) *Service {
 	return &Service{
 		deps: d, db: db,
 		plays:    map[id.ID]*play{},
-		dormant:  map[id.ID]*play{},
 		stopped:  map[id.ID]stoppedPlay{},
 		starting: map[id.ID]int{},
 	}

@@ -375,6 +375,70 @@ func TestExpiryStopsTheTranscode(t *testing.T) {
 	}
 }
 
+func TestStopRetriesFailedPark(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		start := f.mustStart(m.Work)
+		failed, abort := context.WithCancel(ctx)
+		abort()
+		if err := f.svc.Heartbeat(failed, f.Caller, start.ID, Heartbeat{Position: 30 * time.Minute}); err == nil {
+			t.Fatal("heartbeat should fail")
+		}
+		time.Sleep(playTimeout + time.Second)
+
+		// Hold the writer so the park cannot commit before Stop arrives.
+		stopped := make(chan error, 1)
+		f.Builder.Write(func(_ context.Context, _ *store.Tx) error {
+			parking, cancel := context.WithCancel(ctx)
+			go f.svc.endExpired(parking)
+			synctest.Wait()
+			go func() { stopped <- f.svc.Stop(ctx, f.Caller, f.Viewer, start.ID, StopRequest{}) }()
+			synctest.Wait()
+			cancel()
+			synctest.Wait()
+			select {
+			case err := <-stopped:
+				t.Fatalf("Stop returned before the save completed: %v", err)
+			default:
+			}
+			return nil
+		})
+		if err := <-stopped; err != nil {
+			t.Fatal(err)
+		}
+		if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 30*time.Minute {
+			t.Fatalf("resume after stop = %v, %v", pos, err)
+		}
+	})
+}
+
+func TestLateParkLeavesFinalPositionForStop(t *testing.T) {
+	ctx := t.Context()
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 1)
+	start := f.mustStart(m.Work)
+	pl, _, err := f.svc.owned(f.Caller, start.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.take(pl, ptr(35*time.Minute)) {
+		t.Fatal("stop lost play")
+	}
+	if err := f.svc.park(ctx, pl); err != nil {
+		t.Fatal(err)
+	}
+	if pl.pendingAt.IsZero() {
+		t.Fatal("late park claimed the stop's final position")
+	}
+	if err := f.svc.close(ctx, pl, endStopped, ""); err != nil {
+		t.Fatal(err)
+	}
+	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 35*time.Minute {
+		t.Fatalf("resume after stop = %v, %v", pos, err)
+	}
+}
+
 func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Exec(`UPDATE user SET stream_limit = 1 WHERE id = ?`, f.Caller.User)
@@ -401,6 +465,14 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	}
 	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 25*time.Minute {
 		t.Fatalf("saved position %v, want 25m", pos)
+	}
+
+	// A heartbeat that found the play before the sweep cannot bypass wake.
+	f.svc.mu.Lock()
+	idle := f.svc.plays[s.ID]
+	f.svc.mu.Unlock()
+	if err := f.svc.heartbeat(ctx, idle, Heartbeat{Position: 30 * time.Minute}); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("late heartbeat on a dormant play: %v", err)
 	}
 
 	// Stream slot is free while dormant.
@@ -431,6 +503,22 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	}
 	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 35*time.Minute {
 		t.Fatalf("saved position after heartbeat wake %v, want 35m", pos)
+	}
+
+	// An earlier sweep might still be finishing the park after the wake.
+	// It must leave the new heartbeat for the next stop to flush.
+	pl, _, err := f.svc.owned(f.Caller, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.park(ctx, pl); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.mu.Lock()
+	dirty := !pl.pendingAt.IsZero()
+	f.svc.mu.Unlock()
+	if !dirty {
+		t.Fatal("late park flushed progress from the resumed play")
 	}
 
 	// Past playTimeout before the expiry ticker runs still serves File().
@@ -588,7 +676,7 @@ func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
 	}
 
 	f.svc.mu.Lock()
-	f.svc.dormant[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
+	f.svc.plays[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
 	f.svc.mu.Unlock()
 
 	_, expired := f.svc.File(ctx, s.ID, 0)
@@ -605,10 +693,10 @@ func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
 
 	f.svc.endExpired(ctx)
 	f.svc.mu.Lock()
-	remaining := len(f.svc.dormant)
+	remaining := len(f.svc.plays)
 	f.svc.mu.Unlock()
 	if remaining != 0 {
-		t.Fatalf("dormant map still has %d entries after sweep", remaining)
+		t.Fatalf("play registry still has %d entries after sweep", remaining)
 	}
 	if ended := f.Published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
 		t.Fatalf("PlayEnded on dormant expiry: %+v", ended)

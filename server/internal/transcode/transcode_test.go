@@ -1271,6 +1271,25 @@ func TestFailureAfterTheFirstSegmentHasStarted(t *testing.T) {
 	})
 }
 
+func TestCancelledSeekLeavesRunningJobAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr, spec := fixture(t, &fakeMedia{initAfter: time.Minute})
+		s, err := tr.Open(ctx, spec, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if _, err := s.Segment(canceled, "50.m4s"); !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		if job := s.Job(); job.From != 0 || job.State != JobRunning {
+			t.Fatalf("canceled seek replaced the initial job: %+v", job)
+		}
+	})
+}
+
 func TestCancelledRequestStopsWaiting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &fakeMedia{pace: time.Second}
@@ -1827,6 +1846,33 @@ func TestJobStopsAtExistingSegment(t *testing.T) {
 		j := s.Job()
 		if j.State != JobDone || j.Next != 10 {
 			t.Fatalf("job after catching up to segment 10 = %+v, want JobDone at Next=10", j)
+		}
+	})
+}
+
+func TestCloseWaitsForReplacedJobs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &slowCloseMedia{fakeMedia: &fakeMedia{initAfter: time.Minute}, closeDelay: time.Second}
+		tr, spec := fixture(t, m.fakeMedia)
+		tr.deps.Media = m
+		s, err := tr.Open(ctx, spec, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		s.mu.Lock()
+		s.startLocked(50)
+		s.startLocked(0)
+		s.mu.Unlock()
+		start := time.Now()
+		finished := make(chan time.Duration, 2)
+		for range 2 {
+			go func() { s.Close(); finished <- time.Since(start) }()
+		}
+		for range 2 {
+			if elapsed := <-finished; elapsed < m.closeDelay {
+				t.Fatalf("Close returned after %v while the first job was still exiting", elapsed)
+			}
 		}
 	})
 }

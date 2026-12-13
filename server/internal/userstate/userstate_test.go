@@ -205,6 +205,21 @@ func TestResumeKeepsToItsEdition(t *testing.T) {
 	}
 }
 
+func TestFinishAfterRewindClearsResumeWithoutCountingTwice(t *testing.T) {
+	f := newFixture(t)
+	m := f.movie("Heat", 100*time.Minute)
+	play, at := id.New(), time.Now()
+	f.report(play, m.Version, 95*time.Minute, at, false)
+	f.report(play, m.Version, 30*time.Minute, at.Add(time.Second), false)
+	if st := f.state(f.user, m.Work); !st.Resumable || st.PlayCount != 1 {
+		t.Fatalf("after rewind: %+v", st)
+	}
+	f.report(play, m.Version, 97*time.Minute, at.Add(2*time.Second), true)
+	if st := f.state(f.user, m.Work); st.Resumable || st.PositionMs != 0 || st.PlayCount != 1 {
+		t.Fatalf("after second finish: %+v", st)
+	}
+}
+
 func TestAPlayCountsOnce(t *testing.T) {
 	f := newFixture(t)
 	m := f.movie("Heat", 2*time.Hour)
@@ -331,6 +346,36 @@ func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 	if st := f.state(f.user, short); !st.Played {
 		t.Errorf("a 20-minute book 2 minutes from the end: %+v", st)
 	}
+}
+
+func TestLateFinishAfterRemovalKeepsLastVersion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		m := f.movie("Heat", 100*time.Minute)
+		earlier := time.Now()
+		time.Sleep(time.Second)
+		if err := f.s.RemoveFromContinue(ctx, f.viewer(), m.Work); err != nil {
+			t.Fatal(err)
+		}
+		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
+		if last, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
+			t.Fatalf("last version = %v, %v, want %v", last, err, m.Version)
+		}
+	})
+}
+
+func TestLateFinishCountsWithoutClearingNewerProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		m := f.movie("Heat", 100*time.Minute)
+		earlier := time.Now()
+		time.Sleep(time.Second)
+		f.report(id.New(), m.Version, 30*time.Minute, time.Now(), false)
+		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
+		if st := f.state(f.user, m.Work); st.PlayCount != 1 || !st.Resumable || st.PositionMs != (30*time.Minute).Milliseconds() {
+			t.Fatalf("late finish should count once and keep the 30m resume point: %+v", st)
+		}
+	})
 }
 
 func TestTwoClientsLatestWinsAndNoPlayIsLost(t *testing.T) {

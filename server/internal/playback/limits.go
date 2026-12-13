@@ -71,7 +71,7 @@ func (s *Service) checkStreamLimitLocked(user id.ID, limit int, exclude *play) e
 	}
 	var active []Play
 	for _, pl := range s.plays {
-		if pl.user == user && pl != exclude {
+		if pl.user == user && !pl.dormant && pl != exclude {
 			active = append(active, pl.infoLocked())
 		}
 	}

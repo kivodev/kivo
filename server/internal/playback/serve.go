@@ -23,9 +23,8 @@ import (
 // grant takes effect at the next request. Waking a dormant play enforces
 // the user's stream limit.
 func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
-	now := time.Now()
 	s.mu.Lock()
-	pl, wake := s.lookupLocked(sid, now)
+	pl, _ := s.lookupLocked(sid, time.Now())
 	s.mu.Unlock()
 	if pl == nil {
 		return nil, ErrNoPlay
@@ -40,18 +39,20 @@ func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
 	if ok, err := s.deps.Planner.Visible(ctx, v, pl.Work); err != nil || !ok {
 		return nil, ErrNoPlay
 	}
-	if !wake {
-		s.mu.Lock()
-		if s.plays[sid] == pl {
-			pl.seen = time.Now()
-			s.mu.Unlock()
-			return pl, nil
-		}
-		wake = s.dormant[sid] == pl
+	// Authorization may have overlapped a stop or an expiry sweep.
+	s.mu.Lock()
+	now := time.Now()
+	current, wake := s.lookupLocked(sid, now)
+	if current != pl {
 		s.mu.Unlock()
-		if !wake {
-			return nil, ErrNoPlay
-		}
+		return nil, ErrNoPlay
+	}
+	if !wake {
+		pl.seen = now
+	}
+	s.mu.Unlock()
+	if !wake {
+		return pl, nil
 	}
 	if err := s.wake(ctx, pl, false); err != nil {
 		return nil, err

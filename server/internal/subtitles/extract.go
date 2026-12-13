@@ -250,7 +250,7 @@ var ErrUnextractable = errors.New("subtitles can't be extracted")
 // the reason. A file that was deleted or is missing from disk has nothing
 // to prepare.
 func (s *Service) Prepare(ctx context.Context, file id.ID) error {
-	unlock, err := s.files.Lock(ctx, file)
+	unlock, err := s.extractions.Lock(ctx, file)
 	if err != nil {
 		return err
 	}
@@ -291,15 +291,18 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	var checkedComplete bool
-	switch settled.State {
-	case "failed":
+	if settled.State == "failed" {
 		return fmt.Errorf("%w: %s", ErrUnextractable, settled.Reason.String)
-	case "done":
-		if ok, err := s.complete(f.ID, f.Generation); ok || err != nil {
-			return err
+	}
+	complete, err := s.complete(f.ID, f.Generation)
+	if err != nil {
+		return err
+	}
+	if complete {
+		if settled.State == "done" {
+			return nil
 		}
-		checkedComplete = true
+		return s.settle(ctx, f, nil) // cache committed before the task recorded success
 	}
 	req := media.SubtitlesRequest{Path: f.Path()}
 	for _, t := range f.Tracks {
@@ -309,13 +312,6 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	}
 	if len(req.Tracks) == 0 {
 		return s.settle(ctx, f, nil) // nothing embedded to extract
-	}
-	if !checkedComplete {
-		if ok, err := s.complete(f.ID, f.Generation); err != nil {
-			return err
-		} else if ok {
-			return s.settle(ctx, f, nil)
-		}
 	}
 	if s.results.Has(f.ID, f.Generation) {
 		// The store lost some of its fonts, so extract the file again.
