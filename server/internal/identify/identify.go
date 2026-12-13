@@ -94,8 +94,7 @@ func New(db *store.DB, d Deps) *Identifier {
 // needs identifying. A file needs it when it is probed but not identified at
 // its generation. Scans identify their own newly probed files inline via
 // Scanned; this hidden task handles folders sent back by a refresh or edit,
-// and retries folders left pending after a provider outage or read error on
-// startup and each hour.
+// and picks up unfinished folders at startup.
 const (
 	TaskIdentifyMedia = "identify-media"
 	stepIdentify      = "identify"
@@ -165,7 +164,7 @@ func (i *Identifier) Scanned(ctx context.Context, lib catalog.Library) error {
 			wg.Go(func() {
 				defer func() { <-sem }()
 				if err := i.identifyFolder(ctx, file); err != nil && ctx.Err() == nil {
-					slog.WarnContext(ctx, "identify: folder left for a later pass", "file", file, "err", err)
+					slog.WarnContext(ctx, "identify: folder identification failed", "file", file, "err", err)
 				}
 				mu.Lock()
 				done++
@@ -224,7 +223,7 @@ func (i *Identifier) identifyFolder(ctx context.Context, file id.ID) error {
 	case errors.Is(err, errStale), errors.Is(err, catalog.ErrUnreachable):
 		return nil
 	case err != nil:
-		slog.WarnContext(ctx, "identify: folder left for a later pass", "file", f.RelPath, "err", err)
+		slog.WarnContext(ctx, "identify: folder identification failed", "file", f.RelPath, "err", err)
 		return nil
 	}
 	return i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {

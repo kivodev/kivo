@@ -17,10 +17,9 @@ import (
 )
 
 const (
-	tick             = time.Minute     // how often the schedule and the window are checked
-	recoveryInterval = time.Hour       // how often an on-demand task looks for pending items
-	noticeEvery      = 5 * time.Second // how often progress is published
-	countFor         = 5 * time.Second // how long a task's pending count is reused
+	tick        = time.Minute     // how often the schedule and the window are checked
+	noticeEvery = 5 * time.Second // how often progress is published
+	countFor    = 5 * time.Second // how long a task's pending count is reused
 )
 
 // Runner runs the tasks.

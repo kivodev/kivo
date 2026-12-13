@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -32,10 +31,13 @@ type item struct {
 
 // One loop per task owns dispatch. Only scheduled tasks have runs.
 func (r *Runner) itemLoop(ctx context.Context, t *task, wg *sync.WaitGroup) {
-	var recovery <-chan time.Time
 	if t.Schedule.kind == onDemand {
-		recovery = time.Tick(recoveryInterval)
-		r.recoverRequests(ctx, t)
+		ids, err := t.items.Pending(ctx)
+		if err != nil {
+			slog.ErrorContext(ctx, "tasks: load unfinished items", "task", t.Name, "err", err)
+		} else if len(ids) > 0 {
+			r.Enqueue(t.Name, ids...)
+		}
 	}
 	for ctx.Err() == nil {
 		it, open := r.nextWork(ctx, t)
@@ -55,35 +57,7 @@ func (r *Runner) itemLoop(ctx context.Context, t *task, wg *sync.WaitGroup) {
 		case <-ctx.Done():
 			return
 		case <-t.wake:
-		case <-recovery:
-			r.recoverRequests(ctx, t)
 		}
-	}
-}
-
-// The item loop cannot start another worker during the read. Ignore
-// workers already started, even if they finish before Pending returns.
-func (r *Runner) recoverRequests(ctx context.Context, t *task) {
-	w := t.items
-	r.mu.Lock()
-	busy := maps.Clone(w.busy)
-	r.mu.Unlock()
-	ids, err := w.Pending(ctx)
-	if err != nil {
-		slog.ErrorContext(ctx, "tasks: recover pending requests", "task", t.Name, "err", err)
-		return
-	}
-	r.mu.Lock()
-	before := len(w.queue.ids)
-	for _, i := range ids {
-		if busy[i] == nil {
-			w.queue.push(i)
-		}
-	}
-	added := len(w.queue.ids) > before
-	r.mu.Unlock()
-	if added {
-		r.changed()
 	}
 }
 
@@ -206,7 +180,7 @@ func (r *Runner) do(t *task, it *item) {
 	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
-		slog.Warn("tasks: item left for a later attempt", "task", t.Name, "item", it.id, "err", err)
+		slog.Warn("tasks: item failed", "task", t.Name, "item", it.id, "err", err)
 	}
 	t.signal()
 	r.changed()

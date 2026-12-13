@@ -576,35 +576,34 @@ func TestADownloadIsAskedForOnceItsRowCommits(t *testing.T) {
 		t.Fatalf("asked %v", got)
 	}
 
-	// The task's passes also see it as an item left to do.
+	// Startup will pick up the unfinished download.
 	if open, err := f.dl.q.OpenDownloads(ctx); err != nil || !slices.Equal(open, []id.ID{d.ID}) {
 		t.Fatalf("open downloads: %v %v", open, err)
 	}
 }
 
-func TestAnUnreadableFileIsTriedAgainBeforeItFails(t *testing.T) {
+func TestAnUnreadableFileCanBeRetried(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Media.Fail = media.ErrSourceUnreadable
 	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
-	for try := 1; try < downloadAttempts; try++ {
-		if err := f.dl.prepare(ctx, d.ID); !errors.Is(err, media.ErrSourceUnreadable) {
-			t.Fatalf("try %d: %v", try, err)
-		}
-		if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Queued {
-			t.Fatalf("waiting for a later pass after try %d: %+v", try, got)
-		}
-		if open, _ := f.dl.q.OpenDownloads(ctx); !slices.Contains(open, d.ID) {
-			t.Fatalf("not pending after try %d: %v", try, open)
-		}
-	}
 	if err := f.dl.prepare(ctx, d.ID); err != nil {
-		t.Fatalf("the last try: %v", err)
+		t.Fatal(err)
 	}
 	if got, _ := f.dl.Status(ctx, f.Caller, d.ID); got.State != Failed || got.Reason != delivery.RefuseSourceUnreadable {
-		t.Fatalf("after the last try: %+v", got)
+		t.Fatalf("after preparation: %+v", got)
 	}
 	if open, _ := f.dl.q.OpenDownloads(ctx); slices.Contains(open, d.ID) {
 		t.Fatalf("a failed download is still pending: %v", open)
+	}
+	f.Media.Fail = nil
+	if got, err := f.dl.Retry(ctx, f.Caller, f.Viewer, d.ID); err != nil || got.State != Queued {
+		t.Fatalf("retry: %+v, %v", got, err)
+	}
+	if err := f.dl.prepare(ctx, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.dl.Status(ctx, f.Caller, d.ID); err != nil || got.State != Ready {
+		t.Fatalf("after retry: %+v, %v", got, err)
 	}
 }
 

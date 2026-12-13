@@ -73,7 +73,7 @@ func (s Schedule) IsNightly() bool { return s.kind == nightly }
 var (
 	// OnDemand is the zero Schedule. The task has no runs. It does items
 	// when they are enqueued, and it also does any pending items it finds
-	// at startup and then each hour. Only Items can be on demand.
+	// at startup. Only Items can be on demand.
 	OnDemand = Schedule{}
 	// Nightly runs the task in the nightly maintenance window. A run begins
 	// when the window opens. If the server starts inside the window and no

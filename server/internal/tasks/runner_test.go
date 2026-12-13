@@ -223,44 +223,31 @@ func TestWindowReopensBetweenChecks(t *testing.T) {
 	})
 }
 
-func TestRecoveryDoesNotRepeatActiveRequests(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		f := newFeature(0, 70*time.Minute)
-		h := newHarness(t, Task{Name: "downloads", Work: f.items()})
-		h.start()
-		a, b := id.New(), id.New()
-		f.mu.Lock()
-		f.left = []id.ID{a, b}
-		f.mu.Unlock()
-		h.r.Enqueue("downloads", a, b)
-		sleep(61 * time.Minute)
-		if s := h.status("downloads"); len(s.Requests) != 1 || s.Requests[0].Count != 2 || s.Running || s.Last != nil {
-			t.Fatalf("during recovery: %+v", s)
-		}
-		sleep(90 * time.Minute)
-		if !slices.Equal(f.order, []id.ID{a, b}) || f.done() != 2 {
-			t.Fatalf("recovery replayed work: %v", f.order)
-		}
-	})
-}
-
-func TestOnDemandChecksAgainAfterAnHour(t *testing.T) {
+func TestOnDemandReadsPendingOnlyAtStartup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(0, time.Minute)
-		h := newHarness(t, Task{Name: "downloads", Work: f.items()})
-		h.start()
-		// Simulate a request saved in the feature's tables but never enqueued.
-		f.mu.Lock()
-		f.left = append(f.left, id.New())
-		f.mu.Unlock()
-		sleep(59 * time.Minute)
-		if f.done() != 0 || h.status("downloads").Requests != nil {
-			t.Fatal("on-demand work picked up before the hourly check")
+		w := f.items()
+		reads := 0
+		pending := w.Pending
+		w.Pending = func(ctx context.Context) ([]id.ID, error) {
+			reads++
+			return pending(ctx)
 		}
-		sleep(3 * time.Minute)
-		s := h.status("downloads")
-		if f.done() != 1 || s.Running || s.Last != nil || !s.Next.IsZero() {
-			t.Fatalf("hourly recovery should settle the item without a scheduled run: %+v", s)
+		h := newHarness(t, Task{Name: "downloads", Work: w})
+		h.start()
+		i := id.New()
+		f.mu.Lock()
+		f.left = []id.ID{i}
+		f.mu.Unlock()
+		sleep(3 * time.Hour)
+		if reads != 1 || f.done() != 0 {
+			t.Fatalf("after three hours: %d reads, %d finished", reads, f.done())
+		}
+		h.stop()
+		h.start()
+		sleep(2 * time.Minute)
+		if reads != 2 || f.done() != 1 {
+			t.Fatalf("after restart: %d reads, %d finished", reads, f.done())
 		}
 	})
 }
@@ -908,42 +895,25 @@ func TestUnwantedHasNoNextRun(t *testing.T) {
 	})
 }
 
-func TestRecoveryIgnoresWorkersThatFinishDuringRead(t *testing.T) {
+func TestStartupPreservesRequestsQueuedDuringRead(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		f := newFeature(0, 61*time.Minute)
+		f := newFeature(2, time.Minute)
+		a, b := f.left[0], f.left[1]
 		w := f.items()
-		pending := w.Pending
-		w.Pending = func(ctx context.Context) ([]id.ID, error) {
-			ids, err := pending(ctx)
-			if len(ids) > 0 {
-				time.Sleep(2 * time.Minute)
-			}
-			return ids, err
+		release := make(chan struct{})
+		w.Pending = func(context.Context) ([]id.ID, error) {
+			<-release
+			return []id.ID{a, b}, nil
 		}
 		h := newHarness(t, Task{Name: "downloads", Work: w})
 		h.start()
-		i := id.New()
-		f.mu.Lock()
-		f.left = []id.ID{i}
-		f.mu.Unlock()
-		h.r.Enqueue("downloads", i)
-		sleep(63 * time.Minute)
-		if len(f.order) != 1 || f.done() != 1 {
-			t.Fatalf("stale recovery replayed %v", f.order)
+		h.r.Enqueue("downloads", b)
+		close(release)
+		sleep(3 * time.Minute)
+		if !slices.Equal(f.order, []id.ID{b, a}) {
+			t.Fatalf("got %v, want queued request first and no duplicates", f.order)
 		}
 	})
-}
-
-func TestRecoveryCountsEachOutstandingItemOnce(t *testing.T) {
-	queued, working, waiting := id.New(), id.New(), id.New()
-	w := items{busy: map[id.ID]*item{working: {id: working, direct: true}}}
-	w.queue.push(queued)
-	w.Pending = func(context.Context) ([]id.ID, error) { return []id.ID{working, queued, waiting}, nil }
-	r := Runner{bus: events.NewBus()}
-	r.recoverRequests(context.Background(), &task{items: &w})
-	if got := w.batchLocked(); len(got) != 1 || got[0].Count != 3 || !slices.Equal(w.queue.ids, []id.ID{queued, waiting}) {
-		t.Fatalf("got %+v, queue %v, want three outstanding items", got, w.queue.ids)
-	}
 }
 
 func TestOnDemandDoesWhatItFindsAtStartup(t *testing.T) {
