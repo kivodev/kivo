@@ -1514,3 +1514,31 @@ func TestStopRequestsAndRunIndependently(t *testing.T) {
 		})
 	}
 }
+
+// A direct item can be the entire backlog. Stopping its request must
+// release it to the run even for tasks with only a single Do function.
+func TestRunKeepsPendingItemWhenRequestStops(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFeature(1, time.Minute)
+		h := newHarness(t, f.task("previews"))
+		h.window(6, 2)
+		h.start()
+		ctx := context.Background()
+		h.r.Enqueue("previews", f.left[0])
+		synctest.Wait()
+		if err := h.r.Start(ctx, "previews"); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if s := h.status("previews"); !s.Running || s.Requests == nil {
+			t.Fatal("the run ended before the direct request settled")
+		}
+		if err := h.r.StopRequests(ctx, "previews"); err != nil {
+			t.Fatal(err)
+		}
+		sleep(2 * time.Minute)
+		if s := h.status("previews"); f.done() != 1 || s.Last == nil || s.Last.Summary != "1 done" {
+			t.Fatalf("expected the run to finish the item, got %+v", s.Last)
+		}
+	})
+}

@@ -135,13 +135,13 @@ func (w *items) takeLocked(p *pass) *item {
 	// prefix (bounded by the worker limit) when taking an item past it.
 	for n := 0; n < len(p.remaining); {
 		i := p.remaining[n]
-		if w.DoRequested != nil && w.busy[i] != nil && !p.skip[i] {
+		if w.busy[i] != nil && !p.skip[i] {
 			n++
 			continue
 		}
 		copy(p.remaining[1:n+1], p.remaining[:n])
 		p.remaining = p.remaining[1:]
-		if !p.skip[i] && w.busy[i] == nil {
+		if !p.skip[i] {
 			return &item{id: i, pass: p}
 		}
 	}
@@ -149,8 +149,8 @@ func (w *items) takeLocked(p *pass) *item {
 }
 
 // refillLocked sets a pass's next list from what Pending read, less the
-// items already attempted or claimed in full. If nothing new is
-// left, the pass ends and so does the run, which refillLocked returns.
+// items attempted or stopped in this pass. A queued or running request
+// may still be cancelled, so it only counts once it settles.
 func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 	w := t.items
 	if w.pass != p {
@@ -161,9 +161,7 @@ func (r *Runner) refillLocked(t *task, p *pass, list []id.ID, err error) *run {
 		w.endPassLocked() // a later tick begins another pass
 		return nil
 	}
-	list = slices.DeleteFunc(list, func(i id.ID) bool {
-		return p.skip[i] || (w.DoRequested == nil && (w.busy[i] != nil || w.queue.present[i]))
-	})
+	list = slices.DeleteFunc(list, func(i id.ID) bool { return p.skip[i] })
 	if len(list) == 0 {
 		w.endPassLocked()
 		return t.endOpenLocked()
