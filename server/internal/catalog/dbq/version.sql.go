@@ -14,15 +14,17 @@ import (
 
 const ancestors = `-- name: Ancestors :many
 WITH RECURSIVE up (id, parent_id) AS (
-  SELECT w.id, w.parent_id FROM work w WHERE w.id = ?1
-  UNION ALL
+  SELECT w.id, w.parent_id FROM work w
+  WHERE w.id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+  UNION
   SELECT w.id, w.parent_id FROM work w JOIN up ON w.id = up.parent_id
 )
 SELECT id FROM up
 `
 
-func (q *Queries) Ancestors(ctx context.Context, workID id.ID) ([]id.ID, error) {
-	rows, err := q.db.QueryContext(ctx, ancestors, workID)
+// UNION visits each surviving work and shared ancestor only once.
+func (q *Queries) Ancestors(ctx context.Context, ids string) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, ancestors, ids)
 	if err != nil {
 		return nil, err
 	}

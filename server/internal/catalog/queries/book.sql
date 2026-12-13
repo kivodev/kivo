@@ -58,7 +58,7 @@ SELECT id FROM person WHERE name = @name AND id <> @other ORDER BY rid LIMIT 1;
 -- name: MovePersonExternalIDs :exec
 -- A merged person's IDs move to the person they're merged into, unless
 -- that person has the same one.
-UPDATE OR IGNORE person_external_id SET person_id = @into WHERE person_id = @from;
+UPDATE OR IGNORE person_external_id SET person_id = @into WHERE person_id = @source;
 
 -- name: RenamePerson :exec
 UPDATE person SET name = @name, sort_name = @sort_name WHERE id = @id;
@@ -72,17 +72,22 @@ UPDATE person SET overview = @overview WHERE id = @id;
 SELECT DISTINCT c.work_id, c.role, w.kind FROM credit c JOIN work w ON w.id = c.work_id
 WHERE c.person_id = @person_id ORDER BY c.work_id, c.role;
 
--- name: PersonRoleCredits :many
-SELECT ord FROM credit WHERE work_id = @work_id AND role = @role AND person_id = @person_id ORDER BY ord;
+-- name: DropDuplicateCredits :exec
+-- Keep the destination's credit for each role, or the first source credit.
+DELETE FROM credit WHERE credit.person_id = @from AND EXISTS (
+  SELECT 1 FROM credit other WHERE other.work_id = credit.work_id AND other.role = credit.role
+    AND (other.person_id = @into OR (other.person_id = @from AND other.ord < credit.ord))
+);
 
--- name: CreditedAs :one
-SELECT EXISTS (SELECT 1 FROM credit WHERE work_id = @work_id AND role = @role AND person_id = @person_id);
+-- name: MoveCredits :exec
+UPDATE credit SET person_id = @into WHERE person_id = @source;
 
--- name: DeleteCredit :exec
-DELETE FROM credit WHERE work_id = @work_id AND role = @role AND ord = @ord;
-
--- name: MoveCredit :exec
-UPDATE credit SET person_id = @person_id WHERE work_id = @work_id AND role = @role AND ord = @ord;
+-- name: RefreshCreatorSort :many
+-- A name change affects only the first author's sort key in the library.
+UPDATE work_library SET creator_sort = (SELECT k.creator_sort FROM work_browse_keys k WHERE k.work_id = work_library.work_id)
+WHERE work_id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids))
+  AND creator_sort <> (SELECT k.creator_sort FROM work_browse_keys k WHERE k.work_id = work_library.work_id)
+RETURNING library_id;
 
 -- name: DeletePerson :exec
 -- Only once nothing credits them.
@@ -91,12 +96,13 @@ DELETE FROM person WHERE id = @id AND NOT EXISTS (SELECT 1 FROM credit c WHERE c
 -- name: RenameSeries :exec
 UPDATE book_series SET name = @name, sort_name = @sort_name WHERE id = @id;
 
--- name: SeriesMemberships :many
-SELECT work_id, position_label, position_num, is_primary FROM book_series_book WHERE series_id = @series_id ORDER BY work_id;
+-- name: SeriesBooks :many
+SELECT work_id FROM book_series_book WHERE series_id = @series_id;
 
--- name: InSeries :one
-SELECT EXISTS (SELECT 1 FROM book_series_book WHERE series_id = @series_id AND work_id = @work_id);
+-- name: MoveSeriesBooks :exec
+-- Keep the destination's position for books already in both series.
+UPDATE OR IGNORE book_series_book SET series_id = @into WHERE series_id = @source;
 
--- name: LeaveOneSeries :exec
-DELETE FROM book_series_book WHERE series_id = @series_id AND work_id = @work_id;
-
+-- name: DeleteSeries :exec
+-- Deleting the source also removes any overlapping memberships left there.
+DELETE FROM book_series WHERE id = @id;

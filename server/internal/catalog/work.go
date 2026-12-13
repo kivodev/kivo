@@ -176,7 +176,7 @@ func insertWork(ctx context.Context, tx *store.Tx, in WorkInput) (id.ID, error) 
 	if err := addExternalIDs(ctx, q, work, in.ExternalIDs); err != nil {
 		return id.ID{}, err
 	}
-	if err := reindex(ctx, tx, work); err != nil {
+	if err := reindexSearch(ctx, tx, work); err != nil {
 		return id.ID{}, err
 	}
 	return work, nil
@@ -272,7 +272,7 @@ func (b *Batch) Unmatch(ctx context.Context, work id.ID, title string, year int)
 	if title == "" {
 		return fmt.Errorf("%w: a work needs a title", ErrInvalid)
 	}
-	q := b.q()
+	q := b.q
 	if _, err := rootRow(ctx, q, work, "can be unmatched"); err != nil {
 		return err
 	}
@@ -280,24 +280,8 @@ func (b *Batch) Unmatch(ctx context.Context, work id.ID, title string, year int)
 	if err != nil {
 		return err
 	}
-	var all []id.ID
 	for _, r := range rows {
-		p := dbq.ResetWorkParams{ID: r.ID, Title: title, Year: nullInt(year), Provisional: true, Locked: true}
-		switch {
-		case WorkKind(r.Kind) == KindSeason:
-			p.Title, p.Year, p.Provisional, p.Locked = "Season "+strconv.Itoa(int(r.Number.Int64)), sql.NullInt64{}, false, false
-			if r.Number.Int64 == 0 {
-				p.Title = "Specials"
-			}
-		case WorkKind(r.Kind) == KindEpisode:
-			// An episode named by date keeps its date. Any other is named by its number.
-			p.Title, p.Year, p.ReleaseDate, p.Locked = r.Title, sql.NullInt64{}, r.ReleaseDate, false
-			if r.Number.Valid {
-				p.Title, p.ReleaseDate = "Episode "+strconv.Itoa(int(r.Number.Int64)), sql.NullString{}
-			}
-		}
-		p.SortTitle = SortTitle(p.Title)
-		if err := q.ResetWork(ctx, p); err != nil {
+		if err := q.ResetWork(ctx, unmatchedWork(r, title, year)); err != nil {
 			return err
 		}
 		for _, clear := range []func(context.Context, id.ID) error{
@@ -308,12 +292,37 @@ func (b *Batch) Unmatch(ctx context.Context, work id.ID, title string, year int)
 				return err
 			}
 		}
-		if err := reindex(ctx, b.tx, r.ID); err != nil {
+		if err := reindexSearch(ctx, b.tx, r.ID); err != nil {
 			return err
 		}
-		all = append(all, r.ID)
+		b.works = append(b.works, r.ID)
 	}
-	return b.add(ctx, q, all)
+	return nil
+}
+
+// unmatchedWork restores the file title for a root and the numbering for
+// its children. An episode identified by air date keeps that date and title.
+func unmatchedWork(r dbq.UnmatchTargetsRow, title string, year int) dbq.ResetWorkParams {
+	p := dbq.ResetWorkParams{ID: r.ID}
+	switch WorkKind(r.Kind) {
+	case KindSeason:
+		p.Title = "Specials"
+		if r.Number.Int64 != 0 {
+			p.Title = "Season " + strconv.FormatInt(r.Number.Int64, 10)
+		}
+	case KindEpisode:
+		p.Provisional = true
+		if r.Number.Valid {
+			p.Title = "Episode " + strconv.FormatInt(r.Number.Int64, 10)
+		} else {
+			p.Title, p.ReleaseDate = r.Title, r.ReleaseDate
+		}
+	default:
+		p.Title, p.Year = title, nullInt(year)
+		p.Provisional, p.Locked = true, true
+	}
+	p.SortTitle = SortTitle(p.Title)
+	return p
 }
 
 // Describe makes a movie or series into the root work a match describes, in
@@ -328,7 +337,7 @@ func (b *Batch) Unmatch(ctx context.Context, work id.ID, title string, year int)
 // match revision under it is bumped, so work in flight for the old
 // description is dropped.
 func (b *Batch) Describe(ctx context.Context, work id.ID, x ExternalID, title string, year int, lock bool) error {
-	q := b.q()
+	q := b.q
 	cur, err := rootRow(ctx, q, work, "is described by a match")
 	if err != nil {
 		return err
@@ -342,10 +351,11 @@ func (b *Batch) Describe(ctx context.Context, work id.ID, x ExternalID, title st
 	if err := q.BumpTreeMatchRev(ctx, work); err != nil {
 		return err
 	}
-	if err := reindex(ctx, b.tx, work); err != nil {
+	if err := reindexSearch(ctx, b.tx, work); err != nil {
 		return err
 	}
-	return b.add(ctx, q, []id.ID{work}) // its sort title is copied to work_library
+	b.works = append(b.works, work) // its sort title is copied to work_library
+	return nil
 }
 
 // rootRow returns a movie's or series' row. Any other work is ErrInvalid,
@@ -386,11 +396,8 @@ func replaceExternalIDs(ctx context.Context, q *dbq.Queries, work id.ID, x Exter
 func described(cur dbq.Work, title string, year int, lock bool) dbq.DescribeWorkParams {
 	locked := lockedFields(cur)
 	p := dbq.DescribeWorkParams{ID: cur.ID, Title: cur.Title, SortTitle: cur.SortTitle, Year: cur.Year, Locked: lock}
-	if title != "" && !slices.Contains(locked, FieldTitle) {
-		p.Title = title
-		if !slices.Contains(locked, FieldSortTitle) {
-			p.SortTitle = SortTitle(title)
-		}
+	if !slices.Contains(locked, FieldTitle) {
+		p.Title, p.SortTitle = updatedTitles(cur, title, locked)
 	}
 	if !slices.Contains(locked, FieldYear) {
 		p.Year = nullInt(year)
@@ -462,7 +469,7 @@ func (c *Catalog) SetEdition(ctx context.Context, tx *store.Tx, movie id.ID, lab
 // Episodes are keyed by their provider ID, so a new ordering moves them
 // rather than swapping works. Their watch state moves with them.
 func (b *Batch) MoveEpisode(ctx context.Context, episode, season id.ID, number int) error {
-	q := b.q()
+	q := b.q
 	ep, err := q.GetWork(ctx, episode)
 	if err != nil {
 		return notFound(err)
@@ -478,7 +485,8 @@ func (b *Batch) MoveEpisode(ctx context.Context, episode, season id.ID, number i
 	if err != nil {
 		return err
 	}
-	return b.add(ctx, q, []id.ID{ep.ParentID, episode}) // the season it left, and its new one
+	b.works = append(b.works, ep.ParentID, episode)
+	return nil
 }
 
 // DeleteEmptyWorks deletes one batch of works that have no version or

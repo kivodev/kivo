@@ -12,69 +12,43 @@ import (
 	"github.com/mmcdole/kivo/internal/store"
 )
 
-// Batch groups one transaction's catalog writes that change which works are
-// available. Each work they touch has its work_library row rebuilt once,
-// when the batch ends, rather than after every write. Otherwise a write
-// that moves every episode of a series would rebuild the series once per
-// episode. The ancestors a work had when it was touched are rebuilt too,
-// so an episode merged away before the batch ends still has its old season
-// and series rebuilt.
+// Batch defers work_library updates until the transaction's catalog writes
+// are done. A move or merge must include the old parent, since the final
+// tree no longer links it to the episode.
 type Batch struct {
-	c     *Catalog
 	tx    *store.Tx
-	seen  map[id.ID]bool
+	q     *dbq.Queries
 	works []id.ID
 }
 
-// Batch runs fn with a batch on tx, then flushes it.
+// Batch rebuilds each affected work and its ancestors once after fn succeeds.
 func (c *Catalog) Batch(ctx context.Context, tx *store.Tx, fn func(*Batch) error) error {
-	b := &Batch{c: c, tx: tx, seen: map[id.ID]bool{}}
+	b := &Batch{tx: tx, q: dbq.New(tx)}
 	if err := fn(b); err != nil {
 		return err
 	}
-	if err := b.flush(ctx); err != nil {
+	if err := c.refreshLibraries(ctx, tx, b.works); err != nil {
 		return fmt.Errorf("rebuild work libraries: %w", err)
 	}
 	return nil
 }
 
-func (b *Batch) q() *dbq.Queries { return dbq.New(b.tx) }
-
-// flush rebuilds the work_library rows of the works the batch touched.
-func (b *Batch) flush(ctx context.Context) error {
-	for _, w := range b.works {
-		if err := b.c.rebuildWork(ctx, b.tx, w); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// add collects works and their ancestors for the flush.
-func (b *Batch) add(ctx context.Context, q *dbq.Queries, works []id.ID) error {
-	for _, w := range works {
-		up, err := q.Ancestors(ctx, w)
-		if err != nil {
-			return err
-		}
-		for _, a := range up {
-			if !b.seen[a] {
-				b.seen[a] = true
-				b.works = append(b.works, a)
-			}
-		}
-	}
-	return nil
-}
-
-// refreshLibraries rebuilds work_library for works and their ancestors
-// right away. It is for a write outside a batch.
+// refreshLibraries resolves the affected works together, so episodes of
+// the same season share one lookup and one rebuild of their season and series.
 func (c *Catalog) refreshLibraries(ctx context.Context, tx *store.Tx, works []id.ID) error {
-	b := &Batch{c: c, tx: tx, seen: map[id.ID]bool{}}
-	if err := b.add(ctx, b.q(), works); err != nil {
+	if len(works) == 0 {
+		return nil
+	}
+	affected, err := dbq.New(tx).Ancestors(ctx, id.Set(works...))
+	if err != nil {
 		return err
 	}
-	return b.flush(ctx)
+	for _, w := range affected {
+		if err := c.rebuildWork(ctx, tx, w); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // rebuildWork rebuilds one work's work_library row from its descendants.

@@ -82,7 +82,7 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 	if len(in.Parts) == 0 || len(in.Works) == 0 || hasDuplicates(in.Parts) || hasDuplicates(in.Works) {
 		return id.ID{}, fmt.Errorf("%w: a version needs distinct parts and works", ErrInvalid)
 	}
-	q := b.q()
+	q := b.q
 	if err := readd(ctx, q, in.Works); err != nil {
 		return id.ID{}, err
 	}
@@ -138,9 +138,7 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 	if err := setWorks(ctx, q, v, in.Works); err != nil {
 		return id.ID{}, err
 	}
-	if err := b.add(ctx, q, affected); err != nil {
-		return id.ID{}, err
-	}
+	b.works = append(b.works, affected...)
 	return v, nil
 }
 
@@ -222,7 +220,7 @@ func (b *Batch) ReassignVersion(ctx context.Context, v id.ID, works []id.ID) (Re
 	if len(works) == 0 || hasDuplicates(works) {
 		return Reassignment{}, fmt.Errorf("%w: a version needs distinct works", ErrInvalid)
 	}
-	q := b.q()
+	q := b.q
 	from, err := q.VersionWorks(ctx, v)
 	if err != nil {
 		return Reassignment{}, err
@@ -262,16 +260,14 @@ func (b *Batch) ReassignVersion(ctx context.Context, v id.ID, works []id.ID) (Re
 		}
 		r.Moves = append(r.Moves, m)
 	}
-	if err := b.add(ctx, q, all); err != nil {
-		return Reassignment{}, err
-	}
+	b.works = append(b.works, all...)
 	return r, nil
 }
 
 // SetVersionEdition labels a version with the cut its files' edition tag
 // names. An empty label clears it.
 func (b *Batch) SetVersionEdition(ctx context.Context, v id.ID, label string) error {
-	return b.q().SetVersionEdition(ctx, dbq.SetVersionEditionParams{ID: v, Edition: nullString(label)})
+	return b.q.SetVersionEdition(ctx, dbq.SetVersionEditionParams{ID: v, Edition: nullString(label)})
 }
 
 // MergeEpisode folds an episode into the episode of the same series that
@@ -280,7 +276,7 @@ func (b *Batch) SetVersionEdition(ctx context.Context, v id.ID, label string) er
 // episode or one left from the series' previous match. userstate moves its
 // watch state first, in the same transaction.
 func (b *Batch) MergeEpisode(ctx context.Context, from, into id.ID) error {
-	q := b.q()
+	q := b.q
 	f, err := episodesOfOneSeries(ctx, q, from, into)
 	if err != nil {
 		return err
@@ -303,16 +299,14 @@ func (b *Batch) MergeEpisode(ctx context.Context, from, into id.ID) error {
 	if err := unindex(ctx, b.tx, f.Rid); err != nil {
 		return err
 	}
-	if err := b.add(ctx, q, []id.ID{f.ParentID}); err != nil { // the season from leaves
-		return err
-	}
 	if err := q.DeleteWork(ctx, from); err != nil {
 		return err
 	}
 	if err := q.BumpMatchRev(ctx, id.Set(into)); err != nil {
 		return err
 	}
-	return b.add(ctx, q, []id.ID{into})
+	b.works = append(b.works, f.ParentID, into)
+	return nil
 }
 
 // episodesOfOneSeries returns from's work when from and into are two
