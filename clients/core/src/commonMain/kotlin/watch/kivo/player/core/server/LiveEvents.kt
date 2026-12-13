@@ -154,7 +154,7 @@ internal sealed interface Invalidation {
     data class WorkChanged(val workId: String) : Invalidation
 
     /** The user's state for these works changed, here or on another client: played and progress, and the Continue rows. */
-    data class UserStateChanged(val workIds: List<String>) : Invalidation
+    data class UserStateChanged(val workIds: Set<String>) : Invalidation
 
     /** The user's play was stopped by an admin or another client, or expired, with the admin's [message] to the viewer if there is one. */
     data class PlayEnded(val playId: String, val message: String? = null) : Invalidation
@@ -188,7 +188,7 @@ internal fun invalidationOf(message: EventStreamMessage): Invalidation? = when (
 private fun invalidationOf(event: EventMessage): Invalidation? = when (event.kind) {
     "libraryChanged" -> Invalidation.LibraryChanged(event.libraryIds.orEmpty())
     "workChanged" -> event.workId?.let { Invalidation.WorkChanged(it) }
-    "userStateChanged" -> Invalidation.UserStateChanged(event.workIds.orEmpty())
+    "userStateChanged" -> Invalidation.UserStateChanged(event.workIds.orEmpty().toSet())
     "playEnded" -> event.playId?.let { Invalidation.PlayEnded(it, event.message) }
     "downloadsChanged" -> Invalidation.DownloadsChanged
     "homeChanged" -> Invalidation.HomeChanged

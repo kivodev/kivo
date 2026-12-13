@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.server.Invalidation
 
 /**
@@ -26,3 +27,21 @@ internal fun <T> refreshing(
     }
     for (signal in stale) send(fetch())
 }
+
+/** An episode event omits its parents. Keep their counts and Next Up fresh,
+ * including when the first read has yet to tell us the kind of work. */
+internal fun Invalidation.affectsWork(id: String, kind: WorkKind?, nextUpId: String?) = when (this) {
+    is Invalidation.UserStateChanged -> kind == null || kind == WorkKind.Series || kind == WorkKind.Season || id in workIds
+    is Invalidation.WorkChanged -> workId == id || workId == nextUpId
+    Invalidation.Everything, Invalidation.ListsChanged -> true
+    else -> false
+}
+
+/** Pages made up of works, including their order and watched counts. */
+internal fun Invalidation.affectsCatalog(libraryId: String? = null) = when (this) {
+    is Invalidation.LibraryChanged -> libraryId == null || libraryId in libraryIds
+    is Invalidation.WorkChanged, is Invalidation.UserStateChanged, Invalidation.Everything -> true
+    else -> false
+}
+
+internal fun Invalidation.affectsLists() = this == Invalidation.ListsChanged || affectsCatalog()

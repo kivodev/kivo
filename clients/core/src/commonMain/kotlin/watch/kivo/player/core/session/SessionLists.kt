@@ -40,7 +40,7 @@ class SessionLists internal constructor(
     /** The user's lists, My List first, read again as they change; [previews] also fills each list's first works and counts each smart list. */
     @DefaultArgumentInterop.Enabled
     fun all(previews: Boolean = false): Flow<Load<List<WorkList>>> = connection.reachability.load(
-        refreshing(invalidations, ::listsMayChange) {
+        refreshing(invalidations, Invalidation::affectsLists) {
             connection.works.listLists(previews = previews.takeIf { it }).result().items
         }.onEach { lists -> lists.forEach { seen.read(it.items.orEmpty()) } },
     )
@@ -55,7 +55,7 @@ class SessionLists internal constructor(
             val page = listPage(listId, offset, limit, kinds)
             GridPage(page.items.map(GridItem::Work), page.total, page.letters)
         },
-        changes = invalidations.filter(::listsMayChange).map { },
+        changes = invalidations.filter(Invalidation::affectsLists).map { },
         reachability = connection.reachability,
         known = seen,
         key = "list $listId $kinds",
@@ -98,14 +98,11 @@ class SessionLists internal constructor(
 
     @Throws(CancellationException::class)
     suspend fun add(listId: String, workId: String): Done<Unit> =
-        done { connection.works.addListWork(listId, ListWorkAdd(workId)).check().also { seen.forgetWork(workId) } }
+        done { connection.works.addListWork(listId, ListWorkAdd(workId)).check().also { seen.forget(Invalidation.ListsChanged) } }
 
     @Throws(CancellationException::class)
     suspend fun remove(listId: String, workId: String): Done<Unit> =
-        done { connection.works.removeListWork(listId, workId).check().also { seen.forgetWork(workId) } }
-
-    private fun listsMayChange(invalidation: Invalidation) =
-        invalidation !is Invalidation.PlayEnded && invalidation != Invalidation.DownloadsChanged && invalidation != Invalidation.HomeChanged
+        done { connection.works.removeListWork(listId, workId).check().also { seen.forget(Invalidation.ListsChanged) } }
 }
 
 /** The most works the server gives in a page. */

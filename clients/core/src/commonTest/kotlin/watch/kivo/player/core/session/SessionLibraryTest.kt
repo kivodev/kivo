@@ -21,6 +21,7 @@ import watch.kivo.player.api.models.Rule
 import watch.kivo.player.api.models.RuleGroup
 import watch.kivo.player.api.models.RuleGroupMatch
 import watch.kivo.player.api.models.SortKey
+import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkFieldValue
 import watch.kivo.player.api.models.WorkFieldValueList
 import watch.kivo.player.api.models.WorkImages
@@ -97,6 +98,31 @@ class SessionLibraryTest {
     }
 
     @Test
+    fun anOpenMovieIgnoresOtherWorksButRefreshesItsOwnStateAndLists() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        server.on("GET", "/api/v1/works/m") {
+            json(WorkDetail.serializer(), WorkDetail(
+                id = "m", kind = WorkKind.Movie, title = "Dune", matchState = MatchState.Matched, available = true,
+                images = WorkImages(), genres = emptyList(), studios = emptyList(), credits = emptyList(),
+                externalIds = emptyList(), versions = emptyList(), extras = emptyList(), collections = emptyList(),
+            ))
+        }
+        val events = MutableSharedFlow<Invalidation>()
+        val library = library(server, events)
+        backgroundScope.launch { library.work("m").collect { } }
+        runCurrent()
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
+        runCurrent()
+        assertEquals(1, server.seen.size)
+
+        events.emit(Invalidation.UserStateChanged(setOf("m")))
+        runCurrent()
+        events.emit(Invalidation.ListsChanged)
+        runCurrent()
+        assertEquals(3, server.seen.size)
+    }
+
+    @Test
     fun aCollectionAndAWorksChildrenAreTheirOwnReads() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
         server.on("GET", "/api/v1/collections/c1") { json(Collection.serializer(), Collection("c1", "Dune Collection", WorkImages(), emptyList(), CollectionSource.Provider)) }
@@ -110,7 +136,7 @@ class SessionLibraryTest {
         assertEquals("Dune Collection", collections.single().name)
         assertEquals(listOf("/api/v1/collections/c1", "/api/v1/works/s1/children"), server.seen.map { it.path }.sorted())
 
-        invalidations.emit(Invalidation.UserStateChanged(listOf("w1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(2, collections.size, "a played mark refetches the page")
     }
@@ -132,7 +158,7 @@ class SessionLibraryTest {
 
         invalidations.emit(Invalidation.PlayEnded("x"))
         runCurrent()
-        invalidations.emit(Invalidation.UserStateChanged(listOf("b1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("b1")))
         runCurrent()
         assertEquals(2, people.size, "a book's played mark refetches the page")
         assertEquals(2, series.size)
@@ -241,7 +267,7 @@ class SessionLibraryTest {
         runCurrent()
         invalidations.emit(Invalidation.LibraryChanged(listOf("l2")))
         invalidations.emit(Invalidation.LibraryChanged(listOf("l1", "l2")))
-        invalidations.emit(Invalidation.UserStateChanged(listOf("w1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(2, changes)
     }
@@ -320,7 +346,7 @@ class SessionLibraryTest {
             server.seen.map { it.path to it.query }.toSet(),
         )
         invalidations.emit(Invalidation.LibraryChanged(listOf("l2")))
-        invalidations.emit(Invalidation.UserStateChanged(listOf("w1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(1, read.size, "another library's change and a played mark leave them")
         invalidations.emit(Invalidation.LibraryChanged(listOf("l1")))

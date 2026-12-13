@@ -25,7 +25,7 @@ class SessionHome internal constructor(
     /** The full feed seeds detail pages. A single row kind is also available for Watch Next. */
     @DefaultArgumentInterop.Enabled
     fun feed(kind: HomeRowKind? = null): Flow<Load<Home>> = connection.reachability.load(
-        refreshing(invalidations, { it !is Invalidation.PlayEnded && it != Invalidation.DownloadsChanged }) {
+        refreshing(invalidations, { it == Invalidation.HomeChanged || it.affectsLists() }) {
             connection.works.getHome(kind?.let { listOf(it) }).result()
         }.onEach { if (kind == null) seen.read(it) },
     )

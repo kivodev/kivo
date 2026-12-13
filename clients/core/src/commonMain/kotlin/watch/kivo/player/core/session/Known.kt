@@ -119,49 +119,30 @@ internal class Known {
         read(bookSeries.items)
     }
 
-    /** Drops cached summaries and pages that [invalidation] made stale. */
-    fun forget(invalidation: Invalidation) {
-        when (invalidation) {
+    /** Drop the same data that an open page would read again. */
+    fun forget(change: Invalidation) {
+        if (change.affectsCatalog()) {
+            people.clear()
+            series.clear()
+            collections.clear()
+            gridStarts.clear()
+        }
+        when (change) {
             Invalidation.Everything -> {
                 summaries.clear()
                 works.clear()
-                people.clear()
-                series.clear()
-                collections.clear()
                 collectionCards.clear()
-                gridStarts.clear()
             }
-            is Invalidation.WorkChanged -> forgetWork(invalidation.workId)
-            is Invalidation.UserStateChanged -> {
-                for (id in invalidation.workIds) {
-                    works.remove(id)
-                    summaries.remove(id)
-                }
-                // An episode's played state can change its series' nextUp and counts.
-                works.removeWhere { _, detail -> detail.series != null }
-                collections.clear()
-                people.clear()
-                series.clear()
+            is Invalidation.UserStateChanged, is Invalidation.WorkChanged -> {
+                works.removeWhere { id, work -> change.affectsWork(id, work.kind, work.series?.nextUp?.id) }
+                summaries.removeWhere { id, work -> change.affectsWork(id, work.kind, work.series?.nextUp?.id) }
             }
             Invalidation.ListsChanged -> {
                 works.clear()
                 gridStarts.removeWhere { key, _ -> key.startsWith("list ") }
             }
-            is Invalidation.LibraryChanged -> {
-                gridStarts.clear()
-                collections.clear()
-                people.clear()
-                series.clear()
-            }
-            Invalidation.HomeChanged, Invalidation.DownloadsChanged, is Invalidation.PlayEnded -> Unit
+            else -> Unit
         }
-    }
-
-    /** Drops cached detail and summary for [id], plus cached series pages whose nextUp may have shifted. */
-    fun forgetWork(id: String) {
-        works.remove(id)
-        summaries.remove(id)
-        works.removeWhere { _, detail -> detail.series != null }
     }
 
     /** Keeps names, each with the picture it was last seen with when this read has none. */
@@ -199,10 +180,6 @@ private class Recent<V : Any>(private val capacity: Int) {
             oldest.next()
             oldest.remove()
         }
-    }
-
-    fun remove(id: String) {
-        values.remove(id)
     }
 
     fun removeWhere(predicate: (String, V) -> Boolean) {

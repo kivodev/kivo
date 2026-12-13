@@ -90,16 +90,13 @@ class SessionLibrary internal constructor(
 
     /** A work's page; as read earlier in the session at once, when it was. */
     fun work(id: String): Flow<Load<WorkDetail>> = flow {
-        val cached = seen.work(id)
-        // An episode's event names only the episode, but can change its series' Next Up.
-        // Keep events during the initial read until we know what this page shows.
-        var mayBeSeries = cached == null || cached.series != null
+        var current = seen.work(id)
         val stream = refreshing(invalidations, {
-            it.concerns(id) || it == Invalidation.ListsChanged || (mayBeSeries && it is Invalidation.UserStateChanged)
+            it.affectsWork(id, current?.kind, current?.series?.nextUp?.id)
         }) {
-            connection.works.getWork(id).result().also { mayBeSeries = it.series != null }
+            connection.works.getWork(id).result().also { current = it }
         }.onEach(seen::read)
-        emitAll(reachability.load(stream, cached))
+        emitAll(reachability.load(stream, current))
     }
 
     /**
@@ -120,7 +117,7 @@ class SessionLibrary internal constructor(
 
     /** A person's page, for a search result, a credit or an author of a library's. */
     fun person(id: String): Flow<Load<Person>> = flow {
-        val stream = refreshing(invalidations, { it.touchesBooks() }) {
+        val stream = refreshing(invalidations, { it.affectsCatalog() }) {
             connection.works.getPerson(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.person(id)))
@@ -128,7 +125,7 @@ class SessionLibrary internal constructor(
 
     /** A book series' page, for a book's series or a library's. */
     fun bookSeries(id: String): Flow<Load<BookSeries>> = flow {
-        val stream = refreshing(invalidations, { it.touchesBooks() }) {
+        val stream = refreshing(invalidations, { it.affectsCatalog() }) {
             connection.works.getBookSeries(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.bookSeries(id)))
@@ -136,7 +133,7 @@ class SessionLibrary internal constructor(
 
     /** A collection's page with its root works; as read earlier in the session at once, when it was. */
     fun collection(id: String): Flow<Load<Collection>> = flow {
-        val stream = refreshing(invalidations, { it is Invalidation.LibraryChanged || it is Invalidation.UserStateChanged }) {
+        val stream = refreshing(invalidations, { it.affectsCatalog() }) {
             connection.works.getCollection(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.collection(id)))
@@ -144,7 +141,7 @@ class SessionLibrary internal constructor(
 
     /** A series' seasons or a season's episodes. */
     fun children(workId: String): Flow<Load<List<WorkSummary>>> = reachability.load(
-        refreshing(invalidations, { it is Invalidation.LibraryChanged || it is Invalidation.UserStateChanged || it.concerns(workId) }) {
+        refreshing(invalidations, { it.affectsCatalog() }) {
             connection.works.listWorkChildren(workId).result().items
         }.onEach(seen::read),
     )
@@ -247,12 +244,7 @@ class SessionLibrary internal constructor(
         }
 
     internal fun gridChanges(libraryId: String): Flow<Unit> = invalidations
-        .filter {
-            it == Invalidation.Everything ||
-                it is Invalidation.UserStateChanged ||
-                it is Invalidation.WorkChanged ||
-                (it is Invalidation.LibraryChanged && libraryId in it.libraryIds)
-        }
+        .filter { it.affectsCatalog(libraryId) }
         .map { }
 
     /** Search results populate the same cache as the grids and detail pages. */
@@ -290,12 +282,6 @@ class SessionLibrary internal constructor(
 
     private fun paged(key: String, changes: Flow<Unit>, settleMs: Long, read: suspend (Int, Int) -> GridPage) =
         GridPager(read, changes, reachability, seen, key, scope, Dispatchers.Default, settleMs)
-
-    private fun Invalidation.concerns(id: String) =
-        (this is Invalidation.WorkChanged && workId == id) || (this is Invalidation.UserStateChanged && id in workIds)
-
-    private fun Invalidation.touchesBooks() =
-        this is Invalidation.LibraryChanged || this is Invalidation.WorkChanged || this is Invalidation.UserStateChanged
 }
 
 @Serializable
