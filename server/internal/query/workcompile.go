@@ -67,7 +67,7 @@ type compiled struct {
 // builds summaries for the page's works alone.
 //
 // A statement reads every work the query selects and sorts them, but for a
-// read of one library in an order a page can be read in (see ordered).
+// read of one library in an order a page can be read in.
 // There it reads no further than the page's end through the order's index.
 // Its counted statement counts the works in a pass of its own, unless the
 // query has a cap.
@@ -84,84 +84,54 @@ func compile(q workquery.Query, vw viewer, now time.Time, seed string, only []ca
 	if q.Where != nil {
 		where = "\n  AND " + c.group(*q.Where)
 	}
-	rules := *c // reads what the rules read, and not what only the order does
-	columns, by := c.order(q)
-	limit := ""
-	if q.MaxWorks != nil {
-		limit = "\nLIMIT " + c.bind(*q.MaxWorks)
-	}
+	columns, by, index := c.order(q.Sort, rd)
 	with := "WITH "
 	if c.played {
 		with += played(kinds) + ",\n"
 	}
-	// selected selects the works with columns, reading work_library as
-	// matching does from.
-	selected := func(from, columns string) string {
-		return "SELECT wl.work_id AS id, w.kind AS kind, " + columns + c.matching(kinds, rd, from) + where
+	// An uncapped index walk can stop at the page boundary. Count its
+	// matches separately so SQLite doesn't materialize the entire grid.
+	separate := index != "" && q.MaxWorks == nil
+	if rd.letters && !separate {
+		columns += ", wl.sort_title AS t"
 	}
-	// capped cuts selected works in the order by at the query's cap.
-	capped := func(works, by string) string {
-		if limit == "" {
-			return works
-		}
-		works += "\nORDER BY " + by + limit
+	matched := "SELECT wl.work_id AS id, w.kind AS kind, " + columns + c.matching(kinds, rd, index) + where
+	if q.MaxWorks != nil {
+		matched += "\nORDER BY " + by + "\nLIMIT " + c.bind(*q.MaxWorks)
 		if len(only) > 0 {
-			works = "SELECT * FROM (\n" + works + "\n) WHERE kind IN (SELECT value FROM json_each(@only))"
+			matched = "SELECT * FROM (\n" + matched + "\n) WHERE kind IN (SELECT value FROM json_each(@only))"
 		}
-		return works
 	}
-	// statement cuts its page from matched in the order by. It counts the
-	// works of counted, a table of them with their sort titles t, when one
-	// is given: how many there are, or for letters how many start with each
-	// character, a code point or 0 for an empty title, and then their sum.
-	statement := func(matched, by, counted string) string {
-		rail, counts := "", ""
-		switch {
-		case counted != "" && rd.letters:
-			rail = "rail AS MATERIALIZED (SELECT coalesce(unicode(t), 0) AS initial, count(*) AS n FROM " + counted + " GROUP BY 1),\n"
-			counts = ", (SELECT sum(n) FROM rail), (SELECT json_group_array(json_array(initial, n)) FROM rail)"
-		case counted != "":
-			counts = ", (SELECT count(*) FROM " + counted + ")"
-		}
-		return with + "matched AS " + matched + ",\n" + rail + `page AS (SELECT * FROM matched ORDER BY ` + by + ` LIMIT @limit OFFSET @offset)
+	matched = "(\n" + matched + "\n)"
+	counted, source := "MATERIALIZED "+matched, "matched"
+	if separate {
+		counted = matched
+		source = "(SELECT wl.sort_title AS t" + c.matching(kinds, rd, "") + where + ")"
+	}
+	return compiled{
+		counted: rd.statement(with, counted, by, source),
+		page:    rd.statement(with, matched, by, ""),
+		args:    vw.args(append(c.params, sql.Named("only", set(only)), sql.Named("library", rd.library), sql.Named("list", rd.list))...),
+	}
+}
+
+// statement reads summaries for one page. The first page also reads the
+// total and, for title order, the number of works under each initial.
+func (rd reading) statement(with, matched, by, counted string) string {
+	rail, counts := "", ""
+	switch {
+	case counted != "" && rd.letters:
+		rail = "rail AS MATERIALIZED (SELECT coalesce(unicode(t), 0) AS initial, count(*) AS n FROM " + counted + " GROUP BY 1),\n"
+		counts = ", (SELECT sum(n) FROM rail), (SELECT json_group_array(json_array(initial, n)) FROM rail)"
+	case counted != "":
+		counts = ", (SELECT count(*) FROM " + counted + ")"
+	}
+	return with + "matched AS " + matched + ",\n" + rail + `page AS (SELECT * FROM matched ORDER BY ` + by + ` LIMIT @limit OFFSET @offset)
 SELECT ` + summaryColumns + counts + `
 FROM page p
 JOIN work w ON w.id = p.id
 LEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id
 ORDER BY p.` + strings.ReplaceAll(by, ", ", ", p.")
-	}
-	args := vw.args(append(c.params, sql.Named("only", set(only)), sql.Named("library", rd.library), sql.Named("list", rd.list))...)
-	if c.placed(q) {
-		// The places order the works by themselves: k0, and id for two
-		// works left at one place.
-		const by = "k0, id"
-		matched := "(\n" + selected(sortListPosition, "lw.position AS k0") + "\n)"
-		return compiled{
-			counted: statement(matched, by, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")"),
-			page:    statement(matched, by, ""),
-			args:    args,
-		}
-	}
-	titled := columns
-	if rd.letters {
-		titled += ", wl.sort_title AS t"
-	}
-	if f := ordered(q, kinds); f != nil && !rd.library.IsZero() {
-		walkCols, walkBy := f.walk()
-		matched := capped(selected(f.indexed, walkCols), walkBy)
-		var counted string
-		if limit == "" {
-			counted = statement("(\n"+matched+"\n)", walkBy, "(SELECT wl.sort_title AS t"+rules.matching(kinds, rd, "")+where+")")
-		} else {
-			counted = statement("MATERIALIZED (\n"+capped(selected("", titled), by)+"\n)", by, "matched")
-		}
-		return compiled{counted: counted, page: statement("(\n"+matched+"\n)", walkBy, ""), args: args}
-	}
-	return compiled{
-		counted: statement("MATERIALIZED (\n"+capped(selected("", titled), by)+"\n)", by, "matched"),
-		page:    statement("(\n"+capped(selected("", columns), by)+"\n)", by, ""),
-		args:    args,
-	}
 }
 
 // narrowed is the kinds a statement of q selects: q's, or those of them in
@@ -172,44 +142,6 @@ func narrowed(q workquery.Query, only []catalog.WorkKind) []catalog.WorkKind {
 		return q.Kinds
 	}
 	return slices.DeleteFunc(slices.Clone(q.Kinds), func(k catalog.WorkKind) bool { return !slices.Contains(only, k) })
-}
-
-// placed reports whether q's works are a list's in its custom order.
-func (c *compiler) placed(q workquery.Query) bool {
-	return c.list && len(q.Sort) == 1 && q.Sort[0] == (workquery.SortKey{Field: sortListPosition})
-}
-
-// ordered is the field a query's works of kinds are ordered by, when a
-// page of one library's can be read in that order without reading them
-// all: root works alone, ordered by one key in its field's default
-// direction, of a field with an index of that order (see sortIndexes).
-// It is nil for any other query.
-func ordered(q workquery.Query, kinds []catalog.WorkKind) *fieldDef {
-	if _, _, nested := scope(kinds, false); nested || len(q.Sort) > 1 {
-		return nil
-	}
-	key := workquery.SortKey{Field: "title"}
-	if len(q.Sort) == 1 {
-		key = q.Sort[0]
-	}
-	f := fieldsByKey[key.Field]
-	if f == nil || f.indexed == "" || key.Direction != "" && key.Direction != f.DefaultDirection {
-		return nil
-	}
-	return f
-}
-
-// walk is the order of f's index, as order gives a query's: the columns
-// it reads and the ORDER BY over their names and id.
-func (f *fieldDef) walk() (columns, by string) {
-	columns, by = "wl."+f.indexed+" AS k0", "k0"
-	if f.DefaultDirection == "desc" {
-		by += " DESC"
-	}
-	if f.indexed != "sort_title" {
-		columns, by = columns+", wl.sort_title AS k1", by+", k1"
-	}
-	return columns, by + ", id"
 }
 
 // libraryOf is the kind of library that holds each kind of work a query
@@ -266,15 +198,10 @@ func scope(kinds []catalog.WorkKind, listed bool) (works, libraries string, nest
 // SQLite with statistics scans work for its kinds, or reads wl through an
 // index that has to look every row up again.
 //
-// A read of one library reads @library's rows alone. With a column in
-// sortIndexes, INDEXED BY reads the library's root rows through that
-// column's index, so in its order.
-//
-// A read of a list starts from the list's rows lw, if the list is the
-// user's, and looks up the row of each one's work, whatever its library: it
-// reads only the works in the list. From sortListPosition it reads the rows
-// through the index of their places, so in the custom order.
-func (c *compiler) matching(kinds []catalog.WorkKind, rd reading, from string) string {
+// A read of one library reads @library's rows alone. An index supplied
+// by order lets SQLite read the rows in page order. A manual list starts
+// at the user's list rows and looks up each work in its own library.
+func (c *compiler) matching(kinds []catalog.WorkKind, rd reading, index string) string {
 	works, libraries, nested := scope(kinds, !rd.list.IsZero())
 	rows, joins, age := "\n  AND wl.is_root", "", "w.content_rating_age"
 	if nested {
@@ -291,16 +218,12 @@ func (c *compiler) matching(kinds []catalog.WorkKind, rd reading, from string) s
 	if !rd.library.IsZero() {
 		in = "wl.library_id = @library"
 	}
-	first := "FROM work_library wl"
-	if from != "" && from != sortListPosition {
-		first = "FROM work_library wl INDEXED BY " + sortIndexes[from]
+	if index != "" {
+		index = " INDEXED BY " + index
 	}
+	first := "FROM work_library wl" + index
 	if !rd.list.IsZero() {
-		rows := "list_work lw"
-		if from == sortListPosition {
-			rows += " INDEXED BY list_work_position"
-		}
-		first = "FROM " + rows + "\nCROSS JOIN work_library wl INDEXED BY work_library_work ON wl.work_id = lw.work_id"
+		first = "FROM list_work lw" + index + "\nCROSS JOIN work_library wl INDEXED BY work_library_work ON wl.work_id = lw.work_id"
 		in = "lw.list_id = (SELECT ul.id FROM list ul WHERE ul.id = @list AND ul.user_id = @user)"
 	}
 	unmatched := ""
@@ -516,16 +439,44 @@ func (c *compiler) bitsRule(f *fieldDef, r workquery.Rule) string {
 	return "(" + column + " & " + m + ") <> 0"
 }
 
-// order is a query's order: the columns it reads, named k0 onwards, and
-// the ORDER BY over those names and id, each term starting with a name. A
-// work with no value sorts last whichever way the key runs; ties go by
-// season and episode number, which only works under a root have, sort
-// title, then ID.
-func (c *compiler) order(q workquery.Query) (columns, by string) {
-	keys := q.Sort
+// order returns the sort columns, their ORDER BY terms and the index
+// that supplies that order, if any.
+func (c *compiler) order(keys []workquery.SortKey, rd reading) (columns, by, index string) {
 	if len(keys) == 0 {
 		keys = []workquery.SortKey{{Field: "title"}}
 	}
+	if len(keys) == 1 {
+		key := keys[0]
+		if c.list && key == (workquery.SortKey{Field: sortListPosition}) {
+			return "lw.position AS k0", "k0, id", "list_work_position"
+		}
+		if !rd.library.IsZero() && !c.nested {
+			f := fieldsByKey[key.Field]
+			if f != nil && f.indexed != "" && (key.Direction == "" || key.Direction == f.DefaultDirection) {
+				return f.indexOrder()
+			}
+		}
+	}
+	columns, by = c.sortTerms(keys)
+	return columns, by, ""
+}
+
+// The library indexes store missing values last in the default direction,
+// with sort title and ID as tie breakers.
+func (f *fieldDef) indexOrder() (columns, by, index string) {
+	columns, by = "wl."+f.indexed+" AS k0", "k0"
+	if f.DefaultDirection == "desc" {
+		by += " DESC"
+	}
+	if f.indexed != "sort_title" {
+		columns, by = columns+", wl.sort_title AS k1", by+", k1"
+	}
+	return columns, by + ", id", sortIndexes[f.indexed]
+}
+
+// For other orders, sort missing values last in either direction. Break
+// ties by season and episode number for nested works, then title and ID.
+func (c *compiler) sortTerms(keys []workquery.SortKey) (columns, by string) {
 	var cols, terms []string
 	column := func(expr string) string {
 		name := "k" + strconv.Itoa(len(cols))

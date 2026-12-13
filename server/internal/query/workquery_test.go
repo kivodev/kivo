@@ -263,6 +263,40 @@ func TestQueryWithin(t *testing.T) {
 	}
 }
 
+func TestCappedLibraryPages(t *testing.T) {
+	h := newHousehold(t)
+	for _, field := range []string{"title", "rating"} {
+		q := workquery.Query{Kinds: []catalog.WorkKind{catalog.KindMovie}, Sort: []workquery.SortKey{{Field: field}}}
+		read := func(offset, limit int) query.GridPage[query.WorkSummary] {
+			t.Helper()
+			page, err := h.q.QueryWorks(ctx, h.admin, q, query.Scope{Library: h.movies}, query.GridOptions{Offset: offset, Limit: limit})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return page
+		}
+		three := 3
+		all := read(0, three)
+		if all.Total <= three {
+			t.Fatal("need more movies than the cap")
+		}
+		q.MaxWorks = &three
+		first, next := read(0, 2), read(2, 2)
+		got := append(ids(first.Items), ids(next.Items)...)
+		if first.Total != three || !slices.Equal(got, ids(all.Items)) {
+			t.Errorf("%s: total %d, pages %v, full order %v", field, first.Total, got, ids(all.Items))
+		}
+		if field == "title" && len(first.Letters) == 0 {
+			t.Error("missing letters on the first page")
+		}
+		for _, l := range first.Letters {
+			if l.Offset >= three {
+				t.Errorf("letter %s starts outside the cap at %d", l.Letter, l.Offset)
+			}
+		}
+	}
+}
+
 func TestQuerySortOrder(t *testing.T) {
 	h := newHousehold(t)
 	h.metadata(h.homeMovie.Work, catalog.WorkMetadata{Community: &catalog.CommunityRating{Rating: 9.9, Votes: 1}})
