@@ -90,39 +90,38 @@ func (s *Service) Report(ctx context.Context, r Progress) error {
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if ev.EndedAt > at || ev.EndedAt == at && !r.Stopped {
+			if ev.EndedAt > at || ev.EndedAt == at && !p.Stopped {
 				continue // a later report of this play is already written
 			}
 			if err := p.write(ctx, q, w, ev.Completed); err != nil {
 				return err
 			}
-			if r.Stopped && p.finished {
-				err := s.deps.Activity.Played(ctx, tx, activity.PlayFinished, activity.PlayActivity{User: p.User, Work: w, Client: r.Client, Local: r.Local})
+			if p.Stopped && p.finished {
+				err := s.deps.Activity.Played(ctx, tx, activity.PlayFinished, activity.PlayActivity{User: p.User, Work: w, Client: p.Client, Local: p.Local})
 				if err != nil {
 					return err
 				}
 			}
 		}
-		if r.Stopped {
+		if p.Stopped {
 			s.changed(tx, p.User, p.works...)
 		}
 		return nil
 	})
 }
 
-// write saves a play's position to one of its works, on the
-// version played, along with the play's event. A finishing position counts a play, unless the play
-// already finished the work. The play's first report starts its event, so a
-// crash leaves an open event rather than none.
+// write saves the resume point and records the actual position in history.
+// Only the first finish counts, even if the viewer rewinds and finishes again.
 func (p *position) write(ctx context.Context, q *dbq.Queries, work id.ID, counted bool) error {
 	at, pos := p.At.UnixMilli(), p.Position.Milliseconds()
-	var err error
-	switch {
-	case p.finished && !counted:
-		err = q.SaveFinished(ctx, dbq.SaveFinishedParams{UserID: p.User, WorkID: work, VersionID: p.Version, At: at})
-	case !p.finished:
-		err = q.SaveProgress(ctx, dbq.SaveProgressParams{UserID: p.User, WorkID: work, PositionMs: pos, Resumable: p.resumable, VersionID: p.Version, At: at})
+	resume := pos
+	if p.finished {
+		resume = 0
 	}
+	err := q.SaveProgress(ctx, dbq.SaveProgressParams{
+		UserID: p.User, WorkID: work, VersionID: p.Version, At: at,
+		CountPlay: p.finished && !counted, PositionMs: resume, Resumable: p.resumable,
+	})
 	if err != nil {
 		return err
 	}

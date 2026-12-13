@@ -205,6 +205,21 @@ func TestResumeKeepsToItsEdition(t *testing.T) {
 	}
 }
 
+func TestFinishAfterRewindClearsResumeWithoutCountingTwice(t *testing.T) {
+	f := newFixture(t)
+	m := f.movie("Heat", 100*time.Minute)
+	play, at := id.New(), time.Now()
+	f.report(play, m.Version, 95*time.Minute, at, false)
+	f.report(play, m.Version, 30*time.Minute, at.Add(time.Second), false)
+	if st := f.state(f.user, m.Work); !st.Resumable || st.PlayCount != 1 {
+		t.Fatalf("after rewind: %+v", st)
+	}
+	f.report(play, m.Version, 97*time.Minute, at.Add(2*time.Second), true)
+	if st := f.state(f.user, m.Work); st.Resumable || st.PositionMs != 0 || st.PlayCount != 1 {
+		t.Fatalf("after second finish: %+v", st)
+	}
+}
+
 func TestAPlayCountsOnce(t *testing.T) {
 	f := newFixture(t)
 	m := f.movie("Heat", 2*time.Hour)
