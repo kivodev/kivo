@@ -1907,8 +1907,7 @@ export interface paths {
         put?: never;
         /**
          * Stop task
-         * @description Stop a whole run or its separately requested items. Omitting scope
-         *     stops both. Downloads and library changes always finish.
+         * @description Stop a whole run or its separately requested items. Downloads and library changes always finish.
          */
         post: operations["stopTask"];
         delete?: never;
@@ -8440,9 +8439,9 @@ export interface operations {
     };
     stopTask: {
         parameters: {
-            query?: {
-                /** @description Which activity to stop. Omit to stop all work for this task. */
-                scope?: "run" | "requests";
+            query: {
+                /** @description Which activity to stop. */
+                scope: "run" | "requests";
                 /** @description Limit scope=requests to this library's requested scan. */
                 libraryId?: components["schemas"]["ID"];
             };

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"io/fs"
-	"sync"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
@@ -27,16 +26,12 @@ type Scanner struct {
 	newNotifier     func() (notifier, error)
 	watchingChanged chan struct{} // buffered 1; signals that the file watching setting was saved
 	foldersChanged  chan struct{} // buffered 1; signals that a library's folders were added or removed
-
-	mu    sync.Mutex
-	asked map[id.ID]request // what each library's next scan covers
 }
 
-// request is what a library's next scan covers: every folder, or only the
-// directories the watcher saw change, keyed by folder.
-type request struct {
-	all  bool
-	dirs map[id.ID]map[string]bool // list these even when their mtimes are unchanged
+// TaskQueue schedules whole items and watcher paths on the same queue.
+type TaskQueue interface {
+	tasks.Enqueuer
+	EnqueuePath(task string, item, root id.ID, path string)
 }
 
 // Options configures a Scanner.
@@ -75,7 +70,7 @@ type Subtitles interface {
 // Deps are a Scanner's collaborators.
 type Deps struct {
 	Catalog *catalog.Catalog
-	Tasks   tasks.Enqueuer
+	Tasks   TaskQueue
 	Prober  Prober
 	// Settings turns file watching on and off. The watcher runs while the
 	// setting is on.
@@ -98,7 +93,6 @@ func New(db *store.DB, d Deps, opt Options) *Scanner {
 	return &Scanner{
 		db: db, q: dbq.New(db.Reader()), deps: d, opt: opt,
 		newNotifier: newFSNotifier, watchingChanged: make(chan struct{}, 1), foldersChanged: make(chan struct{}, 1),
-		asked: map[id.ID]request{},
 	}
 }
 
@@ -126,7 +120,7 @@ const (
 func (s *Scanner) Tasks() []tasks.Task {
 	return []tasks.Task{
 		{Name: TaskScanLibraries, Schedule: tasks.Every(rescanEvery), Work: tasks.Items{
-			Pending: s.libraries, Do: s.scan, DoRequested: s.scanRequested, Discard: s.discard,
+			Pending: s.libraries, Do: s.scan, DoRequested: s.scanLibrary,
 			Limit:     func(config.Settings) int { return 2 },
 			Uncounted: true, Failed: s.failed, Retry: s.retry}},
 		{Name: taskPruneGone, Schedule: tasks.Nightly, Work: tasks.Func(s.pruneGone)},
@@ -257,60 +251,12 @@ func (s *Scanner) RequestDir(ctx context.Context, folder id.ID, dir string) erro
 	if err != nil {
 		return err
 	}
-	s.mu.Lock()
-	req := s.asked[r.Library]
-	if req.dirs == nil {
-		req.dirs = make(map[id.ID]map[string]bool)
-	}
-	if req.dirs[folder] == nil {
-		req.dirs[folder] = make(map[string]bool)
-	}
-	req.dirs[folder][dir] = true
-	s.asked[r.Library] = req
-	s.mu.Unlock()
-	s.deps.Tasks.Enqueue(TaskScanLibraries, r.Library)
+	s.deps.Tasks.EnqueuePath(TaskScanLibraries, r.Library, folder, dir)
 	return nil
 }
 
-// askAll asks for a scan of every folder of a library.
 func (s *Scanner) askAll(lib id.ID) {
-	s.markAll(lib)
 	s.deps.Tasks.Enqueue(TaskScanLibraries, lib)
-}
-
-// Both direct scans and probe retries enqueue whole libraries. Keep
-// watcher hints so edits with unchanged directory mtimes stay visible.
-func (s *Scanner) markAll(libs ...id.ID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for _, lib := range libs {
-		req := s.asked[lib]
-		req.all = true
-		s.asked[lib] = req
-	}
-}
-
-func (s *Scanner) discard(libs ...id.ID) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if len(libs) == 0 {
-		clear(s.asked)
-	}
-	for _, lib := range libs {
-		delete(s.asked, lib)
-	}
-}
-
-// A cancelled worker must not take a request made after Stop.
-func (s *Scanner) take(ctx context.Context, lib id.ID) (request, bool) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if ctx.Err() != nil {
-		return request{}, false
-	}
-	req, ok := s.asked[lib]
-	delete(s.asked, lib)
-	return req, ok
 }
 
 // failed lists the files that failed to probe at their generation.
@@ -343,9 +289,6 @@ func (s *Scanner) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
 	err = store.Batches(ctx, s.db, files, func(ctx context.Context, tx *store.Tx, batch []id.ID) error {
 		return dbq.New(tx).ForgetProbeFailed(ctx, id.Set(batch...))
 	})
-	if err == nil {
-		s.markAll(libs...)
-	}
 	return libs, err
 }
 

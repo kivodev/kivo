@@ -87,15 +87,13 @@ func (h *libraryHandlers) StopTask(ctx context.Context, req gen.StopTaskRequestO
 	var err error
 	switch {
 	case req.Params.LibraryID != nil:
-		if req.Task != scan.TaskScanLibraries || deref(req.Params.Scope) != gen.StopTaskParamsScopeRequests {
+		if req.Task != scan.TaskScanLibraries || req.Params.Scope != gen.StopTaskParamsScopeRequests {
 			return nil, invalid("libraryId requires a requested scan", field("libraryId", "invalid"))
 		}
-		err = h.tasks.StopRequests(ctx, req.Task, *req.Params.LibraryID)
-	case req.Params.Scope == nil:
-		err = h.tasks.Stop(ctx, req.Task)
-	case *req.Params.Scope == gen.StopTaskParamsScopeRequests:
-		err = h.tasks.StopRequests(ctx, req.Task)
-	case *req.Params.Scope == gen.StopTaskParamsScopeRun:
+		err = h.tasks.StopRequests(req.Task, *req.Params.LibraryID)
+	case req.Params.Scope == gen.StopTaskParamsScopeRequests:
+		err = h.tasks.StopRequests(req.Task)
+	case req.Params.Scope == gen.StopTaskParamsScopeRun:
 		err = h.tasks.StopRun(ctx, req.Task)
 	default:
 		return nil, invalid("unknown stop scope", field("scope", "invalid"))

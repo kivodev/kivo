@@ -2573,11 +2573,11 @@ POST /api/v1/tasks/make-previews/run
 204
 
 
-POST /api/v1/tasks/make-previews/stop
+POST /api/v1/tasks/make-previews/stop?scope=run
 204
 
 
-POST /api/v1/tasks/prepare-downloads/stop
+POST /api/v1/tasks/prepare-downloads/stop?scope=requests
 409
 {
   "code": "notStoppable",

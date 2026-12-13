@@ -962,7 +962,7 @@ func TestWatcherTakesUpLibraryChangesAtOnce(t *testing.T) {
 		if !slices.Contains(fake.removed, catalogtest.Abs("/m")) {
 			t.Fatalf("removed watches %v after dropping a folder; want it", fake.removed)
 		}
-		h.clearRequests()
+		h.tasks.reset()
 
 		fake.events <- fsnotify.Event{Name: catalogtest.Abs("/n/new.mkv"), Op: fsnotify.Create}
 		fake.events <- fsnotify.Event{Name: catalogtest.Abs("/m/gone.mkv"), Op: fsnotify.Create} // the dropped folder
@@ -984,11 +984,11 @@ func TestWatcherTakesUpLibraryChangesAtOnce(t *testing.T) {
 // scanRequests lists the directories asked for, sorted, as folder and
 // directory. The directory is "." for a whole folder.
 func (h *harness) scanRequests() []string {
-	h.s.mu.Lock()
-	defer h.s.mu.Unlock()
+	h.tasks.mu.Lock()
+	defer h.tasks.mu.Unlock()
 	var out []string
-	for _, req := range h.s.asked {
-		for folder, dirs := range req.dirs {
+	for _, req := range h.tasks.scans {
+		for folder, dirs := range req.Paths {
 			for d := range dirs {
 				out = append(out, folder.String()+" "+d)
 			}
@@ -998,14 +998,6 @@ func (h *harness) scanRequests() []string {
 	return out
 }
 
-// clearRequests forgets what was asked for, as the scans that take it do.
-func (h *harness) clearRequests() {
-	h.s.mu.Lock()
-	clear(h.s.asked)
-	h.s.mu.Unlock()
-	h.tasks.reset()
-}
-
 func TestWatcherScansEachDirectoryOnceQuiet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		h := newHarness(t)
@@ -1013,7 +1005,7 @@ func TestWatcherScansEachDirectoryOnceQuiet(t *testing.T) {
 		m, n := l.Folders[0].ID, l.Folders[1].ID
 		h.folders["/m"].write("A/a.mkv", "x", time.Now().Add(-time.Hour)) // the bubble's clock, not old's
 		h.mustScan(m)
-		h.clearRequests()
+		h.tasks.reset()
 
 		fake := &fakeNotifier{events: make(chan fsnotify.Event), errs: make(chan error)}
 		h.s.newNotifier = func() (notifier, error) { return fake, nil }
@@ -1042,7 +1034,7 @@ func TestWatcherScansEachDirectoryOnceQuiet(t *testing.T) {
 		if got, want := h.scanRequests(), []string{m.String() + " A"}; !slices.Equal(got, want) {
 			t.Fatalf("pending scans %v; want the one directory, %v", got, want)
 		}
-		h.clearRequests()
+		h.tasks.reset()
 
 		// .ignore is hidden, but it changes what the directory holds.
 		fake.events <- fsnotify.Event{Name: catalogtest.Abs("/m/A/.ignore"), Op: fsnotify.Remove}
@@ -1051,7 +1043,7 @@ func TestWatcherScansEachDirectoryOnceQuiet(t *testing.T) {
 		if got, want := h.scanRequests(), []string{m.String() + " A"}; !slices.Equal(got, want) {
 			t.Fatalf("after .ignore was removed: %v, want %v", got, want)
 		}
-		h.clearRequests()
+		h.tasks.reset()
 
 		// Each directory has its own wait. A folder's own entries scan the
 		// folder.
@@ -1068,7 +1060,7 @@ func TestWatcherScansEachDirectoryOnceQuiet(t *testing.T) {
 		if got, want := h.scanRequests(), []string{m.String() + " .", m.String() + " A"}; !slices.Equal(got, want) {
 			t.Fatalf("pending scans %v; want %v", got, want)
 		}
-		h.clearRequests()
+		h.tasks.reset()
 
 		// An overflow means events were lost, so every folder is rescanned.
 		fake.errs <- fsnotify.ErrEventOverflow
@@ -1148,7 +1140,7 @@ func TestWatcherWatchesOnlyDirsAndRewatchesRecreated(t *testing.T) {
 
 		// Turning file watching off while a quiet timer is armed/firing must
 		// not leave any timer goroutine blocked (synctest verifies no leak).
-		h.clearRequests()
+		h.tasks.reset()
 		fake.events <- fsnotify.Event{Name: filepath.Join(showDir, "ep1.mkv"), Op: fsnotify.Write}
 		synctest.Wait()
 		if err := h.settings.Update(ctx, func(s *config.Settings) error {
@@ -1578,5 +1570,34 @@ func TestLibraryScanListsWatchedDirectory(t *testing.T) {
 		if lists, _ := fsys.counts(); lists != 1 {
 			t.Fatalf("library requested first = %v: listed %d directories, want only A", first, lists)
 		}
+	}
+}
+
+func TestForcedScanDuringFullWalk(t *testing.T) {
+	h := newHarness(t)
+	l := h.library(catalog.Movies, "/m")
+	fsys := h.folders["/m"]
+	fsys.write("A/a.mkv", "a", old)
+	force := func() {
+		if err := h.s.ScanLibrary(ctx, l.ID, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	force()
+	fsys.onList = func(string) {
+		fsys.onList = nil
+		force()
+	}
+	h.scanLibrary(l.ID)
+	listed := map[string]bool{}
+	fsys.onList = func(dir string) { listed[dir] = true }
+	h.scanLibrary(l.ID)
+	if !listed["."] || !listed["A"] {
+		t.Fatalf("forced scan listed %v, want root and A", listed)
+	}
+	clear(listed)
+	h.scanLibrary(l.ID)
+	if len(listed) != 0 {
+		t.Fatalf("ordinary scan listed %v", listed)
 	}
 }

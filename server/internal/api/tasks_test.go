@@ -87,7 +87,7 @@ func TestTasks(t *testing.T) {
 	if prune["running"] != true || prune["stoppable"] != true || prune["progress"] == nil {
 		t.Errorf("running %v", prune)
 	}
-	if w := e.do("POST", "/api/v1/tasks/prune-previews/stop", e.adminToken, nil); w.Code != http.StatusNoContent {
+	if w := e.do("POST", "/api/v1/tasks/prune-previews/stop?scope=run", e.adminToken, nil); w.Code != http.StatusNoContent {
 		t.Fatalf("stop: %d %s", w.Code, w.Body.String())
 	}
 	prune = e.task("prune-previews")
@@ -103,7 +103,7 @@ func TestTasks(t *testing.T) {
 		t.Errorf("a download asked for %v", downloads)
 	}
 	for _, name := range []string{"prepare-downloads", "library-changes"} {
-		if w := e.do("POST", "/api/v1/tasks/"+name+"/stop", e.adminToken, nil); w.Code != http.StatusConflict || problemCode(w) != "notStoppable" {
+		if w := e.do("POST", "/api/v1/tasks/"+name+"/stop?scope=requests", e.adminToken, nil); w.Code != http.StatusConflict || problemCode(w) != "notStoppable" {
 			t.Errorf("stop %s: %d %s", name, w.Code, problemCode(w))
 		}
 	}
@@ -134,7 +134,7 @@ func TestScanRowMatching(t *testing.T) {
 		}
 		return e.task(scan.TaskScanLibraries)
 	}
-	for _, req := range [][2]string{{"POST", "run"}, {"POST", "stop"}, {"GET", "failures"}, {"POST", "retry"}} {
+	for _, req := range [][2]string{{"POST", "run"}, {"POST", "stop?scope=run"}, {"GET", "failures"}, {"POST", "retry"}} {
 		if w := e.do(req[0], "/api/v1/tasks/identify-media/"+req[1], e.adminToken, nil); w.Code != http.StatusNotFound {
 			t.Errorf("%s identify media: %d", req[1], w.Code)
 		}
@@ -239,6 +239,7 @@ func TestTaskStopScope(t *testing.T) {
 	}
 	e.d.Tasks.Enqueue(scan.TaskScanLibraries, e.lib)
 	post("/run", http.StatusNoContent)
+	post("/stop", http.StatusBadRequest)
 	post("/stop?scope=unknown", http.StatusBadRequest)
 	post("/stop?scope=run", http.StatusNoContent)
 	if s := e.task(scan.TaskScanLibraries); s["running"] != false || e.activity(scan.TaskScanLibraries) == nil {

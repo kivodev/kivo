@@ -155,10 +155,11 @@ func (w *items) scopedRequestsLocked() []RequestStatus {
 		out = append(out, RequestStatus{Item: i, Count: 1})
 	}
 	for _, it := range w.busy {
+		_, waiting := w.queue.pending[it.id]
 		switch {
 		case it.direct:
 			out = append(out, RequestStatus{Item: it.id, Count: 1, Step: it.step, Done: it.done, Total: it.total})
-		case it.rerun:
+		case waiting:
 			out = append(out, RequestStatus{Item: it.id, Count: 1})
 		}
 	}
@@ -172,7 +173,7 @@ func (w *items) batchLocked() []RequestStatus {
 	var first *item
 	for _, it := range w.busy {
 		if !it.direct {
-			if it.rerun {
+			if _, waiting := w.queue.pending[it.id]; waiting {
 				req.Count++
 			}
 			continue

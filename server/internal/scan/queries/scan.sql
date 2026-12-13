@@ -17,11 +17,13 @@ SELECT full_walk_at, full_requested FROM scan_folder WHERE folder_id = @folder_i
 
 -- name: RequestFullWalk :exec
 INSERT INTO scan_folder (folder_id, full_requested) VALUES (@folder_id, 1)
-ON CONFLICT (folder_id) DO UPDATE SET full_requested = 1;
+ON CONFLICT (folder_id) DO UPDATE SET full_requested = full_requested + 1;
 
 -- name: FullWalkDone :exec
-INSERT INTO scan_folder (folder_id, full_walk_at, full_requested) VALUES (@folder_id, CAST(@at AS INTEGER), 0)
-ON CONFLICT (folder_id) DO UPDATE SET full_walk_at = excluded.full_walk_at, full_requested = 0;
+INSERT INTO scan_folder (folder_id, full_walk_at, full_requested) VALUES (@folder_id, CAST(@at AS INTEGER), CAST(@requested AS INTEGER))
+ON CONFLICT (folder_id) DO UPDATE SET
+  full_walk_at = excluded.full_walk_at,
+  full_requested = CASE WHEN full_requested = excluded.full_requested THEN 0 ELSE full_requested END;
 
 -- name: FirstFileUnder :one
 -- The first present file below a directory of a folder.

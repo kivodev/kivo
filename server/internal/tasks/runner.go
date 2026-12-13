@@ -389,55 +389,48 @@ func (r *Runner) startRequestedLocked(t *task) {
 	r.changed()
 }
 
-// Stop stops a task. It cancels the work in flight, which stays pending,
-// drops the items enqueued, and ends the run. Given items, it stops only
-// those, as when one library's scan is stopped. A task whose work always
-// finishes returns ErrNotStoppable.
-func (r *Runner) Stop(ctx context.Context, name string, items ...id.ID) error {
-	return r.stop(ctx, name, stopAll, items)
+// StopItem stops one item in both the run and the request queue.
+func (r *Runner) StopItem(name string, i id.ID) error {
+	return r.stopRequests(name, []id.ID{i}, true)
+}
+
+// StopRequests cancels only direct requests, all of them if no IDs are given.
+func (r *Runner) StopRequests(name string, items ...id.ID) error {
+	return r.stopRequests(name, items, false)
+}
+
+func (r *Runner) stopRequests(name string, items []id.ID, skipRun bool) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t := r.listedLocked(name)
+	if t == nil || t.items == nil {
+		return ErrNotFound
+	}
+	if t.Unstoppable {
+		return ErrNotStoppable
+	}
+	t.items.stopRequestsLocked(items)
+	if skipRun {
+		t.skipItemsLocked(items)
+	}
+	r.changed()
+	return nil
 }
 
 // StopRun ends the whole run without dropping direct requests.
 func (r *Runner) StopRun(ctx context.Context, name string) error {
-	return r.stop(ctx, name, stopRun, nil)
-}
-
-// StopRequests cancels direct requests without stopping the whole run.
-func (r *Runner) StopRequests(ctx context.Context, name string, items ...id.ID) error {
-	return r.stop(ctx, name, stopRequests, items)
-}
-
-type stopScope uint8
-
-const (
-	stopAll stopScope = iota
-	stopRun
-	stopRequests
-)
-
-func (r *Runner) stop(ctx context.Context, name string, scope stopScope, items []id.ID) error {
 	r.mu.Lock()
 	t := r.listedLocked(name)
-	stopWholeRun := scope != stopRequests && len(items) == 0
-	switch {
-	case t == nil || !stopWholeRun && t.items == nil:
+	if t == nil {
 		r.mu.Unlock()
 		return ErrNotFound
-	case t.Unstoppable:
+	}
+	if t.Unstoppable {
 		r.mu.Unlock()
 		return ErrNotStoppable
 	}
-	if t.items != nil && scope != stopRun {
-		t.items.stopRequestsLocked(items)
-	}
-	var ended *run
-	switch {
-	case stopWholeRun:
-		t.queued = nil
-		ended = t.cancelRunLocked()
-	case scope == stopAll:
-		t.skipItemsLocked(items)
-	}
+	t.queued = nil
+	ended := t.cancelRunLocked()
 	r.mu.Unlock()
 	switch {
 	case ended == nil:

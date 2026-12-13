@@ -26,7 +26,7 @@ type item struct {
 	id      id.ID
 	started time.Time // oldest worker supplies the task step
 	direct  bool      // taken from the request queue
-	rerun   bool      // requested while in flight, so run once more after returning
+	request Request
 }
 
 // One loop per task owns dispatch. Only scheduled tasks have runs.
@@ -74,7 +74,7 @@ func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *run) {
 	if len(w.busy) < r.limit(t) {
 		switch {
 		case len(w.queue.ids) > 0:
-			it = &item{id: w.queue.pop(), direct: true}
+			it = w.queue.pop()
 		case open != nil:
 			it = open.take(w.busy)
 		}
@@ -165,14 +165,11 @@ func (r *Runner) limit(t *task) int {
 // do runs one item outside the lock, then settles it or queues its repeat.
 func (r *Runner) do(t *task, it *item) {
 	w := t.items
-	var whole bool
+	whole := !it.direct || it.request.Whole
 	err := guard(it.ctx, func() error {
 		if it.direct && w.DoRequested != nil {
-			var err error
-			whole, err = w.DoRequested(it.ctx, it.id)
-			return err
+			return w.DoRequested(it.ctx, it.id, it.request)
 		}
-		whole = true
 		return w.Do(it.ctx, it.id)
 	}, "task", t.Name, "item", it.id)
 	r.mu.Lock()
@@ -182,8 +179,8 @@ func (r *Runner) do(t *task, it *item) {
 	if whole && !cancelled && t.open != nil {
 		t.open.recordAttempt(it.id, err)
 	}
-	if it.rerun {
-		w.queue.push(it.id)
+	if _, waiting := w.queue.pending[it.id]; waiting {
+		w.queue.ids = append(w.queue.ids, it.id)
 	}
 	if t.open == nil {
 		w.resetIfIdleLocked()
@@ -241,20 +238,36 @@ func settledSummary(prefix string, settled, left int) string {
 func (r *Runner) Enqueue(name string, items ...id.ID) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	t := r.itemTaskLocked(name)
+	w := t.items
+	for _, i := range items {
+		req := w.queue.pending[i]
+		req.Whole = true
+		w.queue.push(i, w.busy[i] != nil, req)
+	}
+	t.signal()
+	r.changed()
+}
+
+// EnqueuePath merges a changed path into the item's next request.
+func (r *Runner) EnqueuePath(name string, i, root id.ID, path string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	t := r.itemTaskLocked(name)
+	w := t.items
+	req := w.queue.pending[i]
+	req.AddPath(root, path)
+	w.queue.push(i, w.busy[i] != nil, req)
+	t.signal()
+	r.changed()
+}
+
+func (r *Runner) itemTaskLocked(name string) *task {
 	t := r.byName[name]
 	if t == nil || t.items == nil {
 		panic("tasks: enqueue on a task with no items: " + name)
 	}
-	w := t.items
-	for _, i := range items {
-		if it := w.busy[i]; it != nil {
-			it.rerun = true
-		} else {
-			w.queue.push(i)
-		}
-	}
-	t.signal()
-	r.changed()
+	return t
 }
 
 func (w *items) resetIfIdleLocked() {
@@ -263,24 +276,17 @@ func (w *items) resetIfIdleLocked() {
 	}
 }
 
-// Cancel workers before discarding their requests. A late worker must
-// see cancellation before it can take a new request for the same ID.
 func (w *items) stopRequestsLocked(ids []id.ID) {
 	for i, it := range w.busy {
 		if len(ids) > 0 && !slices.Contains(ids, i) {
 			continue
 		}
-		// A request may also be waiting behind a run worker.
-		it.rerun = false
 		if it.direct {
 			it.cancel()
 		}
 	}
 	w.queue.remove(ids)
 	w.resetIfIdleLocked()
-	if w.Discard != nil {
-		w.Discard(ids...)
-	}
 }
 
 // A library stop also applies to a run waiting for a result write.

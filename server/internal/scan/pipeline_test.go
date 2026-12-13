@@ -384,6 +384,8 @@ func settle(t *testing.T, dir string) {
 // the scans and refreshes it needs by hand.
 type discard struct{}
 
+func (discard) EnqueuePath(string, id.ID, id.ID, string) {}
+
 func (discard) Enqueue(string, ...id.ID)                                          {}
 func (discard) Placed(context.Context, *store.Tx, catalog.Library, []id.ID) error { return nil }
 

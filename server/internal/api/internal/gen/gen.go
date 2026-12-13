@@ -5773,8 +5773,8 @@ type ListSessionsParams struct {
 
 // StopTaskParams defines parameters for StopTask.
 type StopTaskParams struct {
-	// Scope Which activity to stop. Omit to stop all work for this task.
-	Scope *StopTaskParamsScope `form:"scope,omitempty" json:"scope,omitempty"`
+	// Scope Which activity to stop.
+	Scope StopTaskParamsScope `form:"scope" json:"scope"`
 
 	// LibraryID Limit scope=requests to this library's requested scan.
 	LibraryID *ID `form:"libraryId,omitempty" json:"libraryId,omitempty"`
@@ -8798,9 +8798,9 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 	// Parameter object where we will unmarshal all parameters from the context
 	var params StopTaskParams
 
-	// ------------- Optional query parameter "scope" -------------
+	// ------------- Required query parameter "scope" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "scope", r.URL.Query(), &params.Scope, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {

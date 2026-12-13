@@ -6,28 +6,46 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-// itemQueue keeps direct requests in order, once per ID. Runner.mu guards it.
+// Request describes the work queued for one item. A whole request keeps
+// explicit paths too, since their timestamps may hide changes.
+type Request struct {
+	Whole bool
+	Paths map[id.ID]map[string]bool
+}
+
+// AddPath records one changed path under its root.
+func (r *Request) AddPath(root id.ID, path string) {
+	if r.Paths == nil {
+		r.Paths = make(map[id.ID]map[string]bool)
+	}
+	if r.Paths[root] == nil {
+		r.Paths[root] = make(map[string]bool)
+	}
+	r.Paths[root][path] = true
+}
+
+// pending includes repeats. Only IDs ready to run go into ids.
 type itemQueue struct {
 	ids     []id.ID
-	present map[id.ID]bool
+	pending map[id.ID]Request
 }
 
-func (q *itemQueue) push(i id.ID) {
-	if q.present[i] {
-		return
+func (q *itemQueue) push(i id.ID, busy bool, req Request) {
+	if q.pending == nil {
+		q.pending = make(map[id.ID]Request)
 	}
-	if q.present == nil {
-		q.present = make(map[id.ID]bool)
+	if _, exists := q.pending[i]; !exists && !busy {
+		q.ids = append(q.ids, i)
 	}
-	q.ids = append(q.ids, i)
-	q.present[i] = true
+	q.pending[i] = req
 }
 
-func (q *itemQueue) pop() id.ID {
+func (q *itemQueue) pop() *item {
 	i := q.ids[0]
 	q.ids = q.ids[1:]
-	delete(q.present, i)
-	return i
+	req := q.pending[i]
+	delete(q.pending, i)
+	return &item{id: i, direct: true, request: req}
 }
 
 // No IDs means drop every request. Avoid scanning the queue when
@@ -37,11 +55,11 @@ func (q *itemQueue) remove(ids []id.ID) {
 		*q = itemQueue{}
 		return
 	}
-	before := len(q.present)
+	before := len(q.pending)
 	for _, i := range ids {
-		delete(q.present, i)
+		delete(q.pending, i)
 	}
-	if len(q.present) != before {
-		q.ids = slices.DeleteFunc(q.ids, func(i id.ID) bool { return !q.present[i] })
+	if len(q.pending) != before {
+		q.ids = slices.DeleteFunc(q.ids, func(i id.ID) bool { _, ok := q.pending[i]; return !ok })
 	}
 }

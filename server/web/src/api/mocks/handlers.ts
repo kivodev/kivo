@@ -647,18 +647,21 @@ export function createHandlers(api: MockApi) {
     http.post("/api/v1/tasks/{task}/stop", ({ params, query, response }) => {
       const task = api.tasks.find((t) => t.id === params.task);
       if (!task) return notFound();
-      if (query.get("scope") !== "run") {
-        const id = query.get("libraryId");
+      const scope = query.get("scope");
+      const id = query.get("libraryId");
+      if (id && (scope !== "requests" || task.id !== "scan-libraries")) return problem(400, "invalidRequest");
+      if (scope === "requests") {
         api.onDemand = api.onDemand.filter((a) => {
           if (a.id !== task.id || (id && a.libraryId !== id)) return true;
           const library = api.libraries.find((l) => l.id === a.libraryId);
           if (library) library.scan = { libraryId: library.id, state: "idle" };
           return false;
         });
-      }
-      if (query.get("scope") !== "requests") {
+      } else if (scope === "run") {
         Object.assign(task, { running: false, stoppable: false });
         delete task.progress;
+      } else {
+        return problem(400, "invalidRequest");
       }
       return response(204).empty();
     }),

@@ -158,7 +158,7 @@ func (h *libraryHandlers) StopLibraryScan(ctx context.Context, req gen.StopLibra
 	if _, err := h.visibleLibrary(ctx, callerOf(ctx).viewer, req.ID); err != nil {
 		return nil, err
 	}
-	if err := h.tasks.Stop(ctx, scan.TaskScanLibraries, req.ID); err != nil {
+	if err := h.tasks.StopItem(scan.TaskScanLibraries, req.ID); err != nil {
 		return nil, err
 	}
 	return gen.StopLibraryScan204Response{}, nil

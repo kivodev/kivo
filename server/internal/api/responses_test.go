@@ -219,8 +219,8 @@ func TestResponses(t *testing.T) {
 	// Tasks.
 	tr.do("GET", "/api/v1/tasks", admin, nil)
 	tr.do("POST", "/api/v1/tasks/make-previews/run", admin, nil)
-	tr.do("POST", "/api/v1/tasks/make-previews/stop", admin, nil)
-	tr.do("POST", "/api/v1/tasks/prepare-downloads/stop", admin, nil)
+	tr.do("POST", "/api/v1/tasks/make-previews/stop?scope=run", admin, nil)
+	tr.do("POST", "/api/v1/tasks/prepare-downloads/stop?scope=requests", admin, nil)
 	tr.do("POST", "/api/v1/tasks/library-changes/run", admin, nil)
 	tr.do("POST", "/api/v1/tasks/nope/run", admin, nil)
 	tr.do("GET", "/api/v1/tasks/refresh-metadata/failures", admin, nil)

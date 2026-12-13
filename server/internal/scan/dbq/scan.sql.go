@@ -153,17 +153,20 @@ func (q *Queries) ForgetProbeFailed(ctx context.Context, ids string) error {
 }
 
 const fullWalkDone = `-- name: FullWalkDone :exec
-INSERT INTO scan_folder (folder_id, full_walk_at, full_requested) VALUES (?1, CAST(?2 AS INTEGER), 0)
-ON CONFLICT (folder_id) DO UPDATE SET full_walk_at = excluded.full_walk_at, full_requested = 0
+INSERT INTO scan_folder (folder_id, full_walk_at, full_requested) VALUES (?1, CAST(?2 AS INTEGER), CAST(?3 AS INTEGER))
+ON CONFLICT (folder_id) DO UPDATE SET
+  full_walk_at = excluded.full_walk_at,
+  full_requested = CASE WHEN full_requested = excluded.full_requested THEN 0 ELSE full_requested END
 `
 
 type FullWalkDoneParams struct {
-	FolderID id.ID
-	At       int64
+	FolderID  id.ID
+	At        int64
+	Requested int64
 }
 
 func (q *Queries) FullWalkDone(ctx context.Context, arg FullWalkDoneParams) error {
-	_, err := q.db.ExecContext(ctx, fullWalkDone, arg.FolderID, arg.At)
+	_, err := q.db.ExecContext(ctx, fullWalkDone, arg.FolderID, arg.At, arg.Requested)
 	return err
 }
 
@@ -173,7 +176,7 @@ SELECT full_walk_at, full_requested FROM scan_folder WHERE folder_id = ?1
 
 type GetScanFolderRow struct {
 	FullWalkAt    sql.NullInt64
-	FullRequested bool
+	FullRequested int64
 }
 
 func (q *Queries) GetScanFolder(ctx context.Context, folderID id.ID) (GetScanFolderRow, error) {
@@ -286,7 +289,7 @@ func (q *Queries) PutDir(ctx context.Context, arg PutDirParams) error {
 
 const requestFullWalk = `-- name: RequestFullWalk :exec
 INSERT INTO scan_folder (folder_id, full_requested) VALUES (?1, 1)
-ON CONFLICT (folder_id) DO UPDATE SET full_requested = 1
+ON CONFLICT (folder_id) DO UPDATE SET full_requested = full_requested + 1
 `
 
 func (q *Queries) RequestFullWalk(ctx context.Context, folderID id.ID) error {

@@ -61,8 +61,8 @@ func (f *flow) wire(lost bool) {
 	}
 	f.settings = settings
 	f.r = tasks.New(db, settings, events.NewBus(), tasks.Options{})
-	f.asks = &fakeTasks{}
-	var ask tasks.Enqueuer = asking{f.asks, f.r}
+	f.asks = newFakeTasks()
+	var ask TaskQueue = asking{f.asks, f.r}
 	if lost {
 		ask = f.asks
 	}
@@ -114,6 +114,11 @@ type asking struct {
 func (a asking) Enqueue(task string, items ...id.ID) {
 	a.fakeTasks.Enqueue(task, items...)
 	a.r.Enqueue(task, items...)
+}
+
+func (a asking) EnqueuePath(name string, i, root id.ID, path string) {
+	a.fakeTasks.EnqueuePath(name, i, root, path)
+	a.r.EnqueuePath(name, i, root, path)
 }
 
 type noMarkers struct{}
@@ -388,11 +393,13 @@ func TestStoppedScanDoesNotWidenNextWatcherRequest(t *testing.T) {
 				if err := f.s.ScanLibrary(ctx, lib, false); err != nil {
 					t.Fatal(err)
 				}
-				var ids []id.ID
+				var err error
 				if stop == "library" {
-					ids = []id.ID{lib}
+					err = f.r.StopItem(TaskScanLibraries, lib)
+				} else {
+					err = f.r.StopRequests(TaskScanLibraries)
 				}
-				if err := f.r.Stop(ctx, TaskScanLibraries, ids...); err != nil {
+				if err != nil {
 					t.Fatal(err)
 				}
 				if err := f.s.RequestDir(ctx, folder, "Arrival (2016)"); err != nil {

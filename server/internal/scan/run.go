@@ -20,43 +20,36 @@ import (
 
 // run is one scan of one folder, or of one directory in it.
 type run struct {
-	s      *Scanner
-	folder catalog.Folder
-	files  files // the names the library's kind catalogues
-	fsys   fs.FS
-	dir    string          // where the run starts, or "." for the whole folder
-	watch  map[string]bool // directories the watcher reported
-	full   bool            // whether every directory is listed, changed or not
-	now    time.Time
-	known  map[string]dbq.ListDirsRow // directories as of the last run
-	kids   map[string][]string        // known directories by parent, sorted
-	listed map[string]dirState        // directories listed this run, to record at the end
-	seen   map[string]bool            // directories whose records stay: present this run, or unreadable
-	visits map[dirKey]bool            // directories walked this run, by device and inode
-	gone   []catalog.FileRef          // files missing from where they were, with that path
-	added  int
-	failed int // directories that couldn't be read this run
+	s         *Scanner
+	folder    catalog.Folder
+	files     files // the names the library's kind catalogues
+	fsys      fs.FS
+	dir       string          // where the run starts, or "." for the whole folder
+	watch     map[string]bool // directories the watcher reported
+	full      bool            // whether every directory is listed, changed or not
+	requested int64           // Only acknowledge the forced walk we started with.
+	now       time.Time
+	known     map[string]dbq.ListDirsRow // directories as of the last run
+	kids      map[string][]string        // known directories by parent, sorted
+	listed    map[string]dirState        // directories listed this run, to record at the end
+	seen      map[string]bool            // directories whose records stay: present this run, or unreadable
+	visits    map[dirKey]bool            // directories walked this run, by device and inode
+	gone      []catalog.FileRef          // files missing from where they were, with that path
+	added     int
+	failed    int // directories that couldn't be read this run
 }
 
 // A sweep always walks the whole library. Watcher requests arriving
 // during the sweep belong to the next direct scan.
 func (s *Scanner) scan(ctx context.Context, lib id.ID) error {
-	return s.scanLibrary(ctx, lib, request{all: true})
-}
-
-func (s *Scanner) scanRequested(ctx context.Context, lib id.ID) (bool, error) {
-	req, ok := s.take(ctx, lib)
-	if !ok {
-		return false, ctx.Err() // stopped or already taken by a previous worker
-	}
-	return req.all, s.scanLibrary(ctx, lib, req)
+	return s.scanLibrary(ctx, lib, tasks.Request{Whole: true})
 }
 
 // scanLibrary walks the requested directories, or every folder when
-// req.all is set. It then probes the files not probed
+// req.Whole is set. It then probes the files not probed
 // at their generation, and asks for their folders to be identified. A
 // folder that can't be reached is left as it is until the next scan.
-func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req request) error {
+func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req tasks.Request) error {
 	l, err := s.deps.Catalog.Library(ctx, lib)
 	if errors.Is(err, catalog.ErrNotFound) {
 		return nil // the library is being deleted
@@ -67,11 +60,11 @@ func (s *Scanner) scanLibrary(ctx context.Context, lib id.ID, req request) error
 	tasks.Progress(ctx, StepWalk, 0, len(l.Folders))
 	for i, f := range l.Folders {
 		walk := []string{"."}
-		if !req.all {
-			walk = slices.Sorted(maps.Keys(req.dirs[f.ID]))
+		if !req.Whole {
+			walk = slices.Sorted(maps.Keys(req.Paths[f.ID]))
 		}
 		for _, d := range walk {
-			err := s.scanFolder(ctx, f.ID, d, req.dirs[f.ID])
+			err := s.scanFolder(ctx, f.ID, d, req.Paths[f.ID])
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
@@ -157,9 +150,12 @@ func (s *Scanner) newRun(ctx context.Context, folder catalog.Folder, dir string)
 		slices.Sort(k)
 	}
 	if dir == "." {
-		if r.full, err = s.fullWalkDue(ctx, folder.ID); err != nil {
+		state, err := s.q.GetScanFolder(ctx, folder.ID)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
+		r.requested = state.FullRequested
+		r.full = r.requested != 0 || !state.FullWalkAt.Valid || time.UnixMilli(state.FullWalkAt.Int64).Before(r.now.Add(-fullWalkEvery))
 	}
 	return r, nil
 }
@@ -167,17 +163,6 @@ func (s *Scanner) newRun(ctx context.Context, folder catalog.Folder, dir string)
 // fullWalkEvery is how often a run lists every directory, because editing a
 // file in place doesn't change its directory's mtime.
 const fullWalkEvery = 7 * 24 * time.Hour
-
-func (s *Scanner) fullWalkDue(ctx context.Context, folder id.ID) (bool, error) {
-	sr, err := s.q.GetScanFolder(ctx, folder)
-	if errors.Is(err, sql.ErrNoRows) {
-		return true, nil // the first scan lists everything anyway
-	}
-	if err != nil {
-		return false, err
-	}
-	return sr.FullRequested || !sr.FullWalkAt.Valid || time.UnixMilli(sr.FullWalkAt.Int64).Before(time.Now().Add(-fullWalkEvery)), nil
-}
 
 // finish commits what the run learned, a batch per transaction.
 //
@@ -236,7 +221,7 @@ func (r *run) finish(ctx context.Context) error {
 	}
 	return r.s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		if r.full {
-			if err := dbq.New(tx).FullWalkDone(ctx, dbq.FullWalkDoneParams{FolderID: r.folder.ID, At: r.now.UnixMilli()}); err != nil {
+			if err := dbq.New(tx).FullWalkDone(ctx, dbq.FullWalkDoneParams{FolderID: r.folder.ID, At: r.now.UnixMilli(), Requested: r.requested}); err != nil {
 				return err
 			}
 		}

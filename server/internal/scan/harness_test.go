@@ -284,15 +284,33 @@ func (noSubtitles) Probed(*store.Tx, catalog.Library, id.ID, []catalog.Track) {}
 type fakeTasks struct {
 	mu    sync.Mutex
 	asked map[string][]id.ID
+	scans map[id.ID]tasks.Request
+}
+
+func newFakeTasks() *fakeTasks {
+	return &fakeTasks{asked: map[string][]id.ID{}, scans: map[id.ID]tasks.Request{}}
 }
 
 func (f *fakeTasks) Enqueue(task string, items ...id.ID) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.asked == nil {
-		f.asked = map[string][]id.ID{}
-	}
 	f.asked[task] = append(f.asked[task], items...)
+	if task == TaskScanLibraries {
+		for _, lib := range items {
+			req := f.scans[lib]
+			req.Whole = true
+			f.scans[lib] = req
+		}
+	}
+}
+
+func (f *fakeTasks) EnqueuePath(task string, lib, folder id.ID, path string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.asked[task] = append(f.asked[task], lib)
+	req := f.scans[lib]
+	req.AddPath(folder, path)
+	f.scans[lib] = req
 }
 
 // EnqueueFor records the items asked for task, as Enqueue does.
@@ -308,7 +326,8 @@ func (f *fakeTasks) of(task string) []id.ID {
 func (f *fakeTasks) reset() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.asked = nil
+	clear(f.asked)
+	clear(f.scans)
 }
 
 type harness struct {
@@ -327,7 +346,7 @@ type harness struct {
 
 func newHarness(t *testing.T) *harness {
 	t.Helper()
-	h := &harness{t: t, b: catalogtest.New(t), tasks: &fakeTasks{}, prob: &fakeProber{}, folders: map[string]*memFS{}, down: map[string]bool{}}
+	h := &harness{t: t, b: catalogtest.New(t), tasks: newFakeTasks(), prob: &fakeProber{}, folders: map[string]*memFS{}, down: map[string]bool{}}
 	settings, err := config.Open(ctx, h.b.DB, config.Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -441,9 +460,12 @@ func (h *harness) scanDir(folder id.ID, dir string) {
 // probes and its identify step.
 func (h *harness) scanLibrary(lib id.ID) {
 	h.t.Helper()
-	req, ok := h.s.take(context.Background(), lib)
+	h.tasks.mu.Lock()
+	req, ok := h.tasks.scans[lib]
+	delete(h.tasks.scans, lib)
+	h.tasks.mu.Unlock()
 	if !ok {
-		req.all = true
+		req.Whole = true
 	}
 	if err := h.s.scanLibrary(context.Background(), lib, req); err != nil {
 		h.t.Fatal(err)

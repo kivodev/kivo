@@ -2594,12 +2594,12 @@ paths:
       operationId: stopTask
       summary: Stop task
       description: |
-        Stop a whole run or its separately requested items. Omitting scope
-        stops both. Downloads and library changes always finish.
+        Stop a whole run or its separately requested items. Downloads and library changes always finish.
       parameters:
         - in: query
           name: scope
-          description: Which activity to stop. Omit to stop all work for this task.
+          required: true
+          description: Which activity to stop.
           schema: {type: string, enum: [run, requests]}
         - in: query
           name: libraryId
