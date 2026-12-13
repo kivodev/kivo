@@ -54,39 +54,30 @@ func (s *Stream) Playlist(name string) ([]byte, error) {
 // same way.
 func (s *Stream) Segment(ctx context.Context, name string) (string, error) {
 	if name == initName || (name == audioInitName && s.spec.splitAudio()) {
-		return s.wait(ctx, name, filepath.Join(s.dir, name), initSegment)
+		return s.wait(ctx, name, initSegment)
 	}
 	i, r, ok := parseSegment(name)
 	if !ok || i >= len(s.plan) || int(r) >= len(s.spec.Text) || (r == audioRendition && !s.spec.splitAudio()) {
 		return "", fmt.Errorf("%w: segment %s", ErrNotFound, name)
 	}
-	var path string
-	switch r {
-	case videoRendition:
-		path = s.path(i)
-	case audioRendition:
-		path = s.audioPath(i)
-	default:
-		path = s.textPath(int(r), i)
-	}
-	return s.wait(ctx, name, path, i)
+	return s.wait(ctx, name, i)
 }
 
 // The init segment can come from any job, regardless of its start point.
 const initSegment = -1
 
-func (s *Stream) wait(ctx context.Context, name, path string, i int) (string, error) {
+func (s *Stream) wait(ctx context.Context, name string, i int) (string, error) {
 	var on *job
 	for {
 		s.mu.Lock()
-		next, err := s.requestLocked(name, i, on)
+		next, err := s.requestLocked(ctx, name, i, on)
 		changed := s.changed
 		s.mu.Unlock()
 		if err != nil {
 			return "", err
 		}
 		if next == nil {
-			return path, nil
+			return filepath.Join(s.dir, name), nil
 		}
 		on = next
 		select {
@@ -98,33 +89,59 @@ func (s *Stream) wait(ctx context.Context, name, path string, i int) (string, er
 }
 
 // requestLocked returns the job to wait on, or nil when the segment is ready.
-func (s *Stream) requestLocked(name string, i int, on *job) (*job, error) {
+func (s *Stream) requestLocked(ctx context.Context, name string, i int, on *job) (*job, error) {
 	if s.closed != nil {
 		return nil, fmt.Errorf("%w: segment %s", ErrClosed, name)
 	}
+	// A canceled seek must not resume or replace a running job.
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	j := s.job
 	yielding := on != nil && on != j && j != nil && !j.exited
-	if s.readyLocked(i, yielding) {
+	ready := s.initDone
+	if i != initSegment {
+		if !yielding {
+			s.readLocked(i)
+		}
+		ready = s.done[i]
+	}
+	if ready {
 		return nil, nil
 	}
 	if yielding {
-		// Keep the old job as our marker so we never undo a newer seek.
-		return on, nil
+		return on, nil // an older request never takes back a newer seek
 	}
-	if on != nil && on == j && on.err != nil && !stopped(on.err) {
-		return nil, on.err
+	if err := s.segmentErrorLocked(i, on); err != nil {
+		return nil, err
 	}
-	return s.jobForLocked(i)
+	if j == nil || j.exited {
+		return s.startLocked(max(0, i)), nil
+	}
+	if i != initSegment && (i < j.next || i > j.next+nearSegments) {
+		return s.startLocked(i), nil
+	}
+	return j, nil
 }
 
-func (s *Stream) readyLocked(i int, yielding bool) bool {
-	if i == initSegment {
-		return s.initDone
+// A transient error belongs to the requests already waiting on this job.
+// A failed job or a missing first segment also fails fresh requests.
+func (s *Stream) segmentErrorLocked(i int, on *job) error {
+	j := s.job
+	switch {
+	case j == nil:
+		return nil
+	case j.failed(), on == j && j.err != nil && !stopped(j.err):
+		return j.err
+	case i == j.from && i < j.next && !stopped(j.err):
+		if !j.passed {
+			j.passed = true
+			slog.Warn("transcode: job passed a segment without writing it", "stream", filepath.Base(s.dir),
+				"file", s.spec.File.ID, "segment", i, "from", j.from, "next", j.next)
+		}
+		return fmt.Errorf("%w: segment %d was passed by the job from segment %d", ErrJobFailed, i, j.from)
 	}
-	if !yielding {
-		s.readLocked(i)
-	}
-	return s.done[i]
+	return nil
 }
 
 // wakeLocked makes every waiting request look again. Whatever changes what
@@ -133,32 +150,6 @@ func (s *Stream) readyLocked(i int, yielding bool) bool {
 func (s *Stream) wakeLocked() {
 	close(s.changed)
 	s.changed = make(chan struct{})
-}
-
-// jobForLocked picks a job for a missing segment. A job that skipped
-// the very segment it started at would do so again, so fail that request
-// and let playback fall back. Otherwise a seek can retry at the gap.
-func (s *Stream) jobForLocked(i int) (*job, error) {
-	j := s.job
-	switch {
-	case j == nil:
-		return s.startLocked(max(0, i)), nil
-	case j.failed():
-		return nil, j.err
-	case i == j.from && i < j.next && !stopped(j.err):
-		if !j.passed {
-			j.passed = true
-			slog.Warn("transcode: job passed a segment without writing it", "stream", filepath.Base(s.dir),
-				"file", s.spec.File.ID, "segment", i, "from", j.from, "next", j.next)
-		}
-		return nil, fmt.Errorf("%w: segment %d was passed by the job from segment %d", ErrJobFailed, i, j.from)
-	case j.exited:
-		return s.startLocked(max(0, i)), nil
-	case i != initSegment && (i < j.next || i > j.next+nearSegments):
-		return s.startLocked(i), nil
-	default:
-		return j, nil
-	}
 }
 
 // nearSegments is how many segments ahead of a running job a request may

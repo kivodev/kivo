@@ -1271,6 +1271,25 @@ func TestFailureAfterTheFirstSegmentHasStarted(t *testing.T) {
 	})
 }
 
+func TestCancelledSeekLeavesRunningJobAlone(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		tr, spec := fixture(t, &fakeMedia{initAfter: time.Minute})
+		s, err := tr.Open(ctx, spec, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		canceled, cancel := context.WithCancel(ctx)
+		cancel()
+		if _, err := s.Segment(canceled, "50.m4s"); !errors.Is(err, context.Canceled) {
+			t.Fatal(err)
+		}
+		if job := s.Job(); job.From != 0 || job.State != JobRunning {
+			t.Fatalf("canceled seek replaced the initial job: %+v", job)
+		}
+	})
+}
+
 func TestCancelledRequestStopsWaiting(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &fakeMedia{pace: time.Second}
