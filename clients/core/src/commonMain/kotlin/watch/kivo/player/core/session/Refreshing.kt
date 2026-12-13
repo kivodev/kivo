@@ -12,8 +12,8 @@ import watch.kivo.player.core.server.Invalidation
 
 /**
  * [fetch]'s answer, fetched again whenever an invalidation [refetchOn]
- * accepts arrives. The predicate sees the latest answer, or null before
- * the first read. A burst of events during a fetch queues one more fetch.
+ * accepts arrives. The predicate sees the latest answer, or null during
+ * a read. A burst of events during a fetch queues one more fetch.
  */
 internal fun <T> refreshing(
     invalidations: Flow<Invalidation>,
@@ -27,6 +27,8 @@ internal fun <T> refreshing(
         invalidations.filter { it == Invalidation.Everything || it.refetchOn(current) }.collect { stale.send(Unit) }
     }
     for (signal in stale) {
+        // The new answer may name different works, such as a different Next Up.
+        current = null
         val answer = fetch()
         current = answer
         send(answer)
@@ -34,7 +36,7 @@ internal fun <T> refreshing(
 }
 
 /** An episode event omits its parents. Keep their counts and Next Up fresh,
- * including when the first read has yet to tell us the kind of work. */
+ * even when a read is still in progress. */
 internal fun Invalidation.affectsWork(id: String, kind: WorkKind?, nextUpId: String?) = when (this) {
     is Invalidation.UserStateChanged -> kind == null || kind == WorkKind.Series || kind == WorkKind.Season || id in workIds
     is Invalidation.WorkChanged -> kind == null || workId == id || workId == nextUpId

@@ -106,9 +106,9 @@ class SessionLibraryTest {
     )
 
     @Test
-    fun anEpisodeEditDuringTheFirstSeriesReadRefreshesNextUp() = runTest {
+    fun anEpisodeEditDuringASeriesReadRefreshesNextUp() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
-        val release = CompletableDeferred<Unit>()
+        var release = CompletableDeferred<Unit>()
         var episode = WorkSummary("e1", WorkKind.Episode, "Old title", MatchState.Matched, true, WorkImages())
         server.on("GET", "/api/v1/works/show") {
             val show = movie.copy(id = "show", kind = WorkKind.Series, series = SeriesInfo(1, seasonCount = 1, nextUp = episode))
@@ -129,6 +129,18 @@ class SessionLibraryTest {
         events.emit(Invalidation.WorkChanged("other"))
         runCurrent()
         assertEquals(2, server.seen.size)
+
+        // The next read changes which episode the series refers to.
+        release = CompletableDeferred()
+        episode = episode.copy(id = "e2", title = "Second")
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
+        runCurrent()
+        assertEquals(3, server.seen.size)
+        episode = episode.copy(title = "Updated second")
+        events.emit(Invalidation.WorkChanged("e2"))
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("Updated second", library.known("show")?.series?.nextUp?.title)
     }
 
     @Test

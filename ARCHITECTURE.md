@@ -123,7 +123,7 @@ The apps use these screen models and actions.
 - **Cast remote.** The Cast session, what the TV plays, and where to carry on here when casting stops. A handoff sends the current position, version and tracks. Local playback stops only when the remote accepts the request. Later receiver errors appear on the remote.
 - **Work actions.** A session can change played status, update list membership or remove a title from Continue Watching or Continue Listening. These actions finish even if the user leaves the screen.
 
-A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. Reads are flows that refresh themselves when live events say something changed. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
+A change the user makes returns done or a problem rather than throwing, so every app reports the same failures. When a live event arrives, open pages and the session cache (`Known`) share the rules in `session/Refreshing.kt` for deciding what changed. For example, finishing an episode can change both its watched mark and the series’ Next Up recommendation. Layout, navigation, words, the player engine and platform services such as Picture in Picture and background transfers stay native.
 
 Each media load has its own callbacks. Android detaches the Media3 listener and position timer before replacing a load, even when a book reuses its player or the media session briefly retains a video player. Apple replaces the AVPlayer item without interrupting Picture in Picture and ignores callbacks from previous items. Each Now Playing session keeps its command registrations until the player closes.
 
