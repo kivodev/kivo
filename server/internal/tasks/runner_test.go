@@ -560,9 +560,49 @@ func (f *feature) holdFirstCancellation() (Items, chan struct{}) {
 	return w, release
 }
 
+func TestRunNowSkipsOnlyTheLibraryStillStopping(t *testing.T) {
+	for _, source := range []string{"request", "run"} {
+		t.Run(source, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := newFeature(1, time.Minute)
+				a, b := f.left[0], id.New()
+				w, release := f.holdFirstCancellation()
+				w.Limit = func(config.Settings) int { return 2 }
+				h := newHarness(t, Task{Name: "scan", Schedule: Every(fixed(time.Hour)), Work: w})
+				h.start()
+				ctx := context.Background()
+				if source == "request" {
+					h.r.Enqueue("scan", a)
+				} else if err := h.r.Start(ctx, "scan"); err != nil {
+					t.Fatal(err)
+				}
+				synctest.Wait()
+				if err := h.r.Stop(ctx, "scan"); err != nil {
+					t.Fatal(err)
+				}
+				f.mu.Lock()
+				f.left = append(f.left, b)
+				f.mu.Unlock()
+				if err := h.r.Start(ctx, "scan"); err != nil {
+					t.Fatal(err)
+				}
+				sleep(2 * time.Minute)
+				if !slices.Equal(f.order, []id.ID{b}) || f.done() != 1 {
+					t.Errorf("while A stops: got %v, want only B finished", f.order)
+				}
+				close(release)
+				sleep(2 * time.Minute)
+				if s := h.status("scan"); !slices.Equal(f.order, []id.ID{b, a}) || s.Running || s.Last == nil || s.Last.Summary != "2 done" {
+					t.Fatalf("after A stops: got %v, %+v, want B then A once each", f.order, s.Last)
+				}
+			})
+		})
+	}
+}
+
 // A worker may take time to return after cancellation. Its item is still
 // pending and must be considered when Run now starts the next run.
-func TestRunNowWaitsForCancelledItems(t *testing.T) {
+func TestRunNowRetriesTheCancelledItemOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFeature(1, time.Minute)
 		w, release := f.holdFirstCancellation()

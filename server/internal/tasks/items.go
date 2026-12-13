@@ -80,7 +80,7 @@ func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *run) {
 		}
 	}
 	if it == nil {
-		if open != nil && open.needsPending(w.busy) {
+		if open != nil && len(open.remaining) == 0 && w.runWorkerLocked() == nil {
 			return nil, open
 		}
 		return nil, nil
@@ -92,16 +92,19 @@ func (r *Runner) nextWork(ctx context.Context, t *task) (*item, *run) {
 	return it, nil
 }
 
-func (r *run) needsPending(busy map[id.ID]*item) bool {
-	if len(r.remaining) != 0 {
-		return false
-	}
-	for _, it := range busy {
-		if !it.direct {
-			return false
+// The oldest active run worker supplies progress. Cancelled workers
+// still occupy their slots and IDs, but don't hold up a new run.
+func (w *items) runWorkerLocked() *item {
+	var first *item
+	for _, it := range w.busy {
+		if it.direct || it.ctx.Err() != nil {
+			continue
+		}
+		if first == nil || it.started.Before(first.started) {
+			first = it
 		}
 	}
-	return true
+	return first
 }
 
 // Leave busy IDs in order until we know whether their requests covered
@@ -177,7 +180,6 @@ func (r *Runner) do(t *task, it *item) {
 	if t.open == nil {
 		w.resetIfIdleLocked()
 	}
-	r.startRequestedLocked(t)
 	r.mu.Unlock()
 	if err != nil && !cancelled {
 		slog.Warn("tasks: item failed", "task", t.Name, "item", it.id, "err", err)
@@ -273,7 +275,7 @@ func (w *items) stopRequestsLocked(ids []id.ID) {
 	}
 }
 
-// A library stop applies even while Run now waits for cancelled workers.
+// A library stop also applies to a run waiting for a result write.
 func (t *task) skipItemsLocked(ids []id.ID) {
 	for _, i := range ids {
 		if t.open != nil {

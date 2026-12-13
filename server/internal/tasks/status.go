@@ -134,14 +134,8 @@ func (w *items) progressLocked(s *Status, t *task) {
 	} else {
 		s.Requests = w.batchLocked()
 	}
-	var run *item
-	for _, it := range w.busy {
-		if !it.direct && (run == nil || it.started.Before(run.started)) {
-			run = it
-		}
-	}
-	s.Running = t.open != nil || t.ending || t.queued != nil || run != nil
-	if run != nil {
+	s.Running = t.open != nil || t.ending || t.queued != nil
+	if run := w.runWorkerLocked(); run != nil {
 		s.Step, s.Done, s.Total = run.step, run.done, run.total
 	}
 	if t.open != nil {

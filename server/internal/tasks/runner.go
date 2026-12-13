@@ -373,24 +373,12 @@ func (r *Runner) Start(ctx context.Context, name string) error {
 	return nil
 }
 
-// canStartLocked reports whether a new run can read its backlog. A cancelled
-// worker still owns its item until it returns. Starting sooner could skip it.
+// Item workers reserve only their own IDs until they return.
 func (t *task) canStartLocked() bool {
-	if t.open != nil || t.ending || t.call != nil {
-		return false
-	}
-	if t.items != nil {
-		for _, it := range t.items.busy {
-			if it.ctx.Err() != nil {
-				return false
-			}
-		}
-	}
-	return true
+	return t.open == nil && !t.ending && t.call == nil
 }
 
-// startRequestedLocked starts one requested run once both the workers and
-// the previous result write have finished.
+// A requested run waits for a previous function call or result write.
 func (r *Runner) startRequestedLocked(t *task) {
 	if t.queued == nil || !t.canStartLocked() {
 		return
