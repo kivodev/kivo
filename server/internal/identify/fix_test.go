@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io/fs"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/metadata"
@@ -193,6 +195,29 @@ func TestLockedMatchWinsOverPathIDs(t *testing.T) {
 // A result for a file or a match that changed while identify searched is
 // dropped, and the file is left pending.
 func TestStaleResultsAreDropped(t *testing.T) {
+	t.Run("file changed during manual fix", func(t *testing.T) {
+		e := newEnv(t)
+		lib := e.library(catalog.Movies)
+		const rel = "The Thing/The Thing.mkv"
+		file := e.add(lib, rel)[0]
+		e.run(file)
+		before := e.workOf(file)[0]
+		e.id.SetOpenFolder(func(path string) (fs.FS, func() error, error) {
+			e.b.Write(func(ctx context.Context, tx *store.Tx) error {
+				_, err := e.b.Catalog.UpsertFiles(ctx, tx, lib.Folders[0].ID, []catalog.FileObservation{{RelPath: rel, Size: 5, MTime: time.Now()}})
+				return err
+			})
+			return e.disk[path], func() error { return nil }, nil
+		})
+		_, err := e.id.FixMatch(ctx, e.viewer(), before.ID, thing1982.ID)
+		if f, ok := fault.Of(err); !ok || f.Kind() != fault.Conflict {
+			t.Fatalf("expected a conflict, got %v", err)
+		}
+		if got := e.workOf(file)[0]; got.Locked || !slices.Equal(got.ExternalIDs, before.ExternalIDs) {
+			t.Fatalf("stale fix changed the match: %+v", got)
+		}
+	})
+
 	t.Run("file changed while searching", func(t *testing.T) {
 		e := newEnv(t)
 		lib := e.library(catalog.Movies)

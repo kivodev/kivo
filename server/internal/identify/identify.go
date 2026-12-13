@@ -29,8 +29,8 @@ var (
 	ErrInvalid = fault.New(fault.Invalid, "invalid")
 
 	// errStale means a file or a work changed while its folder was being
-	// identified. The result is dropped, and the folder stays pending.
-	errStale = errors.New("stale")
+	// identified. A scan leaves it pending. A manual edit reports a conflict.
+	errStale = fault.New(fault.Conflict, "a file or its match changed during identification")
 )
 
 // Identifier decides which root work each folder holds and what describes it,
