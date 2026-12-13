@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/netip"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
@@ -203,14 +204,14 @@ type play struct {
 	start    time.Duration
 	tc       *transcode.Stream
 	started  time.Time
+	parking  sync.WaitGroup // a dormant save must finish before close writes the final position
 
 	// These fields are guarded by the service's mu.
 	seen      time.Time
 	state     PlayState // as the last heartbeat reported it
 	seeks     []time.Duration
 	position  time.Duration // as the last heartbeat or the stop reported it
-	reported  time.Time     // when a heartbeat or the stop reported the position; zero if none has
-	dirty     bool          // whether reported hasn't been flushed as stopped yet
+	pendingAt time.Time     // last report still to flush as stopped, zero if none
 	bandwidth int           // the client's measured download rate, as the last heartbeat reported it
 	subtitle  id.ID         // the subtitle track showing, from the start or the last heartbeat; zero means off
 	audio     id.ID         // the audio track playing, from the start or the last heartbeat; zero means none

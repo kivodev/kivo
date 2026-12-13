@@ -375,6 +375,44 @@ func TestExpiryStopsTheTranscode(t *testing.T) {
 	}
 }
 
+func TestStopRetriesFailedPark(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		start := f.mustStart(m.Work)
+		failed, abort := context.WithCancel(ctx)
+		abort()
+		if err := f.svc.Heartbeat(failed, f.Caller, start.ID, Heartbeat{Position: 30 * time.Minute}); err == nil {
+			t.Fatal("heartbeat should fail")
+		}
+		time.Sleep(playTimeout + time.Second)
+
+		// Hold the writer so the park cannot commit before Stop arrives.
+		stopped := make(chan error, 1)
+		f.Builder.Write(func(_ context.Context, _ *store.Tx) error {
+			parking, cancel := context.WithCancel(ctx)
+			go f.svc.endExpired(parking)
+			synctest.Wait()
+			go func() { stopped <- f.svc.Stop(ctx, f.Caller, f.Viewer, start.ID, StopRequest{}) }()
+			synctest.Wait()
+			cancel()
+			synctest.Wait()
+			select {
+			case err := <-stopped:
+				t.Fatalf("Stop returned before the save completed: %v", err)
+			default:
+			}
+			return nil
+		})
+		if err := <-stopped; err != nil {
+			t.Fatal(err)
+		}
+		if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 30*time.Minute {
+			t.Fatalf("resume after stop = %v, %v", pos, err)
+		}
+	})
+}
+
 func TestLateParkLeavesFinalPositionForStop(t *testing.T) {
 	ctx := t.Context()
 	f := newFixture(t, 0)
@@ -390,7 +428,7 @@ func TestLateParkLeavesFinalPositionForStop(t *testing.T) {
 	if err := f.svc.park(ctx, pl); err != nil {
 		t.Fatal(err)
 	}
-	if !pl.dirty {
+	if pl.pendingAt.IsZero() {
 		t.Fatal("late park claimed the stop's final position")
 	}
 	if err := f.svc.close(ctx, pl, endStopped, ""); err != nil {
@@ -469,7 +507,7 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.svc.mu.Lock()
-	dirty := pl.dirty
+	dirty := !pl.pendingAt.IsZero()
 	f.svc.mu.Unlock()
 	if !dirty {
 		t.Fatal("late park flushed progress from the resumed play")

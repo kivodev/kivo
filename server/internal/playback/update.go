@@ -118,14 +118,14 @@ func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress,
 	if s.plays[pl.id] != pl {
 		return userstate.Progress{}, false
 	}
-	pl.position, pl.reported, pl.dirty = pos, time.Now(), true
+	pl.position, pl.pendingAt = pos, time.Now()
 	return pl.progress(false), true
 }
 
-// progress is the play's report of its last position. s.mu is held.
+// progress is the play's last report. Hold s.mu while the play is attached.
 func (pl *play) progress(stopped bool) userstate.Progress {
 	return userstate.Progress{
-		Play: pl.id, User: pl.user, Version: pl.Version.ID, Position: pl.position, At: pl.reported, Stopped: stopped,
+		Play: pl.id, User: pl.user, Version: pl.Version.ID, Position: pl.position, At: pl.pendingAt, Stopped: stopped,
 		Client: pl.client, Local: pl.local,
 	}
 }
@@ -298,7 +298,7 @@ func (s *Service) take(pl *play, position *time.Duration) bool {
 		return false
 	}
 	if position != nil {
-		pl.position, pl.reported, pl.dirty = *position, time.Now(), true
+		pl.position, pl.pendingAt = *position, time.Now()
 	}
 	delete(s.plays, pl.id)
 	delete(s.dormant, pl.id)
@@ -314,7 +314,13 @@ func (s *Service) close(ctx context.Context, pl *play, reason endReason, message
 		pl.tc.Close()
 	}
 	// TODO: no webhook is sent for a play's end.
-	err := s.flushProgress(ctx, pl, false)
+	// The play is detached. Only a park already saving it can still
+	// update pendingAt. Retry its position if that save fails.
+	pl.parking.Wait()
+	var err error
+	if !pl.pendingAt.IsZero() {
+		err = s.deps.Userstate.Report(ctx, pl.progress(true))
+	}
 	if reason != endShutdown && reason != endFailed {
 		s.deps.Events.Publish(events.Event{Kind: events.PlayEnded, Scope: events.Scope{User: pl.user}, Data: Ended{Play: pl.id, Message: message}})
 	}
@@ -328,32 +334,25 @@ func (s *Service) close(ctx context.Context, pl *play, reason endReason, message
 func (s *Service) park(ctx context.Context, pl *play) error {
 	slog.InfoContext(ctx, "playback: play dormant", "work", pl.Work, "client", pl.client,
 		"open", time.Since(pl.started).Round(time.Second))
-	err := s.flushProgress(ctx, pl, true)
-	s.notify()
-	return err
-}
-
-// flushProgress writes the play's last reported position as stopped, if it
-// hasn't already been flushed.
-func (s *Service) flushProgress(ctx context.Context, pl *play, parking bool) error {
+	defer s.notify()
 	s.mu.Lock()
-	// A delayed park must leave progress to the play that woke or stopped.
-	if (parking && s.dormant[pl.id] != pl) || !pl.dirty || pl.reported.IsZero() {
+	// The play may have woken or stopped since the expiry sweep.
+	if s.dormant[pl.id] != pl || pl.pendingAt.IsZero() {
 		s.mu.Unlock()
 		return nil
 	}
 	report := pl.progress(true)
-	pl.dirty = false
+	pl.parking.Add(1) // under mu so close cannot detach the play first
 	s.mu.Unlock()
-	if err := s.deps.Userstate.Report(ctx, report); err != nil {
-		s.mu.Lock()
-		if pl.reported.Equal(report.At) {
-			pl.dirty = true
-		}
-		s.mu.Unlock()
-		return err
+
+	err := s.deps.Userstate.Report(ctx, report)
+	s.mu.Lock()
+	if err == nil && pl.pendingAt.Equal(report.At) && pl.position == report.Position {
+		pl.pendingAt = time.Time{}
 	}
-	return nil
+	s.mu.Unlock()
+	pl.parking.Done()
+	return err
 }
 
 // FailReport is what a client says failed.
