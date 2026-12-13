@@ -185,17 +185,19 @@ func (c *Catalog) writeMetadata(ctx context.Context, tx *store.Tx, cur dbq.Work,
 		b, _ := json.Marshal(m.AltTitles)
 		p.AltTitles = nullString(string(b))
 	}
-	if take(FieldYear) {
-		p.Year = nullInt(m.Year)
-	}
 	if take(FieldOverview) {
 		p.Overview = nullString(m.Overview)
 	}
 	if take(FieldReleaseDate) {
 		p.ReleaseDate = nullString(strings.TrimSpace(m.ReleaseDate))
-		if WorkKind(cur.Kind) == KindBook {
+	}
+	// A book's year follows its release date unless explicitly edited.
+	if WorkKind(cur.Kind) == KindBook && !slices.Contains(locked, FieldYear) {
+		if take(FieldReleaseDate) {
 			p.Year = nullInt(releaseYear(p.ReleaseDate.String))
 		}
+	} else if take(FieldYear) {
+		p.Year = nullInt(m.Year)
 	}
 	if take(FieldContentRating) {
 		p.ContentRating, p.ContentRatingAge = nullString(m.ContentRating), nullIntPtr(m.ContentRatingAge)
