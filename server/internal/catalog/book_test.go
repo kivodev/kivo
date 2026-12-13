@@ -3,6 +3,7 @@ package catalog_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 
@@ -167,13 +168,74 @@ func TestRenameAuthorWhoAlsoNarrates(t *testing.T) {
 	if err := b.DB.Reader().QueryRow(`SELECT id FROM person WHERE name = 'Old Name'`).Scan(&person); err != nil {
 		t.Fatal(err)
 	}
-	checkSingleRebuild(t, b)
 	if _, err := b.Catalog.RenamePerson(ctx, person, "New Name"); err != nil {
 		t.Fatal(err)
 	}
 	work, err := b.Catalog.Work(ctx, w)
 	if err != nil || !reflect.DeepEqual(work.LockedFields, []string{catalog.FieldAuthors, catalog.FieldNarrators}) {
 		t.Fatalf("locks after rename %v, %v", work.LockedFields, err)
+	}
+}
+
+// Fail after a full batch of credits. The name, search results and locks
+// must still agree, and the same edit must succeed on retry.
+func TestInterruptedAuthorRename(t *testing.T) {
+	b := catalogtest.New(t)
+	_, folder := b.Library(catalog.Audiobooks)
+	const books = store.BatchSize + 1
+	for i := range books {
+		title := fmt.Sprintf("Book%d", i)
+		w := newBook(t, b, folder, title+".m4b")
+		scanned(t, b, w, local(title, []string{"Oldname"}, "", ""))
+	}
+	person := searchPeople(t, b, "Oldname")[0]
+	b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := tx.ExecContext(ctx, `CREATE TEMP TRIGGER interrupt BEFORE UPDATE OF locked_fields ON work
+			WHEN NEW.id = (SELECT max(id) FROM work) BEGIN SELECT RAISE(ABORT, 'interrupted'); END`)
+		return err
+	})
+	if _, err := b.Catalog.RenamePerson(ctx, person, "Newname"); err == nil {
+		t.Fatal("expected the final book to fail")
+	}
+	if len(searchPeople(t, b, "Oldname")) != 1 || len(search(t, b, "Oldname")) != books ||
+		count(t, b, "SELECT count(*) FROM work WHERE locked_fields IS NOT NULL") != 0 {
+		t.Fatal("a failed rename left partial changes")
+	}
+	b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := tx.ExecContext(ctx, "DROP TRIGGER temp.interrupt")
+		return err
+	})
+	if _, err := b.Catalog.RenamePerson(ctx, person, "Newname"); err != nil {
+		t.Fatal(err)
+	}
+	if len(search(t, b, "Newname")) != books || count(t, b, "SELECT count(*) FROM work_library WHERE creator_sort = 'Newname'") != books {
+		t.Fatal("retry left stale search results or author order")
+	}
+}
+
+func TestMergeKeepsExistingCreditsAndSeriesPositions(t *testing.T) {
+	b := catalogtest.New(t)
+	_, folder := b.Library(catalog.Audiobooks)
+	w := newBook(t, b, folder, "Memoir.m4b")
+	m := local("Memoir", []string{"Alias", "Coauthor", "Author"}, "Destination", "3")
+	m.Book.Series = append(m.Book.Series, catalog.SeriesRef{Name: "Source", Position: "9"})
+	scanned(t, b, w, m)
+	alias := searchPeople(t, b, "Alias")[0]
+	if _, err := b.Catalog.RenamePerson(ctx, alias, "Author"); err != nil {
+		t.Fatal(err)
+	}
+	if got := credits(t, b, w, catalog.RoleAuthor); !reflect.DeepEqual(got, []string{"Coauthor", "Author"}) {
+		t.Fatalf("authors after merge: %v", got)
+	}
+	var source id.ID
+	if err := b.DB.Reader().QueryRow("SELECT id FROM book_series WHERE name = 'Source'").Scan(&source); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := b.Catalog.RenameSeries(ctx, source, "Destination"); err != nil {
+		t.Fatal(err)
+	}
+	if got := memberships(t, b, w); !reflect.DeepEqual(got, []string{"Destination 3 1"}) {
+		t.Fatalf("series after merge: %v", got)
 	}
 }
 

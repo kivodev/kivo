@@ -207,7 +207,10 @@ func (c *Catalog) writeMetadata(ctx context.Context, tx *store.Tx, cur dbq.Work,
 			return err
 		}
 	}
-	return c.refreshWorkIndexes(ctx, tx, cur.ID)
+	if err := reindexSearch(ctx, tx, cur.ID); err != nil {
+		return err
+	}
+	return c.rebuildWork(ctx, tx, cur.ID)
 }
 
 // workRow applies metadata to the work itself, preserving unselected fields.

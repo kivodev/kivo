@@ -169,7 +169,7 @@ Kivo separates the **work** (what you watch: a movie, a series, a season, an epi
 
 Every row gets a random UUIDv7. No ID is derived from a path, name or hash, which is what lets files move freely. A root work (a movie, series, video or book) is identified with its folder: renaming the folder keeps the work, and fixing a match re-describes the work in place rather than replacing it, so watch state never has to be moved between works. Resume positions are stored on the version's timeline, so a multi-file audiobook resumes in the right place.
 
-Each component is the only writer of its own tables, and writes that span components share one transaction passed in by the caller. Large writes run in short batches, so interactive requests never wait long behind them. A catalog batch records affected works, including the old season when an episode moves or merges. At the end of the batch it looks up their ancestors together and rebuilds each library entry once.
+Each component is the only writer of its own tables, and writes that span components share one transaction passed in by the caller. Bulk maintenance runs in short batches. Renaming or merging a person or book series is a single edit. Its name, credits or memberships, field locks and indexes commit together. A catalog batch records affected works, including the old season when an episode moves or merges. At the end of the batch it looks up their ancestors together and rebuilds each library entry once.
 
 ### Background work
 
