@@ -64,9 +64,8 @@ func New(d Deps, opt Options) (*Transcoder, error) {
 
 // Open plans a stream's playlist and starts its job at the segment
 // containing start.
-// When the spec encodes video, Open waits for the job's first segment. An
-// accelerator that is busy or fails at the start is then reported here as
-// ErrAcceleratorFailed so the planner can retry on the CPU.
+// With WaitForFirstSegment, startup failures are returned to the caller
+// before it commits to this rendition. The caller closes a successful stream.
 func (t *Transcoder) Open(ctx context.Context, s Spec, start time.Duration) (*Stream, error) {
 	plan, err := planSpec(s)
 	if err != nil {
@@ -93,7 +92,7 @@ func (t *Transcoder) Open(ctx context.Context, s Spec, start time.Duration) (*St
 	ss.mu.Lock()
 	j := ss.startLocked(segmentAt(plan, start))
 	ss.mu.Unlock()
-	if s.encoded() {
+	if s.WaitForFirstSegment {
 		if err := ss.started(ctx, j); err != nil {
 			ss.Close()
 			return nil, err
@@ -109,14 +108,11 @@ var (
 	// ErrUnsupported means the spec can't be planned. For example, a remux
 	// needs the file's keyframes from RemuxKeyframes.
 	ErrUnsupported = errors.New("can't plan this rendition")
-	// ErrAcceleratorFailed means an accelerator reported busy or failed
-	// before a job's first segment. This package never switches
-	// accelerators. The planner owns the CPU retry for streams and downloads.
-	ErrAcceleratorFailed = errors.New("accelerator busy or failed before the first segment")
-	// ErrJobFailed means the stream's job failed. The source is corrupt,
-	// the rendition can't be made, or the encoder failed after the job's
-	// first segment. The client falls back to a new play.
+	// ErrJobFailed means this job cannot continue. Cached segments remain valid.
 	ErrJobFailed = errors.New("job failed")
+	// ErrAcceleratedStart is a job failure before any output where a CPU
+	// retry is possible. The underlying error says whether the device failed.
+	ErrAcceleratedStart = fmt.Errorf("%w: accelerated start", ErrJobFailed)
 	// ErrNotFound means a playlist or segment name is invalid or out of
 	// range.
 	ErrNotFound = fault.New(fault.NotFound, "no such playlist or segment")
@@ -159,7 +155,8 @@ type Spec struct {
 	Accelerator media.Accelerator // empty means the CPU
 	// MuxedAudio keeps a stream's audio inside its video segments, for a
 	// client that can't play it as a rendition of its own.
-	MuxedAudio bool
+	MuxedAudio          bool
+	WaitForFirstSegment bool // report startup errors from Open before handing off the stream
 }
 
 // TextTrack is a text subtitle track delivered with the video. A stream

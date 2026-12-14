@@ -119,7 +119,7 @@ func (s *Service) reserveTranscode() error {
 func (s *Service) videoTranscodesLocked() int {
 	n := s.reserved
 	for _, pl := range s.plays {
-		if pl.transcodesVideo() {
+		if pl.TranscodesVideo() {
 			n++
 		}
 	}

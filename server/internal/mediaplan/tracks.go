@@ -216,7 +216,7 @@ func findSubtitle(subs []subTrack, lang, kind string) id.ID {
 
 // OffersSubtitle accepts a subtitle from the planned version or zero for off.
 func (c *Plan) OffersSubtitle(track id.ID) bool {
-	return track.IsZero() || slices.ContainsFunc(c.Input.Source.Subtitles, func(t delivery.SubtitleSource) bool { return t.Track == track })
+	return track.IsZero() || slices.ContainsFunc(c.input.Source.Subtitles, func(t delivery.SubtitleSource) bool { return t.Track == track })
 }
 
 // OffersAudio reports whether the planned version has this audio track.

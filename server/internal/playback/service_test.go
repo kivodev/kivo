@@ -1215,6 +1215,9 @@ func TestAnH264TranscodeIsSizedForH264(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); err != nil || *v.Video != want || v.Codec != media.H264 || v.Encoder != "CPU" || f.Media.Last().Video != want {
 		t.Fatalf("accelerator gone: %+v %+v %v; the job %+v", v, v.Video, err, f.Media.Last().Video)
 	}
+	if calls := f.Accel.Calls.Load(); calls != 2 {
+		t.Fatalf("want one snapshot at planning and one at open, got %d", calls)
+	}
 }
 
 func TestUnreadableSourceIsRefused(t *testing.T) {
@@ -1335,7 +1338,7 @@ func TestFallbackRacesAnEnd(t *testing.T) {
 		// At most the fallback play is left, with its transcode.
 		f.svc.mu.Lock()
 		for _, live := range f.svc.plays {
-			if live.tc == nil || !live.transcodesVideo() {
+			if live.tc == nil || !live.TranscodesVideo() {
 				t.Errorf("a play left: %+v", live.Decision)
 			}
 		}
@@ -2285,6 +2288,16 @@ func TestBoostDoesNotRequireVideoSlot(t *testing.T) {
 	}
 }
 
+func TestUnknownProcessFailureRetriesWithoutBlamingAccelerator(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.Fail = media.ErrProcessFailed
+	_, err := f.start(f.HDRMovie("Dune").Work, lan)
+	if !errors.Is(err, mediaplan.ErrNotPlayable) || f.Media.Last().Accelerator != "" || f.HasProblem("gpuFailed") {
+		t.Fatalf("unclassified process failure: %v", err)
+	}
+}
+
 func TestSourceFailureDoesNotBlameAccelerator(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
@@ -2297,5 +2310,50 @@ func TestSourceFailureDoesNotBlameAccelerator(t *testing.T) {
 	v, _ := retry.Decision.Selected(media.Video)
 	if err != nil || v.SoftwareReason != delivery.ReasonFallback || f.HasProblem("gpuFailed") {
 		t.Fatalf("unexpected accelerator failure: %+v, %v", v, err)
+	}
+}
+
+func TestStreamDoesNotServeOriginal(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 8_000_000)
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: remote, Quality: Quality{MaxBitrate: 2_000_000}})
+	if err != nil || s.Decision.Delivery != delivery.Stream {
+		t.Fatalf("expected stream: %v", err)
+	}
+	if _, err := f.svc.File(ctx, s.ID, 0); !errors.Is(err, mediaplan.ErrNotFound) {
+		t.Fatalf("original available for a capped stream: %v", err)
+	}
+}
+
+func TestBoostStartFailurePlaysOriginal(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Media.Fail = media.ErrEncoderFailed
+	m := f.Movie("Heat", "mp4", 8_000_000)
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, DialogueBoost: true})
+	if err != nil || s.Decision.Delivery != delivery.File || s.Decision.DialogueBoost != nil {
+		t.Fatalf("failed boost: %v %v", s.Decision.Delivery, err)
+	}
+}
+
+func TestCancelledRemuxIsNotPublished(t *testing.T) {
+	f := newFixture(t, 0)
+	start, cancel := context.WithCancel(ctx)
+	defer cancel()
+	tc, err := transcode.New(transcode.Deps{Media: f.Media, Dir: f.TranscodeDir, Downloads: t.TempDir()}, transcode.Options{
+		Keys: plantest.Every2s{}, Free: func(string) (uint64, error) { cancel(); return 1 << 40, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Transcoder = tc
+	f.svc = New(f.Builder.DB, f.deps())
+	t.Cleanup(func() { f.svc.endAll(ctx) })
+	m := f.Movie("Remux", "mkv", 8_000_000)
+	_, err = f.svc.Start(start, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan})
+	if !errors.Is(err, context.Canceled) || len(f.svc.Plays()) != 0 {
+		t.Fatalf("cancelled start: %v, plays %d", err, len(f.svc.Plays()))
+	}
+	if dirs, err := os.ReadDir(f.TranscodeDir); err != nil || len(dirs) != 0 {
+		t.Fatalf("orphaned stream: %v %v", dirs, err)
 	}
 }

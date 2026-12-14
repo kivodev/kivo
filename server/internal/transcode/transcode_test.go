@@ -1354,15 +1354,15 @@ func TestStartupClearsStreamsAndKeepsDownloads(t *testing.T) {
 func TestRemuxNeedsCloseKeyframes(t *testing.T) {
 	m := &fakeMedia{}
 	tr, spec := fixture(t, m)
-	if keys := tr.RemuxKeyframes(ctx, spec.File); len(keys) != len(m.keys) {
+	if keys, err := tr.RemuxKeyframes(ctx, spec.File); err != nil || len(keys) != len(m.keys) {
 		t.Fatalf("2-second GOPs: %d keyframes", len(keys))
 	}
 	tr.keys = fakeKeys{keys: keyframesEvery(10*time.Minute, 30*time.Second), complete: true}
-	if keys := tr.RemuxKeyframes(ctx, spec.File); keys != nil {
+	if keys, err := tr.RemuxKeyframes(ctx, spec.File); err != nil || keys != nil {
 		t.Fatalf("30-second GOPs: %d keyframes", len(keys))
 	}
 	tr.keys = fakeKeys{keys: m.keys, complete: false}
-	if keys := tr.RemuxKeyframes(ctx, spec.File); keys != nil {
+	if keys, err := tr.RemuxKeyframes(ctx, spec.File); err != nil || keys != nil {
 		t.Fatalf("an incomplete index: %d keyframes", len(keys))
 	}
 	spec.File.Keyframes = nil
@@ -1505,6 +1505,7 @@ func TestRemuxableAcceptsCommonGOPs(t *testing.T) {
 func encodedSpec(spec Spec, accelerator media.Accelerator) Spec {
 	spec.Source = media.Track{Kind: media.Video, Codec: "hevc", Width: 3840, Height: 2160, BitDepth: 10}
 	spec.Video = media.VideoRendition{Codec: media.H264, Height: 1080, Bitrate: 8_000_000}
+	spec.WaitForFirstSegment = true
 	spec.Accelerator = accelerator
 	return spec
 }
@@ -1666,8 +1667,9 @@ func TestAcceleratorFailureBeforeTheFirstSegment(t *testing.T) {
 		failStart   error
 		want        error
 	}{
-		{"busy accelerator", qsv, &media.Error{Op: "transcode", Kind: media.ErrEncoderBusy}, ErrAcceleratorFailed},
-		{"failed accelerator", qsv, &media.Error{Op: "transcode", Kind: media.ErrEncoderFailed}, ErrAcceleratorFailed},
+		{"busy accelerator", qsv, &media.Error{Op: "transcode", Kind: media.ErrEncoderBusy}, ErrAcceleratedStart},
+		{"failed accelerator", qsv, &media.Error{Op: "transcode", Kind: media.ErrEncoderFailed}, ErrAcceleratedStart},
+		{"unclassified process failure", qsv, media.ErrProcessFailed, ErrAcceleratedStart},
 		{"a failed CPU encoder", "", &media.Error{Op: "transcode", Kind: media.ErrEncoderFailed}, ErrJobFailed},
 		{"a corrupt source on an accelerator", qsv, &media.Error{Op: "transcode", Kind: media.ErrSourceCorrupt}, ErrJobFailed},
 	} {
@@ -1700,7 +1702,7 @@ func TestCancelledBeforeTheFirstSegmentIsNotAFailure(t *testing.T) {
 				m := &fakeMedia{failStart: &media.Error{Op: "transcode", Kind: media.ErrCancelled, Detail: "context canceled"}}
 				tr, spec := fixture(t, m)
 				_, err := tr.Open(ctx, encodedSpec(spec, accelerator), 0)
-				if !errors.Is(err, media.ErrCancelled) || jobFailure(err) {
+				if !errors.Is(err, media.ErrCancelled) || errors.Is(err, ErrJobFailed) {
 					t.Fatalf("Open: %v, want ErrCancelled alone", err)
 				}
 				if strings.Contains(log.String(), "job failed") {
@@ -1721,7 +1723,7 @@ func TestAcceleratorFailureAfterTheFirstSegmentFailsTheJob(t *testing.T) {
 		}
 		defer s.Close()
 		_, err = s.Segment(ctx, "3.m4s")
-		if !errors.Is(err, ErrJobFailed) || errors.Is(err, ErrAcceleratorFailed) {
+		if !errors.Is(err, ErrJobFailed) || errors.Is(err, ErrAcceleratedStart) {
 			t.Fatalf("mid-stream: %v", err)
 		}
 		if j := s.Job(); j.State != JobFailed || !errors.Is(j.Err, media.ErrEncoderFailed) {
@@ -1734,7 +1736,7 @@ func TestAcceleratorFailureAfterTheFirstSegmentFailsTheJob(t *testing.T) {
 		s.mu.Lock()
 		s.startLocked(50)
 		s.mu.Unlock()
-		if _, err := s.Segment(ctx, "50.m4s"); !errors.Is(err, ErrAcceleratorFailed) {
+		if _, err := s.Segment(ctx, "50.m4s"); !errors.Is(err, ErrAcceleratedStart) {
 			t.Fatalf("a later job busy at its start: %v", err)
 		}
 	})
@@ -1805,7 +1807,7 @@ func TestDownloadWritesOneFile(t *testing.T) {
 	hw := spec
 	hw.Video, hw.Source, hw.Accelerator = media.VideoRendition{Codec: media.HEVC}, media.Track{Kind: media.Video}, "nvenc:0"
 	m.failStart = &media.Error{Op: "convert", Kind: media.ErrEncoderBusy}
-	if _, err := tr.Download(ctx, "b", hw, func(time.Duration) {}); !errors.Is(err, ErrAcceleratorFailed) {
+	if _, err := tr.Download(ctx, "b", hw, func(time.Duration) {}); !errors.Is(err, ErrAcceleratedStart) {
 		t.Fatalf("busy accelerator: %v", err)
 	}
 	m.failStart = nil
@@ -2024,4 +2026,18 @@ func TestMissingSegmentBeforeCachedOutput(t *testing.T) {
 			t.Fatalf("lost cached segment: %v", err)
 		}
 	})
+}
+
+func TestRemuxIndexFailureIsNotAMissingIndex(t *testing.T) {
+	tr, spec := fixture(t, &fakeMedia{})
+	tr.keys = containerIndex{}
+	spec.File.Path = filepath.Join(t.TempDir(), "gone.mkv")
+	if _, err := tr.RemuxKeyframes(ctx, spec.File); !errors.Is(err, media.ErrSourceUnreadable) {
+		t.Fatalf("missing file: %v", err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := tr.RemuxKeyframes(cancelled, spec.File); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled: %v", err)
+	}
 }

@@ -12,6 +12,8 @@ var (
 	ErrSourceCorrupt = errors.New("source corrupt")
 	// ErrUnsupported means this rendition can't be produced. Fail the job.
 	ErrUnsupported = errors.New("unsupported")
+	// ErrProcessFailed means the process failed without a known media cause.
+	ErrProcessFailed = errors.New("media process failed")
 	// ErrEncoderBusy means the accelerator has no capacity.
 	ErrEncoderBusy = errors.New("encoder busy")
 	// ErrEncoderFailed is an accelerator or encoder failure.

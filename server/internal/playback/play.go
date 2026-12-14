@@ -87,6 +87,19 @@ type Started struct {
 	Previews          bool                         // whether the version's scrub previews are made
 }
 
+// Older clients omit RememberTracks. Newer clients distinguish deliberate
+// changes from tracks carried over on a quality or boost restart.
+func (r StartRequest) rememberedTracks() mediaplan.TrackPick {
+	var pick mediaplan.TrackPick
+	if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "audio") {
+		pick.Audio = r.AudioTrack
+	}
+	if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "subtitle") {
+		pick.Subtitle = r.SubtitleTrack
+	}
+	return pick
+}
+
 // Start begins a play for the viewer, after checking that the viewer can
 // see the work and that the user's limits allow it.
 func (s *Service) Start(ctx context.Context, p auth.Caller, v users.Viewer, r StartRequest) (Started, error) {
@@ -116,18 +129,19 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		}
 	}()
 
-	local := s.deps.Settings.Get().IsLocal(r.ClientIP)
+	settings := s.deps.Settings.Get()
+	local := settings.IsLocal(r.ClientIP)
 	pl := &play{
 		id: id.New(), user: p.User, username: user.Username, caller: p, request: r,
-		client: p.Name, local: local, cap: capFor(user, s.deps.Settings.Get().RemoteQualityCap, local), started: time.Now(),
+		client: p.Name, local: local, cap: capFor(user, settings.RemoteQualityCap, local), started: time.Now(),
 		state: StatePlaying,
 	}
+	pl.limit = limitFor(r, pl.cap, local)
 	prefs := s.deps.Planner.Preferences(ctx, user, r.Work)
 	c, err := s.deps.Planner.Plan(ctx, mediaplan.Request{
 		User: p.User, Prefs: prefs, Retry: retry,
 		Selection: mediaplan.Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
-		Input: delivery.Input{Caps: r.Caps, Settings: r.Settings, Limit: limitFor(r, pl.cap, local),
-			DialogueBoost: r.DialogueBoost},
+		Caps:      r.Caps, Settings: r.Settings, Limit: pl.limit, DialogueBoost: r.DialogueBoost,
 	})
 	if err != nil {
 		if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
@@ -142,7 +156,7 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		return Started{}, err
 	}
 	pl.position = pl.start
-	if pl.transcodesVideo() {
+	if pl.TranscodesVideo() {
 		if err := s.reserveTranscode(); err != nil {
 			pl.logStart("playback: refused", "reason", delivery.RefuseTranscodeLimit)
 			return Started{}, err
@@ -156,6 +170,13 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		return Started{}, err
 	}
 	s.mu.Lock()
+	if err := ctx.Err(); err != nil {
+		s.mu.Unlock()
+		if pl.tc != nil {
+			pl.tc.Close()
+		}
+		return Started{}, err
+	}
 	pl.seen = time.Now()
 	s.plays[pl.id] = pl
 	s.releaseLocked(held) // the published play now counts itself
@@ -166,15 +187,7 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		pl.logStart("playback: play started", "reason", delivery.ReasonFallback)
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
-		// A fallback reuses the failed play's tracks, so only a new play can change preferences.
-		var pick mediaplan.TrackPick
-		if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "audio") {
-			pick.Audio = r.AudioTrack
-		}
-		if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "subtitle") {
-			pick.Subtitle = r.SubtitleTrack
-		}
-		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, pick)
+		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, r.rememberedTracks())
 		s.recordStart(ctx, pl)
 	}
 	// TODO: no webhook is sent for a play's start.
@@ -204,6 +217,7 @@ type play struct {
 	client   string       // the name of the session or API key that started the play
 	username string       // the user's name when the play started
 	local    bool
+	limit    delivery.Limit // effective playback limit
 	cap      delivery.Limit // the cap the server sets regardless of the quality the client picks
 	start    time.Duration
 	tc       *transcode.Stream
@@ -228,13 +242,6 @@ func (pl *play) directFile() bool {
 	return pl.Decision.Delivery == delivery.File && pl.tc == nil
 }
 
-// transcodesVideo reports whether the play counts against the server's
-// video transcode limit.
-func (pl *play) transcodesVideo() bool {
-	v, ok := pl.Decision.Selected(media.Video)
-	return ok && v.Transcoded()
-}
-
 // open starts the play's transcode, if its decision needs one, before
 // the play is published.
 func (s *Service) open(ctx context.Context, pl *play) error {
@@ -257,7 +264,7 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 func (s *Service) started(ctx context.Context, pl *play) Started {
 	out := Started{
 		ID: pl.id, Work: pl.Work, Version: pl.Version.ID, Start: pl.start, Local: pl.local,
-		Quality: pl.request.qualityFor(pl.local), MaxBitrate: pl.Input.Limit.MaxBitrate, Cap: pl.cap,
+		Quality: pl.request.qualityFor(pl.local), MaxBitrate: pl.limit.MaxBitrate, Cap: pl.cap,
 		Bitrate: pl.Decision.Bitrate, Decision: pl.Decision, ExternalSubtitles: s.deps.Planner.ExternalSubtitles(ctx, pl.Plan),
 	}
 	if len(pl.Files) == 1 {
@@ -342,7 +349,7 @@ func (pl *play) logStart(msg string, extra ...any) {
 		"app", dev.App, "app_version", dev.AppVersion, "platform", dev.Platform, "os_version", dev.OSVersion,
 		"device_model", dev.Model,
 		"delivery", pl.Decision.Delivery, "summary", pl.Decision.Summary(), "start", pl.start.Round(time.Second),
-		"caps", pl.Input.Caps.Summary()}
+		"caps", pl.request.Caps.Summary()}
 	for _, t := range pl.Decision.Tracks {
 		if !t.Selected || t.Track.IsZero() {
 			continue
@@ -352,8 +359,8 @@ func (pl *play) logStart(msg string, extra ...any) {
 			attrs = append(attrs, "encoder", t.Encoder+reasonSuffix(t.SoftwareReason))
 		}
 	}
-	if pl.Input.Limit.MaxBitrate > 0 {
-		attrs = append(attrs, "max_bitrate", pl.Input.Limit.MaxBitrate)
+	if pl.limit.MaxBitrate > 0 {
+		attrs = append(attrs, "max_bitrate", pl.limit.MaxBitrate)
 	}
 	slog.Info(msg, append(attrs, extra...)...)
 }

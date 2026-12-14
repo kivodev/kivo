@@ -33,18 +33,15 @@ func (s *Service) Prune(ctx context.Context) error {
 func (s *Service) pruneExpired(ctx context.Context, before int64) (int, error) {
 	removed := 0
 	for {
-		expired, err := s.q.ExpiredDownloads(ctx, dbq.ExpiredDownloadsParams{Before: sql.NullInt64{Int64: before, Valid: true}, Limit: store.BatchSize})
+		var expired []id.ID
+		err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+			var err error
+			expired, err = dbq.New(tx).DeleteExpiredDownloads(ctx, dbq.DeleteExpiredDownloadsParams{
+				Before: sql.NullInt64{Int64: before, Valid: true}, Limit: store.BatchSize,
+			})
+			return err
+		})
 		if err != nil || len(expired) == 0 {
-			return removed, err
-		}
-		if err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-			for _, d := range expired {
-				if _, err := dbq.New(tx).DeleteDownload(ctx, d); err != nil {
-					return err
-				}
-			}
-			return nil
-		}); err != nil {
 			return removed, err
 		}
 		for _, d := range expired {

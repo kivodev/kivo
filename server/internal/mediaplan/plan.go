@@ -50,11 +50,22 @@ type Selection struct {
 
 // Request combines a media selection with the constraints of one play or download.
 type Request struct {
-	User      id.ID
-	Selection Selection
-	Prefs     Preferences
-	Input     delivery.Input // delivery constraints, before loading the source and encoders
-	Retry     *Retry         // nil for a new play or download
+	User          id.ID
+	Selection     Selection
+	Prefs         Preferences
+	Caps          delivery.Capabilities
+	Settings      delivery.Settings
+	Limit         delivery.Limit
+	DialogueBoost bool
+	Download      *delivery.DownloadQuality // nil for playback
+	Retry         *Retry                    // nil for a new play or download
+}
+
+func (req Request) cpuReason() delivery.Reason {
+	if req.Retry != nil {
+		return req.Retry.cpuReason
+	}
+	return ""
 }
 
 // Plan binds a version and its files to a delivery decision. Keep the
@@ -63,7 +74,7 @@ type Plan struct {
 	Work      id.ID
 	Version   catalog.Version
 	Files     []catalog.File
-	Input     delivery.Input
+	input     delivery.Input
 	Decision  delivery.Decision
 	styled    styled // the first part's styled subtitles, as last looked up
 	cpuReason delivery.Reason
@@ -75,8 +86,6 @@ type Plan struct {
 
 // Plan chooses a playable version before preparing its selected subtitle.
 func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
-	req.Input.Fallback = req.Retry != nil
-	req.Input.Encoders = s.encoders(req.Retry != nil && req.Retry.cpuReason != "")
 	r := req.Selection
 	versions, err := s.deps.Catalog.VersionsOf(ctx, r.Work)
 	if err != nil {
@@ -97,7 +106,7 @@ func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	if req.Input.Target == delivery.TargetStream && s.selectedSubtitleMissing(ctx, c) {
+	if req.Download == nil && s.selectedSubtitleMissing(ctx, c) {
 		if err := s.PrepareSubtitles(ctx, c); err != nil {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
@@ -113,12 +122,18 @@ func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
 // video encoding. Never substitute a different cut.
 func (s *Planner) selectVersion(ctx context.Context, req Request, versions []catalog.Version, resume id.ID) (*Plan, error) {
 	r := req.Selection
+	in := delivery.Input{Caps: req.Caps, Settings: req.Settings, Limit: req.Limit, DialogueBoost: req.DialogueBoost, Fallback: req.Retry != nil}
+	if req.Download != nil {
+		in.Target, in.Quality = delivery.TargetFile, *req.Download
+	}
+	devices, _ := s.accelerators(req.cpuReason())
+	in.Encoders = encoders(devices)
 	var best *Plan
 	for _, ver := range versions {
 		if !r.Version.IsZero() && ver.ID != r.Version {
 			continue
 		}
-		c, err := s.decideVersion(ctx, ver, req)
+		c, err := s.decideVersion(ctx, ver, req, in)
 		if err != nil {
 			return nil, err
 		}
@@ -128,8 +143,7 @@ func (s *Planner) selectVersion(ctx context.Context, req Request, versions []cat
 		if best == nil || !best.Decision.Playable && c.Decision.Playable {
 			best = c
 		}
-		v, _ := c.Decision.Selected(media.Video)
-		if c.Decision.Playable && (ver.ID == resume || !v.Transcoded()) {
+		if c.Decision.Playable && (ver.ID == resume || !c.TranscodesVideo()) {
 			return c, nil
 		}
 	}
@@ -154,16 +168,40 @@ func (s *Planner) Visible(ctx context.Context, v users.Viewer, work id.ID) (bool
 // SelectedSubtitle is the subtitle track the plan selected, or the zero
 // ID for none.
 func (c *Plan) SelectedSubtitle() id.ID {
-	if sub := c.Input.Source.Subtitle; sub != nil {
+	if sub := c.input.Source.Subtitle; sub != nil {
 		return sub.Track
 	}
 	return id.ID{}
 }
 
+// TranscodesVideo reports whether opening this plan requires a video slot.
+func (c *Plan) TranscodesVideo() bool {
+	v, ok := c.Decision.Selected(media.Video)
+	return ok && v.Transcoded()
+}
+
+// DownloadQuality returns the selected quality. Books always use the original.
+func (c *Plan) DownloadQuality() string {
+	if c.input.Source.Video == nil {
+		return "original"
+	}
+	return c.input.Quality.Name
+}
+
+// AtQuality estimates another quality for the same version and tracks.
+func (c *Plan) AtQuality(q delivery.DownloadQuality) delivery.Decision {
+	if q == c.input.Quality {
+		return c.Decision
+	}
+	in := c.input
+	in.Quality = q
+	return delivery.Decide(in)
+}
+
 // SelectedAudio is the audio track the plan selected, or the zero ID for
 // none.
 func (c *Plan) SelectedAudio() id.ID {
-	if a := c.Input.Source.Audio; a != nil {
+	if a := c.input.Source.Audio; a != nil {
 		return a.ID
 	}
 	return id.ID{}
@@ -195,7 +233,7 @@ func editionVersions(versions []catalog.Version, last id.ID) []catalog.Version {
 // it would play, and their deliveries. It returns nil for a version with a
 // missing file, or without a track the request chooses. That way a chosen
 // track's ID selects its version when the request names none.
-func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Request) (*Plan, error) {
+func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Request, in delivery.Input) (*Plan, error) {
 	files, ok, err := s.loadVersionFiles(ctx, v)
 	if err != nil || !ok {
 		return nil, err
@@ -204,21 +242,24 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 	if !ok {
 		return nil, nil
 	}
-	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, Input: req.Input}
-	if req.Retry != nil {
-		c.cpuReason = req.Retry.cpuReason
-	}
-	c.Input.Source = src
+	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, input: in, cpuReason: req.cpuReason()}
+	c.input.Source = src
 	if req.Selection.AudioTrack == nil {
-		c.Input.Source = playableAudio(c.Input)
+		c.input.Source = playableAudio(c.input)
 	}
-	c.Decision = delivery.Decide(c.Input)
+	c.Decision = delivery.Decide(c.input)
 	if c.copiesVideoStream() {
 		f := c.Files[0]
-		c.keyframes = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
+		c.keyframes, err = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
+		if errors.Is(err, media.ErrSourceUnreadable) {
+			return nil, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseTranscodeFailed}
+		}
+		if err != nil {
+			return nil, err
+		}
 		if c.keyframes == nil {
-			c.Input.Source.Remuxable = false
-			c.Decision = delivery.Decide(c.Input)
+			c.input.Source.Remuxable = false
+			c.Decision = delivery.Decide(c.input)
 		}
 	}
 	return c, nil
@@ -281,7 +322,7 @@ func (s *Planner) buildSource(ctx context.Context, first catalog.File, req Reque
 		src.Subtitles[i].Prepared = s.prepared(ctx, first, sub, st)
 	}
 	// Check the keyframe index only if the decision copies video.
-	src.Remuxable = src.Video != nil && req.Input.Target == delivery.TargetStream
+	src.Remuxable = src.Video != nil && req.Download == nil
 	return src, st, true
 }
 
@@ -348,19 +389,13 @@ func (c *Plan) checkPlayable() error {
 	return nil
 }
 
-// redecide updates a plan for the encoders available now.
-func (s *Planner) redecide(c *Plan) {
-	c.Input.Encoders = s.encoders(c.cpuReason != "")
-	c.Decision = delivery.Decide(c.Input)
-}
-
 // spec builds a play's or a download's transcode from its decision. The
 // spec has the file, the video (copied or encoded on the chosen
 // accelerator), and the audio. It may also have a subtitle to burn in, or
 // one to carry in the stream or, for a download, in the file. A download
 // also carries its other text tracks in the file.
 func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
-	if err := c.checkPlayable(); err != nil {
+	if err := s.chooseAccelerator(c); err != nil {
 		return transcode.Spec{}, err
 	}
 	f := c.Files[0]
@@ -380,17 +415,17 @@ func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
 		if t.Transcoded() {
 			spec.Accelerator = t.Accelerator
 		}
-		spec.Source, spec.VideoTrack, spec.Video = c.Input.Source.Video.Track, t.Index, *t.Video
+		spec.Source, spec.VideoTrack, spec.Video = c.input.Source.Video.Track, t.Index, *t.Video
 	}
 	if audio, ok := c.Decision.Selected(media.Audio); ok {
 		out := media.AudioOut{Track: audio.Index, Out: *audio.Audio}
-		if src := c.Input.Source.Audio; src != nil {
+		if src := c.input.Source.Audio; src != nil {
 			out.Source, out.SourceChannels, out.Language = src.Codec, src.Channels, src.Language
 			spec.AudioTitle = cmp.Or(src.Title, src.Language)
 		}
 		spec.Audio = []media.AudioOut{out}
 	}
-	spec.MuxedAudio = c.Input.Caps.Stream.MuxedAudio
+	spec.MuxedAudio = c.input.Caps.Stream.MuxedAudio
 	return spec, nil
 }
 

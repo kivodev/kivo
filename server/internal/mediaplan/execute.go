@@ -19,16 +19,18 @@ func (p *Planner) OpenPlayback(ctx context.Context, c *Plan, start time.Duration
 	if c.Decision.Delivery == delivery.File {
 		return nil, nil
 	}
+	boost := c.Decision.DialogueBoost != nil && c.Decision.DialogueBoost.Enabled
 	stream, err := runTranscode(ctx, p, c, func(spec transcode.Spec) (*transcode.Stream, error) {
+		spec.WaitForFirstSegment = c.TranscodesVideo() || boost
 		return p.deps.Transcoder.Open(ctx, spec, start)
 	})
 	// A file that needed streaming only for dialogue boost can still play.
-	if err != nil && ctx.Err() == nil && c.Decision.DialogueBoost != nil && c.Decision.DialogueBoost.Enabled {
-		plain := c.Input
+	if err != nil && ctx.Err() == nil && boost {
+		plain := c.input
 		plain.DialogueBoost = false
 		if d := delivery.Decide(plain); d.Delivery == delivery.File {
 			d.DialogueBoost = nil
-			c.Input, c.Decision = plain, d
+			c.input, c.Decision = plain, d
 			return nil, nil
 		}
 	}
@@ -45,10 +47,6 @@ func (p *Planner) ConvertDownload(ctx context.Context, c *Plan, name string, rea
 // runTranscode retries once on the CPU if the accelerator fails at startup.
 func runTranscode[T any](ctx context.Context, p *Planner, c *Plan, run func(transcode.Spec) (T, error)) (T, error) {
 	try := func() (T, error) {
-		if !p.chooseAccelerator(c) {
-			p.redecide(c) // the decided codec's accelerator is gone
-			p.chooseAccelerator(c)
-		}
 		spec, err := p.spec(ctx, c)
 		if err != nil {
 			var zero T
@@ -57,13 +55,11 @@ func runTranscode[T any](ctx context.Context, p *Planner, c *Plan, run func(tran
 		return run(spec)
 	}
 	result, err := try()
-	if !errors.Is(err, transcode.ErrAcceleratorFailed) {
+	if !errors.Is(err, transcode.ErrAcceleratedStart) {
 		return result, err
 	}
 	// Record the device before the CPU decision clears it.
-	p.recordAcceleratorFailure(c, err)
-	c.cpuReason = delivery.ReasonAcceleratorFailed
-	p.redecide(c)
+	c.cpuReason = p.softwareFallback(c, err)
 	return try()
 }
 
@@ -78,11 +74,7 @@ type Retry struct {
 // Once software already encodes every audio and video track, stop.
 func (p *Planner) RecordFailure(c *Plan, err error) *Retry {
 	if c.accelerator() != "" {
-		if media.IsEncoderError(err) {
-			p.recordAcceleratorFailure(c, err)
-			return &Retry{cpuReason: delivery.ReasonAcceleratorFailed}
-		}
-		return &Retry{cpuReason: delivery.ReasonFallback}
+		return &Retry{cpuReason: p.softwareFallback(c, err)}
 	}
 	for _, t := range c.Decision.Tracks {
 		if t.Selected && (t.Type == media.Video || t.Type == media.Audio) && !t.Transcoded() {
@@ -92,11 +84,20 @@ func (p *Planner) RecordFailure(c *Plan, err error) *Retry {
 	return nil
 }
 
-func (p *Planner) recordAcceleratorFailure(c *Plan, err error) {
+// Retry an unclassified failure in software without claiming a GPU fault.
+func (p *Planner) softwareFallback(c *Plan, err error) delivery.Reason {
+	if !media.IsEncoderError(err) {
+		return delivery.ReasonFallback
+	}
 	accelerator := c.accelerator()
 	slog.Warn("mediaplan: accelerator failed", "work", c.Work, "accelerator", accelerator, "err", err)
+	component := "playback"
+	if c.input.Target == delivery.TargetFile {
+		component = "downloads"
+	}
 	p.deps.Problems.Record(context.Background(), activity.Problem{
-		Component: "playback", Code: "gpuFailed", Severity: activity.Warning,
+		Component: component, Code: "gpuFailed", Severity: activity.Warning,
 		Message: fmt.Sprintf("Accelerator %s failed: %s", accelerator, err),
 	})
+	return delivery.ReasonAcceleratorFailed
 }

@@ -57,7 +57,7 @@ type JobInfo struct {
 	// not counting pauses. 1.8 means 1.8× realtime. It's zero until the
 	// first segment.
 	Speed       float64
-	Err         error // for a failed job, wraps ErrAcceleratorFailed or ErrJobFailed
+	Err         error // for a failed job, wraps ErrJobFailed
 	Diagnostics media.Diagnostics
 }
 
@@ -117,16 +117,15 @@ func (s *Stream) run(ctx context.Context, j, prev *job) {
 	s.wakeLocked()
 }
 
-// classify reports ErrAcceleratorFailed when a busy or failing device
-// produces no output, so the planner can retry on the CPU.
+// An accelerated job can retry on the CPU before it produces any output.
 // An unreadable source, a timeout and a cancellation pass
 // through unchanged. Any other error fails the job.
 func (s Spec) classify(err error, produced bool) error {
 	switch {
 	case err == nil, stopped(err), errors.Is(err, media.ErrTimeout), errors.Is(err, media.ErrSourceUnreadable):
 		return err
-	case s.accelerated() && !produced && media.IsEncoderError(err):
-		return fmt.Errorf("%w: %w", ErrAcceleratorFailed, err)
+	case s.accelerated() && !produced && (media.IsEncoderError(err) || errors.Is(err, media.ErrProcessFailed)):
+		return fmt.Errorf("%w: %w", ErrAcceleratedStart, err)
 	default:
 		return fmt.Errorf("%w: %w", ErrJobFailed, err)
 	}
@@ -473,13 +472,7 @@ func (s *Stream) started(ctx context.Context, j *job) error {
 // unreadable source or a cancellation isn't a failure, so the next request
 // starts a new job.
 func (j *job) failed() bool {
-	return j.exited && jobFailure(j.err)
-}
-
-// jobFailure reports whether err is a job's own failure, as classify
-// produces it: ErrJobFailed or ErrAcceleratorFailed.
-func jobFailure(err error) bool {
-	return errors.Is(err, ErrJobFailed) || errors.Is(err, ErrAcceleratorFailed)
+	return j.exited && errors.Is(j.err, ErrJobFailed)
 }
 
 // workingLocked is how long the job has spent encoding, not counting

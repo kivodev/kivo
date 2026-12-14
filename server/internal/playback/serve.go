@@ -66,7 +66,7 @@ func (s *Service) File(ctx context.Context, sid id.ID, part int) (mediaplan.Medi
 	if err != nil {
 		return mediaplan.Media{}, err
 	}
-	if part < 0 || part >= len(pl.Files) {
+	if !pl.directFile() || part < 0 || part >= len(pl.Files) {
 		return mediaplan.Media{}, fmt.Errorf("%w: part %d of play %s", mediaplan.ErrNotFound, part, sid)
 	}
 	f := pl.Files[part]
@@ -100,7 +100,7 @@ func (s *Service) HLS(ctx context.Context, sid id.ID, name string) (mediaplan.Me
 		return mediaplan.Media{}, fmt.Errorf("%w: hls %s", mediaplan.ErrNotFound, name)
 	case errors.Is(err, transcode.ErrClosed):
 		return mediaplan.Media{}, fmt.Errorf("%w: %s", ErrNoPlay, sid)
-	case errors.Is(err, transcode.ErrJobFailed), errors.Is(err, transcode.ErrAcceleratorFailed):
+	case errors.Is(err, transcode.ErrJobFailed):
 		return mediaplan.Media{}, fmt.Errorf("%w: %w", ErrJobFailed, err)
 	case err != nil:
 		return mediaplan.Media{}, err
