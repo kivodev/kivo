@@ -141,7 +141,10 @@ export class PlayerController {
   }
 
   /** Starts a play, ending the current one first. A play started paused loads and waits. */
-  async play(request: PlayRequest, { paused = false }: { paused?: boolean } = {}): Promise<void> {
+  async play(
+    request: PlayRequest,
+    { paused = false, rememberTracks }: { paused?: boolean; rememberTracks?: string[] } = {},
+  ): Promise<void> {
     this.#suspended = undefined;
     const generation = this.#end();
     this.#request = request;
@@ -167,6 +170,7 @@ export class PlayerController {
       const remoteQuality = withBandwidth(request.remoteQuality, bandwidthBps);
       const body: PlayCreate = {
         workId: request.workId,
+        rememberTracks,
         capabilities: capabilityReport({ pictureInPicture }),
         settings: { localQuality, remoteQuality },
         // An empty version is the server's pick, as is one left out.
@@ -192,9 +196,12 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes such as another audio track. */
-  #restart(changes: Partial<PlayRequest>): Promise<void> {
+  #restart(changes: Partial<PlayRequest>, rememberTracks: string[] = []): Promise<void> {
     if (!this.#request) return Promise.resolve();
-    return this.play({ ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() });
+    return this.play(
+      { ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() },
+      { rememberTracks },
+    );
   }
 
   /** The quality pick follows this video at home and away. Keep the subtitle the viewer sees. */
@@ -217,9 +224,9 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes, on the play's version. */
-  #onThisVersion(changes: Partial<PlayRequest>): Promise<void> {
+  #onThisVersion(changes: Partial<PlayRequest>, rememberTracks: string[] = []): Promise<void> {
     const versionId = this.#play?.versionId ?? this.#request?.versionId;
-    return this.#restart({ ...changes, versionId });
+    return this.#restart({ ...changes, versionId }, rememberTracks);
   }
 
   /**
@@ -243,7 +250,7 @@ export class PlayerController {
       this.#followPictureInPicture();
       return Promise.resolve();
     }
-    return this.#onThisVersion({ subtitleTrackId: trackId });
+    return this.#onThisVersion({ subtitleTrackId: trackId }, ["subtitle"]);
   }
 
   /**
@@ -265,10 +272,13 @@ export class PlayerController {
       this.#beat();
       return Promise.resolve();
     }
-    return this.#onThisVersion({
-      audioTrackId: trackId,
-      subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
-    });
+    return this.#onThisVersion(
+      {
+        audioTrackId: trackId,
+        subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
+      },
+      ["audio"],
+    );
   }
 
   /** Tries the last request again after a failure, from where it stopped. */
@@ -364,7 +374,10 @@ export class PlayerController {
     const suspended = this.#suspended;
     this.#suspended = undefined;
     if (!suspended || !this.#request || this.#play) return;
-    void this.play({ ...this.#request, positionMs: this.positionMs() }, { paused: suspended.paused });
+    void this.play(
+      { ...this.#request, positionMs: this.positionMs() },
+      { paused: suspended.paused, rememberTracks: [] },
+    );
   }
 
   /** Stops the play and releases everything. */

@@ -862,6 +862,12 @@ func TestBelowTheFloorRemuxIsRefusedDirectPlayWorks(t *testing.T) {
 	if _, err := f.start(f.Movie("Heat", "mp4", 1).Work, lan); err != nil {
 		t.Fatalf("direct play below the floor: %v", err)
 	}
+	m := f.Movie("Boost", "mp4", 8000000)
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, DialogueBoost: true})
+	if err != nil || s.Decision.Delivery != delivery.File || s.Decision.DialogueBoost != nil {
+		t.Fatalf("boost below the floor: %+v %v", s.Decision, err)
+	}
+
 }
 
 func TestAReplacedFileIsDecidedAnew(t *testing.T) {
@@ -1147,6 +1153,17 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	}
 }
 
+func TestBusyAcceleratorCannotFallBackToUnsupportedCodec(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.Busy[plantest.QSV.Accelerator] = true
+	caps := plantest.Alike([]string{"mp4"}, true, []delivery.VideoEntry{{Codec: "hevc", Profiles: []string{"Main"}, MaxBitDepth: 8}}, plantest.Browser.Audio)
+	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: f.HDRMovie("Dune").Work, Caps: caps, ClientIP: lan})
+	if !errors.Is(err, mediaplan.ErrNotPlayable) || !f.HasProblem("gpuFailed") || len(f.svc.Plays()) != 0 {
+		t.Fatalf("HEVC-only client after busy accelerator: %v, plays %+v", err, f.svc.Plays())
+	}
+}
+
 func TestABusyAcceleratorFallsBackToTheCPU(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
@@ -1399,33 +1416,6 @@ func TestSubtitles(t *testing.T) {
 	if b := f.Media.Last().BurnIn; err != nil || b == nil || b.Path != catalogtest.Abs("/media/movies1/Heat (1995)/Heat.en.forced.srt") {
 		t.Fatalf("an external SRT burned in: %+v %v", b, err)
 	}
-	// The embedded SRT, burned in on request before it's extracted, goes
-	// plain in the stream of a remux, with the reason. The direct play
-	// becomes that remux. The track is never burned in from the source.
-	s, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &srt, Settings: delivery.Settings{BurnSubtitles: true}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A remux's job starts in the background. Fetching its first segment
-	// waits until it has.
-	if _, err := f.svc.HLS(ctx, s.ID, "0.m4s"); err != nil {
-		t.Fatal(err)
-	}
-	sub, _ := s.Decision.Selected("subtitle")
-	video, _ := s.Decision.Selected("video")
-	if sub.Delivery != delivery.Stream || sub.Reason != delivery.ReasonSubtitlePreparing || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitlePreparing ||
-		f.Media.Last().BurnIn != nil || len(f.Media.Last().Text) != 1 || f.Media.Last().Text[0].Track != 2 {
-		t.Fatalf("burning in a track not extracted yet: %+v %+v %+v", sub, video, f.Media.Last())
-	}
-	// While it's in the stream to be burned in, the play carries only it.
-	// Choosing another track starts a play that burns that one in, and
-	// choosing off needs none.
-	for track, want := range map[id.ID]delivery.Mode{pgs: "", forced: "", fr: "", {}: delivery.None} {
-		if c := choiceOf(s, track); c.Delivery != want {
-			t.Errorf("%v while burning in: %+v, want %q", track, c, want)
-		}
-	}
-
 	// On an app that draws no subtitle files, the downloaded subtitle goes
 	// in the stream of a remux, read from its file rather than by the job.
 	// Every other text track is a rendition too, the embedded one read by
@@ -1439,8 +1429,8 @@ func TestSubtitles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub, _ = s.Decision.Selected("subtitle")
-	video, _ = s.Decision.Selected("video")
+	sub, _ := s.Decision.Selected("subtitle")
+	video, _ := s.Decision.Selected("video")
 	if sub.Delivery != delivery.Stream || sub.Reason != "" || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitleCodecUnsupported ||
 		len(f.Media.Last().Text) != 1 || f.Media.Last().Text[0].Track != 2 {
 		t.Fatalf("a downloaded subtitle on the app: %+v %+v %+v", sub, video, f.Media.Last())
@@ -1460,6 +1450,25 @@ func TestSubtitles(t *testing.T) {
 	if err != nil || strings.Count(string(pl.Data), "TYPE=SUBTITLES") != 3 || defaultSubtitles(pl.Data) != 1 ||
 		!strings.Contains(string(pl.Data), `DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,STABLE-RENDITION-ID="`+fr.String()+`"`) {
 		t.Fatalf("the multivariant playlist: %v\n%s", err, pl.Data)
+	}
+
+	// Burn-in prepares embedded text on demand before starting the encoder.
+	s, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &srt, Settings: delivery.Settings{BurnSubtitles: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.HLS(ctx, s.ID, "0.m4s"); err != nil {
+		t.Fatal(err)
+	}
+	sub, _ = s.Decision.Selected("subtitle")
+	video, _ = s.Decision.Selected("video")
+	if sub.Delivery != delivery.Burn || video.Method() != delivery.Transcode || f.Media.Last().BurnIn == nil || len(f.Media.Last().Text) != 0 {
+		t.Fatalf("on-demand burn: %+v %+v %+v", sub, video, f.Media.Last())
+	}
+	for _, track := range []id.ID{pgs, forced, fr, {}} {
+		if c := choiceOf(s, track); c.Delivery != "" {
+			t.Errorf("switch from burn needs a new play: %+v", c)
+		}
 	}
 }
 
@@ -2192,5 +2201,82 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	v, ok := st.Decision.Selected(media.Video)
 	if !ok || st.Decision.Delivery != delivery.Stream || !v.Transcoded() || v.Reason != delivery.ReasonKeyframeIndexMissing {
 		t.Fatalf("copy with no index video = %+v, want transcoded with %s", v, delivery.ReasonKeyframeIndexMissing)
+	}
+
+	// With no index, boost must still allow direct play of the compatible track.
+	alt := f.Movie("Alternate", "mkv", 8_000_000)
+	f.ProbeWith(alt.File, "mkv", 2*time.Hour, 8_000_000,
+		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Width: 1920, Height: 1080, BitDepth: 8},
+		media.Track{Index: 1, Kind: media.Audio, Codec: "truehd", Channels: 8, Default: true, Language: "eng"},
+		media.Track{Index: 2, Kind: media.Audio, Codec: "ac3", Channels: 6, Language: "eng"})
+	st, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: alt.Work, Caps: dolbyTV, ClientIP: lan, DialogueBoost: true})
+	if err != nil || st.Decision.Delivery != delivery.File || audioOf(st) != f.Stream(alt.File, 2) {
+		t.Fatalf("boost with no index should play AC-3 directly: %+v %v", st.Decision, err)
+	}
+}
+
+func TestQualityRestartPreservesSmartSubtitles(t *testing.T) {
+	f := newFixture(t, 0)
+	series, shows := f.Builder.Series("Bebop"), f.FolderOf(catalog.Shows)
+	e1, e2 := f.Builder.Episode(shows, series, 1, 1), f.Builder.Episode(shows, series, 1, 2)
+	f.Anime(e1.File)
+	f.Anime(e2.File)
+	en, smart := "en", users.SubtitlesSmart
+	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &users.PlaybackChange{SubtitleLanguage: &en, SubtitleMode: &smart}}); err != nil {
+		t.Fatal(err)
+	}
+	first := f.mustStart(e1.Work)
+	sid := subtitleOf(first)
+	if sid.IsZero() {
+		t.Fatal("no auto sub")
+	}
+	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &sid, RememberTracks: []string{}, Quality: Quality{Mode: QualityLimit, MaxBitrate: 4000000}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ja := f.Stream(e2.File, 2)
+	next, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &ja})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if subtitleOf(next) != f.Stream(e2.File, 3) {
+		t.Fatal("quality restart overwrote smart subtitles")
+	}
+}
+
+func TestAutomaticVersionTriesCompatibleCopy(t *testing.T) {
+	f := newFixture(t, 0)
+	m, small, _, _ := f.TwoVersions()
+	caps := plantest.Browser
+	caps.Video = []delivery.VideoEntry{{Codec: "h264", Delivery: []delivery.Mode{delivery.File}, MaxHeight: 720}}
+	caps.File = &delivery.FileCaps{Containers: []string{"mkv"}, TrackSelection: true}
+	caps.Audio = []delivery.AudioEntry{{Codec: "aac", Delivery: []delivery.Mode{delivery.File}, MaxChannels: 2}}
+	off := id.ID{}
+	r := StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, SubtitleTrack: &off}
+	auto, a := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	r.Version = small
+	_, b := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	if a != nil || b != nil || auto.Version != small {
+		t.Fatalf("automatic %v, explicit %v, want smaller version", a, b)
+	}
+	r.Version = m.Version
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, r); err == nil {
+		t.Fatal("explicit incompatible version silently replaced")
+	}
+}
+
+func TestBoostDoesNotRequireVideoSlot(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })
+	f.mustStart(f.HDRMovie("Dune").Work)
+	m := f.Movie("Heat", "mp4", 8000000)
+	caps := plantest.Browser
+	caps.Video = []delivery.VideoEntry{{Codec: "h264", Delivery: []delivery.Mode{delivery.File}}, {Codec: "h264", Delivery: []delivery.Mode{delivery.Stream}, MaxHeight: 720}}
+	r := StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, DialogueBoost: true}
+	boosted, a := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	r.DialogueBoost = false
+	s, b := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	if a != nil || b != nil || boosted.Decision.Delivery != delivery.File || boosted.Decision.DialogueBoost != nil || s.Decision.Delivery != delivery.File {
+		t.Fatalf("boost %v, plain %v, got %+v", a, b, boosted.Decision)
 	}
 }

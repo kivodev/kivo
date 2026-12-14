@@ -208,7 +208,7 @@ func styledSubtitles(t *testing.T, c *client, boot config.Bootstrap, work string
 
 	// For a client that doesn't draw ASS, the track is burned in from the
 	// prepared file and its font.
-	phone := capsFor([]string{}, true, h264("Baseline"), []string{"aac"}, "webvtt")
+	phone := capsFor([]string{}, true, h264("Main"), []string{"aac"}, "webvtt")
 	s = start(phone)
 	if method, _ := s.subtitle(); method != "burn" || s.summary() != "transcode" {
 		t.Fatalf("burned in: %+v", s.Tracks)

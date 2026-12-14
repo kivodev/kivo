@@ -101,7 +101,7 @@ func (s *Planner) styledOf(ctx context.Context, f catalog.File) styled {
 	}) {
 		return styled{}
 	}
-	ex, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
+	ex, ok, err := s.deps.Subtitles.ExtractedAt(f.ID, f.Generation)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: styled subtitles", "file", f.ID, "err", err)
 		return styled{}
@@ -117,18 +117,20 @@ func (s *Planner) prepared(ctx context.Context, f catalog.File, sub delivery.Sub
 	if sub.OwnFile {
 		return false
 	}
-	switch formatOf(sub.Codec) {
-	case media.PGS:
-		_, ok := s.extracted(ctx, f.ID, sub.Index, media.PGS)
-		return ok
+	format := formatOf(sub.Codec)
+	switch format {
 	case media.ASS:
-		_, ok := s.extracted(ctx, f.ID, sub.Index, media.ASS)
-		return st.ok && ok
+		if !st.ok {
+			return false
+		}
 	case media.SRT, media.VTT:
-		_, ok := s.extracted(ctx, f.ID, sub.Index, media.VTT)
-		return ok
+		format = media.VTT
+	case media.PGS:
+	default:
+		return false
 	}
-	return false
+	_, ok := s.extracted(ctx, f, sub.Index, format)
+	return ok
 }
 
 // burnIn returns the subtitle a video transcode draws. An image track is
@@ -138,10 +140,7 @@ func (s *Planner) prepared(ctx context.Context, f catalog.File, sub delivery.Sub
 // with the paths of the fonts it uses.
 func (s *Planner) burnIn(ctx context.Context, c *Plan, t delivery.TrackDecision) (*media.SubtitleRef, []string, error) {
 	f := c.Files[0]
-	if x, p, ok := s.findSubtitleFile(f, t.Track); ok {
-		if !formatOf(subtitleFileCodec(x)).Text() {
-			return nil, nil, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseSubtitleUnplayable} // an image subtitle file can't be burned in
-		}
+	if _, p, ok := s.findSubtitleFile(f, t.Track); ok {
 		return &media.SubtitleRef{Path: p}, nil, nil
 	}
 	src := c.Input.Source.Subtitle
@@ -157,10 +156,9 @@ func (s *Planner) burnIn(ctx context.Context, c *Plan, t delivery.TrackDecision)
 	if formatOf(src.Codec) == media.ASS {
 		format = media.ASS
 	}
-	p, ok := s.extracted(ctx, f.ID, t.Index, format)
+	p, ok := s.extracted(ctx, f, t.Index, format)
 	if !ok {
-		// delivery.Decide only burns in a text track once it's prepared, so the
-		// extraction was removed after the decision.
+		// An extraction can be removed between preparation and opening.
 		return nil, nil, fmt.Errorf("the prepared subtitle track %d of %s is gone", t.Index, f.ID)
 	}
 	if format == media.ASS {
@@ -171,10 +169,10 @@ func (s *Planner) burnIn(ctx context.Context, c *Plan, t delivery.TrackDecision)
 
 // extracted returns the path of an embedded track's extraction, if it's
 // made.
-func (s *Planner) extracted(ctx context.Context, file id.ID, track int, format media.SubtitleFormat) (string, bool) {
-	p, ok, err := s.deps.Subtitles.Subtitle(ctx, file, track, format)
+func (s *Planner) extracted(ctx context.Context, f catalog.File, track int, format media.SubtitleFormat) (string, bool) {
+	p, ok, err := s.deps.Subtitles.SubtitleAt(f.ID, f.Generation, track, format)
 	if err != nil {
-		slog.WarnContext(ctx, "playback: subtitle extraction", "file", file, "track", track, "err", err)
+		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "track", track, "err", err)
 		return "", false
 	}
 	return p, ok
@@ -192,7 +190,7 @@ func (s *Planner) externalSubtitles(ctx context.Context, f catalog.File, st styl
 		format := formatOf(t.Codec)
 		d := ExternalSubtitle{Track: t.Track, Format: format, Name: subtitleName(t.Track, format), Ready: true}
 		if _, embedded := embeddedSubtitle(f, t.Track); embedded {
-			_, d.Ready = s.extracted(ctx, f.ID, t.Index, format)
+			_, d.Ready = s.extracted(ctx, f, t.Index, format)
 			if format == media.ASS {
 				d.Ready = d.Ready && st.ok
 				d.Fonts = st.FontHashes
@@ -257,7 +255,7 @@ func (s *Planner) textTrack(ctx context.Context, c *Plan, track id.ID) transcode
 	out.Title = cmp.Or(t.Title, out.Title)
 	out.Forced, out.SDH = t.Forced, t.HearingImpaired
 	if c.Decision.Delivery == delivery.Stream && len(c.Files) == 1 {
-		if p, ok := s.extracted(ctx, f.ID, t.Index, media.VTT); ok {
+		if p, ok := s.extracted(ctx, f, t.Index, media.VTT); ok {
 			out.Path, out.Format = p, media.VTT
 		}
 	}
@@ -307,7 +305,11 @@ func (s *Planner) SubtitleFile(ctx context.Context, f catalog.File, name string)
 	if !ok {
 		return Media{}, ErrNotFound
 	}
-	p, ok := s.extracted(ctx, f.ID, t.Index, format)
+	// A request can arrive long after planning. Check the current generation.
+	p, ok, err := s.deps.Subtitles.Subtitle(ctx, f.ID, t.Index, format)
+	if err != nil {
+		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "track", t.Index, "err", err)
+	}
 	if !ok {
 		return Media{}, ErrNotReady
 	}
@@ -351,9 +353,9 @@ func (s *Planner) NeedsSubtitleExtraction(ctx context.Context, c *Plan) bool {
 	return waits && !c.styled.ok && !s.extractedAll(ctx, f)
 }
 
-// PrepareDownloadSubtitles refreshes the plan after extraction. Only the
+// PrepareSubtitles refreshes the plan after extraction. Only the
 // selected subtitle is required. Other missing tracks can be left out.
-func (s *Planner) PrepareDownloadSubtitles(ctx context.Context, c *Plan) error {
+func (s *Planner) PrepareSubtitles(ctx context.Context, c *Plan) error {
 	f := c.Files[0]
 	err := s.deps.Subtitles.Prepare(ctx, f.ID)
 	if ctx.Err() != nil {
@@ -367,7 +369,7 @@ func (s *Planner) PrepareDownloadSubtitles(ctx context.Context, c *Plan) error {
 		return fmt.Errorf("subtitle wasn't prepared: track %d of %s", c.Input.Source.Subtitle.Index, f.ID)
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "downloads: some optional subtitles weren't extracted", "file", f.ID, "err", err)
+		slog.WarnContext(ctx, "some optional subtitles weren't extracted", "file", f.ID, "err", err)
 	}
 	return nil
 }
@@ -375,14 +377,14 @@ func (s *Planner) PrepareDownloadSubtitles(ctx context.Context, c *Plan) error {
 // extractedAll reports whether a file's subtitle extraction has run and
 // every font it lists is in the store.
 func (s *Planner) extractedAll(ctx context.Context, f catalog.File) bool {
-	_, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
+	_, ok, err := s.deps.Subtitles.ExtractedAt(f.ID, f.Generation)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "err", err)
 	}
 	return ok
 }
 
-// selectedSubtitleMissing reports whether a download's subtitle isn't prepared
+// selectedSubtitleMissing reports whether the selected subtitle isn't prepared
 // yet. That applies to an embedded text track kept as a file or burned in,
 // and to a PGS track kept as a file. Subtitle files, a track the
 // conversion carries in its file or the client reads from the original,

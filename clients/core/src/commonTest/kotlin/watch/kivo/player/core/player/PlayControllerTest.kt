@@ -467,11 +467,12 @@ class PlayControllerTest {
 
         // Another audio track, asked for with no version named, plays on
         // the play's version, keeping the tracks shown.
-        h.controller.switchTracks { it.copy(audioTrackId = "audio-fr") }
+        h.controller.chooseAudio("audio-fr")
         runCurrent()
         val switch = body(h.server.to("POST", START).last().body)
         assertEquals("v1", switch["versionId"]?.jsonPrimitive?.content)
         assertEquals("audio-fr", switch["audioTrackId"]?.jsonPrimitive?.content)
+        assertEquals("audio", switch["rememberTracks"]?.jsonArray?.single()?.jsonPrimitive?.content)
         assertEquals("off", switch["subtitleTrackId"]?.jsonPrimitive?.content)
 
         // The new play shows it as its own, so its heartbeats don't report it.

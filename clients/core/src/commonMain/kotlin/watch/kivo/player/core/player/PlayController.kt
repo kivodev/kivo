@@ -99,7 +99,7 @@ internal class PlayController(
      * engine, paused, until the new play's replaces it, so the picture never
      * goes empty between them.
      */
-    fun play(request: PlayRequest) {
+    fun play(request: PlayRequest, rememberTracks: List<String>? = null) {
         val generation = end(keepMedia = true)
         stoppedOnExit = false
         this.request = request
@@ -121,6 +121,7 @@ internal class PlayController(
                     settings = request.settings(),
                     positionMs = request.positionMs?.toInt(),
                     dialogueBoost = request.dialogueBoost,
+                    rememberTracks = rememberTracks,
                 )
                 val play = plays.start(body)
                 if (generation != this@PlayController.generation) {
@@ -141,14 +142,14 @@ internal class PlayController(
     }
 
     /** Plays the current request again from the current position, with [change] applied, such as another audio track. */
-    fun switchTo(change: (PlayRequest) -> PlayRequest = { it }) {
+    fun switchTo(rememberTracks: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest = { it }) {
         val last = request ?: return
-        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)))
+        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)), rememberTracks)
     }
 
     /** Plays other tracks from the current position, with [change] applied, on the play's version: a track belongs to one version. */
-    fun switchTracks(change: (PlayRequest) -> PlayRequest) =
-        switchTo { change(it).copy(versionId = current?.versionId ?: it.versionId) }
+    private fun switchTracks(rememberTracks: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest) =
+        switchTo(rememberTracks) { change(it).copy(versionId = current?.versionId ?: it.versionId) }
 
     /** Plays on from the current position with the dialogue boost switched [on], which the server applies to a new play. */
     fun boostDialogue(on: Boolean) = switchTracks { it.copy(dialogueBoost = on) }
@@ -164,7 +165,7 @@ internal class PlayController(
         if (trackId == state.value.subtitleTrackId) return
         val show = PlayTracks.show(play, trackId)
         if (show == null) {
-            switchTracks { it.copy(subtitleTrackId = trackId, audioTrackId = state.value.audioTrackId ?: it.audioTrackId) }
+            switchTracks(listOf("subtitle")) { it.copy(subtitleTrackId = trackId, audioTrackId = state.value.audioTrackId ?: it.audioTrackId) }
             return
         }
         shownSubtitle = trackId
@@ -184,7 +185,7 @@ internal class PlayController(
         if (trackId == state.value.audioTrackId) return
         val show = PlayTracks.show(play, trackId)
         if (show !is TrackShow.File) {
-            switchTracks { it.copy(audioTrackId = trackId, subtitleTrackId = state.value.subtitleTrackId) }
+            switchTracks(listOf("audio")) { it.copy(audioTrackId = trackId, subtitleTrackId = state.value.subtitleTrackId) }
             return
         }
         shownAudio = trackId

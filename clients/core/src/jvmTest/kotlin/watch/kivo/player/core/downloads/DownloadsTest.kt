@@ -281,6 +281,16 @@ private fun MockRequestHandleScope.serve(request: HttpRequestData, bytes: ByteAr
 
 class DownloadsTest {
     @Test
+    fun missingQualityDoesNotSilentlyChooseALargerDownload() = runTest {
+        val h = Harness(this)
+        h.connect()
+        assertFailsWith<DownloadRefusedException> {
+            h.downloads.download(DownloadRequest("w1", quality = DownloadQuality.Standard))
+        }
+        assertTrue(h.server.to("POST", "/api/v1/downloads").isEmpty())
+    }
+
+    @Test
     fun aDownloadIsFetchedCheckedAndTheServerForgetsItsCopy() = runTest {
         val h = Harness(this)
         h.connect()

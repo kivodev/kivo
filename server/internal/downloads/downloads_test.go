@@ -804,6 +804,19 @@ func TestDownloadRefusals(t *testing.T) {
 	}
 }
 
+func TestEstimateKeepsOriginalWhenConversionIsUnsupported(t *testing.T) {
+	f := newFixture(t, 0)
+	movie := f.HDRMovie("Dune")
+	caps := plantest.Alike([]string{"mkv", "mp4"}, false, []delivery.VideoEntry{{Codec: "hevc", Profiles: []string{"Main 10"}, HDR: []media.DynamicRange{media.HDR10}}}, []delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}})
+	got, err := f.dl.Estimate(ctx, f.Caller, f.Viewer, caps, delivery.Settings{}, []mediaplan.Selection{{Work: movie.Work}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := got[0]; !e.Playable || len(e.Options) != 1 || e.Options[0].Quality != "original" || !e.Options[0].AsIs {
+		t.Fatalf("HEVC-only device: %+v", e)
+	}
+}
+
 func TestEstimates(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()

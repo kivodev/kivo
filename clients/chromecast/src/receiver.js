@@ -188,7 +188,7 @@ export class Receiver {
    */
   async startPlay(choices, current = () => true) {
     const body = { workId: choices.workId, capabilities: legacy.capabilities(this.capabilities()) }; // Migration (api-naming): remove after every client has updated past this release.
-    for (const k of ['versionId', 'audioTrackId', 'subtitleTrackId', 'positionMs']) {
+    for (const k of ['versionId', 'audioTrackId', 'subtitleTrackId', 'positionMs', 'rememberTracks']) {
       if (choices[k] !== undefined && choices[k] !== null && choices[k] !== '') body[k] = choices[k];
     }
     if (body.positionMs !== undefined) body.positionMs = Math.max(0, Math.round(body.positionMs));
@@ -345,7 +345,10 @@ export class Receiver {
     this.switching = true;
     try {
       await this.endPlay('switched', positionMs);
-      const started = await this.startPlay({ ...this.choices, positionMs });
+      const rememberTracks = [];
+      if (changes.audioTrackId) rememberTracks.push('audio');
+      if (changes.subtitleTrackId) rememberTracks.push('subtitle');
+      const started = await this.startPlay({ ...this.choices, positionMs, rememberTracks });
       await this.loadStarted(started);
     } catch (e) {
       this.failWith(e);
@@ -379,7 +382,7 @@ export class Receiver {
     const positionMs = this.currentMs();
     this.started = undefined;
     try {
-      const started = await this.startPlay({ ...this.choices, positionMs });
+      const started = await this.startPlay({ ...this.choices, positionMs, rememberTracks: [] });
       await this.loadStarted(started);
     } catch (e) {
       this.failWith(e);

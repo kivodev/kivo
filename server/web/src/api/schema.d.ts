@@ -4803,9 +4803,9 @@ export interface components {
             workId: components["schemas"]["ID"];
             /**
              * @description Play this version. Default the version a chosen audio or
-             *     subtitle track belongs to; else the version the user last
-             *     played (`UserState.versionId`), while the work's `versions`
-             *     list it; else the first of them.
+             *     subtitle track belongs to. Otherwise prefer the last played version
+             *     when resuming. Within the same edition, try playable alternatives
+             *     and prefer one that avoids video transcoding.
              */
             versionId?: components["schemas"]["ID"];
             /**
@@ -4830,12 +4830,18 @@ export interface components {
              *     (`PlaybackPreferences`).
              */
             subtitleTrackId?: string;
+            /**
+             * @description Which supplied choices to remember for the series (`audio`, `subtitle`).
+             *     Omit for all supplied choices. Send an empty list when resuming
+             *     with the current tracks after a quality or playback setting change.
+             */
+            rememberTracks?: string[];
             capabilities: components["schemas"]["Capabilities"];
             settings?: components["schemas"]["PlaybackSettings"];
             /**
-             * @description Boost dialogue: the audio is encoded to AAC with the centre
-             *     channel raised and loud passages compressed, and the video is
-             *     copied. Default false. A play that can't boost its dialogue
+             * @description Raise the centre channel and compress loud passages when encoding
+             *     audio. Boost alone never requires video encoding. Default false.
+             *     A play that can't boost its dialogue
              *     ignores it; `PlayStarted.dialogueBoost` says what the play does.
              */
             dialogueBoost?: boolean;

@@ -35,12 +35,13 @@ import kotlinx.serialization.encoding.*
  *
  * @param workId A UUIDv7.
  * @param capabilities 
- * @param versionId Play this version. Default the version a chosen audio or subtitle track belongs to; else the version the user last played (`UserState.versionId`), while the work's `versions` list it; else the first of them. 
+ * @param versionId Play this version. Default the version a chosen audio or subtitle track belongs to. Otherwise prefer the last played version when resuming. Within the same edition, try playable alternatives and prefer one that avoids video transcoding.
  * @param positionMs Where to start on the version's timeline. Default the resume position, or the beginning when the version is of another edition than the one the position is on. 
  * @param audioTrackId An audio track's `id`. Default: for an episode, the language last chosen for its series; else the user's audio language, if the version has it; else the version's default track. Choosing a track for an episode remembers its language for the series. Series memory applies when the user's `rememberTracks` is on (`PlaybackPreferences`). 
  * @param subtitleTrackId A subtitle track's `id`, or `off`. Default: for an episode, the language and kind (forced, SDH, full or off) last chosen for its series; else by the user's subtitle mode and language (`PlaybackPreferences`). 
+ * @param rememberTracks Which supplied choices to remember for the series (`audio`, `subtitle`). Omit for all supplied choices. Send an empty list when resuming with the current tracks after a quality or playback setting change.
  * @param settings 
- * @param dialogueBoost Boost dialogue: the audio is encoded to AAC with the centre channel raised and loud passages compressed, and the video is copied. Default false. A play that can't boost its dialogue ignores it; `PlayStarted.dialogueBoost` says what the play does. 
+ * @param dialogueBoost Raise the centre channel and compress loud passages when encoding audio. Boost alone never requires video encoding. Default false. A play that can't boost its dialogue ignores it; `PlayStarted.dialogueBoost` says what the play does.
  */
 @Serializable
 
@@ -51,7 +52,7 @@ data class PlayCreate (
 
     @SerialName(value = "capabilities") @Required val capabilities: Capabilities,
 
-    /* Play this version. Default the version a chosen audio or subtitle track belongs to; else the version the user last played (`UserState.versionId`), while the work's `versions` list it; else the first of them.  */
+    /* Play this version. Default the version a chosen audio or subtitle track belongs to. Otherwise prefer the last played version when resuming. Within the same edition, try playable alternatives and prefer one that avoids video transcoding. */
     @SerialName(value = "versionId") val versionId: kotlin.String? = null,
 
     /* Where to start on the version's timeline. Default the resume position, or the beginning when the version is of another edition than the one the position is on.  */
@@ -63,9 +64,12 @@ data class PlayCreate (
     /* A subtitle track's `id`, or `off`. Default: for an episode, the language and kind (forced, SDH, full or off) last chosen for its series; else by the user's subtitle mode and language (`PlaybackPreferences`).  */
     @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null,
 
+    /* Which supplied choices to remember for the series (`audio`, `subtitle`). Omit for all supplied choices. Send an empty list when resuming with the current tracks after a quality or playback setting change. */
+    @SerialName(value = "rememberTracks") val rememberTracks: kotlin.collections.List<kotlin.String>? = null,
+
     @SerialName(value = "settings") val settings: PlaybackSettings? = null,
 
-    /* Boost dialogue: the audio is encoded to AAC with the centre channel raised and loud passages compressed, and the video is copied. Default false. A play that can't boost its dialogue ignores it; `PlayStarted.dialogueBoost` says what the play does.  */
+    /* Raise the centre channel and compress loud passages when encoding audio. Boost alone never requires video encoding. Default false. A play that can't boost its dialogue ignores it; `PlayStarted.dialogueBoost` says what the play does. */
     @SerialName(value = "dialogueBoost") val dialogueBoost: kotlin.Boolean? = null
 
 ) {

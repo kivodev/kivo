@@ -491,6 +491,7 @@ describe("Player", () => {
     // The new play stays on the play's version, because the track belongs to it.
     expect(plays()[1]).toMatchObject({
       audioTrackId: "audio-fr",
+      rememberTracks: ["audio"],
       versionId: dunePlay(api).versionId,
       positionMs: resumeMs,
     });
@@ -790,7 +791,12 @@ describe("Player menus", () => {
     expect(boost).not.toBeChecked();
     await user.click(boost);
     await waitFor(() => expect(plays()).toHaveLength(2));
-    expect(plays()[1]).toMatchObject({ dialogueBoost: true, versionId: dunePlay(api).versionId, positionMs: resumeMs });
+    expect(plays()[1]).toMatchObject({
+      dialogueBoost: true,
+      rememberTracks: [],
+      versionId: dunePlay(api).versionId,
+      positionMs: resumeMs,
+    });
     expect(localStorage.getItem("kivo.dialogueBoost")).toBe("on");
     // The menu stays open, with the switch on as the new play says.
     await waitFor(() => expect(screen.getByRole("menuitemcheckbox", { name: /^Dialogue boost/ })).toBeChecked());

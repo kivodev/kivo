@@ -183,7 +183,7 @@ func (h *playbackHandlers) GetBandwidthTest(ctx context.Context, req gen.GetBand
 func parseStartRequest(b *gen.StartPlayJSONRequestBody, req *request) (playback.StartRequest, error) {
 	r := playback.StartRequest{
 		Work: b.WorkID, Version: deref(b.VersionID), AudioTrack: b.AudioTrackID, Caps: parseCapabilities(b.Capabilities),
-		Settings: parseSettings(b.Settings), DialogueBoost: deref(b.DialogueBoost), Device: req.device, ClientIP: req.ip,
+		RememberTracks: deref(b.RememberTracks), Settings: parseSettings(b.Settings), DialogueBoost: deref(b.DialogueBoost), Device: req.device, ClientIP: req.ip,
 	}
 	var err error
 	if r.SubtitleTrack, err = parseSubtitleChoice(b.SubtitleTrackID); err != nil {

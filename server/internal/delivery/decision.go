@@ -16,49 +16,101 @@ import (
 // its dialogue, the decision says whether it does. Decide is a pure
 // function, with no I/O and no clock.
 func Decide(in Input) Decision {
-	if in.Target == TargetFile {
-		in.Caps = downloadCaps(in.Caps, in.stereo())
-	}
+	in = in.forTarget()
 	src := in.Source
 	if src.Video == nil && src.Audio == nil {
 		return Decision{Refusal: RefuseNoTracks}
 	}
 
 	names := containerNames(src)
-	file, target := in.judgeTracks(names)
+	file := in.judgeTracks(File, names)
 	direct := in.directPlayable(file, names)
-	var d Decision
-	var sub TrackDecision
-	if direct.ok {
-		d, sub = Decision{Delivery: File, Playable: true}, file.subtitle
-		if src.Video != nil {
-			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
-				Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
+	target := in.judgeTracks(in.targetMode(), in.targetContainers())
+	if in.Fallback {
+		// Explain forced encoding unless neither path could carry the track.
+		if file.video.ok || target.video.ok {
+			target.video = verdict{why: ReasonFallback}
 		}
-		if src.Audio != nil {
-			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Audio, Track: src.Audio.ID, Index: src.Audio.Index, Selected: true,
-				Delivery: File, Codec: src.Audio.Codec})
-		}
-	} else {
-		// The transcoder only makes video streams and files, so audio alone
-		// (a book) plays directly or not at all. A stream is HLS, and a
-		// download's conversion is MP4.
-		if src.Video == nil || !in.hasTarget() {
-			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
-		}
-		d, sub = Decision{Delivery: Stream, Playable: true}, target.subtitle
-		if in.Target == TargetFile {
-			d.Delivery = Conversion
-		}
-		d.Tracks = append(d.Tracks, in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn))
-		if src.Audio != nil {
-			d.Tracks = append(d.Tracks, in.decideAudio(target.audio, direct))
+		if file.audio.ok || target.audio.ok {
+			target.audio = verdict{why: ReasonFallback}
 		}
 	}
-	if in.boostable() {
+	// Boost is optional. Never give up direct video just to enhance audio.
+	var encoded *media.AudioRendition
+	if src.Audio != nil && src.Video != nil && in.hasTarget() {
+		encoded = in.audioTarget(src.Audio.Track)
+	}
+	canBoost := in.Target == TargetStream && encoded != nil && (!direct.ok || in.canCopyVideo(target.video))
+	in.DialogueBoost = in.DialogueBoost && canBoost
+	if in.DialogueBoost {
+		encoded.DialogueBoost = true
+		direct.refuse(ReasonDialogueBoost)
+		target.audio.refuse(ReasonDialogueBoost)
+	}
+	var d Decision
+	if direct.ok {
+		d = in.directPlay(file.subtitle)
+	} else {
+		d = in.decideTarget(target, direct, encoded)
+	}
+	if canBoost && d.Playable {
 		d.DialogueBoost = &DialogueBoost{Enabled: in.DialogueBoost}
 	}
+	return d
+}
+
+func (in Input) directPlay(sub TrackDecision) Decision {
+	src := in.Source
+	d := Decision{Delivery: File, Playable: true}
+	if src.Video != nil {
+		d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
+			Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
+	}
+	if src.Audio != nil {
+		d.Tracks = append(d.Tracks, TrackDecision{Type: media.Audio, Track: src.Audio.ID, Index: src.Audio.Index, Selected: true,
+			Delivery: File, Codec: src.Audio.Codec})
+	}
 	return in.withOthers(d, sub)
+}
+
+// decideTarget plans an HLS stream or an MP4 conversion.
+func (in Input) decideTarget(target trackChecks, direct verdict, encoded *media.AudioRendition) Decision {
+	src := in.Source
+	// The transcoder only makes video streams and files, so audio alone
+	// (a book) plays directly or not at all. A stream is HLS, and a
+	// download's conversion is MP4.
+	if src.Video == nil || !in.hasTarget() {
+		return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+	}
+	// The encoder can draw embedded images or text files, but not
+	// a separate image file. Refuse before queuing a conversion.
+	if target.subtitle.Delivery == Burn && src.Subtitle.OwnFile {
+		format, _ := src.Subtitle.Codec.SubtitleFormat()
+		if !format.Text() {
+			return Decision{Refusal: RefuseSubtitleUnplayable}
+		}
+	}
+	d := Decision{Delivery: in.targetMode(), Playable: true}
+	var audio TrackDecision
+	if src.Audio != nil {
+		audio = in.decideAudio(target.audio, direct, encoded)
+		if audio.Audio == nil {
+			return Decision{Refusal: RefuseFileUnplayable, Unmet: target.audio.unmet}
+		}
+		d.AudioBitrate = audio.Audio.Bitrate
+		if !audio.Transcoded() {
+			d.AudioBitrate = sourceAudioBitrate(src.Audio)
+		}
+	}
+	video := in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn, d.AudioBitrate)
+	if video.Video == nil {
+		return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+	}
+	d.Tracks = append(d.Tracks, video)
+	if src.Audio != nil {
+		d.Tracks = append(d.Tracks, audio)
+	}
+	return in.withOthers(d, target.subtitle)
 }
 
 // Input is everything Decide looks at.
@@ -78,13 +130,14 @@ type Input struct {
 	Quality  DownloadQuality // the quality of a download
 	// DialogueBoost means the client asks for dialogue that's easier to
 	// follow. The audio is encoded (media.AudioRendition's DialogueBoost)
-	// and the video copied. Downloads and plays without video ignore it.
+	// without forcing video encoding. Downloads and audio-only plays ignore it.
 	DialogueBoost bool
 }
 
 // Decision is the whole play's plan.
 type Decision struct {
-	Delivery Mode // file, stream, or for a download conversion
+	AudioBitrate int  // encoded rate or estimated copied rate, in bits per second
+	Delivery     Mode // file, stream, or for a download conversion
 	// Tracks are every choice: the version's video, audio and subtitle
 	// tracks in order, then subtitles off.
 	Tracks   []TrackDecision
@@ -222,68 +275,60 @@ type trackChecks struct {
 	subtitle     TrackDecision
 }
 
-// judgeTracks evaluates video, audio, and subtitle tracks twice: once as the
-// original file plays them, and once as the play's target (its stream, or a
-// download's conversion) carries them.
-func (in Input) judgeTracks(names []string) (file, target trackChecks) {
-	src := in.Source
-	file.video, target.video = holds, holds
-	if src.Video != nil {
-		file.video = in.judgeVideo(File, names)
-		target.video = in.judgeVideo(in.targetDelivery(), in.targetContainers())
-		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
-			file.video.refuse(in.Limit.Reason)
-			target.video.refuse(in.Limit.Reason)
-		}
-		// Don't waste space. The original is sent unchanged only when it's
-		// no larger than the quality's conversion would be.
-		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+in.AudioBitrate() {
-			file.video.refuse(ReasonDownloadQuality)
-			target.video.refuse(ReasonDownloadQuality)
-		}
-	}
-	file.audio, target.audio = holds, holds
-	if src.Audio != nil {
-		file.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, File, names)
-		target.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
-		if in.boosts() {
-			file.audio.refuse(ReasonDialogueBoost)
-			target.audio.refuse(ReasonDialogueBoost)
-		}
-		if in.stereo() && !stereoAAC(src.Audio.Track) {
-			file.audio.refuse(ReasonDownloadQuality)
-			target.audio.refuse(ReasonDownloadQuality)
-		}
-	}
-	file.subtitle, target.subtitle = in.decideSubtitle()
-	if file.subtitle.Delivery == Burn {
-		file.video = verdict{why: file.subtitle.Reason, unmet: file.subtitle.Unmet}
-	}
-	if target.subtitle.Delivery == Burn {
-		target.video = verdict{why: target.subtitle.Reason}
-	}
-	if in.Fallback {
-		// A track that would have played unchanged, from the file or
-		// copied, gets the fallback's reason. A track that wouldn't have
-		// keeps its own reason.
-		fallback := verdict{why: ReasonFallback}
-		if file.video.ok || target.video.ok {
-			file.video, target.video = fallback, fallback
-		}
-		if file.audio.ok || target.audio.ok {
-			file.audio, target.audio = fallback, fallback
-		}
-	}
-	return file, target
+// CanDirectPlay checks the original file before optional dialogue boost.
+// Track selection can use it without planning a conversion or a track menu.
+func (in Input) CanDirectPlay() bool {
+	in = in.forTarget()
+	names := containerNames(in.Source)
+	return (in.Source.Video != nil || in.Source.Audio != nil) && in.directPlayable(in.judgeTracks(File, names), names).ok
 }
 
-// targetDelivery is how a play that isn't the original file carries its
-// tracks: a stream, or a download's conversion, which is an MP4 file.
-func (in Input) targetDelivery() Mode {
+func (in Input) forTarget() Input {
 	if in.Target == TargetFile {
-		return File
+		in.Caps = downloadCaps(in.Caps, in.stereo())
+	}
+	return in
+}
+
+// judgeTracks checks whether each selected track can be carried unchanged.
+func (in Input) judgeTracks(mode Mode, containers []string) trackChecks {
+	src := in.Source
+	checks := trackChecks{video: holds, audio: holds, subtitle: in.decideSubtitle(mode)}
+	mode = mode.decoderMode()
+	if src.Video != nil {
+		checks.video = in.judgeVideo(mode, containers)
+		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
+			checks.video.refuse(in.Limit.Reason)
+		}
+		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+sourceAudioBitrate(src.Audio) {
+			checks.video.refuse(ReasonDownloadQuality)
+		}
+	}
+	if src.Audio != nil {
+		checks.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, mode, containers)
+		if in.stereo() && !stereoAAC(src.Audio.Track) {
+			checks.audio.refuse(ReasonDownloadQuality)
+		}
+	}
+	if checks.subtitle.Delivery == Burn {
+		checks.video = verdict{why: checks.subtitle.Reason, unmet: checks.subtitle.Unmet}
+	}
+	return checks
+}
+
+func (in Input) targetMode() Mode {
+	if in.Target == TargetFile {
+		return Conversion
 	}
 	return Stream
+}
+
+// An MP4 conversion uses the same decoders as a direct file.
+func (m Mode) decoderMode() Mode {
+	if m == Conversion {
+		return File
+	}
+	return m
 }
 
 // targetContainers are the containers of a play that isn't the original
@@ -361,12 +406,8 @@ func (in Input) withOthers(d Decision, sub TrackDecision) Decision {
 			continue
 		}
 		t := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index}
-		switch {
-		case in.Settings.BurnSubtitles:
-			t.Reason = ReasonBurnSubtitlesEnabled // a new play burns it in
-		case in.Fallback:
-			t.Reason = ReasonFallback
-		case !burned:
+		t.Reason = in.burnReason()
+		if t.Reason == "" && !burned {
 			t = in.subtitle(d.Delivery, s, false)
 		}
 		d.Tracks = append(d.Tracks, t)

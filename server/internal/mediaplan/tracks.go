@@ -77,43 +77,46 @@ func preferredTracks(tracks []query.Track, p Preferences) Tracks {
 		}
 	}
 	var out Tracks
-	var a *media.Track
-	if len(audio) > 0 {
-		i := pickAudio(audio, p)
-		out.Audio, a = audio[i].ID, &audio[i].Track
+	a := pickAudio(audio, p)
+	if a != nil {
+		out.Audio = a.ID
 	}
 	out.Subtitle = pickSubtitle(subs, a, p)
 	return out
 }
 
-// pickAudio returns the index in audio of the track to play. It looks for
-// the language of the series' last choice, then the preferred language.
-// Within a language, a default-flagged track wins. If neither language is
-// present, it returns the file's default track.
-func pickAudio(audio []delivery.SourceTrack, p Preferences) int {
-	var langs []string
+// Prefer the series' last language, then the user's, then the file default.
+func pickAudio(tracks []delivery.SourceTrack, p Preferences) *delivery.SourceTrack {
 	if p.choice != nil && p.choice.AudioLanguage != "" {
-		langs = append(langs, p.choice.AudioLanguage)
+		if a := audioIn(tracks, p.choice.AudioLanguage); a != nil {
+			return a
+		}
 	}
 	if p.audio != "" {
-		langs = append(langs, p.audio)
-	}
-	for _, l := range langs {
-		best := -1
-		for i, t := range audio {
-			if media.BaseLanguage(t.Language) == l && (best < 0 || t.Default && !audio[best].Default) {
-				best = i
-			}
-		}
-		if best >= 0 {
-			return best
+		if a := audioIn(tracks, p.audio); a != nil {
+			return a
 		}
 	}
-	return defaultAudio(audio)
+	return audioIn(tracks, "")
 }
 
-func defaultAudio(audio []delivery.SourceTrack) int {
-	return max(slices.IndexFunc(audio, func(t delivery.SourceTrack) bool { return t.Default }), 0)
+// audioIn returns the default audio track in a language, or the first
+// matching track. An empty language matches all audio.
+func audioIn(tracks []delivery.SourceTrack, lang string) *delivery.SourceTrack {
+	var first *delivery.SourceTrack
+	for i := range tracks {
+		t := &tracks[i]
+		if t.Kind != media.Audio || lang != "" && media.BaseLanguage(t.Language) != lang {
+			continue
+		}
+		if t.Default {
+			return t
+		}
+		if first == nil {
+			first = t
+		}
+	}
+	return first
 }
 
 // subTrack is one subtitle track a file offers, either embedded or a
@@ -163,60 +166,57 @@ func subtitleTrack(f catalog.File, track id.ID) (subTrack, bool) {
 // language, for the parts spoken in another language. A file's default
 // flag isn't trusted, because mkvmerge sets it on the first track of every
 // kind.
-func pickSubtitle(subs []subTrack, audio *media.Track, p Preferences) id.ID {
+func pickSubtitle(subs []subTrack, audio *delivery.SourceTrack, p Preferences) id.ID {
 	audioLang := ""
 	if audio != nil {
 		audioLang = media.BaseLanguage(audio.Language)
 	}
-	// first returns the first track in lang that ok accepts.
-	first := func(lang string, ok func(subTrack) bool) id.ID {
-		if i := slices.IndexFunc(subs, func(s subTrack) bool { return media.BaseLanguage(s.lang) == lang && ok(s) }); i >= 0 {
-			return subs[i].id
-		}
-		return id.ID{}
-	}
-	full := func(s subTrack) bool { return !s.forced }
-	forced := func(s subTrack) bool { return s.forced }
-
 	if c := p.choice; c != nil && c.SubtitleKind != "" {
-		switch c.SubtitleKind {
-		case "off":
+		if c.SubtitleKind == "off" {
 			return id.ID{}
-		case "forced":
-			if i := first(c.SubtitleLanguage, forced); !i.IsZero() {
-				return i
-			}
-		case "sdh":
-			if i := first(c.SubtitleLanguage, func(s subTrack) bool { return s.hi }); !i.IsZero() {
-				return i
-			}
-			fallthrough
-		default:
-			if i := first(c.SubtitleLanguage, full); !i.IsZero() {
-				return i
-			}
+		}
+		if track := findSubtitle(subs, c.SubtitleLanguage, c.SubtitleKind); !track.IsZero() {
+			return track
 		}
 	}
 	if p.mode == users.SubtitlesNone {
 		return id.ID{}
 	}
 	if p.showsFull(audioLang) {
-		if i := first(p.subtitle, full); !i.IsZero() {
-			return i
+		if track := findSubtitle(subs, p.subtitle, "full"); !track.IsZero() {
+			return track
 		}
 	}
 	if audioLang == "" {
-		// The audio's language is unknown, so use a forced track in the
-		// subtitle language.
-		return first(p.subtitle, forced)
+		audioLang = p.subtitle
 	}
-	return first(audioLang, forced)
+	return findSubtitle(subs, audioLang, "forced")
+}
+
+// A remembered SDH choice falls back to full subtitles in the same language.
+func findSubtitle(subs []subTrack, lang, kind string) id.ID {
+	var full id.ID
+	for _, s := range subs {
+		if media.BaseLanguage(s.lang) != lang {
+			continue
+		}
+		switch {
+		case kind == "forced":
+			if s.forced {
+				return s.id
+			}
+		case kind == "sdh" && s.hi:
+			return s.id
+		case !s.forced && full.IsZero():
+			full = s.id
+		}
+	}
+	return full
 }
 
 // OffersSubtitle accepts a subtitle from the planned version or zero for off.
 func (c *Plan) OffersSubtitle(track id.ID) bool {
-	_, ok := subtitleTrack(c.Files[0], track)
-	return ok || track.IsZero()
+	return track.IsZero() || slices.ContainsFunc(c.Input.Source.Subtitles, func(t delivery.SubtitleSource) bool { return t.Track == track })
 }
 
 // OffersAudio reports whether the planned version has this audio track.

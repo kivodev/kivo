@@ -16,9 +16,13 @@ import (
 // match.
 func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 	for _, tag := range []string{"und", "mul", "zxx"} {
-		audio := []delivery.SourceTrack{{Track: media.Track{Language: tag, Default: true}}, {Track: media.Track{Language: "eng"}}}
-		if got := pickAudio(audio, Preferences{audio: "en"}); got != 1 {
-			t.Errorf("%s: English audio picks track %d, want the eng one", tag, got)
+		tracks := []delivery.SourceTrack{
+			{Track: media.Track{Kind: media.Video, Language: "eng", Default: true}},
+			{Track: media.Track{Kind: media.Audio, Language: tag, Default: true}},
+			{Track: media.Track{Kind: media.Audio, Language: "eng"}},
+		}
+		if got := pickAudio(tracks, Preferences{audio: "en"}); got != &tracks[2] {
+			t.Errorf("%s: English audio picked %+v, want the eng track", tag, got)
 		}
 
 		// Smart mode with French subtitles. Audio in an unknown language
@@ -30,7 +34,7 @@ func TestUndeterminedLanguagesAreUnknown(t *testing.T) {
 			{ID: forced, Type: "subtitle", Language: "fra", Forced: true},
 		}}
 		p := Preferences{subtitle: "fr", mode: users.SubtitlesSmart}
-		if got := pickSubtitle(subtitlesOf(f), &audio[0].Track, p); got != forced {
+		if got := pickSubtitle(subtitlesOf(f), &tracks[1], p); got != forced {
 			t.Errorf("%s audio: subtitles %v, want the French forced track %v", tag, got, forced)
 		}
 	}
