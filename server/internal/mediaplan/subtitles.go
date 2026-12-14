@@ -101,7 +101,7 @@ func (s *Planner) styledOf(ctx context.Context, f catalog.File) styled {
 	}) {
 		return styled{}
 	}
-	ex, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
+	ex, ok, err := s.deps.Subtitles.ExtractedAt(f.ID, f.Generation)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: styled subtitles", "file", f.ID, "err", err)
 		return styled{}
@@ -378,7 +378,7 @@ func (s *Planner) PrepareDownloadSubtitles(ctx context.Context, c *Plan) error {
 // extractedAll reports whether a file's subtitle extraction has run and
 // every font it lists is in the store.
 func (s *Planner) extractedAll(ctx context.Context, f catalog.File) bool {
-	_, ok, err := s.deps.Subtitles.Extracted(ctx, f.ID)
+	_, ok, err := s.deps.Subtitles.ExtractedAt(f.ID, f.Generation)
 	if err != nil {
 		slog.WarnContext(ctx, "playback: subtitle extraction", "file", f.ID, "err", err)
 	}

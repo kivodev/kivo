@@ -244,6 +244,9 @@ func TestSubtitleAtUsesThePlannedGeneration(t *testing.T) {
 	if _, ok, err := f.s.SubtitleAt(f.file, gen, 2, media.VTT); err != nil || !ok {
 		t.Fatalf("current track: %v, %v", ok, err)
 	}
+	if _, ok, err := f.s.ExtractedAt(f.file, gen+1); err != nil || ok {
+		t.Fatalf("fonts from another generation: %v, %v", ok, err)
+	}
 	if _, ok, err := f.s.SubtitleAt(f.file, gen+1, 2, media.VTT); err != nil || ok {
 		t.Fatalf("track from another generation: %v, %v", ok, err)
 	}
@@ -256,7 +259,7 @@ func TestSubtitles(t *testing.T) {
 	if _, ok, err := f.s.Subtitle(ctx, f.file, 2, "vtt"); ok || err != nil {
 		t.Fatalf("before extraction: %v %v", ok, err)
 	}
-	if _, ok, err := f.s.Extracted(ctx, f.file); ok || err != nil {
+	if _, ok, err := f.s.ExtractedAt(f.file, f.gen()); ok || err != nil {
 		t.Fatalf("extracted before extraction: %v %v", ok, err)
 	}
 	if a := f.tk.take(); len(a) != 0 {
@@ -293,7 +296,7 @@ func TestSubtitles(t *testing.T) {
 			t.Errorf("track %d as %s is there", c.track, c.format)
 		}
 	}
-	ex, ok, err := f.s.Extracted(ctx, f.file)
+	ex, ok, err := f.s.ExtractedAt(f.file, f.gen())
 	if !ok || err != nil || len(ex.FontPaths) != 1 || filepath.Base(ex.FontPaths[0]) != fontSHA+".ttf" || !slices.Equal(ex.FontHashes, []string{fontSHA}) {
 		t.Fatalf("extracted %v %+v %v", ok, ex, err)
 	}
@@ -333,13 +336,13 @@ func TestStyledNeedsEveryFont(t *testing.T) {
 	if err := os.RemoveAll(filepath.Join(f.cache, fontStore)); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := f.s.Extracted(ctx, f.file); ok || err != nil {
+	if _, ok, err := f.s.ExtractedAt(f.file, f.gen()); ok || err != nil {
 		t.Fatalf("extracted without its font: %v %v", ok, err)
 	}
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
-	if ex, ok, _ := f.s.Extracted(ctx, f.file); len(f.m.subtitles) != 2 || !ok || len(ex.FontPaths) != 1 {
+	if ex, ok, _ := f.s.ExtractedAt(f.file, f.gen()); len(f.m.subtitles) != 2 || !ok || len(ex.FontPaths) != 1 {
 		t.Fatalf("extracted %d times; got %v %+v", len(f.m.subtitles), ok, ex)
 	}
 	if _, err := os.Stat(f.s.fontPath(fontSHA + ".ttf")); err != nil {
@@ -366,7 +369,7 @@ func TestFontsAreTheRecordedOnes(t *testing.T) {
 	if err := f.run(); err != nil {
 		t.Fatal(err)
 	}
-	if ex, ok, err := f.s.Extracted(ctx, f.file); !ok || err != nil || len(ex.FontPaths) != 0 || len(ex.FontHashes) != 0 {
+	if ex, ok, err := f.s.ExtractedAt(f.file, f.gen()); !ok || err != nil || len(ex.FontPaths) != 0 || len(ex.FontHashes) != 0 {
 		t.Fatalf("extracted %v %+v %v, want no fonts", ok, ex, err)
 	}
 	if _, ok := f.s.fontFile(other); ok {
@@ -388,7 +391,11 @@ func TestFontsAreShared(t *testing.T) {
 	}
 	var want string
 	for _, file := range []id.ID{first, second} {
-		ex, ok, err := f.s.Extracted(ctx, file)
+		gen, err := f.b.Catalog.Generation(ctx, file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ex, ok, err := f.s.ExtractedAt(file, gen)
 		if err != nil || !ok || len(ex.FontPaths) != 1 || (want != "" && ex.FontPaths[0] != want) {
 			t.Fatalf("fonts %+v %v %v, want one shared", ex, ok, err)
 		}
@@ -488,7 +495,7 @@ func TestCorruptFilesFail(t *testing.T) {
 	if _, ok, _ := f.s.Subtitle(ctx, f.file, 2, "vtt"); ok {
 		t.Error("a subtitle of a corrupt file")
 	}
-	if _, ok, err := f.s.Extracted(ctx, f.file); ok || err != nil {
+	if _, ok, err := f.s.ExtractedAt(f.file, f.gen()); ok || err != nil {
 		t.Errorf("extracted %v %v, want not prepared", ok, err)
 	}
 
@@ -716,7 +723,7 @@ func TestDeletedCacheIsRebuilt(t *testing.T) {
 			if _, ok, _ := f.s.Subtitle(ctx, f.file, 2, "vtt"); !ok {
 				t.Error("subtitles not rebuilt")
 			}
-			if ex, ok, _ := f.s.Extracted(ctx, f.file); !ok || len(ex.FontPaths) != 1 {
+			if ex, ok, _ := f.s.ExtractedAt(f.file, f.gen()); !ok || len(ex.FontPaths) != 1 {
 				t.Error("fonts not rebuilt")
 			} else if _, err := os.Stat(ex.FontPaths[0]); err != nil {
 				t.Error(err)
@@ -754,7 +761,7 @@ func TestPrepareReturnsAtOnceWhenPrepared(t *testing.T) {
 	if err := f.s.Prepare(ctx, f.file); err != nil || len(f.m.subtitles) != 1 {
 		t.Fatalf("prepared again: %v, read %d times", err, len(f.m.subtitles))
 	}
-	if _, ok, _ := f.s.Extracted(ctx, f.file); !ok {
+	if _, ok, _ := f.s.ExtractedAt(f.file, f.gen()); !ok {
 		t.Fatal("not prepared in a library that never extracts them ahead")
 	}
 	if err := f.s.Prepare(ctx, id.New()); err != nil {
