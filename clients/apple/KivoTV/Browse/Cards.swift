@@ -126,6 +126,18 @@ struct SeeAllCard: View {
     }
 }
 
+struct ShelfSkeleton: View {
+    let first: CardStyle
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TVLayout.rowGap) {
+            SkeletonCardRow(style: first)
+            SkeletonCardRow(style: .poster)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
 /// A row's skeleton, laid out as the row is, while a screen first loads.
 struct SkeletonCardRow: View {
     let style: CardStyle

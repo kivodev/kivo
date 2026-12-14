@@ -36,15 +36,13 @@ struct ShownRow {
 /// See all. With nothing to show, it says why.
 struct HomeView: View {
     @Environment(ServerModel.self) private var server
-    @State private var home: Home?
-    /// Why Home couldn't be read, when the server refused it.
-    @State private var failure: RequestProblem?
+    @State private var page = PageRead<Home>()
 
     var body: some View {
-        SkeletonGate(loaded: home != nil || failure != nil || server.unreachable) {
-            if let failure {
-                MessageView(String(localized: "Couldn't load Home."), sentence: failure.sentence)
-            } else if let home {
+        SkeletonGate(loaded: page.value != nil || page.problem != nil || server.unreachable) {
+            if let problem = page.problem {
+                PageFailure(title: String(localized: "Couldn't load Home."), problem: problem)
+            } else if let home = page.value {
                 let rows = ShownRow.shown(home.rows, libraries: server.tvLibraries)
                 if rows.isEmpty {
                     empty(allHidden: home.allHidden?.boolValue == true)
@@ -61,20 +59,11 @@ struct HomeView: View {
                 UnreachableView()
             }
         } skeleton: {
-            VStack(alignment: .leading, spacing: TVLayout.rowGap) {
-                SkeletonCardRow(style: .landscape)
-                SkeletonCardRow(style: .poster)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ShelfSkeleton(first: .landscape)
         }
         .task {
             for await load in server.session.home.feed() {
-                if let read = load.getOrNull() {
-                    failure = nil
-                    if home != read { home = read }
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
+                page.receive(load.getOrNull(), problem: load.problemOrNull())
             }
         }
     }
@@ -102,19 +91,5 @@ struct HomeView: View {
         } else {
             MessageView(String(localized: "Nothing here yet"), sentence: String(localized: "Items appear here as libraries are scanned."))
         }
-    }
-}
-
-/// Where a screen's content would be, when it has none to show because the
-/// server doesn't answer: Retry asks again at once.
-struct UnreachableView: View {
-    @Environment(ServerModel.self) private var server
-
-    var body: some View {
-        MessageView(
-            String(localized: "Can't reach \(server.serverName)."),
-            sentence: String(localized: "Check your connection. Retrying automatically."),
-            action: (label: String(localized: "Retry"), run: server.session.retryNow)
-        )
     }
 }

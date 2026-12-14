@@ -34,11 +34,11 @@ struct SearchView: View {
                     }
                     .opacity(state?.searching == true ? 0.5 : 1)
                 }
-            } else if failed?.isUnreachable == true {
-                UnreachableView()
             } else if let failed {
-                MessageView(String(localized: "Search failed."), sentence: failed.sentence)
-                    .frame(maxWidth: .infinity)
+                PageFailure(title: String(localized: "Search failed."), problem: failed) {
+                    search?.retry()
+                }
+                .frame(maxWidth: .infinity)
             }
         }
         .searchable(text: $query, prompt: String(localized: "Movies, shows and people"))

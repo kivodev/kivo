@@ -7,12 +7,13 @@ import SwiftUI
 /// all, which opens it. Refreshes in place as the lists change.
 struct ListsView: View {
     @Environment(ServerModel.self) private var server
-    @State private var lists: [WorkList]?
-    @State private var failure: RequestProblem?
+    @State private var page = PageRead<[WorkList]>()
 
     var body: some View {
-        SkeletonGate(loaded: lists != nil || failure != nil || server.unreachable) {
-            if let lists {
+        SkeletonGate(loaded: page.value != nil || page.problem != nil || server.unreachable) {
+            if let problem = page.problem {
+                PageFailure(title: String(localized: "Couldn't load your lists."), problem: problem)
+            } else if let lists = page.value {
                 let shelves = Self.shelves(lists)
                 if shelves.isEmpty {
                     MessageView(String(localized: "Nothing in your lists yet."), sentence: String(localized: "Add something to Watchlist from its page."))
@@ -29,26 +30,15 @@ struct ListsView: View {
                         }
                     }
                 }
-            } else if let failure {
-                MessageView(String(localized: "Couldn't load your lists."), sentence: failure.sentence)
             } else {
                 UnreachableView()
             }
         } skeleton: {
-            VStack(alignment: .leading, spacing: TVLayout.rowGap) {
-                SkeletonCardRow(style: .poster)
-                SkeletonCardRow(style: .poster)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ShelfSkeleton(first: .poster)
         }
         .task {
             for await load in server.session.lists.all(previews: true) {
-                if let read = load.getOrNull() as? [WorkList] {
-                    lists = read
-                    failure = nil
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
+                page.receive(load.getOrNull() as? [WorkList], problem: load.problemOrNull())
             }
         }
     }
@@ -118,8 +108,10 @@ private struct ListWorksGrid: View {
                         .focusSection()
                     }
                 } else if let failed = paged.failed {
-                    MessageView(String(localized: "Couldn't load this list."), sentence: failed.sentence)
-                        .frame(maxWidth: .infinity)
+                    PageFailure(title: String(localized: "Couldn't load this list."), problem: failed) {
+                        Task { await paged.refresh() }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
         }

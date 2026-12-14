@@ -168,11 +168,11 @@ private struct LibraryGrid: View {
                 .focusSection()
                 .id(model.generation)
             }
-        } else if model.paged.failed?.isUnreachable == true {
-            UnreachableView()
         } else if let failed = model.paged.failed {
-            MessageView(String(localized: "Couldn't load this library."), sentence: failed.sentence)
-                .frame(maxWidth: .infinity)
+            PageFailure(title: String(localized: "Couldn't load this library."), problem: failed) {
+                Task { await model.paged.refresh() }
+            }
+            .frame(maxWidth: .infinity)
         } else {
             LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
                 ForEach(0..<columns * 2, id: \.self) { _ in
