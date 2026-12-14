@@ -169,3 +169,45 @@ struct TabStyle: ButtonStyle {
             .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
+
+/// Keep one focus target per position while the remote moves faster than
+/// the server. A library fixes the shape, a list takes it from the work.
+struct GridCard: View {
+    let grid: PagedGrid
+    let index: Int
+    var style: CardStyle?
+    @Environment(\.openWork) private var openWork
+
+    var body: some View {
+        let page = grid.page(containing: index)
+        let item = onEnum(of: page.item(at: index))
+        let width = TVLayout.gridWidth(style ?? .poster)
+        Button {
+            switch item {
+            case .work(let entry): openWork(WorkRoute(entry.work))
+            case .collection(let entry): openWork(WorkRoute(id: entry.collection.id, page: .collection))
+            default:
+                if page.failed { Task { await grid.refresh() } }
+            }
+        } label: {
+            switch item {
+            case .work(let entry):
+                WorkCard(entry.work, style: style ?? CardStyle.listed(entry.work), width: width)
+            case .collection(let entry):
+                GroupCard(entry.collection, width: width)
+            default:
+                SkeletonCard(style: style ?? .poster, width: width)
+                    .overlay {
+                        if page.failed { Label("Retry", systemImage: "arrow.clockwise") }
+                    }
+                    .hoverEffect(.highlight)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(page.failed ? Text("Retry") : Text("Loading"))
+            }
+        }
+        .buttonStyle(.borderless)
+        .contextMenu {
+            if case let .work(entry) = item { WorkMenu(work: entry.work) }
+        }
+    }
+}

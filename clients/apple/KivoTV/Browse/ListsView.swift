@@ -59,7 +59,7 @@ struct ListsView: View {
 
 /// An open list: its name, how many it holds, and its works in a grid, each
 /// card in its own work's shape, the pages around the cards on screen read
-/// as the grid rests. With nothing in it, it says so.
+/// as focus moves. With nothing in it, it says so.
 struct ListWorksView: View {
     let list: ListRef
     @Environment(ServerModel.self) private var server
@@ -100,7 +100,7 @@ private struct ListWorksGrid: View {
                     } else {
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(TVLayout.gridWidth(.poster)), spacing: TVLayout.cardGap, alignment: .top), count: TVLayout.gridColumns(.poster)), alignment: .leading, spacing: TVLayout.lineGap) {
                             ForEach(0..<total, id: \.self) { index in
-                                ListCell(page: paged.page(containing: index), index: index)
+                                GridCard(grid: paged, index: index)
                                     .id(index)
                             }
                         }
@@ -122,19 +122,5 @@ private struct ListWorksGrid: View {
         }
         .environment(\.currentList, list)
         .task { await paged.run() }
-    }
-}
-
-/// A list's card in its own work's shape: an episode by its series' poster.
-private struct ListCell: View {
-    let page: PagedGrid.Page
-    let index: Int
-
-    var body: some View {
-        if case let .work(item) = onEnum(of: page.item(at: index)) {
-            WorkLockup(work: item.work, style: CardStyle.listed(item.work), width: TVLayout.gridWidth(.poster))
-        } else {
-            SkeletonCard(style: .poster, width: TVLayout.gridWidth(.poster))
-        }
     }
 }

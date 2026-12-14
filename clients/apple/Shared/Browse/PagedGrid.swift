@@ -7,25 +7,36 @@ import Observation
 /// count, the letter scrubber's starts, why its first page couldn't be
 /// read, and its pages. Each page is observed on its own, so a page
 /// arriving updates only its own cards. The screen says which cards it
-/// shows, and the pages there load once the grid has held still. A first
+/// shows, and the pager loads those pages and their neighbours. A first
 /// page seen lately shows at once while it's read again.
 @MainActor
 @Observable
 final class PagedGrid {
-    /// How long a grid holds still before the pages where it rests load, so
-    /// a fling or a scrub reads none of the pages it passes; each grid is
-    /// made with it.
+    // Remote focus needs the next row during movement. A touch fling can
+    // skip pages until it comes to rest.
+    #if os(tvOS)
+    static let settleMs: Int64 = 0
+    #else
     static let settleMs: Int64 = 150
+    #endif
 
     /// A page of the grid, its items once they've arrived.
     @MainActor
     @Observable
     final class Page {
-        fileprivate(set) var items: [GridItem]?
+        private var items: [GridItem]?
+        private(set) var failed = false
         @ObservationIgnored fileprivate let offset: Int
 
         fileprivate init(offset: Int) {
             self.offset = offset
+        }
+
+        fileprivate func apply(_ load: Load<NSArray>?) {
+            let next = load?.getOrNull() as? [GridItem]
+            if items != next { items = next }
+            let refused = load?.problemOrNull() != nil
+            if failed != refused { failed = refused }
         }
 
         /// The item at [index] of the grid, nil until the page arrives.
@@ -97,7 +108,7 @@ final class PagedGrid {
         let number = index / pageSize
         if let page = pages[number] { return page }
         let page = Page(offset: number * pageSize)
-        page.items = grid.state.value.items(page: Int32(number))
+        page.apply(grid.state.value.pages[KotlinInt(int: Int32(number))])
         pages[number] = page
         return page
     }
@@ -107,9 +118,8 @@ final class PagedGrid {
         grid.state.value.item(index: Int32(index))
     }
 
-    /// The cards at [visible] are on screen: once the grid holds still,
-    /// their pages load, and the next page either way once they're past the
-    /// middle of theirs.
+    /// Request the visible pages and the next page in either direction
+    /// once the visible cards cross the midpoint.
     func show(_ visible: ClosedRange<Int>) {
         let size = pageSize
         var low = visible.lowerBound / size
@@ -133,9 +143,9 @@ final class PagedGrid {
         if total != count { total = count }
         if letters != state.letters { letters = state.letters }
         if failed != state.problem { failed = state.problem }
+        let loads = state.pages
         for (number, page) in pages {
-            let items = state.items(page: Int32(number))
-            if items != page.items { page.items = items }
+            page.apply(loads[KotlinInt(int: Int32(number))])
         }
     }
 }

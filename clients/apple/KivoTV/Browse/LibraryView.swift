@@ -159,7 +159,8 @@ private struct LibraryGrid: View {
             } else {
                 LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
                     ForEach(0..<total, id: \.self) { index in
-                        GridCell(page: model.paged.page(containing: index), index: index, style: model.style, width: cardWidth, focus: $focus)
+                        GridCard(grid: model.paged, index: index, style: model.style)
+                            .focused($focus, equals: .card(index))
                             .id(index)
                     }
                 }
@@ -211,35 +212,6 @@ private struct LibraryGrid: View {
 private enum GridPlace: Hashable {
     case header
     case card(Int)
-}
-
-/// A card of the grid, or its skeleton until its page arrives. It reads its
-/// own page alone, so a page arriving updates only that page's cards.
-private struct GridCell: View {
-    let page: PagedGrid.Page
-    let index: Int
-    let style: CardStyle
-    let width: CGFloat
-    let focus: FocusState<GridPlace?>.Binding
-    @Environment(\.openWork) private var openWork
-
-    var body: some View {
-        switch onEnum(of: page.item(at: index)) {
-        case .work(let item):
-            WorkLockup(work: item.work, style: style, width: width)
-                .focused(focus, equals: .card(index))
-        case .collection(let item):
-            Button {
-                openWork(WorkRoute(id: item.collection.id, page: .collection))
-            } label: {
-                GroupCard(item.collection, width: width)
-            }
-            .buttonStyle(.borderless)
-            .focused(focus, equals: .card(index))
-        case .author, .bookSeries, nil:
-            SkeletonCard(style: style, width: width)
-        }
-    }
 }
 
 /// The letters the grid's titles start with, top to bottom, sharing the
