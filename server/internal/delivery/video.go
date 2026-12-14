@@ -2,6 +2,7 @@ package delivery
 
 import (
 	"cmp"
+	"math"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/media"
@@ -73,6 +74,8 @@ func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 }
 
 func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRendition {
+	// Prefer an uncapped rendition if the source frame rate is unknown.
+	sourceRate := cmp.Or(v.FrameRate, math.Inf(1))
 	var best *media.VideoRendition
 	for _, e := range in.Caps.Video {
 		if !isFor(e, codec, in.targetDelivery()) {
@@ -85,7 +88,7 @@ func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRend
 		if best == nil || cmp.Or(
 			cmp.Compare(r.Height, best.Height),
 			cmp.Compare(r.Bitrate, best.Bitrate),
-			cmp.Compare(cmp.Or(r.FrameRate, v.FrameRate), cmp.Or(best.FrameRate, v.FrameRate)),
+			cmp.Compare(cmp.Or(r.FrameRate, sourceRate), cmp.Or(best.FrameRate, sourceRate)),
 		) > 0 {
 			best = r
 		}

@@ -515,6 +515,19 @@ func TestTranscodeChecksEncodedLevelAndFileTag(t *testing.T) {
 	}
 }
 
+func TestUnknownFrameRatePrefersUncappedVideo(t *testing.T) {
+	entries := []VideoEntry{{Codec: "h264", MaxFramerate: 30}, {Codec: "h264"}}
+	for range 2 {
+		caps := alike([]string{"mp4"}, true, entries, nil)
+		d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10()}})
+		tr, _ := d.Selected(media.Video)
+		if tr.Video == nil || tr.Video.FrameRate != 0 {
+			t.Fatalf("got %+v, want no frame rate override", tr.Video)
+		}
+		slices.Reverse(entries)
+	}
+}
+
 func TestTranscodeUsesCompatibleProfile(t *testing.T) {
 	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"Main"}, MaxFramerate: 30}}, nil)
 	v := hevc10()
