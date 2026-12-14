@@ -50,11 +50,12 @@ final class GridPagingTests: XCTestCase {
         try await waitUntil { distant.failed }
         XCTAssertNil(grid.failed)
         refuse.withLock { $0 = false }
-        await grid.refresh()
+        session.retryNow()
+        grid.show(600...600)
         try await waitUntil { distant.item(at: 600)?.id == "w600" }
         XCTAssertFalse(distant.failed)
-        grid.show(0...11)
-        XCTAssertEqual(grid.item(at: 0)?.id, "w0")
+        grid.show(60...71)
+        XCTAssertEqual(grid.item(at: 60)?.id, "w60", "Retry must preserve earlier pages")
     }
 
     private func waitUntil(_ ready: () -> Bool) async throws {

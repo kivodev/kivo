@@ -176,6 +176,7 @@ struct GridCard: View {
     let grid: PagedGrid
     let index: Int
     var style: CardStyle?
+    @Environment(ServerModel.self) private var server
     @Environment(\.openWork) private var openWork
 
     var body: some View {
@@ -187,7 +188,10 @@ struct GridCard: View {
             case .work(let entry): openWork(WorkRoute(entry.work))
             case .collection(let entry): openWork(WorkRoute(id: entry.collection.id, page: .collection))
             default:
-                if page.failed { Task { await grid.refresh() } }
+                guard page.failed else { return }
+                // Wake a pending retry or request the page again if retries ended.
+                server.session.retryNow()
+                grid.show(index...index)
             }
         } label: {
             switch item {
