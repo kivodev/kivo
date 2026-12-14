@@ -127,4 +127,4 @@ internal sealed interface SleepCommand {
 
 /** How long the book fades out before the sleep timer pauses it. */
 internal const val SLEEP_FADE_MS = 10_000L
-private const val RESTART_MS = 15_000L
+private const val RESTART_MS = 60_000L
