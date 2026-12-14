@@ -1,6 +1,7 @@
 package delivery
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/media"
@@ -77,21 +78,8 @@ func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRend
 		if !isFor(e, codec, in.targetDelivery()) {
 			continue
 		}
-		profile := "main"
-		if codec == media.H264 && (len(e.Profiles) == 0 || containsFold(e.Profiles, "high")) {
-			profile = "high"
-		}
-		r := in.rendition(v, e, codec, profile)
-		if r.Width == 0 || r.Height == 0 {
-			continue
-		}
-		out := encodedTrack(v, r)
-		// A level can limit frame rate even without an explicit fps cap.
-		if e.MaxLevel > 0 && out.SpecLevel() > e.MaxLevel && out.FrameRate > 30 {
-			r.FrameRate = 30
-			out = encodedTrack(v, r)
-		}
-		if !judgeVideo([]VideoEntry{e}, videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: r.Bitrate}).ok {
+		r := in.compatibleRendition(v, e, codec)
+		if r == nil {
 			continue
 		}
 		if best == nil || r.Height > best.Height || r.Height == best.Height && r.Bitrate > best.Bitrate {
@@ -99,6 +87,33 @@ func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRend
 		}
 	}
 	return best
+}
+
+// compatibleRendition tries the entry's picture limits first. A codec
+// level can require a lower frame rate or a smaller picture as well.
+func (in Input) compatibleRendition(v media.Track, e VideoEntry, codec media.Codec) *media.VideoRendition {
+	profile := "main"
+	if codec == media.H264 && (len(e.Profiles) == 0 || containsFold(e.Profiles, "high")) {
+		profile = "high"
+	}
+	r := in.rendition(v, e, codec, profile)
+	out := encodedTrack(v, r)
+	if e.MaxLevel > 0 && out.SpecLevel() > e.MaxLevel {
+		e.MaxFramerate = min(cmp.Or(e.MaxFramerate, 30), 30)
+		r = in.rendition(v, e, codec, profile)
+		out = encodedTrack(v, r)
+		if out.SpecLevel() > e.MaxLevel {
+			e.MaxWidth = min(cmp.Or(e.MaxWidth, 1280), 1280)
+			e.MaxHeight = min(cmp.Or(e.MaxHeight, 720), 720)
+			r = in.rendition(v, e, codec, profile)
+			out = encodedTrack(v, r)
+		}
+	}
+	vc := videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: r.Bitrate}
+	if r.Width == 0 || r.Height == 0 || !judgeVideo([]VideoEntry{e}, vc).ok {
+		return nil
+	}
+	return r
 }
 
 // encodedTrack describes the MP4 video the decoder will receive.

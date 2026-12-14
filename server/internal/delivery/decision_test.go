@@ -488,6 +488,17 @@ func TestTranscodeFitsOneDecoderEntry(t *testing.T) {
 	}
 }
 
+func TestTranscodeFitsOlderChromecast(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"High"}, MaxLevel: 4, MaxBitDepth: 8, MaxWidth: 1920, MaxHeight: 1080}}, nil)
+	v := hevc10()
+	v.FrameRate = 60
+	d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
+	tr, _ := d.Selected(media.Video)
+	if r := tr.Video; r == nil || r.Width != 1280 || r.Height != 720 || r.FrameRate != 30 {
+		t.Fatalf("got %+v, want 720p30 within the only decoder entry", r)
+	}
+}
+
 func TestTranscodeChecksEncodedLevelAndFileTag(t *testing.T) {
 	v := hevc10()
 	v.FrameRate = 60
