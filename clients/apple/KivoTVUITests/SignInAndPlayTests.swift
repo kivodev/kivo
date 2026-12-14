@@ -117,6 +117,7 @@ final class SignInAndPlayTests: XCTestCase {
 
         let last = try XCTUnwrap(openSidebarFromRow())
         focusTab("Home")
+        XCTAssertNotNil(focused, "Home should have focus before the next remote press")
         _ = openSidebarFromRow()
         focusTab("Movies")
         XCTAssertEqual(focused?.label, last)
