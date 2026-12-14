@@ -1,59 +1,53 @@
 import KivoCore
 import Observation
 
-/// The video player's place in the signed-in app: the run of plays while
-/// there is one, and whether the player shows over everything.
+/// One playback and AVPlayer per presentation, including subsequent Play links.
 @MainActor
 @Observable
 final class PlayerHost {
-    /// The plays the player shows, while it's up.
     private(set) var playback: VideoPlayback?
-    /// Whether the player shows.
-    var shown = false
-
     @ObservationIgnored private unowned let server: ServerModel
 
     init(server: ServerModel) {
         self.server = server
     }
 
-    /// Opens the player on [choice], replacing anything playing, from its
-    /// resume position, or from the start with [fromStart].
     func play(_ choice: PlayChoice, fromStart: Bool = false) {
-        playback?.close()
+        let current = playback ?? makePlayback(for: choice.workId)
+        current.start(choice, at: fromStart ? 0 : nil, downloadId: nil)
+        playback = current
+    }
+
+    private func makePlayback(for workId: String) -> VideoPlayback {
         let app = server.app
         let playback = VideoPlayback(
             session: server.session,
             display: server.display,
             artwork: server.artwork,
             subtitleStyle: SubtitleStyle(size: app.subtitleSize, background: app.subtitleBackground),
-            workId: choice.workId
+            workId: workId
         )
-        playback.exited = { [weak self] exit in
-            guard let self else { return }
-            self.shown = false
-            // The last episode of a series played to its end: its page.
-            if case let .series(seriesId) = exit {
-                self.server.navigation.push(.work(WorkRoute(id: seriesId, kind: .series)))
-            }
+        playback.exited = { [weak self, weak playback] exit in
+            guard let playback else { return }
+            self?.dismiss(playback, exit: exit)
         }
-        playback.start(choice, at: fromStart ? 0 : nil, downloadId: nil)
-        self.playback = playback
-        shown = true
+        return playback
     }
 
-    /// The player went away: the play stops, and Top Shelf reads Continue
-    /// Watching again once the position has reached the server.
-    func dismissed() {
-        guard let playback else { return }
-        playback.close()
-        self.playback = nil
+    /// Native dismissal may finish after the play ended or another player opened.
+    func dismiss(_ current: VideoPlayback, exit: VideoPlayback.Exit = .back) {
+        guard playback === current else { return }
+        close()
+        if case let .series(seriesId) = exit {
+            server.navigation.push(.work(WorkRoute(id: seriesId, kind: .series)))
+        }
         server.refreshTopShelf(after: 5)
     }
 
-    /// Signed out: the player stops.
+    /// Sign-out also closes the player, without navigation or a shelf refresh.
     func close() {
-        playback?.close()
+        let current = playback
         playback = nil
+        current?.close()
     }
 }

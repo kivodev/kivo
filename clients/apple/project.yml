@@ -328,6 +328,7 @@ targets:
     platform: tvOS
     sources:
       - path: KivoTVTests
+      - path: KivoTests/StubServer.swift
     dependencies:
       - target: KivoTV
     settings:

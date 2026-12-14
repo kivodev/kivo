@@ -1,0 +1,68 @@
+import KivoCore
+import XCTest
+@testable import Kivo
+
+@MainActor
+final class PlayerHostTests: XCTestCase {
+    private static let app = AppModel()
+    private var stub: StubServer!
+    private var server: ServerModel!
+
+    override func setUp() async throws {
+        stub = try StubServer { request in
+            if request.path == "/api/v1/server" {
+                return (200, #"{"id":"host","name":"Test","version":"1.0"}"#)
+            }
+            return (404, #"{"type":"about:blank","title":"Not found","status":404,"code":"notFound","requestId":"r"}"#)
+        }
+        let address = try await stub.start()
+        let session = try await Self.app.core.restore(server: SavedServer(id: "host", name: "Test", addresses: [address]))
+        server = ServerModel(session: session, app: Self.app)
+    }
+
+    override func tearDown() async throws {
+        server?.close()
+        stub?.stop()
+    }
+
+    func testEpisodeHandoffKeepsThePlayerAndSeriesExitOpensItsPage() throws {
+        server.play("first")
+        let playback = try XCTUnwrap(server.player.playback)
+        let first = try XCTUnwrap(playback.player)
+        playback.start(PlayChoice(workId: "next"), downloadId: nil)
+        XCTAssertTrue(server.player.playback === playback)
+        XCTAssertFalse(playback.player === first)
+        XCTAssertEqual(playback.workId, "next")
+        playback.exited(.series("show"))
+        XCTAssertNil(server.player.playback)
+        XCTAssertNil(playback.player)
+        XCTAssertEqual(server.navigation.paths[.home], [.work(WorkRoute(id: "show", kind: .series))])
+    }
+
+    func testDismissalReleasesTheCorePlayer() throws {
+        server.play("movie")
+        let playback = try XCTUnwrap(server.player.playback)
+        server.player.dismiss(playback)
+        XCTAssertNil(server.player.playback)
+        XCTAssertNil(playback.player)
+    }
+
+    func testLateDismissalCannotCloseANewPresentationOrNavigate() throws {
+        server.play("first")
+        let previous = try XCTUnwrap(server.player.playback)
+        server.player.dismiss(previous)
+        server.play("second")
+        server.player.dismiss(previous)
+        previous.exited(.series("old"))
+        XCTAssertEqual(server.player.playback?.workId, "second")
+        XCTAssertNil(server.navigation.paths[.home])
+    }
+
+    func testAnotherPlayLinkUsesThePlayerAlreadyOnScreen() throws {
+        server.play("first")
+        let playback = try XCTUnwrap(server.player.playback)
+        server.play("second")
+        XCTAssertTrue(server.player.playback === playback)
+        XCTAssertEqual(playback.workId, "second")
+    }
+}
