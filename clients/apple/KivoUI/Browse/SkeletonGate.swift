@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A screen's first load: nothing for its first 300 ms, so a
 /// quick load goes straight to the content, then [skeleton], which once
-/// shown stays at least 300 ms so it doesn't flicker. The content fades in.
+/// shown stays at least 300 ms so it doesn't flicker. On iOS the content fades in.
 /// Once loaded it stays: a refresh updates the content in place.
 public struct SkeletonGate<Content: View, Skeleton: View>: View {
     private enum Stage {
@@ -38,7 +38,10 @@ public struct SkeletonGate<Content: View, Skeleton: View>: View {
             case .content: content()
             }
         }
+        // tvOS needs visible buttons when it chooses focus on entry.
+        #if !os(tvOS)
         .fades(with: stage)
+        #endif
         .task(id: loaded) {
             let clock = ContinuousClock()
             if !loaded {

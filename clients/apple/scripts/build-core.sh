@@ -12,7 +12,12 @@ apple="$(cd "$(dirname "$0")/.." && pwd)"
 clients="$(dirname "$apple")"
 configuration="${CONFIGURATION:-Debug}"
 case "$configuration" in
-    Release) variant=Release ;;
+    Release)
+        variant=Release
+        # Linking four optimized Apple frameworks in parallel exhausts
+        # the core build's 2 GB heap. Link one at a time for Release.
+        export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.workers.max=1 -Dorg.gradle.jvmargs=-Xmx4g"
+        ;;
     *) variant=Debug ;;
 esac
 

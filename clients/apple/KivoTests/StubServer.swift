@@ -43,7 +43,11 @@ final class StubServer: @unchecked Sendable {
     private let lock = NSLock()
     private var seen: [Request] = []
     private let answer: @Sendable (Request) -> (Int, String)
-    var delay: TimeInterval = 0
+    private var responseDelay: TimeInterval = 0
+    var delay: TimeInterval {
+        get { lock.withLock { responseDelay } }
+        set { lock.withLock { responseDelay = newValue } }
+    }
 
     init(answer: @escaping @Sendable (Request) -> (Int, String)) throws {
         self.answer = answer
@@ -115,14 +119,16 @@ final class StubServer: @unchecked Sendable {
                 headers: headers,
                 body: Data(sent)
             )
-            self.lock.lock()
-            self.seen.append(request)
-            self.lock.unlock()
+            // Once a test sees this request it may change the delay for the next one.
+            let delay = self.lock.withLock {
+                self.seen.append(request)
+                return self.responseDelay
+            }
             let (status, body) = self.answer(request)
             let bytes = Data(body.utf8)
             let type = status < 300 ? "application/json" : "application/problem+json"
             let head = "HTTP/1.1 \(status) X\r\nContent-Type: \(type)\r\nContent-Length: \(bytes.count)\r\nConnection: close\r\n\r\n"
-            self.queue.asyncAfter(deadline: .now() + self.delay) {
+            self.queue.asyncAfter(deadline: .now() + delay) {
                 connection.send(content: Data(head.utf8) + bytes, completion: .contentProcessed { _ in connection.cancel() })
             }
         }

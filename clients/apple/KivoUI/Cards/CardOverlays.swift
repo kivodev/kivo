@@ -28,6 +28,8 @@ public struct Badge: View {
     public var body: some View {
         Text(text)
             .kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.semibold)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .foregroundStyle(palette.onBadge)
             .padding(.horizontal, KivoTokens.spacing * 1.5)
             .padding(.vertical, KivoTokens.spacing * 0.5)

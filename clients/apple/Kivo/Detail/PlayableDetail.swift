@@ -23,6 +23,8 @@ struct PlayableDetail: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     /// Subtitles downloaded here, by version, shown until the work is read again with them.
     @State private var downloaded: [(versionId: String, track: Track)] = []
+    /// File info, open over the page.
+    @State private var showingFileInfo = false
 
     /// The version chosen; nil selects the work's default one.
     private var versionId: String? { page.choice.versionId }
@@ -52,7 +54,8 @@ struct PlayableDetail: View {
             eyebrow: work.episode.map { episode in
                 (label: episode.seriesTitle, open: { openWork(WorkRoute(seriesOf: episode)) })
             },
-            details: details
+            details: details,
+            badges: Display.app.qualityBadges(version: version)
         ) {
             actions
                 .actionRowInsets()
@@ -92,42 +95,22 @@ struct PlayableDetail: View {
         } actions: {
             menu
         }
-    }
-
-    /// "1989 · 1h 42m · ★ 6.8 · PG · Comedy, Horror"; an episode's "S1 · E4 · Jan 28, 2018 · 44m".
-    private var details: [String] {
-        var parts: [String] = []
-        if let episode = work.episode {
-            parts.append(Display.app.episodeCode(episode: episode))
-            if let date = airDate(episode) {
-                parts.append(date.formatted(date: .abbreviated, time: .omitted))
+        .sheet(isPresented: $showingFileInfo) {
+            if let version {
+                NavigationStack {
+                    FileInfoView(facts: FileFacts.companion.of(version: version))
+                }
             }
-        } else if let year = work.year {
-            parts.append(String(year.intValue))
         }
-        if let ms = work.durationMs?.int64Value { parts.append(Display.app.runtime(ms: ms)) }
-        if let rating = work.communityRatingText { parts.append(rating) }
-        if let content = work.contentRating { parts.append(content) }
-        if work.episode == nil, let genres = page.work?.genres, !genres.isEmpty {
-            parts.append(genres.prefix(2).joined(separator: ", "))
-        }
-        return parts
     }
 
-    /// The air date, sent as `YYYY-MM-DD`.
-    private func airDate(_ episode: EpisodeInfo) -> Date? {
-        guard let parts = episode.isoAirDate()?.split(separator: "-").compactMap({ Int($0) }), parts.count == 3 else { return nil }
-        return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+    private var details: [String] {
+        DetailWords.details(work, genres: page.work?.genres)
     }
 
-    /// "Resume 5:56", when the user has somewhere to resume from on the
-    /// version selected. A version of another edition than the one the
-    /// position was saved on starts from the beginning.
+    /// "Resume 5:56", on the version selected.
     private var resumeLabel: String? {
-        guard let resumeMs = work.resumeMs else { return nil }
-        let position = page.work.map { $0.resumeAt(versionId: versionId)?.int64Value } ?? resumeMs
-        guard let position else { return nil }
-        return String(localized: "Resume \(Display.app.clock(ms: position))")
+        DetailWords.resume(work, read: page.work, versionId: versionId)
     }
 
     /// The download Play plays, once it's ready.
@@ -209,6 +192,16 @@ struct PlayableDetail: View {
                 }
             }
         }
+        if version != nil {
+            Section {
+                Button {
+                    showingFileInfo = true
+                } label: {
+                    Label(String(localized: "File info"), systemImage: "info.circle")
+                }
+                .accessibilityIdentifier("file-info")
+            }
+        }
         Section {
             UserStateMenuItems(work: work)
             GoToLibraryItem(libraryId: work.libraryId)
@@ -271,7 +264,7 @@ private struct TrackChoices: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: KivoTokens.spacing * 2) {
                     if work.versions.count > 1 {
-                        choice(String(localized: "Version"), systemImage: "film", value: versionName) {
+                        choice(String(localized: "Version"), systemImage: Symbols.version, value: versionName) {
                             Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
                                 ForEach(work.versions, id: \.id) { version in
                                     Text("\(version.name) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
@@ -280,10 +273,10 @@ private struct TrackChoices: View {
                         }
                     }
                     if showsAudio {
-                        choice(audio.title, systemImage: "speaker.wave.2", value: audio.value) { audio }
+                        choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
                     }
                     if showsSubtitles {
-                        choice(subtitles.title, systemImage: "captions.bubble", value: subtitles.value) { subtitles }
+                        choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value) { subtitles }
                     }
                 }
                 .padding(.horizontal, 20)

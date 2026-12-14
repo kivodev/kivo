@@ -29,6 +29,7 @@ public struct MessageView: View {
     private let sentence: String?
     private let action: Action?
     private let secondary: Action?
+    @FocusState private var primaryFocused: Bool
     @Environment(\.kivoPalette) private var palette
 
     public init(_ title: String, sentence: String? = nil, action: Action? = nil, secondary: Action? = nil) {
@@ -51,12 +52,14 @@ public struct MessageView: View {
             if let action {
                 Button(action.label, action: action.run)
                     .buttonStyle(.borderedProminent)
+                    .focused($primaryFocused)
             }
             if let secondary {
                 Button(secondary.label, action: secondary.run)
                     .buttonStyle(.bordered)
             }
         }
+        .defaultFocus($primaryFocused, true)
         .multilineTextAlignment(.center)
         .frame(maxWidth: KivoTokens.Container.form)
         .padding(KivoTokens.spacing * 6)
