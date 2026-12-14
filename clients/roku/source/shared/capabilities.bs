@@ -9,7 +9,7 @@ namespace KivoPlayer
         return {
             file: { containers: containers, trackSelection: false },
             video: KivoPlayer.videoEntries(device, containers),
-            audio: KivoPlayer.audioEntries(device, containers),
+            audio: KivoPlayer.audioEntries(device),
             ' WebVTT in the stream is the only text the app shows; the server
             ' converts other text subtitles to it and burns in image ones.
             subtitles: [{ codec: "webvtt", delivery: ["stream"] }]
@@ -19,12 +19,15 @@ namespace KivoPlayer
     function videoEntries(device as object, containers as object) as object
         size = KivoPlayer.screenSize(device)
         entries = []
+        ' A 4K video mode does not imply a 4K AVC decoder.
+        avc = size
+        if size.h > 1080 then avc = { w: 1920, h: 1080 }
         h264Level = 4.1
-        if device.CanDecodeVideo({ Codec: "mpeg4 avc", Profile: "high", Level: "5.1" }).result = true then h264Level = 5.1
+        if device.CanDecodeVideo({ Codec: "mpeg4 avc", Profile: "high", Level: "4.2" }).result = true then h264Level = 4.2
         entries.Push({
             codec: "h264", delivery: ["file", "stream"], containers: containers,
             profiles: ["Constrained Baseline", "Baseline", "Main", "High"], maxLevel: h264Level, maxBitDepth: 8,
-            maxWidth: size.w, maxHeight: size.h
+            maxWidth: avc.w, maxHeight: avc.h, maxFrameRate: 60
         })
         if device.CanDecodeVideo({ Codec: "hevc", Profile: "main" }).result = true
             profiles = ["Main"]
@@ -37,13 +40,11 @@ namespace KivoPlayer
             hevc = {
                 codec: "hevc", delivery: ["file", "stream"], containers: containers, tags: ["hvc1", "hev1", "dvh1", "dvhe"],
                 profiles: profiles, maxBitDepth: depth, maxWidth: size.w, maxHeight: size.h, hdr: KivoPlayer.hdrFormats(device),
-                doviFallback: true
+                maxLevel: KivoPlayer.hevcLevel(device, profiles.Peek()), maxFrameRate: 60, doviFallback: true
             }
-            level = KivoPlayer.hevcLevel(device, profiles[profiles.Count() - 1])
-            if level > 0 then hevc.maxLevel = level
             entries.Push(hevc)
             ' A Dolby Vision display shows profile 5 from MP4 only; in MKV its colours come out wrong.
-            if device.GetDisplayProperties().DolbyVision = true
+            if depth = 10 and device.GetDisplayProperties().DolbyVision = true
                 vision = {}
                 vision.Append(hevc)
                 vision.delivery = ["file"]
@@ -53,55 +54,61 @@ namespace KivoPlayer
             end if
         end if
         for each codec in ["vp9", "av1"]
-            if device.CanDecodeVideo({ Codec: codec }).result = true
+            if device.CanDecodeVideo({ Codec: codec, Container: "mkv" }).result = true
                 entries.Push({ codec: codec, delivery: ["file"], containers: ["mkv"], maxWidth: size.w, maxHeight: size.h })
             end if
         end for
         return entries
     end function
 
-    function audioEntries(device as object, containers as object) as object
-        fileAACChannels = 2
-        if device.CanDecodeAudio({ Codec: "aac", ChCnt: 6 }).result = true then fileAACChannels = 6
-        ' Roku's HLS plays AAC in stereo only, so 5.1 in a stream goes out as E-AC-3.
-        entries = [
-            { codec: "aac", delivery: ["file"], containers: containers, maxChannels: fileAACChannels },
-            { codec: "aac", delivery: ["stream"], maxChannels: 2 }
-        ]
-        ' Dolby Digital plays decoded or passed through to the TV or receiver.
-        for each codec in ["ac3", "eac3"]
-            channels = KivoPlayer.mostChannels(device, codec, [8, 6])
-            if channels > 0
-                entries.Push({ codec: codec, delivery: ["file", "stream"], containers: containers, maxChannels: channels })
-            else if codec = "ac3" and device.GetAudioOutputChannel() = "5.1 surround"
-                ' Some Rokus set to 5.1 output deny AC-3 they pass through from MKV.
-                entries.Push({ codec: codec, delivery: ["file"], containers: ["mkv"], maxChannels: 6 })
-            end if
+    function audioEntries(device as object) as object
+        ' Stereo AAC is the common HLS target. Probe multichannel AAC only for files.
+        entries = [{ codec: "aac", delivery: ["stream"], maxChannels: 2 }]
+        for each container in ["mp4", "mkv"]
+            containers = ["mkv"]
+            if container = "mp4" then containers = ["mp4", "mov"]
+            channels = 2
+            if device.CanDecodeAudio({ Codec: "aac", Container: container, ChCnt: 6 }).result then channels = 6
+            entries.Push({ codec: "aac", delivery: ["file"], containers: containers, maxChannels: channels })
+
+            codecs = ["ac3", "eac3", "mp3", "alac"]
+            if container = "mkv" then codecs.Append(["dts", "flac", "opus", "vorbis"])
+            for each codec in codecs
+                channels = KivoPlayer.mostChannels(device, codec, container)
+                if channels > 0 then entries.Push({ codec: codec, delivery: ["file"], containers: containers, maxChannels: channels })
+            end for
         end for
-        ' DTS mostly plays passed through to a receiver that takes it.
-        for each codec in ["dts", "mp3", "flac", "alac", "opus", "vorbis"]
-            channels = KivoPlayer.mostChannels(device, codec, [8, 6, 2])
-            if channels > 0 then entries.Push({ codec: codec, delivery: ["file"], containers: ["mkv", "mp4"], maxChannels: channels })
+        for each codec in ["ac3", "eac3"]
+            channels = KivoPlayer.mostChannels(device, codec, "")
+            if channels > 0 then entries.Push({ codec: codec, delivery: ["stream"], maxChannels: channels })
         end for
         return entries
     end function
 
-    ' The most channels of a codec the device plays, of those offered from
-    ' most to fewest, or 0 when it plays none.
-    function mostChannels(device as object, codec as string, offered as object) as integer
+    ' Check the receiver separately. A surround output setting alone says
+    ' nothing about which Dolby or DTS formats the receiver accepts.
+    function mostChannels(device as object, codec as string, container as string) as integer
+        offered = [8, 6, 2]
+        if codec = "ac3" then offered = [6, 2]
+        if codec = "mp3" then offered = [2]
         for each channels in offered
-            if device.CanDecodeAudio({ Codec: codec, ChCnt: channels }).result = true then return channels
+            format = { Codec: codec, ChCnt: channels }
+            if container <> "" then format.Container = container
+            if codec <> "dts" and device.CanDecodeAudio(format).result then return channels
+            if codec = "ac3" or codec = "eac3" or codec = "dts"
+                format.passthru = 1
+                if device.CanDecodeAudio(format).result then return channels
+            end if
         end for
         return 0
     end function
 
-    ' The highest HEVC level the device decodes a profile at, or 0 when it
-    ' doesn't say.
+    ' Missing limits mean unrestricted playback to the server.
     function hevcLevel(device as object, profile as string) as float
-        for each level in ["5.1", "5.0", "4.1"]
+        for each level in ["5.1", "5.0"]
             if device.CanDecodeVideo({ Codec: "hevc", Profile: LCase(profile), Level: level }).result = true then return level.ToFloat()
         end for
-        return 0.0
+        return 4.1
     end function
 
     ' The HDR formats the display shows, of the contract's hdr10, hdr10plus and hlg.
