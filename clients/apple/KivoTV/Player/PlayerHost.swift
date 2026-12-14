@@ -13,6 +13,8 @@ final class PlayerHost {
     }
 
     func play(_ choice: PlayChoice, fromStart: Bool = false) {
+        // A subtitle search belongs to the previous title.
+        playback?.menuOpen = false
         let current = playback ?? makePlayback(for: choice.workId)
         current.start(choice, at: fromStart ? 0 : nil, downloadId: nil)
         playback = current

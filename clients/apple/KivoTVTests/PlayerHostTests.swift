@@ -1,3 +1,4 @@
+import AVKit
 import KivoCore
 import XCTest
 @testable import Kivo
@@ -58,10 +59,27 @@ final class PlayerHostTests: XCTestCase {
         XCTAssertNil(server.navigation.paths[.home])
     }
 
+    func testDetachedPlayerReleasesItsCoordinatorWithoutAnotherPlaybackUpdate() async throws {
+        server.play("movie")
+        let playback = try XCTUnwrap(server.player.playback)
+        weak var released: SystemPlayer.Coordinator?
+        do {
+            let coordinator = SystemPlayer.Coordinator()
+            released = coordinator
+            coordinator.attach(to: AVPlayerViewController(), playback: playback)
+            await Task.yield()
+            server.player.dismiss(playback)
+            coordinator.detach()
+        }
+        XCTAssertNil(released)
+    }
+
     func testAnotherPlayLinkUsesThePlayerAlreadyOnScreen() throws {
         server.play("first")
         let playback = try XCTUnwrap(server.player.playback)
+        playback.menuOpen = true
         server.play("second")
+        XCTAssertFalse(playback.menuOpen)
         XCTAssertTrue(server.player.playback === playback)
         XCTAssertEqual(playback.workId, "second")
     }

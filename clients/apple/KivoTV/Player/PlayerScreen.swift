@@ -24,7 +24,7 @@ struct PlayerScreen: View {
             playback: playback,
             menus: PlayerMenus(playback),
             action: PlayerAction(playback),
-            failure: failure,
+            state: playback.state,
             closed: closed
         )
         .frame(width: 0, height: 0)
@@ -35,11 +35,6 @@ struct PlayerScreen: View {
             default: break
             }
         }
-    }
-
-    private var failure: PlayerFailureWords? {
-        guard let state = playback.state, state.failure != nil else { return nil }
-        return PlayerFailureWords(state.failure, display: playback.display)
     }
 }
 
@@ -117,12 +112,12 @@ enum PlayerAction: Equatable {
 
 /// The system's player over the playback's engine, presented from where
 /// this sits, its menus and contextual actions kept to [menus] and [action]
-/// as they change, and a stopped play's [failure] said over it.
-private struct SystemPlayer: UIViewControllerRepresentable {
+/// as they change, and a stopped play's failure shown over it.
+struct SystemPlayer: UIViewControllerRepresentable {
     let playback: VideoPlayback
     let menus: PlayerMenus
     let action: PlayerAction
-    let failure: PlayerFailureWords?
+    let state: PlayerState?
     let closed: () -> Void
 
     func makeUIViewController(context: Context) -> UIViewController {
@@ -140,7 +135,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         let coordinator = context.coordinator
         coordinator.closed = closed
         coordinator.show(menus: menus, action: action)
-        coordinator.show(failure)
+        coordinator.showMedia()
+        coordinator.show(state?.failure.map { PlayerFailureWords($0, display: playback.display) })
         // Once this is in the window, the player comes up over the app.
         DispatchQueue.main.async { coordinator.present(from: presenter) }
     }
@@ -159,7 +155,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         private var menus: PlayerMenus?
         private var action: PlayerAction?
         private var overlay: SubtitleOverlayView?
-        private var following: Task<Void, Never>?
+        private weak var searchScreen: UIViewController?
         private var ending: Task<Void, Never>?
         private var selection: NSObjectProtocol?
         private var presented = false
@@ -198,15 +194,25 @@ private struct SystemPlayer: UIViewControllerRepresentable {
 
         /// Searches subtitles over the player, the up next countdown held while it shows.
         func search() {
-            guard let controller, let playback else { return }
+            guard let controller, let playback, let player = playback.player else { return }
             playback.menuOpen = true
             let list = SubtitleSearchList(
                 display: playback.display,
-                search: { try await playback.searchSubtitles() },
-                download: { try await playback.downloadSubtitle($0) }
+                search: {
+                    guard playback.player === player else { return [] }
+                    return try await playback.searchSubtitles()
+                },
+                download: { result in
+                    guard playback.player === player else { return }
+                    try await playback.downloadSubtitle(result)
+                }
             )
-            .onDisappear { playback.menuOpen = false }
-            controller.present(UIHostingController(rootView: list), animated: true)
+            .onDisappear {
+                if playback.player === player { playback.menuOpen = false }
+            }
+            let screen = UIHostingController(rootView: list)
+            searchScreen = screen
+            controller.present(screen, animated: true)
         }
 
         func attach(to controller: AVPlayerViewController, playback: VideoPlayback) {
@@ -232,8 +238,13 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             let info = UIHostingController(rootView: StreamInfoPanel(playback: playback))
             info.title = String(localized: "Stream info")
             controller.customInfoViewControllers = [info]
-            following = Task { [weak self] in await self?.follow() }
-            ending = Task { [weak self] in await self?.followEnd() }
+            // "Ends at" advances even while paused.
+            ending = Task { [weak playback] in
+                while !Task.isCancelled, let playback {
+                    playback.subtitleNote = playback.endsAt(from: .now)
+                    try? await Task.sleep(for: .seconds(1))
+                }
+            }
             // The system's own Audio menu lists a file's audio tracks too: one chosen there plays through the core's player.
             selection = NotificationCenter.default.addObserver(forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: nil, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated {
@@ -259,7 +270,8 @@ private struct SystemPlayer: UIViewControllerRepresentable {
 
         func detach() {
             if let selection { NotificationCenter.default.removeObserver(selection) }
-            following?.cancel()
+            playback = nil
+            controller?.delegate = nil
             ending?.cancel()
             overlay?.show(nil) { _ in Data() }
             if let controller, controller.presentingViewController != nil {
@@ -267,35 +279,17 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             }
         }
 
-        /// Follows what the system's player shows of the play outside
-        /// the transport bar: the subtitle file over the video, and the
-        /// chapters on the scrubber, as each play and part loads.
-        private func follow() async {
-            while !Task.isCancelled, let playback {
-                let item = playback.engine.player.currentItem
-                overlay?.show(playback.externalSubtitle) { try await playback.read($0) }
-                if let item, item.navigationMarkerGroups.isEmpty, !playback.chapters.isEmpty {
-                    item.navigationMarkerGroups = [Self.chapters(playback.chapters)]
-                }
-                await withCheckedContinuation { continuation in
-                    withObservationTracking {
-                        _ = playback.externalSubtitle
-                        _ = playback.chapters
-                        _ = playback.state?.play
-                    } onChange: {
-                        continuation.resume()
-                    }
-                }
+        /// SwiftUI already follows the play. Update the overlay and chapter markers
+        /// with the transport bar, and retire a previous title's subtitle search.
+        func showMedia() {
+            guard let playback else { return }
+            if !playback.menuOpen {
+                searchScreen?.dismiss(animated: false)
+                searchScreen = nil
             }
-        }
-
-        /// Keeps when the play would end, "Ends at 9:41 PM", under the
-        /// title the system's player shows, as playing, pausing and
-        /// seeking move it.
-        private func followEnd() async {
-            while !Task.isCancelled, let playback {
-                playback.subtitleNote = playback.endsAt(from: .now)
-                try? await Task.sleep(for: .seconds(1))
+            overlay?.show(playback.externalSubtitle, playId: playback.play?.id ?? "") { try await playback.read($0) }
+            if let item = playback.engine.player.currentItem, item.navigationMarkerGroups.isEmpty, !playback.chapters.isEmpty {
+                item.navigationMarkerGroups = [Self.chapters(playback.chapters)]
             }
         }
 
