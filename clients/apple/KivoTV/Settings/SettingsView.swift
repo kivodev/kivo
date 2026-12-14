@@ -189,16 +189,27 @@ private struct HomeRowsSettingsView: View {
     private func save(_ rows: [HomeRowInfo]) {
         order.save(rows) { [home = server.session.home] rows in
             let changes = rows.map { HomeRowChange(id: $0.id, shown: $0.shown) }
-            return try await home.setRows(rows: changes).problemOrNull()?.sentence
+            let result = try await home.setRows(rows: changes)
+            if let problem = result.problemOrNull() { return .failed(problem.sentence) }
+            return .saved(result.getOrNull() as? [HomeRowInfo] ?? rows)
         }
     }
 }
 
 private struct LibraryRow: Equatable {
-    let library: Library
+    let id: String
+    let name: String
+    let symbol: String
+    let listed: Bool
     var pinned: Bool
-    var id: String { library.id }
-    var listed: Bool { library.kind != .audiobooks }
+
+    init(_ library: Library) {
+        id = library.id
+        name = library.name
+        symbol = library.symbol
+        listed = library.kind != .audiobooks
+        pinned = library.pinned
+    }
 }
 
 /// Libraries: the libraries the TV shows in the user's order, each pinned
@@ -226,7 +237,7 @@ private struct LibrariesSettingsView: View {
                             save(moved(order.rows, id: row.id, by: by, of: \.id, listed: \.listed))
                         }
                     ) {
-                        Label(row.library.name, systemImage: row.library.symbol)
+                        Label(row.name, systemImage: row.symbol)
                     }
                 }
             } footer: {
@@ -239,14 +250,17 @@ private struct LibrariesSettingsView: View {
         .frame(maxWidth: 1300)
         .navigationTitle(String(localized: "Libraries"))
         .onChange(of: server.libraries, initial: true) { _, libraries in
-            order.receive(libraries.map { LibraryRow(library: $0, pinned: $0.pinned) })
+            order.receive(libraries.map(LibraryRow.init))
         }
     }
 
     private func save(_ rows: [LibraryRow]) {
         order.save(rows) { [account = server.session.account] rows in
             let choices = rows.map { LibraryChoice(id: $0.id, pinned: $0.pinned) }
-            return try await account.setLibraries(choices: choices).problemOrNull()?.sentence
+            if let problem = try await account.setLibraries(choices: choices).problemOrNull() {
+                return .failed(problem.sentence)
+            }
+            return .saved(rows)
         }
     }
 }

@@ -38,13 +38,13 @@ final class SettingsOrderTests: XCTestCase {
         let order = SettingsOrder<Int>()
         order.receive([1])
         var sent: [[Int]] = []
-        var finish: CheckedContinuation<String?, Never>?
-        func send(_ rows: [Int]) async -> String? {
+        var finish: CheckedContinuation<SettingsOrder<Int>.Outcome, Never>?
+        func send(_ rows: [Int]) async -> SettingsOrder<Int>.Outcome {
             sent.append(rows)
             if sent.count == 1 {
                 return await withCheckedContinuation { finish = $0 }
             }
-            return nil
+            return .saved(rows)
         }
 
         order.save([2], using: send)
@@ -54,7 +54,7 @@ final class SettingsOrderTests: XCTestCase {
         order.save([4], using: send)
         XCTAssertEqual(order.rows, [4])
         XCTAssertEqual(sent, [[2]])
-        finish?.resume(returning: "refused")
+        finish?.resume(returning: .failed("refused"))
         try await waitUntil { !order.saving }
         XCTAssertEqual(sent, [[2], [4]])
         XCTAssertEqual(order.rows, [4])
@@ -65,9 +65,9 @@ final class SettingsOrderTests: XCTestCase {
         let order = SettingsOrder<Int>()
         order.receive([1])
         var sent: [[Int]] = []
-        func send(_ rows: [Int]) async -> String? {
+        func send(_ rows: [Int]) async -> SettingsOrder<Int>.Outcome {
             sent.append(rows)
-            return sent.count == 2 ? "refused" : nil
+            return sent.count == 2 ? .failed("refused") : .saved(rows)
         }
         order.save([2], using: send)
         order.save([3], using: send)
@@ -80,6 +80,27 @@ final class SettingsOrderTests: XCTestCase {
         XCTAssertEqual(sent, [[2], [3], [3]])
         XCTAssertEqual(order.rows, [3])
         XCTAssertNil(order.failure)
+    }
+
+    func testLiveChangeSupersedesFailedEditAndRetry() async throws {
+        let order = SettingsOrder<Int>()
+        order.receive([1, 2])
+        order.save([2, 1]) { _ in
+            order.receive([1])
+            return .failed("removed")
+        }
+        try await waitUntil { !order.saving }
+        XCTAssertEqual(order.rows, [1])
+        XCTAssertNil(order.failure)
+
+        order.save([2]) { _ in .failed("refused") }
+        try await waitUntil { !order.saving }
+        XCTAssertNotNil(order.failure)
+        order.receive([3])
+        XCTAssertNil(order.failure)
+        order.save([4]) { _ in .saved([4, 3]) }
+        try await waitUntil { !order.saving }
+        XCTAssertEqual(order.rows, [4, 3])
     }
 
     func testResetHomeCannotRaceAnEdit() async throws {
@@ -99,10 +120,10 @@ final class SettingsOrderTests: XCTestCase {
         defer { session.close() }
         let order = SettingsOrder<HomeRowInfo>()
         order.reset(session.home)
-        order.save([]) { _ in XCTFail("cannot edit until the reset returns"); return nil }
+        order.save([]) { _ in XCTFail("cannot edit until the reset returns"); return .saved([]) }
         try await waitUntil { !order.saving }
         XCTAssertEqual(order.rows.map(\.id), ["watch"])
-        order.save([]) { _ in nil }
+        order.save([]) { .saved($0) }
         order.reset(session.home)
         try await waitUntil { !order.saving }
         XCTAssertEqual(stub.requests(to: "/api/v1/home/rows/reset").count, 1)
