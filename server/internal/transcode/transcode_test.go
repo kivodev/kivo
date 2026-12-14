@@ -2004,3 +2004,24 @@ func TestResumeFailureRestartsOnDemand(t *testing.T) {
 		}
 	})
 }
+
+func TestMissingSegmentBeforeCachedOutput(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &fakeMedia{jobLimit: 3, missing: []time.Duration{480 * time.Second, 482 * time.Second, 484 * time.Second}}
+		tr, spec := fixture(t, m)
+		s, err := tr.Open(ctx, spec, 486*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		if _, err := s.Segment(ctx, "81.m4s"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := s.Segment(ctx, "80.m4s"); !errors.Is(err, ErrJobFailed) || len(m.jobs()) != 2 {
+			t.Fatalf("missing segment before cache: %v, %d jobs", err, len(m.jobs()))
+		}
+		if _, err := s.Segment(ctx, "81.m4s"); err != nil {
+			t.Fatalf("lost cached segment: %v", err)
+		}
+	})
+}

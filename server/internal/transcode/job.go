@@ -92,7 +92,13 @@ func (s *Stream) run(ctx context.Context, j, prev *job) {
 	rawErr := s.produce(ctx, j)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	err := s.spec.classify(rawErr, j.next > j.from)
+	// EOF or catching up to cached output can end a job without filling
+	// the requested gap. Retrying the same seek would loop forever.
+	produced := j.next > j.from
+	if rawErr == nil && !produced && !s.done[j.from] && ctx.Err() == nil {
+		rawErr = fmt.Errorf("no output for segment %d", j.from)
+	}
+	err := s.spec.classify(rawErr, produced)
 	attrs := []any{"file", file, "from", j.from, "to", j.next, "duration", time.Since(start).Round(time.Millisecond)}
 	switch {
 	case err == nil || stopped(err):
@@ -178,13 +184,6 @@ func (s *Stream) produce(ctx context.Context, j *job) error {
 				return err
 			}
 		}
-	}
-	if w.cur < 0 {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-		// A clean EOF without media would keep restarting the same segment.
-		return errors.New("transcoder produced no segments")
 	}
 	return w.commit()
 }
