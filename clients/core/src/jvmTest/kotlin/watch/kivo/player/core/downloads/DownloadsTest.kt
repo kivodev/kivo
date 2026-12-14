@@ -281,6 +281,16 @@ private fun MockRequestHandleScope.serve(request: HttpRequestData, bytes: ByteAr
 
 class DownloadsTest {
     @Test
+    fun missingQualityUsesTheOptionCheckedForSpace() = runTest {
+        val h = Harness(this)
+        h.connect()
+        h.downloads.download(DownloadRequest("w1", quality = DownloadQuality.Standard))
+
+        val asked = Json.parseToJsonElement(h.server.to("POST", "/api/v1/downloads").single().body).jsonObject
+        assertEquals("high", asked["quality"]?.jsonPrimitive?.content)
+    }
+
+    @Test
     fun aDownloadIsFetchedCheckedAndTheServerForgetsItsCopy() = runTest {
         val h = Harness(this)
         h.connect()

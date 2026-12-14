@@ -110,7 +110,7 @@ internal class DownloadRequests(
         room.ensureRoom(option.sizeBytes)
         val user = c.users.getCurrentUser().result().id
         val work = c.works.getWork(request.workId).result()
-        val created = s.create(request, quality.value)
+        val created = s.create(request, option.quality)
         val id = randomId()
         // A download of this work stored meanwhile stays; the server's copy asked for here goes, unless it's the same one.
         val existing = store.insert(id, c.serverId, user, request, work, created)
