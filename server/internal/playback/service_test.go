@@ -2202,7 +2202,19 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	if !ok || st.Decision.Delivery != delivery.Stream || !v.Transcoded() || v.Reason != delivery.ReasonKeyframeIndexMissing {
 		t.Fatalf("copy with no index video = %+v, want transcoded with %s", v, delivery.ReasonKeyframeIndexMissing)
 	}
+
+	// With no index, boost must still allow direct play of the compatible track.
+	alt := f.Movie("Alternate", "mkv", 8_000_000)
+	f.ProbeWith(alt.File, "mkv", 2*time.Hour, 8_000_000,
+		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Width: 1920, Height: 1080, BitDepth: 8},
+		media.Track{Index: 1, Kind: media.Audio, Codec: "truehd", Channels: 8, Default: true, Language: "eng"},
+		media.Track{Index: 2, Kind: media.Audio, Codec: "ac3", Channels: 6, Language: "eng"})
+	st, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: alt.Work, Caps: dolbyTV, ClientIP: lan, DialogueBoost: true})
+	if err != nil || st.Decision.Delivery != delivery.File || audioOf(st) != f.Stream(alt.File, 2) {
+		t.Fatalf("boost with no index should play AC-3 directly: %+v %v", st.Decision, err)
+	}
 }
+
 func TestQualityRestartPreservesSmartSubtitles(t *testing.T) {
 	f := newFixture(t, 0)
 	series, shows := f.Builder.Series("Bebop"), f.FolderOf(catalog.Shows)
@@ -2231,6 +2243,7 @@ func TestQualityRestartPreservesSmartSubtitles(t *testing.T) {
 		t.Fatal("quality restart overwrote smart subtitles")
 	}
 }
+
 func TestAutomaticVersionTriesCompatibleCopy(t *testing.T) {
 	f := newFixture(t, 0)
 	m, small, _, _ := f.TwoVersions()
@@ -2251,6 +2264,7 @@ func TestAutomaticVersionTriesCompatibleCopy(t *testing.T) {
 		t.Fatal("explicit incompatible version silently replaced")
 	}
 }
+
 func TestBoostDoesNotRequireVideoSlot(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })

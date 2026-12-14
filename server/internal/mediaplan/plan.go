@@ -209,9 +209,15 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 	}
 	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, Input: req.Input, CPU: req.CPU}
 	c.Input.Source = src
+	// Choose the audio before boost turns a direct play into a stream.
+	c.Input.DialogueBoost = false
 	c.Decision = delivery.Decide(c.Input)
 	if req.Selection.AudioTrack == nil && c.Decision.Delivery != delivery.File {
 		c.playableAudio()
+	}
+	if req.Input.DialogueBoost {
+		c.Input.DialogueBoost = true
+		c.Decision = delivery.Decide(c.Input)
 	}
 	if c.copiesVideoStream() {
 		f := c.Files[0]

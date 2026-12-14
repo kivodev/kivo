@@ -377,7 +377,6 @@ func (pl *play) bitrate() int {
 		return pl.Input.Source.Bitrate
 	}
 	return v.Video.Bitrate + pl.Decision.AudioBitrate
-
 }
 
 // logStart logs a play's decision. The play ID is a credential, so it's
