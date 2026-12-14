@@ -66,7 +66,10 @@ enum TopShelf {
     }
 
     private static func replace(with items: [TopShelfItem]) {
-        guard items != TopShelfItems.read(), (try? TopShelfItems.write(items)) != nil else { return }
-        TVTopShelfContentProvider.topShelfContentDidChange()
+        let changed = items != TopShelfItems.read()
+        // An interrupted refresh can leave artwork behind even with an empty list.
+        guard changed || items.isEmpty else { return }
+        guard (try? TopShelfItems.write(items)) != nil else { return }
+        if changed { TVTopShelfContentProvider.topShelfContentDidChange() }
     }
 }

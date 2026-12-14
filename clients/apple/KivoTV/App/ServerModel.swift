@@ -35,6 +35,7 @@ final class ServerModel {
     var problem: String?
 
     @ObservationIgnored private var librariesTask: Task<Void, Never>?
+    @ObservationIgnored private var topShelfNotBefore = ContinuousClock.now
     @ObservationIgnored private var topShelfTask: Task<Void, Never>?
     @ObservationIgnored private var marksTask: Task<Void, Never>?
 
@@ -97,6 +98,10 @@ final class ServerModel {
 
     /// Only the latest request may publish this session's Continue Watching.
     func refreshTopShelf(after delay: Duration = .zero) {
+        // Foregrounding must not race the final playback update to the server.
+        let now = ContinuousClock.now
+        guard delay > .zero || now >= topShelfNotBefore else { return }
+        topShelfNotBefore = now + delay
         topShelfTask?.cancel()
         topShelfTask = Task { [session, artwork] in
             if delay > .zero { try? await Task.sleep(for: delay) }

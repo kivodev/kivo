@@ -66,12 +66,22 @@ final class TopShelfTests: XCTestCase {
         XCTAssertEqual(TopShelfItems.read().first?.id, "movie-3")
     }
 
-    func testForegroundRefreshReplacesPendingRefreshAfterPlayback() async throws {
-        server.refreshTopShelf(after: .milliseconds(250))
+    func testForegroundDoesNotShortenTheWaitForPlaybackProgress() async throws {
+        let start = ContinuousClock.now
+        server.refreshTopShelf(after: .milliseconds(350))
         server.refreshTopShelf()
-        try await waitUntil { self.reads == 2 }
-        try await Task.sleep(for: .milliseconds(450))
+        try await waitUntil { self.reads >= 2 }
+        XCTAssertGreaterThanOrEqual(start.duration(to: .now), .milliseconds(350))
         XCTAssertEqual(reads, 2)
+    }
+
+    func testSignOutRemovesArtworkEvenBeforeTheFirstListIsPublished() throws {
+        TopShelf.clear()
+        let folder = try XCTUnwrap(TopShelfItems.folder)
+        let cover = folder.appending(path: "unfinished.jpg")
+        try Data([1]).write(to: cover)
+        TopShelf.clear()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: cover.path))
     }
 
     private var reads: Int { stub.requests(to: "/api/v1/home").count }
