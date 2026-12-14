@@ -470,6 +470,19 @@ func dv7() *SourceTrack {
 	return v
 }
 
+func TestTranscodeKeepsBitrateAcrossPixelAlignment(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264"}}, nil)
+	for height, want := range map[int]int{481: 8_000_000, 721: 20_000_000} {
+		v := hevc10()
+		v.Width, v.Height = 1280, height
+		d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: v, Bitrate: 30_000_000}})
+		tr, _ := d.Selected(media.Video)
+		if r := tr.Video; r == nil || r.Height != height-1 || r.Bitrate != want {
+			t.Fatalf("%d pixels: got %+v, want %d pixels at %d bps", height, r, height-1, want)
+		}
+	}
+}
+
 func TestTranscodeFitsOneDecoderEntry(t *testing.T) {
 	entries := []VideoEntry{
 		{Codec: "h264", MaxWidth: 1920, MaxHeight: 1080, MaxBitrate: 5_000_000},

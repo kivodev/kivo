@@ -26,7 +26,7 @@ func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
 	default:
 		t.Reason, t.Unmet = judged.why, judged.unmet
 	}
-	t.Video = in.videoTarget(v.Track, burnIn)
+	t.Video = in.videoTarget(burnIn)
 	if t.Video != nil {
 		t.Codec = t.Video.Codec
 	}
@@ -63,22 +63,22 @@ const maxTranscodeHeight = 1080
 // videoTarget prefers HEVC when the server can encode it, then H.264.
 // Each decoder entry stands alone. Prefer the largest picture that fits
 // one entry, then the highest bitrate and frame rate for that picture.
-func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
-	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, v.HDR(), burnIn) }) {
-		if r := in.bestRendition(v, media.HEVC); r != nil {
+func (in Input) videoTarget(burnIn bool) *media.VideoRendition {
+	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, in.Source.Video.HDR(), burnIn) }) {
+		if r := in.bestRendition(media.HEVC); r != nil {
 			return r
 		}
 	}
-	return in.bestRendition(v, media.H264)
+	return in.bestRendition(media.H264)
 }
 
-func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRendition {
+func (in Input) bestRendition(codec media.Codec) *media.VideoRendition {
 	var best *media.VideoRendition
 	for _, e := range in.Caps.Video {
 		if !isFor(e, codec, in.targetDelivery()) {
 			continue
 		}
-		r := in.rendition(v, e, codec)
+		r := in.rendition(e, codec)
 		if r != nil && (best == nil || betterVideo(r, best)) {
 			best = r
 		}
@@ -98,12 +98,13 @@ func betterVideo(a, b *media.VideoRendition) bool {
 }
 
 // rendition builds one output and checks it against the same decoder entry.
-func (in Input) rendition(v media.Track, e VideoEntry, codec media.Codec) *media.VideoRendition {
-	out := in.encodedPicture(v, e, codec)
+func (in Input) rendition(e VideoEntry, codec media.Codec) *media.VideoRendition {
+	v := in.Source.Video
+	out := in.encodedPicture(e, codec)
 	if out.Width == 0 || out.Height == 0 {
 		return nil
 	}
-	bitrate := bitrateFor(out.Height, in.Source.Bitrate)
+	bitrate := out.Bitrate
 	// A stream cap includes audio. A download quality caps video alone.
 	if cap := in.Limit.MaxBitrate; cap > 0 {
 		bitrate = min(bitrate, max(cap-in.AudioBitrate(), minVideoBitrate))
@@ -127,7 +128,7 @@ func (in Input) rendition(v media.Track, e VideoEntry, codec media.Codec) *media
 
 // encodedPicture describes the video the decoder will receive. Try the
 // source rate first, then 30 fps, then 720p if the level still requires it.
-func (in Input) encodedPicture(v media.Track, e VideoEntry, codec media.Codec) media.Track {
+func (in Input) encodedPicture(e VideoEntry, codec media.Codec) media.Track {
 	out := media.Track{Codec: codec, Profile: "main", BitDepth: 8, Tag: "hvc1"}
 	if codec == media.H264 {
 		out.Tag = "avc1"
@@ -136,8 +137,8 @@ func (in Input) encodedPicture(v media.Track, e VideoEntry, codec media.Codec) m
 		}
 	}
 	height := lowestLimit(maxTranscodeHeight, heightFor(in.Limit.MaxBitrate), in.Quality.Height, e.MaxHeight)
-	out.Width, out.Height = fitPicture(v, e.MaxWidth, height)
-	out.FrameRate = lowestLimit(v.FrameRate, e.MaxFramerate)
+	in.fitPicture(&out, e.MaxWidth, height)
+	out.FrameRate = lowestLimit(in.Source.Video.FrameRate, e.MaxFramerate)
 	if e.MaxLevel == 0 {
 		return out
 	}
@@ -150,7 +151,7 @@ func (in Input) encodedPicture(v media.Track, e VideoEntry, codec media.Codec) m
 		out.Level = media.EncodedLevel(codec, out.Width, out.Height, out.FrameRate)
 	}
 	if out.SpecLevel() > e.MaxLevel {
-		out.Width, out.Height = fitPicture(v, lowestLimit(e.MaxWidth, 1280), min(height, 720))
+		in.fitPicture(&out, lowestLimit(e.MaxWidth, 1280), min(height, 720))
 		out.Level = media.EncodedLevel(codec, out.Width, out.Height, out.FrameRate)
 	}
 	return out
@@ -168,7 +169,8 @@ func lowestLimit[T int | float64](limits ...T) T {
 }
 
 // fitPicture preserves the source aspect ratio and rounds down to even pixels.
-func fitPicture(v media.Track, maxW, maxH int) (int, int) {
+func (in Input) fitPicture(out *media.Track, maxW, maxH int) {
+	v := in.Source.Video
 	w, h := v.Width, v.Height
 	if w == 0 || h == 0 {
 		w, h = 1920, 1080
@@ -179,7 +181,9 @@ func fitPicture(v media.Track, maxW, maxH int) (int, int) {
 	if maxW > 0 && w > maxW {
 		w, h = maxW, h*maxW/w
 	}
-	return w &^ 1, h &^ 1
+	// Pick the bitrate before encoder alignment can move us down a tier.
+	out.Bitrate = bitrateFor(h, in.Source.Bitrate)
+	out.Width, out.Height = w&^1, h&^1
 }
 
 // minVideoBitrate is the least a video transcode gets, however little of a
