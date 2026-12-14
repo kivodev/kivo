@@ -72,12 +72,12 @@ struct ListWorksView: View {
 
 private struct ListWorksGrid: View {
     let list: ListRef
-    @State private var paged: PagedGrid
+    @StateObject private var paged: PagedGrid
     @Environment(\.kivoPalette) private var palette
 
     init(list: ListRef, session: KivoSession) {
         self.list = list
-        _paged = State(initialValue: PagedGrid(session.lists.grid(listId: list.id, kinds: TVContent.workKinds, settleMs: PagedGrid.settleMs)))
+        _paged = StateObject(wrappedValue: PagedGrid(session.lists.grid(listId: list.id, kinds: TVContent.workKinds, settleMs: PagedGrid.settleMs)))
     }
 
     var body: some View {

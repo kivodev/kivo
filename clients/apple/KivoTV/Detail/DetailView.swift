@@ -10,7 +10,7 @@ struct DetailView: View {
     var body: some View {
         switch route.page {
         case .work:
-            WorkPageView(model: WorkPageModel(route: route, session: server.session))
+            WorkPageView(route: route, session: server.session)
                 .id(route)
         case .person, .author:
             PersonView(id: route.id)
@@ -27,8 +27,12 @@ struct DetailView: View {
 /// work shows at once and the rest fills in as it's read; a failure shows
 /// under the hero, or in its place when nothing was known.
 private struct WorkPageView: View {
-    @State var model: WorkPageModel
+    @StateObject private var model: WorkPageModel
     @Environment(ServerModel.self) private var server
+
+    init(route: WorkRoute, session: KivoSession) {
+        _model = StateObject(wrappedValue: WorkPageModel(route: route, session: session))
+    }
 
     var body: some View {
         let page = model.state

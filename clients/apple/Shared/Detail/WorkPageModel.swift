@@ -1,10 +1,11 @@
+import Combine
 import KivoCore
 import Observation
 
 /// A work's page as the core keeps it, followed for its view, which closes it as it goes.
 @MainActor
 @Observable
-final class WorkPageModel {
+final class WorkPageModel: ObservableObject {
     @ObservationIgnored let page: WorkPage
     private let observed: Observed<WorkPageState>
 

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import KivoCore
 import KivoUI
@@ -11,7 +12,7 @@ import Observation
 /// page seen lately shows at once while it's read again.
 @MainActor
 @Observable
-final class PagedGrid {
+final class PagedGrid: ObservableObject {
     // Remote focus needs the next row during movement. A touch fling can
     // skip pages until it comes to rest.
     #if os(tvOS)
@@ -81,15 +82,6 @@ final class PagedGrid {
     func run() async {
         for await state in grid.state {
             apply(state)
-        }
-    }
-
-    /// Returns once the grid has something to show: its first page, from
-    /// the cache or the server, or why it couldn't be read.
-    func ready() async {
-        for await state in grid.state {
-            apply(state)
-            if total != nil || failed != nil || closed { return }
         }
     }
 

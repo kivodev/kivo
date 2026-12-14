@@ -31,7 +31,7 @@ final class GridPagingTests: XCTestCase {
         let grid = PagedGrid(session.lists.grid(listId: "l1", kinds: TVContent.workKinds, settleMs: PagedGrid.settleMs))
         let run = Task { await grid.run() }
         defer { run.cancel(); grid.close() }
-        await grid.ready()
+        try await waitUntil { grid.total != nil }
         XCTAssertEqual(grid.total, 1200)
 
         // A held direction keeps changing the visible row. The next page

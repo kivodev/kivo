@@ -7,7 +7,7 @@ import SwiftUI
 /// opens Sort, and Filter at the right, which gets a dot while any filter
 /// is on. Then posters, or landscape cards for other videos, focus coming
 /// in on the first, and at the right the letters of the title sort, which
-/// jump the grid. The grid's pages load where it rests (GridModel),
+/// jump the grid. The grid loads pages as focus moves,
 /// a new section, sort or filter showing from the top at once.
 struct LibraryView: View {
     let library: Library
@@ -24,7 +24,7 @@ struct LibraryView: View {
 /// A library's grid as this device last left it.
 private struct LibraryGrid: View {
     let titled: Bool
-    @State private var model: GridModel
+    @StateObject private var model: GridModel
     @Environment(\.kivoPalette) private var palette
     @Environment(\.artworkSource) private var artworkSource
     @State private var prefetcher = CardPrefetcher()
@@ -35,7 +35,7 @@ private struct LibraryGrid: View {
 
     init(library: Library, titled: Bool, server: ServerModel) {
         self.titled = titled
-        _model = State(initialValue: GridModel(library: library, session: server.session))
+        _model = StateObject(wrappedValue: GridModel(library: library, session: server.session))
     }
 
     /// Posters and squares across the grid, and landscape cards.

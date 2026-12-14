@@ -9,7 +9,7 @@ import SwiftUI
 /// frame, with the grid's first page when it was seen lately, else the
 /// grid's skeleton until it arrives.
 struct LibraryView: View {
-    @State private var model: GridModel
+    @StateObject private var model: GridModel
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.artworkSource) private var artworkSource
@@ -25,7 +25,7 @@ struct LibraryView: View {
 
     /// Opens [library] as this device last left it, or with its works in [sort] for once.
     init(library: Library, server: ServerModel, sort: GridSort? = nil) {
-        _model = State(initialValue: GridModel(library: library, session: server.session, sort: sort))
+        _model = StateObject(wrappedValue: GridModel(library: library, session: server.session, sort: sort))
     }
 
     /// Whether the grid showing is one the scrubber goes with: the works by

@@ -13,7 +13,7 @@ import SwiftUI
 /// query.
 struct ListGrid: View {
     private let list: ListRef
-    @State private var model: PagedGrid
+    @StateObject private var model: PagedGrid
     @State private var prefetcher = CardPrefetcher()
     @State private var namePrompt = ListNamePrompt()
     @State private var confirmingDelete = false
@@ -34,8 +34,7 @@ struct ListGrid: View {
 
     init(list: ListRef, session: KivoSession) {
         self.list = list
-        let grid = session.lists.grid(listId: list.id, kinds: nil, settleMs: PagedGrid.settleMs)
-        _model = State(initialValue: PagedGrid(grid))
+        _model = StateObject(wrappedValue: PagedGrid(session.lists.grid(listId: list.id, kinds: nil, settleMs: PagedGrid.settleMs)))
     }
 
     /// The list as last read: its name changes, and a heading on Home only knows its first.
