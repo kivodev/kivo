@@ -103,6 +103,10 @@ func (in Input) compatibleRendition(v media.Track, e VideoEntry, codec media.Cod
 	if codec == media.H264 && (len(e.Profiles) == 0 || containsFold(e.Profiles, "high")) {
 		profile = "high"
 	}
+	// With no source rate, a level estimate needs an enforced upper bound.
+	if e.MaxLevel > 0 && v.FrameRate == 0 && e.MaxFramerate == 0 {
+		e.MaxFramerate = 60
+	}
 	r := in.rendition(v, e, codec, profile)
 	out := encodedTrack(v, r)
 	if e.MaxLevel > 0 && out.SpecLevel() > e.MaxLevel {

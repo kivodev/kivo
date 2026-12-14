@@ -528,6 +528,16 @@ func TestUnknownFrameRatePrefersUncappedVideo(t *testing.T) {
 	}
 }
 
+func TestUnknownFrameRateRespectsDecoderLevel(t *testing.T) {
+	entries := []VideoEntry{{Codec: "h264", MaxLevel: 4.1, MaxFramerate: 30}, {Codec: "h264", MaxLevel: 4.1}}
+	caps := alike([]string{"mp4"}, true, entries, nil)
+	d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10()}})
+	tr, _ := d.Selected(media.Video)
+	if tr.Video == nil || tr.Video.FrameRate != 30 {
+		t.Fatalf("got %+v, want 30 fps for 1080p level 4.1", tr.Video)
+	}
+}
+
 func TestTranscodeUsesCompatibleProfile(t *testing.T) {
 	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"Main"}, MaxFramerate: 30}}, nil)
 	v := hevc10()
