@@ -76,6 +76,7 @@ final class AppModel {
         if case .signedOut = onEnum(of: state) { TopShelf.clear() }
         guard server?.session !== session else { return }
         server?.close()
+        if server != nil, session != nil { TopShelf.clear() }
         server = session.map { ServerModel(session: $0, app: self) }
     }
 

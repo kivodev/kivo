@@ -5,7 +5,6 @@ import XCTest
 
 @MainActor
 final class PlayerHostTests: XCTestCase {
-    private static let app = AppModel()
     private var stub: StubServer!
     private var server: ServerModel!
 
@@ -17,8 +16,8 @@ final class PlayerHostTests: XCTestCase {
             return (404, #"{"type":"about:blank","title":"Not found","status":404,"code":"notFound","requestId":"r"}"#)
         }
         let address = try await stub.start()
-        let session = try await Self.app.core.restore(server: SavedServer(id: "host", name: "Test", addresses: [address]))
-        server = ServerModel(session: session, app: Self.app)
+        let session = try await AppModel.testApp.core.restore(server: SavedServer(id: "host", name: "Test", addresses: [address]))
+        server = ServerModel(session: session, app: AppModel.testApp)
     }
 
     override func tearDown() async throws {

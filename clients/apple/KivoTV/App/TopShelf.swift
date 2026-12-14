@@ -34,7 +34,9 @@ enum TopShelf {
     /// Reads Continue Watching from [session] and keeps it for Top Shelf; a
     /// server that doesn't answer leaves it as it was.
     static func publish(_ session: KivoSession, artwork: ArtworkSource) async {
-        guard let home = await session.home.feed(kind: .continueWatching).answer(), let folder = TopShelfItems.folder else { return }
+        guard let folder = TopShelfItems.folder,
+              let home = await session.home.feed(kind: .continueWatching).answer(),
+              !Task.isCancelled else { return }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var items: [TopShelfItem] = []
         for work in shelved(home) {
@@ -44,22 +46,27 @@ enum TopShelf {
                 let url = folder.appending(path: name)
                 if FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) {
                     file = name
-                } else if let data = await artwork.image(id: image.id, pixelWidth: 800)?.jpegData(compressionQuality: 0.85),
-                          (try? data.write(to: url, options: .atomic)) != nil {
-                    file = name
+                } else {
+                    let cover = await artwork.image(id: image.id, pixelWidth: 800)
+                    guard !Task.isCancelled else { return }
+                    if let data = cover?.jpegData(compressionQuality: 0.85),
+                       (try? data.write(to: url, options: .atomic)) != nil {
+                        file = name
+                    }
                 }
             }
             items.append(TopShelfItem(id: work.id, title: title(work), image: file, progress: work.progress))
         }
-        guard items != TopShelfItems.read() else { return }
-        try? TopShelfItems.write(items)
-        TVTopShelfContentProvider.topShelfContentDidChange()
+        replace(with: items)
     }
 
     /// Empties Top Shelf, as the app leaves its server.
     static func clear() {
-        guard !TopShelfItems.read().isEmpty else { return }
-        try? TopShelfItems.write([])
+        replace(with: [])
+    }
+
+    private static func replace(with items: [TopShelfItem]) {
+        guard items != TopShelfItems.read(), (try? TopShelfItems.write(items)) != nil else { return }
         TVTopShelfContentProvider.topShelfContentDidChange()
     }
 }

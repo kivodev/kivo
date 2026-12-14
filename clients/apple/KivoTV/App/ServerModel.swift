@@ -35,6 +35,7 @@ final class ServerModel {
     var problem: String?
 
     @ObservationIgnored private var librariesTask: Task<Void, Never>?
+    @ObservationIgnored private var topShelfTask: Task<Void, Never>?
     @ObservationIgnored private var marksTask: Task<Void, Never>?
 
     init(session: KivoSession, app: AppModel) {
@@ -94,12 +95,13 @@ final class ServerModel {
         player.play(PlayChoice(workId: workId), fromStart: fromStart)
     }
 
-    /// Reads Continue Watching again for Top Shelf, after [delay] seconds.
-    func refreshTopShelf(after delay: Double = 0) {
-        Task { [weak self] in
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            guard let self else { return }
-            await TopShelf.publish(self.session, artwork: self.artwork)
+    /// Only the latest request may publish this session's Continue Watching.
+    func refreshTopShelf(after delay: Duration = .zero) {
+        topShelfTask?.cancel()
+        topShelfTask = Task { [session, artwork] in
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
+            await TopShelf.publish(session, artwork: artwork)
         }
     }
 
@@ -112,6 +114,7 @@ final class ServerModel {
     func close() {
         librariesTask?.cancel()
         marksTask?.cancel()
+        topShelfTask?.cancel()
         player.close()
         session.close()
     }

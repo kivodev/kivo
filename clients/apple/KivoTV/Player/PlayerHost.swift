@@ -43,7 +43,8 @@ final class PlayerHost {
         if case let .series(seriesId) = exit {
             server.navigation.push(.work(WorkRoute(id: seriesId, kind: .series)))
         }
-        server.refreshTopShelf(after: 5)
+        // Give the final position time to reach the server.
+        server.refreshTopShelf(after: .seconds(5))
     }
 
     /// Sign-out also closes the player, without navigation or a shelf refresh.
