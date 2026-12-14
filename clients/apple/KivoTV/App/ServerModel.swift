@@ -43,7 +43,12 @@ final class ServerModel {
         self.session = session
         self.app = app
         state = Observed(session.state)
-        reloadLibraries()
+        // Core refreshes this stream when account.setLibraries succeeds.
+        librariesTask = Task { [weak self, session] in
+            for await load in session.library.libraries() {
+                if let libraries = load.getOrNull() as? [Library] { self?.libraries = libraries }
+            }
+        }
         marksTask = Task { [weak self, session] in
             for await failed in session.workActions.problems {
                 self?.problem = failed.sentence
@@ -78,17 +83,6 @@ final class ServerModel {
     func library(of libraryId: String?) -> Library? {
         guard let libraryId else { return nil }
         return tvLibraries.first { $0.id == libraryId }
-    }
-
-    /// Reads the libraries again, as after the user changes their order or which are pinned, then follows them.
-    func reloadLibraries() {
-        librariesTask?.cancel()
-        librariesTask = Task { [weak self, session] in
-            for await load in session.library.libraries() {
-                guard let libraries = load.getOrNull() as? [Library] else { continue }
-                self?.libraries = libraries
-            }
-        }
     }
 
     /// Plays [workId]'s video from where the user left it, or from the start.
