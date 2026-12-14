@@ -147,7 +147,7 @@ func (dl delivered) selectedTrack(kind media.TrackKind) *id.ID {
 
 // encodeDelivery serializes the planned download or the finished conversion.
 func (s *Service) encodeDelivery(ctx context.Context, c *mediaplan.Plan, converted *transcode.ConvertedFile) (string, error) {
-	dl := delivered{Delivery: c.Decision.Delivery, Quality: c.Input.Quality.Name, Size: estimateBytes(c.Input, c.Decision, c.Files)}
+	dl := delivered{Delivery: c.Decision.Delivery, Quality: c.Input.Quality.Name, Size: estimateBytes(c.Decision, c.Files)}
 	for i, f := range c.Files {
 		p := deliveredPart{File: f.ID}
 		if i == 0 && converted != nil {
@@ -307,7 +307,7 @@ func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, c
 				continue
 			}
 			out[i].Options = append(out[i].Options, EstimateOption{
-				Quality: q.Name, Size: estimateBytes(in, d, c.Files), AsIs: d.Delivery == delivery.File, Delivery: d.Delivery,
+				Quality: q.Name, Size: estimateBytes(d, c.Files), AsIs: d.Delivery == delivery.File, Delivery: d.Delivery,
 			})
 		}
 	}
@@ -320,7 +320,7 @@ func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, c
 // cap and the audio's bitrate. A conversion that aims at its quality
 // usually comes in under that, and a hard title on an encoder whose
 // quality mode has no cap can come in over it.
-func estimateBytes(in delivery.Input, d delivery.Decision, files []catalog.File) int64 {
+func estimateBytes(d delivery.Decision, files []catalog.File) int64 {
 	var original int64
 	for _, f := range files {
 		original += f.Size
@@ -330,13 +330,6 @@ func estimateBytes(in delivery.Input, d delivery.Decision, files []catalog.File)
 	if d.Delivery == delivery.File || !ok || !v.Transcoded() {
 		return original
 	}
-	bitrate := v.Video.Bitrate
-	if a, ok := d.Selected(media.Audio); ok {
-		if a.Transcoded() {
-			bitrate += a.Audio.Bitrate
-		} else {
-			bitrate += in.AudioBitrate()
-		}
-	}
+	bitrate := v.Video.Bitrate + d.AudioBitrate
 	return int64(length.Seconds() * float64(bitrate) / 8)
 }

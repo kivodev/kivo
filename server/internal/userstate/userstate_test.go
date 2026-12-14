@@ -191,7 +191,7 @@ func TestResumeKeepsToItsEdition(t *testing.T) {
 	})
 
 	f.play(id.New(), m.Version, 30*time.Minute)
-	if last, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
+	if last, _, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
 		t.Fatalf("last version %v, %v; want the one played", last, err)
 	}
 	for _, c := range []struct {
@@ -358,7 +358,7 @@ func TestLateFinishAfterRemovalKeepsLastVersion(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
-		if last, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
+		if last, _, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
 			t.Fatalf("last version = %v, %v, want %v", last, err, m.Version)
 		}
 	})

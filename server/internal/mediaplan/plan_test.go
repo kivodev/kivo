@@ -1,6 +1,7 @@
 package mediaplan
 
 import (
+	"slices"
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/catalog"
@@ -27,7 +28,7 @@ func TestMIMEType(t *testing.T) {
 
 // A play with no version or track chosen plays the version the user last
 // played, while the work still has it, else the first in order.
-func TestDefaultVersion(t *testing.T) {
+func TestEditionVersions(t *testing.T) {
 	first, second := id.New(), id.New()
 	versions := []catalog.Version{{ID: first}, {ID: second, Edition: "Final Cut"}}
 	for _, c := range []struct {
@@ -40,9 +41,10 @@ func TestDefaultVersion(t *testing.T) {
 		{"none played", versions, id.ID{}, versions[:1]},
 		{"a last version that is gone", versions, id.New(), versions[:1]},
 		{"no versions", nil, second, nil},
+		{"same edition alternatives", []catalog.Version{{ID: first}, {ID: second}, {ID: id.New(), Edition: "Final Cut"}}, second, []catalog.Version{{ID: second}, {ID: first}}},
 	} {
-		got := defaultVersion(c.versions, c.last)
-		if len(got) != len(c.want) || len(got) == 1 && got[0].ID != c.want[0].ID {
+		got := editionVersions(slices.Clone(c.versions), c.last)
+		if !slices.EqualFunc(got, c.want, func(a, b catalog.Version) bool { return a.ID == b.ID }) {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
 		}
 	}

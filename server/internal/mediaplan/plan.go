@@ -75,12 +75,7 @@ type Plan struct {
 	keyframes []media.Keyframe
 }
 
-// Plan picks the version and decides it from the stored probe results.
-// Starting a play never runs ffprobe, and a file replaced since its last
-// probe is decided again. A version that doesn't belong to the work
-// returns ErrNotFound. A request that names no version plays the version
-// its chosen track belongs to, or with no track chosen, the work's default
-// version (see defaultVersion).
+// Plan chooses a playable version before preparing its selected subtitle.
 func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
 	req.Input.Encoders = s.encoders(req.CPU)
 	r := req.Selection
@@ -88,17 +83,42 @@ func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch {
-	case !r.Version.IsZero():
-		versions = slices.DeleteFunc(versions, func(ver catalog.Version) bool { return ver.ID != r.Version })
-	case r.AudioTrack == nil && (r.SubtitleTrack == nil || r.SubtitleTrack.IsZero()):
-		last, err := s.deps.Userstate.LastVersion(ctx, req.User, r.Work)
+	var resume id.ID
+	if r.Version.IsZero() && r.AudioTrack == nil && (r.SubtitleTrack == nil || r.SubtitleTrack.IsZero()) {
+		last, resumable, err := s.deps.Userstate.LastVersion(ctx, req.User, r.Work)
 		if err != nil {
 			return nil, err
 		}
-		versions = defaultVersion(versions, last)
+		if resumable {
+			resume = last
+		}
+		versions = editionVersions(versions, last)
 	}
+	c, err := s.selectVersion(ctx, req, versions, resume)
+	if err != nil {
+		return nil, err
+	}
+	if req.Input.Target == delivery.TargetStream && s.selectedSubtitleMissing(ctx, c) {
+		if err := s.PrepareSubtitles(ctx, c); err != nil {
+			if ctx.Err() != nil {
+				return nil, ctx.Err()
+			}
+			return nil, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseSubtitleUnplayable}
+		}
+	}
+	return c, nil
+}
+
+// An explicit version or track pins the selection. Otherwise keep a
+// resumable version, then prefer the first playable copy that needs no
+// video encoding. Never substitute a different cut.
+func (s *Planner) selectVersion(ctx context.Context, req Request, versions []catalog.Version, resume id.ID) (*Plan, error) {
+	r := req.Selection
+	var best *Plan
 	for _, ver := range versions {
+		if !r.Version.IsZero() && ver.ID != r.Version {
+			continue
+		}
 		c, err := s.decideVersion(ctx, ver, req)
 		if err != nil {
 			return nil, err
@@ -106,12 +126,21 @@ func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
 		if c == nil {
 			continue
 		}
-		if err := c.checkPlayable(); err != nil {
-			return nil, err
+		if best == nil || !best.Decision.Playable && c.Decision.Playable {
+			best = c
 		}
-		return c, nil
+		v, _ := c.Decision.Selected(media.Video)
+		if c.Decision.Playable && (ver.ID == resume || !v.Transcoded()) {
+			return c, nil
+		}
 	}
-	return nil, fmt.Errorf("%w: no version of work %s to play", ErrNotFound, r.Work) // no file is present, or no version has the chosen tracks
+	if best == nil {
+		return nil, fmt.Errorf("%w: no matching version of work %s", ErrNotFound, r.Work)
+	}
+	if err := best.checkPlayable(); err != nil {
+		return nil, err
+	}
+	return best, nil
 }
 
 // Visible reports whether a viewer may see a work.
@@ -150,15 +179,19 @@ func (c *Plan) Accelerator() media.Accelerator {
 	return ""
 }
 
-// defaultVersion returns the version a play of a work plays when its
-// request chooses neither a version nor a track: the version the user last
-// played, while the work still has it, else the first in order. versions
-// are the work's, in catalog.CompareVersions order.
-func defaultVersion(versions []catalog.Version, last id.ID) []catalog.Version {
-	if i := slices.IndexFunc(versions, func(v catalog.Version) bool { return v.ID == last }); i >= 0 {
-		return versions[i : i+1]
+// editionVersions keeps the last version first and alternatives in catalog
+// order, restricted to its edition. Without history use the first edition.
+func editionVersions(versions []catalog.Version, last id.ID) []catalog.Version {
+	if len(versions) < 2 {
+		return versions
 	}
-	return versions[:min(len(versions), 1)]
+	if i := slices.IndexFunc(versions, func(v catalog.Version) bool { return v.ID == last }); i > 0 {
+		v := versions[i]
+		copy(versions[1:i+1], versions[:i])
+		versions[0] = v
+	}
+	edition := versions[0].Edition
+	return slices.DeleteFunc(versions, func(v catalog.Version) bool { return v.Edition != edition })
 }
 
 // decideVersion decides a version for the request: its files, the tracks
@@ -274,7 +307,7 @@ func (c *Plan) copiesVideoStream() bool {
 func (c *Plan) playableAudio() {
 	in := c.Input
 	a := in.Source.Audio
-	if a == nil {
+	if a == nil || a.IsCommentary() || a.IsDescription() {
 		return
 	}
 	lang, channels := media.BaseLanguage(a.Language), min(delivery.SourceChannels(a.Track), 6)
@@ -332,10 +365,6 @@ func (s *Planner) redecide(c *Plan) {
 func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
 	if err := c.checkPlayable(); err != nil {
 		return transcode.Spec{}, err
-	}
-	// A retry can lose the only encoder for a boosted stream.
-	if c.Decision.Delivery == delivery.File {
-		return transcode.Spec{}, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseTranscodeFailed}
 	}
 	f := c.Files[0]
 	spec := transcode.Spec{

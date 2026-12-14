@@ -3,6 +3,7 @@ package watch.kivo.player.core.downloads
 import app.cash.sqldelight.coroutines.asFlow
 import watch.kivo.player.api.ProblemException
 import watch.kivo.player.api.check
+import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.DownloadCreate
 import watch.kivo.player.api.models.DownloadEstimate
 import watch.kivo.player.api.models.DownloadEstimateItem
@@ -106,11 +107,14 @@ internal class DownloadRequests(
             listOf(DownloadEstimateItem(workId = request.workId, versionId = request.versionId, audioTrackId = request.audioTrackId, subtitleTrackId = request.subtitleTrackId)),
         ).single()
         if (!estimate.playable) throw DownloadRefusedException(estimate.reason ?: DownloadStatus.NOT_PLAYABLE)
-        val option = estimate.options.firstOrNull { it.quality == quality.value } ?: estimate.options.first()
+        val work = c.works.getWork(request.workId).result()
+        // Books only offer the original. Never silently upgrade a video to a larger copy.
+        val wanted = if (work.kind == WorkKind.Book) DownloadQuality.Original else quality
+        val option = estimate.options.firstOrNull { it.quality == wanted.value }
+            ?: throw DownloadRefusedException(DownloadStatus.NOT_PLAYABLE)
         room.ensureRoom(option.sizeBytes)
         val user = c.users.getCurrentUser().result().id
-        val work = c.works.getWork(request.workId).result()
-        val created = s.create(request, option.quality)
+        val created = s.create(request.copy(versionId = estimate.versionId ?: request.versionId), option.quality)
         val id = randomId()
         // A download of this work stored meanwhile stays; the server's copy asked for here goes, unless it's the same one.
         val existing = store.insert(id, c.serverId, user, request, work, created)

@@ -13,20 +13,15 @@ const (
 // decideSubtitle decides the selected subtitle track twice: as a play of
 // the original file shows it, and as a stream or a download's conversion
 // does. A delivery of stream or burn for the file means the file can't
-// play. The burn subtitles setting and a fallback burn the track in,
-// though a text track that isn't extracted goes in the stream as plain
-// WebVTT until it is.
+// play. The burn subtitles setting and a fallback burn the track in.
+// The planner prepares embedded text before opening the stream.
 func (in Input) decideSubtitle() (forFile, forTarget TrackDecision) {
 	s := in.Source.Subtitle
 	if s == nil {
 		return TrackDecision{}, TrackDecision{}
 	}
 	base := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index, Selected: true}
-	f, _ := s.Codec.SubtitleFormat()
 	switch {
-	case (in.Settings.BurnSubtitles || in.Fallback) && f.Text() && !s.ready(in.Target):
-		base.Delivery, base.Codec, base.Reason = Stream, webVTT, ReasonSubtitlePreparing
-		return base, base
 	case in.Settings.BurnSubtitles:
 		base.Delivery, base.Reason = Burn, ReasonBurnSubtitlesEnabled
 		return base, base
@@ -39,12 +34,6 @@ func (in Input) decideSubtitle() (forFile, forTarget TrackDecision) {
 		target = Conversion
 	}
 	forFile = in.subtitle(File, *s, true)
-	if forFile.Delivery == Stream && in.Target == TargetStream && !in.Caps.streams() {
-		forFile.Delivery = External // with no stream to carry it, the extraction is served as a file once it's made
-		if in.Caps.DrawsTextFiles() {
-			forFile.Codec = webVTT
-		}
-	}
 	return forFile, in.subtitle(target, *s, true)
 }
 
@@ -88,8 +77,10 @@ func (in Input) subtitle(play Mode, s SubtitleSource, selected bool) TrackDecisi
 		return deliver(External, codecOf(media.ASS), "")
 	case f == media.ASS && !s.OwnFile && ready:
 		return newPlay(why, unmet) // styled, on a client that doesn't draw it
-	case f == media.ASS && !s.OwnFile && selected:
+	case f == media.ASS && !s.OwnFile && selected && c.stream:
 		return deliver(Stream, webVTT, ReasonSubtitlePreparing)
+	case f == media.ASS && c.externalASS && selected:
+		return deliver(External, codecOf(media.ASS), "")
 	case f.Text():
 		return in.textSubtitle(t, play, c, ready, why, unmet)
 	case f == media.PGS && c.externalPGS && ready:
@@ -102,8 +93,7 @@ func (in Input) subtitle(play Mode, s SubtitleSource, selected bool) TrackDecisi
 
 // textSubtitle decides a plain text track, or an ASS track a play can't
 // keep styled: a WebVTT rendition of a stream, or a plain text file of its
-// own once it's ready. The selected track can always be carried as plain
-// WebVTT, except in a stream that's ready to burn it in.
+// own once it's ready. A client without a compatible text delivery needs burn-in.
 func (in Input) textSubtitle(t TrackDecision, play Mode, c subtitleCaps, ready bool, why Reason, unmet *Unmet) TrackDecision {
 	deliver := func(d Mode, codec media.Codec, r Reason) TrackDecision {
 		t.Delivery, t.Codec, t.Reason = d, codec, r
@@ -112,7 +102,7 @@ func (in Input) textSubtitle(t TrackDecision, play Mode, c subtitleCaps, ready b
 	switch {
 	case play == Stream && c.stream:
 		return deliver(Stream, webVTT, "")
-	case c.externalText && (ready || t.Selected && play != File):
+	case c.externalText && (ready || t.Selected && (play != File || !c.stream)):
 		return deliver(External, webVTT, "")
 	case !t.Selected && !ready:
 		t.Reason = ReasonSubtitlePreparing
@@ -123,7 +113,7 @@ func (in Input) textSubtitle(t TrackDecision, play Mode, c subtitleCaps, ready b
 		t = deliver(Stream, webVTT, why)
 		t.Unmet = unmet
 		return t
-	case play == File || !ready:
+	case play == File:
 		return deliver(Stream, webVTT, ReasonSubtitlePreparing)
 	case play == Conversion:
 		return deliver(Stream, webVTT, ReasonSubtitleCodecUnsupported) // carried as a text track of the download's file
@@ -144,7 +134,7 @@ type subtitleCaps struct {
 func (in Input) subtitleCaps(s SubtitleSource) subtitleCaps {
 	c := subtitleCaps{
 		fromFile:     verdict{why: ReasonSubtitleCodecUnsupported},
-		stream:       in.Target == TargetStream && in.Caps.shows(webVTT, Stream),
+		stream:       in.Target == TargetStream && in.Caps.streams() && in.Caps.shows(webVTT, Stream),
 		externalText: in.Caps.DrawsTextFiles(),
 		externalASS:  in.Caps.shows("ass", External) || in.Caps.shows("ssa", External),
 		externalPGS:  in.Caps.shows(pgsCodec, External),

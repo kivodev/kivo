@@ -108,7 +108,7 @@ const (
 func (s *Service) prepareFiles(ctx context.Context, download id.ID, c *mediaplan.Plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
 	if s.deps.Planner.NeedsSubtitleExtraction(ctx, c) {
 		tasks.Progress(ctx, StepExtractSubtitles, 0, 0)
-		if err := s.deps.Planner.PrepareDownloadSubtitles(ctx, c); err != nil {
+		if err := s.deps.Planner.PrepareSubtitles(ctx, c); err != nil {
 			return nil, delivery.RefuseSubtitlesUnavailable, err
 		}
 	}

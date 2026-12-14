@@ -319,9 +319,9 @@ func TestDecide(t *testing.T) {
 		{"extracted embedded SubRip where the iPhone app would play the file: a remux carries it",
 			Input{Caps: noExternal(safari), Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
 			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
-		{"embedded SubRip burned in on request, not extracted yet: in the stream",
+		{"burn requested before extraction: prepare on demand",
 			Input{Caps: androidTV, Settings: Settings{BurnSubtitles: true}, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonBurnSubtitlesEnabled, audioWhy: ReasonBurnSubtitlesEnabled, playable: true}},
 		{"embedded SubRip burned in on request once extracted",
 			Input{Caps: androidTV, Settings: Settings{BurnSubtitles: true}, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
 			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonBurnSubtitlesEnabled, audioWhy: ReasonBurnSubtitlesEnabled, playable: true}},
@@ -358,9 +358,9 @@ func TestDecide(t *testing.T) {
 		{"a fallback burns in prepared ASS the client would draw",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "ass"))}},
 			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Burn, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
-		{"a fallback with SubRip not extracted yet: in the stream",
+		{"a fallback with SubRip not extracted yet: prepare for burning",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Stream, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Burn, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
 		{"a fallback on a client without HLS: not playable",
 			Input{Caps: noHLS(assTV), Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
 			want{}},
@@ -430,9 +430,9 @@ func TestDecide(t *testing.T) {
 		{"a dialogue boost on audio transcoded anyway keeps its reason",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true, Remuxable: true}},
 			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
-		{"a dialogue boost without a keyframe index: the video encoded too",
+		{"boost alone never forces a video transcode",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: Stream, video: Transcode, audio: Transcode, videoWhy: ReasonKeyframeIndexMissing, audioWhy: ReasonDialogueBoost, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"a dialogue boost on a book: ignored",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Audio: audio("aac", 2), DefaultAudio: true}},
 			want{delivery: File, audio: DirectPlay, playable: true}},
@@ -855,7 +855,10 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 		in.Fallback = true
 		d := decided(in)
 		// This test uses the CPU encoder, which only produces H.264.
-		if !slices.ContainsFunc(in.Caps.Video, func(e VideoEntry) bool { return isFor(e, media.H264, Stream) }) {
+		hasAudio := slices.ContainsFunc(in.Caps.Audio, func(e AudioEntry) bool {
+			return isFor(e, media.AAC, Stream) || isFor(e, media.AC3, Stream) || isFor(e, media.EAC3, Stream)
+		})
+		if !hasAudio || !slices.ContainsFunc(in.Caps.Video, func(e VideoEntry) bool { return isFor(e, media.H264, Stream) }) {
 			if d.Playable || d.Refusal != RefuseFileUnplayable {
 				t.Fatalf("unsupported CPU fallback: %+v", d)
 			}
@@ -871,11 +874,8 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 			was, _ := before.Selected(tr.Type)
 			switch {
 			case tr.Type == "subtitle":
-				// The subtitle is burned in, or carried in the stream while
-				// an embedded text track to burn in is extracted.
-				sub := in.Source.Subtitle
-				if tr.Delivery != Burn && (tr.Delivery != Stream || sub.Prepared || sub.Codec == pgsCodec) {
-					t.Fatalf("a fallback's subtitle: %+v for %+v", tr, sub)
+				if tr.Delivery != Burn {
+					t.Fatalf("fallback subtitle: %+v", tr)
 				}
 			case tr.Method() != Transcode:
 				t.Fatalf("a fallback's %s: %s", tr.Type, tr.Method())
@@ -912,5 +912,43 @@ func TestAudioTarget(t *testing.T) {
 		if got := in.audioTarget(c.src); *got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, *got, c.want)
 		}
+	}
+}
+
+func TestAudioOutputMustFitDecoder(t *testing.T) {
+	for _, e := range []AudioEntry{{Codec: "opus", MaxChannels: 2}, {Codec: "aac", MaxChannels: 2, MaxSampleRate: 44100}, {Codec: "aac", MaxChannels: 6, Profiles: []string{"HE-AAC"}}} {
+		caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264"}}, []AudioEntry{e})
+		in := Input{Caps: caps, Source: Source{Container: "mkv", Video: h264(), Audio: audio("dts", 6), Remuxable: true}}
+		if d := decided(in); d.Playable {
+			t.Errorf("unsupported audio %+v: %+v", e, d)
+		}
+		in.Caps.Audio = append(in.Caps.Audio, AudioEntry{Codec: "aac", MaxChannels: 2, Delivery: []Mode{Stream}})
+		if a, ok := decided(in).Selected(media.Audio); !ok || a.Audio.Channels != 2 {
+			t.Errorf("want compatible stereo, got %+v", a)
+		}
+	}
+}
+func TestBudgetUsesDeliveredAudio(t *testing.T) {
+	for _, boost := range []bool{true, false} {
+		a := audio("aac", 2)
+		a.Bitrate = 640000
+		d := decided(Input{Caps: browser, DialogueBoost: boost, Fallback: !boost, Limit: Limit{MaxBitrate: 720000, Reason: ReasonClientQualityLimit}, Source: Source{Video: h264(), Audio: a, Bitrate: 18000000}})
+		v, _ := d.Selected(media.Video)
+		if v.Video == nil || v.Video.Bitrate != 592000 {
+			t.Fatalf("boost %v: %+v", boost, v.Video)
+		}
+	}
+}
+
+func TestSubtitlesNeedAnAdvertisedDelivery(t *testing.T) {
+	caps := browser
+	caps.Subtitles = nil
+	in := Input{Caps: caps, Source: Source{Container: "mp4", Video: h264(), Subtitle: sub(2, "subrip"), Remuxable: true}}
+	if d := decided(in); !d.BurnedIn() {
+		t.Fatalf("want burn-in without subtitle support: %+v", d)
+	}
+	in.Caps = noHLS(caps)
+	if d := decided(in); d.Playable {
+		t.Fatalf("no subtitle delivery or encoder: %+v", d)
 	}
 }

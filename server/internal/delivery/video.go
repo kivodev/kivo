@@ -7,13 +7,17 @@ import (
 	"github.com/mmcdole/kivo/internal/media"
 )
 
-func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
+func (in Input) canCopyVideo(judged verdict) bool {
+	return judged.ok && (in.Target == TargetFile || in.Source.Remuxable) && slices.Contains(hlsVideo, in.Source.Video.Codec)
+}
+
+func (in Input) decideVideo(judged, direct verdict, burnIn bool, audioBitrate int) TrackDecision {
 	v := in.Source.Video
 	t := TrackDecision{Type: media.Video, Track: v.ID, Index: v.Index, Selected: true, Delivery: Stream}
 	switch {
 	case judged.ok && !in.Source.Remuxable && in.Target == TargetStream: // a conversion copies the whole file, so it needs no segments
 		t.Reason = ReasonKeyframeIndexMissing
-	case judged.ok && slices.Contains(hlsVideo, v.Codec):
+	case in.canCopyVideo(judged):
 		t.Reason, t.Unmet = direct.why, direct.unmet
 		t.Video = &media.VideoRendition{Codec: media.Copy}
 		if v.DolbyVisionProfile == 7 {
@@ -26,7 +30,7 @@ func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
 	default:
 		t.Reason, t.Unmet = judged.why, judged.unmet
 	}
-	t.Video = in.videoTarget(burnIn)
+	t.Video = in.videoTarget(burnIn, audioBitrate)
 	if t.Video != nil {
 		t.Codec = t.Video.Codec
 	}
@@ -63,22 +67,22 @@ const maxTranscodeHeight = 1080
 // videoTarget prefers HEVC when the server can encode it, then H.264.
 // Each decoder entry stands alone. Prefer the largest picture that fits
 // one entry, then the highest bitrate and frame rate for that picture.
-func (in Input) videoTarget(burnIn bool) *media.VideoRendition {
+func (in Input) videoTarget(burnIn bool, audioBitrate int) *media.VideoRendition {
 	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, in.Source.Video.HDR(), burnIn) }) {
-		if r := in.bestRendition(media.HEVC); r != nil {
+		if r := in.bestRendition(media.HEVC, audioBitrate); r != nil {
 			return r
 		}
 	}
-	return in.bestRendition(media.H264)
+	return in.bestRendition(media.H264, audioBitrate)
 }
 
-func (in Input) bestRendition(codec media.Codec) *media.VideoRendition {
+func (in Input) bestRendition(codec media.Codec, audioBitrate int) *media.VideoRendition {
 	var best *media.VideoRendition
 	for _, e := range in.Caps.Video {
 		if !isFor(e, codec, in.targetDelivery()) {
 			continue
 		}
-		r := in.rendition(e, codec)
+		r := in.rendition(e, codec, audioBitrate)
 		if r != nil && (best == nil || betterVideo(r, best)) {
 			best = r
 		}
@@ -98,7 +102,7 @@ func betterVideo(a, b *media.VideoRendition) bool {
 }
 
 // rendition builds one output and checks it against the same decoder entry.
-func (in Input) rendition(e VideoEntry, codec media.Codec) *media.VideoRendition {
+func (in Input) rendition(e VideoEntry, codec media.Codec, audioBitrate int) *media.VideoRendition {
 	v := in.Source.Video
 	out := in.encodedPicture(e, codec)
 	if out.Width == 0 || out.Height == 0 {
@@ -107,7 +111,7 @@ func (in Input) rendition(e VideoEntry, codec media.Codec) *media.VideoRendition
 	bitrate := out.Bitrate
 	// A stream cap includes audio. A download quality caps video alone.
 	if cap := in.Limit.MaxBitrate; cap > 0 {
-		bitrate = min(bitrate, max(cap-in.AudioBitrate(), minVideoBitrate))
+		bitrate = min(bitrate, max(cap-audioBitrate, minVideoBitrate))
 	}
 	bitrate = lowestLimit(bitrate, e.MaxBitrate, in.Quality.Bitrate)
 	vc := videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: bitrate}

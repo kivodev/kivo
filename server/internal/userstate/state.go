@@ -186,13 +186,13 @@ func (s *Service) sameEdition(ctx context.Context, saved, version id.ID) (bool, 
 }
 
 // LastVersion returns the version a user last played of a work, or zero if
-// none. The version may be gone.
-func (s *Service) LastVersion(ctx context.Context, user, work id.ID) (id.ID, error) {
+// none, and whether it has a resume position. The version may be gone.
+func (s *Service) LastVersion(ctx context.Context, user, work id.ID) (id.ID, bool, error) {
 	st, err := s.q.GetState(ctx, dbq.GetStateParams{UserID: user, WorkID: work})
 	if errors.Is(err, sql.ErrNoRows) {
-		return id.ID{}, nil
+		return id.ID{}, false, nil
 	}
-	return st.VersionID, err
+	return st.VersionID, st.Resumable, err
 }
 
 // TrackChoice is the audio and subtitle tracks a user last chose for a

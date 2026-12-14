@@ -25,18 +25,19 @@ import (
 
 // StartRequest is a request to play a work.
 type StartRequest struct {
-	Work          id.ID
-	Version       id.ID          // zero means the chosen track's version, else the work's default version
-	Position      *time.Duration // nil means the resume position
-	AudioTrack    *id.ID         // nil means choose by preference
-	SubtitleTrack *id.ID         // nil means choose by preference; the zero ID means off
-	Caps          delivery.Capabilities
-	Settings      delivery.Settings
-	Quality       Quality     // the client's quality setting
-	RemoteQuality *Quality    // the client's separate setting for remote viewing, if it has one
-	DialogueBoost bool        // whether the client requested dialogue boost
-	Device        auth.Device // the app and device that asked, as its request identified them
-	ClientIP      netip.Addr
+	Work           id.ID
+	Version        id.ID          // zero means the chosen track's version, else the work's default version
+	Position       *time.Duration // nil means the resume position
+	AudioTrack     *id.ID         // nil means choose by preference
+	SubtitleTrack  *id.ID         // nil means choose by preference; the zero ID means off
+	RememberTracks []string       // nil remembers all supplied choices, empty preserves preferences
+	Caps           delivery.Capabilities
+	Settings       delivery.Settings
+	Quality        Quality     // the client's quality setting
+	RemoteQuality  *Quality    // the client's separate setting for remote viewing, if it has one
+	DialogueBoost  bool        // whether the client requested dialogue boost
+	Device         auth.Device // the app and device that asked, as its request identified them
+	ClientIP       netip.Addr
 }
 
 // Quality is the quality a client asks for.
@@ -169,7 +170,13 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
 		// A fallback reuses the failed play's tracks, so only a new play can change preferences.
-		pick := mediaplan.TrackPick{Audio: r.AudioTrack, Subtitle: r.SubtitleTrack}
+		var pick mediaplan.TrackPick
+		if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "audio") {
+			pick.Audio = r.AudioTrack
+		}
+		if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "subtitle") {
+			pick.Subtitle = r.SubtitleTrack
+		}
 		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, pick)
 		s.recordStart(ctx, pl)
 	}
@@ -256,6 +263,17 @@ func (s *Service) open(ctx context.Context, pl *play) error {
 		return nil
 	}
 	tc, err := s.deps.Planner.OpenStream(ctx, pl.Plan, pl.start)
+	// A stream opened only for boost may fail, for example on a full
+	// transcode volume. The original file needs no streaming resources.
+	if err != nil && ctx.Err() == nil && pl.Decision.DialogueBoost != nil && pl.Decision.DialogueBoost.Enabled {
+		plain := pl.Input
+		plain.DialogueBoost = false
+		if d := delivery.Decide(plain); d.Delivery == delivery.File {
+			d.DialogueBoost = nil
+			pl.Input, pl.Decision = plain, d
+			return nil
+		}
+	}
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
 		return &mediaplan.RefusedError{Err: ErrTranscodeBusy, Reason: delivery.RefuseStorageFull}
@@ -352,17 +370,14 @@ func (pl *play) infoLocked() Play {
 }
 
 // bitrate is the play's stream bitrate. For a video transcode it's the
-// target plus any transcoded audio. Otherwise it's the source's bitrate.
+// target plus delivered audio. Otherwise it's the source's bitrate.
 func (pl *play) bitrate() int {
 	v, ok := pl.Decision.Selected(media.Video)
 	if !ok || !v.Transcoded() {
 		return pl.Input.Source.Bitrate
 	}
-	b := v.Video.Bitrate
-	if a, ok := pl.Decision.Selected(media.Audio); ok && a.Transcoded() {
-		b += a.Audio.Bitrate
-	}
-	return b
+	return v.Video.Bitrate + pl.Decision.AudioBitrate
+
 }
 
 // logStart logs a play's decision. The play ID is a credential, so it's

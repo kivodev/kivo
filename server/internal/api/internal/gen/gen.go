@@ -3755,9 +3755,9 @@ type PlayCreate struct {
 	// refusing the request, and drops an entry left with no delivery.
 	Capabilities Capabilities `json:"capabilities"`
 
-	// DialogueBoost Boost dialogue: the audio is encoded to AAC with the centre
-	// channel raised and loud passages compressed, and the video is
-	// copied. Default false. A play that can't boost its dialogue
+	// DialogueBoost Raise the centre channel and compress loud passages when encoding
+	// audio. Boost alone never requires video encoding. Default false.
+	// A play that can't boost its dialogue
 	// ignores it; `PlayStarted.dialogueBoost` says what the play does.
 	DialogueBoost *bool `json:"dialogueBoost,omitempty"`
 
@@ -3765,6 +3765,11 @@ type PlayCreate struct {
 	// position, or the beginning when the version is of another
 	// edition than the one the position is on.
 	PositionMs *int `json:"positionMs,omitempty"`
+
+	// RememberTracks Which supplied choices to remember for the series (`audio`, `subtitle`).
+	// Omit for all supplied choices. Send an empty list when resuming
+	// with the current tracks after a quality or playback setting change.
+	RememberTracks *[]string `json:"rememberTracks,omitempty"`
 
 	// Settings The client's playback settings, kept on the client.
 	Settings *PlaybackSettings `json:"settings,omitempty"`
@@ -3776,9 +3781,9 @@ type PlayCreate struct {
 	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
 
 	// VersionID Play this version. Default the version a chosen audio or
-	// subtitle track belongs to; else the version the user last
-	// played (`UserState.versionId`), while the work's `versions`
-	// list it; else the first of them.
+	// subtitle track belongs to. Otherwise prefer the last played version
+	// when resuming. Within the same edition, try playable alternatives
+	// and prefer one that avoids video transcoding.
 	VersionID *ID `json:"versionId,omitempty"`
 
 	// WorkID A UUIDv7.

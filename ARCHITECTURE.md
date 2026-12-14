@@ -86,7 +86,7 @@ The main components:
 - **`media`** is the typed interface to media work: probing, keyframe indexes, artwork re-encoding, transcodes and conversions. Its `ffmpeg` subpackage turns those requests into command lines and its `container` subpackage parses MP4 and Matroska.
 - **`transcode`** writes HLS playlists, runs one ffmpeg job per play, handles seeks, paces jobs and stores segments. It also runs download conversions.
 - **`delivery`** decides how to deliver each track from the source, client capabilities, quality limits and available encoders. It depends only on `media` and `id` inside the server.
-- **`mediaplan`** chooses versions and tracks, remembers series track choices through `userstate`, checks available encoders, coordinates subtitle extraction for downloads and starts transcodes for both live and offline use.
+- **`mediaplan`** chooses versions and tracks, remembers series track choices through `userstate`, checks available encoders, coordinates subtitle extraction and starts transcodes for both live and offline use.
 - **`playback`** runs live plays, enforces stream limits, authorizes media requests and saves progress.
 - **`downloads`** owns the download table and its background tasks. Unfinished downloads stay queued in SQLite. The active worker reports progress and keeps a converted file only when its ready state commits. Neither serving package imports the other in production.
 - **`previews`**, **`subtitles`** and **`markers`** prepare work ahead of time: scrub thumbnails, extracted subtitles and fonts, and intro and credits markers.
@@ -207,7 +207,7 @@ sequenceDiagram
 
 **The capability report.** A client starts a play by reporting what the device can decode, measured on the device: each codec it plays, with ceilings such as profile, level, bit depth, resolution, channels and HDR formats, and whether it works in a whole file, inside an HLS stream, or (for subtitles) as a separate file. The report is facts, never policy. User choices (allow direct play, burn subtitles, quality) travel separately, so a decision can tell "can't" apart from "chose not to".
 
-**Selecting media.** Plays, downloads and download estimates use the same planner in `mediaplan`. A `Selection` identifies the work and any requested version and tracks. A track can select its version. With neither specified, the planner prefers the last version played when available. An omitted subtitle follows preferences, while an explicit zero ID disables subtitles. A queued download keeps its original selections when prepared, even if preferences change.
+**Selecting media.** Plays, downloads and download estimates use the same planner in `mediaplan`. A `Selection` identifies the work and any requested version and tracks. A track can select its version. With neither specified, the planner keeps a playable resume version. Otherwise it prefers the first playable version in the same edition that avoids video encoding. An omitted subtitle follows preferences, while an explicit zero ID disables subtitles. Clients send `rememberTracks` on restarts so that only deliberate track changes update series preferences. A queued download keeps its original selections when prepared, even if preferences change.
 
 **The decision.** The server decides each track separately with `delivery.Decide`, a pure function covered by golden tests. The first rung that works wins:
 
@@ -216,7 +216,7 @@ sequenceDiagram
 3. **Audio transcode.** The video is copied and the audio is transcoded.
 4. **Video transcode.** On a hardware accelerator when one is available and passed its tests, otherwise on the CPU.
 
-Any track that isn't played directly moves the whole play to HLS, and a burned-in subtitle forces a video transcode. The decision also picks default audio and subtitle tracks from the account's and series' preferences, and prefers a compatible alternative track (such as a same-language Dolby track) over transcoding when one exists.
+Any track that isn't played directly moves the whole play to HLS, and a burned-in subtitle forces a video transcode. The planner chooses tracks using account and series preferences. It can substitute compatible same-language audio for direct play while preserving explicit choices, commentary and audio descriptions. The delivery decision checks subtitle requirements and direct play, then chooses audio before budgeting the remaining stream bitrate for video.
 
 Every track carries a reason code for its rung, named for the capability or limit it failed, such as an unsupported codec, a bandwidth limit or a missing keyframe index. Clients word these from the shared display tables, so the player's stream info can say exactly why something is transcoding. A play that can't be made at all is refused with its own code, and clients tell "busy, try later" apart from "not playable".
 
@@ -224,11 +224,11 @@ Every track carries a reason code for its rung, named for the capability or limi
 
 **Fill-to-cap rate control.** A stream's bitrate is a cap it never exceeds: the lowest of the quality the user picked, the account's or server's remote limit for plays from outside the local networks, and a share of measured bandwidth for Auto. Every encoder runs in VBR with the cap as its peak and an average just under it, so a stream fills its budget and stays inside it, the same way on every backend. The quality menu offers a fixed ladder of caps, each labelled with the height a transcode at that cap is sent at.
 
-**Plays and media URLs.** Plays live in memory. The client sends a heartbeat with its position. An HLS play that stops hearing from its client expires after two minutes, stopping its job and saving its last position; a direct-file play leaves active Now Playing and frees its stream-limit slot after two minutes, while keeping a 12-hour dormant lease so paused players can resume or seek without re-creating the session (until explicitly stopped). Media URLs carry the play's random ID rather than a session token. That ID is a narrowly scoped capability: on every request the server resolves the play to its owner and checks current permissions, so revoking access takes effect immediately. If playback fails, the client asks once for a fallback, and the server starts a new play that transcodes everything on the CPU.
+**Plays and media URLs.** Plays live in memory. The client sends a heartbeat with its position. An HLS play that stops hearing from its client expires after two minutes, stopping its job and saving its last position; a direct-file play leaves active Now Playing and frees its stream-limit slot after two minutes, while keeping a 12-hour dormant lease so paused players can resume or seek without re-creating the session (until explicitly stopped). Media URLs carry the play's random ID rather than a session token. That ID is a narrowly scoped capability: on every request the server resolves the play to its owner and checks current permissions, so revoking access takes effect immediately. On a playback failure the client can request a replacement at the same position with the same version and tracks. The replacement encodes video and audio. If hardware encoding failed, it retries on the CPU. A full software transcode has no further fallback.
 
-**Audio.** The server mixes surround down for stereo clients, keeping dialogue audible, and an optional dialogue boost raises the centre channel. Doing both on the server makes them the same on every client.
+**Audio.** The server mixes surround down for stereo clients, keeping dialogue audible, and an optional dialogue boost raises the centre channel. Boost can accompany a video transcode that was already required. It never forces one on its own.
 
-**Subtitles.** Text subtitles go to the client as WebVTT, either as a file or inside the stream. Styled ASS and image-based PGS subtitles are extracted ahead of time, with their fonts, so clients that can draw them get files from the first play, and clients that can't get them burned into the video. A play never waits for extraction: one that finds a track not yet extracted shows it another way.
+**Subtitles.** Text subtitles go to the client as WebVTT, either as a file or inside the stream. Styled ASS and image-based PGS subtitles are extracted ahead of time, with their fonts, so clients that can draw them get files from the first play, and clients that can't get them burned into the video. A stream can carry unprepared text as WebVTT when the client supports it. If the selected track needs extraction for burn-in or external display, playback waits for that extraction.
 
 ### Downloads
 
@@ -238,7 +238,7 @@ The iPhone, iPad and Android phone apps download books, movies and episodes to p
 - **High.** A 1080p conversion aimed at a quality suitable for any screen, keeping surround audio.
 - **Standard.** A smaller 1080p conversion aimed at phone viewing, with stereo audio.
 
-In Core, `Downloads` coordinates the device lifecycle. `DownloadRequests` shares one pending request per server and work across callers. `DownloadSync` reconciles the server queue and recovers missing copies. `DownloadStore` writes each file manifest in a transaction under the same lock used by transfers and availability checks.
+Core requests the estimated version and quality. An unavailable video quality is refused to avoid unexpectedly large transfers. In Core, `Downloads` coordinates the device lifecycle. `DownloadRequests` shares one pending request per server and work across callers. `DownloadSync` reconciles the server queue and recovers missing copies. `DownloadStore` writes each file manifest in a transaction under the same lock used by transfers and availability checks.
 
 For a season or series, Core reads every season before showing a plan. It omits episodes already requested or stored on the device and totals the sizes at each quality available for every remaining playable episode. It submits requests in episode order. An individual refusal leaves later episodes eligible. If the device runs out of space or the server becomes unreachable, Core stops and reports how many requests started, failed or remain unattempted.
 
