@@ -61,7 +61,7 @@ open class PlaysApi : ApiClient {
 
     /**
      * Retry play as transcode
-     * Ends the failed play and starts a new one at &#x60;positionMs&#x60; with the same version and tracks, transcoding everything: nothing played directly or copied, and a selected subtitle burned in rather than drawn by the client. A video transcode that was on an accelerator is on the CPU. Each track&#39;s reason is &#x60;fallback&#x60; unless it already had one. The client plays the returned play, and asks once per play. When the failed play already transcoded everything on the CPU, it ends and there&#39;s nothing else to try: &#x60;409&#x60; with code &#x60;noFallback&#x60;. The new play can be refused as a start is. 
+     * On connection loss, retry the same play first. Check it with a heartbeat and start a new play at the saved position on a 404. Sending &#x60;networkError&#x60; here ends the play and returns &#x60;409&#x60; with code &#x60;noFallback&#x60; unless the server&#39;s transcode job also failed.  Ends the failed play and starts a new one at &#x60;positionMs&#x60; with the same version and tracks, transcoding everything: nothing played directly or copied, and a selected subtitle burned in rather than drawn by the client. A video transcode that was on an accelerator is on the CPU. Each track&#39;s reason is &#x60;fallback&#x60; unless it already had one. The client plays the returned play, and asks once per play. When the failed play already transcoded everything on the CPU, it ends and there&#39;s nothing else to try: &#x60;409&#x60; with code &#x60;noFallback&#x60;. The new play can be refused as a start is.
      * @param id 
      * @param playFallback 
      * @return PlayStarted

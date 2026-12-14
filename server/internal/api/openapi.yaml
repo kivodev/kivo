@@ -2879,7 +2879,12 @@ paths:
     post:
       operationId: fallbackPlay
       summary: Retry play as transcode
-      description: |
+      description: |-
+        On connection loss, retry the same play first. Check it with a
+        heartbeat and start a new play at the saved position on a 404.
+        Sending `networkError` here ends the play and returns `409` with
+        code `noFallback` unless the server's transcode job also failed.
+
         Ends the failed play and starts a new one at `positionMs` with the
         same version and tracks, transcoding everything: nothing played
         directly or copied, and a selected subtitle burned in rather than

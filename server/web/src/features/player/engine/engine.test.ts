@@ -427,7 +427,9 @@ describe("hls.js", () => {
     expect(events.onFailure).not.toHaveBeenCalled();
     networkError();
     expect(fakeHls.loads).toBe(5);
-    expect(events.onFailure).toHaveBeenCalledWith(expect.objectContaining({ code: "networkError" }));
+    expect(events.onFailure).toHaveBeenCalledWith(
+      expect.objectContaining({ code: "networkError", networkRetriesExhausted: true }),
+    );
   });
 
   it("fails at once on an HTTP error status", async () => {
@@ -439,6 +441,7 @@ describe("hls.js", () => {
     expect(fakeHls.loads).toBe(0);
     expect(events.onFailure).toHaveBeenCalledWith({
       code: "networkError",
+      networkRetriesExhausted: true,
       detail: "hls.js networkError fragLoadError (HTTP 404)",
     });
   });
@@ -450,7 +453,7 @@ describe("hls.js", () => {
       await engine;
       networkError({ code: 500 }, false, details);
       expect(events.onFailure).toHaveBeenCalledWith({
-        code: "networkError",
+        code: "mediaSourceError",
         detail: `hls.js networkError ${details} (HTTP 500)`,
       });
     }

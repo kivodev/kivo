@@ -2144,7 +2144,12 @@ export interface paths {
         put?: never;
         /**
          * Retry play as transcode
-         * @description Ends the failed play and starts a new one at `positionMs` with the
+         * @description On connection loss, retry the same play first. Check it with a
+         *     heartbeat and start a new play at the saved position on a 404.
+         *     Sending `networkError` here ends the play and returns `409` with
+         *     code `noFallback` unless the server's transcode job also failed.
+         *
+         *     Ends the failed play and starts a new one at `positionMs` with the
          *     same version and tracks, transcoding everything: nothing played
          *     directly or copied, and a selected subtitle burned in rather than
          *     drawn by the client. A video transcode that was on an accelerator is

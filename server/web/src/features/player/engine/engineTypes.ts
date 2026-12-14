@@ -4,7 +4,12 @@ export type EngineKind = "file" | "avplay" | "hlsjs" | "native";
 
 /** What failed, in the fallback request's codes. */
 export type FailureCode = "mediaDecodeError" | "mediaSourceError" | "networkError" | "unsupported";
-export type EngineFailure = { code: FailureCode; detail: string };
+export type EngineFailure = {
+  code: FailureCode;
+  detail: string;
+  /** The engine has already handled network retries for this load. */
+  networkRetriesExhausted?: true;
+};
 
 export type EngineEvents = {
   /** Loaded at the play's start position, so playback can begin. */
