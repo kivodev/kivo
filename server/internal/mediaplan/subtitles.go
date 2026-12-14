@@ -345,12 +345,16 @@ func (s *Planner) NeedsSubtitleExtraction(ctx context.Context, c *Plan) bool {
 	if s.selectedSubtitleMissing(ctx, c) {
 		return true
 	}
-	f := c.Files[0]
-	waits := slices.ContainsFunc(s.ExternalSubtitles(ctx, c), func(d ExternalSubtitle) bool {
-		_, embedded := embeddedSubtitle(f, d.Track)
-		return embedded && !d.Ready
-	})
-	return waits && !c.styled.ok && !s.extractedAll(ctx, f)
+	// Optional tracks never trigger another extraction after one has completed.
+	if c.styled.ok {
+		return false
+	}
+	for _, track := range s.ExternalSubtitles(ctx, c) {
+		if !track.Ready {
+			return !s.extractedAll(ctx, c.Files[0])
+		}
+	}
+	return false
 }
 
 // PrepareSubtitles refreshes the plan after extraction. Only the
