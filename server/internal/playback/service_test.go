@@ -65,6 +65,16 @@ func newFixture(t *testing.T, free uint64) *fixture {
 	return f
 }
 
+func (f *fixture) useTranscoder(opt transcode.Options) {
+	f.T.Helper()
+	tc, err := transcode.New(transcode.Deps{Media: f.Media, Dir: f.TranscodeDir, Downloads: f.T.TempDir()}, opt)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	f.Transcoder = tc
+	f.svc = New(f.Builder.DB, f.deps())
+}
+
 // deps returns the fixture's services.
 func (f *fixture) deps() Deps {
 	return Deps{
@@ -2105,13 +2115,14 @@ type countingKeys struct {
 	calls    int
 	keys     []media.Keyframe
 	complete bool
+	err      error
 }
 
 func (k *countingKeys) Keyframes(context.Context, string) ([]media.Keyframe, bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.calls++
-	return k.keys, k.complete, nil
+	return k.keys, k.complete, k.err
 }
 
 func (k *countingKeys) reset(keys []media.Keyframe, complete bool) {
@@ -2132,15 +2143,7 @@ func (k *countingKeys) count() int {
 func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	f := newFixture(t, 0)
 	keys := &countingKeys{}
-	tc, err := transcode.New(transcode.Deps{
-		Media: f.Media, Dir: f.TranscodeDir, Downloads: filepath.Join(t.TempDir(), "downloads"),
-	}, transcode.Options{Keys: keys})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.Transcoder = tc
-	f.svc = New(f.Builder.DB, f.deps())
-	t.Cleanup(func() { f.svc.endAll(ctx) })
+	f.useTranscoder(transcode.Options{Keys: keys})
 
 	mp4 := f.Movie("Direct", "mp4", 8_000_000)
 	mkv := f.Movie("Remux", "mkv", 8_000_000)
@@ -2339,21 +2342,35 @@ func TestCancelledRemuxIsNotPublished(t *testing.T) {
 	f := newFixture(t, 0)
 	start, cancel := context.WithCancel(ctx)
 	defer cancel()
-	tc, err := transcode.New(transcode.Deps{Media: f.Media, Dir: f.TranscodeDir, Downloads: t.TempDir()}, transcode.Options{
+	f.useTranscoder(transcode.Options{
 		Keys: plantest.Every2s{}, Free: func(string) (uint64, error) { cancel(); return 1 << 40, nil },
 	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.Transcoder = tc
-	f.svc = New(f.Builder.DB, f.deps())
-	t.Cleanup(func() { f.svc.endAll(ctx) })
 	m := f.Movie("Remux", "mkv", 8_000_000)
-	_, err = f.svc.Start(start, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan})
+	_, err := f.svc.Start(start, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan})
 	if !errors.Is(err, context.Canceled) || len(f.svc.Plays()) != 0 {
 		t.Fatalf("cancelled start: %v, plays %d", err, len(f.svc.Plays()))
 	}
 	if dirs, err := os.ReadDir(f.TranscodeDir); err != nil || len(dirs) != 0 {
 		t.Fatalf("orphaned stream: %v %v", dirs, err)
+	}
+}
+
+func TestUnreadableRemuxOnlyRefusesThatVersion(t *testing.T) {
+	f := newFixture(t, 0)
+	f.useTranscoder(transcode.Options{Keys: &countingKeys{err: media.ErrSourceUnreadable}})
+	m := f.Movie("Heat", "mkv", 8_000_000)
+	other := f.Builder.File(f.Folder, "Heat 720p.mp4")
+	version := f.Builder.Version([]id.ID{other}, m.Work)
+	f.ProbeWith(other, "mp4", 2*time.Hour, 2_000_000,
+		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Width: 1280, Height: 720, BitDepth: 8},
+		media.Track{Index: 1, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true})
+	r := StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan}
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	if err != nil || s.Version != version {
+		t.Fatalf("automatic: %v %v", s.Version, err)
+	}
+	r.Version = m.Version
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, r); !errors.Is(err, mediaplan.ErrNotPlayable) {
+		t.Fatalf("explicit: %v", err)
 	}
 }

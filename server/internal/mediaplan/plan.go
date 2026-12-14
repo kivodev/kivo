@@ -252,7 +252,9 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 		f := c.Files[0]
 		c.keyframes, err = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
 		if errors.Is(err, media.ErrSourceUnreadable) {
-			return nil, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseTranscodeFailed}
+			// Other copies of this edition may still be readable.
+			c.Decision = delivery.Decision{Refusal: delivery.RefuseTranscodeFailed}
+			return c, nil
 		}
 		if err != nil {
 			return nil, err
