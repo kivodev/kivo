@@ -100,10 +100,10 @@ end sub
 sub shape()
     if m.tab = "titles" and m.kind = KivoApi.LibraryKind.videos
         m.grid.numColumns = 3
-        m.grid.itemSize = [532, 379]
+        m.grid.itemSize = [532, 345]
     else
         m.grid.numColumns = 6
-        m.grid.itemSize = [232, 428]
+        if m.tab = "titles" then m.grid.itemSize = [232, 394] else m.grid.itemSize = [232, 428]
     end if
 end sub
 

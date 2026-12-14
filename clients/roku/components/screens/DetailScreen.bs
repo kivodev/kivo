@@ -53,7 +53,7 @@ sub init()
     ' A movie's picks, which apply to its next play only.
     m.choice = {}
     m.tasks = {}
-    ' Watchlist, for the page's button: the list every user has.
+    ' The built-in Watchlist supplies the title menu action.
     m.myListId = invalid
     m.tasks.lists = Kivo.send(KivoApi.listLists(), "onLists")
     m.top.ObserveField("params", "load")
@@ -95,7 +95,6 @@ sub onLists(event as object)
     for each list in answer.items
         if list.builtIn = true then m.myListId = list.id
     end for
-    if shownWork() <> invalid then showActions(shownWork())
 end sub
 
 sub onWork(event as object)
@@ -137,19 +136,19 @@ sub onWork(event as object)
     if first then takeFocus()
 end sub
 
-' The hero: an episode's series over its title, the title (a movie's with
-' its edition), the details line, Play or Resume with the time, Play from
-' beginning, Audio & Subtitles, Watchlist and Watched; "This file is
-' missing" in Play's place when no version can play. A series' Play is
-' its Next Up, "Play S1 E2", with what it plays under the buttons.
+' Only episodes need a second title above the main one.
 sub show(work as KivoApi.WorkDetail)
-    kinds = { movie: "MOVIE", series: "SERIES", video: "VIDEO", episode: "EPISODE", extra: "EXTRA" }
-    m.eyebrow.text = kinds[work.kind]
-    if work.episode <> invalid and work.episode.seriesTitle <> invalid then m.eyebrow.text = work.episode.seriesTitle
+    top = 68
+    m.eyebrow.text = ""
+    if work.episode <> invalid and work.episode.seriesTitle <> invalid
+        m.eyebrow.text = work.episode.seriesTitle
+        top = 96
+    end if
+    m.title.translation = [96, top]
     title = work.title
     if work.movie <> invalid and work.movie.edition <> invalid and work.movie.edition <> "" then title = title + " · " + work.movie.edition
     m.title.text = title
-    y = 96 + m.title.BoundingRect().height + 16
+    y = top + m.title.BoundingRect().height + 16
     m.details.translation = [96, y]
     m.overview.translation = [96, y + 56]
     m.details.text = details(work).Join(" · ")
@@ -164,7 +163,7 @@ end sub
 sub updateHint()
     m.hint.visible = shownWork() <> invalid and m.problem.text = ""
     m.hint.text = "* Options"
-    if m.rows.visible then m.hint.text = "Left to browse     * Options"
+    if m.rows.visible then m.hint.text = "Down to browse     * Options"
     if m.inRows then m.hint.text = "Play to watch     * Options"
 end sub
 
@@ -182,7 +181,6 @@ sub showActions(work as KivoApi.WorkDetail)
             label = "Play S" + target.episode.seasonNumber.ToStr() + " E" + target.episode.number.ToStr()
         end if
         choices.Push({ id: "play", label: label })
-        if resume then choices.Push({ id: "restart", label: "Play from beginning" })
         if target.id <> work.id
             ' What the button plays: "S3 · E4 · Reload · 30 min left".
             line = [KivoUi.episodeCode(target.episode), target.title]
@@ -196,16 +194,9 @@ sub showActions(work as KivoApi.WorkDetail)
     if m.seasons.Count() > 0
         choices.Push({ id: "season", label: "Choose season" })
     end if
-    if m.myListId <> invalid
-        label = "Add to Watchlist"
-        if onMyList(work) then label = "Remove from Watchlist"
-        choices.Push({ id: "watchlist", label: label })
-    end if
-    label = "Mark as watched"
-    if played(work) then label = "Mark as unwatched"
-    choices.Push({ id: "watched", label: label })
+    if choices.Count() = 0 then choices.Push({ id: "more", label: "Options" })
     KivoUi.actions(m.actions, choices)
-    m.panel.height = 30 + choices.Count() * 82
+    m.panel.height = 16 + choices.Count() * 82
     m.panel.visible = true
     updateHint()
 end sub
@@ -374,8 +365,7 @@ sub showRows()
             item = shelf.GetChild(i)
             episode = m.episodes[i]
             item.title = episode.title
-            item.caption = KivoUi.duration(episode.durationMs)
-            if item.positionMs > 0 and episode.durationMs <> invalid then item.caption = KivoUi.timeLeft(episode.durationMs - item.positionMs)
+            item.caption = ""
         end for
         root.AppendChild(shelf)
     end if
@@ -428,32 +418,8 @@ sub onAction()
         openMenu()
         return
     end if
-    if action = "watchlist"
-        if onMyList(shownWork())
-            m.tasks.mark = Kivo.send(KivoApi.removeListWork(m.myListId, shownWork().id), "onMarked")
-        else
-            m.tasks.mark = Kivo.send(KivoApi.addListWork(m.myListId, { workId: shownWork().id }), "onMarked")
-        end if
-        return
-    end if
-    if action = "watched"
-        ' A series asks before marking its unplayed episodes watched.
-        count = 0
-        if shownWork().series <> invalid and shownWork().series.unplayedCount <> invalid then count = shownWork().series.unplayedCount
-        if not played(shownWork()) and shownWork().kind = KivoApi.WorkKind.series and count > 1
-            m.menuPage = "confirm"
-            m.menu.title = "Mark " + count.ToStr() + " episodes as watched?"
-            m.menu.note = ""
-            m.menu.checkedId = ""
-            m.menu.items = [{ id: "no", label: "Cancel" }, { id: "yes", label: "Mark as watched" }]
-            m.menu.visible = true
-            m.menu.callFunc("focus")
-            return
-        end if
-        setPlayed(not played(shownWork()))
-        return
-    end if
-    playWork(action = "restart")
+    if action = "more" then openMore()
+    if action = "play" then playWork(false)
 end sub
 
 sub playWork(fromStart as boolean)
@@ -638,7 +604,7 @@ sub closeMenu()
     takeFocus()
 end sub
 
-' Star opens destinations for the title or actions for the focused card.
+' Star acts on the title or the focused shelf card.
 sub openMore()
     if m.rows.IsInFocusChain() and m.rows.content <> invalid
         at = m.rows.rowItemFocused
@@ -650,11 +616,21 @@ sub openMore()
         return
     end if
     items = []
-    if shownWork().episode <> invalid and shownWork().episode.seriesId <> invalid then items.Push({ id: "series", label: "Go to series" })
-    if shownWork().libraryId <> invalid then items.Push({ id: "library", label: "Go to library" })
-    if items.Count() = 0 then return
+    work = shownWork()
+    target = playTarget(work)
+    if target <> invalid and target.positionMs <> invalid and target.positionMs > 0 then items.Push({ id: "restart", label: "Play from beginning" })
+    if m.myListId <> invalid
+        label = "Add to Watchlist"
+        if onMyList(work) then label = "Remove from Watchlist"
+        items.Push({ id: "watchlist", label: label })
+    end if
+    label = "Mark as watched"
+    if played(work) then label = "Mark as unwatched"
+    items.Push({ id: "watched", label: label })
+    if work.episode <> invalid and work.episode.seriesId <> invalid then items.Push({ id: "series", label: "Go to series" })
+    if work.libraryId <> invalid then items.Push({ id: "library", label: "Go to library" })
     m.menuPage = "more"
-    m.menu.title = shownWork().title
+    m.menu.title = work.title
     m.menu.note = ""
     m.menu.checkedId = ""
     m.menu.items = items
@@ -665,7 +641,34 @@ end sub
 sub onMoreChosen(id as string)
     page = m.menuPage
     closeMenu()
-    if page = "confirm"
+    if id = "watchlist"
+        if onMyList(shownWork())
+            m.tasks.mark = Kivo.send(KivoApi.removeListWork(m.myListId, shownWork().id), "onMarked")
+        else
+            m.tasks.mark = Kivo.send(KivoApi.addListWork(m.myListId, { workId: shownWork().id }), "onMarked")
+        end if
+        return
+    end if
+    if id = "watched"
+        ' A series asks before marking its unplayed episodes watched.
+        count = 0
+        if shownWork().series <> invalid and shownWork().series.unplayedCount <> invalid then count = shownWork().series.unplayedCount
+        if not played(shownWork()) and shownWork().kind = KivoApi.WorkKind.series and count > 1
+            m.menuPage = "confirm"
+            m.menu.title = "Mark " + count.ToStr() + " episodes as watched?"
+            m.menu.note = ""
+            m.menu.checkedId = ""
+            m.menu.items = [{ id: "no", label: "Cancel" }, { id: "yes", label: "Mark as watched" }]
+            m.menu.visible = true
+            m.menu.callFunc("focus")
+            return
+        end if
+        setPlayed(not played(shownWork()))
+        return
+    end if
+    if id = "restart"
+        playWork(true)
+    else if page = "confirm"
         if id = "yes" then setPlayed(true)
     else if id = "series"
         m.top.navigate = { screen: "DetailScreen", params: { id: shownWork().episode.seriesId } }
@@ -710,7 +713,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         playWork(false)
         return true
     end if
-    if (key = "left" or key = "down") and m.actions.IsInFocusChain() and m.rows.visible
+    if key = "down" and m.actions.IsInFocusChain() and m.rows.visible
         m.inRows = true
         updateHint()
         m.rows.SetFocus(true)

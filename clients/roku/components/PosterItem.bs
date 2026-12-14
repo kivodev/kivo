@@ -36,7 +36,9 @@ end sub
 
 sub onSize()
     w = m.top.width
-    h = m.top.height - KivoContent.captionHeight
+    ' The shelf height includes one or two text lines. The art stays 2:3 or 16:9.
+    h = Int(w * 1.5)
+    if m.top.height < w then h = Int(w * 9 / 16 + 0.5)
     m.ground.width = w
     m.ground.height = h
     m.tile.width = w - 32
@@ -60,7 +62,7 @@ sub onContent()
     content = m.top.itemContent
     if content = invalid then return
     w = m.top.width
-    h = m.top.height - KivoContent.captionHeight
+    h = m.art.height
     m.art.visible = content.imageUri <> ""
     m.art.uri = content.imageUri
     ' Without artwork, a titled tile in the placeholder colour, never a broken image.

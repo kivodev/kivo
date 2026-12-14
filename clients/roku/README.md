@@ -13,7 +13,7 @@ It finds the server at a typed address, HTTPS first, as the other apps do, and s
 
 - Home: the rows the TV shows, Continue Watching and a videos library's landscape, a list's ending in See all. Left from a row's first card opens the menu (Search, Home, Lists, the pinned libraries, More libraries, Settings).
 - `*` on a work opens its menu. OK opens details and Play starts available media. The menu offers Play or Resume, Play from beginning, Mark as watched, Remove from the open list or from Continue Watching, Go to series and Go to library.
-- A title's page: the details line, Play or Resume with the time, Play from beginning, Audio & Subtitles (for an episode, a pick is kept for the whole show), Watchlist and Watched, then a season picker and one season of episodes, More like this, Trailers, Cast, Extras and Collections. `*` on the page goes to the series or the library.
+- A title's page keeps Play or Resume and Audio & Subtitles or Choose season above the shelves. Down moves through the actions into the shelves. Press `*` on an action to restart, change Watchlist or watched status, or open the series or library.
 - Libraries: a grid per library that reads a page at a time around the focus, with a summary above it. Press Up from the first row for View options. Switch sections, sort, filter or jump to a letter there. The device remembers the section, sort and filters.
 - Lists, an open list, a collection, a person's page and search, in the Android TV app's order and words.
 - Settings in Android TV's sections: Account (switch account, change server, link a device, sign out), Playback, Audio, Subtitles, Quality, Home rows, Libraries and About.
@@ -51,7 +51,7 @@ python3 scripts/preview.py Detail
 npx --yes --package=brs-node@2.7.3 brs-cli --snapshot build/detail.png build/preview.zip
 ```
 
-Use arrows, Return for OK, Delete for Back, End for Play, Insert for options, Ctrl+S for a snapshot and Ctrl+C to quit. Try `Series`, `Home`, `Library`, `Lists`, `Rows`, `Settings`, `Search`, `Link`, `Server` or `Player` in place of `Detail`. Left from a detail action goes straight to the shelf. Open a related movie and press Back to check focus restoration. On Series choose a different season and verify the episode codes.
+Use arrows, Return for OK, Delete for Back, End for Play, Insert for options, Ctrl+S for a snapshot and Ctrl+C to quit. Try `Series`, `Home`, `Library`, `Lists`, `Rows`, `Settings`, `Search`, `Link`, `Server` or `Player` in place of `Detail`. From the last detail action, press Down for the shelf and Up to return. Open a related movie and press Back to check focus restoration. On Series choose a different season and verify the episode codes.
 
 ```sh
 npm run build:tests

@@ -98,10 +98,11 @@ sub openNav()
     if others > 0 then items.Push({ id: "more", label: "More libraries" })
     items.Push({ id: "settings", label: "Settings" })
     m.nav.title = "Kivo"
+    m.nav.dividers = [3, items.Count() - 1]
     m.nav.checkedId = ""
     m.nav.items = items
     m.nav.visible = true
-    m.nav.callFunc("focus")
+    m.nav.callFunc("focus", 1)
 end sub
 
 sub closeNav()
@@ -143,6 +144,7 @@ end sub
 
 sub closeMore()
     m.more.visible = false
+    m.nav.visible = true
     restoreFocus()
 end sub
 

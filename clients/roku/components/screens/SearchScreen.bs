@@ -104,7 +104,7 @@ sub onResults(event as object)
             end for
         end for
         if works.Count() > 0
-            root.AppendChild(KivoContent.row(group.title, works, group.landscape))
+            root.AppendChild(KivoContent.row(group.title, works, group.landscape, true))
         end if
     end for
     if results.collections.Count() > 0
@@ -162,13 +162,15 @@ function onKeyEvent(key as string, press as boolean) as boolean
         if card <> invalid and card.workId <> "" then m.menu.callFunc("open", card, {})
         return true
     end if
-    if key = "right" and m.keyboard.IsInFocusChain() and (m.rows.visible or m.state.visible and m.state.buttons.Count() > 0)
+    if key = "right" and m.keyboard.IsInFocusChain()
         if m.rows.visible
             m.rows.SetFocus(true)
-        else
-            m.state.callFunc("focus")
+            return true
         end if
-        return true
+        if m.state.visible and m.state.buttons.Count() > 0
+            m.state.callFunc("focus")
+            return true
+        end if
     end if
     if key = "left" and (m.rows.IsInFocusChain() or m.state.IsInFocusChain())
         m.wasInRows = false

@@ -5,9 +5,6 @@ import "pkg:/source/shared/ui.bs"
 ' Works as ContentNodes for the RowLists' cards (components/PosterItem).
 namespace KivoContent
 
-    ' Below a card's artwork, the caption's height.
-    const captionHeight = 80
-
     ' The work kinds the TV shows: no books, which aren't on the TV.
     function tvKinds() as object
         return ["movie", "series", "episode", "season", "video", "extra"]
@@ -41,12 +38,14 @@ namespace KivoContent
 
     ' A row of cards: [works] (WorkSummary list) under [title], drawn as
     ' posters, or as landscape stills when [landscape].
-    function row(title as string, works as KivoApi.WorkSummary[], landscape as boolean) as object
+    function row(title as string, works as KivoApi.WorkSummary[], landscape as boolean, showYear = false as boolean) as object
         node = CreateObject("roSGNode", "ContentNode")
         node.title = title
         node.AddFields({ landscape: landscape })
         for each work in works
-            node.AppendChild(KivoContent.fill(KivoContent.blank(), work, landscape))
+            card = KivoContent.fill(KivoContent.blank(), work, landscape)
+            if showYear and work.year <> invalid and (work.kind = KivoApi.WorkKind.movie or work.kind = KivoApi.WorkKind.series) then card.caption = work.year.ToStr()
+            node.AppendChild(card)
         end for
         return node
     end function
@@ -168,20 +167,12 @@ namespace KivoContent
         return KivoUi.plural(count, "item", "items")
     end function
 
-    ' The line under a card's title, as the Android TV app's: a show's
-    ' years or its new episodes, a season's episodes, an episode's title
-    ' and time left, a movie's time left in progress, else the year.
+    ' Progress appears on the artwork. Reserve the caption for episode context.
     function caption(work as KivoApi.WorkSummary) as string
-        position = invalid
-        if work.userState <> invalid then position = work.userState.positionMs
         added = invalid
         if work.series <> invalid then added = work.series.recentlyAddedCount
         if work.kind = KivoApi.WorkKind.series
             if added <> invalid then return KivoUi.plural(added, "episode", "episodes")
-            last = invalid
-            if work.series <> invalid then last = work.series.lastAirYear
-            if work.year <> invalid and last <> invalid and last <> work.year then return work.year.ToStr() + "–" + last.ToStr()
-            if work.year <> invalid then return work.year.ToStr()
             return ""
         end if
         if work.kind = KivoApi.WorkKind.season
@@ -189,12 +180,7 @@ namespace KivoContent
             if work.season <> invalid and work.season.episodeCount <> invalid then return KivoUi.plural(work.season.episodeCount, "episode", "episodes")
             return ""
         end if
-        if work.kind = KivoApi.WorkKind.episode
-            if position <> invalid and work.durationMs <> invalid then return work.title + " · " + KivoUi.timeLeft(work.durationMs - position)
-            return work.title
-        end if
-        if work.kind = KivoApi.WorkKind.movie and position <> invalid and work.durationMs <> invalid then return KivoUi.timeLeft(work.durationMs - position)
-        if work.year <> invalid then return work.year.ToStr()
+        if work.kind = KivoApi.WorkKind.episode then return work.title
         return ""
     end function
 
@@ -243,14 +229,20 @@ namespace KivoContent
         return { screen: "DetailScreen", params: { id: card.workId } }
     end function
 
-    ' The row decides its shape. All shelves use the same caption and heading space.
+    ' Keep the artwork aligned and reserve a second line only when the shelf uses it.
     sub showRows(rows as object, root as object, position = invalid as dynamic)
         sizes = []
         heights = []
         for i = 0 to root.GetChildCount() - 1
             shelf = root.GetChild(i)
             size = KivoContent.cardSize(shelf.HasField("landscape") and shelf.landscape = true)
-            height = size[1] + KivoContent.captionHeight
+            height = size[1] + 46
+            for j = 0 to shelf.GetChildCount() - 1
+                if shelf.GetChild(j).caption <> ""
+                    height += 34
+                    exit for
+                end if
+            end for
             sizes.Push([size[0], height])
             heights.Push(height + 60)
         end for

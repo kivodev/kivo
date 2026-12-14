@@ -1,6 +1,18 @@
 namespace tests
     @suite("Roku navigation")
     class NavigationTests extends rooibos.BaseTestSuite
+        @describe("card captions")
+        @it("keeps progress on the artwork and adds the release year in search")
+        sub _()
+            movie = { id: "film", kind: "movie", title: "Film", year: 1988, images: {}, durationMs: 1000, userState: { positionMs: 250 } }
+            home = KivoContent.row("Continue Watching", [movie], true).GetChild(0)
+            m.assertEqual(home.caption, "")
+            m.assertEqual(home.progress, 0.25)
+            result = KivoContent.row("Movies", [movie], false, true).GetChild(0)
+            m.assertEqual(result.caption, "1988")
+            m.assertEqual(result.progress, 0.25)
+        end sub
+
         @describe("card destinations")
         @it("OK opens the work, person, collection or full list represented by a card")
         sub _()

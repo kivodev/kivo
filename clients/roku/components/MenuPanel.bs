@@ -16,15 +16,16 @@ sub init()
     end for
 end sub
 
-' The panel's place: 720 pixels along the right edge, or the left.
+' Navigation uses a narrower left panel. Options keep room for long track names.
 sub onSide()
-    x = 1200
-    if m.top.side = "left" then x = 0
-    m.top.FindNode("ground").translation = [x, 0]
-    m.heading.translation = [x + 64, 72]
-    m.noteLabel.translation = [x + 64, 128]
-    m.list.translation = [x + 64, 222]
-    m.radio.translation = [x + 64, 222]
+    if m.top.side <> "left" then return
+    ground = m.top.FindNode("ground")
+    ground.translation = [0, 0]
+    ground.width = 576
+    m.heading.translation = [64, 72]
+    m.noteLabel.translation = [64, 128]
+    m.list.translation = [64, 180]
+    m.list.itemSize = [448, 76]
 end sub
 
 sub onTitle()
@@ -44,6 +45,18 @@ sub onItems()
         node.title = item.label
         if item.id = m.top.checkedId then checked = i
     end for
+    ' Fixed separators only apply when the entire menu fits without scrolling.
+    lines = m.top.FindNode("lines")
+    lines.RemoveChildrenIndex(lines.GetChildCount(), 0)
+    if m.top.dividers <> invalid and root.GetChildCount() <= m.list.numRows
+        for each index in m.top.dividers
+            line = lines.CreateChild("Rectangle")
+            line.color = KivoTokens.Color.border
+            line.width = m.list.itemSize[0]
+            line.height = 2
+            line.translation = [m.list.translation[0], m.list.translation[1] + index * m.list.itemSize[1] - 1]
+        end for
+    end if
     choice = m.top.checkedId <> ""
     m.list.visible = not choice
     m.radio.visible = choice
@@ -60,10 +73,11 @@ sub onItems()
     if m.top.IsInFocusChain() then shown.SetFocus(true)
 end sub
 
-sub focus()
+sub focus(index = -1 as integer)
     if m.radio.visible
         m.radio.SetFocus(true)
     else
+        if index >= 0 then m.list.jumpToItem = index
         m.list.SetFocus(true)
     end if
 end sub

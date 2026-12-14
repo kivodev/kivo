@@ -10,7 +10,7 @@
       showRowLabel="[true]" rowLabelOffset="[[0, 22]]" rowFocusAnimationStyle="floatingFocus"
       vertFocusAnimationStyle="fixedFocus" />
     <MenuPanel id="nav" side="left" visible="false" />
-    <MenuPanel id="more" visible="false" />
+    <MenuPanel id="more" side="left" visible="false" />
     <WorkMenu id="menu" />
   </children>
 </component>

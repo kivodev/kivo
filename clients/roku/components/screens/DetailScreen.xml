@@ -9,9 +9,9 @@
     <Label id="overview" translation="[96, 280]" width="1040" wrap="true" maxLines="3" />
     <Label id="missing" translation="[96, 412]" text="This file is missing" visible="false" />
     <Label id="nextLine" translation="[96, 412]" width="1040" />
-    <Rectangle id="panel" translation="[1164, 56]" width="680" height="440" visible="false" />
-    <LabelList id="actions" translation="[1204, 76]" itemSize="[600, 72]" itemSpacing="[0, 10]"
-      numRows="5" vertFocusAnimationStyle="floatingFocus" />
+    <Rectangle id="panel" translation="[1264, 56]" width="560" height="180" visible="false" />
+    <LabelList id="actions" translation="[1304, 69]" itemSize="[480, 72]" itemSpacing="[0, 10]"
+      numRows="2" vertFocusAnimationStyle="floatingFocus" />
     <Label id="hint" translation="[96, 466]" width="1040" visible="false" />
     <StateView id="state" translation="[96, 228]" visible="false" />
     <Label id="problem" translation="[96, 466]" width="1040" />

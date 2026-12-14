@@ -56,7 +56,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Android TV | Roku | Status | Note |
 | --- | --- | --- | --- |
 | An episode, or a season bundled in Recently Added, goes by its series' title; a movie with its edition, "Blade Runner · Final Cut" | The same | a | |
-| The line under the title: a show's years or new episodes, a season's episodes, an episode's title and time left, a movie's time left in progress, else the year | The same | a | |
+| Movie and show cards use a title and progress bar, with release year in search. Episode titles and episode counts stay visible. | The same | a | |
 | An episode's code as a badge, an unplayed count or a played check, at most one status badge (Identifying, Unmatched), progress along the foot | The same | a | |
 | Without artwork, a titled tile, never a broken image | The same | a | |
 | A long press of OK, or Menu, opens the work's menu: Play or Resume, Play from beginning, Mark as watched or unwatched, Remove from the open manual list, Remove from Continue Watching in that row, Go to series (not on its series' page), Go to library (outside a library) | `*` opens the same menu on every screen with cards | a | `*` for the long press (b); only Home had a short menu before. |
@@ -114,18 +114,18 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | A season opens its series on it | The same | a | |
 | The details line: a movie's year, runtime, ★ rating, content rating and two genres; a series' years ("2016 to 2019"), seasons, rating and content rating; an episode's "S3 · E4 · Feb 4, 2017 · 44m · ★ 8.5 · TV-14" | The same | a | |
 | An episode's series' name over its title | The same | a | As a label; Go to series is in `*`. |
-| Play, or "Resume 12:34", and Play from beginning beside Resume | A vertical action list with Resume and Play from beginning | b | Left jumps straight to the shelf. |
+| Play, or "Resume 12:34", and Play from beginning beside Resume | Play or Resume above the shelf, Play from beginning in `*` | b | Down from the last action enters the shelf. |
 | A series' Play is Next Up, "Play S1 E2", with "S3 · E4 · Reload · 30 min left" under it | The same | a | |
 | "This file is missing" in Play's place when no version can play | The same | a | |
 | Version, Audio and Subtitles pickers; Audio & Subtitles with Automatic heading each column | Audio & Subtitles opens Audio, Subtitles and Version, with Default and "Remembered for this show" | b | One menu panel; it saves a pick for the whole show as the web does (#164). |
 | Search subtitles… in Audio & Subtitles | No | c | Subtitle search isn't done on Roku yet. |
-| Watchlist: Add to Watchlist or Remove from Watchlist | The same | a | Roku added a work to any list from `*` before; Android TV has only Watchlist. |
+| Watchlist: Add to Watchlist or Remove from Watchlist | The same | a | Press `*` on a title action for Watchlist and watched status. |
 | Mark as watched or unwatched; a series asks "Mark 12 episodes as watched?" with Cancel first | The same | a | |
 | ⋯: Go to series for an episode, Go to library | `*` on the hero | a | `*` for ⋯ (b). |
 | Rows: More like this, Trailers (the trailer files in the work's folder, then YouTube's), Cast (actors, up to 20, with their characters), Extras (the others), Collections | The same, without YouTube trailers | a | The order and Cast were different before. YouTube trailers: c, a Roku app can't play them. |
 | A series' seasons as pills over one season's row of episodes, opening on Next Up | Choose season opens a list. Only that season is fetched | b | An explicit season wins over Next Up. |
 | An episode's page has its season's row, opening on it | The same | a | |
-| An episode card: OK on the thumbnail plays it, its text opens its page; the Play keys play it | OK opens its page; Play plays it | b | One stop per card on Roku. Season shelves lead with the episode title and runtime or remaining time. |
+| An episode card: OK on the thumbnail plays it, its text opens its page; the Play keys play it | OK opens its page; Play plays it | b | One stop per card on Roku. Season shelves show the episode title and progress bar. |
 | A hero that holds its place while the page is read, from the card | The page shows once read | c | No skeletons on Roku yet. |
 
 ## The player

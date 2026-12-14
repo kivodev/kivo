@@ -9,6 +9,7 @@
     <field id="title" type="string" onChange="onTitle" />
     <field id="note" type="string" onChange="onTitle" />
     <field id="items" type="array" onChange="onItems" />
+    <field id="dividers" type="array" />
     <field id="checkedId" type="string" />
     <field id="chosen" type="string" alwaysNotify="true" />
     <field id="closed" type="boolean" alwaysNotify="true" />
@@ -19,6 +20,7 @@
     <Rectangle id="ground" translation="[1200, 0]" width="720" height="1080" />
     <Label id="heading" translation="[1264, 72]" width="592" />
     <Label id="noteLabel" translation="[1264, 128]" width="592" wrap="true" maxLines="2" />
+    <Group id="lines" />
     <LabelList id="list" translation="[1264, 222]" itemSize="[592, 76]" numRows="10" vertFocusAnimationStyle="floatingFocus" />
     <RadioButtonList id="radio" translation="[1264, 222]" itemSize="[592, 76]" numRows="10" vertFocusAnimationStyle="floatingFocus" visible="false" />
   </children>
