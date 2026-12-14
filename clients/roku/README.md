@@ -5,7 +5,7 @@ The Roku app: a SceneGraph app in BrighterScript, compiled to the zip a Roku sid
 - `source/generated/api.bs` and `types.bs`, written from `server/internal/api/openapi.yaml` by `make generate` in `server/` (`internal/api/internal/brsgen`); `make check-generated` fails while they're stale. `api.bs` has a function per operation returning the request to send, typed by its query, path and body, an `Answer` function giving a JSON answer as its type, and a `Url` function for an image, stream or subtitle a node fetches itself. `types.bs` has an enum per named string enum and an interface per object schema. The types exist only for the compiler, so any file may import `types.bs` at no cost; compare a field with an enum member (`KivoApi.WorkKind.movie`), never a string.
 - `source/generated/tokens.bs`: the dark theme's colours and the TV type scale and layout, written from `shared/tokens.json` by `./gradlew :tokens:rokuTokens` in `clients/core/`. `:tokens:test` fails while it's stale.
 - `display/`: `shared/display`'s words and language tables, packaged as they are (`bsconfig.json`) and read by `source/shared/display.bs`.
-- `images/`: the channel poster and splash, rendered from `shared/brand` by `shared/brand/render.sh` (needs `rsvg-convert`).
+- `images/` contains the channel poster and splash from `shared/brand/render.sh`. Regenerate the backdrop shade with `rsvg-convert -o images/scrim.png scripts/scrim.svg`.
 
 Roku shares product behavior with the other TV clients. Its remote shortcuts, focus model and native controls are platform-specific. See `PARITY.md` for differences.
 
@@ -43,7 +43,7 @@ The Rooibos tests in `tests/` hold the track words to the shared vectors (`share
 
 ## Preview without hardware
 
-Build first, then run the third-party BrightScript simulator from a terminal. The preview script repackages a separate copy of the compiled app with sample data and stubbed API and probe tasks. Keep the simulator registry ephemeral and use sample input only. The preview deliberately fails playback and uses placeholder artwork.
+Build first, then run the third-party BrightScript simulator from a terminal. The preview script repackages a separate copy of the compiled app with sample data and stubbed API and probe tasks. Keep the simulator registry ephemeral and use sample input only. The preview deliberately fails playback. To see artwork, pass `--art /path/to/sample-art` to the preview script. Use a dedicated folder with a landscape `backdrop.jpg` and portrait JPEG files ending in `.jpg`. Only the preview zip includes those files.
 
 ```sh
 npm run build

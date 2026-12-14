@@ -17,7 +17,6 @@ sub init()
     m.photo = m.top.FindNode("photo")
     m.backdrop = m.top.FindNode("backdrop")
     m.problem = m.top.FindNode("problem")
-    m.top.FindNode("scrim").color = KivoTokens.Color.scrim
     KivoUi.style(m.heading, KivoTokens.TextSize.title, KivoTokens.Color.text, true)
     KivoUi.style(m.overview, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)

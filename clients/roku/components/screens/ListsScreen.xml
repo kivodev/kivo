@@ -6,8 +6,8 @@
     <StateView id="state" translation="[96, 200]" visible="false" />
     <Label id="problem" translation="[96, 1000]" width="1700" />
     <RowList id="rows" translation="[96, 130]" itemComponentName="PosterItem"
-      itemSize="[1728, 500]" numRows="2" rowItemSpacing="[[32, 0]]" itemSpacing="[0, 24]"
-      showRowLabel="[true]" rowLabelOffset="[[0, 12]]" rowFocusAnimationStyle="floatingFocus" />
+      itemSize="[1728, 500]" numRows="2" rowItemSpacing="[[56, 0]]" itemSpacing="[0, 24]"
+      showRowLabel="[true]" rowLabelOffset="[[0, 22]]" rowFocusAnimationStyle="floatingFocus" />
     <WorkMenu id="menu" />
   </children>
 </component>

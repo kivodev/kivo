@@ -2,7 +2,7 @@
 <component name="DetailScreen" extends="KivoScreen">
   <children>
     <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" />
-    <Rectangle id="scrim" width="1920" height="1080" />
+    <Poster uri="pkg:/images/scrim.png" width="1920" height="1080" loadDisplayMode="scaleToFit" />
     <Label id="eyebrow" translation="[96, 56]" width="1040" />
     <Label id="title" translation="[96, 96]" width="1040" wrap="true" maxLines="2" />
     <Label id="details" translation="[96, 226]" width="1040" />
@@ -16,8 +16,8 @@
     <StateView id="state" translation="[96, 228]" visible="false" />
     <Label id="problem" translation="[96, 466]" width="1040" />
     <RowList id="rows" translation="[96, 524]" itemComponentName="PosterItem"
-      itemSize="[1728, 500]" numRows="1" rowItemSpacing="[[32, 0]]" itemSpacing="[0, 24]"
-      showRowLabel="[true]" rowLabelOffset="[[0, 12]]" vertFocusAnimationStyle="fixedFocus"
+      itemSize="[1728, 500]" numRows="1" rowItemSpacing="[[56, 0]]" itemSpacing="[0, 24]"
+      showRowLabel="[true]" rowLabelOffset="[[0, 22]]" vertFocusAnimationStyle="fixedFocus"
       rowFocusAnimationStyle="floatingFocus" visible="false" />
     <MenuPanel id="menu" visible="false" />
     <WorkMenu id="cardMenu" />

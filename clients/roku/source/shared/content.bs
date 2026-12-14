@@ -263,7 +263,7 @@ namespace KivoContent
 
     ' A card's artwork's width and height: six posters across a row, or three stills.
     function cardSize(landscape as boolean) as object
-        if landscape then return [480, 270]
+        if landscape then return [536, 302]
         return [240, 360]
     end function
 

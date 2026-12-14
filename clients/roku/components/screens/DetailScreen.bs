@@ -20,7 +20,7 @@ sub init()
     m.actions = m.top.FindNode("actions")
     KivoUi.styleList(m.actions)
     m.panel = m.top.FindNode("panel")
-    m.panel.color = KivoTokens.Color.playerPanel
+    m.panel.color = KivoTokens.Color.scrim
     m.hint = m.top.FindNode("hint")
     m.inRows = false
     m.missing = m.top.FindNode("missing")
@@ -28,10 +28,9 @@ sub init()
     m.problem = m.top.FindNode("problem")
     m.rows = m.top.FindNode("rows")
     KivoUi.style(m.hint, KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
-    m.top.FindNode("scrim").color = KivoTokens.Color.scrim
-    KivoUi.style(m.eyebrow, KivoTokens.TextSize.base, KivoTokens.Color.textMuted, true)
+    KivoUi.style(m.eyebrow, KivoTokens.TextSize.sm, KivoTokens.Color.accentHover, true)
     KivoUi.style(m.title, KivoTokens.TextSize.title, KivoTokens.Color.text, true)
-    KivoUi.style(m.details, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
+    KivoUi.style(m.details, KivoTokens.TextSize.base, KivoTokens.Color.text)
     KivoUi.style(m.nextLine, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     KivoUi.style(m.overview, KivoTokens.TextSize.base, KivoTokens.Color.text)
     KivoUi.style(m.missing, KivoTokens.TextSize.base, KivoTokens.Color.warning, true)
@@ -144,11 +143,15 @@ end sub
 ' missing" in Play's place when no version can play. A series' Play is
 ' its Next Up, "Play S1 E2", with what it plays under the buttons.
 sub show(work as KivoApi.WorkDetail)
-    m.eyebrow.text = ""
+    kinds = { movie: "MOVIE", series: "SERIES", video: "VIDEO", episode: "EPISODE", extra: "EXTRA" }
+    m.eyebrow.text = kinds[work.kind]
     if work.episode <> invalid and work.episode.seriesTitle <> invalid then m.eyebrow.text = work.episode.seriesTitle
     title = work.title
     if work.movie <> invalid and work.movie.edition <> invalid and work.movie.edition <> "" then title = title + " · " + work.movie.edition
     m.title.text = title
+    y = 96 + m.title.BoundingRect().height + 16
+    m.details.translation = [96, y]
+    m.overview.translation = [96, y + 56]
     m.details.text = details(work).Join(" · ")
     m.overview.text = ""
     if work.overview <> invalid then m.overview.text = work.overview
@@ -365,7 +368,16 @@ sub showRows()
             if season.id = m.seasonId then label = season.label
         end for
         label = label + "  ·  " + KivoUi.plural(m.episodes.Count(), "episode", "episodes")
-        root.AppendChild(KivoContent.row(label, m.episodes, true))
+        shelf = KivoContent.row(label, m.episodes, true)
+        ' The series is already named above the shelf. Lead with the episode instead.
+        for i = 0 to m.episodes.Count() - 1
+            item = shelf.GetChild(i)
+            episode = m.episodes[i]
+            item.title = episode.title
+            item.caption = KivoUi.duration(episode.durationMs)
+            if item.positionMs > 0 and episode.durationMs <> invalid then item.caption = KivoUi.timeLeft(episode.durationMs - item.positionMs)
+        end for
+        root.AppendChild(shelf)
     end if
     similar = shownWork().similar
     if similar <> invalid and similar.Count() > 0 then root.AppendChild(KivoContent.row("More like this", similar, false))

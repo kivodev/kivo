@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180">
+  <defs>
+    <linearGradient id="copy">
+      <stop stop-color="#0d0e12" stop-opacity=".95"/>
+      <stop offset=".36" stop-color="#0d0e12" stop-opacity=".78"/>
+      <stop offset=".58" stop-color="#0d0e12" stop-opacity=".56"/>
+      <stop offset=".8" stop-color="#0d0e12" stop-opacity=".12"/>
+    </linearGradient>
+    <linearGradient id="shelves" x2="0" y2="1">
+      <stop offset=".22" stop-color="#0d0e12" stop-opacity="0"/>
+      <stop offset=".52" stop-color="#0d0e12" stop-opacity=".58"/>
+      <stop offset=".8" stop-color="#0d0e12"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#copy)"/>
+  <rect width="320" height="180" fill="url(#shelves)"/>
+</svg>

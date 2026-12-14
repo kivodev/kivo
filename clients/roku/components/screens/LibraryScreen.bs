@@ -35,6 +35,7 @@ sub init()
     m.cardMenu.ObserveField("closed", "onCardMenuClosed")
     m.tasks = {}
     m.generation = 0
+    m.loaded = false
     m.tab = "titles"
     m.sort = "title"
     m.filters = KivoGrid.emptyFilters()
@@ -42,6 +43,10 @@ sub init()
     m.hasCollections = false
     m.top.ObserveField("params", "start")
 end sub
+
+function canFocusGrid() as boolean
+    return m.top.visible and not m.menu.visible and not m.cardMenu.visible
+end function
 
 sub focus()
     if m.menu.visible
@@ -95,10 +100,10 @@ end sub
 sub shape()
     if m.tab = "titles" and m.kind = KivoApi.LibraryKind.videos
         m.grid.numColumns = 3
-        m.grid.itemSize = [480, 350]
+        m.grid.itemSize = [532, 379]
     else
         m.grid.numColumns = 6
-        m.grid.itemSize = [224, 416]
+        m.grid.itemSize = [232, 428]
     end if
 end sub
 
@@ -166,6 +171,8 @@ end sub
 
 ' Reads the grid again from its first page, keeping the focus where it was.
 sub reload()
+    m.loaded = false
+    m.letters = invalid
     m.problem.text = ""
     m.pages = {}
     m.generation = m.generation + 1
@@ -204,7 +211,7 @@ sub onPage(event as object)
         if task.offset = 0
             m.grid.visible = false
             KivoStates.failed(m.state, response)
-            if not m.menu.visible then m.state.callFunc("focus")
+            if canFocusGrid() then m.state.callFunc("focus")
         end if
         return
     end if
@@ -238,10 +245,10 @@ sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
         m.grid.visible = false
         if m.tab = "titles" and KivoGrid.filtered(m.filters)
             KivoStates.empty(m.state, KivoGrid.emptyFiltered(m.filters, m.kind), "", [{ id: "clearFilters", label: "Clear filters" }])
-            if not m.menu.visible then m.state.callFunc("focus")
+            if canFocusGrid() then m.state.callFunc("focus")
         else
             KivoStates.empty(m.state, "Nothing in this library yet.", "")
-            m.options.SetFocus(true)
+            if canFocusGrid() then m.options.SetFocus(true)
         end if
         return
     end if
@@ -251,7 +258,7 @@ sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
         m.grid.jumpToItem = was
         ensure(was)
     end if
-    if m.top.visible and not m.menu.visible and not m.cardMenu.visible then m.grid.SetFocus(true)
+    if canFocusGrid() then m.grid.SetFocus(true)
 end sub
 
 sub fillPage(offset as integer, items as object)
@@ -274,6 +281,7 @@ end sub
 
 ' The pages of the cards around [index] that aren't read yet.
 sub ensure(index as integer)
+    if not m.loaded then return
     size = KivoGrid.pageSize
     page = Int(index / size) * size
     fetch(page)
@@ -335,6 +343,11 @@ sub chooseOption(id as string)
     else if id = "filter"
         openFilters()
     else if id = "letters"
+        if letterStarts() = invalid
+            openOptions()
+            return
+        end if
+        m.letterGeneration = m.generation
         items = []
         for each letter in letterStarts()
             items.Push({ id: letter.offset.ToStr(), label: letter.letter })
@@ -448,7 +461,9 @@ sub onMenuChosen()
         end if
     else if page = "letters"
         closeMenu()
+        if not m.loaded or m.letterGeneration <> m.generation or m.grid.content = invalid then return
         offset = id.ToInt()
+        if offset < 0 or offset >= m.grid.content.GetChildCount() then return
         m.grid.jumpToItem = offset
         ensure(offset)
         m.grid.SetFocus(true)

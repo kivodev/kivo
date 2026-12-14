@@ -125,7 +125,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Rows: More like this, Trailers (the trailer files in the work's folder, then YouTube's), Cast (actors, up to 20, with their characters), Extras (the others), Collections | The same, without YouTube trailers | a | The order and Cast were different before. YouTube trailers: c, a Roku app can't play them. |
 | A series' seasons as pills over one season's row of episodes, opening on Next Up | Choose season opens a list. Only that season is fetched | b | An explicit season wins over Next Up. |
 | An episode's page has its season's row, opening on it | The same | a | |
-| An episode card: OK on the thumbnail plays it, its text opens its page; the Play keys play it | OK opens its page; Play plays it | b | One stop per card on Roku. |
+| An episode card: OK on the thumbnail plays it, its text opens its page; the Play keys play it | OK opens its page; Play plays it | b | One stop per card on Roku. Season shelves lead with the episode title and runtime or remaining time. |
 | A hero that holds its place while the page is read, from the card | The page shows once read | c | No skeletons on Roku yet. |
 
 ## The player

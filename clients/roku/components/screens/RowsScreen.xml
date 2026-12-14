@@ -2,15 +2,15 @@
 <component name="RowsScreen" extends="KivoScreen">
   <children>
     <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" />
-    <Rectangle id="scrim" width="1920" height="1080" />
+    <Poster uri="pkg:/images/scrim.png" width="1920" height="1080" loadDisplayMode="scaleToFit" />
     <Poster id="photo" translation="[96, 72]" width="160" height="240" loadDisplayMode="scaleToZoom" visible="false" />
     <Label id="heading" translation="[96, 72]" width="1500" wrap="true" maxLines="2" />
     <Label id="overview" translation="[96, 204]" width="1500" wrap="true" maxLines="3" />
     <StateView id="state" translation="[96, 360]" visible="false" />
     <Label id="problem" translation="[96, 1000]" width="1700" />
     <RowList id="rows" translation="[96, 364]" itemComponentName="PosterItem"
-      itemSize="[1728, 500]" numRows="1" rowItemSpacing="[[32, 0]]" itemSpacing="[0, 24]"
-      showRowLabel="[true]" rowLabelOffset="[[0, 12]]" rowFocusAnimationStyle="floatingFocus" />
+      itemSize="[1728, 500]" numRows="1" rowItemSpacing="[[56, 0]]" itemSpacing="[0, 24]"
+      showRowLabel="[true]" rowLabelOffset="[[0, 22]]" rowFocusAnimationStyle="floatingFocus" />
     <WorkMenu id="menu" />
   </children>
 </component>
