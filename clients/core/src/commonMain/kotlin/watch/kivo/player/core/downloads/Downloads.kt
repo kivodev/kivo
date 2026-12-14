@@ -345,7 +345,7 @@ internal class Downloads(
         }
     }
 
-    /** Offline play of a download ended: where it got to goes to the server. */
+    /** Offline play of a download paused or ended: where it got to goes to the server. */
     internal fun played() {
         val s = server.value ?: return
         scope.launch {

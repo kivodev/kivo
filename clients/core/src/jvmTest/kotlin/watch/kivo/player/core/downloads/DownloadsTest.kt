@@ -621,6 +621,30 @@ class DownloadsTest {
     }
 
     @Test
+    fun pausingSendsOfflineProgressOnceEvenWithPeriodicHeartbeats() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val id = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.arriveAll()
+        val plays = h.downloads.offline(id).plays
+        advanceUntilIdle()
+        val path = "/api/v1/works/w1/user-state"
+        val sent = mutableListOf<String>()
+        h.server.on("PATCH", path) {
+            sent += h.server.seen.last().body
+            json(UserState.serializer(), UserState(played = false, positionMs = 90_000))
+        }
+        val paused = watch.kivo.player.api.models.PlayUpdate(positionMs = 90_000, state = "paused")
+        plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        assertEquals(1, sent.size)
+        assertTrue("90000" in sent.single())
+    }
+
+    @Test
     fun theOutboxSendsEachWorksLatestPosition() = runTest {
         val h = Harness(this)
         val sent = mutableListOf<String>()

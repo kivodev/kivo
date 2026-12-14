@@ -29,6 +29,7 @@ class BookPlayback(session: ServerSession) {
     val model: BookPlayerModel = session.session.playback.bookPlayer(engine, engine)
 
     init {
+        engine.onPlay = model::resume
         engine.previous = model::previousChapter
         engine.next = model::nextChapter
         scope.launch {

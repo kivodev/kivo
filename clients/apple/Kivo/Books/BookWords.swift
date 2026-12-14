@@ -15,14 +15,17 @@ enum BookWords {
     }
 
     /// "Chapter 12 · 4 hr 21 min left", under the mini player's title.
-    static func miniLine(_ progress: BookProgress) -> String {
-        "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.app.timeLeft(ms: progress.remainingMs))"
+    static func miniLine(_ progress: BookProgress, speed: Double) -> String {
+        "\(String(localized: "Chapter \(progress.chapterIndex + 1)")) · \(Display.app.timeLeft(ms: progress.listeningTimeMs(speed: speed)))"
     }
 
     /// "Chapter 12 of 56 · 14h 2m left in the book".
-    static func bookLine(_ progress: BookProgress) -> String {
+    static func bookLine(_ progress: BookProgress, speed: Double) -> String {
         let place = String(localized: "Chapter \(progress.chapterIndex + 1) of \(progress.chapterCount)")
-        let left = String(localized: "\(Display.app.runtime(ms: progress.remainingMs)) left in the book")
+        let duration = Display.app.runtime(ms: progress.listeningTimeMs(speed: speed))
+        let left = speed == 1
+            ? String(localized: "\(duration) left in the book")
+            : String(localized: "\(duration) left at \(Self.speed(speed))")
         return "\(place) · \(left)"
     }
 

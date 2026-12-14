@@ -128,13 +128,14 @@ final class BookPlayer {
 
     private func changed(_ next: BookPlayerState) {
         let wasLoaded = loaded
+        let wasIdle = state.player.status == .idle
         state = next
         update(\.loaded, next.workId != nil)
         update(\.work, next.work)
         update(\.playing, next.playing)
         update(\.loading, next.player.status == .loading && next.failure == nil)
         update(\.chapterIndex, next.progress?.chapterIndex)
-        update(\.miniLine, next.failure.map { Display.app.failure(failure: $0) } ?? next.progress.map(BookWords.miniLine))
+        update(\.miniLine, next.failure.map { Display.app.failure(failure: $0) } ?? next.progress.map { BookWords.miniLine($0, speed: next.speed) })
         update(\.fraction, ((next.progress?.fraction ?? 0) * 1000).rounded() / 1000)
         update(\.hasNext, next.progress?.hasNext == true)
         update(\.speed, next.speed)
@@ -143,7 +144,8 @@ final class BookPlayer {
             if wasLoaded { unloaded() }
             return
         }
-        if !wasLoaded { activateAudio() }
+        guard next.player.status != .idle else { return }
+        if wasIdle { activateAudio() }
         if let work = next.work, coverOf != work.id {
             coverOf = work.id
             cover = nil
@@ -170,6 +172,7 @@ final class BookPlayer {
     /// The book stopped, by Stop listening, a video starting or signing out.
     private func unloaded() {
         expanded = false
+        resumeAfterInterruption = false
         artworkTask?.cancel()
         artworkTask = nil
         coverOf = nil
@@ -215,7 +218,10 @@ final class BookPlayer {
             resumeAfterInterruption = playing
         case .ended:
             let options = (note.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt).map(AVAudioSession.InterruptionOptions.init) ?? []
-            if resumeAfterInterruption, options.contains(.shouldResume) { model.resume() }
+            if resumeAfterInterruption, options.contains(.shouldResume),
+               !(state.sleep is SleepState.Expired), state.failure == nil {
+                model.resume()
+            }
             resumeAfterInterruption = false
         @unknown default:
             break

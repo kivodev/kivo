@@ -7,9 +7,17 @@ package watch.kivo.player.core.books
  * spend them; the end of the chapter is measured from the position at the
  * speed playing. Choosing again starts it afresh, and Off stops it, either
  * one undoing a fade under way. The player [tick]s it several times a second
- * while it runs and does what it says.
+ * until it is off, including the short window to repeat it after expiry.
  */
-internal class SleepTimer {
+internal class SleepTimer(private val now: () -> Long) {
+    private var restartDeadlineMs = 0L
+
+    /** Only an explicit Play can reuse a timer. Check the clock even if the app was suspended. */
+    fun restartChoice(): SleepChoice? {
+        val expired = state as? SleepState.Expired ?: return null
+        return expired.choice.takeIf { now() < restartDeadlineMs }
+    }
+
     var state: SleepState = SleepState.Off
         private set
 
@@ -17,14 +25,11 @@ internal class SleepTimer {
     var last: SleepChoice? = null
         private set
 
-    private var remainingMs = 0L
-    private var fading = false
-
     /** Starts the timer afresh. Returns a command when a fade has to be undone. */
     fun set(choice: SleepChoice, chapterLeftMs: Long = 0, speed: Double = 1.0): SleepCommand? {
         val undo = stopFade()
         last = choice
-        remainingMs = when (choice) {
+        val remainingMs = when (choice) {
             is SleepChoice.Minutes -> choice.minutes * 60_000L
             SleepChoice.EndOfChapter -> wallMs(chapterLeftMs, speed)
         }
@@ -34,8 +39,9 @@ internal class SleepTimer {
 
     /** Stops the timer. Returns a command when a fade has to be undone. */
     fun off(): SleepCommand? {
+        val undo = stopFade()
         state = SleepState.Off
-        return stopFade()
+        return undo
     }
 
     /**
@@ -44,32 +50,38 @@ internal class SleepTimer {
      * play at [speed]. Returns what the audio must do now, if anything.
      */
     fun tick(elapsedMs: Long, playing: Boolean, chapterLeftMs: Long = 0, speed: Double = 1.0): SleepCommand? {
-        val running = state as? SleepState.Running ?: return null
-        remainingMs = when (running.choice) {
-            is SleepChoice.Minutes -> if (playing) remainingMs - elapsedMs else remainingMs
+        val running = when (val current = state) {
+            SleepState.Off -> return null
+            is SleepState.Expired -> {
+                val left = restartDeadlineMs - now()
+                state = if (left > 0) current.copy(remainingMs = left) else SleepState.Off
+                return null
+            }
+            is SleepState.Running -> current
+        }
+        val remainingMs = when (running.choice) {
+            is SleepChoice.Minutes -> if (playing) running.remainingMs - elapsedMs else running.remainingMs
             SleepChoice.EndOfChapter -> wallMs(chapterLeftMs, speed)
         }.coerceAtLeast(0)
+        val fading = running.fading
         val command = when {
-            !playing -> if (fading) SleepCommand.RestoreVolume.also { fading = false } else null
+            !playing -> if (fading) SleepCommand.RestoreVolume else null
             remainingMs <= 0 -> SleepCommand.Pause
-            remainingMs <= SLEEP_FADE_MS && !fading -> SleepCommand.FadeOut(remainingMs).also { fading = true }
-            remainingMs > SLEEP_FADE_MS && fading -> SleepCommand.RestoreVolume.also { fading = false }
+            remainingMs <= SLEEP_FADE_MS && !fading -> SleepCommand.FadeOut(remainingMs)
+            remainingMs > SLEEP_FADE_MS && fading -> SleepCommand.RestoreVolume
             else -> null
         }
         state = if (command == SleepCommand.Pause) {
-            fading = false
-            SleepState.Off
+            restartDeadlineMs = now() + RESTART_MS
+            SleepState.Expired(running.choice, RESTART_MS)
         } else {
-            SleepState.Running(running.choice, remainingMs, fading)
+            running.copy(remainingMs = remainingMs, fading = playing && remainingMs <= SLEEP_FADE_MS)
         }
         return command
     }
 
-    private fun stopFade(): SleepCommand? {
-        val undo = if (fading) SleepCommand.RestoreVolume else null
-        fading = false
-        return undo
-    }
+    private fun stopFade(): SleepCommand? =
+        if ((state as? SleepState.Running)?.fading == true) SleepCommand.RestoreVolume else null
 
     private fun wallMs(mediaMs: Long, speed: Double): Long = (mediaMs / speed.coerceAtLeast(0.1)).toLong().coerceAtLeast(0)
 }
@@ -89,6 +101,9 @@ sealed class SleepChoice {
 /** The sleep timer as the Sleep button shows it. */
 sealed class SleepState {
     data object Off : SleepState()
+
+    /** The timer paused this book. Play repeats the choice while the countdown lasts. */
+    data class Expired(val choice: SleepChoice, val remainingMs: Long) : SleepState()
 
     /**
      * Running: about [remainingMs] of listening left, in time on the clock
@@ -112,3 +127,4 @@ internal sealed interface SleepCommand {
 
 /** How long the book fades out before the sleep timer pauses it. */
 internal const val SLEEP_FADE_MS = 10_000L
+private const val RESTART_MS = 15_000L
