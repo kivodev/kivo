@@ -61,7 +61,7 @@ func Decide(in Input) Decision {
 
 func (in Input) directPlay(sub TrackDecision) Decision {
 	src := in.Source
-	d := Decision{Delivery: File, Playable: true}
+	d := Decision{Delivery: File, Playable: true, Bitrate: src.Bitrate}
 	if src.Video != nil {
 		d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
 			Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
@@ -92,19 +92,24 @@ func (in Input) decideTarget(target trackChecks, direct verdict, encoded *media.
 	}
 	d := Decision{Delivery: in.targetMode(), Playable: true}
 	var audio TrackDecision
+	var audioBitrate int
 	if src.Audio != nil {
 		audio = in.decideAudio(target.audio, direct, encoded)
 		if audio.Audio == nil {
 			return Decision{Refusal: RefuseFileUnplayable, Unmet: target.audio.unmet}
 		}
-		d.AudioBitrate = audio.Audio.Bitrate
+		audioBitrate = audio.Audio.Bitrate
 		if !audio.Transcoded() {
-			d.AudioBitrate = sourceAudioBitrate(src.Audio)
+			audioBitrate = sourceAudioBitrate(src.Audio)
 		}
 	}
-	video := in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn, d.AudioBitrate)
+	video := in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn, audioBitrate)
 	if video.Video == nil {
 		return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+	}
+	d.Bitrate = src.Bitrate
+	if video.Transcoded() {
+		d.Bitrate = video.Video.Bitrate + audioBitrate
 	}
 	d.Tracks = append(d.Tracks, video)
 	if src.Audio != nil {
@@ -136,8 +141,8 @@ type Input struct {
 
 // Decision is the whole play's plan.
 type Decision struct {
-	AudioBitrate int  // encoded rate or estimated copied rate, in bits per second
-	Delivery     Mode // file, stream, or for a download conversion
+	Bitrate  int  // bits per second, source rate for copied video or video plus audio for encoded video
+	Delivery Mode // file, stream, or for a download conversion
 	// Tracks are every choice: the version's video, audio and subtitle
 	// tracks in order, then subtitles off.
 	Tracks   []TrackDecision

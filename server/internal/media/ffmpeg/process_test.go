@@ -99,8 +99,8 @@ func TestFakeUnrecognizedFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer out.Close()
-	if _, err := collect(out); !errors.Is(err, media.ErrEncoderFailed) {
-		t.Errorf("Segments: %v, want ErrEncoderFailed", err)
+	if _, err := collect(out); !errors.Is(err, media.ErrProcessFailed) {
+		t.Errorf("Segments: %v, want ErrProcessFailed", err)
 	}
 }
 
@@ -119,11 +119,11 @@ func TestFakeFailureAfterFirstSegment(t *testing.T) {
 
 func TestFakeMissingBinary(t *testing.T) {
 	r := New(filepath.Join(t.TempDir(), "ffmpeg"), filepath.Join(t.TempDir(), "ffprobe"))
-	if _, err := r.Probe(t.Context(), "/m/a.mkv"); !errors.Is(err, media.ErrEncoderFailed) {
-		t.Errorf("Probe: %v, want ErrEncoderFailed", err)
+	if _, err := r.Probe(t.Context(), "/m/a.mkv"); !errors.Is(err, media.ErrProcessFailed) {
+		t.Errorf("Probe: %v, want ErrProcessFailed", err)
 	}
-	if _, err := r.Transcode(t.Context(), remux(0)); !errors.Is(err, media.ErrEncoderFailed) {
-		t.Errorf("Transcode: %v, want ErrEncoderFailed", err)
+	if _, err := r.Transcode(t.Context(), remux(0)); !errors.Is(err, media.ErrProcessFailed) {
+		t.Errorf("Transcode: %v, want ErrProcessFailed", err)
 	}
 }
 
@@ -138,10 +138,10 @@ func TestFakeEndedContextBeforeStart(t *testing.T) {
 		ctx  context.Context
 		want error
 	}{{"cancelled", cancelled, media.ErrCancelled}, {"expired", expired, media.ErrTimeout}} {
-		if _, err := r.Transcode(c.ctx, remux(0)); !errors.Is(err, c.want) || errors.Is(err, media.ErrEncoderFailed) {
+		if _, err := r.Transcode(c.ctx, remux(0)); !errors.Is(err, c.want) || errors.Is(err, media.ErrProcessFailed) {
 			t.Errorf("%s Transcode: %v, want %v", c.name, err, c.want)
 		}
-		if _, err := r.Probe(c.ctx, "/m/a.mkv"); !errors.Is(err, c.want) || errors.Is(err, media.ErrEncoderFailed) {
+		if _, err := r.Probe(c.ctx, "/m/a.mkv"); !errors.Is(err, c.want) || errors.Is(err, media.ErrProcessFailed) {
 			t.Errorf("%s Probe: %v, want %v", c.name, err, c.want)
 		}
 	}

@@ -143,7 +143,7 @@ func (s *Planner) burnIn(ctx context.Context, c *Plan, t delivery.TrackDecision)
 	if _, p, ok := s.findSubtitleFile(f, t.Track); ok {
 		return &media.SubtitleRef{Path: p}, nil, nil
 	}
-	src := c.Input.Source.Subtitle
+	src := c.input.Source.Subtitle
 	if !formatOf(src.Codec).Text() {
 		ref := &media.SubtitleRef{Track: t.Index}
 		if st, ok := embeddedSubtitle(f, t.Track); ok {
@@ -216,15 +216,15 @@ func (s *Planner) TextTracks(ctx context.Context, c *Plan) []transcode.TextTrack
 			out = append(out, tt)
 		}
 	}
-	if c.Decision.Delivery != delivery.Conversion || c.Input.Caps.DrawsTextFiles() {
+	if c.Decision.Delivery != delivery.Conversion || c.input.Caps.DrawsTextFiles() {
 		return out
 	}
 	for _, t := range c.Decision.Tracks {
 		if t.Type != media.Subtitle || t.Track.IsZero() || t.Delivery == delivery.External || t.Delivery == delivery.Stream || t.Selected {
 			continue
 		}
-		i := slices.IndexFunc(c.Input.Source.Subtitles, func(src delivery.SubtitleSource) bool { return src.Track == t.Track })
-		if i >= 0 && formatOf(c.Input.Source.Subtitles[i].Codec).Text() {
+		i := slices.IndexFunc(c.input.Source.Subtitles, func(src delivery.SubtitleSource) bool { return src.Track == t.Track })
+		if i >= 0 && formatOf(c.input.Source.Subtitles[i].Codec).Text() {
 			out = append(out, s.textTrack(ctx, c, t.Track))
 		}
 	}
@@ -366,7 +366,7 @@ func (s *Planner) PrepareSubtitles(ctx context.Context, c *Plan) error {
 		if err != nil {
 			return err
 		}
-		return fmt.Errorf("subtitle wasn't prepared: track %d of %s", c.Input.Source.Subtitle.Index, f.ID)
+		return fmt.Errorf("subtitle wasn't prepared: track %d of %s", c.input.Source.Subtitle.Index, f.ID)
 	}
 	if err != nil {
 		slog.WarnContext(ctx, "some optional subtitles weren't extracted", "file", f.ID, "err", err)
@@ -391,7 +391,7 @@ func (s *Planner) extractedAll(ctx context.Context, f catalog.File) bool {
 // and a burned-in PGS track are all read from the source, so they need
 // nothing.
 func (s *Planner) selectedSubtitleMissing(ctx context.Context, c *Plan) bool {
-	sub := c.Input.Source.Subtitle
+	sub := c.input.Source.Subtitle
 	t, ok := c.Decision.Selected(media.Subtitle)
 	if sub == nil || !ok || sub.OwnFile || t.Delivery == delivery.Stream || t.Delivery == delivery.File ||
 		t.Delivery == delivery.Burn && !formatOf(sub.Codec).Text() {

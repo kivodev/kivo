@@ -250,13 +250,17 @@ func (s *Stream) stopLocked() *job {
 // resumes a paused job once the player has caught up with it.
 func (s *Stream) readLocked(i int) {
 	j := s.job
-	if j == nil || i < j.from {
+	if j == nil || j.exited || i < j.from {
 		return
 	}
 	j.reading = max(j.reading, i)
 	if j.paused && s.leadLocked(j) < resumeLead {
 		if err := j.out.Resume(); err != nil {
-			slog.Debug("transcode: can't resume the job", "err", err)
+			// Keep cached segments. The next missing segment starts a fresh job
+			// once this one has released the encoder.
+			slog.Warn("transcode: stopping a job that failed to resume", "err", err)
+			j.cancel()
+			return
 		}
 		j.paused, j.began = false, time.Now()
 	}

@@ -77,15 +77,8 @@ func (s *Service) plan(ctx context.Context, req mediaplan.Request, quality strin
 	if !ok {
 		return nil, fmt.Errorf("unknown download quality %q", quality)
 	}
-	req.Input.Target, req.Input.Quality = delivery.TargetFile, q
-	c, err := s.deps.Planner.Plan(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	if c.Input.Source.Video == nil {
-		c.Input.Quality = delivery.DownloadQuality{Name: "original"} // a book is always its original
-	}
-	return c, nil
+	req.Download = &q
+	return s.deps.Planner.Plan(ctx, req)
 }
 
 // planRequest gives new requests and explicit retries the same starting
@@ -94,7 +87,7 @@ func (s *Service) planRequest(ctx context.Context, user users.User, r Request, d
 	c, err := s.plan(ctx, mediaplan.Request{
 		User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, r.Work),
 		Selection: mediaplan.Selection{Work: r.Work, Version: r.Version, AudioTrack: r.AudioTrack, SubtitleTrack: r.SubtitleTrack},
-		Input:     delivery.Input{Caps: r.Caps, Settings: r.Settings},
+		Caps:      r.Caps, Settings: r.Settings,
 	}, r.Quality)
 	if err != nil {
 		return nil, err
@@ -130,7 +123,7 @@ func (s *Service) replan(ctx context.Context, d dbq.Download) (*mediaplan.Plan, 
 		User: d.UserID,
 		Selection: mediaplan.Selection{Work: r.Work, Version: d.VersionID, AudioTrack: dl.selectedTrack(media.Audio),
 			SubtitleTrack: cmp.Or(dl.selectedTrack(media.Subtitle), &id.ID{})},
-		Input: delivery.Input{Caps: r.Caps, Settings: r.Settings},
+		Caps: r.Caps, Settings: r.Settings,
 	}, r.Quality)
 }
 
@@ -147,7 +140,7 @@ func (dl delivered) selectedTrack(kind media.TrackKind) *id.ID {
 
 // encodeDelivery serializes the planned download or the finished conversion.
 func (s *Service) encodeDelivery(ctx context.Context, c *mediaplan.Plan, converted *transcode.ConvertedFile) (string, error) {
-	dl := delivered{Delivery: c.Decision.Delivery, Quality: c.Input.Quality.Name, Size: estimateBytes(c.Decision, c.Files)}
+	dl := delivered{Delivery: c.Decision.Delivery, Quality: c.DownloadQuality(), Size: estimateBytes(c.Decision, c.Files)}
 	for i, f := range c.Files {
 		p := deliveredPart{File: f.ID}
 		if i == 0 && converted != nil {
@@ -282,7 +275,7 @@ func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, c
 		// make a smaller copy it can decode.
 		c, err := s.plan(ctx, mediaplan.Request{
 			User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, it.Work),
-			Selection: it, Input: delivery.Input{Caps: caps, Settings: settings},
+			Selection: it, Caps: caps, Settings: settings,
 		}, "original")
 		if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
 			out[i].Reason = refused.Reason
@@ -296,13 +289,11 @@ func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, c
 		}
 		out[i].Version, out[i].Playable = c.Version.ID, true
 		qualities := delivery.DownloadQualities()
-		if c.Input.Source.Video == nil {
+		if _, video := c.Decision.Selected(media.Video); !video {
 			qualities = []delivery.DownloadQuality{{Name: "original"}}
 		}
 		for _, q := range qualities {
-			in := c.Input
-			in.Quality = q
-			d := delivery.Decide(in)
+			d := c.AtQuality(q)
 			if !d.Playable {
 				continue
 			}
@@ -330,6 +321,5 @@ func estimateBytes(d delivery.Decision, files []catalog.File) int64 {
 	if d.Delivery == delivery.File || !ok || !v.Transcoded() {
 		return original
 	}
-	bitrate := v.Video.Bitrate + d.AudioBitrate
-	return int64(length.Seconds() * float64(bitrate) / 8)
+	return int64(length.Seconds() * float64(d.Bitrate) / 8)
 }

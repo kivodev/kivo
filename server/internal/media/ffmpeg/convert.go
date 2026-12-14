@@ -54,10 +54,10 @@ func (r *Runner) Convert(ctx context.Context, req media.ConvertRequest) error {
 	if err := lines.Err(); err != nil {
 		p.cancel() // ffmpeg can't go on writing to a pipe no one reads
 		_ = p.wait()
-		return p.failure(op, media.ErrEncoderFailed, err)
+		return p.failure(op, media.ErrProcessFailed, err)
 	}
 	if err := p.wait(); err != nil {
-		return p.failure(op, media.ErrEncoderFailed, err)
+		return p.failure(op, media.ErrProcessFailed, err)
 	}
 	return nil
 }

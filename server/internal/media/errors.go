@@ -12,6 +12,8 @@ var (
 	ErrSourceCorrupt = errors.New("source corrupt")
 	// ErrUnsupported means this rendition can't be produced. Fail the job.
 	ErrUnsupported = errors.New("unsupported")
+	// ErrProcessFailed means the process failed without a known media cause.
+	ErrProcessFailed = errors.New("media process failed")
 	// ErrEncoderBusy means the accelerator has no capacity.
 	ErrEncoderBusy = errors.New("encoder busy")
 	// ErrEncoderFailed is an accelerator or encoder failure.
@@ -40,3 +42,9 @@ func (e *Error) Error() string {
 }
 
 func (e *Error) Unwrap() error { return e.Kind }
+
+// IsEncoderError distinguishes encoder faults and capacity limits from
+// failures reading a source or writing the output.
+func IsEncoderError(err error) bool {
+	return errors.Is(err, ErrEncoderFailed) || errors.Is(err, ErrEncoderBusy)
+}

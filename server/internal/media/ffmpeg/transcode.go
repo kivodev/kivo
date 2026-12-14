@@ -25,8 +25,7 @@ const (
 
 // Transcode starts one ffmpeg that writes the request's video and audio,
 // muxed together, as fragmented MP4. The job runs until ctx ends or the
-// output is closed. A failure that ffmpeg doesn't name is reported as an
-// encoder failure.
+// output is closed. Unrecognized failures are reported as process errors.
 //
 // Video is encoded on the request's accelerator, or on the CPU, in the
 // pipeline the device's test passed for the source's format. An
@@ -105,7 +104,7 @@ func (o *output) Segments() iter.Seq2[media.Segment, error] {
 				// The output ended cleanly. Whether the job succeeded is
 				// for ffmpeg's exit status to say.
 				if o.p.wait() != nil {
-					yield(media.Segment{}, o.p.failure(o.op, media.ErrEncoderFailed, nil))
+					yield(media.Segment{}, o.p.failure(o.op, media.ErrProcessFailed, nil))
 				}
 				return
 			}
@@ -125,7 +124,7 @@ func (o *output) Segments() iter.Seq2[media.Segment, error] {
 func (o *output) failure(err error) error {
 	o.p.cancel()
 	_ = o.p.wait()
-	return o.p.failure(o.op, media.ErrEncoderFailed, err)
+	return o.p.failure(o.op, media.ErrProcessFailed, err)
 }
 
 // maxText bounds how much one read of the text track takes in. A feature

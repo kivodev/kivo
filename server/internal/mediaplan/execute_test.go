@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/mmcdole/kivo/internal/delivery"
 	"github.com/mmcdole/kivo/internal/mediaplan"
 	"github.com/mmcdole/kivo/internal/mediaplan/plantest"
 )
@@ -16,7 +15,7 @@ func TestRemuxPreservesKeyframes(t *testing.T) {
 	planner := f.Planner()
 	plan, err := planner.Plan(t.Context(), mediaplan.Request{
 		User: f.Caller.User, Selection: mediaplan.Selection{Work: movie.Work},
-		Input: delivery.Input{Caps: plantest.Browser},
+		Caps: plantest.Browser,
 	})
 	if err != nil {
 		t.Fatal(err)
