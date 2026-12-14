@@ -493,6 +493,27 @@ class WorkPageTest {
     }
 
     @Test
+    fun finishingAnEpisodeDropsStaleCardsAndGridsButKeepsOtherMovies() {
+        val known = Known()
+        val series = show(episode("e1", 1, "s1"))
+        val movie = detail("m", WorkKind.Movie)
+        known.read(series)
+        known.read(movie)
+        known.read(listOf(season1))
+        known.readGridStart("works", GridPage(listOf(GridItem.Work(series.summary())), 1, null))
+
+        known.forget(Invalidation.UserStateChanged(setOf("e1")))
+
+        assertNull(known.work("show"))
+        assertNull(known.summary("show"))
+        assertNull(known.summary("s1"))
+        assertNull(known.summary("e1"))
+        assertNull(known.gridStart("works"))
+        assertEquals(movie, known.work("m"))
+        assertEquals(movie.summary(), known.summary("m"))
+    }
+
+    @Test
     fun finishingAnEpisodeUpdatesNextUpOnTheOpenSeriesPage() = runTest {
         val h = Harness(this)
         val first = episode("e1", 1, "s1")
@@ -520,7 +541,7 @@ class WorkPageTest {
         assertEquals("e1", initial.head?.series?.nextUp?.id)
 
         finished = true
-        events.emit(Invalidation.UserStateChanged(listOf("e1")))
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
         val updated = page.until {
             it.episodes?.items?.firstOrNull()?.userState?.played == true && it.head?.series?.nextUp?.id == "e2"
         }

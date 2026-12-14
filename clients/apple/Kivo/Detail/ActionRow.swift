@@ -135,6 +135,7 @@ extension ActionRow where Extra == EmptyView {
 /// The primary button: ▶ and a short label, never truncated.
 struct PlayButton: View {
     let label: String
+    var symbol = "play.fill"
     var identifier = "play"
     let action: () -> Void
     @Environment(\.kivoPalette) private var palette
@@ -142,7 +143,7 @@ struct PlayButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: KivoTokens.spacing * 2) {
-                Image(systemName: "play.fill")
+                Image(systemName: symbol)
                 Text(label)
                     .lineLimit(1)
                     .fixedSize()

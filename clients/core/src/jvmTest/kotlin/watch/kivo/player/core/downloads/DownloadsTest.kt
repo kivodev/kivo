@@ -281,6 +281,16 @@ private fun MockRequestHandleScope.serve(request: HttpRequestData, bytes: ByteAr
 
 class DownloadsTest {
     @Test
+    fun missingQualityDoesNotSilentlyChooseALargerDownload() = runTest {
+        val h = Harness(this)
+        h.connect()
+        assertFailsWith<DownloadRefusedException> {
+            h.downloads.download(DownloadRequest("w1", quality = DownloadQuality.Standard))
+        }
+        assertTrue(h.server.to("POST", "/api/v1/downloads").isEmpty())
+    }
+
+    @Test
     fun aDownloadIsFetchedCheckedAndTheServerForgetsItsCopy() = runTest {
         val h = Harness(this)
         h.connect()
@@ -608,6 +618,30 @@ class DownloadsTest {
         h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         assertEquals("w1", h.downloads.storedWork("w1")?.id)
         assertNull(h.downloads.storedWork("w2"), "not downloaded")
+    }
+
+    @Test
+    fun pausingSendsOfflineProgressOnceEvenWithPeriodicHeartbeats() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val id = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.arriveAll()
+        val plays = h.downloads.offline(id).plays
+        advanceUntilIdle()
+        val path = "/api/v1/works/w1/user-state"
+        val sent = mutableListOf<String>()
+        h.server.on("PATCH", path) {
+            sent += h.server.seen.last().body
+            json(UserState.serializer(), UserState(played = false, positionMs = 90_000))
+        }
+        val paused = watch.kivo.player.api.models.PlayUpdate(positionMs = 90_000, state = "paused")
+        plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        assertEquals(1, sent.size)
+        assertTrue("90000" in sent.single())
     }
 
     @Test

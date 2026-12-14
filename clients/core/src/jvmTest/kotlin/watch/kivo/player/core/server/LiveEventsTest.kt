@@ -150,7 +150,7 @@ class LiveEventsTest {
                         Invalidation.Everything,
                         // The resync; the snapshot after it adds nothing.
                         Invalidation.Everything,
-                        Invalidation.UserStateChanged(listOf("w2")),
+                        Invalidation.UserStateChanged(setOf("w2")),
                     ),
                     received.await(),
                 )

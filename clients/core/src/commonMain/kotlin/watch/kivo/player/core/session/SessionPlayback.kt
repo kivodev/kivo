@@ -1,5 +1,7 @@
 package watch.kivo.player.core.session
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import watch.kivo.player.api.apis.PlaysApi
 import watch.kivo.player.api.check
@@ -32,6 +34,7 @@ import io.ktor.client.request.get
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -139,6 +142,8 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
      */
     fun bookPlayer(engine: PlayerEngine, audio: BookAudio): BookPlayerModel {
         books?.let { return it }
+        val preferences = core.device.preferences
+        val key = connection.user.value?.let { stringPreferencesKey("kivo.book.${connection.serverId}.${it.id}") }
         val model = BookPlayerModel(
             engine = engine,
             audio = audio,
@@ -147,7 +152,16 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
             readSpeed = { session.account.currentUser().playback.bookSpeed },
             saveSpeed = { session.account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
             scope = core.scope,
+            remember = { id ->
+                if (key != null) preferences.edit {
+                    if (id == null) it.remove(key) else it[key] = id
+                }
+            },
         )
+        if (key != null) model.restore {
+            val id = preferences.data.first()[key] ?: return@restore null
+            core.downloads?.storedWork(id) ?: connection.works.getWork(id).result()
+        }
         session.scope.launch { session.playsEnded.collect { model.playEnded(it.playId, it.message) } }
         session.scope.launch {
             model.state.map { !it.downloaded && it.player.live && !it.player.paused }.distinctUntilChanged()

@@ -270,7 +270,7 @@ func (s *Service) Request(ctx context.Context, p auth.Caller, v users.Viewer, r 
 	if !inserted {
 		return s.status(ctx, stored)
 	}
-	slog.InfoContext(ctx, "downloads: download", "work", r.Work, "version", c.Version.ID, "client", p.Name, "quality", c.Input.Quality.Name,
+	slog.InfoContext(ctx, "downloads: download", "work", r.Work, "version", c.Version.ID, "client", p.Name, "quality", c.DownloadQuality(),
 		"delivery", c.Decision.Delivery, "summary", c.Decision.Summary(), "prepare", State(row.State) == Queued)
 	if State(row.State) == Queued {
 		s.changed(p.User)
@@ -338,17 +338,22 @@ func (s *Service) Retry(ctx context.Context, p auth.Caller, v users.Viewer, down
 		return Status{}, err
 	}
 	queued := State(d.State) == Queued
+	var updated bool
 	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		n, err := dbq.New(tx).ReplanDownload(ctx, dbq.ReplanDownloadParams{
 			ID: d.ID, Was: string(Failed), VersionID: d.VersionID, Delivered: d.Delivered, State: d.State, QueuedAt: d.QueuedAt, SettledAt: d.SettledAt,
 		})
-		if err == nil && n > 0 && queued {
+		updated = n > 0
+		if err == nil && updated && queued {
 			s.enqueue(tx, d.ID)
 		}
 		return err
 	})
 	if err != nil {
 		return Status{}, err
+	}
+	if !updated {
+		return s.Status(ctx, p, download)
 	}
 	slog.InfoContext(ctx, "downloads: download retried", "work", d.WorkID, "delivery", c.Decision.Delivery)
 	if queued {

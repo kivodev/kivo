@@ -454,6 +454,50 @@ test('the server having no fallback left ends the cast', async (t) => {
   assert.equal(r.error, 'noFallback');
 });
 
+test('a lost connection reloads the same play once until playback resumes', async (t) => {
+  const { r, player, srv, plays } = setup(t);
+  await player.senderLoad(senderLoad());
+  player.time = 42;
+  r.onPause();
+  await settle();
+  await r.onMediaError({ detailedErrorCode: 301 });
+  assert.equal(player.loads.at(-1).currentTime, 42);
+  assert.equal(player.loads.at(-1).autoplay, false);
+  assert.equal(plays.length, 1);
+  await r.onMediaError({ detailedErrorCode: 301 });
+  assert.equal(r.error, 'serverUnreachable');
+  assert.equal(srv.requests.some((q) => q.path.endsWith('/fallback')), false);
+});
+
+test('after an outage the next heartbeat reloads the existing play with its subtitle', async (t) => {
+  let down = false;
+  const { r, player, plays } = setup(t, { 'PATCH plays/[^/]+': () => {
+    if (down) throw new TypeError('offline');
+    return [204];
+  } });
+  await player.senderLoad(senderLoad());
+  await r.onMessage({ type: 'kivo.setTracks', subtitleTrackId: 's1' });
+  await settle();
+  down = true;
+  await r.onMediaError({ detailedErrorCode: 301 });
+  assert.equal(r.error, 'serverUnreachable');
+  down = false;
+  await r.beat();
+  assert.equal(plays.length, 1);
+  assert.deepEqual(player.loads.at(-1).activeTrackIds, [1]);
+  assert.equal(r.status().error, null);
+});
+
+test('an expired play during reconnect restarts at the saved position', async (t) => {
+  const { r, player, plays } = setup(t, { 'PATCH plays/[^/]+': () => [404, { code: 'notFound' }] });
+  await player.senderLoad(senderLoad());
+  player.time = 42;
+  await r.onMediaError({ detailedErrorCode: 301 });
+  await settle();
+  assert.equal(plays.length, 2);
+  assert.equal(plays.at(-1).body.positionMs, 42000);
+});
+
 test('a 500 on a segment falls back as the media\'s failure', async (t) => {
   const { r, player, srv } = setup(t, {
     'POST plays/[^/]+/fallback': () => [201, started({ id: 'fb', url: 'plays/fb/hls/index.m3u8' })],
@@ -475,6 +519,23 @@ test('a failure the framework reports twice falls back once and plays the fallba
   assert.equal(player.stopped, 0);
   assert.notEqual(ui.screen, 'error');
   assert.equal(r.error, undefined);
+});
+
+test('a heartbeat for the failed play cannot restart it during fallback', async (t) => {
+  const { promise, resolve } = Promise.withResolvers();
+  const { r, player, plays } = setup(t, {
+    'PATCH plays/[^/]+': () => [404, { code: 'notFound' }],
+    'POST plays/[^/]+/fallback': () => promise,
+  });
+  await player.senderLoad(senderLoad());
+  const heartbeat = r.beat();
+  const fallback = r.onMediaError({ detailedErrorCode: 103 });
+  await heartbeat;
+  await r.beat();
+  resolve([201, started({ id: 'fb', url: 'plays/fb/hls/index.m3u8' })]);
+  await fallback;
+  assert.equal(plays.length, 1);
+  assert.equal(r.started.id, 'fb');
 });
 
 test('a fallback that a newer cast overtakes is stopped, and the newer cast plays', async (t) => {

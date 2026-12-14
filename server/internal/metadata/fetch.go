@@ -127,13 +127,11 @@ func (f *fetcher) answer(ctx context.Context, r request) ([]byte, error) {
 			stale = &c
 		}
 	}
-	if err := f.down(r.provider); err != nil {
-		if stale != nil {
-			return cachedResult(*stale) // an expired answer beats none while the provider is down
-		}
-		return nil, err
+	var body []byte
+	err := f.down(r.provider)
+	if err == nil {
+		body, err = f.once(ctx, r.provider+" "+r.name(), func() ([]byte, error) { return f.remote(ctx, r) })
 	}
-	body, err := f.once(ctx, r.provider+" "+r.name(), func() ([]byte, error) { return f.remote(ctx, r) })
 	if errors.Is(err, ErrUnavailable) && stale != nil {
 		return cachedResult(*stale)
 	}

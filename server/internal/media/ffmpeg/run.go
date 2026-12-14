@@ -81,7 +81,7 @@ func start(ctx context.Context, op, bin string, args []string, how spawn) (*proc
 	}
 	fail := func(err error) (*proc, error) {
 		cancel()
-		e := &media.Error{Op: op, Kind: media.ErrEncoderFailed, Detail: err.Error(), Diagnostics: p.diagnostics()}
+		e := &media.Error{Op: op, Kind: media.ErrProcessFailed, Detail: err.Error(), Diagnostics: p.diagnostics()}
 		// A context that has already ended stops the launch itself.
 		switch {
 		case errors.Is(ctx.Err(), context.DeadlineExceeded):

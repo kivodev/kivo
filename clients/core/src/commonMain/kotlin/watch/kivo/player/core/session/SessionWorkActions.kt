@@ -12,6 +12,7 @@ import watch.kivo.player.api.result
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.done
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.server.ServerConnection
 
 /** Card actions run in the session scope so they survive navigation.
@@ -37,11 +38,11 @@ class SessionWorkActions internal constructor(
     fun removeFromContinue(workId: String) = launchChange { dismissFromContinue(workId) }
 
     internal suspend fun updatePlayed(workId: String, played: Boolean): Done<UserState> =
-        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result().also { seen.forgetWork(workId) } }
+        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result().also { seen.forget(Invalidation.UserStateChanged(setOf(workId))) } }
 
     /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
     internal suspend fun dismissFromContinue(workId: String): Done<Unit> =
-        done { connection.works.removeFromContinue(workId).check().also { seen.forgetWork(workId) } }
+        done { connection.works.removeFromContinue(workId).check().also { seen.forget(Invalidation.UserStateChanged(setOf(workId))) } }
 
     private fun launchChange(change: suspend () -> Done<*>) {
         scope.launch { change().problemOrNull()?.let(failures::tryEmit) }

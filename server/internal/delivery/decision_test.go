@@ -208,6 +208,25 @@ type want struct {
 	playable           bool
 }
 
+func TestExternalImageSubtitlesRequireClientSupport(t *testing.T) {
+	src := Source{Container: "mp4", Video: h264(), Subtitle: external(sub(2, pgsCodec))}
+	for _, target := range []Target{TargetStream, TargetFile} {
+		in := Input{Target: target, Caps: browser, Source: src}
+		if d := decided(in); d.Playable || d.Refusal != RefuseSubtitleUnplayable {
+			t.Fatalf("target %v cannot burn an image file: %+v", target, d)
+		}
+		in.Caps = androidTV
+		d := decided(in)
+		if tr, ok := d.Selected(media.Subtitle); !ok || !d.Playable || tr.Delivery != External {
+			t.Fatalf("target %v should serve the image file: %+v", target, d)
+		}
+		in.Settings.BurnSubtitles = true
+		if d := decided(in); d.Playable || d.Refusal != RefuseSubtitleUnplayable {
+			t.Fatalf("target %v forced burn: %+v", target, d)
+		}
+	}
+}
+
 func TestDecide(t *testing.T) {
 	mkv := "matroska,webm"
 	mp4 := "mov,mp4,m4a,3gp,3g2,mj2"
@@ -300,9 +319,9 @@ func TestDecide(t *testing.T) {
 		{"extracted embedded SubRip where the iPhone app would play the file: a remux carries it",
 			Input{Caps: noExternal(safari), Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
 			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitleCodecUnsupported, audioWhy: ReasonSubtitleCodecUnsupported, playable: true}},
-		{"embedded SubRip burned in on request, not extracted yet: in the stream",
+		{"burn requested before extraction: prepare on demand",
 			Input{Caps: androidTV, Settings: Settings{BurnSubtitles: true}, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: Stream, video: DirectStream, audio: DirectStream, sub: Stream, videoWhy: ReasonSubtitlePreparing, audioWhy: ReasonSubtitlePreparing, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonBurnSubtitlesEnabled, audioWhy: ReasonBurnSubtitlesEnabled, playable: true}},
 		{"embedded SubRip burned in on request once extracted",
 			Input{Caps: androidTV, Settings: Settings{BurnSubtitles: true}, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "subrip"))}},
 			want{delivery: Stream, video: Transcode, audio: DirectStream, sub: Burn, videoWhy: ReasonBurnSubtitlesEnabled, audioWhy: ReasonBurnSubtitlesEnabled, playable: true}},
@@ -339,9 +358,9 @@ func TestDecide(t *testing.T) {
 		{"a fallback burns in prepared ASS the client would draw",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: prepared(sub(2, "ass"))}},
 			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Burn, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
-		{"a fallback with SubRip not extracted yet: in the stream",
+		{"a fallback with SubRip not extracted yet: prepare for burning",
 			Input{Caps: browser, Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true, Subtitle: sub(2, "subrip")}},
-			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Stream, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
+			want{delivery: Stream, video: Transcode, audio: Transcode, sub: Burn, videoWhy: ReasonFallback, audioWhy: ReasonFallback, playable: true}},
 		{"a fallback on a client without HLS: not playable",
 			Input{Caps: noHLS(assTV), Fallback: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}},
 			want{}},
@@ -411,9 +430,9 @@ func TestDecide(t *testing.T) {
 		{"a dialogue boost on audio transcoded anyway keeps its reason",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mkv, Video: h264(), Audio: audio("dts", 6), DefaultAudio: true, Remuxable: true}},
 			want{delivery: Stream, video: DirectStream, audio: Transcode, videoWhy: ReasonAudioCodecUnsupported, audioWhy: ReasonAudioCodecUnsupported, playable: true}},
-		{"a dialogue boost without a keyframe index: the video encoded too",
+		{"boost alone never forces a video transcode",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			want{delivery: Stream, video: Transcode, audio: Transcode, videoWhy: ReasonKeyframeIndexMissing, audioWhy: ReasonDialogueBoost, playable: true}},
+			want{delivery: File, video: DirectPlay, audio: DirectPlay, playable: true}},
 		{"a dialogue boost on a book: ignored",
 			Input{Caps: browser, DialogueBoost: true, Source: Source{Container: mp4, Audio: audio("aac", 2), DefaultAudio: true}},
 			want{delivery: File, audio: DirectPlay, playable: true}},
@@ -449,6 +468,98 @@ func dv7() *SourceTrack {
 	v := hevc10()
 	v.DolbyVisionProfile = 7
 	return v
+}
+
+func TestTranscodeKeepsBitrateAcrossPixelAlignment(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264"}}, nil)
+	for height, want := range map[int]int{481: 8_000_000, 721: 20_000_000} {
+		v := hevc10()
+		v.Width, v.Height = 1280, height
+		d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: v, Bitrate: 30_000_000}})
+		tr, _ := d.Selected(media.Video)
+		if r := tr.Video; r == nil || r.Height != height-1 || r.Bitrate != want {
+			t.Fatalf("%d pixels: got %+v, want %d pixels at %d bps", height, r, height-1, want)
+		}
+	}
+}
+
+func TestTranscodeFitsOneDecoderEntry(t *testing.T) {
+	entries := []VideoEntry{
+		{Codec: "h264", MaxWidth: 1920, MaxHeight: 1080, MaxBitrate: 5_000_000},
+		{Codec: "h264", MaxWidth: 1280, MaxHeight: 720, MaxBitrate: 12_000_000},
+	}
+	for range 2 {
+		for _, target := range []Target{TargetStream, TargetFile} {
+			caps := alike([]string{"mp4"}, true, entries, nil)
+			d := decided(Input{Target: target, Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10(), Bitrate: 30_000_000}})
+			v, _ := d.Selected(media.Video)
+			if r := v.Video; r == nil || r.Width != 1920 || r.Height != 1080 || r.Bitrate != 5_000_000 {
+				t.Fatalf("target %v: got %+v, want 1080p at 5 Mbps", target, r)
+			}
+		}
+		slices.Reverse(entries)
+	}
+}
+
+func TestTranscodeFitsOlderChromecast(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"High"}, MaxLevel: 4, MaxBitDepth: 8, MaxWidth: 1920, MaxHeight: 1080}}, nil)
+	v := hevc10()
+	v.FrameRate = 60
+	d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
+	tr, _ := d.Selected(media.Video)
+	if r := tr.Video; r == nil || r.Width != 1280 || r.Height != 720 || r.FrameRate != 30 {
+		t.Fatalf("got %+v, want 720p30 within the only decoder entry", r)
+	}
+}
+
+func TestTranscodeChecksEncodedLevelAndFileTag(t *testing.T) {
+	v := hevc10()
+	v.FrameRate = 60
+	for _, entry := range []VideoEntry{
+		{Codec: "h264", MaxHeight: 1080, MaxLevel: 3.1}, // 1080p exceeds 3.1
+		{Codec: "h264", Tags: []string{"avc3"}},         // the encoder writes avc1
+	} {
+		caps := alike([]string{"mp4"}, true, []VideoEntry{entry, {Codec: "h264", MaxHeight: 720}}, nil)
+		d := decided(Input{Target: TargetFile, Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
+		tr, _ := d.Selected(media.Video)
+		if tr.Video == nil || tr.Video.Height != 720 || tr.Video.FrameRate != 0 {
+			t.Fatalf("entry %+v: got %+v, want 720p at the source frame rate", entry, tr.Video)
+		}
+	}
+}
+
+func TestUnknownFrameRatePrefersUncappedVideo(t *testing.T) {
+	entries := []VideoEntry{{Codec: "h264", MaxFramerate: 30}, {Codec: "h264"}}
+	for range 2 {
+		caps := alike([]string{"mp4"}, true, entries, nil)
+		d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10()}})
+		tr, _ := d.Selected(media.Video)
+		if tr.Video == nil || tr.Video.FrameRate != 0 {
+			t.Fatalf("got %+v, want no frame rate override", tr.Video)
+		}
+		slices.Reverse(entries)
+	}
+}
+
+func TestUnknownFrameRateRespectsDecoderLevel(t *testing.T) {
+	entries := []VideoEntry{{Codec: "h264", MaxLevel: 4.1, MaxFramerate: 30}, {Codec: "h264", MaxLevel: 4.1}}
+	caps := alike([]string{"mp4"}, true, entries, nil)
+	d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10()}})
+	tr, _ := d.Selected(media.Video)
+	if tr.Video == nil || tr.Video.FrameRate != 30 {
+		t.Fatalf("got %+v, want 30 fps for 1080p level 4.1", tr.Video)
+	}
+}
+
+func TestTranscodeUsesCompatibleProfile(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"Main"}, MaxFramerate: 30}}, nil)
+	v := hevc10()
+	v.FrameRate = 60
+	d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
+	tr, _ := d.Selected(media.Video)
+	if r := tr.Video; r == nil || r.Profile != "main" || r.FrameRate != 30 {
+		t.Fatalf("got %+v, want Main at 30 fps", r)
+	}
 }
 
 func TestRenditions(t *testing.T) {
@@ -701,6 +812,24 @@ func randomInput(r *rand.Rand) Input {
 // streams reports whether a test's client has a stream.
 func streams(in Input) bool { return in.Caps.streams() }
 
+func TestCanDirectPlayMatchesUnboostedDecision(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 8))
+	qualities := DownloadQualities()
+	for range 5000 {
+		in := randomInput(r)
+		if r.IntN(2) == 0 {
+			in.Target = TargetFile
+			in.Quality = qualities[r.IntN(len(qualities))]
+		}
+		in.Fallback = r.IntN(5) == 0
+		want := decided(in).Delivery == File
+		in.DialogueBoost = true
+		if in.CanDirectPlay() != want {
+			t.Fatalf("direct play check disagreed with unboosted decision: %+v", in)
+		}
+	}
+}
+
 func TestAddingACapabilityNeverWorsens(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	for range 5000 {
@@ -743,6 +872,16 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 		before := decided(in)
 		in.Fallback = true
 		d := decided(in)
+		// This test uses the CPU encoder, which only produces H.264.
+		hasAudio := slices.ContainsFunc(in.Caps.Audio, func(e AudioEntry) bool {
+			return isFor(e, media.AAC, Stream) || isFor(e, media.AC3, Stream) || isFor(e, media.EAC3, Stream)
+		})
+		if !hasAudio || !slices.ContainsFunc(in.Caps.Video, func(e VideoEntry) bool { return isFor(e, media.H264, Stream) }) {
+			if d.Playable || d.Refusal != RefuseFileUnplayable {
+				t.Fatalf("unsupported CPU fallback: %+v", d)
+			}
+			continue
+		}
 		if !d.Playable || d.Delivery != Stream || d.Summary() != Transcode {
 			t.Fatalf("a fallback: %+v for %+v", d, in)
 		}
@@ -753,11 +892,8 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 			was, _ := before.Selected(tr.Type)
 			switch {
 			case tr.Type == "subtitle":
-				// The subtitle is burned in, or carried in the stream while
-				// an embedded text track to burn in is extracted.
-				sub := in.Source.Subtitle
-				if tr.Delivery != Burn && (tr.Delivery != Stream || sub.Prepared || sub.Codec == pgsCodec) {
-					t.Fatalf("a fallback's subtitle: %+v for %+v", tr, sub)
+				if tr.Delivery != Burn {
+					t.Fatalf("fallback subtitle: %+v", tr)
 				}
 			case tr.Method() != Transcode:
 				t.Fatalf("a fallback's %s: %s", tr.Type, tr.Method())
@@ -794,5 +930,43 @@ func TestAudioTarget(t *testing.T) {
 		if got := in.audioTarget(c.src); *got != c.want {
 			t.Errorf("%s: %+v, want %+v", c.name, *got, c.want)
 		}
+	}
+}
+
+func TestAudioOutputMustFitDecoder(t *testing.T) {
+	for _, e := range []AudioEntry{{Codec: "opus", MaxChannels: 2}, {Codec: "aac", MaxChannels: 2, MaxSampleRate: 44100}, {Codec: "aac", MaxChannels: 6, Profiles: []string{"HE-AAC"}}} {
+		caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264"}}, []AudioEntry{e})
+		in := Input{Caps: caps, Source: Source{Container: "mkv", Video: h264(), Audio: audio("dts", 6), Remuxable: true}}
+		if d := decided(in); d.Playable {
+			t.Errorf("unsupported audio %+v: %+v", e, d)
+		}
+		in.Caps.Audio = append(in.Caps.Audio, AudioEntry{Codec: "aac", MaxChannels: 2, Delivery: []Mode{Stream}})
+		if a, ok := decided(in).Selected(media.Audio); !ok || a.Audio.Channels != 2 {
+			t.Errorf("want compatible stereo, got %+v", a)
+		}
+	}
+}
+func TestBudgetUsesDeliveredAudio(t *testing.T) {
+	for _, boost := range []bool{true, false} {
+		a := audio("aac", 2)
+		a.Bitrate = 640000
+		d := decided(Input{Caps: browser, DialogueBoost: boost, Fallback: !boost, Limit: Limit{MaxBitrate: 720000, Reason: ReasonClientQualityLimit}, Source: Source{Video: h264(), Audio: a, Bitrate: 18000000}})
+		v, _ := d.Selected(media.Video)
+		if v.Video == nil || v.Video.Bitrate != 592000 {
+			t.Fatalf("boost %v: %+v", boost, v.Video)
+		}
+	}
+}
+
+func TestSubtitlesNeedAnAdvertisedDelivery(t *testing.T) {
+	caps := browser
+	caps.Subtitles = nil
+	in := Input{Caps: caps, Source: Source{Container: "mp4", Video: h264(), Subtitle: sub(2, "subrip"), Remuxable: true}}
+	if d := decided(in); !d.BurnedIn() {
+		t.Fatalf("want burn-in without subtitle support: %+v", d)
+	}
+	in.Caps = noHLS(caps)
+	if d := decided(in); d.Playable {
+		t.Fatalf("no subtitle delivery or encoder: %+v", d)
 	}
 }

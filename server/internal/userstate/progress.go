@@ -74,86 +74,78 @@ func New(db *store.DB, d Deps) *Service {
 // once, the first time it reaches the played threshold. A version that was
 // regrouped away has nothing to attach to, so its report is dropped.
 func (s *Service) Report(ctx context.Context, r Progress) error {
-	// The version's works are looked up at each report, so a
-	// re-identification never strands a play's later reports.
-	p, err := s.position(ctx, r.Play, r.User, r.Version, r.Position, r.At)
-	if errors.Is(err, catalog.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		// Keep the version's works stable until their progress is saved.
+		p, err := s.position(ctx, tx, r)
+		if errors.Is(err, catalog.ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		q := dbq.New(tx)
-		at := p.at.UnixMilli()
+		at := p.At.UnixMilli()
 		for _, w := range p.works {
-			ev, err := q.PlayEvent(ctx, dbq.PlayEventParams{PlayID: p.play, WorkID: w})
+			ev, err := q.PlayEvent(ctx, dbq.PlayEventParams{PlayID: p.Play, WorkID: w})
 			if err != nil && !errors.Is(err, sql.ErrNoRows) {
 				return err
 			}
-			if ev.EndedAt > at || ev.EndedAt == at && !r.Stopped {
+			if ev.EndedAt > at || ev.EndedAt == at && !p.Stopped {
 				continue // a later report of this play is already written
 			}
-			if err := writePosition(ctx, q, p, w, ev.Completed); err != nil {
+			if err := p.write(ctx, q, w, ev.Completed); err != nil {
 				return err
 			}
-			if r.Stopped && p.finished {
-				err := s.deps.Activity.Played(ctx, tx, activity.PlayFinished, activity.PlayActivity{User: p.user, Work: w, Client: r.Client, Local: r.Local})
+			if p.Stopped && p.finished {
+				err := s.deps.Activity.Played(ctx, tx, activity.PlayFinished, activity.PlayActivity{User: p.User, Work: w, Client: p.Client, Local: p.Local})
 				if err != nil {
 					return err
 				}
 			}
 		}
-		if r.Stopped {
-			s.changed(tx, p.user, p.works...)
+		if p.Stopped {
+			s.changed(tx, p.User, p.works...)
 		}
 		return nil
 	})
 }
 
-// writePosition writes a play's position to one of its works, on the
-// version played, along with the play's event. A finishing position counts a play, unless the play
-// already finished the work. The play's first report starts its event, so a
-// crash leaves an open event rather than none.
-func writePosition(ctx context.Context, q *dbq.Queries, p *position, work id.ID, counted bool) error {
-	at, pos := p.at.UnixMilli(), p.pos.Milliseconds()
-	var err error
-	switch {
-	case p.finished && !counted:
-		err = q.SaveFinished(ctx, dbq.SaveFinishedParams{UserID: p.user, WorkID: work, VersionID: p.version, At: at})
-	case !p.finished:
-		err = q.SaveProgress(ctx, dbq.SaveProgressParams{UserID: p.user, WorkID: work, PositionMs: pos, Resumable: p.resumable, VersionID: p.version, At: at})
+// write saves the resume point and records the actual position in history.
+// Only the first finish counts, even if the viewer rewinds and finishes again.
+func (p *position) write(ctx context.Context, q *dbq.Queries, work id.ID, counted bool) error {
+	at, pos := p.At.UnixMilli(), p.Position.Milliseconds()
+	resume := pos
+	if p.finished {
+		resume = 0
 	}
+	err := q.SaveProgress(ctx, dbq.SaveProgressParams{
+		UserID: p.User, WorkID: work, VersionID: p.Version, At: at,
+		CountPlay: p.finished && !counted, PositionMs: resume, Resumable: p.resumable,
+	})
 	if err != nil {
 		return err
 	}
 	return q.InsertEvent(ctx, dbq.InsertEventParams{
-		ID: id.New(), UserID: p.user, WorkID: work, VersionID: p.version, PlayID: p.play,
+		ID: id.New(), UserID: p.User, WorkID: work, VersionID: p.Version, PlayID: p.Play,
 		StartedAt: at, EndedAt: at, PositionMs: pos, Completed: p.finished,
 	})
 }
 
-// position is a play's position, to be written to each of its version's
-// works. Both a play's report and an offline position are written as a
-// position.
+// position is a report classified against the version's timeline.
 type position struct {
-	play, user, version id.ID
+	Progress
 	works               []id.ID
-	pos                 time.Duration
-	at                  time.Time // when the position was reported
-	finished            bool      // the position finishes the works
-	resumable           bool      // the position is past the "Continue Watching" floor
+	finished, resumable bool
 }
 
-// position places pos on a version's timeline and classifies it against
-// the played threshold.
-func (s *Service) position(ctx context.Context, play, user, version id.ID, pos time.Duration, at time.Time) (*position, error) {
-	l, err := s.deps.Catalog.VersionLength(ctx, version)
+func (s *Service) position(ctx context.Context, tx *store.Tx, r Progress) (*position, error) {
+	l, err := s.deps.Catalog.VersionLength(ctx, tx, r.Version)
 	if err != nil {
 		return nil, err
 	}
-	p := &position{play: play, user: user, version: version, works: l.Works, pos: min(max(pos, 0), l.Duration), at: at}
-	p.finished, p.resumable = classify(p.pos, l.Duration, l.Book, s.deps.Settings.Get().PlayedThreshold)
+	r.Position = min(max(r.Position, 0), l.Duration)
+	p := &position{Progress: r, works: l.Works}
+	p.finished, p.resumable = classify(r.Position, l.Duration, l.Book, s.deps.Settings.Get().PlayedThreshold)
 	return p, nil
 }
 

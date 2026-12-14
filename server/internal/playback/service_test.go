@@ -65,6 +65,16 @@ func newFixture(t *testing.T, free uint64) *fixture {
 	return f
 }
 
+func (f *fixture) useTranscoder(opt transcode.Options) {
+	f.T.Helper()
+	tc, err := transcode.New(transcode.Deps{Media: f.Media, Dir: f.TranscodeDir, Downloads: f.T.TempDir()}, opt)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	f.Transcoder = tc
+	f.svc = New(f.Builder.DB, f.deps())
+}
+
 // deps returns the fixture's services.
 func (f *fixture) deps() Deps {
 	return Deps{
@@ -375,6 +385,70 @@ func TestExpiryStopsTheTranscode(t *testing.T) {
 	}
 }
 
+func TestStopRetriesFailedPark(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		start := f.mustStart(m.Work)
+		failed, abort := context.WithCancel(ctx)
+		abort()
+		if err := f.svc.Heartbeat(failed, f.Caller, start.ID, Heartbeat{Position: 30 * time.Minute}); err == nil {
+			t.Fatal("heartbeat should fail")
+		}
+		time.Sleep(playTimeout + time.Second)
+
+		// Hold the writer so the park cannot commit before Stop arrives.
+		stopped := make(chan error, 1)
+		f.Builder.Write(func(_ context.Context, _ *store.Tx) error {
+			parking, cancel := context.WithCancel(ctx)
+			go f.svc.endExpired(parking)
+			synctest.Wait()
+			go func() { stopped <- f.svc.Stop(ctx, f.Caller, f.Viewer, start.ID, StopRequest{}) }()
+			synctest.Wait()
+			cancel()
+			synctest.Wait()
+			select {
+			case err := <-stopped:
+				t.Fatalf("Stop returned before the save completed: %v", err)
+			default:
+			}
+			return nil
+		})
+		if err := <-stopped; err != nil {
+			t.Fatal(err)
+		}
+		if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 30*time.Minute {
+			t.Fatalf("resume after stop = %v, %v", pos, err)
+		}
+	})
+}
+
+func TestLateParkLeavesFinalPositionForStop(t *testing.T) {
+	ctx := t.Context()
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 1)
+	start := f.mustStart(m.Work)
+	pl, _, err := f.svc.owned(f.Caller, start.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.svc.take(pl, ptr(35*time.Minute)) {
+		t.Fatal("stop lost play")
+	}
+	if err := f.svc.park(ctx, pl); err != nil {
+		t.Fatal(err)
+	}
+	if pl.pendingAt.IsZero() {
+		t.Fatal("late park claimed the stop's final position")
+	}
+	if err := f.svc.close(ctx, pl, endStopped, ""); err != nil {
+		t.Fatal(err)
+	}
+	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 35*time.Minute {
+		t.Fatalf("resume after stop = %v, %v", pos, err)
+	}
+}
+
 func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Exec(`UPDATE user SET stream_limit = 1 WHERE id = ?`, f.Caller.User)
@@ -401,6 +475,14 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	}
 	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 25*time.Minute {
 		t.Fatalf("saved position %v, want 25m", pos)
+	}
+
+	// A heartbeat that found the play before the sweep cannot bypass wake.
+	f.svc.mu.Lock()
+	idle := f.svc.plays[s.ID]
+	f.svc.mu.Unlock()
+	if err := f.svc.heartbeat(ctx, idle, Heartbeat{Position: 30 * time.Minute}); !errors.Is(err, ErrNoPlay) {
+		t.Fatalf("late heartbeat on a dormant play: %v", err)
 	}
 
 	// Stream slot is free while dormant.
@@ -431,6 +513,22 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	}
 	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 35*time.Minute {
 		t.Fatalf("saved position after heartbeat wake %v, want 35m", pos)
+	}
+
+	// An earlier sweep might still be finishing the park after the wake.
+	// It must leave the new heartbeat for the next stop to flush.
+	pl, _, err := f.svc.owned(f.Caller, s.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.park(ctx, pl); err != nil {
+		t.Fatal(err)
+	}
+	f.svc.mu.Lock()
+	dirty := !pl.pendingAt.IsZero()
+	f.svc.mu.Unlock()
+	if !dirty {
+		t.Fatal("late park flushed progress from the resumed play")
 	}
 
 	// Past playTimeout before the expiry ticker runs still serves File().
@@ -588,7 +686,7 @@ func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
 	}
 
 	f.svc.mu.Lock()
-	f.svc.dormant[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
+	f.svc.plays[s.ID].seen = time.Now().Add(-dormantTimeout - time.Second)
 	f.svc.mu.Unlock()
 
 	_, expired := f.svc.File(ctx, s.ID, 0)
@@ -605,10 +703,10 @@ func TestDormantPlayExpiresAfterDormantTimeout(t *testing.T) {
 
 	f.svc.endExpired(ctx)
 	f.svc.mu.Lock()
-	remaining := len(f.svc.dormant)
+	remaining := len(f.svc.plays)
 	f.svc.mu.Unlock()
 	if remaining != 0 {
-		t.Fatalf("dormant map still has %d entries after sweep", remaining)
+		t.Fatalf("play registry still has %d entries after sweep", remaining)
 	}
 	if ended := f.Published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
 		t.Fatalf("PlayEnded on dormant expiry: %+v", ended)
@@ -774,6 +872,12 @@ func TestBelowTheFloorRemuxIsRefusedDirectPlayWorks(t *testing.T) {
 	if _, err := f.start(f.Movie("Heat", "mp4", 1).Work, lan); err != nil {
 		t.Fatalf("direct play below the floor: %v", err)
 	}
+	m := f.Movie("Boost", "mp4", 8000000)
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, DialogueBoost: true})
+	if err != nil || s.Decision.Delivery != delivery.File || s.Decision.DialogueBoost != nil {
+		t.Fatalf("boost below the floor: %+v %v", s.Decision, err)
+	}
+
 }
 
 func TestAReplacedFileIsDecidedAnew(t *testing.T) {
@@ -792,6 +896,15 @@ func TestAReplacedFileIsDecidedAnew(t *testing.T) {
 	next := f.mustStart(m.Work)
 	if next.Duration != 90*time.Minute || next.Decision.Delivery != delivery.Stream {
 		t.Fatalf("the next play: %+v", next)
+	}
+}
+
+func TestNetworkFailureDoesNotTranscode(t *testing.T) {
+	f := newFixture(t, 0)
+	s := f.mustStart(f.Movie("Heat", "mp4", 1).Work)
+	_, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Code: "networkError"})
+	if !errors.Is(err, ErrNoFallback) {
+		t.Fatalf("network failure: %v", err)
 	}
 }
 
@@ -1039,6 +1152,10 @@ func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); err != nil || v.Video.Height != 720 || v.Video.Bitrate != 4_000_000-128_000 || v.Reason != delivery.ReasonVideoCodecUnsupported || s.MaxBitrate != 4_000_000 {
 		t.Fatalf("remote at 4 Mbps: %+v %v", v.Video, err)
 	}
+	playlist, err := f.svc.HLS(ctx, s.ID, transcode.PlaylistName)
+	if err != nil || s.Bitrate != 4_000_000 || !bytes.Contains(playlist.Data, []byte("BANDWIDTH=4000000,")) {
+		t.Fatalf("copied audio missing from bitrate %d or playlist %s: %v", s.Bitrate, playlist.Data, err)
+	}
 }
 
 func TestNoAcceleratorUsesTheCPU(t *testing.T) {
@@ -1056,6 +1173,17 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	s = f.mustStart(f.HDRMovie("Arrival").Work)
 	if v, _ := s.Decision.Selected("video"); v.Accelerator != "" || v.SoftwareReason != delivery.ReasonAcceleratorUnsupported {
 		t.Fatalf("set to a missing accelerator: %+v", v)
+	}
+}
+
+func TestBusyAcceleratorCannotFallBackToUnsupportedCodec(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.Busy[plantest.QSV.Accelerator] = true
+	caps := plantest.Alike([]string{"mp4"}, true, []delivery.VideoEntry{{Codec: "hevc", Profiles: []string{"Main"}, MaxBitDepth: 8}}, plantest.Browser.Audio)
+	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: f.HDRMovie("Dune").Work, Caps: caps, ClientIP: lan})
+	if !errors.Is(err, mediaplan.ErrNotPlayable) || !f.HasProblem("gpuFailed") || len(f.svc.Plays()) != 0 {
+		t.Fatalf("HEVC-only client after busy accelerator: %v, plays %+v", err, f.svc.Plays())
 	}
 }
 
@@ -1105,6 +1233,9 @@ func TestAnH264TranscodeIsSizedForH264(t *testing.T) {
 	s, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: f.HDRMovie("Sicario").Work, Caps: caps, ClientIP: lan})
 	if v, _ := s.Decision.Selected("video"); err != nil || *v.Video != want || v.Codec != media.H264 || v.Encoder != "CPU" || f.Media.Last().Video != want {
 		t.Fatalf("accelerator gone: %+v %+v %v; the job %+v", v, v.Video, err, f.Media.Last().Video)
+	}
+	if calls := f.Accel.Calls.Load(); calls != 2 {
+		t.Fatalf("want one snapshot at planning and one at open, got %d", calls)
 	}
 }
 
@@ -1167,7 +1298,8 @@ func TestMidStreamFailureFallsBackToTheCPU(t *testing.T) {
 	if err := playUntilFailed(s.ID, 0); !errors.Is(err, ErrJobFailed) {
 		t.Fatalf("a segment after the GPU failed: %v", err)
 	}
-	s2, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Position: 40 * time.Second})
+	// Some players only see a dropped connection when the encoder fails.
+	s2, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Position: 40 * time.Second, Code: "networkError"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1226,7 +1358,7 @@ func TestFallbackRacesAnEnd(t *testing.T) {
 		// At most the fallback play is left, with its transcode.
 		f.svc.mu.Lock()
 		for _, live := range f.svc.plays {
-			if live.tc == nil || !live.transcodesVideo() {
+			if live.tc == nil || !live.TranscodesVideo() {
 				t.Errorf("a play left: %+v", live.Decision)
 			}
 		}
@@ -1311,33 +1443,6 @@ func TestSubtitles(t *testing.T) {
 	if b := f.Media.Last().BurnIn; err != nil || b == nil || b.Path != catalogtest.Abs("/media/movies1/Heat (1995)/Heat.en.forced.srt") {
 		t.Fatalf("an external SRT burned in: %+v %v", b, err)
 	}
-	// The embedded SRT, burned in on request before it's extracted, goes
-	// plain in the stream of a remux, with the reason. The direct play
-	// becomes that remux. The track is never burned in from the source.
-	s, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &srt, Settings: delivery.Settings{BurnSubtitles: true}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	// A remux's job starts in the background. Fetching its first segment
-	// waits until it has.
-	if _, err := f.svc.HLS(ctx, s.ID, "0.m4s"); err != nil {
-		t.Fatal(err)
-	}
-	sub, _ := s.Decision.Selected("subtitle")
-	video, _ := s.Decision.Selected("video")
-	if sub.Delivery != delivery.Stream || sub.Reason != delivery.ReasonSubtitlePreparing || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitlePreparing ||
-		f.Media.Last().BurnIn != nil || len(f.Media.Last().Text) != 1 || f.Media.Last().Text[0].Track != 2 {
-		t.Fatalf("burning in a track not extracted yet: %+v %+v %+v", sub, video, f.Media.Last())
-	}
-	// While it's in the stream to be burned in, the play carries only it.
-	// Choosing another track starts a play that burns that one in, and
-	// choosing off needs none.
-	for track, want := range map[id.ID]delivery.Mode{pgs: "", forced: "", fr: "", {}: delivery.None} {
-		if c := choiceOf(s, track); c.Delivery != want {
-			t.Errorf("%v while burning in: %+v, want %q", track, c, want)
-		}
-	}
-
 	// On an app that draws no subtitle files, the downloaded subtitle goes
 	// in the stream of a remux, read from its file rather than by the job.
 	// Every other text track is a rendition too, the embedded one read by
@@ -1351,8 +1456,8 @@ func TestSubtitles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sub, _ = s.Decision.Selected("subtitle")
-	video, _ = s.Decision.Selected("video")
+	sub, _ := s.Decision.Selected("subtitle")
+	video, _ := s.Decision.Selected("video")
 	if sub.Delivery != delivery.Stream || sub.Reason != "" || video.Method() != delivery.DirectStream || video.Reason != delivery.ReasonSubtitleCodecUnsupported ||
 		len(f.Media.Last().Text) != 1 || f.Media.Last().Text[0].Track != 2 {
 		t.Fatalf("a downloaded subtitle on the app: %+v %+v %+v", sub, video, f.Media.Last())
@@ -1372,6 +1477,25 @@ func TestSubtitles(t *testing.T) {
 	if err != nil || strings.Count(string(pl.Data), "TYPE=SUBTITLES") != 3 || defaultSubtitles(pl.Data) != 1 ||
 		!strings.Contains(string(pl.Data), `DEFAULT=YES,AUTOSELECT=YES,FORCED=NO,STABLE-RENDITION-ID="`+fr.String()+`"`) {
 		t.Fatalf("the multivariant playlist: %v\n%s", err, pl.Data)
+	}
+
+	// Burn-in prepares embedded text on demand before starting the encoder.
+	s, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &srt, Settings: delivery.Settings{BurnSubtitles: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.HLS(ctx, s.ID, "0.m4s"); err != nil {
+		t.Fatal(err)
+	}
+	sub, _ = s.Decision.Selected("subtitle")
+	video, _ = s.Decision.Selected("video")
+	if sub.Delivery != delivery.Burn || video.Method() != delivery.Transcode || f.Media.Last().BurnIn == nil || len(f.Media.Last().Text) != 0 {
+		t.Fatalf("on-demand burn: %+v %+v %+v", sub, video, f.Media.Last())
+	}
+	for _, track := range []id.ID{pgs, forced, fr, {}} {
+		if c := choiceOf(s, track); c.Delivery != "" {
+			t.Errorf("switch from burn needs a new play: %+v", c)
+		}
 	}
 }
 
@@ -2001,13 +2125,14 @@ type countingKeys struct {
 	calls    int
 	keys     []media.Keyframe
 	complete bool
+	err      error
 }
 
 func (k *countingKeys) Keyframes(context.Context, string) ([]media.Keyframe, bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	k.calls++
-	return k.keys, k.complete, nil
+	return k.keys, k.complete, k.err
 }
 
 func (k *countingKeys) reset(keys []media.Keyframe, complete bool) {
@@ -2028,15 +2153,7 @@ func (k *countingKeys) count() int {
 func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	f := newFixture(t, 0)
 	keys := &countingKeys{}
-	tc, err := transcode.New(transcode.Deps{
-		Media: f.Media, Dir: f.TranscodeDir, Downloads: filepath.Join(t.TempDir(), "downloads"),
-	}, transcode.Options{Keys: keys})
-	if err != nil {
-		t.Fatal(err)
-	}
-	f.Transcoder = tc
-	f.svc = New(f.Builder.DB, f.deps())
-	t.Cleanup(func() { f.svc.endAll(ctx) })
+	f.useTranscoder(transcode.Options{Keys: keys})
 
 	mp4 := f.Movie("Direct", "mp4", 8_000_000)
 	mkv := f.Movie("Remux", "mkv", 8_000_000)
@@ -2104,5 +2221,166 @@ func TestKeyframesReadOnlyForVideoCopy(t *testing.T) {
 	v, ok := st.Decision.Selected(media.Video)
 	if !ok || st.Decision.Delivery != delivery.Stream || !v.Transcoded() || v.Reason != delivery.ReasonKeyframeIndexMissing {
 		t.Fatalf("copy with no index video = %+v, want transcoded with %s", v, delivery.ReasonKeyframeIndexMissing)
+	}
+
+	// With no index, boost must still allow direct play of the compatible track.
+	alt := f.Movie("Alternate", "mkv", 8_000_000)
+	f.ProbeWith(alt.File, "mkv", 2*time.Hour, 8_000_000,
+		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Width: 1920, Height: 1080, BitDepth: 8},
+		media.Track{Index: 1, Kind: media.Audio, Codec: "truehd", Channels: 8, Default: true, Language: "eng"},
+		media.Track{Index: 2, Kind: media.Audio, Codec: "ac3", Channels: 6, Language: "eng"})
+	st, err = f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: alt.Work, Caps: dolbyTV, ClientIP: lan, DialogueBoost: true})
+	if err != nil || st.Decision.Delivery != delivery.File || audioOf(st) != f.Stream(alt.File, 2) {
+		t.Fatalf("boost with no index should play AC-3 directly: %+v %v", st.Decision, err)
+	}
+}
+
+func TestQualityRestartPreservesSmartSubtitles(t *testing.T) {
+	f := newFixture(t, 0)
+	series, shows := f.Builder.Series("Bebop"), f.FolderOf(catalog.Shows)
+	e1, e2 := f.Builder.Episode(shows, series, 1, 1), f.Builder.Episode(shows, series, 1, 2)
+	f.Anime(e1.File)
+	f.Anime(e2.File)
+	en, smart := "en", users.SubtitlesSmart
+	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &users.PlaybackChange{SubtitleLanguage: &en, SubtitleMode: &smart}}); err != nil {
+		t.Fatal(err)
+	}
+	first := f.mustStart(e1.Work)
+	sid := subtitleOf(first)
+	if sid.IsZero() {
+		t.Fatal("no auto sub")
+	}
+	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &sid, RememberTracks: []string{}, Quality: Quality{Mode: QualityLimit, MaxBitrate: 4000000}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ja := f.Stream(e2.File, 2)
+	next, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &ja})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if subtitleOf(next) != f.Stream(e2.File, 3) {
+		t.Fatal("quality restart overwrote smart subtitles")
+	}
+}
+
+func TestAutomaticVersionTriesCompatibleCopy(t *testing.T) {
+	f := newFixture(t, 0)
+	m, small, _, _ := f.TwoVersions()
+	caps := plantest.Browser
+	caps.Video = []delivery.VideoEntry{{Codec: "h264", Delivery: []delivery.Mode{delivery.File}, MaxHeight: 720}}
+	caps.File = &delivery.FileCaps{Containers: []string{"mkv"}, TrackSelection: true}
+	caps.Audio = []delivery.AudioEntry{{Codec: "aac", Delivery: []delivery.Mode{delivery.File}, MaxChannels: 2}}
+	off := id.ID{}
+	r := StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, SubtitleTrack: &off}
+	auto, a := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	r.Version = small
+	_, b := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	if a != nil || b != nil || auto.Version != small {
+		t.Fatalf("automatic %v, explicit %v, want smaller version", a, b)
+	}
+	r.Version = m.Version
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, r); err == nil {
+		t.Fatal("explicit incompatible version silently replaced")
+	}
+}
+
+func TestBoostDoesNotRequireVideoSlot(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Setting(func(s *config.Settings) { s.VideoTranscodeLimit = 1 })
+	f.mustStart(f.HDRMovie("Dune").Work)
+	m := f.Movie("Heat", "mp4", 8000000)
+	caps := plantest.Browser
+	caps.Video = []delivery.VideoEntry{{Codec: "h264", Delivery: []delivery.Mode{delivery.File}}, {Codec: "h264", Delivery: []delivery.Mode{delivery.Stream}, MaxHeight: 720}}
+	r := StartRequest{Work: m.Work, Caps: caps, ClientIP: lan, DialogueBoost: true}
+	boosted, a := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	r.DialogueBoost = false
+	s, b := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	if a != nil || b != nil || boosted.Decision.Delivery != delivery.File || boosted.Decision.DialogueBoost != nil || s.Decision.Delivery != delivery.File {
+		t.Fatalf("boost %v, plain %v, got %+v", a, b, boosted.Decision)
+	}
+}
+
+func TestUnknownProcessFailureRetriesWithoutBlamingAccelerator(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.Fail = media.ErrProcessFailed
+	_, err := f.start(f.HDRMovie("Dune").Work, lan)
+	if !errors.Is(err, mediaplan.ErrNotPlayable) || f.Media.Last().Accelerator != "" || f.HasProblem("gpuFailed") {
+		t.Fatalf("unclassified process failure: %v", err)
+	}
+}
+
+func TestSourceFailureDoesNotBlameAccelerator(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.FailAfter, f.Media.FailKind = 1, media.ErrSourceCorrupt
+	s := f.mustStart(f.HDRMovie("Dune").Work)
+	if _, err := f.svc.HLS(ctx, s.ID, "1.m4s"); !errors.Is(err, media.ErrSourceCorrupt) {
+		t.Fatalf("expected corrupt source, got %v", err)
+	}
+	retry, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{})
+	v, _ := retry.Decision.Selected(media.Video)
+	if err != nil || v.SoftwareReason != delivery.ReasonFallback || f.HasProblem("gpuFailed") {
+		t.Fatalf("unexpected accelerator failure: %+v, %v", v, err)
+	}
+}
+
+func TestStreamDoesNotServeOriginal(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 8_000_000)
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: remote, Quality: Quality{MaxBitrate: 2_000_000}})
+	if err != nil || s.Decision.Delivery != delivery.Stream {
+		t.Fatalf("expected stream: %v", err)
+	}
+	if _, err := f.svc.File(ctx, s.ID, 0); !errors.Is(err, mediaplan.ErrNotFound) {
+		t.Fatalf("original available for a capped stream: %v", err)
+	}
+}
+
+func TestBoostStartFailurePlaysOriginal(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Media.Fail = media.ErrEncoderFailed
+	m := f.Movie("Heat", "mp4", 8_000_000)
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan, DialogueBoost: true})
+	if err != nil || s.Decision.Delivery != delivery.File || s.Decision.DialogueBoost != nil {
+		t.Fatalf("failed boost: %v %v", s.Decision.Delivery, err)
+	}
+}
+
+func TestCancelledRemuxIsNotPublished(t *testing.T) {
+	f := newFixture(t, 0)
+	start, cancel := context.WithCancel(ctx)
+	defer cancel()
+	f.useTranscoder(transcode.Options{
+		Keys: plantest.Every2s{}, Free: func(string) (uint64, error) { cancel(); return 1 << 40, nil },
+	})
+	m := f.Movie("Remux", "mkv", 8_000_000)
+	_, err := f.svc.Start(start, f.Caller, f.Viewer, StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan})
+	if !errors.Is(err, context.Canceled) || len(f.svc.Plays()) != 0 {
+		t.Fatalf("cancelled start: %v, plays %d", err, len(f.svc.Plays()))
+	}
+	if dirs, err := os.ReadDir(f.TranscodeDir); err != nil || len(dirs) != 0 {
+		t.Fatalf("orphaned stream: %v %v", dirs, err)
+	}
+}
+
+func TestUnreadableRemuxOnlyRefusesThatVersion(t *testing.T) {
+	f := newFixture(t, 0)
+	f.useTranscoder(transcode.Options{Keys: &countingKeys{err: media.ErrSourceUnreadable}})
+	m := f.Movie("Heat", "mkv", 8_000_000)
+	other := f.Builder.File(f.Folder, "Heat 720p.mp4")
+	version := f.Builder.Version([]id.ID{other}, m.Work)
+	f.ProbeWith(other, "mp4", 2*time.Hour, 2_000_000,
+		media.Track{Index: 0, Kind: media.Video, Codec: "h264", Width: 1280, Height: 720, BitDepth: 8},
+		media.Track{Index: 1, Kind: media.Audio, Codec: "aac", Channels: 2, Default: true})
+	r := StartRequest{Work: m.Work, Caps: plantest.Browser, ClientIP: lan}
+	s, err := f.svc.Start(ctx, f.Caller, f.Viewer, r)
+	if err != nil || s.Version != version {
+		t.Fatalf("automatic: %v %v", s.Version, err)
+	}
+	r.Version = m.Version
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, r); !errors.Is(err, mediaplan.ErrNotPlayable) {
+		t.Fatalf("explicit: %v", err)
 	}
 }

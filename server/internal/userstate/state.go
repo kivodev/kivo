@@ -47,21 +47,15 @@ func (s *Service) Update(ctx context.Context, v users.Viewer, work id.ID, c Chan
 		return err
 	}
 	user := v.User()
-	var off *position
-	if o := c.Offline; o != nil {
-		var err error
-		if off, err = s.offlinePosition(ctx, user, work, *o); err != nil {
-			return err
-		}
-	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
 		named := []id.ID{work}
-		if off != nil {
-			if err := offline(ctx, q, off); err != nil {
+		if o := c.Offline; o != nil {
+			off, err := s.saveOffline(ctx, tx, user, work, *o)
+			if err != nil {
 				return err
 			}
-			named = append(named, off.works...)
+			named = append(named, off...)
 		}
 		at := time.Now().UnixMilli()
 		if c.Played != nil {
@@ -120,35 +114,30 @@ func distinct(ids []id.ID) []id.ID {
 	})
 }
 
-// offlinePosition builds a user's offline position in a work, to be written
-// the same way as a play's position.
-func (s *Service) offlinePosition(ctx context.Context, user, work id.ID, o Offline) (*position, error) {
-	p, err := s.position(ctx, id.New(), user, o.Version, o.Position, o.At)
+// saveOffline applies a downloaded version's position only to works
+// without a newer server position.
+func (s *Service) saveOffline(ctx context.Context, tx *store.Tx, user, work id.ID, o Offline) ([]id.ID, error) {
+	p, err := s.position(ctx, tx, Progress{Play: id.New(), User: user, Version: o.Version, Position: o.Position, At: o.At})
 	if err != nil {
 		return nil, err
 	}
 	if !slices.Contains(p.works, work) {
 		return nil, fmt.Errorf("%w: the version isn't the work's", catalog.ErrNotFound)
 	}
-	return p, nil
-}
-
-// offline writes an offline position to each of the version's works whose
-// state is older, with a play event for each.
-func offline(ctx context.Context, q *dbq.Queries, p *position) error {
+	q := dbq.New(tx)
 	for _, w := range p.works {
-		st, err := getState(ctx, q, p.user, w)
+		st, err := getState(ctx, q, user, w)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if st.UpdatedAt >= p.at.UnixMilli() {
-			continue // the server has something newer
+		if st.UpdatedAt >= o.At.UnixMilli() {
+			continue
 		}
-		if err := writePosition(ctx, q, p, w, false); err != nil {
-			return err
+		if err := p.write(ctx, q, w, false); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return p.works, nil
 }
 
 // Resume returns where a user left off in a work, for a play of version,
@@ -197,13 +186,13 @@ func (s *Service) sameEdition(ctx context.Context, saved, version id.ID) (bool, 
 }
 
 // LastVersion returns the version a user last played of a work, or zero if
-// none. The version may be gone.
-func (s *Service) LastVersion(ctx context.Context, user, work id.ID) (id.ID, error) {
+// none, and whether it has a resume position. The version may be gone.
+func (s *Service) LastVersion(ctx context.Context, user, work id.ID) (id.ID, bool, error) {
 	st, err := s.q.GetState(ctx, dbq.GetStateParams{UserID: user, WorkID: work})
 	if errors.Is(err, sql.ErrNoRows) {
-		return id.ID{}, nil
+		return id.ID{}, false, nil
 	}
-	return st.VersionID, err
+	return st.VersionID, st.Resumable, err
 }
 
 // TrackChoice is the audio and subtitle tracks a user last chose for a

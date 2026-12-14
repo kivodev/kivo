@@ -306,7 +306,11 @@ func catalogID(provider, kind, x string) catalog.ExternalID {
 // refresh runs a work's refresh.
 func (e *env) refresh(work id.ID) error {
 	e.t.Helper()
-	return e.s.refresh(ctx, work, freshness{})
+	w, err := e.b.Catalog.Work(ctx, work)
+	if err != nil {
+		return err
+	}
+	return e.s.refresh(ctx, w, freshness{})
 }
 
 func (e *env) mustRefresh(work id.ID) {

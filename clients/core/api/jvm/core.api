@@ -182,6 +182,7 @@ public final class watch/kivo/player/core/books/BookProgress {
 	public final fun getPositionMs ()J
 	public final fun getRemainingMs ()J
 	public fun hashCode ()I
+	public final fun listeningTimeMs (D)J
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -212,6 +213,19 @@ public final class watch/kivo/player/core/books/SleepChoice$Minutes : watch/kivo
 }
 
 public abstract class watch/kivo/player/core/books/SleepState {
+}
+
+public final class watch/kivo/player/core/books/SleepState$Expired : watch/kivo/player/core/books/SleepState {
+	public fun <init> (Lwatch/kivo/player/core/books/SleepChoice;J)V
+	public final fun component1 ()Lwatch/kivo/player/core/books/SleepChoice;
+	public final fun component2 ()J
+	public final fun copy (Lwatch/kivo/player/core/books/SleepChoice;J)Lwatch/kivo/player/core/books/SleepState$Expired;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/books/SleepState$Expired;Lwatch/kivo/player/core/books/SleepChoice;JILjava/lang/Object;)Lwatch/kivo/player/core/books/SleepState$Expired;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChoice ()Lwatch/kivo/player/core/books/SleepChoice;
+	public final fun getRemainingMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class watch/kivo/player/core/books/SleepState$Off : watch/kivo/player/core/books/SleepState {

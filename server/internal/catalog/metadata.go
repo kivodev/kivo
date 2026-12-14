@@ -137,77 +137,30 @@ func (c *Catalog) SetASIN(ctx context.Context, tx *store.Tx, book id.ID, asin st
 
 // edit writes the named fields of an admin's edit and locks them.
 func (c *Catalog) edit(ctx context.Context, tx *store.Tx, cur dbq.Work, m WorkMetadata, fields []string) error {
-	locked := lockedFields(cur)
-	for _, f := range fields {
-		if !slices.Contains(locked, f) {
-			locked = append(locked, f)
+	// A manual ASIN selects a different provider record for the book.
+	if slices.Contains(fields, FieldASIN) {
+		if err := dbq.New(tx).BumpMatchRev(ctx, id.Set(cur.ID)); err != nil {
+			return err
 		}
 	}
-	slices.Sort(locked)
-	return c.writeMetadata(ctx, tx, cur, m, func(f string) bool { return slices.Contains(fields, f) }, locked)
+	locked, err := lockFields(ctx, dbq.New(tx), cur, fields...)
+	if err != nil {
+		return err
+	}
+	take := func(f string) bool { return slices.Contains(fields, f) }
+	return c.writeMetadata(ctx, tx, cur, m, take, locked)
 }
 
-// writeMetadata writes over cur the fields of m that take allows. It stores
-// locked as the work's locked fields.
-func (c *Catalog) writeMetadata(ctx context.Context, tx *store.Tx, cur dbq.Work, m WorkMetadata, take func(field string) bool, locked []string) error {
+// writeMetadata applies the selected fields, then updates search and browsing
+// from the finished work, including its credits.
+func (c *Catalog) writeMetadata(ctx context.Context, tx *store.Tx, cur dbq.Work, m WorkMetadata, take func(string) bool, locked []string) error {
 	if m.Book != nil && WorkKind(cur.Kind) != KindBook {
 		return fmt.Errorf("%w: a book's fields are for books only", ErrInvalid)
 	}
 	q := dbq.New(tx)
-	p := dbq.UpdateWorkMetadataParams{
-		ID: cur.ID, Title: cur.Title, SortTitle: cur.SortTitle, OriginalTitle: cur.OriginalTitle, OriginalLanguage: cur.OriginalLanguage,
-		AltTitles: cur.AltTitles, Year: cur.Year, Overview: cur.Overview, ReleaseDate: cur.ReleaseDate,
-		ContentRating: cur.ContentRating, ContentRatingAge: cur.ContentRatingAge,
-		CommunityRating: cur.CommunityRating, CommunityVotes: cur.CommunityVotes,
-	}
-	if take(FieldTitle) && m.Title != "" {
-		p.Title = m.Title
-		if !slices.Contains(locked, FieldSortTitle) {
-			p.SortTitle = SortTitle(m.Title)
-		}
-	}
-	if take(FieldSortTitle) && m.SortTitle != "" {
-		p.SortTitle = m.SortTitle
-	}
-	if take(FieldOriginalTitle) {
-		p.OriginalTitle = nullString(m.OriginalTitle)
-	}
-	if take(FieldOriginalLanguage) {
-		p.OriginalLanguage = nullString(m.OriginalLanguage)
-	}
-	if take(FieldTitle) && m.AltTitles != nil {
-		b, _ := json.Marshal(m.AltTitles)
-		p.AltTitles = nullString(string(b))
-	}
-	if take(FieldYear) {
-		p.Year = nullInt(m.Year)
-	}
-	if take(FieldOverview) {
-		p.Overview = nullString(m.Overview)
-	}
-	if take(FieldReleaseDate) {
-		p.ReleaseDate = nullString(strings.TrimSpace(m.ReleaseDate))
-		if WorkKind(cur.Kind) == KindBook {
-			p.Year = nullInt(releaseYear(p.ReleaseDate.String))
-		}
-	}
-	if take(FieldContentRating) {
-		p.ContentRating, p.ContentRatingAge = nullString(m.ContentRating), nullIntPtr(m.ContentRatingAge)
-	}
-	if take(FieldCommunityRating) {
-		p.CommunityRating, p.CommunityVotes = sql.NullFloat64{}, sql.NullInt64{}
-		if c := m.Community; c != nil && c.Votes > 0 {
-			p.CommunityRating = sql.NullFloat64{Float64: c.Rating, Valid: true}
-			p.CommunityVotes = nullInt(c.Votes)
-		}
-	}
-	if err := q.UpdateWorkMetadata(ctx, p); err != nil {
+	if err := q.UpdateWorkMetadata(ctx, m.workRow(cur, take, locked)); err != nil {
 		return err
 	}
-	if err := setLocked(ctx, q, cur.ID, locked); err != nil {
-		return err
-	}
-
 	for _, l := range []struct {
 		field string
 		names []string
@@ -254,10 +207,72 @@ func (c *Catalog) writeMetadata(ctx context.Context, tx *store.Tx, cur dbq.Work,
 			return err
 		}
 	}
-	if err := reindex(ctx, tx, cur.ID); err != nil {
+	if err := reindexSearch(ctx, tx, cur.ID); err != nil {
 		return err
 	}
-	return c.rebuildWork(ctx, tx, cur.ID) // work_library holds copies of the sort title and browse keys
+	return c.rebuildWork(ctx, tx, cur.ID)
+}
+
+// workRow applies metadata to the work itself, preserving unselected fields.
+func (m WorkMetadata) workRow(cur dbq.Work, take func(string) bool, locked []string) dbq.UpdateWorkMetadataParams {
+	p := dbq.UpdateWorkMetadataParams{
+		ID: cur.ID, Title: cur.Title, SortTitle: cur.SortTitle, OriginalTitle: cur.OriginalTitle, OriginalLanguage: cur.OriginalLanguage,
+		AltTitles: cur.AltTitles, Year: cur.Year, Overview: cur.Overview, ReleaseDate: cur.ReleaseDate,
+		ContentRating: cur.ContentRating, ContentRatingAge: cur.ContentRatingAge,
+		CommunityRating: cur.CommunityRating, CommunityVotes: cur.CommunityVotes,
+	}
+	if take(FieldTitle) {
+		p.Title, p.SortTitle = updatedTitles(cur, m.Title, locked)
+	}
+	if take(FieldSortTitle) && m.SortTitle != "" {
+		p.SortTitle = m.SortTitle
+	}
+	if take(FieldOriginalTitle) {
+		p.OriginalTitle = nullString(m.OriginalTitle)
+	}
+	if take(FieldOriginalLanguage) {
+		p.OriginalLanguage = nullString(m.OriginalLanguage)
+	}
+	if take(FieldTitle) && m.AltTitles != nil {
+		b, _ := json.Marshal(m.AltTitles)
+		p.AltTitles = nullString(string(b))
+	}
+	if take(FieldOverview) {
+		p.Overview = nullString(m.Overview)
+	}
+	if take(FieldReleaseDate) {
+		p.ReleaseDate = nullString(strings.TrimSpace(m.ReleaseDate))
+	}
+	// A book's year follows its release date unless explicitly edited.
+	if WorkKind(cur.Kind) == KindBook && !slices.Contains(locked, FieldYear) {
+		if take(FieldReleaseDate) {
+			p.Year = nullInt(releaseYear(p.ReleaseDate.String))
+		}
+	} else if take(FieldYear) {
+		p.Year = nullInt(m.Year)
+	}
+	if take(FieldContentRating) {
+		p.ContentRating, p.ContentRatingAge = nullString(m.ContentRating), nullIntPtr(m.ContentRatingAge)
+	}
+	if take(FieldCommunityRating) {
+		p.CommunityRating, p.CommunityVotes = sql.NullFloat64{}, sql.NullInt64{}
+		if c := m.Community; c != nil && c.Votes > 0 {
+			p.CommunityRating = sql.NullFloat64{Float64: c.Rating, Valid: true}
+			p.CommunityVotes = nullInt(c.Votes)
+		}
+	}
+	return p
+}
+
+// A new title supplies the sort title unless an admin chose one separately.
+func updatedTitles(cur dbq.Work, title string, locked []string) (string, string) {
+	if title == "" {
+		return cur.Title, cur.SortTitle
+	}
+	if slices.Contains(locked, FieldSortTitle) {
+		return title, cur.SortTitle
+	}
+	return title, SortTitle(title)
 }
 
 // lookup links a work to names that are kept in a table of their own, such
@@ -379,24 +394,25 @@ func lockField(ctx context.Context, q *dbq.Queries, work id.ID, field string) er
 	if err != nil {
 		return notFound(err)
 	}
-	locked := lockedFields(cur)
-	if slices.Contains(locked, field) {
-		return nil
-	}
-	locked = append(locked, field)
-	slices.Sort(locked)
-	return setLocked(ctx, q, work, locked)
+	_, err = lockFields(ctx, q, cur, field)
+	return err
 }
 
-// setLocked stores a work's locked fields as a JSON array, or as NULL when
-// there are none.
-func setLocked(ctx context.Context, q *dbq.Queries, work id.ID, locked []string) error {
-	var s sql.NullString
-	if len(locked) > 0 {
-		b, _ := json.Marshal(locked)
-		s = nullString(string(b))
+// lockFields adds only new locks. Refreshes never write locked_fields.
+func lockFields(ctx context.Context, q *dbq.Queries, cur dbq.Work, fields ...string) ([]string, error) {
+	locked := lockedFields(cur)
+	before := len(locked)
+	for _, field := range fields {
+		if !slices.Contains(locked, field) {
+			locked = append(locked, field)
+		}
 	}
-	return q.SetLockedFields(ctx, dbq.SetLockedFieldsParams{ID: work, LockedFields: s})
+	if len(locked) == before {
+		return locked, nil
+	}
+	slices.Sort(locked)
+	data, _ := json.Marshal(locked)
+	return locked, q.SetLockedFields(ctx, dbq.SetLockedFieldsParams{ID: cur.ID, LockedFields: nullString(string(data))})
 }
 
 func lockedFields(w dbq.Work) []string {

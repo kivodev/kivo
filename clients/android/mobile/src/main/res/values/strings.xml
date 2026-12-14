@@ -277,6 +277,8 @@
     <string name="mobile_open_now_playing">Opens Now Playing</string>
     <string name="mobile_chapter_number">Chapter %1$d</string>
     <string name="mobile_mini_line">Chapter %1$d · %2$s</string>
+    <string name="mobile_sleep_repeat">Play to repeat %1$s · %2$ds</string>
+    <string name="mobile_book_line_speed">Chapter %1$d of %2$d · %3$s left at %4$s</string>
     <string name="mobile_book_line">Chapter %1$d of %2$d · %3$s left in the book</string>
     <string name="mobile_previous_chapter">Previous chapter</string>
     <string name="mobile_next_chapter">Next chapter</string>

@@ -60,7 +60,11 @@ func (s *Service) servable(ctx context.Context, v users.Viewer, download id.ID) 
 	if err != nil {
 		return d, delivered{}, nil, err
 	}
-	if _, err := s.downloader(ctx, v, v.User(), d.WorkID); err != nil {
+	ok, err := s.available(ctx, v, KeptVersion{Work: d.WorkID, Version: d.VersionID})
+	if err != nil {
+		return d, delivered{}, nil, err
+	}
+	if !ok {
 		return d, delivered{}, nil, fmt.Errorf("%w: download %s", mediaplan.ErrNotFound, download)
 	}
 	dl, files, err := s.loadDelivery(ctx, d)
@@ -83,21 +87,25 @@ func fileETag(fi os.FileInfo) string {
 func (s *Service) Available(ctx context.Context, v users.Viewer, downloads []KeptVersion) ([]bool, error) {
 	out := make([]bool, len(downloads))
 	for i, d := range downloads {
-		ok, err := s.deps.Planner.Visible(ctx, v, d.Work)
+		ok, err := s.available(ctx, v, d)
 		if err != nil {
 			return nil, err
 		}
-		if !ok {
-			continue
-		}
-		ver, err := s.deps.Catalog.Version(ctx, d.Version)
-		if errors.Is(err, catalog.ErrNotFound) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		out[i] = slices.Contains(ver.Works, d.Work)
+		out[i] = ok
 	}
 	return out, nil
+}
+
+func (s *Service) available(ctx context.Context, v users.Viewer, d KeptVersion) (bool, error) {
+	if ok, err := s.deps.Planner.Visible(ctx, v, d.Work); err != nil || !ok {
+		return false, err
+	}
+	ver, err := s.deps.Catalog.Version(ctx, d.Version)
+	if errors.Is(err, catalog.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return slices.Contains(ver.Works, d.Work), nil
 }

@@ -17,26 +17,39 @@ struct NowPlayingView: View {
 
     var body: some View {
         GeometryReader { geometry in
-            VStack(spacing: 0) {
-                header
-                Spacer(minLength: KivoTokens.spacing * 2)
-                BookCover(work: book.work, size: coverSize(geometry.size), radius: 12)
-                    .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
-                    .scaleEffect(book.playing ? 1 : 0.9)
-                    .animation(.spring(duration: 0.4, bounce: 0.25), value: book.playing)
-                Spacer(minLength: KivoTokens.spacing * 4)
-                titles
-                Spacer(minLength: KivoTokens.spacing * 4)
-                ChapterSeekBar(book: book)
-                Spacer(minLength: KivoTokens.spacing * 3)
-                transport
-                Spacer(minLength: KivoTokens.spacing * 3)
-                BottomRow(book: book, chaptersShown: $chaptersShown)
+            ScrollView {
+                VStack(spacing: 0) {
+                    header
+                    Spacer(minLength: KivoTokens.spacing * 2)
+                    if geometry.size.height > 480 {
+                        BookCover(work: book.work, size: coverSize(geometry.size), radius: 12)
+                            .shadow(color: .black.opacity(0.28), radius: 24, y: 12)
+                            .scaleEffect(book.playing ? 1 : 0.9)
+                            .animation(.spring(duration: 0.4, bounce: 0.25), value: book.playing)
+                    }
+                    Spacer(minLength: KivoTokens.spacing * 4)
+                    titles
+                    Spacer(minLength: KivoTokens.spacing * 4)
+                    ChapterSeekBar(book: book)
+                    Spacer(minLength: KivoTokens.spacing * 3)
+                    if let failure = book.state.failure {
+                        Text(Display.app.failure(failure: failure))
+                            .foregroundStyle(.secondary)
+                    } else if let expired = book.state.sleep as? SleepState.Expired {
+                        Text("Play to repeat \(BookWords.sleep(expired.choice)) · \((expired.remainingMs + 999) / 1000)s")
+                            .font(.subheadline.monospacedDigit())
+                            .accessibilityIdentifier("sleepRestart")
+                    }
+                    transport
+                    Spacer(minLength: KivoTokens.spacing * 3)
+                    BottomRow(book: book, chaptersShown: $chaptersShown)
+                }
+                .padding(.horizontal, 28)
+                .padding(.bottom, KivoTokens.spacing * 2)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
             }
-            .padding(.horizontal, 28)
-            .padding(.bottom, KivoTokens.spacing * 2)
-            .frame(maxWidth: 560)
-            .frame(maxWidth: .infinity)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .background { CoverBackground(work: book.work) }
         .presentationDragIndicator(.visible)
@@ -115,7 +128,7 @@ struct NowPlayingView: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: size, weight: .semibold))
-                .frame(width: 52, height: 52)
+                .frame(minWidth: 44, maxWidth: 52, minHeight: 52)
                 .contentShape(Rectangle())
         }
         .buttonStyle(TransportButtonStyle())
@@ -209,10 +222,15 @@ private struct ChapterSeekBar: View {
                     Capsule().fill(Color.primary.opacity(0.85))
                         .frame(width: max(0, geometry.size.width * fraction))
                 }
-                .frame(height: drag == nil ? 6 : 10)
+                .frame(height: 6)
+                .overlay(alignment: .leading) {
+                    Circle().fill(.primary)
+                        .frame(width: 16, height: 16)
+                        .offset(x: max(0, geometry.size.width - 16) * fraction)
+                }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0)
+                .gesture(DragGesture(minimumDistance: 6)
                     .onChanged { value in
                         guard let progress else { return }
                         let at = min(1, max(0, value.location.x / max(1, geometry.size.width)))
@@ -259,7 +277,7 @@ private struct ChapterSeekBar: View {
             .frame(height: 3)
             .padding(.top, KivoTokens.spacing * 2)
             .accessibilityHidden(true)
-            Text(progress.map(BookWords.bookLine) ?? " ")
+            Text(progress.map { BookWords.bookLine($0, speed: book.speed) } ?? " ")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -319,7 +337,7 @@ private struct BottomRow: View {
     private var sleep: some View {
         let running = book.sleep
         return Menu {
-            if running != nil {
+            if !(book.state.sleep is SleepState.Off) {
                 Button(String(localized: "Off"), systemImage: "moon.zzz") { book.stopSleep() }
                 Divider()
             }

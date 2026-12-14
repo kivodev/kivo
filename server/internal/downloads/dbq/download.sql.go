@@ -24,12 +24,20 @@ func (q *Queries) DeleteDownload(ctx context.Context, argID id.ID) (int64, error
 	return result.RowsAffected()
 }
 
-const downloadsAmong = `-- name: DownloadsAmong :many
-SELECT id FROM download WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+const deleteExpiredDownloads = `-- name: DeleteExpiredDownloads :many
+DELETE FROM download WHERE id IN (
+  SELECT d.id FROM download AS d WHERE d.settled_at < ?1 ORDER BY d.settled_at LIMIT ?2
+) RETURNING id
 `
 
-func (q *Queries) DownloadsAmong(ctx context.Context, ids string) ([]id.ID, error) {
-	rows, err := q.db.QueryContext(ctx, downloadsAmong, ids)
+type DeleteExpiredDownloadsParams struct {
+	Before sql.NullInt64
+	Limit  int64
+}
+
+// A retry can reopen a failed download. Only remove files for rows we deleted.
+func (q *Queries) DeleteExpiredDownloads(ctx context.Context, arg DeleteExpiredDownloadsParams) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, deleteExpiredDownloads, arg.Before, arg.Limit)
 	if err != nil {
 		return nil, err
 	}
@@ -51,17 +59,12 @@ func (q *Queries) DownloadsAmong(ctx context.Context, ids string) ([]id.ID, erro
 	return items, nil
 }
 
-const expiredDownloads = `-- name: ExpiredDownloads :many
-SELECT id FROM download WHERE settled_at < ?1 ORDER BY settled_at LIMIT ?2
+const downloadsAmong = `-- name: DownloadsAmong :many
+SELECT id FROM download WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
 `
 
-type ExpiredDownloadsParams struct {
-	Before sql.NullInt64
-	Limit  int64
-}
-
-func (q *Queries) ExpiredDownloads(ctx context.Context, arg ExpiredDownloadsParams) ([]id.ID, error) {
-	rows, err := q.db.QueryContext(ctx, expiredDownloads, arg.Before, arg.Limit)
+func (q *Queries) DownloadsAmong(ctx context.Context, ids string) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, downloadsAmong, ids)
 	if err != nil {
 		return nil, err
 	}

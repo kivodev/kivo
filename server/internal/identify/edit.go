@@ -58,13 +58,17 @@ func (i *Identifier) EditWork(ctx context.Context, v users.Viewer, work id.ID, e
 				return err
 			}
 		}
-		if ordering == "" {
-			return nil
+		if ordering != "" {
+			if err := i.deps.Catalog.SetOrdering(ctx, tx, work, string(ordering)); err != nil {
+				return err
+			}
+			return i.reidentifyWork(ctx, tx, libs, work)
 		}
-		if err := i.deps.Catalog.SetOrdering(ctx, tx, work, string(ordering)); err != nil {
-			return err
+		// Editing the ASIN changes the match just as Fix Match does.
+		if slices.Contains(fields, catalog.FieldASIN) {
+			return i.deps.Metadata.Refresh(ctx, tx, work)
 		}
-		return i.reidentifyWork(ctx, tx, libs, work)
+		return nil
 	})
 }
 

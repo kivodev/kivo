@@ -577,6 +577,56 @@ func TestRecentlyAddedBundles(t *testing.T) {
 	}
 }
 
+func TestDetailBookChapters(t *testing.T) {
+	h := newHousehold(t)
+	d, err := h.q.Detail(ctx, h.admin, h.leviathan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Versions) != 1 {
+		t.Fatalf("got %d versions, want one", len(d.Versions))
+	}
+	v := d.Versions[0]
+	want := []query.Chapter{
+		{End: 10 * time.Minute, Title: "Opening Credits"},
+		{Start: 10 * time.Minute, End: time.Hour, Title: "Chapter 1"},
+		{Start: time.Hour, End: 2 * time.Hour, Title: "Part 2"},
+	}
+	if v.Chapters != len(want) || !slices.Equal(v.ChapterList, want) {
+		t.Fatalf("got %d chapters %v, want %v", v.Chapters, v.ChapterList, want)
+	}
+
+	h.b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := tx.ExecContext(ctx, `DELETE FROM media_chapter WHERE file_id = ?`, v.Parts[0].File)
+		return err
+	})
+	d, err = h.q.Detail(ctx, h.admin, h.leviathan)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Versions) != 1 || d.Versions[0].Chapters != 2 || len(d.Versions[0].ChapterList) != 2 {
+		t.Fatalf("want one chapter per file, got %+v", d.Versions)
+	}
+}
+
+func TestDetailDoubleEpisode(t *testing.T) {
+	h := newHousehold(t)
+	d, err := h.q.Detail(ctx, h.admin, h.bluey2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(d.Versions) != 1 {
+		t.Fatalf("got %d versions, want one", len(d.Versions))
+	}
+	v := d.Versions[0]
+	if v.ID != h.blueyDouble || !slices.Equal(v.Works, []id.ID{h.bluey1, h.bluey2}) {
+		t.Errorf("version %s covers %v, want both episodes in order", v.ID, v.Works)
+	}
+	if v.Chapters != 0 || v.ChapterList != nil {
+		t.Errorf("unexpected chapters for a single file: %+v", v)
+	}
+}
+
 // TestDetailVersions checks that a root work's versions list each cut's
 // versions together, untagged first, with their edition labels, the taller
 // picture and then the larger size first within a cut, in the same order
@@ -736,8 +786,7 @@ func TestLabelledRootIsItsOwn(t *testing.T) {
 
 // TestDetailIdentity checks what a detail page reads about a work's
 // identity and children. That is its external IDs, its locked fields (for
-// admins only), the works each version covers, and its seasons or episodes
-// as Children lists them.
+// admins only), and its seasons or episodes as Children lists them.
 func TestDetailIdentity(t *testing.T) {
 	h := newHousehold(t)
 	arrival := h.b.Work(catalog.WorkInput{Kind: catalog.KindMovie, Title: "Arrival", Year: 2016, ExternalIDs: []catalog.ExternalID{
@@ -773,13 +822,6 @@ func TestDetailIdentity(t *testing.T) {
 		t.Errorf("friend's locked fields = %v and external IDs %v, want none and two", friend.LockedFields, friend.ExternalIDs)
 	}
 
-	episode, err := h.q.Detail(ctx, h.admin, h.bluey2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if v := episode.Versions[0]; v.ID != h.blueyDouble || !slices.Equal(v.Works, []id.ID{h.bluey1, h.bluey2}) {
-		t.Errorf("double episode's version covers %v, want E1 and E2", v.Works)
-	}
 	for _, w := range []id.ID{h.bluey, h.blueyS1, h.expanse, h.expanseS1, h.bluey1, h.dune.Work} {
 		for _, v := range []users.Viewer{h.admin, h.kid, h.friend} {
 			d, err := h.q.Detail(ctx, v, w)

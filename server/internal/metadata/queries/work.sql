@@ -10,10 +10,12 @@ WITH RECURSIVE sub (id) AS (
 )
 SELECT w.id, w.provisional FROM sub CROSS JOIN work w ON w.id = sub.id;
 
--- name: Unmatched :one
--- Whether a work, or the root work it's under, is provisional: nothing
--- describes it.
-SELECT CAST(w.provisional OR r.provisional AS BOOLEAN) FROM work w JOIN work r ON r.id = w.root_id WHERE w.id = @id;
+-- name: RefreshCurrent :one
+-- Only the match that started the refresh may receive its results.
+SELECT CAST(EXISTS (
+  SELECT 1 FROM work w JOIN work r ON r.id = w.root_id
+  WHERE w.id = @id AND w.match_rev = @match_rev AND NOT w.provisional AND NOT r.provisional
+) AS BOOLEAN);
 
 -- name: LocalFiles :many
 -- The present files of a work and the works under it, in libraries that use
@@ -85,7 +87,7 @@ UPDATE work SET refreshed_at = @now, refresh_error = NULL WHERE id = @id;
 -- name: MarkRefreshFailed :exec
 -- Records a work's refresh failed now, and why: it waits for its library's
 -- next refresh, as one that worked does.
-UPDATE work SET refreshed_at = @now, refresh_error = @reason WHERE id = @id;
+UPDATE work SET refreshed_at = @now, refresh_error = @reason WHERE id = @id AND match_rev = @match_rev;
 
 -- name: MarkDue :exec
 -- Makes works due a metadata refresh at once.

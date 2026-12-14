@@ -11,7 +11,7 @@ import (
 	"github.com/mmcdole/kivo/internal/parse"
 )
 
-// plan holds the inputs to a matched write. Provider calls finish before
+// plan holds the inputs to a decision write. Provider calls finish before
 // apply opens a catalog batch.
 type plan struct {
 	snapshot   *snapshot
@@ -26,7 +26,7 @@ type plan struct {
 // identification and manual fixes use the same placement rules.
 func (i *Identifier) planMatch(ctx context.Context, s *snapshot, stored storedUnit, d decision) (plan, error) {
 	p := plan{snapshot: s, root: stored.root, placements: stored.ps, decision: d, ordering: stored.ordering}
-	if s.unit.kind != catalog.KindSeries {
+	if d.match == nil || s.unit.kind != catalog.KindSeries {
 		return p, nil
 	}
 	pending := stored.pendingVersions(s.unit, d)

@@ -18,7 +18,10 @@ type Accelerators interface {
 // accelerators returns the accelerators plays may use under the
 // Accelerator setting, best first. When there are none, it also returns
 // why the CPU is used.
-func (s *Planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
+func (s *Planner) accelerators(cpuReason delivery.Reason) ([]media.Caps, delivery.Reason) {
+	if cpuReason != "" {
+		return nil, cpuReason
+	}
 	caps := s.deps.Accelerators.Capabilities()
 	accel := slices.Clone(caps.Accelerators)
 	setting := s.deps.Settings.Get().Accelerator
@@ -27,8 +30,6 @@ func (s *Planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
 		return nil, "" // there's no accelerator, so the CPU is the only choice
 	case setting == config.AcceleratorNone:
 		return nil, delivery.ReasonNoAccelerator
-	case cpu:
-		return nil, delivery.ReasonAcceleratorFailed
 	case setting != config.AcceleratorAuto:
 		accel = slices.DeleteFunc(accel, func(a media.Caps) bool { return string(a.Accelerator) != setting })
 	}
@@ -38,12 +39,9 @@ func (s *Planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
 	return accel, ""
 }
 
-// encoders lists what a video transcode may be encoded on: the CPU's
-// H.264, and each accelerator's codecs. The CPU's HEVC isn't listed,
-// because it's too slow for playback.
-func (s *Planner) encoders(cpu bool) []delivery.Encoder {
-	out := []delivery.Encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
-	accel, _ := s.accelerators(cpu)
+// H.264 is always available on the CPU. Only devices can add HEVC.
+func encoders(accel []media.Caps) []delivery.Encoder {
+	var out []delivery.Encoder
 	for _, a := range accel {
 		for _, e := range a.Encoders {
 			out = append(out, encoderOn(a, e.Codec))
@@ -57,34 +55,37 @@ func encoderOn(a media.Caps, codec media.Codec) delivery.Encoder {
 	return delivery.Encoder{Codec: codec, ToneMap: a.ToneMap != "", BurnIn: a.BurnIn != ""}
 }
 
-// chooseAccelerator names the device for a play's or a download's video
-// transcode, if it has one, on the decision's video track. It's the best
-// accelerator whose test passed the decided codec, plus tone mapping and
-// subtitle drawing when the job needs them. Otherwise it's the CPU, with
-// the reason when the server has an accelerator. It reports false when
-// the CPU would have to encode a codec other than H.264.
-func (s *Planner) chooseAccelerator(c *Plan) bool {
-	i := slices.IndexFunc(c.Decision.Tracks, func(t delivery.TrackDecision) bool { return t.Type == media.Video && t.Selected && t.Transcoded() })
-	if i < 0 {
-		return true
+// chooseAccelerator uses one snapshot for both the rendition and device.
+// Recheck only video encodes, since a device may have gone away since planning.
+func (s *Planner) chooseAccelerator(c *Plan) error {
+	if !c.TranscodesVideo() {
+		return nil
 	}
+	accel, why := s.accelerators(c.cpuReason)
+	if current := encoders(accel); !slices.Equal(current, c.input.Encoders) {
+		c.input.Encoders = current
+		c.Decision = delivery.Decide(c.input)
+		if err := c.checkPlayable(); err != nil {
+			return err
+		}
+	}
+	i := slices.IndexFunc(c.Decision.Tracks, func(t delivery.TrackDecision) bool { return t.Type == media.Video && t.Selected })
 	t, v := &c.Decision.Tracks[i], c.Decision.Tracks[i].Video
-	accel, why := s.accelerators(c.CPU)
 	for _, a := range accel {
 		if _, ok := a.Encoder(v.Codec); ok && encoderOn(a, v.Codec).Supports(v.Codec, v.HDR == media.ToneMap, c.Decision.BurnedIn()) {
 			t.Accelerator, t.Encoder, t.SoftwareReason = a.Accelerator, a.Name, ""
-			return true
+			return nil
 		}
 	}
 	if why == "" && len(accel) > 0 {
 		why = delivery.ReasonAcceleratorUnsupported
 	}
 	t.Accelerator, t.Encoder, t.SoftwareReason = "", "CPU", why
-	return v.Codec == media.H264
+	return nil
 }
 
 // HasAccelerator reports whether hardware encoding is enabled and available.
 func (s *Planner) HasAccelerator() bool {
-	devices, _ := s.accelerators(false)
+	devices, _ := s.accelerators("")
 	return len(devices) > 0
 }

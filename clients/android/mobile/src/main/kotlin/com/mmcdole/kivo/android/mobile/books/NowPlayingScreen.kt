@@ -138,7 +138,13 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
             Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center, maxLines = 2)
         }
         Spacer(Modifier.height(space(5)))
-        ChapterSeek(state.progress, state.chapters, model::seekInChapter)
+        ChapterSeek(state.progress, state.speed, state.chapters, model::seekInChapter)
+        (state.sleep as? SleepState.Expired)?.let {
+            Text(
+                stringResource(R.string.mobile_sleep_repeat, sleepLabel(it.choice), (it.remainingMs + 999) / 1000),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
         state.failure?.let { Text(Display.failure(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         Spacer(Modifier.height(space(4)))
         Transport(state, model)
@@ -207,7 +213,7 @@ private fun credit(state: NowPlayingUiState): String? {
  * Under it where the chapter is in the book, and the time left in the book.
  */
 @Composable
-private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek: (index: Int, offsetMs: Long) -> Unit) {
+private fun ChapterSeek(progress: BookProgress?, speed: Double, chapters: List<Chapter>, onSeek: (index: Int, offsetMs: Long) -> Unit) {
     var target by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     val index = target?.first ?: progress?.chapterIndex ?: 0
     val duration = progress?.chapterDurationMs ?: 0
@@ -243,8 +249,10 @@ private fun ChapterSeek(progress: BookProgress?, chapters: List<Chapter>, onSeek
         }
         if (progress != null) {
             Spacer(Modifier.height(space(2)))
+            val duration = Display.runtime(progress.listeningTimeMs(speed))
             Text(
-                stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, Display.runtime(progress.remainingMs)),
+                if (speed == 1.0) stringResource(R.string.mobile_book_line, index + 1, progress.chapterCount, duration)
+                else stringResource(R.string.mobile_book_line_speed, index + 1, progress.chapterCount, duration, speedLabel(speed)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -335,7 +343,7 @@ private fun SleepButton(state: NowPlayingUiState, model: NowPlayingViewModel) {
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             val choices = SleepChoice.MINUTES.map { SleepChoice.Minutes(it) } + SleepChoice.EndOfChapter
             val ordered = listOfNotNull(state.lastSleep) + choices.filter { it != state.lastSleep }
-            if (running != null) {
+            if (state.sleep != SleepState.Off) {
                 DropdownMenuItem(text = { Text(stringResource(R.string.mobile_off)) }, onClick = {
                     open = false
                     model.stopSleep()

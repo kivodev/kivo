@@ -31,7 +31,7 @@ type ConvertedFile struct {
 // so a client can check what it fetched. reached is told how far the
 // conversion has got. Errors are mapped the same way as a stream's job
 // errors, and an accelerator failure before any output becomes
-// ErrAcceleratorFailed. A failed or cancelled conversion leaves nothing
+// ErrAcceleratedStart. A failed or cancelled conversion leaves nothing
 // behind.
 func (t *Transcoder) Download(ctx context.Context, name string, s Spec, reached func(time.Duration)) (ConvertedFile, error) {
 	if s.File.Path == "" {
