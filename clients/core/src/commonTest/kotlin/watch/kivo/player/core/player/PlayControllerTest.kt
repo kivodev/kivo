@@ -231,6 +231,32 @@ class PlayControllerTest {
     }
 
     @Test
+    fun aLateFallbackStopsOnlyItsReplacement() = runTest {
+        val h = Harness(this)
+        h.answerStarts(play("original"), play("current"))
+        h.acceptBeats("original")
+        h.acceptBeats("current")
+        h.acceptBeats("late")
+        val answer = CompletableDeferred<Unit>()
+        h.server.on("POST", "$START/original/fallback") {
+            answer.await()
+            json(PlayStarted.serializer(), play("late"), HttpStatusCode.Created)
+        }
+        h.controller.play(PlayRequest("w1"))
+        runCurrent()
+        h.engine.fail()
+        runCurrent()
+        h.controller.switchTo { it.copy(audioTrackId = "a2") }
+        runCurrent()
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf("original", "current"), h.engine.loads.map { it.id })
+        assertEquals(1, h.stops("late").size)
+        assertTrue(h.stops("current").isEmpty())
+    }
+
+    @Test
     fun failedMediaFallsBackTwiceThenShowsTheError() = runTest {
         val h = Harness(this)
         h.answerStarts(play("s1", delivery = PlayDelivery.Stream))
@@ -258,12 +284,15 @@ class PlayControllerTest {
         h.engine.current.onReady()
         h.engine.current.onPlaying()
 
-        // A second failure falls back again, to the CPU.
+        // A second failure falls back again, to the CPU, keeping the pause.
+        h.controller.pause()
         h.engine.fail()
         runCurrent()
         assertEquals(1, h.server.to("POST", "$START/s2/fallback").size)
         assertEquals(listOf("s1", "s2", "s3"), h.engine.loads.map { it.id })
         h.engine.current.onReady()
+
+        assertTrue(h.engine.paused)
 
         // A third failure in the same play shows the error and stops the play.
         h.engine.fail()
@@ -779,12 +808,10 @@ class PlayControllerTest {
     }
 
     @Test
-    fun mediaThatGetsNoAnswerAgainBeforeItsReadyFallsBack() = runTest {
+    fun aSecondNetworkFailureBeforeReadyStopsWithoutTranscoding() = runTest {
         val h = Harness(this)
         h.answerStarts(play("s1"))
         h.acceptBeats("s1")
-        h.acceptBeats("s2")
-        h.server.on("POST", "$START/s1/fallback") { json(PlayStarted.serializer(), play("s2", startMs = 42_000), HttpStatusCode.Created) }
         h.controller.play(PlayRequest("w1"))
         runCurrent()
         h.engine.current.onReady()
@@ -795,9 +822,9 @@ class PlayControllerTest {
         assertEquals(listOf("s1", "s1"), h.engine.loads.map { it.id })
         h.engine.fail("networkError", "no answer")
         runCurrent()
-        assertEquals(1, h.server.to("POST", "$START/s1/fallback").size)
-        assertEquals(listOf("s1", "s1", "s2"), h.engine.loads.map { it.id })
-        assertEquals(0, h.engine.unloads)
+        assertEquals(0, h.server.to("POST", "$START/s1/fallback").size)
+        assertEquals(PlayerFailure.Problem("network"), h.controller.state.value.failure)
+        assertEquals(1, h.engine.unloads)
     }
 
     @Test

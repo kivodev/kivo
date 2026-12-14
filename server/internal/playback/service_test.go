@@ -899,6 +899,15 @@ func TestAReplacedFileIsDecidedAnew(t *testing.T) {
 	}
 }
 
+func TestNetworkFailureDoesNotTranscode(t *testing.T) {
+	f := newFixture(t, 0)
+	s := f.mustStart(f.Movie("Heat", "mp4", 1).Work)
+	_, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Code: "networkError"})
+	if !errors.Is(err, ErrNoFallback) {
+		t.Fatalf("network failure: %v", err)
+	}
+}
+
 func TestFallbackRetriesAsATranscode(t *testing.T) {
 	f := newFixture(t, 0)
 	m := f.Movie("Heat", "mp4", 1)
@@ -1289,7 +1298,8 @@ func TestMidStreamFailureFallsBackToTheCPU(t *testing.T) {
 	if err := playUntilFailed(s.ID, 0); !errors.Is(err, ErrJobFailed) {
 		t.Fatalf("a segment after the GPU failed: %v", err)
 	}
-	s2, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Position: 40 * time.Second})
+	// Some players only see a dropped connection when the encoder fails.
+	s2, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{Position: 40 * time.Second, Code: "networkError"})
 	if err != nil {
 		t.Fatal(err)
 	}

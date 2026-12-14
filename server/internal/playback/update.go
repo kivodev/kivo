@@ -374,7 +374,12 @@ func (s *Service) reportFailure(ctx context.Context, pl *play, f FailReport, wan
 	if pl.tc != nil {
 		failure = pl.tc.Job().Err
 	}
-	retry := s.deps.Planner.RecordFailure(pl.Plan, failure)
+	// A lost connection says nothing about codec support. A failed job
+	// still needs recovery even if the player only saw a broken connection.
+	var retry *mediaplan.Retry
+	if f.Code != "networkError" || failure != nil {
+		retry = s.deps.Planner.RecordFailure(pl.Plan, failure)
+	}
 	msg := "playback: playback failed"
 	if !wantsRetry || retry == nil {
 		msg = "playback: playback failed, nothing left to try"
