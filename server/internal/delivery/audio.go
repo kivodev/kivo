@@ -45,7 +45,7 @@ func (in Input) audioTarget(a media.Track) *media.AudioRendition {
 			if out.Channels <= 0 || best != nil && out.Channels <= best.Channels {
 				continue
 			}
-			if judgeAudio([]AudioEntry{e}, out, in.targetDelivery(), in.targetContainers()).ok {
+			if judgeAudio([]AudioEntry{e}, out, in.targetMode().decoderMode(), in.targetContainers()).ok {
 				best = &media.AudioRendition{Codec: out.Codec, Channels: out.Channels, SampleRate: out.SampleRate, Bitrate: audioBitrateOf(out.Codec, out.Channels)}
 			}
 		}

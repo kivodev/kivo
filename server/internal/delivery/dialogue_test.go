@@ -94,8 +94,7 @@ func TestUnavailableBoostKeepsOriginalFile(t *testing.T) {
 }
 
 // TestDialogueBoostCopiesVideo checks that a boost never encodes video
-// that the play would otherwise copy or play directly. The exception is
-// video that can't be copied into the client's stream.
+// that the play would otherwise copy or play directly.
 func TestDialogueBoostCopiesVideo(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 6))
 	for range 5000 {
@@ -112,8 +111,7 @@ func TestDialogueBoostCopiesVideo(t *testing.T) {
 		}
 		v0, _ := plain.Selected(media.Video)
 		v, _ := d.Selected(media.Video)
-		inStream := judgeVideo(in.Caps.Video, videoCase{track: in.Source.Video.Track, delivery: Stream}).ok
-		if !v0.Transcoded() && v.Transcoded() && inStream {
+		if !v0.Transcoded() && v.Transcoded() {
 			t.Fatalf("a boost encoded the video: %+v for %+v", v, in)
 		}
 	}

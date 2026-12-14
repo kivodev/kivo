@@ -16,17 +16,25 @@ import (
 // its dialogue, the decision says whether it does. Decide is a pure
 // function, with no I/O and no clock.
 func Decide(in Input) Decision {
-	if in.Target == TargetFile {
-		in.Caps = downloadCaps(in.Caps, in.stereo())
-	}
+	in = in.forTarget()
 	src := in.Source
 	if src.Video == nil && src.Audio == nil {
 		return Decision{Refusal: RefuseNoTracks}
 	}
 
 	names := containerNames(src)
-	file, target := in.judgeTracks(names)
+	file := in.judgeTracks(File, names)
 	direct := in.directPlayable(file, names)
+	target := in.judgeTracks(in.targetMode(), in.targetContainers())
+	if in.Fallback {
+		// Explain forced encoding unless neither path could carry the track.
+		if file.video.ok || target.video.ok {
+			target.video = verdict{why: ReasonFallback}
+		}
+		if file.audio.ok || target.audio.ok {
+			target.audio = verdict{why: ReasonFallback}
+		}
+	}
 	// Boost is optional. Never give up direct video just to enhance audio.
 	var encoded *media.AudioRendition
 	if src.Audio != nil && src.Video != nil && in.hasTarget() {
@@ -82,10 +90,7 @@ func (in Input) decideTarget(target trackChecks, direct verdict, encoded *media.
 			return Decision{Refusal: RefuseSubtitleUnplayable}
 		}
 	}
-	d := Decision{Delivery: Stream, Playable: true}
-	if in.Target == TargetFile {
-		d.Delivery = Conversion
-	}
+	d := Decision{Delivery: in.targetMode(), Playable: true}
 	var audio TrackDecision
 	if src.Audio != nil {
 		audio = in.decideAudio(target.audio, direct, encoded)
@@ -270,64 +275,60 @@ type trackChecks struct {
 	subtitle     TrackDecision
 }
 
-// judgeTracks evaluates video, audio, and subtitle tracks twice: once as the
-// original file plays them, and once as the play's target (its stream, or a
-// download's conversion) carries them.
-func (in Input) judgeTracks(names []string) (file, target trackChecks) {
-	src := in.Source
-	file.subtitle, target.subtitle = in.decideSubtitle()
-	file.video, target.video = holds, holds
-	if src.Video != nil {
-		file.video = in.judgeVideo(File, names)
-		target.video = in.judgeVideo(in.targetDelivery(), in.targetContainers())
-		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
-			file.video.refuse(in.Limit.Reason)
-			target.video.refuse(in.Limit.Reason)
-		}
-		// Don't waste space. The original is sent unchanged only when it's
-		// no larger than the quality's conversion would be.
-		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+sourceAudioBitrate(src.Audio) {
-			file.video.refuse(ReasonDownloadQuality)
-			target.video.refuse(ReasonDownloadQuality)
-		}
-	}
-	file.audio, target.audio = holds, holds
-	if src.Audio != nil {
-		file.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, File, names)
-		target.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, in.targetDelivery(), in.targetContainers())
-		if in.stereo() && !stereoAAC(src.Audio.Track) {
-			file.audio.refuse(ReasonDownloadQuality)
-			target.audio.refuse(ReasonDownloadQuality)
-		}
-	}
-	if file.subtitle.Delivery == Burn {
-		file.video = verdict{why: file.subtitle.Reason, unmet: file.subtitle.Unmet}
-	}
-	if target.subtitle.Delivery == Burn {
-		target.video = verdict{why: target.subtitle.Reason}
-	}
-	if in.Fallback {
-		// A track that would have played unchanged, from the file or
-		// copied, gets the fallback's reason. A track that wouldn't have
-		// keeps its own reason.
-		fallback := verdict{why: ReasonFallback}
-		if file.video.ok || target.video.ok {
-			file.video, target.video = fallback, fallback
-		}
-		if file.audio.ok || target.audio.ok {
-			file.audio, target.audio = fallback, fallback
-		}
-	}
-	return file, target
+// CanDirectPlay checks the original file before optional dialogue boost.
+// Track selection can use it without planning a conversion or a track menu.
+func (in Input) CanDirectPlay() bool {
+	in = in.forTarget()
+	names := containerNames(in.Source)
+	return (in.Source.Video != nil || in.Source.Audio != nil) && in.directPlayable(in.judgeTracks(File, names), names).ok
 }
 
-// targetDelivery is how a play that isn't the original file carries its
-// tracks: a stream, or a download's conversion, which is an MP4 file.
-func (in Input) targetDelivery() Mode {
+func (in Input) forTarget() Input {
 	if in.Target == TargetFile {
-		return File
+		in.Caps = downloadCaps(in.Caps, in.stereo())
+	}
+	return in
+}
+
+// judgeTracks checks whether each selected track can be carried unchanged.
+func (in Input) judgeTracks(mode Mode, containers []string) trackChecks {
+	src := in.Source
+	checks := trackChecks{video: holds, audio: holds, subtitle: in.decideSubtitle(mode)}
+	mode = mode.decoderMode()
+	if src.Video != nil {
+		checks.video = in.judgeVideo(mode, containers)
+		if in.Limit.MaxBitrate > 0 && src.Bitrate > in.Limit.MaxBitrate {
+			checks.video.refuse(in.Limit.Reason)
+		}
+		if q := in.Quality; in.Target == TargetFile && q.Bitrate > 0 && src.Bitrate > q.Bitrate+sourceAudioBitrate(src.Audio) {
+			checks.video.refuse(ReasonDownloadQuality)
+		}
+	}
+	if src.Audio != nil {
+		checks.audio = judgeAudio(in.Caps.Audio, src.Audio.Track, mode, containers)
+		if in.stereo() && !stereoAAC(src.Audio.Track) {
+			checks.audio.refuse(ReasonDownloadQuality)
+		}
+	}
+	if checks.subtitle.Delivery == Burn {
+		checks.video = verdict{why: checks.subtitle.Reason, unmet: checks.subtitle.Unmet}
+	}
+	return checks
+}
+
+func (in Input) targetMode() Mode {
+	if in.Target == TargetFile {
+		return Conversion
 	}
 	return Stream
+}
+
+// An MP4 conversion uses the same decoders as a direct file.
+func (m Mode) decoderMode() Mode {
+	if m == Conversion {
+		return File
+	}
+	return m
 }
 
 // targetContainers are the containers of a play that isn't the original
@@ -405,12 +406,8 @@ func (in Input) withOthers(d Decision, sub TrackDecision) Decision {
 			continue
 		}
 		t := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index}
-		switch {
-		case in.Settings.BurnSubtitles:
-			t.Reason = ReasonBurnSubtitlesEnabled // a new play burns it in
-		case in.Fallback:
-			t.Reason = ReasonFallback
-		case !burned:
+		t.Reason = in.burnReason()
+		if t.Reason == "" && !burned {
 			t = in.subtitle(d.Delivery, s, false)
 		}
 		d.Tracks = append(d.Tracks, t)

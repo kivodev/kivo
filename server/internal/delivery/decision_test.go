@@ -812,6 +812,24 @@ func randomInput(r *rand.Rand) Input {
 // streams reports whether a test's client has a stream.
 func streams(in Input) bool { return in.Caps.streams() }
 
+func TestCanDirectPlayMatchesUnboostedDecision(t *testing.T) {
+	r := rand.New(rand.NewPCG(7, 8))
+	qualities := DownloadQualities()
+	for range 5000 {
+		in := randomInput(r)
+		if r.IntN(2) == 0 {
+			in.Target = TargetFile
+			in.Quality = qualities[r.IntN(len(qualities))]
+		}
+		in.Fallback = r.IntN(5) == 0
+		want := decided(in).Delivery == File
+		in.DialogueBoost = true
+		if in.CanDirectPlay() != want {
+			t.Fatalf("direct play check disagreed with unboosted decision: %+v", in)
+		}
+	}
+}
+
 func TestAddingACapabilityNeverWorsens(t *testing.T) {
 	r := rand.New(rand.NewPCG(1, 2))
 	for range 5000 {

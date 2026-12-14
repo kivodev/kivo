@@ -23,7 +23,7 @@ func (in Input) decideVideo(judged, direct verdict, burnIn bool, audioBitrate in
 		if v.DolbyVisionProfile == 7 {
 			t.Video.HDR = media.StripDolbyVision // falls back to HDR10, because profile 7 can't be rewritten to 8.1
 		}
-		t.Codec, t.HDR = v.Codec, in.deliveredHDR(v.Track, in.targetDelivery(), t.Video)
+		t.Codec, t.HDR = v.Codec, in.deliveredHDR(v.Track, in.targetMode().decoderMode(), t.Video)
 		return t
 	case judged.ok:
 		t.Reason, t.Unmet = ReasonStreamCodecUnsupported, &Unmet{Field: "codec", Actual: string(v.Codec)}
@@ -79,7 +79,7 @@ func (in Input) videoTarget(burnIn bool, audioBitrate int) *media.VideoRendition
 func (in Input) bestRendition(codec media.Codec, audioBitrate int) *media.VideoRendition {
 	var best *media.VideoRendition
 	for _, e := range in.Caps.Video {
-		if !isFor(e, codec, in.targetDelivery()) {
+		if !isFor(e, codec, in.targetMode().decoderMode()) {
 			continue
 		}
 		r := in.rendition(e, codec, audioBitrate)
@@ -114,7 +114,7 @@ func (in Input) rendition(e VideoEntry, codec media.Codec, audioBitrate int) *me
 		bitrate = min(bitrate, max(cap-audioBitrate, minVideoBitrate))
 	}
 	bitrate = lowestLimit(bitrate, e.MaxBitrate, in.Quality.Bitrate)
-	vc := videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: bitrate}
+	vc := videoCase{track: out, delivery: in.targetMode().decoderMode(), containers: in.targetContainers(), bitrate: bitrate}
 	if !judgeVideo([]VideoEntry{e}, vc).ok {
 		return nil
 	}

@@ -209,16 +209,10 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 	}
 	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, Input: req.Input, CPU: req.CPU}
 	c.Input.Source = src
-	// Choose the audio before boost turns a direct play into a stream.
-	c.Input.DialogueBoost = false
+	if req.Selection.AudioTrack == nil {
+		c.Input.Source = playableAudio(c.Input)
+	}
 	c.Decision = delivery.Decide(c.Input)
-	if req.Selection.AudioTrack == nil && c.Decision.Delivery != delivery.File {
-		c.playableAudio()
-	}
-	if req.Input.DialogueBoost {
-		c.Input.DialogueBoost = true
-		c.Decision = delivery.Decide(c.Input)
-	}
 	if c.copiesVideoStream() {
 		f := c.Files[0]
 		c.keyframes = s.deps.Transcoder.RemuxKeyframes(ctx, transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration})
@@ -302,23 +296,16 @@ func (c *Plan) copiesVideoStream() bool {
 	return ok && v.Video != nil && v.Video.Codec == media.Copy
 }
 
-// playableAudio switches a play that can't play its file directly to
-// another audio track when that track lets it: the file's only obstacle
-// was its audio, as a TV that decodes Dolby Digital but not TrueHD or DTS
-// meets in a Blu-ray rip that carries both. The track is in the same
-// language, isn't a commentary or an audio description, and keeps as many
-// channels, up to the 5.1 a transcode would make anyway. Of several, the
-// one with the most channels wins, then E-AC-3 over AC-3, then the first
-// in the file.
-func (c *Plan) playableAudio() {
-	in := c.Input
+// playableAudio substitutes same-language audio only when it enables direct
+// play and preserves up to 5.1 channels. Prefer more channels, then E-AC-3,
+// then AC-3, then file order. Keep commentary and descriptions distinct.
+func playableAudio(in delivery.Input) delivery.Source {
 	a := in.Source.Audio
-	if a == nil || a.IsCommentary() || a.IsDescription() {
-		return
+	if a == nil || a.IsCommentary() || a.IsDescription() || in.Fallback {
+		return in.Source
 	}
 	lang, channels := media.BaseLanguage(a.Language), min(delivery.SourceChannels(a.Track), 6)
 	tracks := in.Source.Tracks
-	def := audioIn(tracks, "")
 	var candidates []int
 	for i, t := range tracks {
 		if t.Kind == media.Audio && t.ID != a.ID && !t.IsCommentary() && !t.IsDescription() && media.BaseLanguage(t.Language) == lang &&
@@ -326,17 +313,21 @@ func (c *Plan) playableAudio() {
 			candidates = append(candidates, i)
 		}
 	}
+	if len(candidates) == 0 || in.CanDirectPlay() {
+		return in.Source
+	}
+	def := audioIn(tracks, "")
 	slices.SortStableFunc(candidates, func(x, y int) int {
 		return cmp.Or(delivery.SourceChannels(tracks[y].Track)-delivery.SourceChannels(tracks[x].Track), dolbyRank(tracks[x].Codec)-dolbyRank(tracks[y].Codec))
 	})
 	for _, i := range candidates {
 		try := in
 		try.Source.Audio, try.Source.DefaultAudio = &tracks[i], &tracks[i] == def
-		if d := delivery.Decide(try); d.Delivery == delivery.File {
-			c.Input, c.Decision = try, d
-			return
+		if try.CanDirectPlay() {
+			return try.Source
 		}
 	}
+	return in.Source
 }
 
 // dolbyRank orders codecs for playableAudio: E-AC-3, then AC-3, then the rest.

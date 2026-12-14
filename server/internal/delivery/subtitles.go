@@ -10,31 +10,26 @@ const (
 	pgsCodec media.Codec = "hdmv_pgs_subtitle"
 )
 
-// decideSubtitle decides the selected subtitle track twice: as a play of
-// the original file shows it, and as a stream or a download's conversion
-// does. A delivery of stream or burn for the file means the file can't
-// play. The burn subtitles setting and a fallback burn the track in.
-// The planner prepares embedded text before opening the stream.
-func (in Input) decideSubtitle() (forFile, forTarget TrackDecision) {
+// decideSubtitle applies forced burn-in before checking client support.
+func (in Input) decideSubtitle(play Mode) TrackDecision {
 	s := in.Source.Subtitle
 	if s == nil {
-		return TrackDecision{}, TrackDecision{}
+		return TrackDecision{}
 	}
-	base := TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index, Selected: true}
-	switch {
-	case in.Settings.BurnSubtitles:
-		base.Delivery, base.Reason = Burn, ReasonBurnSubtitlesEnabled
-		return base, base
-	case in.Fallback:
-		base.Delivery, base.Reason = Burn, ReasonFallback
-		return base, base
+	if reason := in.burnReason(); reason != "" {
+		return TrackDecision{Type: media.Subtitle, Track: s.Track, Index: s.Index, Selected: true, Delivery: Burn, Reason: reason}
 	}
-	target := Stream
-	if in.Target == TargetFile {
-		target = Conversion
+	return in.subtitle(play, *s, true)
+}
+
+func (in Input) burnReason() Reason {
+	if in.Settings.BurnSubtitles {
+		return ReasonBurnSubtitlesEnabled
 	}
-	forFile = in.subtitle(File, *s, true)
-	return forFile, in.subtitle(target, *s, true)
+	if in.Fallback {
+		return ReasonFallback
+	}
+	return ""
 }
 
 // subtitle decides a subtitle track for a play delivered as play: the
