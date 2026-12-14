@@ -75,7 +75,10 @@ func (s *Service) prepare(ctx context.Context, download id.ID) (err error) {
 // Cancellation leaves the download open for a restart.
 func (s *Service) prepareQueued(ctx context.Context, d dbq.Download, p *preparation) error {
 	plan, err := s.replan(ctx, d)
-	if _, refused := errors.AsType[*mediaplan.RefusedError](err); refused || errors.Is(err, mediaplan.ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
+	if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
+		return s.fail(ctx, d, refused.Reason, err)
+	}
+	if errors.Is(err, mediaplan.ErrNotFound) || errors.Is(err, catalog.ErrNotFound) {
 		return s.fail(ctx, d, delivery.RefuseSourceUnreadable, err)
 	}
 	if err != nil {
@@ -108,7 +111,7 @@ const (
 func (s *Service) prepareFiles(ctx context.Context, download id.ID, c *mediaplan.Plan, p *preparation) (*transcode.ConvertedFile, delivery.Refusal, error) {
 	if s.deps.Planner.NeedsSubtitleExtraction(ctx, c) {
 		tasks.Progress(ctx, StepExtractSubtitles, 0, 0)
-		if err := s.deps.Planner.PrepareDownloadSubtitles(ctx, c); err != nil {
+		if err := s.deps.Planner.PrepareSubtitles(ctx, c); err != nil {
 			return nil, delivery.RefuseSubtitlesUnavailable, err
 		}
 	}
@@ -132,6 +135,9 @@ func (s *Service) prepareFiles(ctx context.Context, download id.ID, c *mediaplan
 		}
 	}
 	file, err := s.deps.Planner.ConvertDownload(ctx, c, download.String(), reached)
+	if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
+		return nil, refused.Reason, err
+	}
 	switch {
 	case errors.Is(err, transcode.ErrStorageFull):
 		return nil, delivery.RefuseStorageFull, err

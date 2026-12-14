@@ -23,9 +23,8 @@ import (
 // grant takes effect at the next request. Waking a dormant play enforces
 // the user's stream limit.
 func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
-	now := time.Now()
 	s.mu.Lock()
-	pl, wake := s.lookupLocked(sid, now)
+	pl, _ := s.lookupLocked(sid, time.Now())
 	s.mu.Unlock()
 	if pl == nil {
 		return nil, ErrNoPlay
@@ -40,18 +39,20 @@ func (s *Service) authorize(ctx context.Context, sid id.ID) (*play, error) {
 	if ok, err := s.deps.Planner.Visible(ctx, v, pl.Work); err != nil || !ok {
 		return nil, ErrNoPlay
 	}
-	if !wake {
-		s.mu.Lock()
-		if s.plays[sid] == pl {
-			pl.seen = time.Now()
-			s.mu.Unlock()
-			return pl, nil
-		}
-		wake = s.dormant[sid] == pl
+	// Authorization may have overlapped a stop or an expiry sweep.
+	s.mu.Lock()
+	now := time.Now()
+	current, wake := s.lookupLocked(sid, now)
+	if current != pl {
 		s.mu.Unlock()
-		if !wake {
-			return nil, ErrNoPlay
-		}
+		return nil, ErrNoPlay
+	}
+	if !wake {
+		pl.seen = now
+	}
+	s.mu.Unlock()
+	if !wake {
+		return pl, nil
 	}
 	if err := s.wake(ctx, pl, false); err != nil {
 		return nil, err
@@ -65,7 +66,7 @@ func (s *Service) File(ctx context.Context, sid id.ID, part int) (mediaplan.Medi
 	if err != nil {
 		return mediaplan.Media{}, err
 	}
-	if part < 0 || part >= len(pl.Files) {
+	if !pl.directFile() || part < 0 || part >= len(pl.Files) {
 		return mediaplan.Media{}, fmt.Errorf("%w: part %d of play %s", mediaplan.ErrNotFound, part, sid)
 	}
 	f := pl.Files[part]
@@ -99,7 +100,7 @@ func (s *Service) HLS(ctx context.Context, sid id.ID, name string) (mediaplan.Me
 		return mediaplan.Media{}, fmt.Errorf("%w: hls %s", mediaplan.ErrNotFound, name)
 	case errors.Is(err, transcode.ErrClosed):
 		return mediaplan.Media{}, fmt.Errorf("%w: %s", ErrNoPlay, sid)
-	case errors.Is(err, transcode.ErrJobFailed), errors.Is(err, transcode.ErrAcceleratorFailed):
+	case errors.Is(err, transcode.ErrJobFailed):
 		return mediaplan.Media{}, fmt.Errorf("%w: %w", ErrJobFailed, err)
 	case err != nil:
 		return mediaplan.Media{}, err

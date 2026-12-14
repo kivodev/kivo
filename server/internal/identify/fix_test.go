@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"io/fs"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/fault"
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/identify"
 	"github.com/mmcdole/kivo/internal/metadata"
@@ -137,6 +139,32 @@ func TestFixMatchDuringPendingMove(t *testing.T) {
 	}
 }
 
+// A moved file still belongs to its old work until the next scan. Neither
+// manual operation may take over the destination folder in the meantime.
+func TestManualMatchLeavesAnotherMoviesFolderAlone(t *testing.T) {
+	e := newEnv(t)
+	lib := e.library(catalog.Movies)
+	files := e.add(lib, "The Thing/The Thing.mkv", "Heat (1995)/Heat (1995).mkv")
+	e.run(files...)
+	source, dest := e.workOf(files[0])[0], e.workOf(files[1])[0]
+	e.move(lib, files[0], "Heat (1995)/Heat (1995) - 4K.mkv")
+	viewer := e.viewer()
+
+	if _, err := e.id.FixMatch(ctx, viewer, source.ID, thing1982.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.id.Unmatch(ctx, viewer, source.ID); !errors.Is(err, identify.ErrInvalid) {
+		t.Fatalf("unmatch with no folder of its own: %v", err)
+	}
+	e.run(files[0])
+	for _, file := range files {
+		got := e.workOf(file)[0]
+		if got.ID != dest.ID || got.Locked || !slices.Equal(got.ExternalIDs, dest.ExternalIDs) {
+			t.Fatalf("destination changed: %+v", got)
+		}
+	}
+}
+
 // A locked match is never changed automatically. Neither the folder's own
 // search, an NFO, nor a path ID changes it, even when the file moves into a
 // folder that names another movie.
@@ -164,18 +192,62 @@ func TestLockedMatchWinsOverPathIDs(t *testing.T) {
 	}
 }
 
+func (e *env) replaceFile(lib catalog.Library, rel string) {
+	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := e.b.Catalog.UpsertFiles(ctx, tx, lib.Folders[0].ID, []catalog.FileObservation{{RelPath: rel, Size: 5, MTime: time.Now()}})
+		return err
+	})
+}
+
 // A result for a file or a match that changed while identify searched is
 // dropped, and the file is left pending.
 func TestStaleResultsAreDropped(t *testing.T) {
+	t.Run("file changed during manual fix", func(t *testing.T) {
+		e := newEnv(t)
+		lib := e.library(catalog.Movies)
+		const rel = "The Thing/The Thing.mkv"
+		file := e.add(lib, rel)[0]
+		e.run(file)
+		before := e.workOf(file)[0]
+		e.id.SetOpenFolder(func(path string) (fs.FS, func() error, error) {
+			e.replaceFile(lib, rel)
+			return e.disk[path], func() error { return nil }, nil
+		})
+		_, err := e.id.FixMatch(ctx, e.viewer(), before.ID, thing1982.ID)
+		if f, ok := fault.Of(err); !ok || f.Kind() != fault.Conflict {
+			t.Fatalf("expected a conflict, got %v", err)
+		}
+		if got := e.workOf(file)[0]; got.Locked || !slices.Equal(got.ExternalIDs, before.ExternalIDs) {
+			t.Fatalf("stale fix changed the match: %+v", got)
+		}
+	})
+
+	t.Run("file changed during an unsuccessful search", func(t *testing.T) {
+		e := newEnv(t)
+		lib := e.library(catalog.Movies)
+		const rel = "Arrival (2016)/Arrival (2016).mkv"
+		file := e.add(lib, rel)[0]
+		e.video.hook = sync.OnceFunc(func() {
+			e.replaceFile(lib, rel)
+		})
+		e.run(file)
+		var status string
+		const query = "SELECT status FROM match WHERE library_id = ? AND subject = ?"
+		if err := e.b.DB.Reader().QueryRow(query, lib.ID, "Arrival (2016)").Scan(&status); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("decision for replaced file: status %q, error %v", status, err)
+		}
+		e.video.hook = nil
+		e.run(file)
+		if err := e.b.DB.Reader().QueryRow(query, lib.ID, "Arrival (2016)").Scan(&status); err != nil || status != "unmatched" {
+			t.Fatalf("decision for new file: status %q, error %v", status, err)
+		}
+	})
 	t.Run("file changed while searching", func(t *testing.T) {
 		e := newEnv(t)
 		lib := e.library(catalog.Movies)
 		f := e.add(lib, "Heat (1995)/Heat (1995).mkv")[0]
 		e.video.hook = func() {
-			e.b.Write(func(ctx context.Context, tx *store.Tx) error {
-				_, err := e.b.Catalog.UpsertFiles(ctx, tx, lib.Folders[0].ID, []catalog.FileObservation{{RelPath: "Heat (1995)/Heat (1995).mkv", Size: 5, MTime: time.Now()}})
-				return err
-			})
+			e.replaceFile(lib, "Heat (1995)/Heat (1995).mkv")
 		}
 		e.run(f)
 		if w := e.workOf(f)[0]; !w.Provisional {

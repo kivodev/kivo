@@ -1,4 +1,4 @@
-import { type RefObject, useEffect } from "react";
+import { type RefObject, useEffect, useEffectEvent } from "react";
 import { mediaUrl } from "@/api/playback";
 import type { PlayTrack } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
@@ -8,6 +8,7 @@ type Props = {
   layerRef: RefObject<HTMLDivElement | null>;
   /** How the chosen subtitle shows, as the play's tracks say. */
   shown: PlayTrack | undefined;
+  onError: () => void;
 };
 
 /** The renderer that draws a subtitle delivered external over the video, for the codecs a text track can't show. */
@@ -23,7 +24,8 @@ export function canvasRenderer(track: PlayTrack | undefined): "ass" | "pgs" | un
  * new canvas inside the subtitle layer and removes it when it stops. The
  * renderers load only when a play shows one of them.
  */
-export function SubtitleCanvas({ videoRef, layerRef, shown }: Props) {
+export function SubtitleCanvas({ videoRef, layerRef, shown, onError }: Props) {
+  const reportError = useEffectEvent(onError);
   const kind = canvasRenderer(shown);
   const url = kind && shown?.url;
   const fonts = kind === "ass" ? (shown?.fonts ?? []).join("\n") : "";
@@ -44,18 +46,27 @@ export function SubtitleCanvas({ videoRef, layerRef, shown }: Props) {
     layer.append(canvas);
     let stop: (() => void) | undefined;
     let stopped = false;
-    void import("./engine/renderers").then(({ drawAss, drawPgs }) => {
+    const dispose = () => {
       if (stopped) return;
-      stop =
-        kind === "ass"
-          ? drawAss(video, canvas, mediaUrl(url), fonts ? fonts.split("\n").map(mediaUrl) : [])
-          : drawPgs(video, canvas, mediaUrl(url));
-    });
-    return () => {
       stopped = true;
       stop?.();
       canvas.remove();
     };
+    const failed = () => {
+      if (stopped) return;
+      dispose();
+      reportError();
+    };
+    void import("./engine/renderers")
+      .then(({ drawAss, drawPgs }) => {
+        if (stopped) return;
+        stop =
+          kind === "ass"
+            ? drawAss(video, canvas, mediaUrl(url), fonts ? fonts.split("\n").map(mediaUrl) : [], failed)
+            : drawPgs(video, canvas, mediaUrl(url), failed);
+      })
+      .catch(failed);
+    return dispose;
   }, [videoRef, layerRef, kind, url, fonts]);
 
   return null;

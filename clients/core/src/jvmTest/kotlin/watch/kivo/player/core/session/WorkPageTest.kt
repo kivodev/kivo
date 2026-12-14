@@ -18,8 +18,10 @@ import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.catalog.SeasonRef
 import watch.kivo.player.core.catalog.summary
 import watch.kivo.player.core.json
+import watch.kivo.player.core.server.Invalidation
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -488,6 +490,63 @@ class WorkPageTest {
         assertEquals("s2", state.selectedSeason?.id)
         assertEquals(listOf("e3"), state.episodeIds())
         assertEquals("my", state.myListId)
+    }
+
+    @Test
+    fun finishingAnEpisodeDropsStaleCardsAndGridsButKeepsOtherMovies() {
+        val known = Known()
+        val series = show(episode("e1", 1, "s1"))
+        val movie = detail("m", WorkKind.Movie)
+        known.read(series)
+        known.read(movie)
+        known.read(listOf(season1))
+        known.readGridStart("works", GridPage(listOf(GridItem.Work(series.summary())), 1, null))
+
+        known.forget(Invalidation.UserStateChanged(setOf("e1")))
+
+        assertNull(known.work("show"))
+        assertNull(known.summary("show"))
+        assertNull(known.summary("s1"))
+        assertNull(known.summary("e1"))
+        assertNull(known.gridStart("works"))
+        assertEquals(movie, known.work("m"))
+        assertEquals(movie.summary(), known.summary("m"))
+    }
+
+    @Test
+    fun finishingAnEpisodeUpdatesNextUpOnTheOpenSeriesPage() = runTest {
+        val h = Harness(this)
+        val first = episode("e1", 1, "s1")
+        val next = card("e2", WorkKind.Episode, episode = EpisodeInfo(1, 2, "show", "Show", seasonId = "s1"))
+        var finished = false
+        h.servers.server("home.test", info("server-1", "Basement"))
+        h.servers.on("home.test", "GET", "/api/v1/works/show") {
+            json(WorkDetail.serializer(), show(if (finished) next else first))
+        }
+        h.servers.on("home.test", "GET", "/api/v1/works/show/children") {
+            json(WorkSummaryList.serializer(), WorkSummaryList(listOf(season1)))
+        }
+        h.servers.on("home.test", "GET", "/api/v1/works/s1/children") {
+            val row = first.copy(userState = UserState(played = finished))
+            json(WorkSummaryList.serializer(), WorkSummaryList(listOf(row, next)))
+        }
+        h.device.signedInTo("server-1")
+        val session = h.core.restore(home)
+        val events = MutableSharedFlow<Invalidation>()
+        val library = SessionLibrary(
+            session.connection, events, Known(), MutableStateFlow(null), backgroundScope, h.core.device.preferences, h.core.savedGrids,
+        )
+        val page = library.workPage("show")
+        val initial = page.until { it.work != null && it.episodeIds() != null }
+        assertEquals("e1", initial.head?.series?.nextUp?.id)
+
+        finished = true
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
+        val updated = page.until {
+            it.episodes?.items?.firstOrNull()?.userState?.played == true && it.head?.series?.nextUp?.id == "e2"
+        }
+        assertEquals("s1", updated.selectedSeason?.id)
+        page.close()
     }
 
     @Test

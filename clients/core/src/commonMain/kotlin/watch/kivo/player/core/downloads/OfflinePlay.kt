@@ -43,6 +43,8 @@ internal class OfflinePlay internal constructor(
     }
 
     private inner class Plays(private val play: PlayStarted) : PlaySource {
+        private var pausedAt: Int? = null
+
         /**
          * The download's play, at the request's position. A subtitle the
          * request chooses, or off, shows where the play shows it as it is:
@@ -64,7 +66,12 @@ internal class OfflinePlay internal constructor(
         }
 
         override suspend fun heartbeat(id: String, heartbeat: PlayUpdate) {
+            // Periodic heartbeats while paused must not keep publishing an old position.
+            val paused = heartbeat.state == "paused"
+            if (paused && pausedAt == heartbeat.positionMs) return
+            pausedAt = heartbeat.positionMs.takeIf { paused }
             downloads.record(this@OfflinePlay.id, heartbeat.positionMs.toLong())
+            if (paused) downloads.played()
         }
 
         /** The files are here: there's no server to wait for. */

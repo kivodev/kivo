@@ -357,10 +357,8 @@ func TestAcceleratorsAndNowPlaying(t *testing.T) {
 	}
 }
 
-// TestPlayDialogueBoost checks that a play says whether it boosts dialogue,
-// and that a boosted play is a stream. The
-// seeded file plays directly but has no keyframe index, so a stream would
-// also encode its video, which this server's media can't do.
+// The seeded file has no keyframe index. Boost must not turn a playable
+// file into a video transcode just to enhance the audio.
 func TestPlayDialogueBoost(t *testing.T) {
 	e := newEnv(t, serving{})
 	start := func(body map[string]any) *httptest.ResponseRecorder {
@@ -375,9 +373,14 @@ func TestPlayDialogueBoost(t *testing.T) {
 	if b, _ := plain["dialogueBoost"].(map[string]any); b["enabled"] != false {
 		t.Fatalf("a play without the boost: %v", plain["dialogueBoost"])
 	}
-	if w := start(map[string]any{"dialogueBoost": true}); w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"transcodeFailed"`) {
-		t.Fatalf("a boosted play: %d %s", w.Code, w.Body.String())
+	w = start(map[string]any{"dialogueBoost": true})
+	if w.Code != http.StatusCreated {
+		t.Fatalf("boost: %d %s", w.Code, w.Body.String())
 	}
+	if got := decode[map[string]any](t, w); got["delivery"] != "file" || got["dialogueBoost"] != nil {
+		t.Fatalf("want original without boost, got %v", got)
+	}
+
 }
 
 // TestPlayStartedDialogueBoost checks a play's dialogue boost on the wire,

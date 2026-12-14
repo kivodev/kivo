@@ -71,7 +71,7 @@ func (s *Service) checkStreamLimitLocked(user id.ID, limit int, exclude *play) e
 	}
 	var active []Play
 	for _, pl := range s.plays {
-		if pl.user == user && pl != exclude {
+		if pl.user == user && !pl.dormant && pl != exclude {
 			active = append(active, pl.infoLocked())
 		}
 	}
@@ -119,7 +119,7 @@ func (s *Service) reserveTranscode() error {
 func (s *Service) videoTranscodesLocked() int {
 	n := s.reserved
 	for _, pl := range s.plays {
-		if pl.transcodesVideo() {
+		if pl.TranscodesVideo() {
 			n++
 		}
 	}

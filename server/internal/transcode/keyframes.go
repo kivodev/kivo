@@ -2,6 +2,7 @@ package transcode
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -36,16 +37,23 @@ func (containerIndex) Keyframes(_ context.Context, path string) ([]media.Keyfram
 	return container.Keyframes(f, fi.Size())
 }
 
-// RemuxKeyframes returns a file's keyframes when they're close enough
-// together to cut copied video into segments, and nil otherwise. The
-// planner uses the result to decide delivery and passes the keyframes back
-// in the FileRef of a spec that copies video.
-func (t *Transcoder) RemuxKeyframes(ctx context.Context, f FileRef) []media.Keyframe {
-	keys, complete, err := t.keys.Keyframes(ctx, f.Path)
-	if err != nil || !remuxable(f.Duration, keys, complete) {
-		return nil
+// RemuxKeyframes returns nil without error for an absent or unusable
+// index. An unreadable source or cancelled request cannot be fixed by encoding.
+func (t *Transcoder) RemuxKeyframes(ctx context.Context, f FileRef) ([]media.Keyframe, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
-	return keys
+	keys, complete, err := t.keys.Keyframes(ctx, f.Path)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil && !errors.Is(err, media.ErrSourceCorrupt) {
+		return nil, err
+	}
+	if err != nil || !remuxable(f.Duration, keys, complete) {
+		return nil, nil
+	}
+	return keys, nil
 }
 
 // remuxable reports whether keyframes are dense enough to remux. The index

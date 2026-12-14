@@ -153,6 +153,30 @@ func TestSelectArtworkSurvivesRefresh(t *testing.T) {
 	}
 }
 
+func TestUploadDuringRefresh(t *testing.T) {
+	e := newEnv(t)
+	_, folder := e.b.Library(catalog.Movies)
+	w := e.movie(folder, duneRel)
+	work, err := e.b.Catalog.Work(ctx, w)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := e.s.planRefresh(ctx, work, refreshing)
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload, err := e.s.UploadArtwork(ctx, e.viewer(), w, artworkPoster, pngBytes(400, 600))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.s.commitRefresh(ctx, work, plan); err != nil {
+		t.Fatal(err)
+	}
+	if e.images(w)[artworkPoster].ID != upload.ID || e.column(w, "overview") == "" {
+		t.Fatal("expected the uploaded poster and the refreshed overview")
+	}
+}
+
 func TestUploadArtwork(t *testing.T) {
 	e := newEnv(t)
 	_, folder := e.b.Library(catalog.Movies)

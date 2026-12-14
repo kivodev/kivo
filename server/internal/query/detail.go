@@ -282,37 +282,18 @@ func (s *Service) Detail(ctx context.Context, v users.Viewer, work id.ID) (WorkD
 		if d.Companies, err = rowsOf(ctx, tx, companies, args, scanString); err != nil {
 			return err
 		}
-		d.Credits, err = rowsOf(ctx, tx, credits, args, func(r scanner, c *Credit) error {
-			var p photo
-			err := r.Scan(append([]any{&c.Person, &c.Name, &c.Role, &c.Character}, p.dest()...)...)
-			c.Photo = p.image()
-			return err
-		})
-		if err != nil {
+		if d.Credits, err = rowsOf(ctx, tx, credits, args, scanCredit); err != nil {
 			return err
 		}
-		d.ExternalIDs, err = rowsOf(ctx, tx, externalIDs, args, func(r scanner, x *catalog.ExternalID) error {
-			return r.Scan(&x.Provider, &x.Kind, &x.ID)
-		})
-		if err != nil {
+		if d.ExternalIDs, err = rowsOf(ctx, tx, externalIDs, args, scanExternalID); err != nil {
 			return err
 		}
-
 		if d.ListIDs, err = rowsOf(ctx, tx, workLists, args, func(r scanner, x *id.ID) error { return r.Scan(x) }); err != nil {
 			return err
 		}
-		if d.Versions, err = versions(ctx, tx, args); err != nil {
+		if d.Versions, err = versions(ctx, tx, args, d.Summary.Kind); err != nil {
 			return err
 		}
-		if err := covers(ctx, tx, args, d.Versions); err != nil {
-			return err
-		}
-		if d.Summary.Kind == catalog.KindBook {
-			if err := chapters(ctx, tx, args, d.Versions); err != nil {
-				return err
-			}
-		}
-		inOrder(d.Versions)
 		if d.Extras, err = summaries(ctx, tx, extras, args); err != nil {
 			return err
 		}
@@ -352,54 +333,63 @@ func decorateDetail(ctx context.Context, q querier, vw viewer, d *WorkDetail) er
 	return withCollectionImages(ctx, q, vw, d.Collections)
 }
 
-// byKind reads the fields only some kinds' pages have: the child count of
-// a series or season, a movie's or series' trailers, a series' next up, an episode's neighbours, a
-// book's own fields, and the titles like a movie, series or book.
+func scanCredit(r scanner, c *Credit) error {
+	var p photo
+	err := r.Scan(append([]any{&c.Person, &c.Name, &c.Role, &c.Character}, p.dest()...)...)
+	c.Photo = p.image()
+	return err
+}
+
+func scanExternalID(r scanner, x *catalog.ExternalID) error {
+	return r.Scan(&x.Provider, &x.Kind, &x.ID)
+}
+
+func scanTrailer(r scanner, t *Trailer) error {
+	var v catalog.Trailer
+	var p photo
+	err := r.Scan(append([]any{&t.ID, &t.Title, &v.Key}, p.dest()...)...)
+	t.URL, t.Image = v.URL(), p.image()
+	return err
+}
+
+// byKind reads only the sections shown for this kind of work.
 func byKind(ctx context.Context, tx *sql.Tx, vw viewer, args []any, d *WorkDetail) error {
+	kind := d.Summary.Kind
 	d.Similar = []WorkSummary{}
-	if k := d.Summary.Kind; k == catalog.KindMovie || k == catalog.KindSeries || k == catalog.KindBook {
+	switch kind {
+	case catalog.KindSeason:
+		return rowOf(ctx, tx, childCount, args, &d.Children)
+	case catalog.KindEpisode:
+		return rowOf(ctx, tx, adjacentEpisodes, args, &d.PreviousEpisode, &d.NextEpisode)
+	case catalog.KindMovie, catalog.KindSeries, catalog.KindBook:
 		var err error
 		if d.Similar, err = summaries(ctx, tx, similar, args); err != nil {
 			return err
 		}
+	default:
+		return nil
 	}
-	if k := d.Summary.Kind; k == catalog.KindSeries || k == catalog.KindSeason {
+
+	var err error
+	if kind == catalog.KindBook {
+		d.Book, err = book(ctx, tx, args)
+		return err
+	}
+	if d.Trailers, err = rowsOf(ctx, tx, trailers, args, scanTrailer); err != nil {
+		return err
+	}
+	if kind == catalog.KindSeries {
 		if err := rowOf(ctx, tx, childCount, args, &d.Children); err != nil {
 			return err
 		}
-	}
-	if k := d.Summary.Kind; k == catalog.KindMovie || k == catalog.KindSeries {
-		var err error
-		d.Trailers, err = rowsOf(ctx, tx, trailers, args, func(r scanner, t *Trailer) error {
-			var v catalog.Trailer
-			var p photo
-			err := r.Scan(append([]any{&t.ID, &t.Title, &v.Key}, p.dest()...)...)
-			t.URL, t.Image = v.URL(), p.image()
-			return err
-		})
+		next, err := scanSummary(queryRow(ctx, tx, seriesNextUp, vw.args(sql.Named("series", d.Summary.ID))))
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-	}
-	switch d.Summary.Kind {
-	case catalog.KindSeries:
-		next, err := scanSummary(queryRow(ctx, tx, seriesNextUp, vw.args(sql.Named("series", d.Summary.ID))))
-		switch {
-		case errors.Is(err, sql.ErrNoRows):
-		case err != nil:
-			return err
-		default:
-			d.NextUp = &next
-		}
-	case catalog.KindEpisode:
-		if err := rowOf(ctx, tx, adjacentEpisodes, args, &d.PreviousEpisode, &d.NextEpisode); err != nil {
-			return err
-		}
-	case catalog.KindBook:
-		var err error
-		if d.Book, err = book(ctx, tx, args); err != nil {
-			return err
-		}
+		d.NextUp = &next
 	}
 	return nil
 }

@@ -6,7 +6,7 @@ import (
 	"github.com/mmcdole/kivo/internal/media"
 )
 
-func (in Input) decideAudio(judged, direct verdict) TrackDecision {
+func (in Input) decideAudio(judged, direct verdict, encoded *media.AudioRendition) TrackDecision {
 	a := in.Source.Audio
 	t := TrackDecision{Type: media.Audio, Track: a.ID, Index: a.Index, Selected: true, Delivery: Stream}
 	if judged.ok && slices.Contains(hlsAudio, a.Codec) {
@@ -18,27 +18,39 @@ func (in Input) decideAudio(judged, direct verdict) TrackDecision {
 	if judged.ok {
 		t.Reason, t.Unmet = ReasonStreamCodecUnsupported, &Unmet{Field: "codec", Actual: string(a.Codec)} // the codec is playable, but not inside HLS
 	}
-	t.Audio = in.audioTarget(a.Track)
-	t.Codec = t.Audio.Codec
+	t.Audio = encoded
+	if encoded != nil {
+		t.Codec = encoded.Codec
+	}
 	return t
 }
 
-// audioTarget is the rendition an audio transcode makes. It's AAC, or
-// Dolby Digital Plus, else Dolby Digital, when the client plays more of the
-// source's channels in that, as a TV passing Dolby to a soundbar does, and
-// as Plex sends it 5.1. It keeps no more than the source's channels, and
-// at most 5.1. The media package mixes surround down to stereo in a way
-// that keeps dialogue clear.
+// Prefer the most channels, then AAC, E-AC-3 and AC-3 in that order.
+// Each candidate must fit one complete decoder entry.
 func (in Input) audioTarget(a media.Track) *media.AudioRendition {
-	codec, ch := media.AAC, in.aacChannels(a)
-	for _, dolby := range []media.Codec{media.EAC3, media.AC3} {
-		if n := min(SourceChannels(a), 6, maxChannels(in.Caps.Audio, dolby, in.targetDelivery())); n > ch && !in.stereo() {
-			codec, ch = dolby, n
-			break
+	formats := []media.Track{
+		{Codec: media.AAC, Profile: "LC", SampleRate: 48000, FrameSamples: 1024},
+		{Codec: media.EAC3, SampleRate: 48000, FrameSamples: 1536},
+		{Codec: media.AC3, SampleRate: 48000, FrameSamples: 1536},
+	}
+	channels := min(SourceChannels(a), 6)
+	if in.stereo() {
+		formats = formats[:1]
+		channels = min(channels, 2)
+	}
+	var best *media.AudioRendition
+	for _, out := range formats {
+		for _, e := range in.Caps.Audio {
+			out.Channels = min(channels, e.MaxChannels)
+			if out.Channels <= 0 || best != nil && out.Channels <= best.Channels {
+				continue
+			}
+			if judgeAudio([]AudioEntry{e}, out, in.targetMode().decoderMode(), in.targetContainers()).ok {
+				best = &media.AudioRendition{Codec: out.Codec, Channels: out.Channels, SampleRate: out.SampleRate, Bitrate: audioBitrateOf(out.Codec, out.Channels)}
+			}
 		}
 	}
-	return &media.AudioRendition{Codec: codec, Channels: ch, Bitrate: audioBitrateOf(codec, ch), SampleRate: 48_000,
-		DialogueBoost: in.boosts()}
+	return best
 }
 
 // otherAudio says how an audio track other than the selected one shows. A
@@ -77,32 +89,15 @@ func stereoAAC(a media.Track) bool {
 	return a.Codec == media.AAC && SourceChannels(a) <= 2 && a.Bitrate <= stereoBitrate
 }
 
-// AudioBitrate is the bitrate of the audio a stream or a conversion sends,
-// which comes out of a cap and sizes a download. It's the track's own
-// bitrate when the track is copied and the container records one.
-// Otherwise it's the bitrate of its transcode.
-func (in Input) AudioBitrate() int {
-	a := in.Source.Audio
+// A copied track without a probed bitrate needs an estimate.
+func sourceAudioBitrate(a *SourceTrack) int {
 	if a == nil {
 		return 0
 	}
-	if judgeAudio(in.Caps.Audio, a.Track, in.targetDelivery(), in.targetContainers()).ok && a.Bitrate > 0 && slices.Contains(hlsAudio, a.Codec) {
+	if a.Bitrate > 0 {
 		return a.Bitrate
 	}
-	return in.audioTarget(a.Track).Bitrate
-}
-
-// aacChannels is how many channels a track transcoded to AAC keeps. It's
-// never more than the source has, so mono and stereo stay as they are.
-// It's at most 5.1, and no more than the client plays as AAC as the target
-// delivers it. The client caps that number at what its audio output
-// accepts.
-func (in Input) aacChannels(a media.Track) int {
-	n := min(SourceChannels(a), 6, maxChannels(in.Caps.Audio, media.AAC, in.targetDelivery()))
-	if in.stereo() {
-		return min(n, 2)
-	}
-	return n
+	return audioBitrateOf(a.Codec, min(SourceChannels(a.Track), 6))
 }
 
 // SourceChannels is a track's channels, taken as stereo when unknown.
@@ -124,16 +119,4 @@ func audioBitrateOf(codec media.Codec, channels int) int {
 		return 640_000
 	}
 	return 384_000
-}
-
-// boostable reports whether a play can boost its dialogue. Only a stream
-// of a video with audio qualifies, because the server encodes the audio
-// and sends it with the video copied. A download keeps the original audio.
-func (in Input) boostable() bool {
-	return in.Target == TargetStream && in.Caps.streams() && in.Source.Video != nil && in.Source.Audio != nil
-}
-
-// boosts reports whether a play boosts its dialogue.
-func (in Input) boosts() bool {
-	return in.DialogueBoost && in.boostable()
 }

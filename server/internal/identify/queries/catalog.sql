@@ -35,7 +35,7 @@ WHERE parent_id = @parent_id AND kind = 'extra' AND title = @title AND extra_typ
 ORDER BY rid LIMIT 1;
 
 -- name: WorkState :one
-SELECT kind, root_id, edition, provisional, locked, library_id FROM work WHERE id = @id;
+SELECT kind, root_id, edition, provisional, locked, library_id, ordering FROM work WHERE id = @id;
 
 -- name: ExternalIDsOf :many
 SELECT provider, kind, ext_id FROM work_external_id WHERE work_id = @work_id ORDER BY provider, kind, ext_id;
@@ -61,9 +61,6 @@ WHERE w.root_id = @root_id
 
 -- name: EpisodePlace :one
 SELECT parent_id, parent_number, number FROM work WHERE id = @id;
-
--- name: Ordering :one
-SELECT ordering FROM work WHERE id = @id;
 
 -- name: FilesOfWork :many
 -- The present files of the versions on a work and the works under it,

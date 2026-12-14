@@ -185,10 +185,7 @@ func classifyShows(p parse.Parser, folder string, files []file) []*unit {
 	if folder == "" || u.title == "" {
 		// For a loose episode, or a folder named only by an ID, the series
 		// title comes from the file name.
-		first := firstVersion(u)
-		if first == nil {
-			first = u.extras[0]
-		}
+		first := u.firstEntry()
 		if u.title == "" {
 			u.title, u.year = first.guess.Title, first.guess.Year
 		}
@@ -200,13 +197,6 @@ func classifyShows(p parse.Parser, folder string, files []file) []*unit {
 		}
 	}
 	return []*unit{u}
-}
-
-func firstVersion(u *unit) *entry {
-	if len(u.versions) == 0 {
-		return nil
-	}
-	return u.versions[0]
 }
 
 // extraSeason returns the season folder an extra sits in, or -1.

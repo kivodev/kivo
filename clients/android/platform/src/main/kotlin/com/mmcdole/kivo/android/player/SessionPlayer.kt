@@ -28,9 +28,17 @@ internal class SessionPlayer(
     player: Player,
     private val previous: () -> (() -> Unit)?,
     private val next: () -> (() -> Unit)?,
+    private val onPlay: (() -> Unit)? = null,
 ) : ForwardingPlayer(player) {
     /** The session's listeners, each told the commands this player offers rather than the wrapped player's. */
     private val listeners = mutableMapOf<Player.Listener, Player.Listener>()
+
+    // A book can rearm its timer or retry a failure on an explicit media command.
+    override fun play() = onPlay?.invoke() ?: super.play()
+
+    override fun setPlayWhenReady(playWhenReady: Boolean) {
+        if (playWhenReady && onPlay != null) onPlay.invoke() else super.setPlayWhenReady(playWhenReady)
+    }
 
     override fun addListener(listener: Player.Listener) {
         val offered = Offered(listener)

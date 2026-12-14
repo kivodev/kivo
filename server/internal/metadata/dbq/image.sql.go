@@ -295,6 +295,7 @@ func (q *Queries) GetImage(ctx context.Context, argID id.ID) (Image, error) {
 const insertImage = `-- name: InsertImage :exec
 INSERT INTO image (id, work_id, person_id, collection_id, trailer_id, kind, source, origin, origin_mtime, width, height, blurhash, chosen, fetched_at)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+ON CONFLICT(work_id, kind) WHERE work_id IS NOT NULL DO NOTHING
 `
 
 type InsertImageParams struct {
@@ -314,7 +315,8 @@ type InsertImageParams struct {
 	FetchedAt    int64
 }
 
-// An image of a work, person, collection or trailer: the one owner ID set.
+// A refresh deletes only the work image it saw. Keep any newer choice
+// an admin made while the replacement was being encoded.
 func (q *Queries) InsertImage(ctx context.Context, arg InsertImageParams) error {
 	_, err := q.db.ExecContext(ctx, insertImage,
 		arg.ID,

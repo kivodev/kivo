@@ -59,6 +59,7 @@ type InstantMedia struct {
 	Mu        sync.Mutex
 	Busy      map[media.Accelerator]bool
 	Fail      error // when set, every job fails as it starts, with this kind of error
+	FailKind  error // midstream failure, defaults to ErrEncoderFailed
 	FailAfter int
 	requests  []media.TranscodeRequest
 	Converts  []media.ConvertRequest
@@ -75,7 +76,7 @@ func (m *InstantMedia) Transcode(ctx context.Context, req media.TranscodeRequest
 	if m.Fail != nil {
 		return nil, &media.Error{Op: "transcode", Kind: m.Fail}
 	}
-	o := &instantOutput{start: req.Start, step: 2 * time.Second, split: req.Video.Codec != "" && len(req.Audio) > 0 && !req.MuxedAudio}
+	o := &instantOutput{failKind: m.FailKind, start: req.Start, step: 2 * time.Second, split: req.Video.Codec != "" && len(req.Audio) > 0 && !req.MuxedAudio}
 	if req.Video.Codec != media.Copy {
 		o.step, o.failAfter = req.SegmentDuration, m.FailAfter
 	}
@@ -114,6 +115,7 @@ func (m *InstantMedia) Last() media.TranscodeRequest {
 
 type instantOutput struct {
 	start, step time.Duration
+	failKind    error
 	failAfter   int
 	split       bool // the audio is apart from the video, as the media package splits it
 }
@@ -130,7 +132,11 @@ func (o *instantOutput) Segments() iter.Seq2[media.Segment, error] {
 		n := 0
 		for t := o.start; t < 2*time.Hour; t += o.step {
 			if n++; o.failAfter > 0 && n > o.failAfter {
-				yield(media.Segment{}, &media.Error{Op: "transcode", Kind: media.ErrEncoderFailed})
+				kind := o.failKind
+				if kind == nil {
+					kind = media.ErrEncoderFailed
+				}
+				yield(media.Segment{}, &media.Error{Op: "transcode", Kind: kind})
 				return
 			}
 			seg := media.Segment{Start: t, Data: []byte("x")}

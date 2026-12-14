@@ -403,18 +403,6 @@ func codecVerdict[E entry](entries []E, codec media.Codec, d Mode, why Reason) v
 	return failed(why, "codec", strings.Join(slices.Compact(listed), ","), string(codec))
 }
 
-// maxChannels is the most channels of a codec a client plays delivered as
-// d. It's zero if the client doesn't play the codec so.
-func maxChannels(entries []AudioEntry, codec media.Codec, d Mode) int {
-	n := 0
-	for _, e := range entries {
-		if isFor(e, codec, d) {
-			n = max(n, e.MaxChannels)
-		}
-	}
-	return n
-}
-
 func overlaps(a, b []string) bool {
 	return slices.ContainsFunc(a, func(s string) bool { return containsFold(b, s) })
 }

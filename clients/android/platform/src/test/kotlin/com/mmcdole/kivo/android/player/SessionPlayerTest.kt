@@ -5,6 +5,19 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class SessionPlayerTest {
+    @Test
+    fun bookPlayCommandsGoThroughCoreWhilePauseStillReachesTheEngine() {
+        val calls = mutableListOf<String>()
+        val player = java.lang.reflect.Proxy.newProxyInstance(
+            Player::class.java.classLoader, arrayOf(Player::class.java),
+        ) { _, method, _ -> calls += method.name; null } as Player
+        val session = SessionPlayer(player, { null }, { null }) { calls += "resume" }
+        session.play()
+        session.playWhenReady = true
+        session.pause()
+        assertEquals(listOf("resume", "resume", "pause"), calls)
+    }
+
     /** The session hears every event the player has: each of the listener's methods is passed on, none left to its empty default. */
     @Test
     fun aSessionsListenerHearsEveryEvent() {

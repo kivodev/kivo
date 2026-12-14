@@ -25,6 +25,7 @@ const playCreate: Keys<PlayCreate> = {
   capabilities: true,
   settings: true,
   dialogueBoost: true,
+  rememberTracks: true,
 };
 const capabilities: Keys<Capabilities> = { file: true, stream: true, video: true, audio: true, subtitles: true };
 const file: Keys<Schemas["FileCapabilities"]> = { containers: true, trackSelection: true };

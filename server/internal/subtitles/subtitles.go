@@ -70,8 +70,10 @@ type Service struct {
 	// its result, which lists them, in place. It's also held while a prune
 	// deletes the fonts no result lists.
 	fonts sync.Mutex
-	// files holds a per-file lock while Prepare prepares that file.
-	files keylock.Locks[id.ID]
+	// Download replacement and embedded extraction use separate directories.
+	// Serialize each per file without making downloads wait for ffmpeg.
+	extractions keylock.Locks[id.ID]
+	downloads   keylock.Locks[id.ID]
 }
 
 // New returns the service, and removes whatever an interrupted extraction

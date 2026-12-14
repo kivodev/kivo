@@ -38,8 +38,11 @@ WHERE id = @id AND state = @was;
 -- name: DeleteDownload :execrows
 DELETE FROM download WHERE id = @id;
 
--- name: ExpiredDownloads :many
-SELECT id FROM download WHERE settled_at < @before ORDER BY settled_at LIMIT @limit;
+-- name: DeleteExpiredDownloads :many
+-- A retry can reopen a failed download. Only remove files for rows we deleted.
+DELETE FROM download WHERE id IN (
+  SELECT d.id FROM download AS d WHERE d.settled_at < @before ORDER BY d.settled_at LIMIT @limit
+) RETURNING id;
 
 -- name: DownloadsAmong :many
 SELECT id FROM download WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));

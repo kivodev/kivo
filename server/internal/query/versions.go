@@ -129,11 +129,113 @@ WHERE w.id = @work
   AND `+shownVersion+`
 ORDER BY vw.version_id, f.part, ch.idx`)
 
-// chapters fills in each book version's chapters on the version's timeline,
+// versions returns the visible versions in catalog order, with each cut's best picture first.
+func versions(ctx context.Context, q querier, args []any, kind catalog.WorkKind) ([]Version, error) {
+	vs, err := readVersionParts(ctx, q, args)
+	if err != nil || len(vs) == 0 {
+		return nil, err
+	}
+	byID := make(map[id.ID]*Version, len(vs))
+	for i := range vs {
+		byID[vs[i].ID] = &vs[i]
+	}
+	if err := readVersionTracks(ctx, q, args, byID); err != nil {
+		return nil, err
+	}
+	if err := readVersionWorks(ctx, q, args, byID); err != nil {
+		return nil, err
+	}
+	if kind == catalog.KindBook {
+		if err := readBookChapters(ctx, q, args, byID); err != nil {
+			return nil, err
+		}
+	}
+	slices.SortStableFunc(vs, func(a, b Version) int { return catalog.CompareVersions(a.order(), b.order()) })
+	return vs, nil
+}
+
+func (v Version) order() catalog.VersionOrder {
+	o := catalog.VersionOrder{Edition: v.Edition, Size: v.Size}
+	if i := slices.IndexFunc(v.Tracks, func(t Track) bool { return t.Media.Kind == media.Video }); i >= 0 {
+		o.Height = v.Tracks[i].Media.Height
+	}
+	return o
+}
+
+// Parts arrive grouped by version and ordered by part number.
+func readVersionParts(ctx context.Context, q querier, args []any) ([]Version, error) {
+	var out []Version
+	err := each(ctx, q, versionParts, args, func(r scanner) error {
+		var version, lib id.ID
+		var edition, rel string
+		var durationMs int64
+		var available bool
+		var n int
+		var part Part
+		if err := r.Scan(&version, &edition, &part.File, &lib, &rel, &part.Size, &part.Container, &durationMs,
+			&part.Bitrate, &available, &n); err != nil {
+			return err
+		}
+		part.Name, part.Duration, part.Unavailable = path.Base(rel), time.Duration(durationMs)*time.Millisecond, !available
+		if len(out) == 0 || out[len(out)-1].ID != version {
+			out = append(out, Version{ID: version, Library: lib, Edition: edition})
+		}
+		ver := &out[len(out)-1]
+		ver.Parts = append(ver.Parts, part)
+		ver.Duration += part.Duration
+		ver.Size += part.Size
+		ver.Unavailable = ver.Unavailable || part.Unavailable
+		// A part without chapters counts as one only in a multipart version.
+		if len(ver.Parts) == 1 {
+			ver.Chapters = n
+		} else {
+			ver.Chapters = max(ver.Chapters, 1) + max(n, 1)
+		}
+		return nil
+	})
+	return out, err
+}
+
+func readVersionTracks(ctx context.Context, q querier, args []any, byID map[id.ID]*Version) error {
+	return each(ctx, q, versionTracks, args, func(r scanner) error {
+		var version id.ID
+		var t Track
+		var typ, codec, lang, title, info string
+		var isDefault, forced, hearingImpaired bool
+		if err := r.Scan(&version, &t.ID, &t.Source, &typ, &codec, &lang, &title, &isDefault, &forced, &hearingImpaired, &info); err != nil {
+			return err
+		}
+		if info != "" {
+			_ = json.Unmarshal([]byte(info), &t.Media)
+		}
+		t.Media.Kind, t.Media.Codec = media.TrackKind(typ), media.Codec(codec)
+		t.Media.Language, t.Media.Title = lang, title
+		t.Media.Default, t.Media.Forced, t.Media.HearingImpaired = isDefault, forced, hearingImpaired
+		if v := byID[version]; v != nil {
+			v.Tracks = append(v.Tracks, t)
+		}
+		return nil
+	})
+}
+
+func readVersionWorks(ctx context.Context, q querier, args []any, byID map[id.ID]*Version) error {
+	return each(ctx, q, versionWorks, args, func(r scanner) error {
+		var version, work id.ID
+		if err := r.Scan(&version, &work); err != nil {
+			return err
+		}
+		if v := byID[version]; v != nil {
+			v.Works = append(v.Works, work)
+		}
+		return nil
+	})
+}
+
+// readBookChapters fills in each book version's chapters on the version's timeline,
 // timed as playback times them. Each part's own chapters are shifted by the
 // length of the parts before it. In a version of several parts, a part with
 // no chapters becomes one chapter that spans it, named after its file.
-func chapters(ctx context.Context, q querier, args []any, vs []Version) error {
+func readBookChapters(ctx context.Context, q querier, args []any, byID map[id.ID]*Version) error {
 	type row struct {
 		version, file  id.ID
 		relPath        string
@@ -147,13 +249,9 @@ func chapters(ctx context.Context, q querier, args []any, vs []Version) error {
 	if err != nil {
 		return err
 	}
-	byVersion := map[id.ID]*Version{}
-	for i := range vs {
-		byVersion[vs[i].ID] = &vs[i]
-	}
 	var offset time.Duration
 	for i, r := range rows {
-		v := byVersion[r.version]
+		v := byID[r.version]
 		if v == nil {
 			continue
 		}
@@ -175,101 +273,4 @@ func chapters(ctx context.Context, q querier, args []any, vs []Version) error {
 		}
 	}
 	return nil
-}
-
-// covers lists the works each version covers.
-func covers(ctx context.Context, q querier, args []any, vs []Version) error {
-	i := 0
-	return each(ctx, q, versionWorks, args, func(r scanner) error {
-		var version, work id.ID
-		if err := r.Scan(&version, &work); err != nil {
-			return err
-		}
-		for i < len(vs) && vs[i].ID != version {
-			i++
-		}
-		if i < len(vs) {
-			vs[i].Works = append(vs[i].Works, work)
-		}
-		return nil
-	})
-}
-
-// inOrder orders versions as catalog.CompareVersions does, so a cut's
-// versions sit together, the best picture first.
-func inOrder(vs []Version) {
-	slices.SortStableFunc(vs, func(a, b Version) int { return catalog.CompareVersions(a.order(), b.order()) })
-}
-
-func (v Version) order() catalog.VersionOrder {
-	o := catalog.VersionOrder{Edition: v.Edition, Size: v.Size}
-	if i := slices.IndexFunc(v.Tracks, func(t Track) bool { return t.Media.Kind == media.Video }); i >= 0 {
-		o.Height = v.Tracks[i].Media.Height
-	}
-	return o
-}
-
-// versions assembles each version from its parts and its first part's
-// tracks, both in version order.
-func versions(ctx context.Context, q querier, args []any) ([]Version, error) {
-	var out []Version
-	chapters := map[id.ID][]int{}
-	err := each(ctx, q, versionParts, args, func(r scanner) error {
-		var version, lib id.ID
-		var edition, rel string
-		var durationMs int64
-		var available bool
-		var n int
-		var part Part
-		if err := r.Scan(&version, &edition, &part.File, &lib, &rel, &part.Size, &part.Container, &durationMs,
-			&part.Bitrate, &available, &n); err != nil {
-			return err
-		}
-		part.Name, part.Duration, part.Unavailable = path.Base(rel), time.Duration(durationMs)*time.Millisecond, !available
-		if len(out) == 0 || out[len(out)-1].ID != version {
-			out = append(out, Version{ID: version, Library: lib, Edition: edition})
-		}
-		ver := &out[len(out)-1]
-		ver.Parts = append(ver.Parts, part)
-		ver.Duration += part.Duration
-		ver.Size += part.Size
-		ver.Unavailable = ver.Unavailable || part.Unavailable
-		chapters[ver.ID] = append(chapters[ver.ID], n)
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	for i := range out {
-		for _, n := range chapters[out[i].ID] {
-			if n == 0 && len(out[i].Parts) > 1 {
-				n = 1 // the part is a chapter, as playback times it
-			}
-			out[i].Chapters += n
-		}
-	}
-	i := 0
-	err = each(ctx, q, versionTracks, args, func(r scanner) error {
-		var version id.ID
-		var t Track
-		var typ, codec, lang, title, info string
-		var isDefault, forced, hearingImpaired bool
-		if err := r.Scan(&version, &t.ID, &t.Source, &typ, &codec, &lang, &title, &isDefault, &forced, &hearingImpaired, &info); err != nil {
-			return err
-		}
-		if info != "" {
-			_ = json.Unmarshal([]byte(info), &t.Media)
-		}
-		t.Media.Kind, t.Media.Codec = media.TrackKind(typ), media.Codec(codec)
-		t.Media.Language, t.Media.Title = lang, title
-		t.Media.Default, t.Media.Forced, t.Media.HearingImpaired = isDefault, forced, hearingImpaired
-		for i < len(out) && out[i].ID != version {
-			i++
-		}
-		if i < len(out) {
-			out[i].Tracks = append(out[i].Tracks, t)
-		}
-		return nil
-	})
-	return out, err
 }

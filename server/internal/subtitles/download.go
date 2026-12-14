@@ -186,11 +186,17 @@ func (s *Service) DownloadSubtitle(ctx context.Context, v users.Viewer, file id.
 // subtitle, or updates the one already at that path. It removes the
 // downloaded subtitles it replaces, along with their files.
 func (s *Service) storeSubtitle(ctx context.Context, file id.ID, t catalog.SubtitleFile, data []byte) (DownloadedSubtitle, error) {
+	// Keep an older download's cleanup from deleting a newer replacement.
+	unlock, err := s.downloads.Lock(ctx, file)
+	if err != nil {
+		return DownloadedSubtitle{}, err
+	}
+	defer unlock()
 	if err := atomicfile.Write(s.DownloadedPath(t), data); err != nil {
 		return DownloadedSubtitle{}, err
 	}
 	var replaced []catalog.SubtitleFile
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+	err = s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		var err error
 		if t.ID, err = s.deps.Catalog.AddDownloadedSubtitle(ctx, tx, file, t); err != nil {
 			return err

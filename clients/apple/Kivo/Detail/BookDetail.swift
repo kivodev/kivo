@@ -64,8 +64,14 @@ struct BookDetail: View {
         if work.available {
             VStack(spacing: KivoTokens.spacing * 3) {
                 ActionRow(work: work, page: page, secondary: work.timeLeft) {
-                    PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play")) {
-                        server.listen(work.id)
+                    if server.book.work?.id == work.id {
+                        let playing = server.book.playing
+                        PlayButton(label: playing ? String(localized: "Pause") : String(localized: "Resume"),
+                                   symbol: playing ? "pause.fill" : "play.fill", action: server.book.togglePlay)
+                    } else {
+                        PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play")) {
+                            server.listen(work.id)
+                        }
                     }
                     if work.resumeMs != nil {
                         RestartButton { server.listen(work.id, at: 0) }

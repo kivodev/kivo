@@ -439,19 +439,16 @@ async function hlsJsEngine(
     // A 500 is the server's answer that the transcode failed, so it fails at once rather than after hls.js's own
     // retries, which would get the same answer.
     if (!data.fatal && status !== 500) return;
-    // A network error that outlasted hls.js's own retries loads again where it stopped, up to three times in a row:
-    // the connection dropped, and the media isn't at fault, so it doesn't fall back to a transcode. An answer from
-    // the server with an HTTP error status ends the play, as loading again would get the same answer.
     if (data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+      // Retry lost connections here. Repeating an HTTP error would get the same response.
       if (status < 400 && networkRetries < maxNetworkRetries) {
         networkRetries++;
         hls.startLoad();
         return;
       }
-      events.onFailure({
-        code: "networkError",
-        detail: `hls.js ${data.type} ${data.details}${status > 0 ? ` (HTTP ${status})` : ""}`,
-      });
+      const detail = `hls.js ${data.type} ${data.details}${status > 0 ? ` (HTTP ${status})` : ""}`;
+      if (status === 500) events.onFailure({ code: "mediaSourceError", detail });
+      else events.onFailure({ code: "networkError", detail, networkRetriesExhausted: true });
       return;
     }
     // A media error is often a transient decoder hiccup, so hls.js's own recovery gets one try.

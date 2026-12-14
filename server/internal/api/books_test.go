@@ -78,11 +78,17 @@ func TestBooks(t *testing.T) {
 
 	// The edit of a single book, and a batch that is refused because it
 	// includes a movie.
+	if asked := e.asks.of(metadata.TaskRefreshMetadata); len(asked) != 0 {
+		t.Errorf("ordinary edits queued refreshes: %v", asked)
+	}
 	w = e.do("PATCH", "/api/v1/works/"+lev.String(), e.adminToken, map[string]any{"book": map[string]any{
 		"subtitle": "Expanse 1", "series": []map[string]any{{"name": "The Expanse", "position": "1"}}, "asin": "B0055VXLQS",
 	}})
 	if got := decode[map[string]any](t, w); w.Code != http.StatusOK || got["book"].(map[string]any)["subtitle"] != "Expanse 1" {
 		t.Errorf("edit a book: %d %v", w.Code, got)
+	}
+	if asked := e.asks.of(metadata.TaskRefreshMetadata); !slices.Equal(asked, []id.ID{lev}) {
+		t.Errorf("refreshes after editing the ASIN: %v, want just %v", asked, lev)
 	}
 	w = e.do("PATCH", "/api/v1/works", e.adminToken, map[string]any{"workIds": []string{e.heat.Work.String()}, "genres": []string{"x"}})
 	if w.Code != http.StatusBadRequest {

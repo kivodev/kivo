@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fallbackPlay } from "@/api/playback";
 import type { PlayStarted } from "@/api/schemas";
 import { PlayerController } from "./controller";
 import type { Engine, EngineEvents } from "./engineTypes";
@@ -62,6 +63,50 @@ describe("PlayerController", () => {
     vi.clearAllMocks();
     engineBandwidth = undefined;
     attachedEvents = undefined;
+  });
+
+  it("reloads media once without unpausing or requesting a transcode", async () => {
+    startPlay.mockResolvedValueOnce(play);
+    const controller = new PlayerController(document.createElement("video"), vi.fn(), vi.fn());
+    await controller.play({ workId: "w1" }, { paused: true });
+    const lost = { code: "networkError", detail: "timeout" } as const;
+    attachedEvents?.onFailure(lost);
+    await vi.waitFor(() => expect(onAttach).toHaveBeenCalledTimes(2));
+    attachedEvents?.onReady();
+    expect(playMedia).not.toHaveBeenCalled();
+    expect(startPlay).toHaveBeenCalledTimes(1);
+    expect(fallbackPlay).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
+  it("reports exhausted network retries without transcoding", async () => {
+    startPlay.mockResolvedValueOnce(play);
+    const dispatch = vi.fn();
+    const controller = new PlayerController(document.createElement("video"), dispatch, vi.fn());
+    await controller.play({ workId: "w1" });
+    attachedEvents?.onReady();
+    attachedEvents?.onFailure({ code: "networkError", detail: "timeout", networkRetriesExhausted: true });
+    await vi.waitFor(() => expect(stopPlay).toHaveBeenCalled());
+    expect(fallbackPlay).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: "fail",
+      failure: { kind: "problem", code: "network" },
+      detail: "timeout",
+    });
+    controller.dispose();
+  });
+
+  it("restarts a missing play at the last position without changing delivery settings", async () => {
+    startPlay.mockResolvedValueOnce(play).mockResolvedValueOnce({ ...play, id: "next" });
+    updatePlay.mockRejectedValueOnce({ status: 404, code: "notFound" });
+    const controller = new PlayerController(document.createElement("video"), vi.fn(), vi.fn());
+    await controller.play({ workId: "w1" });
+    attachedEvents?.onReady();
+    attachedEvents?.onFailure({ code: "networkError", detail: "missing", networkRetriesExhausted: true });
+    await vi.waitFor(() => expect(startPlay).toHaveBeenCalledTimes(2));
+    expect(startPlay).toHaveBeenLastCalledWith(expect.objectContaining({ positionMs: 60_000, versionId: "v1" }));
+    expect(fallbackPlay).not.toHaveBeenCalled();
+    controller.dispose();
   });
 
   it("honors a pause before the server responds, even if the engine is ready during attachment", async () => {

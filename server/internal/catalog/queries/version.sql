@@ -118,9 +118,11 @@ SELECT EXISTS (SELECT 1 FROM work w
     AND r.library_id <> @library_id);
 
 -- name: Ancestors :many
+-- UNION visits each surviving work and shared ancestor only once.
 WITH RECURSIVE up (id, parent_id) AS (
-  SELECT w.id, w.parent_id FROM work w WHERE w.id = @work_id
-  UNION ALL
+  SELECT w.id, w.parent_id FROM work w
+  WHERE w.id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids))
+  UNION
   SELECT w.id, w.parent_id FROM work w JOIN up ON w.id = up.parent_id
 )
 SELECT id FROM up;
