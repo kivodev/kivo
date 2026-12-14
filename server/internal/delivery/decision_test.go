@@ -488,6 +488,22 @@ func TestTranscodeFitsOneDecoderEntry(t *testing.T) {
 	}
 }
 
+func TestTranscodeChecksEncodedLevelAndFileTag(t *testing.T) {
+	v := hevc10()
+	v.FrameRate = 60
+	for _, entry := range []VideoEntry{
+		{Codec: "h264", MaxHeight: 1080, MaxLevel: 3.1}, // 1080p exceeds 3.1
+		{Codec: "h264", Tags: []string{"avc3"}},         // the encoder writes avc1
+	} {
+		caps := alike([]string{"mp4"}, true, []VideoEntry{entry, {Codec: "h264", MaxHeight: 720}}, nil)
+		d := decided(Input{Target: TargetFile, Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
+		tr, _ := d.Selected(media.Video)
+		if tr.Video == nil || tr.Video.Height != 720 {
+			t.Fatalf("entry %+v: got %+v, want compatible 720p", entry, tr.Video)
+		}
+	}
+}
+
 func TestTranscodeUsesCompatibleProfile(t *testing.T) {
 	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"Main"}, MaxFramerate: 30}}, nil)
 	v := hevc10()

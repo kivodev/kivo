@@ -82,7 +82,15 @@ func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRend
 			profile = "high"
 		}
 		r := in.rendition(v, e, codec, profile)
-		out := media.Track{Codec: codec, Profile: profile, BitDepth: r.BitDepth, Width: r.Width, Height: r.Height, FrameRate: r.FrameRate}
+		if r.Width == 0 || r.Height == 0 {
+			continue
+		}
+		out := encodedTrack(v, r)
+		// A level can limit frame rate even without an explicit fps cap.
+		if e.MaxLevel > 0 && out.SpecLevel() > e.MaxLevel && out.FrameRate > 30 {
+			r.FrameRate = 30
+			out = encodedTrack(v, r)
+		}
 		if !judgeVideo([]VideoEntry{e}, videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: r.Bitrate}).ok {
 			continue
 		}
@@ -91,6 +99,20 @@ func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRend
 		}
 	}
 	return best
+}
+
+// encodedTrack describes the MP4 video the decoder will receive.
+func encodedTrack(src media.Track, r *media.VideoRendition) media.Track {
+	tag := "avc1"
+	if r.Codec == media.HEVC {
+		tag = "hvc1"
+	}
+	rate := src.FrameRate
+	if r.FrameRate > 0 {
+		rate = r.FrameRate
+	}
+	return media.Track{Codec: r.Codec, Tag: tag, Profile: r.Profile, BitDepth: r.BitDepth,
+		Width: r.Width, Height: r.Height, FrameRate: rate, Level: media.EncodedLevel(r.Codec, r.Width, r.Height, rate)}
 }
 
 func (in Input) rendition(v media.Track, e VideoEntry, codec media.Codec, profile string) *media.VideoRendition {
