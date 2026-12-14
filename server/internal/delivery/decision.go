@@ -46,6 +46,14 @@ func Decide(in Input) Decision {
 		if src.Video == nil || !in.hasTarget() {
 			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
 		}
+		// The encoder can draw embedded images or text files, but not
+		// a separate image file. Refuse before queuing a conversion.
+		if target.subtitle.Delivery == Burn && src.Subtitle.OwnFile {
+			format, _ := src.Subtitle.Codec.SubtitleFormat()
+			if !format.Text() {
+				return Decision{Refusal: RefuseSubtitleUnplayable}
+			}
+		}
 		d, sub = Decision{Delivery: Stream, Playable: true}, target.subtitle
 		if in.Target == TargetFile {
 			d.Delivery = Conversion

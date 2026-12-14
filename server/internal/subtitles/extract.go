@@ -64,14 +64,20 @@ func extractAs(codec string) (media.SubtitleFormat, bool) {
 // without the track, because the track couldn't be converted, the track is
 // never available.
 func (s *Service) Subtitle(ctx context.Context, file id.ID, track int, format media.SubtitleFormat) (string, bool, error) {
-	if !slices.Contains(trackFormats, format) {
-		return "", false, fmt.Errorf("unsupported subtitle format %q", format)
-	}
 	cur, err := s.deps.Catalog.Generation(ctx, file)
 	if err != nil {
 		return "", false, err
 	}
-	p := filepath.Join(s.results.Path(file, cur), strconv.Itoa(track)+"."+format.Ext())
+	return s.SubtitleAt(file, cur, track, format)
+}
+
+// SubtitleAt checks an extraction for the generation whose tracks the caller
+// loaded. Planning a file can check all its tracks without reloading it.
+func (s *Service) SubtitleAt(file id.ID, generation int64, track int, format media.SubtitleFormat) (string, bool, error) {
+	if !slices.Contains(trackFormats, format) {
+		return "", false, fmt.Errorf("unsupported subtitle format %q", format)
+	}
+	p := filepath.Join(s.results.Path(file, generation), strconv.Itoa(track)+"."+format.Ext())
 	if _, err := os.Stat(p); err != nil {
 		return "", false, nil
 	}

@@ -235,6 +235,20 @@ func TestStaleResultsAreDropped(t *testing.T) {
 	}
 }
 
+func TestSubtitleAtUsesThePlannedGeneration(t *testing.T) {
+	f := newFixture(t, catalog.Nightly)
+	if err := f.run(); err != nil {
+		t.Fatal(err)
+	}
+	gen := f.gen()
+	if _, ok, err := f.s.SubtitleAt(f.file, gen, 2, media.VTT); err != nil || !ok {
+		t.Fatalf("current track: %v, %v", ok, err)
+	}
+	if _, ok, err := f.s.SubtitleAt(f.file, gen+1, 2, media.VTT); err != nil || ok {
+		t.Fatalf("track from another generation: %v, %v", ok, err)
+	}
+}
+
 func TestSubtitles(t *testing.T) {
 	f := newFixture(t, catalog.Nightly)
 

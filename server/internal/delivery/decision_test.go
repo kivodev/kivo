@@ -208,6 +208,25 @@ type want struct {
 	playable           bool
 }
 
+func TestExternalImageSubtitlesRequireClientSupport(t *testing.T) {
+	src := Source{Container: "mp4", Video: h264(), Subtitle: external(sub(2, pgsCodec))}
+	for _, target := range []Target{TargetStream, TargetFile} {
+		in := Input{Target: target, Caps: browser, Source: src}
+		if d := decided(in); d.Playable || d.Refusal != RefuseSubtitleUnplayable {
+			t.Fatalf("target %v cannot burn an image file: %+v", target, d)
+		}
+		in.Caps = androidTV
+		d := decided(in)
+		if tr, ok := d.Selected(media.Subtitle); !ok || !d.Playable || tr.Delivery != External {
+			t.Fatalf("target %v should serve the image file: %+v", target, d)
+		}
+		in.Settings.BurnSubtitles = true
+		if d := decided(in); d.Playable || d.Refusal != RefuseSubtitleUnplayable {
+			t.Fatalf("target %v forced burn: %+v", target, d)
+		}
+	}
+}
+
 func TestDecide(t *testing.T) {
 	mkv := "matroska,webm"
 	mp4 := "mov,mp4,m4a,3gp,3g2,mj2"
