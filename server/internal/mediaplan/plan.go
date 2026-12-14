@@ -170,7 +170,7 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 	if err != nil || !ok {
 		return nil, err
 	}
-	src, audio, st, ok := s.buildSource(ctx, files[0], req.Selection, req.Prefs, req.Input.Target)
+	src, st, ok := s.buildSource(ctx, files[0], req)
 	if !ok {
 		return nil, nil
 	}
@@ -178,7 +178,7 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 	c.Input.Source = src
 	c.Decision = delivery.Decide(c.Input)
 	if req.Selection.AudioTrack == nil && c.Decision.Delivery != delivery.File {
-		c.playableAudio(audio)
+		c.playableAudio()
 	}
 	if c.copiesVideoStream() {
 		f := c.Files[0]
@@ -206,61 +206,50 @@ func (s *Planner) loadVersionFiles(ctx context.Context, v catalog.Version) ([]ca
 	return files, true, nil
 }
 
-func (s *Planner) buildSource(ctx context.Context, first catalog.File, r Selection, prefs Preferences, target delivery.Target) (delivery.Source, []delivery.SourceTrack, styled, bool) {
+func (s *Planner) buildSource(ctx context.Context, first catalog.File, req Request) (delivery.Source, styled, bool) {
+	r := req.Selection
 	src := delivery.Source{Container: first.Probe.Container, Ext: strings.ToLower(filepath.Ext(first.RelPath)), Bitrate: first.Probe.Bitrate}
-	var audio []delivery.SourceTrack
+
 	for _, t := range first.Tracks {
 		mt := probed(t)
-		switch {
-		case mt.Kind == media.Video && !mt.AttachedPicture, mt.Kind == media.Audio:
+		if mt.Kind == media.Video && !mt.AttachedPicture || mt.Kind == media.Audio {
 			src.Tracks = append(src.Tracks, delivery.SourceTrack{ID: t.ID, Track: mt})
-		}
-		if mt.Kind == media.Audio {
-			audio = append(audio, delivery.SourceTrack{ID: t.ID, Track: mt})
 		}
 	}
 	if i := slices.IndexFunc(src.Tracks, func(t delivery.SourceTrack) bool { return t.Kind == media.Video }); i >= 0 {
 		src.Video = &src.Tracks[i]
 	}
-	if r.AudioTrack != nil || len(audio) > 0 {
-		var pick int
-		if r.AudioTrack != nil {
-			pick = slices.IndexFunc(audio, func(t delivery.SourceTrack) bool { return t.ID == *r.AudioTrack })
-			if pick < 0 {
-				return delivery.Source{}, nil, styled{}, false
-			}
-		} else {
-			pick = pickAudio(audio, prefs)
+	if r.AudioTrack != nil {
+		i := slices.IndexFunc(src.Tracks, func(t delivery.SourceTrack) bool { return t.Kind == media.Audio && t.ID == *r.AudioTrack })
+		if i < 0 {
+			return delivery.Source{}, styled{}, false
 		}
-		src.Audio = &audio[pick]
-		src.DefaultAudio = pick == defaultAudio(audio)
+		src.Audio = &src.Tracks[i]
+	} else {
+		src.Audio = pickAudio(src.Tracks, req.Prefs)
 	}
+	src.DefaultAudio = src.Audio != nil && src.Audio == audioIn(src.Tracks, "")
 	var subID id.ID
 	if r.SubtitleTrack != nil {
 		subID = *r.SubtitleTrack
 	} else {
-		subID = pickSubtitle(subtitlesOf(first), mediaTracks(src.Audio), prefs)
+		subID = pickSubtitle(subtitlesOf(first), src.Audio, req.Prefs)
 	}
-	st := s.styledOf(ctx, first)
-	for _, sub := range subtitleSources(first) {
-		sub.Prepared = s.prepared(ctx, first, sub, st)
-		src.Subtitles = append(src.Subtitles, sub)
-	}
+	src.Subtitles = subtitleSources(first)
 	if !subID.IsZero() {
 		i := slices.IndexFunc(src.Subtitles, func(sub delivery.SubtitleSource) bool { return sub.Track == subID })
 		if i < 0 {
-			return delivery.Source{}, nil, styled{}, false
+			return delivery.Source{}, styled{}, false
 		}
 		src.Subtitle = &src.Subtitles[i]
 	}
-	// Assume the container's keyframe index is usable until a stream
-	// decision actually chooses to copy video. Remuxable is only consulted
-	// in decideVideo for stream copies, so it cannot affect direct play or
-	// an already-encoded decision; for those plays it stays true unchecked.
-	if src.Video != nil && target == delivery.TargetStream {
-		src.Remuxable = true
+	st := s.styledOf(ctx, first)
+	for i, sub := range src.Subtitles {
+		src.Subtitles[i].Prepared = s.prepared(ctx, first, sub, st)
 	}
-	return src, audio, st, true
+	// Check the keyframe index only if the decision copies video.
+	src.Remuxable = src.Video != nil && req.Input.Target == delivery.TargetStream
+	return src, st, true
 }
 
 // copiesVideoStream reports whether the decision streams HLS with copied
@@ -282,27 +271,28 @@ func (c *Plan) copiesVideoStream() bool {
 // channels, up to the 5.1 a transcode would make anyway. Of several, the
 // one with the most channels wins, then E-AC-3 over AC-3, then the first
 // in the file.
-func (c *Plan) playableAudio(audio []delivery.SourceTrack) {
+func (c *Plan) playableAudio() {
 	in := c.Input
 	a := in.Source.Audio
 	if a == nil {
 		return
 	}
 	lang, channels := media.BaseLanguage(a.Language), min(delivery.SourceChannels(a.Track), 6)
-	def := defaultAudio(audio)
+	tracks := in.Source.Tracks
+	def := audioIn(tracks, "")
 	var candidates []int
-	for i, t := range audio {
-		if t.ID != a.ID && !t.IsCommentary() && !t.IsDescription() && media.BaseLanguage(t.Language) == lang &&
+	for i, t := range tracks {
+		if t.Kind == media.Audio && t.ID != a.ID && !t.IsCommentary() && !t.IsDescription() && media.BaseLanguage(t.Language) == lang &&
 			delivery.SourceChannels(t.Track) >= channels {
 			candidates = append(candidates, i)
 		}
 	}
 	slices.SortStableFunc(candidates, func(x, y int) int {
-		return cmp.Or(delivery.SourceChannels(audio[y].Track)-delivery.SourceChannels(audio[x].Track), dolbyRank(audio[x].Codec)-dolbyRank(audio[y].Codec))
+		return cmp.Or(delivery.SourceChannels(tracks[y].Track)-delivery.SourceChannels(tracks[x].Track), dolbyRank(tracks[x].Codec)-dolbyRank(tracks[y].Codec))
 	})
 	for _, i := range candidates {
 		try := in
-		try.Source.Audio, try.Source.DefaultAudio = &audio[i], i == def
+		try.Source.Audio, try.Source.DefaultAudio = &tracks[i], &tracks[i] == def
 		if d := delivery.Decide(try); d.Delivery == delivery.File {
 			c.Input, c.Decision = try, d
 			return
@@ -319,14 +309,6 @@ func dolbyRank(codec media.Codec) int {
 		return 1
 	}
 	return 2
-}
-
-// mediaTracks returns a selected track as probed, or nil for none.
-func mediaTracks(t *delivery.SourceTrack) *media.Track {
-	if t == nil {
-		return nil
-	}
-	return &t.Track
 }
 
 func (c *Plan) checkPlayable() error {
