@@ -17,7 +17,7 @@ enum TopShelf {
     static func shelved(_ home: Home) -> [WorkSummary] {
         var seen = Set<String>()
         let works = home.rows.filter { $0.kind == .continueWatching }.flatMap(\.items)
-        return Array(works.filter { seen.insert($0.id).inserted }.prefix(limit))
+        return Array(works.filter { TVContent.shows($0) && seen.insert($0.id).inserted }.prefix(limit))
     }
 
     /// A work as Top Shelf names it: the movie, or "Show · S1 · E2" for an episode.

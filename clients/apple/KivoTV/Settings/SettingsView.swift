@@ -145,7 +145,7 @@ private struct HomeRowsSettingsView: View {
 
     /// The rows the TV lists: the kinds Home shows here, and no audiobooks library's.
     private static func listed(_ row: HomeRowInfo) -> Bool {
-        ShownRow.kinds.contains(row.kind) && row.library?.kind != .audiobooks
+        TVContent.showsRow(row.kind, library: row.library)
     }
 
     var body: some View {
@@ -207,7 +207,7 @@ private struct LibraryRow: Equatable {
         id = library.id
         name = library.name
         symbol = library.symbol
-        listed = library.kind != .audiobooks
+        listed = TVContent.showsLibrary(library.kind)
         pinned = library.pinned
     }
 }

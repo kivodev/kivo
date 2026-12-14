@@ -68,16 +68,11 @@ final class ServerModel {
     }
 
     /// The libraries the TV shows, in the user's order: every kind but audiobooks.
-    var tvLibraries: [Library] { Self.tvLibraries(libraries) }
+    var tvLibraries: [Library] { libraries.filter { TVContent.showsLibrary($0.kind) } }
 
     var pinnedLibraries: [Library] { tvLibraries.filter(\.pinned) }
 
     var otherLibraries: [Library] { tvLibraries.filter { !$0.pinned } }
-
-    /// [libraries] as the TV shows them: books aren't on the TV.
-    static func tvLibraries(_ libraries: [Library]) -> [Library] {
-        libraries.filter { $0.kind != .audiobooks }
-    }
 
     /// The library a work is in, by the [libraryId] its card or page names, if the TV shows it.
     func library(of libraryId: String?) -> Library? {

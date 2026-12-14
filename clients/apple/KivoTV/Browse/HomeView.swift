@@ -11,20 +11,14 @@ struct ShownRow {
     /// The row's works the TV shows.
     let works: [WorkSummary]
 
-    /// The row kinds the TV shows: no book rows, and no kind it doesn't know.
-    static let kinds: Set<HomeRowKind> = [.continueWatching, .recentlyAdded, .list]
-
-    /// The kinds of work the TV shows: no books.
-    static let workKinds: Set<WorkKind> = [.movie, .series, .episode, .season, .video, .extra]
-
-    /// The [rows] the TV shows among the [libraries] it shows: a list's books
+    /// The [rows] the TV shows among the [libraries] it shows: books
     /// left out, and empty rows and the rows of libraries it doesn't show
     /// left out. Continue Watching and an other-videos library's rows are
     /// landscape cards, a list's each work's own, the rest posters.
     static func shown(_ rows: [HomeRow], libraries: [Library]) -> [ShownRow] {
         rows.compactMap { row in
-            guard kinds.contains(row.kind) else { return nil }
-            let works = row.kind == .list ? row.items.filter { workKinds.contains($0.kind) } : row.items
+            guard TVContent.showsRow(row.kind, library: row.library) else { return nil }
+            let works = row.items.filter(TVContent.shows)
             let library = row.library.flatMap { ref in libraries.first { $0.id == ref.id } }
             guard !works.isEmpty, row.library == nil || library != nil else { return nil }
             let style: CardStyle? = switch row.kind {

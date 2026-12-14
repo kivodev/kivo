@@ -62,7 +62,7 @@ struct ListsView: View {
     /// The lists as shelves, in their order; a list with nothing the TV shows has none.
     static func shelves(_ lists: [WorkList]) -> [Shelf] {
         lists.filter(\.hasShelf)
-            .map { Shelf(list: $0, works: ($0.items ?? []).filter { ShownRow.workKinds.contains($0.kind) }) }
+            .map { Shelf(list: $0, works: ($0.items ?? []).filter(TVContent.shows)) }
             .filter { !$0.works.isEmpty }
     }
 }
@@ -87,8 +87,7 @@ private struct ListWorksGrid: View {
 
     init(list: ListRef, session: KivoSession) {
         self.list = list
-        let kinds = Array(ShownRow.workKinds)
-        _paged = State(initialValue: PagedGrid(session.lists.grid(listId: list.id, kinds: kinds, settleMs: PagedGrid.settleMs)))
+        _paged = State(initialValue: PagedGrid(session.lists.grid(listId: list.id, kinds: TVContent.workKinds, settleMs: PagedGrid.settleMs)))
     }
 
     var body: some View {

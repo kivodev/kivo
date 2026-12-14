@@ -20,13 +20,14 @@ struct SearchView: View {
                 MessageView(String(localized: "Type to search every library."))
                     .frame(maxWidth: .infinity)
             } else if let answer = state?.answer, let results = answer.results {
-                if results.works.allSatisfy({ $0.kind == .book }) && results.people.isEmpty && results.collections.isEmpty {
+                let rows = answer.rows.filter { TVContent.showsSearchCategory($0.category) }
+                if rows.isEmpty && results.people.isEmpty && results.collections.isEmpty {
                     MessageView(String(localized: "No results for “\(answer.query)”."))
                         .frame(maxWidth: .infinity)
                 } else {
                     LazyVStack(alignment: .leading, spacing: TVLayout.rowGap) {
                         if !results.people.isEmpty { people(results.people) }
-                        ForEach(answer.rows.filter { $0.category != .books }, id: \.category) { group in
+                        ForEach(rows, id: \.category) { group in
                             WorkRow(title: SearchWords.title(group.category), works: group.works)
                         }
                         if !results.collections.isEmpty { collections(results.collections) }
