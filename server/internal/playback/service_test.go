@@ -1147,6 +1147,17 @@ func TestNoAcceleratorUsesTheCPU(t *testing.T) {
 	}
 }
 
+func TestBusyAcceleratorCannotFallBackToUnsupportedCodec(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.Busy[plantest.QSV.Accelerator] = true
+	caps := plantest.Alike([]string{"mp4"}, true, []delivery.VideoEntry{{Codec: "hevc", Profiles: []string{"Main"}, MaxBitDepth: 8}}, plantest.Browser.Audio)
+	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: f.HDRMovie("Dune").Work, Caps: caps, ClientIP: lan})
+	if !errors.Is(err, mediaplan.ErrNotPlayable) || !f.HasProblem("gpuFailed") || len(f.svc.Plays()) != 0 {
+		t.Fatalf("HEVC-only client after busy accelerator: %v, plays %+v", err, f.svc.Plays())
+	}
+}
+
 func TestABusyAcceleratorFallsBackToTheCPU(t *testing.T) {
 	f := newFixture(t, 0)
 	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}

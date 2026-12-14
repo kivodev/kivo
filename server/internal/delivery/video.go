@@ -26,7 +26,9 @@ func (in Input) decideVideo(judged, direct verdict, burnIn bool) TrackDecision {
 		t.Reason, t.Unmet = judged.why, judged.unmet
 	}
 	t.Video = in.videoTarget(v.Track, burnIn)
-	t.Codec = t.Video.Codec
+	if t.Video != nil {
+		t.Codec = t.Video.Codec
+	}
 	return t
 }
 
@@ -57,21 +59,50 @@ func (in Input) deliveredHDR(v media.Track, d Mode, r *media.VideoRendition) str
 // usually plays the file directly.
 const maxTranscodeHeight = 1080
 
-// videoTarget is the rendition a video transcode makes. It's 8-bit SDR
-// H.264, or HEVC when the client plays HEVC and an encoder makes it with
-// the tone mapping and subtitle drawing the job needs. The picture is
-// scaled down to fit the client's decoder of that codec and the bitrate,
-// and is at most 1080p.
+// videoTarget prefers HEVC when the server can encode it, then H.264.
+// Each decoder entry stands alone. Prefer the largest picture that fits
+// one entry, then the highest bitrate for that picture.
 func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
-	r := &media.VideoRendition{Codec: media.H264, Profile: "high", BitDepth: 8}
-	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, v.HDR(), burnIn) }) && in.playsHEVC() {
-		r.Codec, r.Profile = media.HEVC, "main"
+	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, v.HDR(), burnIn) }) {
+		if r := in.bestRendition(v, media.HEVC); r != nil {
+			return r
+		}
+	}
+	return in.bestRendition(v, media.H264)
+}
+
+func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRendition {
+	var best *media.VideoRendition
+	for _, e := range in.Caps.Video {
+		if !isFor(e, codec, in.targetDelivery()) {
+			continue
+		}
+		profile := "main"
+		if codec == media.H264 && (len(e.Profiles) == 0 || containsFold(e.Profiles, "high")) {
+			profile = "high"
+		}
+		r := in.rendition(v, e, codec, profile)
+		out := media.Track{Codec: codec, Profile: profile, BitDepth: r.BitDepth, Width: r.Width, Height: r.Height, FrameRate: r.FrameRate}
+		if !judgeVideo([]VideoEntry{e}, videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: r.Bitrate}).ok {
+			continue
+		}
+		if best == nil || r.Height > best.Height || r.Height == best.Height && r.Bitrate > best.Bitrate {
+			best = r
+		}
+	}
+	return best
+}
+
+func (in Input) rendition(v media.Track, e VideoEntry, codec media.Codec, profile string) *media.VideoRendition {
+	r := &media.VideoRendition{Codec: codec, Profile: profile, BitDepth: 8}
+	if e.MaxFramerate > 0 && (v.FrameRate == 0 || v.FrameRate > e.MaxFramerate) {
+		r.FrameRate = e.MaxFramerate
 	}
 	w, h := v.Width, v.Height
 	if w == 0 || h == 0 {
 		w, h = 1920, 1080 // the size is unknown, so media keeps the source's size within this bound
 	}
-	maxW, maxH := in.sizeLimit(r.Codec)
+	maxW, maxH := e.MaxWidth, e.MaxHeight
 	bound := min(maxTranscodeHeight, heightFor(in.Limit.MaxBitrate))
 	if maxH > 0 {
 		bound = min(bound, maxH)
@@ -87,7 +118,7 @@ func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 	}
 	r.Width, r.Height = w&^1, h&^1
 	r.Bitrate = bitrateFor(h, in.Source.Bitrate)
-	if mb := in.bitrateLimit(r.Codec); mb > 0 {
+	if mb := e.MaxBitrate; mb > 0 {
 		r.Bitrate = min(r.Bitrate, mb)
 	}
 	// A cap is for the whole stream, so the audio's share comes out of it
@@ -108,50 +139,6 @@ func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 // minVideoBitrate is the least a video transcode gets, however little of a
 // cap the audio leaves.
 const minVideoBitrate = 64_000
-
-// bitrateLimit is the most bitrate the client decodes of a codec as the
-// target delivers it: the largest any of its entries allows. Zero means no
-// limit.
-func (in Input) bitrateLimit(codec media.Codec) int {
-	var bs []int
-	for _, e := range in.Caps.Video {
-		if isFor(e, codec, in.targetDelivery()) {
-			bs = append(bs, e.MaxBitrate)
-		}
-	}
-	return largest(bs)
-}
-
-// sizeLimit is the largest picture the client decodes of a codec as the
-// target delivers it: the largest any of its entries allows. Zero means no
-// limit.
-func (in Input) sizeLimit(codec media.Codec) (w, h int) {
-	var ws, hs []int
-	for _, e := range in.Caps.Video {
-		if isFor(e, codec, in.targetDelivery()) {
-			ws, hs = append(ws, e.MaxWidth), append(hs, e.MaxHeight)
-		}
-	}
-	return largest(ws), largest(hs)
-}
-
-// largest is the largest of limits, or zero, meaning none, when there are
-// none or one of them is zero.
-func largest(limits []int) int {
-	if len(limits) == 0 || slices.Contains(limits, 0) {
-		return 0
-	}
-	return slices.Max(limits)
-}
-
-// playsHEVC reports whether the client decodes 8-bit HEVC Main as the
-// target delivers it.
-func (in Input) playsHEVC() bool {
-	return judgeVideo(in.Caps.Video, videoCase{
-		track:    media.Track{Codec: media.HEVC, Profile: "Main", BitDepth: 8},
-		delivery: in.targetDelivery(), containers: in.targetContainers(),
-	}).ok
-}
 
 // judgeVideo judges the selected video delivered as d in containers.
 func (in Input) judgeVideo(d Mode, containers []string) verdict {

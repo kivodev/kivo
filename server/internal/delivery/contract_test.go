@@ -30,7 +30,7 @@ func dolbyVision(profile, compat int, base media.DynamicRange, el bool) *SourceT
 func TestDolbyVision(t *testing.T) {
 	entry := func(e VideoEntry) Capabilities {
 		e.Codec, e.MaxBitDepth = "hevc", 10
-		return alike([]string{"mkv"}, true, []VideoEntry{e}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
+		return alike([]string{"mkv"}, true, []VideoEntry{e, {Codec: "h264"}}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
 	}
 	hdr10 := []media.DynamicRange{media.HDR10}
 	for _, c := range []struct {

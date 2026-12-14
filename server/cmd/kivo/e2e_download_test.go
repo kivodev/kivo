@@ -24,7 +24,7 @@ import (
 // subtitle is inside the MP4.
 func download(t *testing.T, c *client, boot config.Bootstrap, work, subtitle string) {
 	t.Helper()
-	caps := capsFor([]string{"mp4"}, true, h264("Baseline"), []string{"aac"}, "webvtt")
+	caps := capsFor([]string{"mp4"}, true, h264("Main"), []string{"aac"}, "webvtt")
 	type part struct {
 		URL, Etag, Sha256 string
 		SizeBytes         int64

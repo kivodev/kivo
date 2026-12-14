@@ -16,6 +16,18 @@ import (
 // its dialogue, the decision says whether it does. Decide is a pure
 // function, with no I/O and no clock.
 func Decide(in Input) Decision {
+	d := in.decide()
+	if !d.Playable && in.boosts() {
+		// A client may play the original file but have no compatible
+		// stream for boosted audio. Keep the original playable.
+		in.DialogueBoost = false
+		d = in.decide()
+		d.DialogueBoost = nil
+	}
+	return d
+}
+
+func (in Input) decide() Decision {
 	if in.Target == TargetFile {
 		in.Caps = downloadCaps(in.Caps, in.stereo())
 	}
@@ -58,7 +70,11 @@ func Decide(in Input) Decision {
 		if in.Target == TargetFile {
 			d.Delivery = Conversion
 		}
-		d.Tracks = append(d.Tracks, in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn))
+		video := in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn)
+		if video.Video == nil {
+			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+		}
+		d.Tracks = append(d.Tracks, video)
 		if src.Audio != nil {
 			d.Tracks = append(d.Tracks, in.decideAudio(target.audio, direct))
 		}

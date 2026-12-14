@@ -249,7 +249,7 @@ type Estimate struct {
 	// with Reason.
 	Playable bool
 	Reason   delivery.Refusal
-	Options  []EstimateOption // one per quality, in the download menu's order; a book has only its original
+	Options  []EstimateOption // one per playable quality, in the download menu's order; a book has only its original
 }
 
 // EstimateOption is a download at one quality.
@@ -271,16 +271,19 @@ func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, c
 	out := make([]Estimate, len(items))
 	for i, it := range items {
 		out[i] = Estimate{Work: it.Work, Version: it.Version}
-		if ok, err := s.deps.Planner.Visible(ctx, v, it.Work); err != nil || !ok {
-			if err != nil {
-				return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)
-			}
+		visible, err := s.deps.Planner.Visible(ctx, v, it.Work)
+		if err != nil {
+			return nil, fmt.Errorf("estimate work %s: %w", it.Work, err)
+		}
+		if !visible {
 			continue
 		}
+		// A device may play the original even when no encoder can
+		// make a smaller copy it can decode.
 		c, err := s.plan(ctx, mediaplan.Request{
 			User: user.ID, Prefs: s.deps.Planner.Preferences(ctx, user, it.Work),
 			Selection: it, Input: delivery.Input{Caps: caps, Settings: settings},
-		}, delivery.DefaultDownloadQuality)
+		}, "original")
 		if refused, ok := errors.AsType[*mediaplan.RefusedError](err); ok {
 			out[i].Reason = refused.Reason
 			continue
@@ -300,6 +303,9 @@ func (s *Service) Estimate(ctx context.Context, p auth.Caller, v users.Viewer, c
 			in := c.Input
 			in.Quality = q
 			d := delivery.Decide(in)
+			if !d.Playable {
+				continue
+			}
 			out[i].Options = append(out[i].Options, EstimateOption{
 				Quality: q.Name, Size: estimateBytes(in, d, c.Files), AsIs: d.Delivery == delivery.File, Delivery: d.Delivery,
 			})

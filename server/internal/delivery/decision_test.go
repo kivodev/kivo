@@ -470,6 +470,35 @@ func dv7() *SourceTrack {
 	return v
 }
 
+func TestTranscodeFitsOneDecoderEntry(t *testing.T) {
+	entries := []VideoEntry{
+		{Codec: "h264", MaxWidth: 1920, MaxHeight: 1080, MaxBitrate: 5_000_000},
+		{Codec: "h264", MaxWidth: 1280, MaxHeight: 720, MaxBitrate: 12_000_000},
+	}
+	for range 2 {
+		for _, target := range []Target{TargetStream, TargetFile} {
+			caps := alike([]string{"mp4"}, true, entries, nil)
+			d := decided(Input{Target: target, Caps: caps, Source: Source{Container: "matroska,webm", Video: hevc10(), Bitrate: 30_000_000}})
+			v, _ := d.Selected(media.Video)
+			if r := v.Video; r == nil || r.Width != 1920 || r.Height != 1080 || r.Bitrate != 5_000_000 {
+				t.Fatalf("target %v: got %+v, want 1080p at 5 Mbps", target, r)
+			}
+		}
+		slices.Reverse(entries)
+	}
+}
+
+func TestTranscodeUsesCompatibleProfile(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264", Profiles: []string{"Main"}, MaxFramerate: 30}}, nil)
+	v := hevc10()
+	v.FrameRate = 60
+	d := decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
+	tr, _ := d.Selected(media.Video)
+	if r := tr.Video; r == nil || r.Profile != "main" || r.FrameRate != 30 {
+		t.Fatalf("got %+v, want Main at 30 fps", r)
+	}
+}
+
 func TestRenditions(t *testing.T) {
 	mkv := "matroska,webm"
 	d := decided(Input{Caps: safari, Source: Source{Container: mkv, Video: dv7(), Audio: audio("eac3", 6), DefaultAudio: true, Remuxable: true}})
@@ -762,6 +791,13 @@ func TestFallbackTranscodesEverything(t *testing.T) {
 		before := decided(in)
 		in.Fallback = true
 		d := decided(in)
+		// This test uses the CPU encoder, which only produces H.264.
+		if !slices.ContainsFunc(in.Caps.Video, func(e VideoEntry) bool { return isFor(e, media.H264, Stream) }) {
+			if d.Playable || d.Refusal != RefuseFileUnplayable {
+				t.Fatalf("unsupported CPU fallback: %+v", d)
+			}
+			continue
+		}
 		if !d.Playable || d.Delivery != Stream || d.Summary() != Transcode {
 			t.Fatalf("a fallback: %+v for %+v", d, in)
 		}

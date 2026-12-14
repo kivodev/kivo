@@ -106,8 +106,8 @@ func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
 		if c == nil {
 			continue
 		}
-		if !c.Decision.Playable {
-			return nil, &RefusedError{Err: ErrNotPlayable, Reason: c.Decision.Refusal, Unmet: c.Decision.Unmet}
+		if err := c.checkPlayable(); err != nil {
+			return nil, err
 		}
 		return c, nil
 	}
@@ -329,6 +329,13 @@ func mediaTracks(t *delivery.SourceTrack) *media.Track {
 	return &t.Track
 }
 
+func (c *Plan) checkPlayable() error {
+	if !c.Decision.Playable {
+		return &RefusedError{Err: ErrNotPlayable, Reason: c.Decision.Refusal, Unmet: c.Decision.Unmet}
+	}
+	return nil
+}
+
 // redecide updates a plan for the encoders available now.
 func (s *Planner) redecide(c *Plan) {
 	c.Input.Encoders = s.encoders(c.CPU)
@@ -341,6 +348,13 @@ func (s *Planner) redecide(c *Plan) {
 // one to carry in the stream or, for a download, in the file. A download
 // also carries its other text tracks in the file.
 func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
+	if err := c.checkPlayable(); err != nil {
+		return transcode.Spec{}, err
+	}
+	// A retry can lose the only encoder for a boosted stream.
+	if c.Decision.Delivery == delivery.File {
+		return transcode.Spec{}, &RefusedError{Err: ErrNotPlayable, Reason: delivery.RefuseTranscodeFailed}
+	}
 	f := c.Files[0]
 	spec := transcode.Spec{
 		File: transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration, Start: f.Probe.Start, Bitrate: f.Probe.Bitrate, Keyframes: c.keyframes},
