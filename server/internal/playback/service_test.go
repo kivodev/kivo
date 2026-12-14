@@ -1133,6 +1133,10 @@ func TestVideoTranscodeOnAnAccelerator(t *testing.T) {
 	if v, _ := s.Decision.Selected("video"); err != nil || v.Video.Height != 720 || v.Video.Bitrate != 4_000_000-128_000 || v.Reason != delivery.ReasonVideoCodecUnsupported || s.MaxBitrate != 4_000_000 {
 		t.Fatalf("remote at 4 Mbps: %+v %v", v.Video, err)
 	}
+	playlist, err := f.svc.HLS(ctx, s.ID, transcode.PlaylistName)
+	if err != nil || s.Bitrate != 4_000_000 || !bytes.Contains(playlist.Data, []byte("BANDWIDTH=4000000,")) {
+		t.Fatalf("copied audio missing from bitrate %d or playlist %s: %v", s.Bitrate, playlist.Data, err)
+	}
 }
 
 func TestNoAcceleratorUsesTheCPU(t *testing.T) {
@@ -2278,5 +2282,20 @@ func TestBoostDoesNotRequireVideoSlot(t *testing.T) {
 	s, b := f.svc.Start(ctx, f.Caller, f.Viewer, r)
 	if a != nil || b != nil || boosted.Decision.Delivery != delivery.File || boosted.Decision.DialogueBoost != nil || s.Decision.Delivery != delivery.File {
 		t.Fatalf("boost %v, plain %v, got %+v", a, b, boosted.Decision)
+	}
+}
+
+func TestSourceFailureDoesNotBlameAccelerator(t *testing.T) {
+	f := newFixture(t, 0)
+	f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+	f.Media.FailAfter, f.Media.FailKind = 1, media.ErrSourceCorrupt
+	s := f.mustStart(f.HDRMovie("Dune").Work)
+	if _, err := f.svc.HLS(ctx, s.ID, "1.m4s"); !errors.Is(err, media.ErrSourceCorrupt) {
+		t.Fatalf("expected corrupt source, got %v", err)
+	}
+	retry, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, s.ID, FailReport{})
+	v, _ := retry.Decision.Selected(media.Video)
+	if err != nil || v.SoftwareReason != delivery.ReasonFallback || f.HasProblem("gpuFailed") {
+		t.Fatalf("unexpected accelerator failure: %+v, %v", v, err)
 	}
 }

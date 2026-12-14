@@ -237,7 +237,7 @@ func (s *Service) Stop(ctx context.Context, p auth.Caller, v users.Viewer, sid i
 		return nil // another stop, fallback or expiry won
 	}
 	if r.Failure != nil {
-		s.logFailure(ctx, pl, *r.Failure, false)
+		s.reportFailure(ctx, pl, *r.Failure, false)
 		return s.close(ctx, pl, endFailed, "")
 	}
 	return s.close(ctx, pl, endStopped, "")
@@ -352,59 +352,40 @@ type FailReport struct {
 // already transcoded every track on the CPU has nothing else to try, so it
 // ends and Fallback returns ErrNoFallback.
 func (s *Service) Fallback(ctx context.Context, p auth.Caller, v users.Viewer, sid id.ID, f FailReport) (Started, error) {
-	pl, err := s.endFailed(ctx, p, sid, f)
+	pl, _, err := s.owned(p, sid)
 	if err != nil {
 		return Started{}, err
 	}
-	s.mu.Lock()
-	r := pl.fallbackRequest(f.Position)
-	s.mu.Unlock()
-	return s.start(ctx, p, v, r, pl)
-}
-
-// endFailed ends one of the caller's plays whose playback failed, and
-// returns it so its fallback can replace it.
-func (s *Service) endFailed(ctx context.Context, p auth.Caller, sid id.ID, f FailReport) (*play, error) {
-	pl, _, err := s.owned(p, sid)
-	if err != nil {
-		return nil, err
-	}
 	if !s.take(pl, nil) {
-		return nil, fmt.Errorf("%w: %s", ErrNoPlay, sid) // the play was stopped or expired in the meantime
+		return Started{}, fmt.Errorf("%w: %s", ErrNoPlay, sid)
 	}
-	s.logFailure(ctx, pl, f, true)
+	retry := s.reportFailure(ctx, pl, f, true)
 	if err := s.close(ctx, pl, endFailed, ""); err != nil {
-		return nil, err
+		return Started{}, err
 	}
-	if pl.transcodesAll() {
-		return nil, ErrNoFallback
+	if retry == nil {
+		return Started{}, ErrNoFallback
 	}
-	return pl, nil
+	return s.start(ctx, p, v, pl.fallbackRequest(f.Position), retry)
 }
 
-// logFailure logs a client's report of a play's failure with the server's
-// side of it, the transcode job's error, and records an accelerator that
-// failed. fallingBack says whether a fallback play follows. When none
-// does, the failure ended playback. Both are Warn, as an item that failed
-// for good is, and only the message tells them apart.
-func (s *Service) logFailure(ctx context.Context, pl *play, f FailReport, fallingBack bool) {
+func (s *Service) reportFailure(ctx context.Context, pl *play, f FailReport, wantsRetry bool) *mediaplan.Retry {
 	var failure error
 	if pl.tc != nil {
 		failure = pl.tc.Job().Err
 	}
+	retry := s.deps.Planner.RecordFailure(pl.Plan, failure)
 	msg := "playback: playback failed"
-	if !fallingBack {
+	if !wantsRetry || retry == nil {
 		msg = "playback: playback failed, nothing left to try"
 	}
 	slog.WarnContext(ctx, msg, "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 		"position", f.Position.Round(time.Second), "code", f.Code, "detail", f.Detail, "job_err", failure)
-	if a := pl.Accelerator(); a != "" && failure != nil {
-		s.deps.Planner.AcceleratorFailed(pl.Plan, failure)
-	}
+	return retry
 }
 
 // fallbackRequest is the request that starts the play again at pos, with the same
-// version and the tracks showing now. The caller holds s.mu.
+// version and the tracks showing now. The play has been detached and closed.
 func (pl *play) fallbackRequest(pos time.Duration) StartRequest {
 	r := pl.request
 	r.Version, r.Position = pl.Version.ID, &pos

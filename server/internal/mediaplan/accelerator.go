@@ -18,7 +18,7 @@ type Accelerators interface {
 // accelerators returns the accelerators plays may use under the
 // Accelerator setting, best first. When there are none, it also returns
 // why the CPU is used.
-func (s *Planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
+func (s *Planner) accelerators(cpuReason delivery.Reason) ([]media.Caps, delivery.Reason) {
 	caps := s.deps.Accelerators.Capabilities()
 	accel := slices.Clone(caps.Accelerators)
 	setting := s.deps.Settings.Get().Accelerator
@@ -27,8 +27,8 @@ func (s *Planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
 		return nil, "" // there's no accelerator, so the CPU is the only choice
 	case setting == config.AcceleratorNone:
 		return nil, delivery.ReasonNoAccelerator
-	case cpu:
-		return nil, delivery.ReasonAcceleratorFailed
+	case cpuReason != "":
+		return nil, cpuReason
 	case setting != config.AcceleratorAuto:
 		accel = slices.DeleteFunc(accel, func(a media.Caps) bool { return string(a.Accelerator) != setting })
 	}
@@ -43,7 +43,10 @@ func (s *Planner) accelerators(cpu bool) ([]media.Caps, delivery.Reason) {
 // because it's too slow for playback.
 func (s *Planner) encoders(cpu bool) []delivery.Encoder {
 	out := []delivery.Encoder{{Codec: media.H264, ToneMap: true, BurnIn: true}}
-	accel, _ := s.accelerators(cpu)
+	if cpu {
+		return out
+	}
+	accel, _ := s.accelerators("")
 	for _, a := range accel {
 		for _, e := range a.Encoders {
 			out = append(out, encoderOn(a, e.Codec))
@@ -69,7 +72,7 @@ func (s *Planner) chooseAccelerator(c *Plan) bool {
 		return true
 	}
 	t, v := &c.Decision.Tracks[i], c.Decision.Tracks[i].Video
-	accel, why := s.accelerators(c.CPU)
+	accel, why := s.accelerators(c.cpuReason)
 	for _, a := range accel {
 		if _, ok := a.Encoder(v.Codec); ok && encoderOn(a, v.Codec).Supports(v.Codec, v.HDR == media.ToneMap, c.Decision.BurnedIn()) {
 			t.Accelerator, t.Encoder, t.SoftwareReason = a.Accelerator, a.Name, ""
@@ -85,6 +88,6 @@ func (s *Planner) chooseAccelerator(c *Plan) bool {
 
 // HasAccelerator reports whether hardware encoding is enabled and available.
 func (s *Planner) HasAccelerator() bool {
-	devices, _ := s.accelerators(false)
+	devices, _ := s.accelerators("")
 	return len(devices) > 0
 }

@@ -54,21 +54,19 @@ type Request struct {
 	Selection Selection
 	Prefs     Preferences
 	Input     delivery.Input // delivery constraints, before loading the source and encoders
-	CPU       bool           // the previous play failed on an accelerator
+	Retry     *Retry         // nil for a new play or download
 }
 
 // Plan binds a version and its files to a delivery decision. Keep the
 // input so the decision can be recalculated if an encoder fails.
 type Plan struct {
-	Work     id.ID
-	Version  catalog.Version
-	Files    []catalog.File
-	Input    delivery.Input
-	Decision delivery.Decision
-	styled   styled // the first part's styled subtitles, as last looked up
-	// CPU means the video transcode runs on the CPU, because an
-	// accelerator failed it or failed the play it replaces.
-	CPU bool
+	Work      id.ID
+	Version   catalog.Version
+	Files     []catalog.File
+	Input     delivery.Input
+	Decision  delivery.Decision
+	styled    styled // the first part's styled subtitles, as last looked up
+	cpuReason delivery.Reason
 	// keyframes holds the file's keyframes, where a remux cuts it, read
 	// when the plan was made. It's nil when the file can't be remuxed
 	// or the plan wasn't made for a stream.
@@ -77,7 +75,8 @@ type Plan struct {
 
 // Plan chooses a playable version before preparing its selected subtitle.
 func (s *Planner) Plan(ctx context.Context, req Request) (*Plan, error) {
-	req.Input.Encoders = s.encoders(req.CPU)
+	req.Input.Fallback = req.Retry != nil
+	req.Input.Encoders = s.encoders(req.Retry != nil && req.Retry.cpuReason != "")
 	r := req.Selection
 	versions, err := s.deps.Catalog.VersionsOf(ctx, r.Work)
 	if err != nil {
@@ -170,9 +169,7 @@ func (c *Plan) SelectedAudio() id.ID {
 	return id.ID{}
 }
 
-// Accelerator is the accelerator encoding the plan's video. It's empty
-// when the video isn't encoded on an accelerator.
-func (c *Plan) Accelerator() media.Accelerator {
+func (c *Plan) accelerator() media.Accelerator {
 	if v, ok := c.Decision.Selected(media.Video); ok && v.Transcoded() {
 		return v.Accelerator
 	}
@@ -207,7 +204,10 @@ func (s *Planner) decideVersion(ctx context.Context, v catalog.Version, req Requ
 	if !ok {
 		return nil, nil
 	}
-	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, Input: req.Input, CPU: req.CPU}
+	c := &Plan{Work: req.Selection.Work, Version: v, Files: files, styled: st, Input: req.Input}
+	if req.Retry != nil {
+		c.cpuReason = req.Retry.cpuReason
+	}
 	c.Input.Source = src
 	if req.Selection.AudioTrack == nil {
 		c.Input.Source = playableAudio(c.Input)
@@ -350,7 +350,7 @@ func (c *Plan) checkPlayable() error {
 
 // redecide updates a plan for the encoders available now.
 func (s *Planner) redecide(c *Plan) {
-	c.Input.Encoders = s.encoders(c.CPU)
+	c.Input.Encoders = s.encoders(c.cpuReason != "")
 	c.Decision = delivery.Decide(c.Input)
 }
 
@@ -365,7 +365,8 @@ func (s *Planner) spec(ctx context.Context, c *Plan) (transcode.Spec, error) {
 	}
 	f := c.Files[0]
 	spec := transcode.Spec{
-		File: transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration, Start: f.Probe.Start, Bitrate: f.Probe.Bitrate, Keyframes: c.keyframes},
+		File:    transcode.FileRef{ID: f.ID, Path: f.Path(), Duration: f.Probe.Duration, Start: f.Probe.Start, Keyframes: c.keyframes},
+		Bitrate: c.Decision.Bitrate,
 	}
 	if t, ok := c.Decision.Selected(media.Subtitle); ok && t.Delivery == delivery.Burn {
 		ref, fonts, err := s.burnIn(ctx, c, t)

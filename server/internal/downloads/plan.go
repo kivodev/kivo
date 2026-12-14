@@ -330,6 +330,5 @@ func estimateBytes(d delivery.Decision, files []catalog.File) int64 {
 	if d.Delivery == delivery.File || !ok || !v.Transcoded() {
 		return original
 	}
-	bitrate := v.Video.Bitrate + d.AudioBitrate
-	return int64(length.Seconds() * float64(bitrate) / 8)
+	return int64(length.Seconds() * float64(d.Bitrate) / 8)
 }

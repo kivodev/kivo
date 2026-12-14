@@ -119,7 +119,7 @@ func (s Spec) classify(err error, produced bool) error {
 	switch {
 	case err == nil, stopped(err), errors.Is(err, media.ErrTimeout), errors.Is(err, media.ErrSourceUnreadable):
 		return err
-	case s.accelerated() && !produced && (errors.Is(err, media.ErrEncoderBusy) || errors.Is(err, media.ErrEncoderFailed)):
+	case s.accelerated() && !produced && media.IsEncoderError(err):
 		return fmt.Errorf("%w: %w", ErrAcceleratorFailed, err)
 	default:
 		return fmt.Errorf("%w: %w", ErrJobFailed, err)
@@ -178,6 +178,13 @@ func (s *Stream) produce(ctx context.Context, j *job) error {
 				return err
 			}
 		}
+	}
+	if w.cur < 0 {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// A clean EOF without media would keep restarting the same segment.
+		return errors.New("transcoder produced no segments")
 	}
 	return w.commit()
 }
@@ -424,9 +431,7 @@ func (s *Stream) writeInit(init media.Init) error {
 	if s.spec.splitAudio() != (init.Audio != nil) {
 		return errNoSplitAudio
 	}
-	// A stopped job may still be writing its own copy, so each job writes
-	// its own temporary file. The audio's goes first, since the video's
-	// marks both in place.
+	// Jobs run serially. Publish audio before marking both files ready.
 	if init.Audio != nil {
 		if err := atomicfile.Write(filepath.Join(s.dir, audioInitName), init.Audio); err != nil {
 			return err
@@ -437,10 +442,8 @@ func (s *Stream) writeInit(init media.Init) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.initDone {
-		s.initDone = true
-		s.wakeLocked()
-	}
+	s.initDone = true
+	s.wakeLocked()
 	return nil
 }
 

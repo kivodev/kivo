@@ -40,3 +40,9 @@ func (e *Error) Error() string {
 }
 
 func (e *Error) Unwrap() error { return e.Kind }
+
+// IsEncoderError distinguishes encoder faults and capacity limits from
+// failures reading a source or writing the output.
+func IsEncoderError(err error) bool {
+	return errors.Is(err, ErrEncoderFailed) || errors.Is(err, ErrEncoderBusy)
+}

@@ -49,17 +49,18 @@ func (k fakeKeys) Keyframes(context.Context, string) ([]media.Keyframe, bool, er
 // fake time. It can fail as a job starts or after a number of fragments.
 // Its jobs wait while paused.
 type fakeMedia struct {
-	keys      []media.Keyframe
-	duration  time.Duration
-	pace      time.Duration
-	drift     time.Duration   // added to each encoded fragment's start, once per fragment, the way a fixed GOP drifts
-	failAt    int             // fail after this many fragments; 0 means never
-	failWith  error           // the error failAt fails with; defaults to an encoder failure
-	failStart error           // fail with this before the first fragment
-	initAfter time.Duration   // how long a job takes to yield its init segment
-	cues      []media.Cue     // the text track; each cue is read along with the fragment it starts in
-	start     time.Duration   // the source's first timestamp, which copied cue times include
-	lost      []time.Duration // keyframes a job from the start doesn't emit, because its plan is wrong there
+	keys       []media.Keyframe
+	duration   time.Duration
+	pace       time.Duration
+	drift      time.Duration // added to each encoded fragment's start, once per fragment, the way a fixed GOP drifts
+	failAt     int           // fail after this many fragments; 0 means never
+	failWith   error         // the error failAt fails with; defaults to an encoder failure
+	failResume bool
+	failStart  error           // fail with this before the first fragment
+	initAfter  time.Duration   // how long a job takes to yield its init segment
+	cues       []media.Cue     // the text track; each cue is read along with the fragment it starts in
+	start      time.Duration   // the source's first timestamp, which copied cue times include
+	lost       []time.Duration // keyframes a job from the start doesn't emit, because its plan is wrong there
 	// early is ffmpeg's margin for B-frames: a copied job's input seek
 	// (its Seek, or else its Start) lands on the last keyframe at or
 	// before the seek less early.
@@ -285,6 +286,9 @@ func (o *fakeOutput) Resume() error {
 	o.m.mu.Lock()
 	o.m.resumes++
 	o.m.mu.Unlock()
+	if o.m.failResume {
+		return errors.New("resume failed")
+	}
 	if o.paused {
 		o.paused = false
 		close(o.running)
@@ -1374,7 +1378,8 @@ func TestPlaylistGolden(t *testing.T) {
 		{Time: 12 * time.Second}, {Time: 21 * time.Second}, {Time: 23 * time.Second}, {Time: 29 * time.Second}}
 	plan := planKeyframes(31*time.Second+500*time.Millisecond, keys)
 	spec := Spec{
-		File:       FileRef{Path: "/m/a.mkv", Duration: 31*time.Second + 500*time.Millisecond, Bitrate: 9_800_000},
+		File:       FileRef{Path: "/m/a.mkv", Duration: 31*time.Second + 500*time.Millisecond},
+		Bitrate:    9_800_000,
 		Source:     media.Track{Kind: media.Video, Codec: media.H264, Profile: "High", Level: 41},
 		Video:      media.VideoRendition{Codec: media.Copy},
 		Audio:      []media.AudioOut{{Track: 1, Source: "eac3", SourceChannels: 6, Language: "en", Out: media.AudioRendition{Codec: media.Copy}}},
@@ -1945,4 +1950,57 @@ func (o *slowCloseOutput) Close() error {
 	o.m.active--
 	o.m.mu.Unlock()
 	return err
+}
+
+func TestEmptyOutputFailsOnce(t *testing.T) {
+	for _, encode := range []bool{false, true} {
+		synctest.Test(t, func(t *testing.T) {
+			m := &fakeMedia{jobLimit: 2}
+			tr, spec := fixture(t, m)
+			m.keys, m.duration = nil, 0 // valid init, then EOF
+			if encode {
+				_, err := tr.Open(ctx, encodedSpec(spec, ""), 0)
+				if !errors.Is(err, ErrJobFailed) {
+					t.Fatalf("empty encode opened: %v", err)
+				}
+				return
+			}
+			s, err := tr.Open(ctx, spec, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer s.Close()
+			for range 2 {
+				if _, err := s.Segment(ctx, "0.m4s"); !errors.Is(err, ErrJobFailed) || len(m.jobs()) != 1 {
+					t.Fatalf("empty remux: %v, %d jobs", err, len(m.jobs()))
+				}
+			}
+		})
+	}
+}
+
+func TestResumeFailureRestartsOnDemand(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := &fakeMedia{failResume: true}
+		tr, spec := fixture(t, m)
+		s, err := tr.Open(ctx, encodedSpec(spec, ""), 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Close()
+		time.Sleep(time.Minute)
+		next := s.Job().Next
+		if _, err := s.Segment(ctx, segmentName(next-1)); err != nil {
+			t.Fatal(err)
+		}
+		synctest.Wait()
+		if len(m.jobs()) != 1 {
+			t.Fatal("cached segment restarted the job")
+		}
+		wait, cancel := context.WithTimeout(ctx, time.Second)
+		defer cancel()
+		if _, err := s.Segment(wait, segmentName(next)); err != nil || len(m.jobs()) != 2 {
+			t.Fatalf("after resume failure: %v, %d jobs", err, len(m.jobs()))
+		}
+	})
 }

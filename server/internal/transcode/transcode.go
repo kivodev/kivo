@@ -131,7 +131,6 @@ type FileRef struct {
 	Path     string
 	Duration time.Duration
 	Start    time.Duration // the file's first timestamp, where its copied timestamps begin
-	Bitrate  int           // in bits per second, for the multivariant playlist
 	// Keyframes are where copied video is cut into segments. They come
 	// from RemuxKeyframes. Encoded video doesn't use them.
 	Keyframes []media.Keyframe
@@ -139,6 +138,7 @@ type FileRef struct {
 
 // Spec describes the stream or download chosen by the media planner.
 type Spec struct {
+	Bitrate    int // total bits per second for the multivariant playlist
 	File       FileRef
 	VideoTrack int
 	Source     media.Track          // the video track as probed; required to encode video

@@ -8,14 +8,31 @@ import (
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
+	"github.com/mmcdole/kivo/internal/delivery"
+	"github.com/mmcdole/kivo/internal/media"
 	"github.com/mmcdole/kivo/internal/transcode"
 )
 
-// OpenStream starts a planned stream. The caller owns the stream and closes it.
-func (p *Planner) OpenStream(ctx context.Context, c *Plan, start time.Duration) (*transcode.Stream, error) {
-	return runTranscode(ctx, p, c, func(spec transcode.Spec) (*transcode.Stream, error) {
+// OpenPlayback finalizes the plan before the session is published.
+// Direct play returns no stream. The caller closes any stream returned.
+func (p *Planner) OpenPlayback(ctx context.Context, c *Plan, start time.Duration) (*transcode.Stream, error) {
+	if c.Decision.Delivery == delivery.File {
+		return nil, nil
+	}
+	stream, err := runTranscode(ctx, p, c, func(spec transcode.Spec) (*transcode.Stream, error) {
 		return p.deps.Transcoder.Open(ctx, spec, start)
 	})
+	// A file that needed streaming only for dialogue boost can still play.
+	if err != nil && ctx.Err() == nil && c.Decision.DialogueBoost != nil && c.Decision.DialogueBoost.Enabled {
+		plain := c.Input
+		plain.DialogueBoost = false
+		if d := delivery.Decide(plain); d.Delivery == delivery.File {
+			d.DialogueBoost = nil
+			c.Input, c.Decision = plain, d
+			return nil, nil
+		}
+	}
+	return stream, err
 }
 
 // ConvertDownload writes a planned download, reporting progress to its owner.
@@ -44,18 +61,42 @@ func runTranscode[T any](ctx context.Context, p *Planner, c *Plan, run func(tran
 		return result, err
 	}
 	// Record the device before the CPU decision clears it.
-	p.AcceleratorFailed(c, err)
-	c.CPU = true
+	p.recordAcceleratorFailure(c, err)
+	c.cpuReason = delivery.ReasonAcceleratorFailed
 	p.redecide(c)
 	return try()
 }
 
-// AcceleratorFailed reports both startup failures and failures during playback.
-func (p *Planner) AcceleratorFailed(c *Plan, err error) {
-	accelerator := c.Accelerator()
-	slog.Warn("playback: accelerator failed; using the CPU", "work", c.Work, "accelerator", accelerator, "err", err)
+// Retry tells the planner how to replace a failed play. A nil retry
+// means there is no other delivery to try.
+type Retry struct {
+	cpuReason delivery.Reason
+}
+
+// RecordFailure reports device faults and chooses the next delivery.
+// After accelerated video, retry on the CPU even for a client-side failure.
+// Once software already encodes every audio and video track, stop.
+func (p *Planner) RecordFailure(c *Plan, err error) *Retry {
+	if c.accelerator() != "" {
+		if media.IsEncoderError(err) {
+			p.recordAcceleratorFailure(c, err)
+			return &Retry{cpuReason: delivery.ReasonAcceleratorFailed}
+		}
+		return &Retry{cpuReason: delivery.ReasonFallback}
+	}
+	for _, t := range c.Decision.Tracks {
+		if t.Selected && (t.Type == media.Video || t.Type == media.Audio) && !t.Transcoded() {
+			return &Retry{cpuReason: c.cpuReason}
+		}
+	}
+	return nil
+}
+
+func (p *Planner) recordAcceleratorFailure(c *Plan, err error) {
+	accelerator := c.accelerator()
+	slog.Warn("mediaplan: accelerator failed", "work", c.Work, "accelerator", accelerator, "err", err)
 	p.deps.Problems.Record(context.Background(), activity.Problem{
 		Component: "playback", Code: "gpuFailed", Severity: activity.Warning,
-		Message: fmt.Sprintf("A stream switched to the CPU after accelerator %s failed: %s", accelerator, err),
+		Message: fmt.Sprintf("Accelerator %s failed: %s", accelerator, err),
 	})
 }
