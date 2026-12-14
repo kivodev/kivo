@@ -52,6 +52,9 @@ class Media3BookEngine(
             player?.updateMetadata(value)
         }
 
+    /** Explicit Play from the notification, headset or lock screen. */
+    var onPlay: (() -> Unit)? = null
+
     /** The session's previous and next: the chapter before and after; null where there's none. */
     var previous: (() -> Unit)? = null
     var next: (() -> Unit)? = null
@@ -77,7 +80,7 @@ class Media3BookEngine(
         startMs = play.startMs.toLong()
         val player = player ?: build().also { built ->
             player = built
-            withdraw = sessions.offer(SessionPlayer(built, { previous }, { next }), onRelease = { built.release() })
+            withdraw = sessions.offer(SessionPlayer(built, { previous }, { next }, onPlay), onRelease = { built.release() })
         }
         val start = timeline.locate(startMs)
         player.playWhenReady = false

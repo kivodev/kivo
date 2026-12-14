@@ -55,21 +55,40 @@ class BookPlayerModel internal constructor(
     private val readSpeed: suspend () -> Double,
     private val saveSpeed: suspend (Double) -> Unit,
     private val scope: CoroutineScope,
+    private val remember: suspend (String?) -> Unit = {},
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
 ) {
     private val mutableState = MutableStateFlow(BookPlayerState())
     val state: StateFlow<BookPlayerState> = mutableState.asStateFlow()
 
     private var controller: PlayController? = null
+    /** A seek before the source opens, also kept if opening fails. */
+    private var startPositionMs: Long? = null
     private var loading: Job? = null
     private var chaptersOf: String? = null
-    private val sleep = SleepTimer()
+    private val sleep = SleepTimer(now)
     private var sleeping: Job? = null
 
     /** Where End of chapter pauses: the end of the chapter playing when it was set or last moved. */
     private var chapterEndMs = 0L
-    private var speedRead = false
-    private var speedChosen = false
+    private var speedRead: Job? = null
+    private var savingSpeed: Job? = null
+
+    /** Restore only the book card. Play opens a fresh source at the latest saved position. */
+    internal fun restore(lastBook: suspend () -> WorkDetail?) {
+        loading = scope.launch {
+            val work = quietly { lastBook() } ?: return@launch
+            val chapters = work.versions.firstOrNull()?.let { BookChapters(it) }
+            val position = work.userState?.positionMs?.toLong() ?: 0L
+            mutableState.value = BookPlayerState(
+                workId = work.id,
+                work = work,
+                player = PlayerState(positionMs = position),
+                chapters = chapters,
+                progress = chapters?.progress(position),
+            )
+        }
+    }
 
     /** The last sleep timer chosen, which the menu offers first. */
     val lastSleep: SleepChoice? get() = sleep.last
@@ -80,17 +99,18 @@ class BookPlayerModel internal constructor(
      * seeks there and plays on.
      */
     fun play(workId: String, positionMs: Long? = null) {
-        val loaded = controller
-        if (state.value.workId == workId && loaded?.current != null) {
+        val sameBook = state.value.workId == workId
+        if (sameBook && controller?.current != null) {
             positionMs?.let { seek(it) }
-            loaded.resume()
+            resume()
             return
         }
-        close()
-        mutableState.value = BookPlayerState(
-            workId = workId,
-            player = PlayerState(status = PlayerStatus.Loading, positionMs = positionMs ?: 0),
-            speed = state.value.speed,
+        val restored = sameBook && state.value.player.status == PlayerStatus.Idle
+        if (!restored) close()
+        startPositionMs = positionMs ?: startPositionMs
+        val initial = if (restored) state.value else BookPlayerState(workId = workId, speed = state.value.speed)
+        mutableState.value = initial.copy(
+            player = PlayerState(status = PlayerStatus.Loading, positionMs = startPositionMs ?: initial.player.positionMs),
         )
         loadSpeed()
         loading = scope.launch {
@@ -102,8 +122,9 @@ class BookPlayerModel internal constructor(
                 mutableState.update { it.copy(player = it.player.copy(status = PlayerStatus.Error), failure = failureOf(e)) }
                 return@launch
             }
+            scope.launch { quietly { remember(workId) } }
             val version = source.work.versions.firstOrNull()
-            val position = positionMs ?: source.work.userState?.positionMs?.toLong() ?: 0
+            val position = startPositionMs ?: source.work.userState?.positionMs?.toLong() ?: 0
             val chapters = version?.let { BookChapters(it) }
             mutableState.update { s ->
                 s.copy(work = source.work, downloaded = source.downloaded, chapters = chapters, progress = chapters?.progress(position))
@@ -115,26 +136,37 @@ class BookPlayerModel internal constructor(
                 capabilities = { capabilities() },
                 scope = scope,
                 canFallBack = false,
-                onEnded = ::ended,
+                onEnded = ::stopSleep,
             )
             this@BookPlayerModel.controller = controller
             audio.setSpeed(state.value.speed)
-            controller.play(PlayRequest(workId, positionMs = positionMs))
+            controller.play(PlayRequest(workId, positionMs = startPositionMs))
+            startPositionMs = null
             controller.state.collect(::follow)
         }
     }
 
     fun togglePlay() {
-        val controller = controller ?: run {
-            // The book failed to open: it's opened again.
-            if (state.value.player.status == PlayerStatus.Error) state.value.workId?.let { play(it) }
-            return
-        }
-        if (state.value.player.status == PlayerStatus.Error) controller.retry() else controller.togglePlay()
+        if (engine.paused || state.value.failure != null) resume() else pause()
     }
 
+    /** Play from a screen, headphones or the lock screen. */
     fun resume() {
-        controller?.resume()
+        val current = controller
+        if (current == null) {
+            val s = state.value
+            if (s.player.status != PlayerStatus.Loading) s.workId?.let { play(it, startPositionMs) }
+            return
+        }
+        if (current.state.value.status == PlayerStatus.Error) {
+            current.retry()
+            return
+        }
+        if (sleep.state is SleepState.Expired) {
+            val choice = sleep.restartChoice()
+            if (choice == null) stopSleep() else setSleep(choice)
+        }
+        current.resume()
     }
 
     fun pause() {
@@ -147,9 +179,14 @@ class BookPlayerModel internal constructor(
 
     /** Moves to a position on the book's timeline. */
     fun seek(positionMs: Long) {
-        val controller = controller ?: return
-        controller.seek(positionMs)
-        val clamped = state.value.chapters?.let { positionMs.coerceIn(0, it.durationMs) } ?: positionMs.coerceAtLeast(0)
+        val s = state.value
+        val clamped = s.chapters?.let { positionMs.coerceIn(0, it.durationMs) } ?: positionMs.coerceAtLeast(0)
+        if (s.workId != null && s.player.status == PlayerStatus.Idle) {
+            startPositionMs = clamped
+            mutableState.value = s.copy(player = s.player.copy(positionMs = clamped), progress = s.chapters?.progress(clamped))
+        } else {
+            controller?.seek(clamped)
+        }
         aimSleep(clamped)
     }
 
@@ -181,37 +218,33 @@ class BookPlayerModel internal constructor(
 
     /** Sets the speed here at once and for the user on every device, shared with the web. */
     fun setSpeed(speed: Double) {
-        speedChosen = true
+        speedRead?.cancel()
         mutableState.update { it.copy(speed = speed) }
         audio.setSpeed(speed)
-        scope.launch { quietly { saveSpeed(speed) } }
+        val previous = savingSpeed
+        savingSpeed = scope.launch {
+            previous?.join()
+            quietly { saveSpeed(speed) }
+        }
     }
 
     /** Starts the sleep timer afresh. */
     fun setSleep(choice: SleepChoice) {
-        aimSleep(position(), choice)
-        apply(sleep.set(choice, chapterEndMs - position(), state.value.speed))
+        val position = position()
+        aimSleep(position, choice)
+        apply(sleep.set(choice, chapterEndMs - position, state.value.speed))
         publishSleep()
-        if (sleeping?.isActive != true) {
-            sleeping = scope.launch {
-                var last = now()
-                while (sleep.state is SleepState.Running) {
-                    delay(SLEEP_TICK_MS)
-                    val at = now()
-                    val running = sleep.state as? SleepState.Running ?: break
-                    val s = state.value
-                    val playing = !s.player.paused && s.player.status == PlayerStatus.Playing
-                    val command = sleep.tick(at - last, playing, chapterEndMs - position(), s.speed)
-                    last = at
-                    if (command == SleepCommand.Pause && running.choice == SleepChoice.EndOfChapter) {
-                        controller?.pause()
-                        if (chapterEndMs < (s.chapters?.durationMs ?: 0)) controller?.seek(chapterEndMs)
-                        audio.restoreVolume()
-                    } else {
-                        apply(command)
-                    }
-                    publishSleep()
-                }
+        sleeping?.cancel()
+        sleeping = scope.launch {
+            var last = now()
+            while (sleep.state != SleepState.Off) {
+                delay(SLEEP_TICK_MS)
+                val at = now()
+                val s = state.value
+                val playing = s.playing && s.player.status == PlayerStatus.Playing
+                apply(sleep.tick(at - last, playing, chapterEndMs - position(), s.speed))
+                publishSleep()
+                last = at
             }
         }
     }
@@ -230,10 +263,13 @@ class BookPlayerModel internal constructor(
     /** Stops the book, saving its place, and unloads it: the mini player goes. A video starting does this. */
     fun stop() {
         close()
+        scope.launch { quietly { remember(null) } }
         mutableState.value = BookPlayerState(speed = state.value.speed)
     }
 
     private fun close() {
+        startPositionMs = null
+        speedRead?.cancel()
         loading?.cancel()
         loading = null
         controller?.dispose()
@@ -245,7 +281,11 @@ class BookPlayerModel internal constructor(
         sleeping = null
     }
 
-    private fun position(): Long = controller?.positionMs() ?: state.value.player.positionMs
+    private fun position(): Long {
+        val current = controller ?: return state.value.player.positionMs
+        val player = current.state.value
+        return if (player.status == PlayerStatus.Seeking) player.positionMs else current.positionMs()
+    }
 
     private fun follow(player: PlayerState) {
         val hadChapters = mutableState.value.chapters != null
@@ -262,12 +302,6 @@ class BookPlayerModel internal constructor(
         if (!hadChapters && mutableState.value.chapters != null) aimSleep(player.positionMs)
     }
 
-    /** The book played to its end: the sleep timer has nothing left to do. */
-    private fun ended() {
-        apply(sleep.off())
-        publishSleep()
-    }
-
     /** End of chapter follows the position to the chapter it's moved to. */
     private fun aimSleep(positionMs: Long, choice: SleepChoice? = (sleep.state as? SleepState.Running)?.choice) {
         if (choice != SleepChoice.EndOfChapter) return
@@ -281,6 +315,10 @@ class BookPlayerModel internal constructor(
             SleepCommand.RestoreVolume -> audio.restoreVolume()
             SleepCommand.Pause -> {
                 controller?.pause()
+                val expired = sleep.state as? SleepState.Expired
+                if (expired?.choice == SleepChoice.EndOfChapter && chapterEndMs < (state.value.chapters?.durationMs ?: 0)) {
+                    controller?.seek(chapterEndMs)
+                }
                 audio.restoreVolume()
             }
             null -> Unit
@@ -291,20 +329,13 @@ class BookPlayerModel internal constructor(
         mutableState.update { it.copy(sleep = sleep.state) }
     }
 
-    /** The user's speed, read once, unless one is chosen here first. */
+    /** Refresh between books without overwriting a choice made during the read. */
     private fun loadSpeed() {
-        if (speedRead) return
-        speedRead = true
-        scope.launch {
-            val speed = quietly { readSpeed() }
-            if (speed == null) {
-                speedRead = false
-                return@launch
-            }
-            if (!speedChosen) {
-                mutableState.update { it.copy(speed = speed) }
-                if (controller != null) audio.setSpeed(speed)
-            }
+        if (savingSpeed?.isActive == true) return
+        speedRead = scope.launch {
+            val speed = quietly { readSpeed() } ?: return@launch
+            mutableState.update { it.copy(speed = speed) }
+            if (controller != null) audio.setSpeed(speed)
         }
     }
 

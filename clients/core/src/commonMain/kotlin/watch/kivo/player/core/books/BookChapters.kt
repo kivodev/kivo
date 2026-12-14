@@ -104,6 +104,9 @@ data class BookProgress(
 
     val remainingMs: Long get() = (durationMs - positionMs).coerceAtLeast(0)
 
+    /** Listening time at the chosen speed. Seek positions stay on the media timeline. */
+    fun listeningTimeMs(speed: Double): Long = (remainingMs / speed.coerceAtLeast(0.1)).toLong()
+
     /** How far through the book, 0 to 1. */
     val fraction: Double get() = if (durationMs > 0) positionMs.toDouble() / durationMs else 0.0
 }

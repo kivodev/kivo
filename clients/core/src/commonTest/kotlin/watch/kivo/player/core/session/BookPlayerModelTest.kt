@@ -138,6 +138,55 @@ private fun body(text: String) = Json.parseToJsonElement(text).jsonObject
 
 class BookPlayerModelTest {
     @Test
+    fun restoringAndSeekingDoNotStartPlaybackUntilPlay() = runTest {
+        val h = BookHarness(this)
+        h.model.restore { book }
+        runCurrent()
+        assertEquals(book, h.model.state.value.work)
+        h.model.skipForward()
+        assertTrue(h.engine.loads.isEmpty())
+        assertTrue(h.server.to("POST", START).isEmpty())
+        h.model.resume()
+        runCurrent()
+        assertEquals(30_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
+    }
+
+    @Test
+    fun playRetriesAPlaybackFailure() = runTest {
+        val h = BookHarness(this)
+        h.start()
+        h.engine.fail()
+        runCurrent()
+        assertEquals(PlayerStatus.Error, h.model.state.value.player.status)
+        h.model.resume()
+        runCurrent()
+        h.engine.current.onReady()
+        runCurrent()
+        assertTrue(h.model.state.value.playing)
+        assertNull(h.model.state.value.failure)
+    }
+
+    @Test
+    fun speedOnlyChangesListeningTime() = runTest {
+        val h = BookHarness(this)
+        h.start()
+        val progress = assertIs<BookProgress>(h.model.state.value.progress)
+        assertEquals(600_000, progress.listeningTimeMs(2.0))
+        assertEquals(1_200_000, progress.remainingMs)
+    }
+
+    @Test
+    fun offClearsTheRestartOffer() = runTest {
+        val h = BookHarness(this)
+        h.start()
+        h.model.setSleep(SleepChoice.Minutes(5))
+        advanceTimeBy(300_001)
+        h.model.stopSleep()
+        h.model.resume()
+        assertEquals(SleepState.Off, h.model.state.value.sleep)
+    }
+
+    @Test
     fun playAfterTheBookFailedToOpenOpensItAgain() = runTest {
         val h = BookHarness(this)
         h.unopenable = true
@@ -186,13 +235,16 @@ class BookPlayerModelTest {
         h.model.nextChapter()
         assertEquals(1, h.engine.seeks.size, "none after the last")
 
+        h.engine.current.onSeeked()
         h.at(902_000)
         h.model.previousChapter()
         assertEquals(300_000, h.engine.seeks.last(), "within 3 s of a start: the chapter before")
+        h.engine.current.onSeeked()
         h.at(320_000)
         h.model.previousChapter()
         assertEquals(300_000, h.engine.seeks.last(), "later: its own start")
 
+        h.engine.current.onSeeked()
         h.at(320_000)
         h.model.seekInChapter(1, 500_000)
         assertEquals(800_000, h.engine.seeks.last(), "the seek bar spans the chapter")
@@ -228,9 +280,11 @@ class BookPlayerModelTest {
         assertEquals(0, progress.chapterIndex)
         assertEquals(295_000, progress.chapterElapsedMs)
 
+        h.engine.current.onSeeked()
         h.at(5_000)
         h.model.skipBack()
         assertEquals(0, h.engine.seeks.last(), "no further back than the start")
+        h.engine.current.onSeeked()
         h.at(1_190_000)
         h.model.skipForward()
         assertEquals(1_200_000, h.engine.seeks.last(), "nor on than the end")
@@ -264,8 +318,11 @@ class BookPlayerModelTest {
         advanceTimeBy(10_000)
         assertTrue(h.engine.paused, "paused at the end")
         assertEquals(1, h.audio.restores, "with the volume back for next time")
-        assertEquals(SleepState.Off, h.model.state.value.sleep)
-        assertEquals(SleepChoice.Minutes(5), h.model.lastSleep)
+        assertIs<SleepState.Expired>(h.model.state.value.sleep)
+        advanceTimeBy(59_000)
+        h.model.togglePlay()
+        assertEquals(SleepState.Running(SleepChoice.Minutes(5), 300_000, false), h.model.state.value.sleep)
+        assertTrue(!h.engine.paused)
     }
 
     @Test
@@ -307,7 +364,44 @@ class BookPlayerModelTest {
         advanceTimeBy(250)
         assertTrue(h.engine.paused)
         assertEquals(900_000, h.engine.seeks.last(), "kept at the chapter's end, the next one's start")
+        assertIs<SleepState.Expired>(h.model.state.value.sleep)
+        h.engine.positionMs = 899_999
+        h.model.resume()
+        assertEquals(300_000, assertIs<SleepState.Running>(h.model.state.value.sleep).remainingMs)
+    }
+
+    @Test
+    fun aLatePlayDoesNotRearmTheTimer() = runTest {
+        val h = BookHarness(this)
+        h.start()
+        h.model.setSleep(SleepChoice.Minutes(5))
+        advanceTimeBy(360_001)
         assertEquals(SleepState.Off, h.model.state.value.sleep)
+        h.model.resume()
+        assertEquals(SleepState.Off, h.model.state.value.sleep)
+        assertTrue(!h.engine.paused)
+    }
+
+    @Test
+    fun changingBooksDuringTheRestartWindowClearsTheOffer() = runTest {
+        val h = BookHarness(this)
+        h.start()
+        h.model.setSleep(SleepChoice.Minutes(5))
+        advanceTimeBy(300_001)
+        assertIs<SleepState.Expired>(h.model.state.value.sleep)
+        h.model.play("b2")
+        runCurrent()
+        assertEquals(SleepState.Off, h.model.state.value.sleep)
+    }
+
+    @Test
+    fun quickSkipsUseThePendingPosition() = runTest {
+        val h = BookHarness(this)
+        h.start(0)
+        h.model.skipForward()
+        h.engine.positionMs = 0
+        h.model.skipForward()
+        assertEquals(60_000, h.engine.seeks.last())
     }
 
     @Test

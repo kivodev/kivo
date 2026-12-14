@@ -1039,6 +1039,7 @@ final class watch.kivo.player.core.books/BookProgress { // watch.kivo.player.cor
     final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/String? = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Long = ..., kotlin/Boolean = ...): watch.kivo.player.core.books/BookProgress // watch.kivo.player.core.books/BookProgress.copy|copy(kotlin.Int;kotlin.Int;kotlin.String?;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Long;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.books/BookProgress.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.books/BookProgress.hashCode|hashCode(){}[0]
+    final fun listeningTimeMs(kotlin/Double): kotlin/Long // watch.kivo.player.core.books/BookProgress.listeningTimeMs|listeningTimeMs(kotlin.Double){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.books/BookProgress.toString|toString(){}[0]
 }
 
@@ -3040,6 +3041,22 @@ sealed class watch.kivo.player.core.books/SleepChoice { // watch.kivo.player.cor
 }
 
 sealed class watch.kivo.player.core.books/SleepState { // watch.kivo.player.core.books/SleepState|null[0]
+    final class Expired : watch.kivo.player.core.books/SleepState { // watch.kivo.player.core.books/SleepState.Expired|null[0]
+        constructor <init>(watch.kivo.player.core.books/SleepChoice, kotlin/Long) // watch.kivo.player.core.books/SleepState.Expired.<init>|<init>(watch.kivo.player.core.books.SleepChoice;kotlin.Long){}[0]
+
+        final val choice // watch.kivo.player.core.books/SleepState.Expired.choice|{}choice[0]
+            final fun <get-choice>(): watch.kivo.player.core.books/SleepChoice // watch.kivo.player.core.books/SleepState.Expired.choice.<get-choice>|<get-choice>(){}[0]
+        final val remainingMs // watch.kivo.player.core.books/SleepState.Expired.remainingMs|{}remainingMs[0]
+            final fun <get-remainingMs>(): kotlin/Long // watch.kivo.player.core.books/SleepState.Expired.remainingMs.<get-remainingMs>|<get-remainingMs>(){}[0]
+
+        final fun component1(): watch.kivo.player.core.books/SleepChoice // watch.kivo.player.core.books/SleepState.Expired.component1|component1(){}[0]
+        final fun component2(): kotlin/Long // watch.kivo.player.core.books/SleepState.Expired.component2|component2(){}[0]
+        final fun copy(watch.kivo.player.core.books/SleepChoice = ..., kotlin/Long = ...): watch.kivo.player.core.books/SleepState.Expired // watch.kivo.player.core.books/SleepState.Expired.copy|copy(watch.kivo.player.core.books.SleepChoice;kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.books/SleepState.Expired.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // watch.kivo.player.core.books/SleepState.Expired.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // watch.kivo.player.core.books/SleepState.Expired.toString|toString(){}[0]
+    }
+
     final class Running : watch.kivo.player.core.books/SleepState { // watch.kivo.player.core.books/SleepState.Running|null[0]
         constructor <init>(watch.kivo.player.core.books/SleepChoice, kotlin/Long, kotlin/Boolean) // watch.kivo.player.core.books/SleepState.Running.<init>|<init>(watch.kivo.player.core.books.SleepChoice;kotlin.Long;kotlin.Boolean){}[0]
 

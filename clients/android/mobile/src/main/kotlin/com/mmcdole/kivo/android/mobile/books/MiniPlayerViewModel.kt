@@ -56,7 +56,7 @@ internal fun miniOf(state: BookPlayerState): MiniPlayerUiState {
         title = state.work?.title.orEmpty(),
         cover = state.work?.images?.poster,
         chapterIndex = progress?.chapterIndex,
-        remainingMs = (progress?.remainingMs ?: 0) / 60_000 * 60_000,
+        remainingMs = (progress?.listeningTimeMs(state.speed) ?: 0) / 60_000 * 60_000,
         fraction = ((progress?.fraction ?: 0.0) * 1000).toInt() / 1000f,
         playing = state.playing,
         loading = state.player.status == PlayerStatus.Loading,
