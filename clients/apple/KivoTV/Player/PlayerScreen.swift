@@ -186,8 +186,8 @@ struct SystemPlayer: UIViewControllerRepresentable {
             for version in playback.work?.versions.filter({ $0.id != playback.version?.id }) ?? [] where (playback.work?.versions.count ?? 0) > 1 {
                 alert.addAction(UIAlertAction(title: String(localized: "Play \(version.name)"), style: .default) { _ in playback.chooseVersion(version.id) })
             }
-            alert.addAction(UIAlertAction(title: String(localized: "Back"), style: .cancel) { [weak controller] _ in
-                controller?.dismiss(animated: true) { [weak self] in self?.closed() }
+            alert.addAction(UIAlertAction(title: String(localized: "Back"), style: .cancel) { [weak controller, weak self] _ in
+                controller?.dismiss(animated: true) { self?.closed() }
             })
             controller.present(alert, animated: true)
             self.alert = alert

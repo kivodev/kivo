@@ -32,7 +32,7 @@ final class SettingsOrder<Row: Equatable> {
         guard !saving else { return }
         saving = true
         var baseline = confirmed
-        Task {
+        Task { [self] in
             defer {
                 rows = confirmed
                 saving = false
@@ -66,7 +66,7 @@ extension SettingsOrder where Row == HomeRowInfo {
         saving = true
         resetting = true
         failure = nil
-        Task {
+        Task { [self] in
             defer {
                 rows = confirmed
                 saving = false
