@@ -51,7 +51,7 @@ data class LoadedPlayer(val player: ExoPlayer, val ass: AssHandler)
  * the FFmpeg audio extension for what the platform can't decode, the audio
  * sink passing through what the HDMI sink takes unless Passthrough is Off, styled ASS
  * drawn by libass (ass-media) from the play's prepared file or the played
- * file, with a file's fonts loaded before the first frame, and WebVTT and
+ * file, with fonts fetched only for the chosen subtitle, and WebVTT and
  * PGS (a `.sup` file, through [SupParser]) drawn by Media3. A direct
  * play's parts play in turn on the version's timeline, its audio and
  * subtitle tracks selected by their stream index; a stream's subtitles
@@ -83,6 +83,7 @@ class Media3Engine(
     /** The surface, listener and session all belong to the same decoder. */
     private inner class Video(val surface: LoadedPlayer, events: PlayerEngine.Events) {
         val player = surface.player
+        val subtitles = SubtitleSelection(scope, ::font, surface.ass::addFont, ::applySubtitle)
         val bridge = ExoPlayerBridge(player, scope, events) {
             applySubtitle()
             applyAudio()
@@ -100,6 +101,7 @@ class Media3Engine(
         }
 
         fun close() {
+            subtitles.cancel()
             bridge.detach()
             mediaSession?.release()
             player.stop()
@@ -162,20 +164,16 @@ class Media3Engine(
         audioIndex = null
         startMs = play.startMs.toLong()
         job = scope.launch {
-            // The styled subtitles' fonts, loaded before the first frame; each URL's bytes never change.
-            val needed = externals.filter { it.codec == "ass" }.flatMap { it.fonts.orEmpty() }.distinct()
-            val loadedFonts = needed.mapNotNull { url -> font(url)?.let { url to it } }
             val (audio, frameRateMatching) = settings()
             ensureActive()
             val surface = build(audio, frameRateMatching)
             val video = Video(surface, events)
             loaded = video
             video.player.setMediaItem(mediaItem(play, externals), startMs)
-            for ((url, bytes) in loadedFonts) surface.ass.addFont(url.substringAfterLast('/'), bytes)
+            video.subtitles.select(subtitle)
             video.player.prepare()
             if (loaded !== video) return@launch
             video.offer()
-            applySubtitle()
             applyAudio()
             onPlayer(surface)
         }
@@ -209,7 +207,7 @@ class Media3Engine(
 
     override fun showSubtitle(show: TrackShow) {
         subtitle = show
-        applySubtitle()
+        loaded?.subtitles?.select(show)
     }
 
     override fun selectAudio(index: Int) {
@@ -274,9 +272,10 @@ class Media3Engine(
 
     /** Selects the text track the subtitle choice names, or none. */
     private fun applySubtitle() {
-        val player = loaded?.player ?: return
+        val video = loaded ?: return
+        val player = video.player
         val params = player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT)
-        when (val show = subtitle) {
+        when (val show = video.subtitles.active) {
             TrackShow.Off, TrackShow.Burned -> params.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
             else -> {
                 // Its track isn't known yet: chosen once the tracks are in.

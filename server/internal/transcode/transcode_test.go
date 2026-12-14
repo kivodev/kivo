@@ -1510,6 +1510,41 @@ func encodedSpec(spec Spec, accelerator media.Accelerator) Spec {
 	return spec
 }
 
+func TestEncodedTailStaysInLastSegment(t *testing.T) {
+	const duration = 4*time.Second + 21*time.Millisecond
+	for _, test := range []struct {
+		name  string
+		video time.Duration
+		want  string
+	}{
+		{"audio padding", 4 * time.Second, "[2s]"},
+		{"trailing video", duration, "[2s][4s]"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				m := &fakeMedia{}
+				tr, spec := fixture(t, m)
+				spec.File.Duration, m.duration = duration, test.video
+				s, err := tr.Open(ctx, encodedSpec(spec, ""), 4*time.Second)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer s.Close()
+				if len(s.plan) != 2 || s.at(2) != duration {
+					t.Fatalf("unexpected plan: %v", s.plan)
+				}
+				path, err := s.Segment(ctx, "1.m4s")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if got := read(t, path); got != test.want {
+					t.Fatalf("last segment %q, want %q", got, test.want)
+				}
+			})
+		})
+	}
+}
+
 func TestVideoTranscodeIsOnTheGrid(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		m := &fakeMedia{}

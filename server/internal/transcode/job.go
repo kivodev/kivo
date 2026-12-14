@@ -175,14 +175,6 @@ func (s *Stream) produce(ctx context.Context, j *job) error {
 		if err := w.write(seg); err != nil {
 			return err
 		}
-		// Encoded video has one fragment per segment, so a segment is done
-		// when its fragment is. A copied video segment ends only when the
-		// next segment's first fragment arrives.
-		if s.spec.encoded() {
-			if err := w.commit(); err != nil {
-				return err
-			}
-		}
 	}
 	return w.commit()
 }
@@ -249,6 +241,11 @@ func (w *segmentWriter) write(seg media.Segment) error {
 			return err
 		}
 	}
+	// Publish each encoded segment immediately except the last, which
+	// may contain a trailing fragment. Commit that one at EOF.
+	if w.s.spec.encoded() && w.cur+1 < len(w.s.plan) {
+		return w.commit()
+	}
 	return nil
 }
 
@@ -292,7 +289,7 @@ func (s *Stream) seek(j *job) time.Duration {
 // segmentOf returns the planned segment that a fragment belongs to. cur is
 // the previous fragment's segment. Copied video yields one fragment per
 // source keyframe, placed by its measured start. Encoded video yields
-// exactly one fragment per grid segment, so fragments are counted instead.
+// one fragment per grid step. Count them, keeping any tail in the last segment.
 // At NTSC rates, a fixed GOP's whole frames drift from the grid by a few
 // milliseconds per segment, and over a long job that would push a
 // fragment's start into the next grid step.

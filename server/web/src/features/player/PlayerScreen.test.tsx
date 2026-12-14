@@ -11,7 +11,22 @@ import { locationOf, renderApp, screen } from "@/test/render";
 import { http, mockIds, onRequest, problem, scenarios, sent, serveMockApi, server } from "@/test/server";
 
 // The ASS and PGS renderers need workers, which jsdom lacks.
-vi.mock("./engine/renderers", () => ({ drawAss: () => () => {}, drawPgs: () => () => {} }));
+const { ready, dispose } = vi.hoisted(() => ({
+  ready: vi.fn<() => Promise<void>>().mockResolvedValue(undefined),
+  dispose: vi.fn(),
+}));
+vi.mock("jassub", () => ({
+  default: class {
+    setVideo = ready;
+    destroy = async () => dispose();
+  },
+}));
+vi.mock("libpgs", () => ({
+  PgsRenderer: class {
+    ready = ready();
+    dispose = dispose;
+  },
+}));
 
 /** Puts the video in picture-in-picture, or takes it out, as the browser says and tells it. */
 function pictureInPicture(on: boolean) {
@@ -665,6 +680,49 @@ describe("Player", () => {
     expect(within(info).getByText("Direct Play · H.264 High 1080p")).toBeInTheDocument();
     expect(within(info).getByText("Direct Play · English · AAC 2.0 · Default")).toBeInTheDocument();
     expect(within(info).getByText("File · Local")).toBeInTheDocument();
+  });
+
+  it.each(["webvtt", "ass", "hdmv_pgs_subtitle"])("keeps playing when an external %s subtitle fails", async (codec) => {
+    const api = serveMockApi();
+    withTracks(api, [embedded("t3", codec, "en", "English")]);
+    deliver(api, { ...external("t3", true), codec }, { trackId: "off", type: "subtitle", delivery: "none" });
+    dispose.mockClear();
+    if (codec !== "webvtt") ready.mockRejectedValueOnce(new Error("subtitle unavailable"));
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    if (codec === "webvtt") {
+      const track = video().querySelector("track");
+      if (!track) throw new Error("Missing subtitle track");
+      fireEvent.error(track);
+    }
+    expect(await screen.findByText("Couldn’t display subtitles.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    if (codec !== "webvtt") expect(dispose).toHaveBeenCalledOnce();
+    expect(document.querySelector('[data-part="subtitle-layer"] canvas')).toBeNull();
+    expect(video().paused).toBe(false);
+    expect(plays()).toHaveLength(1);
+    expect(sent("POST", "/plays/{id}/fallback")).toHaveLength(0);
+  });
+
+  it("ignores a stale subtitle error after the viewer turns subtitles off", async () => {
+    const api = serveMockApi();
+    withTracks(api, [embedded("t3", "ass", "en", "English")]);
+    deliver(api, { ...external("t3", true), codec: "ass" }, { trackId: "off", type: "subtitle", delivery: "none" });
+    let rejectLoad!: () => void;
+    ready.mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectLoad = () => reject(new Error("late failure"));
+        }),
+    );
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    await waitFor(() => expect(rejectLoad).toBeDefined());
+    await user.click(within(await tracksMenu(user)).getByRole("menuitemradio", { name: "Off" }));
+    await waitFor(() => expect(heartbeats().at(-1)?.subtitleTrackId).toBe("off"));
+    rejectLoad();
+    await Promise.resolve();
+    expect(screen.queryByText("Couldn’t display subtitles.")).toBeNull();
   });
 
   it("draws a subtitle chosen during playback from its file, and shows it in the stream info", async () => {

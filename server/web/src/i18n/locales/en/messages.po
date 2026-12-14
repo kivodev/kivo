@@ -1040,6 +1040,10 @@ msgstr "Every 90 days"
 msgid "Skip Intro"
 msgstr "Skip Intro"
 
+#: src/features/player/PlayerVideo.tsx
+msgid "Couldn’t display subtitles."
+msgstr "Couldn’t display subtitles."
+
 #: src/features/auth/LinkScreen.tsx
 #: src/features/shell/AppShell.tsx
 #: src/features/user/Sessions.tsx

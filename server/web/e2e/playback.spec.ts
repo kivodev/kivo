@@ -49,6 +49,13 @@ async function reveal(page: Page) {
 }
 
 test("a file that needs a video transcode plays, scrubs with previews and offers Skip Credits", async ({ page }) => {
+  // Chrome can play HEVC on some hosts. Exercise a browser that needs it transcoded.
+  await page.addInitScript(() => {
+    const canPlay = HTMLMediaElement.prototype.canPlayType;
+    HTMLMediaElement.prototype.canPlayType = function (type) {
+      return /hvc1|hev1/.test(type) ? "" : canPlay.call(this, type);
+    };
+  });
   await page.goto(`watch/${fixture.workId}?from=start`);
   await playingPast(page, 1);
 
@@ -114,7 +121,7 @@ test("changing quality starts a new play at the same place, within the cap", asy
       r.url().endsWith("/api/v1/plays") &&
       r.postDataJSON()?.settings?.localQuality?.mode === "limit",
   );
-  await page.getByRole("menuitemradio", { name: /^480p · 2 Mb\/s/ }).click();
+  await page.getByRole("menuitemradio", { name: / · 2 Mb\/s$/ }).click();
   const body = (await start).postDataJSON() as {
     settings: { localQuality: { maxBitrateBps: number }; remoteQuality: { maxBitrateBps: number } };
     positionMs: number;
@@ -148,7 +155,8 @@ test("dialogue boost starts a new play at the same place, its audio encoded for 
 
   await playingPast(page, body.positionMs / 1000);
   const info = await streamInfo(page);
-  await expect(info.getByText("Why: The audio is re-encoded to boost dialogue.")).toBeVisible();
+  const audio = info.getByRole("definition").filter({ hasText: /Transcode · .*AAC/ });
+  await expect(audio.getByText("Why: The audio is re-encoded to boost dialogue.")).toBeVisible();
 });
 
 /**
@@ -183,6 +191,17 @@ test("styled ASS is drawn by JASSUB over the video, with the file's font", async
   expect(errors).toEqual([]);
 });
 
+test("a missing styled ASS file leaves the video playing without a renderer error", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route(`**/subtitles/${fixture.styled}.ass`, (route) => route.fulfill({ status: 404 }));
+  await page.goto(`watch/${fixture.workId}?from=start&subtitle=${fixture.styled}`);
+  await expect(page.getByText("Couldn’t display subtitles.")).toBeVisible();
+  await expect(page.locator('[data-part="subtitle-layer"] canvas')).toHaveCount(0);
+  await playingPast(page, (await position(page)) + 1);
+  expect(errors).toEqual([]);
+});
+
 test("a second play draws styled ASS with the fonts the browser cached", async () => {
   // A browser's user data on disk, as a viewer's is: a test context caches in a
   // small store in memory, which the video's segments soon fill.
@@ -192,20 +211,28 @@ test("a second play draws styled ASS with the fonts the browser cached", async (
     const state = JSON.parse(readFileSync(e2e.storageState, "utf8")) as { cookies: Cookie[] };
     await context.addCookies(state.cookies);
     const page = context.pages()[0] ?? (await context.newPage());
-    const cdp = await context.newCDPSession(page);
-    await cdp.send("Network.enable");
-    let served = 0;
-    cdp.on("Network.responseReceived", (e) => {
-      if (!e.response.fromDiskCache && /\/api\/v1\/fonts\/[0-9a-f]{64}$/.test(e.response.url)) served++;
-    });
+    // JASSUB fetches the fonts in its worker, outside the page's network session.
+    const fontTransfers = async () => {
+      const transfers = await Promise.all(
+        page.workers().map((worker) =>
+          worker.evaluate(() =>
+            performance
+              .getEntriesByType("resource")
+              .filter((entry) => /\/api\/v1\/fonts\/[0-9a-f]{64}$/.test(entry.name))
+              .map((entry) => (entry as PerformanceResourceTiming).transferSize),
+          ),
+        ),
+      );
+      return transfers.flat();
+    };
     await playStyled(page);
-    expect(served).toBeGreaterThan(0);
-    const first = served;
-    // Another play: its font URLs are the same, cacheable for good, so
-    // none reaches the server.
+    const first = await fontTransfers();
+    expect(first.length).toBeGreaterThan(0);
+    for (const bytes of first) expect(bytes).toBeGreaterThan(0);
+
     await page.goto("");
     await playStyled(page);
-    expect(served).toBe(first);
+    expect(await fontTransfers()).toEqual(first.map(() => 0));
   } finally {
     await context.close();
     rmSync(userDataDir, { recursive: true, force: true });
