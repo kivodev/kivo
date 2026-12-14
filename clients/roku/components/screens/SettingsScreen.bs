@@ -12,16 +12,13 @@ sub init()
     m.menu = m.top.FindNode("menu")
     m.paneTitle = m.top.FindNode("paneTitle")
     m.scope = m.top.FindNode("scope")
-    m.top.FindNode("line").color = KivoTokens.Color.border
+    m.top.FindNode("sidebar").color = KivoTokens.Color.surface
     KivoUi.style(m.top.FindNode("heading"), KivoTokens.TextSize.xl, KivoTokens.Color.text, true)
-    KivoUi.style(m.paneTitle, KivoTokens.TextSize.lg, KivoTokens.Color.text, true)
-    KivoUi.style(m.scope, KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
+    KivoUi.style(m.paneTitle, KivoTokens.TextSize.xl, KivoTokens.Color.accent, true)
+    KivoUi.style(m.scope, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     KivoUi.style(m.status, KivoTokens.TextSize.base, KivoTokens.Color.danger)
-    for each list in [m.sections, m.list]
-        list.color = KivoTokens.Color.text
-        list.focusedColor = KivoTokens.Color.onAccent
-        list.focusBitmapBlendColor = KivoTokens.Color.accent
-    end for
+    KivoUi.styleList(m.sections)
+    KivoUi.styleList(m.list)
     m.groups = [
         { id: "account", label: "Account" },
         { id: "playback", label: "Playback" },

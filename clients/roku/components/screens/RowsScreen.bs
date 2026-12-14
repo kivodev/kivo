@@ -21,11 +21,7 @@ sub init()
     KivoUi.style(m.heading, KivoTokens.TextSize.title, KivoTokens.Color.text, true)
     KivoUi.style(m.overview, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
-    font = CreateObject("roSGNode", "Font")
-    font.uri = "font:BoldSystemFontFile"
-    font.size = KivoTokens.TextSize.base
-    m.rows.rowLabelFont = font
-    m.rows.rowLabelColor = KivoTokens.Color.text
+    KivoUi.styleRows(m.rows)
     m.rows.ObserveField("rowItemSelected", "onCard")
     m.state.ObserveField("action", "onState")
     m.menu = m.top.FindNode("menu")
@@ -91,7 +87,7 @@ sub onPerson(event as object)
         m.photo.uri = Kivo.imageUrl(person.photo, 160)
         m.photo.visible = true
         m.heading.translation = [288, 72]
-        m.overview.translation = [288, 150]
+        m.overview.translation = [288, 204]
         m.overview.width = 1500
     end if
     sections = []
@@ -182,14 +178,9 @@ end function
 ' any; a reload keeps the focus on the card it was on.
 sub showSections(sections as object, empty as string)
     root = CreateObject("roSGNode", "ContentNode")
-    sizes = []
-    heights = []
     for each section in sections
         if section.works <> invalid and section.works.Count() > 0
-            size = KivoContent.rowSize(false)
             root.AppendChild(KivoContent.row(section.title, section.works, false))
-            sizes.Push(size.item)
-            heights.Push(size.height)
         end if
     end for
     if root.GetChildCount() = 0
@@ -198,15 +189,8 @@ sub showSections(sections as object, empty as string)
         return
     end if
     KivoStates.clear(m.state)
-    m.rows.visible = true
-    was = m.rows.rowItemFocused
-    m.rows.rowItemSize = sizes
-    m.rows.rowHeights = heights
-    m.rows.content = root
-    if was <> invalid and was.Count() = 2 and was[0] >= 0 and was[0] < root.GetChildCount()
-        if was[1] < root.GetChild(was[0]).GetChildCount() then m.rows.jumpToRowItem = was
-    end if
-    if not m.menu.visible then m.rows.SetFocus(true)
+    KivoContent.showRows(m.rows, root, KivoContent.focusedPosition(m.rows, root))
+    if m.top.visible and not m.menu.visible then m.rows.SetFocus(true)
 end sub
 
 sub onCard()
@@ -250,6 +234,9 @@ sub onMenuClosed()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "play" and m.rows.IsInFocusChain()
+        return KivoContent.playFocused(m.top, m.rows)
+    end if
     if press and key = "options" and not m.menu.visible
         openMenu()
         return true

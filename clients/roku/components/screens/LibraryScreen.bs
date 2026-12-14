@@ -9,7 +9,7 @@ import "pkg:/source/shared/ui.bs"
 
 sub init()
     m.heading = m.top.FindNode("heading")
-    m.bar = m.top.FindNode("bar")
+    m.options = m.top.FindNode("options")
     m.status = m.top.FindNode("status")
     m.problem = m.top.FindNode("problem")
     m.grid = m.top.FindNode("grid")
@@ -17,7 +17,11 @@ sub init()
     KivoUi.style(m.heading, KivoTokens.TextSize.xl, KivoTokens.Color.text, true)
     KivoUi.style(m.status, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
-    m.bar.ObserveField("buttonSelected", "onBar")
+    KivoUi.styleList(m.options)
+    KivoUi.actions(m.options, [{ id: "options", label: "View options" }])
+    m.options.ObserveField("itemSelected", "openOptions")
+    m.grid.focusBitmapBlendColor = KivoTokens.Color.accent
+    m.grid.focusFootprintBlendColor = "0x00000000"
     m.grid.ObserveField("itemSelected", "onCard")
     m.grid.ObserveField("itemFocused", "onFocused")
     m.menu.ObserveField("chosen", "onMenuChosen")
@@ -51,7 +55,7 @@ sub focus()
         ' What's played may have changed while another screen showed.
         if m.loaded = true then reload()
     else
-        m.bar.SetFocus(true)
+        m.options.SetFocus(true)
     end if
 end sub
 
@@ -83,7 +87,7 @@ sub start()
         task.AddFields({ fieldName: field })
         m.tasks["values" + field] = task
     end for
-    showBar()
+    showSummary()
     reload()
 end sub
 
@@ -94,7 +98,7 @@ sub shape()
         m.grid.itemSize = [480, 350]
     else
         m.grid.numColumns = 6
-        m.grid.itemSize = [240, 440]
+        m.grid.itemSize = [224, 416]
     end if
 end sub
 
@@ -121,7 +125,7 @@ sub onHasCollections(event as object)
     answer = KivoApi.listLibraryCollectionsAnswer(response)
     if response.code = 200 and answer.items.Count() > 0
         m.hasCollections = true
-        showBar()
+        showSummary()
     end if
 end sub
 
@@ -133,45 +137,31 @@ sub onValues(event as object)
     if response.code = 200 then m.values[task.fieldName] = answer.items
 end sub
 
-' The bar, as the Android TV app's header: the sections (Collections
-' when it has any), the count line ("237 movies · A–Z"), which opens
-' Sort, Filter, with a dot while any filter is on, and for the title
-' sort the letters.
-sub showBar()
-    labels = []
-    m.barActions = []
-    tabs = KivoGrid.tabs(m.kind, m.hasCollections)
-    if tabs.Count() > 1
-        for each item in tabs
-            label = item.label
-            if item.id = m.tab then label = "• " + label
-            labels.Push(label)
-            m.barActions.Push({ tab: item.id })
-        end for
+sub showSummary()
+    if m.total = invalid
+        m.status.text = "Loading…"
+        return
     end if
-    if m.total <> invalid
-        count = KivoGrid.countNoun(m.total, m.tab, m.kind)
-        if m.tab = "titles"
-            labels.Push(count + " · " + KivoGrid.sortShort(m.sort))
-            m.barActions.Push({ menu: "sort" })
-        else
-            labels.Push(count)
-            m.barActions.Push({ none: true })
-        end if
-    end if
+    parts = [KivoGrid.countNoun(m.total, m.tab, m.kind)]
     if m.tab = "titles"
-        filter = "Filter"
-        if KivoGrid.filtered(m.filters) then filter = "Filter •"
-        labels.Push(filter)
-        m.barActions.Push({ menu: "filter" })
-        if letterStarts() <> invalid and letterStarts().Count() > 0
-            labels.Push("A–Z")
-            m.barActions.Push({ menu: "letters" })
-        end if
+        parts.Push(KivoGrid.sortShort(m.sort))
+        if KivoGrid.filtered(m.filters) then parts.Push("Filtered")
     end if
-    focused = m.bar.buttonFocused
-    m.bar.buttons = labels
-    if focused >= 0 and focused < labels.Count() then m.bar.focusButton = focused
+    m.status.text = parts.Join("  ·  ")
+end sub
+
+sub openOptions()
+    if m.kind = invalid then return
+    items = []
+    for each section in KivoGrid.tabs(m.kind, m.hasCollections)
+        if section.id <> m.tab then items.Push(section)
+    end for
+    if m.tab = "titles"
+        items.Push({ id: "sort", label: "Sort by  ·  " + KivoGrid.sortShort(m.sort) })
+        items.Push({ id: "filter", label: "Filters" })
+        if letterStarts() <> invalid and letterStarts().Count() > 0 then items.Push({ id: "letters", label: "Jump to letter" })
+    end if
+    showMenu("options", "View options", items, "")
 end sub
 
 ' Reads the grid again from its first page, keeping the focus where it was.
@@ -202,8 +192,8 @@ end sub
 
 sub onPage(event as object)
     task = event.GetRoSGNode()
-    m.tasks.Delete("page" + task.offset.ToStr())
     if task.generation <> m.generation then return
+    m.tasks.Delete("page" + task.offset.ToStr())
     response = event.GetData()
     if response.code = 401
         m.top.navigate = { signedOut: true }
@@ -236,7 +226,7 @@ sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
     m.letters = page.letters
     if m.sort <> "title" then m.letters = invalid
     m.total = total
-    showBar()
+    showSummary()
     m.loaded = true
     was = m.grid.itemFocused
     root = CreateObject("roSGNode", "ContentNode")
@@ -251,7 +241,7 @@ sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
             if not m.menu.visible then m.state.callFunc("focus")
         else
             KivoStates.empty(m.state, "Nothing in this library yet.", "")
-            m.bar.SetFocus(true)
+            m.options.SetFocus(true)
         end if
         return
     end if
@@ -261,7 +251,7 @@ sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
         m.grid.jumpToItem = was
         ensure(was)
     end if
-    if not m.menu.visible and not m.bar.IsInFocusChain() then m.grid.SetFocus(true)
+    if m.top.visible and not m.menu.visible and not m.cardMenu.visible then m.grid.SetFocus(true)
 end sub
 
 sub fillPage(offset as integer, items as object)
@@ -329,22 +319,22 @@ sub onCardMenuClosed()
     m.grid.SetFocus(true)
 end sub
 
-sub onBar()
-    action = m.barActions[m.bar.buttonSelected]
-    if action.tab <> invalid
-        if action.tab = m.tab then return
-        m.tab = action.tab
+sub chooseOption(id as string)
+    if id = "titles" or id = "collections"
+        closeMenu()
+        m.tab = id
         m.total = invalid
         remember()
         shape()
-        showBar()
-        m.grid.jumpToItem = 0
+        showSummary()
+        m.grid.content = invalid
+        m.grid.visible = false
         reload()
-    else if action.menu = "sort"
+    else if id = "sort"
         showMenu("sort", "Sort by", KivoGrid.sorts(m.kind), m.sort)
-    else if action.menu = "filter"
+    else if id = "filter"
         openFilters()
-    else if action.menu = "letters"
+    else if id = "letters"
         items = []
         for each letter in letterStarts()
             items.Push({ id: letter.offset.ToStr(), label: letter.letter })
@@ -363,7 +353,7 @@ sub showMenu(page as string, title as string, items as object, checked as string
     m.menu.callFunc("focus")
 end sub
 
-' The filters' first page, in the Android TV panel's order: the watch
+' The filters' first page: the watch
 ' status, decade, genre and content rating, then the resolutions and
 ' dynamic ranges the library has; each with what it's set to.
 sub openFilters()
@@ -445,13 +435,15 @@ end function
 sub onMenuChosen()
     id = m.menu.chosen
     page = m.menuPage
-    if page = "sort"
+    if page = "options"
+        chooseOption(id)
+    else if page = "sort"
         closeMenu()
         if id <> m.sort
             m.sort = id
             remember()
-            showBar()
-            m.grid.jumpToItem = 0
+            showSummary()
+            if m.grid.content <> invalid then m.grid.jumpToItem = 0
             reload()
         end if
     else if page = "letters"
@@ -488,12 +480,16 @@ end sub
 
 sub filtersChanged()
     remember()
-    showBar()
-    m.grid.jumpToItem = 0
+    showSummary()
+    if m.grid.content <> invalid then m.grid.jumpToItem = 0
     reload()
 end sub
 
 sub onMenuClosed()
+    if m.menuPage = "sort" or m.menuPage = "letters" or m.menuPage = "filters"
+        openOptions()
+        return
+    end if
     if m.menuPage = "filter" or m.menuPage = "filterMany"
         openFilters()
         return
@@ -504,26 +500,35 @@ end sub
 sub closeMenu()
     m.menu.visible = false
     m.menuPage = invalid
-    m.bar.SetFocus(true)
+    m.options.SetFocus(true)
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if key = "down" and m.bar.IsInFocusChain() and m.grid.content <> invalid and m.grid.content.GetChildCount() > 0
-        m.grid.SetFocus(true)
+    if key = "down" and m.options.IsInFocusChain()
+        if m.grid.visible and m.grid.content <> invalid and m.grid.content.GetChildCount() > 0
+            m.grid.SetFocus(true)
+        else if m.state.visible
+            m.state.callFunc("focus")
+        end if
         return true
     end if
-    if key = "up" and m.grid.IsInFocusChain()
-        m.bar.SetFocus(true)
+    if key = "play" and m.grid.IsInFocusChain() and m.grid.content <> invalid
+        card = m.grid.content.GetChild(m.grid.itemFocused)
+        if not KivoContent.playable(card) then return false
+        m.top.navigate = { screen: "PlayerScreen", params: { id: card.workId } }
         return true
     end if
-    ' * on a card opens its menu; in the bar, the filters.
+    if key = "up" and (m.grid.IsInFocusChain() or m.state.IsInFocusChain())
+        m.options.SetFocus(true)
+        return true
+    end if
     if key = "options" and not m.menu.visible and not m.cardMenu.visible
         if m.grid.IsInFocusChain() and m.grid.content <> invalid
             card = m.grid.content.GetChild(m.grid.itemFocused)
             if card <> invalid and card.workId <> "" then m.cardMenu.callFunc("open", card, { library: true })
-        else if m.tab = "titles"
-            openFilters()
+        else
+            openOptions()
         end if
         return true
     end if

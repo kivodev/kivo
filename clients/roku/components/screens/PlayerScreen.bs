@@ -34,8 +34,10 @@ sub init()
     m.heartbeat.ObserveField("fire", "report")
     m.second.ObserveField("fire", "onSecond")
     m.video.ObserveField("position", "onPosition")
-    m.skip.ObserveField("buttonSelected", "onSkip")
-    m.upNextButtons.ObserveField("buttonSelected", "onUpNextButton")
+    KivoUi.styleList(m.skip)
+    KivoUi.styleList(m.upNextButtons)
+    m.skip.ObserveField("itemSelected", "onSkip")
+    m.upNextButtons.ObserveField("itemSelected", "onUpNextButton")
     m.autoplayNext = true
     m.admin = false
     m.ladder = []
@@ -95,6 +97,7 @@ sub load()
     m.failureGround.visible = false
     m.leaving = false
     m.fellBack = false
+    m.tasks.next = invalid
     m.nextWork = invalid
     hideUpNext("hidden")
     m.skip.visible = false
@@ -103,6 +106,7 @@ sub load()
 end sub
 
 sub onWork(event as object)
+    if m.leaving or m.tasks.work = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.work) then return
     response = event.GetData()
     answer = KivoApi.getWorkAnswer(response)
     m.tasks.work = invalid
@@ -121,6 +125,7 @@ sub onWork(event as object)
 end sub
 
 sub onNext(event as object)
+    if m.tasks.next = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.next) then return
     m.tasks.next = invalid
     response = event.GetData()
     answer = KivoApi.getWorkAnswer(response)
@@ -150,6 +155,10 @@ sub onStarted(event as object)
     answer = KivoApi.startPlayAnswer(response)
     m.tasks.start = invalid
     if response.code <> 201
+        if m.leaving
+            m.top.navigate = { back: true }
+            return
+        end if
         fail(response)
         return
     end if
@@ -163,7 +172,9 @@ end sub
 
 ' Plays a started play (a PlayStarted) from its start position.
 sub start(play as KivoApi.PlayStarted)
+    m.tasks.update = invalid
     m.play = play
+    m.video.SetFocus(true)
     m.version = KivoTracks.version(playingWork(), play.versionId)
     m.markers = KivoUpNext.known(play)
     m.credits = KivoUpNext.credits(m.markers)
@@ -263,6 +274,7 @@ end sub
 
 sub onState()
     state = m.video.state
+    if m.leaving or currentPlay() = invalid then return
     if state = "finished"
         ended()
     else if state = "error"
@@ -287,6 +299,7 @@ sub report()
     if m.shownAudio <> invalid and m.shownAudio <> KivoTracks.selected(currentPlay(), "audio") then body.audioTrackId = m.shownAudio
     if m.shownSubtitle <> invalid and m.shownSubtitle <> KivoTracks.selected(currentPlay(), "subtitle") then body.subtitleTrackId = m.shownSubtitle
     m.tasks.update = Kivo.send(KivoApi.updatePlay(currentPlay().id, body), "onReported")
+    m.tasks.update.AddFields({ playId: currentPlay().id })
 end sub
 
 sub onPosition()
@@ -307,7 +320,7 @@ sub updateSkip(position as integer)
     shown = marker <> invalid and not m.skipAt.skipped and m.skipAt.shownFor < KivoUpNext.skipShowsSeconds
     if shown and marker.kind = KivoApi.MarkerKind.credits and m.upNext.visible then shown = false
     if shown and not m.skip.visible
-        m.skip.text = KivoUpNext.skipLabel(marker.kind)
+        KivoUi.actions(m.skip, [{ id: "skip", label: KivoUpNext.skipLabel(marker.kind) }])
         m.skip.visible = true
         if not m.menu.visible and not m.upNext.visible then m.skip.SetFocus(true)
     else if not shown and m.skip.visible
@@ -316,7 +329,7 @@ sub updateSkip(position as integer)
 end sub
 
 sub hideSkip()
-    focused = m.skip.HasFocus()
+    focused = m.skip.IsInFocusChain()
     m.skip.visible = false
     if focused then m.video.SetFocus(true)
 end sub
@@ -354,7 +367,7 @@ sub updateUpNext(position as integer)
     m.upNextSeconds = KivoUpNext.countdownSeconds
     if not m.upNextAtCredits and m.upNextPhase = "counting" then m.upNextSeconds = secondsToEnd(position, duration)
     showUpNext()
-    m.upNextButtons.SetFocus(true)
+    if not m.menu.visible then m.upNextButtons.SetFocus(true)
 end sub
 
 function secondsToEnd(position as integer, duration as integer) as integer
@@ -380,11 +393,14 @@ sub showUpNext()
     m.upNextStill.uri = Kivo.imageUrl(upNextWork().images.still, 256)
     m.upNextCountdown.text = ""
     if m.upNextPhase = "counting" then m.upNextCountdown.text = "Playing in " + m.upNextSeconds.ToStr() + " s"
-    ' Play now, with Watch credits at the credits, else Hide, as on Android TV.
+    ' Play now, with Watch credits at the credits, else Hide.
     second = "Hide"
     if m.upNextAtCredits then second = "Watch credits"
-    labels = ["Play now", second]
-    if m.upNextButtons.buttons.Join("|") <> labels.Join("|") then m.upNextButtons.buttons = labels
+    if not m.upNext.visible or m.secondaryLabel <> second
+        m.secondaryLabel = second
+        KivoUi.actions(m.upNextButtons, [{ id: "play", label: "Play now" }, { id: "dismiss", label: second }])
+        if not m.upNext.visible then m.upNextButtons.jumpToItem = 0
+    end if
     m.upNext.visible = true
     if m.skip.visible and KivoUpNext.markerAt(m.markers, positionMs()) <> invalid and KivoUpNext.markerAt(m.markers, positionMs()).kind = "credits" then hideSkip()
 end sub
@@ -401,7 +417,7 @@ sub hideUpNext(phase as string)
 end sub
 
 sub onUpNextButton()
-    if m.upNextButtons.buttonSelected = 0
+    if m.upNextButtons.itemSelected = 0
         playNext(false)
     else
         hideUpNext("dismissed")
@@ -476,6 +492,7 @@ sub stopQuietly(position as integer)
 end sub
 
 sub onReported(event as object)
+    if currentPlay() = invalid or event.GetRoSGNode().playId <> currentPlay().id then return
     m.tasks.update = invalid
     ' The play ended elsewhere: an admin stopped it, or the user did on another device.
     if event.GetData().code = 410 and not m.leaving
@@ -495,6 +512,7 @@ sub failed()
     if m.fellBack <> true
         m.fellBack = true
         m.tasks.fallback = Kivo.send(KivoApi.fallbackPlay(currentPlay().id, error), "onFallback")
+        m.tasks.fallback.AddFields({ playId: currentPlay().id })
         return
     end if
     Kivo.send(KivoApi.stopPlay(currentPlay().id, error), "onStopped")
@@ -506,6 +524,10 @@ sub onFallback(event as object)
     response = event.GetData()
     answer = KivoApi.fallbackPlayAnswer(response)
     m.tasks.fallback = invalid
+    if m.leaving or currentPlay() = invalid or event.GetRoSGNode().playId <> currentPlay().id
+        if response.code = 201 then Kivo.send(KivoApi.stopPlay(answer.id, { positionMs: answer.startMs }), "onSwitchStopped")
+        return
+    end if
     if response.code = 201
         start(answer)
     else
@@ -514,11 +536,15 @@ sub onFallback(event as object)
     end if
 end sub
 
-' Playback stopped, as the Android TV app says it: what failed in a line
+' Playback stopped: what failed in a line
 ' ("Couldn't play this.", "Stream limit reached" or, ended elsewhere,
 ' "Playback was stopped."), the reason, then Try again, Play another
 ' version where there's one, and Back; an admin also sees the problem's code.
 sub fail(response as object)
+    m.menu.visible = false
+    m.second.control = "stop"
+    hideSkip()
+    hideUpNext("hidden")
     m.video.control = "stop"
     m.heartbeat.control = "stop"
     m.status.text = ""
@@ -793,7 +819,7 @@ end sub
 sub closeMenu()
     m.menu.visible = false
     m.menuPage = invalid
-    if m.menuFrom <> "failure" then m.video.SetFocus(true)
+    if m.menuFrom <> "failure" then focus()
 end sub
 
 ' Stops the play at [position] and returns to the page underneath once
@@ -833,14 +859,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
         leave(position)
         return true
     end if
-    if key = "options" and not m.failure.visible
+    if m.menu.visible then return false
+    ' Roku can reserve Star for its own audio settings during full-screen playback.
+    if (key = "options" or (key = "up" and m.video.HasFocus() and not m.upNext.visible and not m.skip.visible)) and not m.failure.visible
         m.global.autoplayRun = 0
         openMenu()
         return true
     end if
     ' Up next's and Skip's buttons take OK and their own arrows; any other
     ' key goes back to the video, which a later press then reaches.
-    if m.upNext.visible and m.upNextButtons.IsInFocusChain() or m.skip.visible and m.skip.HasFocus()
+    if m.upNext.visible and m.upNextButtons.IsInFocusChain() or m.skip.visible and m.skip.IsInFocusChain()
+        if currentPlay() = invalid then return true
         m.video.SetFocus(true)
         if key = "play" then m.video.control = pauseOrResume()
         return true

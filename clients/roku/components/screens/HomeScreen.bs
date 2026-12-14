@@ -8,16 +8,13 @@ import "pkg:/source/shared/ui.bs"
 
 sub init()
     m.rows = m.top.FindNode("rows")
+    KivoUi.style(m.top.FindNode("heading"), KivoTokens.TextSize.xl, KivoTokens.Color.text, true)
     m.state = m.top.FindNode("state")
     m.problem = m.top.FindNode("problem")
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
-    font = CreateObject("roSGNode", "Font")
-    font.uri = "font:BoldSystemFontFile"
-    font.size = KivoTokens.TextSize.base
-    m.rows.rowLabelFont = font
-    m.rows.rowLabelColor = KivoTokens.Color.text
+    KivoUi.styleRows(m.rows)
     m.rows.ObserveField("rowItemSelected", "onSelected")
-    KivoUi.style(m.top.FindNode("hint"), KivoTokens.TextSize.sm, KivoTokens.Color.textSubtle)
+    KivoUi.style(m.top.FindNode("hint"), KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
     m.nav = m.top.FindNode("nav")
     m.nav.ObserveField("chosen", "onNav")
     m.nav.ObserveField("closed", "closeNav")
@@ -38,6 +35,12 @@ sub init()
 end sub
 
 sub focus()
+    restoreFocus()
+    if m.loaded = true then load()
+end sub
+
+sub restoreFocus()
+    if not m.top.visible then return
     if m.nav.visible
         m.nav.callFunc("focus")
     else if m.more.visible
@@ -49,8 +52,6 @@ sub focus()
     else
         m.rows.SetFocus(true)
     end if
-    ' What's in progress may have changed while another screen showed.
-    if m.loaded = true then load()
 end sub
 
 ' Reads Home and the libraries again; the rows show once both are back,
@@ -73,6 +74,7 @@ end sub
 
 ' The libraries the TV shows (not audiobooks), in the user's order.
 sub onLibraries(event as object)
+    if m.tasks.libraries = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.libraries) then return
     m.tasks.libraries = invalid
     response = event.GetData()
     answer = KivoApi.listLibrariesAnswer(response)
@@ -104,14 +106,14 @@ end sub
 
 sub closeNav()
     m.nav.visible = false
-    focus()
+    restoreFocus()
 end sub
 
 sub onNav()
     id = m.nav.chosen
     m.nav.visible = false
     if id = "home"
-        focus()
+        restoreFocus()
     else if id = "search"
         m.top.navigate = { screen: "SearchScreen", params: {} }
     else if id = "lists"
@@ -141,7 +143,7 @@ end sub
 
 sub closeMore()
     m.more.visible = false
-    focus()
+    restoreFocus()
 end sub
 
 sub openLibrary(id as string)
@@ -151,6 +153,7 @@ sub openLibrary(id as string)
 end sub
 
 sub onHome(event as object)
+    if m.tasks.home = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.home) then return
     response = event.GetData()
     answer = KivoApi.getHomeAnswer(response)
     m.tasks.home = invalid
@@ -161,7 +164,7 @@ sub onHome(event as object)
     if response.code <> 200
         m.rows.visible = false
         KivoStates.failed(m.state, response)
-        if not m.nav.visible and not m.menu.visible then m.state.callFunc("focus")
+        restoreFocus()
         return
     end if
     m.homeBody = answer
@@ -193,8 +196,6 @@ sub showRows()
     if homeAnswer() = invalid or m.librariesRead <> true then return
     m.loaded = true
     root = CreateObject("roSGNode", "ContentNode")
-    sizes = []
-    heights = []
     m.shownRows = []
     for each row in homeAnswer().rows
         ' A list can hold books, which aren't on the TV; a row left with none shows nothing.
@@ -208,27 +209,17 @@ sub showRows()
             if row.kind = KivoApi.HomeRowKind.list and row.list <> invalid then node.AppendChild(KivoContent.seeAll(row.list.id))
             root.AppendChild(node)
             m.shownRows.Push(row)
-            size = KivoContent.rowSize(landscape)
-            sizes.Push(size.item)
-            heights.Push(size.height)
         end if
     end for
     if root.GetChildCount() = 0
         m.rows.visible = false
         showEmpty()
+        restoreFocus()
         return
     end if
     KivoStates.clear(m.state)
-    m.rows.visible = true
-    ' A reload keeps the focus on the card it was on, where that's still there.
-    was = m.rows.rowItemFocused
-    m.rows.rowItemSize = sizes
-    m.rows.rowHeights = heights
-    m.rows.content = root
-    if was <> invalid and was.Count() = 2 and was[0] >= 0 and was[0] < root.GetChildCount()
-        if was[1] < root.GetChild(was[0]).GetChildCount() then m.rows.jumpToRowItem = was
-    end if
-    if not m.nav.visible and not m.more.visible and not m.menu.visible then m.rows.SetFocus(true)
+    KivoContent.showRows(m.rows, root, KivoContent.focusedPosition(m.rows, root))
+    restoreFocus()
 end sub
 
 ' What an empty Home says: no libraries (an admin adds them in the web
@@ -245,7 +236,7 @@ sub showEmpty()
     end if
 end sub
 
-' A Home row's title, as the Android TV app words it; invalid for a kind
+' A Home row's title; invalid for a kind
 ' the TV doesn't show.
 function rowTitle(row as KivoApi.HomeRow, library as dynamic) as dynamic
     if row.kind = KivoApi.HomeRowKind.continueWatching then return "Continue Watching"
@@ -294,6 +285,9 @@ sub onMenuClosed()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "play" and m.rows.IsInFocusChain()
+        return KivoContent.playFocused(m.top, m.rows)
+    end if
     if not press then return false
     if key = "options" and not m.nav.visible and not m.more.visible and not m.menu.visible
         openMenu()
@@ -302,14 +296,6 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if key = "left" and not m.nav.visible and not m.more.visible and not m.menu.visible
         openNav()
         return true
-    end if
-    ' Back away from the first card moves focus to it; on it, the scene asks to exit.
-    if key = "back" and m.rows.visible and m.rows.IsInFocusChain()
-        at = m.rows.rowItemFocused
-        if at <> invalid and at.Count() = 2 and (at[0] <> 0 or at[1] <> 0)
-            m.rows.jumpToRowItem = [0, 0]
-            return true
-        end if
     end if
     return false
 end function

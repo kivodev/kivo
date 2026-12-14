@@ -1,8 +1,6 @@
 # Roku and Android TV
 
-The Android TV app (`clients/android/tv`, with `clients/core` for what the apps share) is the reference the Roku app is built against. Every row below is something the Android TV app does, screen by screen, and what the Roku app does instead. Any change to a TV screen updates this file in the same change.
-
-Status:
+This compares feature coverage. Roku owns its interaction model. OK opens details, Play starts playable cards, and Star opens contextual options. Back closes a panel or returns to the previous screen. Only the active region shows focus.
 
 - **a**: it was a divergence and is fixed; the Roku app now does what Android TV does.
 - **b**: it differs on purpose, the Roku way of doing the same thing (Roku's own video controls and keyboards, the options key `*` for a long press or the Menu key, and so on).
@@ -49,8 +47,8 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Titles "Continue Watching", "Recently Added in {library}", the list's name | The same | a | |
 | Empty Home: "No libraries" (an admin: "Add libraries in the web app…"; others: "Ask an admin for access."), "Your Home is empty" when every row is hidden, else "Nothing here yet" | The same | a | |
 | A failed read: "Couldn't load this." with Try again, or unreachable with Retry now and Change server | The same | a | |
-| Back away from the first card moves focus to it | The same | a | |
-| No heading over the rows | The same | a | Roku showed "Home". |
+| Back away from the first card moves focus to it | Back offers to exit from any Home card | b | |
+| No heading over the rows | Kivo heading with remote hints | b | |
 | Skeleton rows while it loads | Nothing until the rows come | c | No skeletons on Roku yet. |
 
 ## Cards (everywhere)
@@ -70,13 +68,13 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 
 | Android TV | Roku | Status | Note |
 | --- | --- | --- | --- |
-| Sections named by what they list ("Movies", "Shows", "Videos"), then Collections when it has any | The same | a | It said "Titles". |
-| The count line, "237 movies · A–Z", which opens Sort | The same, a button in the bar | a | |
+| Sections named by what they list ("Movies", "Shows", "Videos"), then Collections when it has any | Switch sections in View options | b | |
+| The count line, "237 movies · A–Z", which opens Sort | Summary text above the grid. Up opens access to View options | b | |
 | Sorts as the core's `sortsOf` lists them, Runtime for shows too, "Last episode added" | The same | a | |
-| Filter with a dot while any is on; the watch status, decade, genre, content rating, resolutions and dynamic ranges the library has; each applies as chosen; Clear filters turns them all off and closes the panel | The same labels, order and behaviour, on a page per filter | b | Roku's menu panel has one list at a time. |
+| Filter with a dot while any is on; the watch status, decade, genre, content rating, resolutions and dynamic ranges the library has; each applies as chosen; Clear filters turns them all off and closes the panel | View options opens filters. The summary shows Filtered | b | Roku's menu panel has one list at a time. |
 | Empty: "Nothing in this library yet.", "No unwatched movies", "No movies match these filters" with Clear filters | The same | a | |
 | The section, sort and filters this device last used in the library open next time | The same | a | |
-| The letter rail at the right for the title sort | A–Z in the bar, a list of letters | b | |
+| The letter rail at the right for the title sort | Jump to letter in View options | b | |
 | Channel Up and Down page the grid | Roku's rewind and fast-forward page a MarkupGrid | b | |
 
 ## Lists, an open list and a collection
@@ -116,7 +114,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | A season opens its series on it | The same | a | |
 | The details line: a movie's year, runtime, ★ rating, content rating and two genres; a series' years ("2016 to 2019"), seasons, rating and content rating; an episode's "S3 · E4 · Feb 4, 2017 · 44m · ★ 8.5 · TV-14" | The same | a | |
 | An episode's series' name over its title | The same | a | As a label; Go to series is in `*`. |
-| Play, or "Resume 12:34", and Play from beginning beside Resume | The same | a | It said "Resume". |
+| Play, or "Resume 12:34", and Play from beginning beside Resume | A vertical action list with Resume and Play from beginning | b | Left jumps straight to the shelf. |
 | A series' Play is Next Up, "Play S1 E2", with "S3 · E4 · Reload · 30 min left" under it | The same | a | |
 | "This file is missing" in Play's place when no version can play | The same | a | |
 | Version, Audio and Subtitles pickers; Audio & Subtitles with Automatic heading each column | Audio & Subtitles opens Audio, Subtitles and Version, with Default and "Remembered for this show" | b | One menu panel; it saves a pick for the whole show as the web does (#164). |
@@ -125,7 +123,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Mark as watched or unwatched; a series asks "Mark 12 episodes as watched?" with Cancel first | The same | a | |
 | ⋯: Go to series for an episode, Go to library | `*` on the hero | a | `*` for ⋯ (b). |
 | Rows: More like this, Trailers (the trailer files in the work's folder, then YouTube's), Cast (actors, up to 20, with their characters), Extras (the others), Collections | The same, without YouTube trailers | a | The order and Cast were different before. YouTube trailers: c, a Roku app can't play them. |
-| A series' seasons as pills over one season's row of episodes, opening on Next Up | A row per season, "Season 3 · 10 episodes" or "Specials", opening on Next Up | b | Rows in place of the pills on Roku. |
+| A series' seasons as pills over one season's row of episodes, opening on Next Up | Choose season opens a list. Only that season is fetched | b | An explicit season wins over Next Up. |
 | An episode's page has its season's row, opening on it | The same | a | |
 | An episode card: OK on the thumbnail plays it, its text opens its page; the Play keys play it | OK opens its page; Play plays it | b | One stop per card on Roku. |
 | A hero that holds its place while the page is read, from the card | The page shows once read | c | No skeletons on Roku yet. |
@@ -135,7 +133,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Android TV | Roku | Status | Note |
 | --- | --- | --- | --- |
 | Controls that show on any input: the scrub bar with chapter ticks, previews, the time left and when it ends; back 10 and forward 30 | Roku's Video node and its own controls, with BIF previews | b | |
-| Audio & Subtitles, Playback Settings (Quality, Version, Speed, Stream info), previous and next episode buttons | `*` opens Playback Settings: Audio, Subtitles, Dialogue boost, Quality, Version, Stream info, Previous episode, Next episode | a | The menu was "Options" without Quality, the dialogue boost or the episodes. |
+| Audio & Subtitles, Playback Settings (Quality, Version, Speed, Stream info), previous and next episode buttons | Up or `*` when passed through by Roku opens Playback Settings with Audio, Subtitles, Dialogue boost, Quality, Version, Stream info, Previous episode, Next episode | a | The menu was "Options" without Quality, the dialogue boost or the episodes. |
 | Speed | No | c | Roku's Video node has no playback rate the app can set. |
 | Quality: Auto, Original and the rungs below the file's bitrate, those above the server's cap for the play left out; it lasts for this video | The same | a | |
 | The dialogue boost, kept on this device for later plays | The same | a | |

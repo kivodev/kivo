@@ -30,7 +30,7 @@ sub init()
     m.ground.color = KivoTokens.Color.placeholder
     m.track.color = KivoTokens.Color.progressTrack
     m.progress.color = KivoTokens.Color.progress
-    KivoUi.style(m.title, KivoTokens.TextSize.sm, KivoTokens.Color.text)
+    KivoUi.style(m.title, KivoTokens.TextSize.sm, KivoTokens.Color.text, true)
     KivoUi.style(m.caption, KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
 end sub
 
@@ -61,14 +61,16 @@ sub onContent()
     if content = invalid then return
     w = m.top.width
     h = m.top.height - KivoContent.captionHeight
+    m.art.visible = content.imageUri <> ""
     m.art.uri = content.imageUri
     ' Without artwork, a titled tile in the placeholder colour, never a broken image.
     m.tile.text = ""
     if content.imageUri = "" then m.tile.text = content.title
     if content.dashed = true then m.tile.text = "See all"
     m.title.text = content.title
-    if content.dashed = true then m.title.text = ""
+    if content.dashed = true or content.imageUri = "" then m.title.text = ""
     m.caption.text = content.caption
+    if content.imageUri = "" then m.caption.translation = [0, h + 8] else m.caption.translation = [0, h + 42]
     m.art.opacity = 1
     if content.available = false then m.art.opacity = 0.5
     ' An unplayed count, else a played check, at the top end.
@@ -88,7 +90,9 @@ sub onContent()
     m.playedGround.visible = m.played.visible
     ' An episode's code at the bottom start, and a status at the bottom end.
     badge(m.code, m.codeGround, content.code, 8, h - 44, false)
-    badge(m.status, m.statusGround, content.status, w - 8, h - 44, true)
+    statusY = h - 44
+    if content.code <> "" then statusY = h - 82
+    badge(m.status, m.statusGround, content.status, w - 8, statusY, true)
     shown = content.progress > 0
     m.track.visible = shown
     m.progress.visible = shown

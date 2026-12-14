@@ -1,9 +1,4 @@
 <?xml version="1.0" encoding="utf-8" ?>
-<!-- A card in a RowList or grid, as the Android TV app's WorkCard: the
-     artwork (or the title on a tile without it) with its progress along
-     the foot, an episode's code, an unplayed count or a played check, at
-     most one status badge, and the title and a line under it. A See all
-     card is the tile with "See all" on its face. -->
 <component name="PosterItem" extends="Group">
   <interface>
     <field id="itemContent" type="node" onChange="onContent" />

@@ -44,17 +44,14 @@ namespace KivoContent
     function row(title as string, works as KivoApi.WorkSummary[], landscape as boolean) as object
         node = CreateObject("roSGNode", "ContentNode")
         node.title = title
+        node.AddFields({ landscape: landscape })
         for each work in works
-            node.AppendChild(KivoContent.card(work, landscape))
+            node.AppendChild(KivoContent.fill(KivoContent.blank(), work, landscape))
         end for
         return node
     end function
 
-    function card(work as KivoApi.WorkSummary, landscape as boolean) as object
-        return KivoContent.fill(KivoContent.blank(), work, landscape)
-    end function
-
-    ' Puts [work] on the card [node], as card makes it, for a grid that
+    ' Puts [work] on the card [node], for a grid that
     ' lists blank cards first and fills them a page at a time.
     function fill(node as object, work as KivoApi.WorkSummary, landscape as boolean) as object
         node.workId = work.id
@@ -72,6 +69,7 @@ namespace KivoContent
         node.progress = 0
         if work.userState <> invalid and work.userState.positionMs <> invalid and work.durationMs <> invalid and work.durationMs > 0
             node.progress = work.userState.positionMs / work.durationMs
+            if node.progress > 1 then node.progress = 1
         end if
         ' The badges: an episode's code, an unplayed count or a played
         ' check, and at most one status.
@@ -106,11 +104,11 @@ namespace KivoContent
     ' collection), its artwork, caption and progress, and whether it's played.
     function blank() as object
         node = CreateObject("roSGNode", "ContentNode")
-        node.AddFields({ workId: "", personId: "", collectionId: "", listId: "", kind: "", imageUri: "", caption: "", progress: 0.0, played: false, code: "", unplayed: 0, status: "", available: true, episodeSeriesId: "", libraryId: "", positionMs: -1, round: false, dashed: false })
+        node.AddFields({ workId: "", personId: "", collectionId: "", listId: "", kind: "", imageUri: "", caption: "", progress: 0.0, played: false, code: "", unplayed: 0, status: "", available: true, episodeSeriesId: "", libraryId: "", positionMs: -1, dashed: false })
         return node
     end function
 
-    ' A row of people, each with their round photo and [credit.caption]
+    ' A row of people, each with their photo and [credit.caption]
     ' under their name: an actor's character, or "Actor · 23 titles".
     function people(title as string, credits as object) as object
         node = CreateObject("roSGNode", "ContentNode")
@@ -120,7 +118,6 @@ namespace KivoContent
             card = node.GetChild(node.GetChildCount() - 1)
             card.personId = credit.personId
             card.title = credit.name
-            card.round = true
             card.imageUri = Kivo.imageUrl(credit.photo, 240)
             if credit.caption <> invalid then card.caption = credit.caption
         end for
@@ -201,7 +198,44 @@ namespace KivoContent
         return ""
     end function
 
-    ' Where a card goes: a work's page, a person's or a collection's.
+    ' A refresh can insert a shelf or reorder Continue Watching. Follow the same card.
+    function focusedPosition(rows as object, root as object) as dynamic
+        at = rows.rowItemFocused
+        if rows.content = invalid or at = invalid or at.Count() <> 2 or at[0] < 0 or at[1] < 0 then return invalid
+        old = rows.content.GetChild(at[0])
+        if old = invalid then return invalid
+        card = old.GetChild(at[1])
+        if card = invalid then return invalid
+        for i = 0 to root.GetChildCount() - 1
+            shelf = root.GetChild(i)
+            if shelf.title = old.title and (shelf.title <> "" or i = at[0])
+                for j = 0 to shelf.GetChildCount() - 1
+                    item = shelf.GetChild(j)
+                    if item.workId = card.workId and item.personId = card.personId and item.collectionId = card.collectionId and item.listId = card.listId then return [i, j]
+                end for
+            end if
+        end for
+        if at[0] < root.GetChildCount() and at[1] < root.GetChild(at[0]).GetChildCount() then return at
+        return invalid
+    end function
+
+    function playable(card as object) as boolean
+        if card = invalid or card.workId = "" or not card.available then return false
+        return card.kind = KivoApi.WorkKind.movie or card.kind = KivoApi.WorkKind.episode or card.kind = KivoApi.WorkKind.video or card.kind = KivoApi.WorkKind.extra
+    end function
+
+    function playFocused(screen as object, rows as object) as boolean
+        if not rows.IsInFocusChain() or rows.content = invalid then return false
+        at = rows.rowItemFocused
+        if at = invalid or at.Count() <> 2 or at[0] < 0 or at[1] < 0 then return false
+        shelf = rows.content.GetChild(at[0])
+        if shelf = invalid then return false
+        card = shelf.GetChild(at[1])
+        if not KivoContent.playable(card) then return false
+        screen.navigate = { screen: "PlayerScreen", params: { id: card.workId } }
+        return true
+    end function
+
     function target(card as object) as object
         if card.personId <> "" then return { screen: "RowsScreen", params: { kind: "person", id: card.personId } }
         if card.collectionId <> "" then return { screen: "RowsScreen", params: { kind: "collection", id: card.collectionId } }
@@ -209,12 +243,23 @@ namespace KivoContent
         return { screen: "DetailScreen", params: { id: card.workId } }
     end function
 
-    ' A row's cards' sizes, for a RowList's rowItemSize, and its height,
-    ' for rowHeights: posters, or landscape stills when [landscape].
-    function rowSize(landscape as boolean) as object
-        size = KivoContent.cardSize(landscape)
-        return { item: [size[0], size[1] + KivoContent.captionHeight], height: size[1] + KivoContent.captionHeight + 60 }
-    end function
+    ' The row decides its shape. All shelves use the same caption and heading space.
+    sub showRows(rows as object, root as object, position = invalid as dynamic)
+        sizes = []
+        heights = []
+        for i = 0 to root.GetChildCount() - 1
+            shelf = root.GetChild(i)
+            size = KivoContent.cardSize(shelf.HasField("landscape") and shelf.landscape = true)
+            height = size[1] + KivoContent.captionHeight
+            sizes.Push([size[0], height])
+            heights.Push(height + 60)
+        end for
+        rows.rowItemSize = sizes
+        rows.rowHeights = heights
+        rows.content = root
+        rows.visible = true
+        if position <> invalid then rows.jumpToRowItem = position
+    end sub
 
     ' A card's artwork's width and height: six posters across a row, or three stills.
     function cardSize(landscape as boolean) as object

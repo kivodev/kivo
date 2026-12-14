@@ -193,8 +193,8 @@ namespace KivoDisplay
         code = "network"
         if response.code > 0
             code = ""
-            problem = KivoDisplay.problemOf(response)
-            if problem <> invalid and problem.code <> invalid then code = problem.code
+            detail = KivoDisplay.problemOf(response)
+            if detail <> invalid and detail.code <> invalid then code = detail.code
         end if
         return KivoDisplay.lookup(words.problems, code, words.unknownProblem)
     end function

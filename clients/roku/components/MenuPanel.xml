@@ -15,10 +15,11 @@
     <function name="focus" />
   </interface>
   <children>
+    <Rectangle id="shade" width="1920" height="1080" />
     <Rectangle id="ground" translation="[1200, 0]" width="720" height="1080" />
     <Label id="heading" translation="[1264, 72]" width="592" />
     <Label id="noteLabel" translation="[1264, 128]" width="592" wrap="true" maxLines="2" />
-    <LabelList id="list" translation="[1264, 200]" itemSize="[592, 64]" numRows="12" vertFocusAnimationStyle="floatingFocus" />
-    <RadioButtonList id="radio" translation="[1264, 200]" itemSize="[592, 64]" numRows="12" vertFocusAnimationStyle="floatingFocus" visible="false" />
+    <LabelList id="list" translation="[1264, 222]" itemSize="[592, 76]" numRows="10" vertFocusAnimationStyle="floatingFocus" />
+    <RadioButtonList id="radio" translation="[1264, 222]" itemSize="[592, 76]" numRows="10" vertFocusAnimationStyle="floatingFocus" visible="false" />
   </children>
 </component>

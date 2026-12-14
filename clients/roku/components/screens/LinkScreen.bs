@@ -13,17 +13,18 @@ sub init()
     KivoUi.style(m.link, KivoTokens.TextSize.lg, KivoTokens.Color.accent)
     KivoUi.style(m.code, KivoTokens.TextSize.display, KivoTokens.Color.text, true)
     KivoUi.style(m.status, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
-    KivoUi.style(m.top.FindNode("options"), KivoTokens.TextSize.sm, KivoTokens.Color.textSubtle)
+    KivoUi.style(m.top.FindNode("options"), KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
     m.poll.ObserveField("fire", "onPoll")
     m.qr = m.top.FindNode("qr")
     m.qr.ObserveField("loadStatus", "onQrLoaded")
-    m.top.FindNode("qrGround").color = KivoTokens.Color.surfaceRaised
+    m.top.FindNode("qrGround").color = KivoTokens.Color.focus
     m.server = m.top.FindNode("server")
     KivoUi.style(m.server, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     m.server.text = m.global.server
     m.actions = m.top.FindNode("actions")
-    m.actions.buttons = ["Sign in with password"]
-    m.actions.ObserveField("buttonSelected", "onAction")
+    KivoUi.styleList(m.actions)
+    KivoUi.actions(m.actions, [{ id: "password", label: "Sign in with password" }])
+    m.actions.ObserveField("itemSelected", "onAction")
     m.tasks = {}
     m.tasks.server = Kivo.send(KivoApi.getServer(), "onServer")
     m.secret = ""
@@ -62,10 +63,10 @@ sub onCode(event as object)
     if response.code <> 201
         m.status.color = KivoTokens.Color.danger
         m.status.text = "Couldn't get a sign-in code. " + KivoDisplay.problem(response)
-        m.actions.buttons = ["Try again", "Sign in with password"]
+        KivoUi.actions(m.actions, [{ id: "retry", label: "Try again" }, { id: "password", label: "Sign in with password" }])
         return
     end if
-    m.actions.buttons = ["Sign in with password"]
+    KivoUi.actions(m.actions, [{ id: "password", label: "Sign in with password" }])
     code = answer
     m.secret = code.secret
     m.code.text = KivoUi.groupedCode(code.code)
@@ -86,6 +87,7 @@ end sub
 ' Shows the QR code of [code]'s link, or the empty panel while there's
 ' no code. The link is written out instead when the QR code doesn't load.
 sub showQr(code as string)
+    m.top.FindNode("qrGround").visible = code <> ""
     m.link.visible = false
     if code = ""
         m.qr.uri = ""
@@ -99,6 +101,7 @@ end sub
 sub onQrLoaded()
     if m.qr.loadStatus = "failed" and m.qr.uri <> ""
         m.qr.visible = false
+        m.top.FindNode("qrGround").visible = false
         m.link.visible = true
     end if
 end sub
@@ -128,8 +131,7 @@ sub onPolled(event as object)
 end sub
 
 sub onAction()
-    label = m.actions.buttons[m.actions.buttonSelected]
-    if label = "Try again"
+    if m.actions.content.GetChild(m.actions.itemSelected).id = "retry"
         newCode()
     else
         askUsername("")

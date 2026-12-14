@@ -23,37 +23,37 @@ namespace KivoTracks
     end function
 
     ' The version's tracks of [kind] (a TrackType).
-    function tracksOf(version as dynamic, kind as string) as object
+    function tracksOf(edition as dynamic, kind as string) as object
         out = []
-        if version = invalid or version.tracks = invalid then return out
-        for each track in version.tracks
+        if edition = invalid or edition.tracks = invalid then return out
+        for each track in edition.tracks
             if track.type = kind then out.Push(track)
         end for
         return out
     end function
 
     ' A track's name in a picker, "Off" for no subtitle; empty for an unknown ID.
-    function name(version as dynamic, trackId as dynamic) as string
+    function name(edition as dynamic, trackId as dynamic) as string
         if trackId = invalid or trackId = "" then return ""
         if trackId = KivoTracks.off then return "Off"
-        if version = invalid or version.tracks = invalid then return ""
-        for each track in version.tracks
+        if edition = invalid or edition.tracks = invalid then return ""
+        for each track in edition.tracks
             if track.id = trackId then return track.name
         end for
         return ""
     end function
 
-    ' A picker's items for [kind] of [version]: first "Default (…)" naming
+    ' A picker's items for [kind] of [edition]: first "Default (…)" naming
     ' the track [automaticId] stands for, then for subtitles Off, then each
     ' track by its name, with its title after it when the file gives one.
-    function items(version as dynamic, kind as string, automaticId as dynamic) as object
-        shown = KivoTracks.name(version, automaticId)
+    function items(edition as dynamic, kind as string, automaticId as dynamic) as object
+        shown = KivoTracks.name(edition, automaticId)
         if shown = "" and kind = "subtitle" then shown = "Off"
         first = "Default"
         if shown <> "" then first = "Default (" + shown + ")"
         out = [{ id: KivoTracks.automatic, label: first }]
         if kind = "subtitle" then out.Push({ id: KivoTracks.off, label: "Off" })
-        for each track in KivoTracks.tracksOf(version, kind)
+        for each track in KivoTracks.tracksOf(edition, kind)
             label = track.name
             if track.title <> invalid and track.title.Trim() <> "" then label = label + " · " + track.title.Trim()
             out.Push({ id: track.id, label: label })

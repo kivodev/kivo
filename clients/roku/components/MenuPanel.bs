@@ -6,13 +6,12 @@ sub init()
     m.radio = m.top.FindNode("radio")
     m.heading = m.top.FindNode("heading")
     m.noteLabel = m.top.FindNode("noteLabel")
-    m.top.FindNode("ground").color = KivoTokens.Color.playerPanel
+    m.top.FindNode("shade").color = KivoTokens.Color.scrimSoft
+    m.top.FindNode("ground").color = KivoTokens.Color.surface
     KivoUi.style(m.heading, KivoTokens.TextSize.lg, KivoTokens.Color.onPlayer, true)
     KivoUi.style(m.noteLabel, KivoTokens.TextSize.sm, KivoTokens.Color.onPlayerMuted)
     for each list in [m.list, m.radio]
-        list.color = KivoTokens.Color.onPlayerMuted
-        list.focusedColor = KivoTokens.Color.onAccent
-        list.focusBitmapBlendColor = KivoTokens.Color.accent
+        KivoUi.styleList(list)
         list.ObserveField("itemSelected", "onSelected")
     end for
 end sub
@@ -24,8 +23,8 @@ sub onSide()
     m.top.FindNode("ground").translation = [x, 0]
     m.heading.translation = [x + 64, 72]
     m.noteLabel.translation = [x + 64, 128]
-    m.list.translation = [x + 64, 200]
-    m.radio.translation = [x + 64, 200]
+    m.list.translation = [x + 64, 222]
+    m.radio.translation = [x + 64, 222]
 end sub
 
 sub onTitle()

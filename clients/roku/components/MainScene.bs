@@ -107,7 +107,7 @@ sub onSignedOutQuietly()
 end sub
 
 ' Back on the first screen asks before the app closes, with No focused
-' first, as on Android TV.
+' first.
 sub askToExit()
     dialog = CreateObject("roSGNode", "StandardMessageDialog")
     dialog.title = "Exit Kivo?"

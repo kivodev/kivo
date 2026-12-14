@@ -7,17 +7,17 @@ The Roku app: a SceneGraph app in BrighterScript, compiled to the zip a Roku sid
 - `display/`: `shared/display`'s words and language tables, packaged as they are (`bsconfig.json`) and read by `source/shared/display.bs`.
 - `images/`: the channel poster and splash, rendered from `shared/brand` by `shared/brand/render.sh` (needs `rsvg-convert`).
 
-The Android TV app is the reference this app is built against, screen by screen; `PARITY.md` lists what it does on each screen and what this app does instead, and any change to a TV screen updates it.
+Roku shares product behavior with the other TV clients. Its remote shortcuts, focus model and native controls are platform-specific. See `PARITY.md` for differences.
 
 It finds the server at a typed address, HTTPS first, as the other apps do, and signs in with a code to approve on a signed-in device, shown with a QR code of its link that the server draws (`getDeviceCodeQr`), or with a password. Books aren't on the TV, as on Android TV: audiobook libraries, book rows and books in lists, search and person pages are left out. Then:
 
-- Home: the rows the TV shows, Continue Watching and a videos library's landscape, a list's ending in See all. Left from a row's first card opens the menu in the rail's place (Search, Home, Lists, the pinned libraries, More libraries, Settings).
-- `*` on any card opens its menu, as a long press does on Android TV: Play or Resume, Play from beginning, Mark as watched, Remove from the open list or from Continue Watching, Go to series and Go to library.
-- A title's page: the details line, Play or Resume with the time, Play from beginning, Audio & Subtitles (for an episode, a pick is kept for the whole show), Watchlist and Watched, then a series' seasons (an episode's own season), More like this, Trailers, Cast, Extras and Collections. `*` on the page goes to the series or the library.
-- Libraries: a grid per library that reads a page at a time around the focus, with its sections, the count line that opens Sort, filters and A to Z, remembered per library on this device.
+- Home: the rows the TV shows, Continue Watching and a videos library's landscape, a list's ending in See all. Left from a row's first card opens the menu (Search, Home, Lists, the pinned libraries, More libraries, Settings).
+- `*` on a work opens its menu. OK opens details and Play starts available media. The menu offers Play or Resume, Play from beginning, Mark as watched, Remove from the open list or from Continue Watching, Go to series and Go to library.
+- A title's page: the details line, Play or Resume with the time, Play from beginning, Audio & Subtitles (for an episode, a pick is kept for the whole show), Watchlist and Watched, then a season picker and one season of episodes, More like this, Trailers, Cast, Extras and Collections. `*` on the page goes to the series or the library.
+- Libraries: a grid per library that reads a page at a time around the focus, with a summary above it. Press Up from the first row for View options. Switch sections, sort, filter or jump to a letter there. The device remembers the section, sort and filters.
 - Lists, an open list, a collection, a person's page and search, in the Android TV app's order and words.
 - Settings in Android TV's sections: Account (switch account, change server, link a device, sign out), Playback, Audio, Subtitles, Quality, Home rows, Libraries and About.
-- The player: Roku's Video node and its own controls. `*` opens Playback Settings: audio, subtitles, the dialogue boost, quality for this video, version, stream info and an episode's previous and next ones. Skip shows in an intro, recap or credits marker; up next counts down near an episode's end as the user's autoplay has it, asking "Still watching?" after three in a row; the seek bar shows previews from the server's BIF file. A play says what the Roku decodes, asked of the device (`source/shared/capabilities.bs`), so the server sends the file where it can, else HLS; the player reports its position every ten seconds, stops the play when it ends or Back leaves, retries as a transcode once when playback fails, and then says why with Try again, Play another version and Back.
+- The player: Roku's Video node and its own controls. Up or `*` opens Playback Settings when the key reaches the app. Roku may reserve `*` for system options. Kivo offers audio, subtitles, the dialogue boost, quality for this video, version, stream info and an episode's previous and next ones. Skip shows in an intro, recap or credits marker; up next counts down near an episode's end as the user's autoplay has it, asking "Still watching?" after three in a row; the seek bar shows previews from the server's BIF file. A play says what the Roku decodes, asked of the device (`source/shared/capabilities.bs`), so the server sends the file where it can, else HLS; the player reports its position every ten seconds, stops the play when it ends or Back leaves, retries as a transcode once when playback fails, and then says why with Try again, Play another version and Back.
 - Deep links from Roku's search and home screen, at launch or while running: a movie or an episode plays, anything else opens its page. Back on Home asks "Exit Kivo?".
 
 Every request runs on its own `ApiTask`.
@@ -39,10 +39,29 @@ Turn on developer mode on the Roku (Home three times, Up twice, Right, Left, Rig
 
 ## Tests
 
-The Rooibos tests in `tests/` hold the track words to the shared vectors (`shared/display/vectors/tracks.json`), which the web client's and the core's tests also read, and read typed addresses as the core does. They run only on a Roku: `npm run build:tests` writes `build/kivo-roku-tests.zip`, which prints its results to the Roku's debug console (port 8085) when sideloaded. CI compiles them but can't run them.
+The Rooibos tests in `tests/` hold the track words to the shared vectors (`shared/display/vectors/tracks.json`), which the web client's and the core's tests also read, and read typed addresses as the core does. For a device run, `npm run build:tests` writes `build/kivo-roku-tests.zip`, which prints its results to the Roku's debug console (port 8085) when sideloaded. CI compiles them. The local simulator can run them too.
+
+## Preview without hardware
+
+Build first, then run the third-party BrightScript simulator from a terminal. The preview script repackages a separate copy of the compiled app with sample data and stubbed API and probe tasks. Keep the simulator registry ephemeral and use sample input only. The preview deliberately fails playback and uses placeholder artwork.
+
+```sh
+npm run build
+python3 scripts/preview.py Detail
+npx --yes --package=brs-node@2.7.3 brs-cli --snapshot build/detail.png build/preview.zip
+```
+
+Use arrows, Return for OK, Delete for Back, End for Play, Insert for options, Ctrl+S for a snapshot and Ctrl+C to quit. Try `Series`, `Home`, `Library`, `Lists`, `Rows`, `Settings`, `Search`, `Link`, `Server` or `Player` in place of `Detail`. Left from a detail action goes straight to the shelf. Open a related movie and press Back to check focus restoration. On Series choose a different season and verify the episode codes.
+
+```sh
+npm run build:tests
+npx --yes --package=brs-node@2.7.3 brs-cli build/kivo-roku-tests.zip
+```
+
+Read the Rooibos result before quitting. Only sideload `build/kivo-roku.zip` for real use. Simulator fonts, key dispatch, streaming, hardware decode and memory behavior may differ on a device.
 
 ## Not done yet
 
 `PARITY.md` has each one with its reason. In short: finding servers on the network, subtitle search, playback speed, YouTube trailers, live events, and loading skeletons.
 
-None of it has run on a Roku yet. The first sideload should check: images (the server serves WebP), HLS with fMP4 segments, a version in parts, Back from the player, subtitle and audio switches inside an HLS stream, Skip and up next, BIF previews while seeking, a deep link, the exit dialog, the card badges' sizes, the keyboard dialogs of password sign-in and Link a device, the sign-in QR code scanned from a phone across the room, and the settings' two panes.
+Hardware checks include images (the server serves WebP), HLS with fMP4 segments, a version in parts, Back from the player, subtitle and audio switches inside an HLS stream, Skip and up next, BIF previews while seeking, a deep link, the exit dialog, the card badges' sizes, the keyboard dialogs of password sign-in and Link a device, the sign-in QR code scanned from a phone across the room, and the settings' two panes.

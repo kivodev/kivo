@@ -8,7 +8,8 @@ sub init()
     m.tick = m.top.FindNode("tick")
     KivoUi.style(m.heading, KivoTokens.TextSize.lg, KivoTokens.Color.text, true)
     KivoUi.style(m.line, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
-    m.actions.ObserveField("buttonSelected", "onSelected")
+    KivoUi.styleList(m.actions)
+    m.actions.ObserveField("itemSelected", "onSelected")
     m.tick.ObserveField("fire", "onTick")
     m.left = 0
 end sub
@@ -25,12 +26,8 @@ sub onText()
 end sub
 
 sub onButtons()
-    labels = []
-    for each item in m.top.buttons
-        labels.Push(item.label)
-    end for
-    m.actions.buttons = labels
-    m.actions.visible = labels.Count() > 0
+    KivoUi.actions(m.actions, m.top.buttons)
+    m.actions.visible = m.top.buttons.Count() > 0
 end sub
 
 sub onCountdown()
@@ -56,7 +53,7 @@ sub onTick()
 end sub
 
 sub onSelected()
-    i = m.actions.buttonSelected
+    i = m.actions.itemSelected
     if i < 0 or i >= m.top.buttons.Count() then return
     m.tick.control = "stop"
     m.left = 0

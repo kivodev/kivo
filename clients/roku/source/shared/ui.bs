@@ -1,16 +1,52 @@
+import "pkg:/source/generated/tokens.bs"
 import "pkg:/source/shared/display.bs"
 
 ' Small helpers the screens share for drawing.
 namespace KivoUi
 
-    ' Sets a label's system font at [size] pixels, bold when asked, and its colour.
     sub style(label as object, size as integer, color as string, bold = false as boolean)
-        font = CreateObject("roSGNode", "Font")
-        font.uri = "font:SystemFontFile"
-        if bold then font.uri = "font:BoldSystemFontFile"
-        font.size = size
-        label.font = font
+        label.font = "font:MediumSystemFont"
+        if bold then label.font = "font:MediumBoldSystemFont"
+        label.font.size = size
         label.color = color
+    end sub
+
+    sub styleList(list as object)
+        list.font = "font:MediumSystemFont"
+        list.focusedFont = "font:MediumBoldSystemFont"
+        list.font.size = KivoTokens.TextSize.base
+        list.focusedFont.size = KivoTokens.TextSize.base
+        list.color = KivoTokens.Color.text
+        list.focusedColor = KivoTokens.Color.onAccent
+        list.focusBitmapBlendColor = KivoTokens.Color.accent
+        list.focusFootprintBlendColor = "0x00000000"
+    end sub
+
+    ' Preserve the command, even when a late response inserts an earlier item.
+    sub actions(list as object, choices as object)
+        previous = ""
+        if list.content <> invalid and list.itemFocused >= 0
+            old = list.content.GetChild(list.itemFocused)
+            if old <> invalid then previous = old.id
+        end if
+        root = CreateObject("roSGNode", "ContentNode")
+        selected = 0
+        for each choice in choices
+            if choice.id = previous then selected = root.GetChildCount()
+            node = root.CreateChild("ContentNode")
+            node.id = choice.id
+            node.title = choice.label
+        end for
+        list.content = root
+        if root.GetChildCount() > 0 then list.jumpToItem = selected
+    end sub
+
+    sub styleRows(rows as object)
+        rows.rowLabelFont = "font:MediumBoldSystemFont"
+        rows.rowLabelFont.size = KivoTokens.TextSize.base
+        rows.rowLabelColor = KivoTokens.Color.text
+        rows.focusBitmapBlendColor = KivoTokens.Color.accent
+        rows.focusFootprintBlendColor = "0x00000000"
     end sub
 
     ' A link code as shown, in two groups of three, such as "K7Q-2M9".

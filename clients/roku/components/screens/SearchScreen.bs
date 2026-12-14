@@ -7,6 +7,7 @@ import "pkg:/source/shared/states.bs"
 import "pkg:/source/shared/ui.bs"
 
 sub init()
+    KivoUi.style(m.top.FindNode("hint"), KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
     m.keyboard = m.top.FindNode("keyboard")
     m.rows = m.top.FindNode("rows")
     m.state = m.top.FindNode("state")
@@ -14,11 +15,7 @@ sub init()
     m.problem = m.top.FindNode("problem")
     KivoUi.style(m.top.FindNode("heading"), KivoTokens.TextSize.xl, KivoTokens.Color.text, true)
     KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
-    font = CreateObject("roSGNode", "Font")
-    font.uri = "font:BoldSystemFontFile"
-    font.size = KivoTokens.TextSize.base
-    m.rows.rowLabelFont = font
-    m.rows.rowLabelColor = KivoTokens.Color.text
+    KivoUi.styleRows(m.rows)
     m.keyboard.ObserveField("text", "onText")
     m.typing.ObserveField("fire", "search")
     m.rows.ObserveField("rowItemSelected", "onCard")
@@ -65,7 +62,7 @@ sub search()
 end sub
 
 ' The people who match in a row, then a row of results per kind, then
-' the collections that match, as on Android TV; the TV shows no books.
+' the collections that match; the TV shows no books.
 sub onResults(event as object)
     task = event.GetRoSGNode()
     if task.generation <> m.generation then return
@@ -83,8 +80,6 @@ sub onResults(event as object)
     end if
     results = answer
     root = CreateObject("roSGNode", "ContentNode")
-    sizes = []
-    heights = []
     if results.people.Count() > 0
         credits = []
         for each person in results.people
@@ -94,7 +89,6 @@ sub onResults(event as object)
             credits.Push({ personId: person.id, name: person.name, photo: person.photo, caption: caption })
         end for
         root.AppendChild(KivoContent.people("People", credits))
-        addSize(sizes, heights, false)
     end if
     groups = [
         { kinds: ["movie"], title: "Movies", landscape: false },
@@ -111,12 +105,10 @@ sub onResults(event as object)
         end for
         if works.Count() > 0
             root.AppendChild(KivoContent.row(group.title, works, group.landscape))
-            addSize(sizes, heights, group.landscape)
         end if
     end for
     if results.collections.Count() > 0
         root.AppendChild(KivoContent.collections("Collections", results.collections))
-        addSize(sizes, heights, false)
     end if
     if root.GetChildCount() = 0
         m.rows.visible = false
@@ -124,16 +116,7 @@ sub onResults(event as object)
         return
     end if
     KivoStates.clear(m.state)
-    m.rows.rowItemSize = sizes
-    m.rows.rowHeights = heights
-    m.rows.content = root
-    m.rows.visible = true
-end sub
-
-sub addSize(sizes as object, heights as object, landscape as boolean)
-    size = KivoContent.rowSize(landscape)
-    sizes.Push(size.item)
-    heights.Push(size.height)
+    KivoContent.showRows(m.rows, root)
 end sub
 
 sub onState()
@@ -168,6 +151,10 @@ sub onMenuClosed()
 end sub
 
 function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "play" and m.rows.IsInFocusChain()
+        m.wasInRows = true
+        return KivoContent.playFocused(m.top, m.rows)
+    end if
     if not press then return false
     if key = "options" and m.rows.IsInFocusChain() and not m.menu.visible
         at = m.rows.rowItemFocused
