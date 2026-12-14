@@ -16,18 +16,6 @@ import (
 // its dialogue, the decision says whether it does. Decide is a pure
 // function, with no I/O and no clock.
 func Decide(in Input) Decision {
-	d := in.decide()
-	if !d.Playable && in.boosts() {
-		// A client may play the original file but have no compatible
-		// stream for boosted audio. Keep the original playable.
-		in.DialogueBoost = false
-		d = in.decide()
-		d.DialogueBoost = nil
-	}
-	return d
-}
-
-func (in Input) decide() Decision {
 	if in.Target == TargetFile {
 		in.Caps = downloadCaps(in.Caps, in.stereo())
 	}
@@ -39,50 +27,70 @@ func (in Input) decide() Decision {
 	names := containerNames(src)
 	file, target := in.judgeTracks(names)
 	direct := in.directPlayable(file, names)
-	var d Decision
-	var sub TrackDecision
-	if direct.ok {
-		d, sub = Decision{Delivery: File, Playable: true}, file.subtitle
-		if src.Video != nil {
-			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
-				Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
+	if !direct.ok {
+		d := in.decideTarget(target, direct)
+		if d.Playable || direct.why != ReasonDialogueBoost {
+			return d
 		}
-		if src.Audio != nil {
-			d.Tracks = append(d.Tracks, TrackDecision{Type: media.Audio, Track: src.Audio.ID, Index: src.Audio.Index, Selected: true,
-				Delivery: File, Codec: src.Audio.Codec})
+
+		// Boost ruled out otherwise compatible audio. Recheck the file's
+		// remaining requirements without planning the stream again.
+		file.audio = holds
+		if plain := in.directPlayable(file, names); !plain.ok {
+			d.Unmet = plain.unmet
+			return d
 		}
-	} else {
-		// The transcoder only makes video streams and files, so audio alone
-		// (a book) plays directly or not at all. A stream is HLS, and a
-		// download's conversion is MP4.
-		if src.Video == nil || !in.hasTarget() {
-			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+		in.DialogueBoost = false
+	}
+
+	d := Decision{Delivery: File, Playable: true}
+	if direct.ok && in.boostable() {
+		d.DialogueBoost = &DialogueBoost{}
+	}
+	if src.Video != nil {
+		d.Tracks = append(d.Tracks, TrackDecision{Type: media.Video, Track: src.Video.ID, Index: src.Video.Index, Selected: true,
+			Delivery: File, Codec: src.Video.Codec, HDR: in.deliveredHDR(src.Video.Track, File, nil)})
+	}
+	if src.Audio != nil {
+		d.Tracks = append(d.Tracks, TrackDecision{Type: media.Audio, Track: src.Audio.ID, Index: src.Audio.Index, Selected: true,
+			Delivery: File, Codec: src.Audio.Codec})
+	}
+	return in.withOthers(d, file.subtitle)
+}
+
+// decideTarget plans an HLS stream or an MP4 conversion.
+func (in Input) decideTarget(target trackChecks, direct verdict) Decision {
+	src := in.Source
+	// The transcoder only makes video streams and files, so audio alone
+	// (a book) plays directly or not at all. A stream is HLS, and a
+	// download's conversion is MP4.
+	if src.Video == nil || !in.hasTarget() {
+		return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+	}
+	// The encoder can draw embedded images or text files, but not
+	// a separate image file. Refuse before queuing a conversion.
+	if target.subtitle.Delivery == Burn && src.Subtitle.OwnFile {
+		format, _ := src.Subtitle.Codec.SubtitleFormat()
+		if !format.Text() {
+			return Decision{Refusal: RefuseSubtitleUnplayable}
 		}
-		// The encoder can draw embedded images or text files, but not
-		// a separate image file. Refuse before queuing a conversion.
-		if target.subtitle.Delivery == Burn && src.Subtitle.OwnFile {
-			format, _ := src.Subtitle.Codec.SubtitleFormat()
-			if !format.Text() {
-				return Decision{Refusal: RefuseSubtitleUnplayable}
-			}
-		}
-		d, sub = Decision{Delivery: Stream, Playable: true}, target.subtitle
-		if in.Target == TargetFile {
-			d.Delivery = Conversion
-		}
-		video := in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn)
-		if video.Video == nil {
-			return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
-		}
-		d.Tracks = append(d.Tracks, video)
-		if src.Audio != nil {
-			d.Tracks = append(d.Tracks, in.decideAudio(target.audio, direct))
-		}
+	}
+	d := Decision{Delivery: Stream, Playable: true}
+	if in.Target == TargetFile {
+		d.Delivery = Conversion
+	}
+	video := in.decideVideo(target.video, direct, target.subtitle.Delivery == Burn)
+	if video.Video == nil {
+		return Decision{Refusal: RefuseFileUnplayable, Unmet: direct.unmet}
+	}
+	d.Tracks = append(d.Tracks, video)
+	if src.Audio != nil {
+		d.Tracks = append(d.Tracks, in.decideAudio(target.audio, direct))
 	}
 	if in.boostable() {
 		d.DialogueBoost = &DialogueBoost{Enabled: in.DialogueBoost}
 	}
-	return in.withOthers(d, sub)
+	return in.withOthers(d, target.subtitle)
 }
 
 // Input is everything Decide looks at.

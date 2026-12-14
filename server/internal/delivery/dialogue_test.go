@@ -78,6 +78,21 @@ func TestDialogueBoost(t *testing.T) {
 	}
 }
 
+// A client may play the file but have no decoder for a boosted stream.
+func TestUnavailableBoostKeepsOriginalFile(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264"}}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
+	caps.Video[0].Delivery = []Mode{File}
+	caps.Video = append(caps.Video, VideoEntry{Codec: "hevc", Delivery: []Mode{Stream}})
+	in := Input{Caps: caps, DialogueBoost: true, Source: Source{Container: "mov,mp4,m4a,3gp,3g2,mj2", Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}}
+	if d := decided(in); !d.Playable || d.Delivery != File || d.DialogueBoost != nil {
+		t.Fatalf("want original file without boost, got %+v", d)
+	}
+	in.Settings.DisableDirectPlay = true
+	if d := decided(in); d.Playable {
+		t.Fatalf("direct play disabled, got %+v", d)
+	}
+}
+
 // TestDialogueBoostCopiesVideo checks that a boost never encodes video
 // that the play would otherwise copy or play directly. The exception is
 // video that can't be copied into the client's stream.

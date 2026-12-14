@@ -2,7 +2,6 @@ package delivery
 
 import (
 	"cmp"
-	"math"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/media"
@@ -74,111 +73,113 @@ func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 }
 
 func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRendition {
-	// Prefer an uncapped rendition if the source frame rate is unknown.
-	sourceRate := cmp.Or(v.FrameRate, math.Inf(1))
 	var best *media.VideoRendition
 	for _, e := range in.Caps.Video {
 		if !isFor(e, codec, in.targetDelivery()) {
 			continue
 		}
-		r := in.compatibleRendition(v, e, codec)
-		if r == nil {
-			continue
-		}
-		if best == nil || cmp.Or(
-			cmp.Compare(r.Height, best.Height),
-			cmp.Compare(r.Bitrate, best.Bitrate),
-			cmp.Compare(cmp.Or(r.FrameRate, sourceRate), cmp.Or(best.FrameRate, sourceRate)),
-		) > 0 {
+		r := in.rendition(v, e, codec)
+		if r != nil && (best == nil || betterVideo(r, best)) {
 			best = r
 		}
 	}
 	return best
 }
 
-// compatibleRendition tries the entry's picture limits first. A codec
-// level can require a lower frame rate or a smaller picture as well.
-func (in Input) compatibleRendition(v media.Track, e VideoEntry, codec media.Codec) *media.VideoRendition {
-	profile := "main"
-	if codec == media.H264 && (len(e.Profiles) == 0 || containsFold(e.Profiles, "high")) {
-		profile = "high"
+func betterVideo(a, b *media.VideoRendition) bool {
+	if a.Height != b.Height {
+		return a.Height > b.Height
 	}
-	// With no source rate, a level estimate needs an enforced upper bound.
-	if e.MaxLevel > 0 && v.FrameRate == 0 && e.MaxFramerate == 0 {
-		e.MaxFramerate = 60
+	if a.Bitrate != b.Bitrate {
+		return a.Bitrate > b.Bitrate
 	}
-	r := in.rendition(v, e, codec, profile)
-	out := encodedTrack(v, r)
-	if e.MaxLevel > 0 && out.SpecLevel() > e.MaxLevel {
-		e.MaxFramerate = min(cmp.Or(e.MaxFramerate, 30), 30)
-		r = in.rendition(v, e, codec, profile)
-		out = encodedTrack(v, r)
-		if out.SpecLevel() > e.MaxLevel {
-			e.MaxWidth = min(cmp.Or(e.MaxWidth, 1280), 1280)
-			e.MaxHeight = min(cmp.Or(e.MaxHeight, 720), 720)
-			r = in.rendition(v, e, codec, profile)
-			out = encodedTrack(v, r)
-		}
-	}
-	vc := videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: r.Bitrate}
-	if r.Width == 0 || r.Height == 0 || !judgeVideo([]VideoEntry{e}, vc).ok {
+	// Zero keeps the source frame rate, even when it wasn't probed.
+	return b.FrameRate != 0 && (a.FrameRate == 0 || a.FrameRate > b.FrameRate)
+}
+
+// rendition builds one output and checks it against the same decoder entry.
+func (in Input) rendition(v media.Track, e VideoEntry, codec media.Codec) *media.VideoRendition {
+	out := in.encodedPicture(v, e, codec)
+	if out.Width == 0 || out.Height == 0 {
 		return nil
+	}
+	bitrate := bitrateFor(out.Height, in.Source.Bitrate)
+	// A stream cap includes audio. A download quality caps video alone.
+	if cap := in.Limit.MaxBitrate; cap > 0 {
+		bitrate = min(bitrate, max(cap-in.AudioBitrate(), minVideoBitrate))
+	}
+	bitrate = lowestLimit(bitrate, e.MaxBitrate, in.Quality.Bitrate)
+	vc := videoCase{track: out, delivery: in.targetDelivery(), containers: in.targetContainers(), bitrate: bitrate}
+	if !judgeVideo([]VideoEntry{e}, vc).ok {
+		return nil
+	}
+
+	r := &media.VideoRendition{Codec: codec, Profile: out.Profile, BitDepth: out.BitDepth,
+		Width: out.Width, Height: out.Height, Bitrate: bitrate, Fidelity: in.Quality.Fidelity}
+	if out.FrameRate != v.FrameRate {
+		r.FrameRate = out.FrameRate
+	}
+	if v.HDR() {
+		r.HDR = media.ToneMap
 	}
 	return r
 }
 
-// encodedTrack describes the MP4 video the decoder will receive.
-func encodedTrack(src media.Track, r *media.VideoRendition) media.Track {
-	tag := "avc1"
-	if r.Codec == media.HEVC {
-		tag = "hvc1"
+// encodedPicture describes the video the decoder will receive. Try the
+// source rate first, then 30 fps, then 720p if the level still requires it.
+func (in Input) encodedPicture(v media.Track, e VideoEntry, codec media.Codec) media.Track {
+	out := media.Track{Codec: codec, Profile: "main", BitDepth: 8, Tag: "hvc1"}
+	if codec == media.H264 {
+		out.Tag = "avc1"
+		if len(e.Profiles) == 0 || containsFold(e.Profiles, "high") {
+			out.Profile = "high"
+		}
 	}
-	rate := cmp.Or(r.FrameRate, src.FrameRate)
-	return media.Track{Codec: r.Codec, Tag: tag, Profile: r.Profile, BitDepth: r.BitDepth,
-		Width: r.Width, Height: r.Height, FrameRate: rate, Level: media.EncodedLevel(r.Codec, r.Width, r.Height, rate)}
+	height := lowestLimit(maxTranscodeHeight, heightFor(in.Limit.MaxBitrate), in.Quality.Height, e.MaxHeight)
+	out.Width, out.Height = fitPicture(v, e.MaxWidth, height)
+	out.FrameRate = lowestLimit(v.FrameRate, e.MaxFramerate)
+	if e.MaxLevel == 0 {
+		return out
+	}
+
+	// A level needs a bounded frame rate even for an unprobed source.
+	out.FrameRate = cmp.Or(out.FrameRate, 60)
+	out.Level = media.EncodedLevel(codec, out.Width, out.Height, out.FrameRate)
+	if out.SpecLevel() > e.MaxLevel && out.FrameRate > 30 {
+		out.FrameRate = 30
+		out.Level = media.EncodedLevel(codec, out.Width, out.Height, out.FrameRate)
+	}
+	if out.SpecLevel() > e.MaxLevel {
+		out.Width, out.Height = fitPicture(v, lowestLimit(e.MaxWidth, 1280), min(height, 720))
+		out.Level = media.EncodedLevel(codec, out.Width, out.Height, out.FrameRate)
+	}
+	return out
 }
 
-func (in Input) rendition(v media.Track, e VideoEntry, codec media.Codec, profile string) *media.VideoRendition {
-	r := &media.VideoRendition{Codec: codec, Profile: profile, BitDepth: 8}
-	if e.MaxFramerate > 0 && (v.FrameRate == 0 || v.FrameRate > e.MaxFramerate) {
-		r.FrameRate = e.MaxFramerate
+// lowestLimit ignores unspecified limits. Zero means no limit.
+func lowestLimit[T int | float64](limits ...T) T {
+	var lowest T
+	for _, limit := range limits {
+		if limit > 0 && (lowest == 0 || limit < lowest) {
+			lowest = limit
+		}
 	}
+	return lowest
+}
+
+// fitPicture preserves the source aspect ratio and rounds down to even pixels.
+func fitPicture(v media.Track, maxW, maxH int) (int, int) {
 	w, h := v.Width, v.Height
 	if w == 0 || h == 0 {
-		w, h = 1920, 1080 // the size is unknown, so media keeps the source's size within this bound
+		w, h = 1920, 1080
 	}
-	maxW, maxH := e.MaxWidth, e.MaxHeight
-	bound := min(maxTranscodeHeight, heightFor(in.Limit.MaxBitrate))
-	if maxH > 0 {
-		bound = min(bound, maxH)
-	}
-	if qh := in.Quality.Height; qh > 0 {
-		bound = min(bound, qh)
-	}
-	if h > bound {
-		w, h = w*bound/h, bound
+	if h > maxH {
+		w, h = w*maxH/h, maxH
 	}
 	if maxW > 0 && w > maxW {
 		w, h = maxW, h*maxW/w
 	}
-	r.Width, r.Height = w&^1, h&^1
-	r.Bitrate = bitrateFor(h, in.Source.Bitrate)
-	if mb := e.MaxBitrate; mb > 0 {
-		r.Bitrate = min(r.Bitrate, mb)
-	}
-	// A cap is for the whole stream, so the audio's share comes out of it
-	// first, as Jellyfin budgets it. A download's quality is its video's.
-	if cap := in.Limit.MaxBitrate; cap > 0 {
-		r.Bitrate = min(r.Bitrate, max(cap-in.AudioBitrate(), minVideoBitrate))
-	}
-	if qb := in.Quality.Bitrate; qb > 0 {
-		r.Bitrate = min(r.Bitrate, qb)
-	}
-	r.Fidelity = in.Quality.Fidelity
-	if v.HDR() {
-		r.HDR = media.ToneMap // the 8-bit output is SDR
-	}
-	return r
+	return w &^ 1, h &^ 1
 }
 
 // minVideoBitrate is the least a video transcode gets, however little of a
