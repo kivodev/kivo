@@ -509,8 +509,8 @@ func TestTranscodeChecksEncodedLevelAndFileTag(t *testing.T) {
 		caps := alike([]string{"mp4"}, true, []VideoEntry{entry, {Codec: "h264", MaxHeight: 720}}, nil)
 		d := decided(Input{Target: TargetFile, Caps: caps, Source: Source{Container: "matroska,webm", Video: v}})
 		tr, _ := d.Selected(media.Video)
-		if tr.Video == nil || tr.Video.Height != 720 {
-			t.Fatalf("entry %+v: got %+v, want compatible 720p", entry, tr.Video)
+		if tr.Video == nil || tr.Video.Height != 720 || tr.Video.FrameRate != 0 {
+			t.Fatalf("entry %+v: got %+v, want 720p at the source frame rate", entry, tr.Video)
 		}
 	}
 }

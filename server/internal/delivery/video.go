@@ -62,7 +62,7 @@ const maxTranscodeHeight = 1080
 
 // videoTarget prefers HEVC when the server can encode it, then H.264.
 // Each decoder entry stands alone. Prefer the largest picture that fits
-// one entry, then the highest bitrate for that picture.
+// one entry, then the highest bitrate and frame rate for that picture.
 func (in Input) videoTarget(v media.Track, burnIn bool) *media.VideoRendition {
 	if slices.ContainsFunc(in.Encoders, func(e Encoder) bool { return e.Supports(media.HEVC, v.HDR(), burnIn) }) {
 		if r := in.bestRendition(v, media.HEVC); r != nil {
@@ -82,7 +82,11 @@ func (in Input) bestRendition(v media.Track, codec media.Codec) *media.VideoRend
 		if r == nil {
 			continue
 		}
-		if best == nil || r.Height > best.Height || r.Height == best.Height && r.Bitrate > best.Bitrate {
+		if best == nil || cmp.Or(
+			cmp.Compare(r.Height, best.Height),
+			cmp.Compare(r.Bitrate, best.Bitrate),
+			cmp.Compare(cmp.Or(r.FrameRate, v.FrameRate), cmp.Or(best.FrameRate, v.FrameRate)),
+		) > 0 {
 			best = r
 		}
 	}
@@ -122,10 +126,7 @@ func encodedTrack(src media.Track, r *media.VideoRendition) media.Track {
 	if r.Codec == media.HEVC {
 		tag = "hvc1"
 	}
-	rate := src.FrameRate
-	if r.FrameRate > 0 {
-		rate = r.FrameRate
-	}
+	rate := cmp.Or(r.FrameRate, src.FrameRate)
 	return media.Track{Codec: r.Codec, Tag: tag, Profile: r.Profile, BitDepth: r.BitDepth,
 		Width: r.Width, Height: r.Height, FrameRate: rate, Level: media.EncodedLevel(r.Codec, r.Width, r.Height, rate)}
 }
