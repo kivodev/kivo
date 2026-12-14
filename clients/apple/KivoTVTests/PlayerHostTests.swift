@@ -59,6 +59,39 @@ final class PlayerHostTests: XCTestCase {
         XCTAssertNil(server.navigation.paths[.home])
     }
 
+    func testEpisodeHandoffClosesThePreviousSubtitleSearch() async throws {
+        server.play("first")
+        let playback = try XCTUnwrap(server.player.playback)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let controller = AVPlayerViewController()
+        window.rootViewController = controller
+        window.isHidden = false
+        let coordinator = SystemPlayer.Coordinator()
+        coordinator.attach(to: controller, playback: playback)
+        defer {
+            coordinator.detach()
+            window.isHidden = true
+        }
+        coordinator.search()
+        try await waitForPresentation(controller)
+        XCTAssertTrue(playback.menuOpen)
+        playback.start(PlayChoice(workId: "next"), downloadId: nil)
+        coordinator.showMedia()
+        try await waitForPresentation(controller)
+        XCTAssertNil(controller.presentedViewController)
+        XCTAssertFalse(playback.menuOpen)
+    }
+
+    private func waitForPresentation(_ controller: UIViewController) async throws {
+        if let transition = controller.presentedViewController?.transitionCoordinator {
+            let finished = expectation(description: "modal transition")
+            transition.animate(alongsideTransition: nil) { _ in finished.fulfill() }
+            await fulfillment(of: [finished], timeout: 3)
+        }
+        await Task.yield()
+    }
+
     func testDetachedPlayerReleasesItsCoordinatorWithoutAnotherPlaybackUpdate() async throws {
         server.play("movie")
         let playback = try XCTUnwrap(server.player.playback)

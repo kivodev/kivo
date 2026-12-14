@@ -156,6 +156,7 @@ struct SystemPlayer: UIViewControllerRepresentable {
         private var action: PlayerAction?
         private var overlay: SubtitleOverlayView?
         private weak var searchScreen: UIViewController?
+        private weak var searchPlayer: KivoCore.VideoPlayer?
         private var ending: Task<Void, Never>?
         private var selection: NSObjectProtocol?
         private var presented = false
@@ -195,6 +196,7 @@ struct SystemPlayer: UIViewControllerRepresentable {
         /// Searches subtitles over the player, the up next countdown held while it shows.
         func search() {
             guard let controller, let playback, let player = playback.player else { return }
+            searchPlayer = player
             playback.menuOpen = true
             let list = SubtitleSearchList(
                 display: playback.display,
@@ -207,8 +209,10 @@ struct SystemPlayer: UIViewControllerRepresentable {
                     try await playback.downloadSubtitle(result)
                 }
             )
-            .onDisappear {
-                if playback.player === player { playback.menuOpen = false }
+            .onDisappear { [weak self] in
+                guard self?.searchPlayer === player else { return }
+                self?.searchPlayer = nil
+                playback.menuOpen = false
             }
             let screen = UIHostingController(rootView: list)
             searchScreen = screen
@@ -274,16 +278,16 @@ struct SystemPlayer: UIViewControllerRepresentable {
             controller?.delegate = nil
             ending?.cancel()
             overlay?.show(nil) { _ in Data() }
-            if let controller, controller.presentingViewController != nil {
-                controller.dismiss(animated: true)
-            }
+            // Dismiss the entire player stack, even when a search or alert is on top.
+            controller?.presentingViewController?.dismiss(animated: true)
+            controller = nil
         }
 
         /// SwiftUI already follows the play. Update the overlay and chapter markers
         /// with the transport bar, and retire a previous title's subtitle search.
         func showMedia() {
             guard let playback else { return }
-            if !playback.menuOpen {
+            if searchPlayer !== playback.player {
                 searchScreen?.dismiss(animated: false)
                 searchScreen = nil
             }
