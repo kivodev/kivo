@@ -45,7 +45,7 @@ describe("planEvent", () => {
   it("maps libraryChanged to Home, the library list, and those libraries' grids, filters and letters", () => {
     expect(planEvent({ type: "event", kind: "libraryChanged", libraryIds: [lib] })).toEqual([
       { kind: "invalidate", path: apiPaths.home },
-      { kind: "invalidate", path: apiPaths.homeRows },
+      { kind: "invalidate", path: apiPaths.homeLayout },
       { kind: "invalidate", path: apiPaths.lists },
       { kind: "invalidate", path: apiPaths.listWorks },
       { kind: "invalidate", path: apiPaths.libraries },
@@ -61,7 +61,7 @@ describe("planEvent", () => {
   it("maps homeChanged to Home and its layout", () => {
     expect(planEvent({ type: "event", kind: "homeChanged" })).toEqual([
       { kind: "invalidate", path: apiPaths.home },
-      { kind: "invalidate", path: apiPaths.homeRows },
+      { kind: "invalidate", path: apiPaths.homeLayout },
     ]);
   });
 
@@ -90,15 +90,15 @@ describe("planEvent", () => {
       { kind: "invalidate", path: apiPaths.libraries },
       { kind: "invalidate", path: apiPaths.library },
       { kind: "invalidate", path: apiPaths.workFiles },
-      { kind: "invalidate", path: apiPaths.files },
+      { kind: "invalidate", path: apiPaths.missingFiles },
     ]);
   });
 
   it("maps playsChanged to the plays and the watch history", () => {
     expect(planEvent({ type: "event", kind: "playsChanged" })).toEqual([
       { kind: "invalidate", path: apiPaths.plays },
-      { kind: "invalidate", path: apiPaths.playEvents },
-      { kind: "invalidate", path: apiPaths.currentUserPlayEvents },
+      { kind: "invalidate", path: apiPaths.playbackHistory },
+      { kind: "invalidate", path: apiPaths.currentUserPlaybackHistory },
     ]);
   });
 
@@ -114,10 +114,10 @@ describe("planEvent", () => {
 
   it("passes a play's end to the player, with an admin's message", () => {
     expect(planEvent({ type: "event", kind: "playEnded", playId: work })).toEqual([
-      { kind: "updatePlay", playId: work, ended: true },
+      { kind: "playEnded", playId: work },
     ]);
     expect(planEvent({ type: "event", kind: "playEnded", playId: work, message: "Bedtime" })).toEqual([
-      { kind: "updatePlay", playId: work, ended: true, message: "Bedtime" },
+      { kind: "playEnded", playId: work, message: "Bedtime" },
     ]);
   });
 
@@ -167,7 +167,7 @@ describe("matchesQuery", () => {
     const page = (library?: string) => [
       "post",
       apiPaths.workQuery,
-      { body: { query: { kinds: ["movie"] }, library, limit: 100 } },
+      { body: { query: { kinds: ["movie"] }, libraryId: library, limit: 100 } },
       "page",
       3,
     ];
@@ -184,7 +184,7 @@ describe("matchesQuery", () => {
     const values = (library?: string) => [
       "get",
       apiPaths.workFieldValues,
-      { params: { path: { field: "genre" }, query: library ? { library } : {} } },
+      { params: { path: { field: "genre" }, query: library ? { libraryId: library } : {} } },
     ];
     const op = { path: apiPaths.workFieldValues, scope: { ids: [lib] } } as const;
     expect(matchesQuery(op, values(lib))).toBe(true);
@@ -223,7 +223,7 @@ describe("createCacheSync", () => {
   });
 
   it("records a play's news in place", () => {
-    createCacheSync(queryClient).apply({ kind: "updatePlay", playId: work, ended: true });
+    createCacheSync(queryClient).apply({ kind: "playEnded", playId: work });
     expect(queryClient.getQueryData(liveQueries.play(work).queryKey)).toEqual({ ended: true });
     expect(queryClient.getQueryData(liveQueries.play(other).queryKey)).toBeUndefined();
   });

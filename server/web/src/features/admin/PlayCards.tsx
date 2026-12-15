@@ -4,7 +4,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import { useStopPlay } from "@/api/playback";
-import type { ClientDevice, Play, PlayTrack, Track } from "@/api/schemas";
+import type { ActivePlay, ClientDevice, PlayTrack, Track } from "@/api/schemas";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { usePlatformName } from "@/components/deviceCode";
@@ -25,18 +25,18 @@ import { TranscodeDiagnostics } from "./TranscodeDiagnostics";
 // to the viewer.
 
 /** The play's source track a play track names. */
-function sourceOf(play: Play, track: PlayTrack): Track | undefined {
+function sourceOf(play: ActivePlay, track: PlayTrack): Track | undefined {
   return play.sourceTracks?.find((t) => t.id === track.trackId);
 }
 
 /** The tracks the play shows. */
-const selectedOf = (play: Play) => play.tracks.filter((t) => t.selected);
+const selectedOf = (play: ActivePlay) => play.tracks.filter((t) => t.selected);
 
 /**
  * The card's title and what follows it. A series has "S3 · E4", a film has
  * its year, and a book has its author.
  */
-function titleOf(play: Play): { title: string; detail?: string } {
+function titleOf(play: ActivePlay): { title: string; detail?: string } {
   const work = play.work;
   if (!work) return { title: play.title };
   const detail = work.episode ? episodeCode(work) : work.book ? work.book.authors[0]?.name : work.year?.toString();
@@ -44,7 +44,7 @@ function titleOf(play: Play): { title: string; detail?: string } {
 }
 
 /** The play's method, marking a video transcode on an accelerator: "Transcode (hw)". */
-function methodBadge(play: Play): string {
+function methodBadge(play: ActivePlay): string {
   const method = playMethod(play.tracks);
   if (!method) return "";
   const label = methodLabel(method);
@@ -52,7 +52,7 @@ function methodBadge(play: Play): string {
 }
 
 /** The first reason a track isn't played directly, for the card's hover line. */
-function mainReason(play: Play): string | undefined {
+function mainReason(play: ActivePlay): string | undefined {
   if (playMethod(play.tracks) === "directPlay") return undefined;
   const tracks = selectedOf(play);
   const d =
@@ -65,7 +65,7 @@ function mainReason(play: Play): string | undefined {
  * output, or else the source in full. A book's audio is described the same
  * way.
  */
-function streamOf(play: Play): string | undefined {
+function streamOf(play: ActivePlay): string | undefined {
   const video = selectedOf(play).find((t) => t.type === "video");
   if (video) {
     const parts = [labelOf(play, video), play.bitrateBps ? formatBitrate(play.bitrateBps) : undefined];
@@ -77,7 +77,7 @@ function streamOf(play: Play): string | undefined {
 }
 
 /** What a track is sent as: its output, or else its source in full. */
-function labelOf(play: Play, track: PlayTrack): string | undefined {
+function labelOf(play: ActivePlay, track: PlayTrack): string | undefined {
   const out = transcodeOutput(track);
   if (out) return output(out);
   const source = sourceOf(play, track);
@@ -85,7 +85,7 @@ function labelOf(play: Play, track: PlayTrack): string | undefined {
 }
 
 /** How far a transcode has encoded ahead of the viewer, if at all. */
-function aheadOf(play: Play): number | undefined {
+function aheadOf(play: ActivePlay): number | undefined {
   const encoded = play.transcode?.encodedMs;
   return encoded !== undefined && encoded > play.positionMs ? encoded - play.positionMs : undefined;
 }
@@ -106,7 +106,7 @@ function Avatar({ name }: { name: string }) {
  * The backdrop, or an episode's still, at 16:9. A book shows its square
  * cover over a blurred copy of itself.
  */
-function PlayArt({ play, width }: { play: Play; width: number }) {
+function PlayArt({ play, width }: { play: ActivePlay; width: number }) {
   const images = play.work?.images;
   const { title } = titleOf(play);
   const landscape = play.work?.episode ? (images?.still ?? images?.backdrop) : images?.backdrop;
@@ -134,7 +134,7 @@ const progressStyles = {
  * How much has played, and for a transcode how far it has encoded ahead.
  * It shows along the artwork's bottom edge or in the details.
  */
-function PlayProgress({ play, on }: { play: Play; on: keyof typeof progressStyles }) {
+function PlayProgress({ play, on }: { play: ActivePlay; on: keyof typeof progressStyles }) {
   const duration = play.durationMs ?? play.work?.durationMs;
   if (!duration) return null;
   const pct = (ms: number) => `${Math.min(100, Math.max(0, (ms / duration) * 100))}%`;
@@ -158,7 +158,7 @@ function PlayProgress({ play, on }: { play: Play; on: keyof typeof progressStyle
 }
 
 /** A play's card, which opens its details, with Stop in its corner. */
-function PlayCard({ play, onOpen }: { play: Play; onOpen: () => void }) {
+function PlayCard({ play, onOpen }: { play: ActivePlay; onOpen: () => void }) {
   const { t } = useLingui();
   const [stopping, setStopping] = useState(false);
   const { title } = titleOf(play);
@@ -180,7 +180,7 @@ function PlayCard({ play, onOpen }: { play: Play; onOpen: () => void }) {
 }
 
 type StopProps = {
-  play: Play;
+  play: ActivePlay;
   isOpen: boolean;
   onClose: () => void;
   /** Called after the server stopped the play, once the dialog has closed. */
@@ -209,7 +209,7 @@ function StopDialog({ play, isOpen, onClose, onStopped }: StopProps) {
   );
 }
 
-function StopForm({ play, onCancel, onStopped }: { play: Play; onCancel: () => void; onStopped: () => void }) {
+function StopForm({ play, onCancel, onStopped }: { play: ActivePlay; onCancel: () => void; onStopped: () => void }) {
   const { t } = useLingui();
   const stop = useStopPlay();
   const [message, setMessage] = useState("");
@@ -243,7 +243,7 @@ function StopForm({ play, onCancel, onStopped }: { play: Play; onCancel: () => v
   );
 }
 
-function CardButton({ play, onOpen }: { play: Play; onOpen: () => void }) {
+function CardButton({ play, onOpen }: { play: ActivePlay; onOpen: () => void }) {
   const { t } = useLingui();
   const { title, detail } = titleOf(play);
   const reason = mainReason(play);
@@ -305,7 +305,7 @@ function CardButton({ play, onOpen }: { play: Play; onOpen: () => void }) {
 }
 
 /** The details' thumbnail: the card's artwork, or a book's square cover. */
-function PlayThumb({ play }: { play: Play }) {
+function PlayThumb({ play }: { play: ActivePlay }) {
   const poster = play.work?.images?.poster;
   if (play.work?.kind === "book" && poster) {
     return (
@@ -326,7 +326,7 @@ function PlayThumb({ play }: { play: Play }) {
  * code and its own title. Otherwise it is what follows the title on the
  * card.
  */
-function aboutOf(play: Play): string | undefined {
+function aboutOf(play: ActivePlay): string | undefined {
   const work = play.work;
   return work?.episode ? [episodeCode(work), work.title].join(" · ") : titleOf(play).detail;
 }
@@ -406,7 +406,7 @@ function useBriefReason() {
  * Each track from its source to what's sent. It shows Same, or what the
  * track becomes, marked, with the reason under it.
  */
-function PlayTracks({ play }: { play: Play }) {
+function PlayTracks({ play }: { play: ActivePlay }) {
   const { t } = useLingui();
   const brief = useBriefReason();
   const names: Record<string, string> = { video: t`Video`, audio: t`Audio`, subtitle: t`Subtitles` };
@@ -480,7 +480,7 @@ type Stat = { label: string; value: string; detail?: string };
  * The transcoder's speed and how far ahead it is, and the bitrate with the
  * bandwidth available. Each shows when known.
  */
-function usePlayStats(play: Play): Stat[] {
+function usePlayStats(play: ActivePlay): Stat[] {
   const { t } = useLingui();
   const stats: Stat[] = [];
   const speed = play.transcode?.speed;
@@ -532,7 +532,7 @@ function Stats({ stats }: { stats: Stat[] }) {
  * method, each track from source to what's sent with the reason, the
  * transcoder and the bandwidth, the diagnostics, and Stop stream.
  */
-function PlayDetails({ play, onStopped }: { play: Play; onStopped: () => void }) {
+function PlayDetails({ play, onStopped }: { play: ActivePlay; onStopped: () => void }) {
   const { t } = useLingui();
   const [diagnostics, setDiagnostics] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -614,13 +614,13 @@ function PlayDetails({ play, onStopped }: { play: Play; onStopped: () => void })
   );
 }
 
-type Shown = { play: Play; leaving: boolean };
+type Shown = { play: ActivePlay; leaving: boolean };
 
 /** How long a card takes to leave, matching its duration-300 transition. */
 const leaveMs = 300;
 
 /** The cards shown. They are the current plays, and the plays that just ended, fading out where they were. */
-function merge(shown: Shown[], plays: Play[]): Shown[] {
+function merge(shown: Shown[], plays: ActivePlay[]): Shown[] {
   const now = new Map(plays.map((s) => [s.id, s]));
   const known = new Set(shown.map((s) => s.play.id));
   return [
@@ -632,7 +632,7 @@ function merge(shown: Shown[], plays: Play[]): Shown[] {
   ];
 }
 
-function useLeaving(plays: Play[]): Shown[] {
+function useLeaving(plays: ActivePlay[]): Shown[] {
   const [source, setSource] = useState(plays);
   const [shown, setShown] = useState<Shown[]>(() => merge([], plays));
   if (source !== plays) {
@@ -656,7 +656,7 @@ function useLeaving(plays: Play[]): Shown[] {
  * play's details beside the page. A play that ends fades out, and when
  * none are left, `empty` shows.
  */
-export function PlayCards({ plays, empty }: { plays: Play[]; empty: ReactNode }) {
+export function PlayCards({ plays, empty }: { plays: ActivePlay[]; empty: ReactNode }) {
   const shown = useLeaving(plays);
   const [openId, setOpenId] = useState<string>();
   const open = plays.find((s) => s.id === openId);

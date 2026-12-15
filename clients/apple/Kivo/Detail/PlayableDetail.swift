@@ -247,20 +247,16 @@ private struct TrackChoices: View {
     var body: some View {
         let audio = TrackPicker(
             kind: .audio,
-            tracks: version?.tracks.filter { $0.type == .audio } ?? [],
-            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) }),
-            automatic: version?.audioTrackId
+            work: work, version: version,
+            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) })
         )
         let subtitles = TrackPicker(
             kind: .subtitles,
-            tracks: version?.tracks.filter { $0.type == .subtitle } ?? [],
+            work: work, version: version,
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
-            automatic: version?.subtitleTrackId ?? SUBTITLES_OFF,
             search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
         )
-        let showsAudio = TrackPicker.shows(.audio, tracks: audio.tracks)
-        let showsSubtitles = TrackPicker.shows(.subtitles, tracks: subtitles.tracks, searchable: subtitles.search != nil)
-        if work.available, work.versions.count > 1 || showsAudio || showsSubtitles {
+        if work.available, work.versions.count > 1 || audio.shows || subtitles.shows {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: KivoTokens.spacing * 2) {
                     if work.versions.count > 1 {
@@ -272,10 +268,10 @@ private struct TrackChoices: View {
                             }
                         }
                     }
-                    if showsAudio {
+                    if audio.shows {
                         choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
                     }
-                    if showsSubtitles {
+                    if subtitles.shows {
                         choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value) { subtitles }
                     }
                 }

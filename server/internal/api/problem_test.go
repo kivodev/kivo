@@ -236,7 +236,7 @@ func TestEndpointProblems(t *testing.T) {
 		{"upload of no such type", func() *httptest.ResponseRecorder { return e.upload(e.heat.Work, "disc", pngOf(10, 15)) }, 400, "invalidRequest", "/type"},
 		{"upload of no image", func() *httptest.ResponseRecorder { return e.upload(e.heat.Work, "poster", []byte("not an image")) }, 400, "invalidRequest", "/file"},
 		{"delete a present file", func() *httptest.ResponseRecorder {
-			return e.do("DELETE", "/api/v1/files/"+e.heat.File.String(), e.adminToken, nil)
+			return e.do("DELETE", "/api/v1/missing-files/"+e.heat.File.String(), e.adminToken, nil)
 		}, 409, "fileStillPresent", ""},
 		{"run an Activity task", func() *httptest.ResponseRecorder {
 			return e.do("POST", "/api/v1/tasks/library-changes/run", e.adminToken, nil)

@@ -286,7 +286,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
     val off = stringResource(R.string.mobile_off)
 
     val sourceBps = version?.bitrateBps
-    val cap = play.limitBps
+    val cap = play.bitrateLimitBps
     val selectedQuality = Quality.of(play.quality).key
     val qualities = options.qualities.map { option ->
         val q = option.quality

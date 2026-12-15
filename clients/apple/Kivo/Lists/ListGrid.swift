@@ -40,7 +40,7 @@ struct ListGrid: View {
     /// The list as last read: its name changes, and a heading on Home only knows its first.
     private var current: WorkList? { server.lists.first { $0.id == list.id } }
     private var title: String { current?.name ?? list.name }
-    private var smart: WorkListSmart? { current?.smart }
+    private var smart: SmartListRules? { current?.smart }
     /// Why the first page couldn't be read, when the server refused it.
     private var failure: RequestProblem? { model.failed.flatMap { $0.isUnreachable ? nil : $0 } }
 

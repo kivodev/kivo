@@ -74,7 +74,7 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
         }
         add(Choice("played", stringResource(if (played) R.string.mark_unplayed else R.string.mark_played)))
         if (openList != null) add(Choice("removeFromList", stringResource(R.string.remove_from_list, openList.name)))
-        if (continueWatching) add(Choice("removeFromContinue", stringResource(R.string.remove_from_continue_watching)))
+        if (continueWatching) add(Choice("dismissResumeItem", stringResource(R.string.remove_from_continue_watching)))
         if (seriesId != null && (screen as? Screen.Work)?.id != seriesId) add(Choice("series", stringResource(R.string.go_to_series)))
         if (screen !is Screen.Library && libraryId != null) add(Choice("library", stringResource(R.string.go_to_library)))
     }
@@ -90,7 +90,7 @@ private fun WorkMenu(work: WorkSummary, continueWatching: Boolean, session: Serv
                 "fromStart" -> navigator.push(Screen.Player(work.id, fromStart = true))
                 "played" -> workActions.setPlayed(work.id, !played)
                 "removeFromList" -> openList?.let { list -> workActions.setOnList(list.id, work.id, on = false) }
-                "removeFromContinue" -> workActions.removeFromContinue(work.id)
+                "dismissResumeItem" -> workActions.dismissResumeItem(work.id)
                 "series" -> work.episode?.let { navigator.push(Screen.Work(it.seriesId, it)) }
                 "library" -> libraryId?.let { navigator.open(Screen.Library(it)) }
             }

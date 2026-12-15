@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.DownloadAvailability
+import watch.kivo.player.api.models.OfflineCopyAvailability
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -39,7 +39,7 @@ import kotlinx.serialization.encoding.*
 data class DownloadCheckResult (
 
     /* One per download asked about, in order. */
-    @SerialName(value = "items") @Required val items: kotlin.collections.List<DownloadAvailability>
+    @SerialName(value = "items") @Required val items: kotlin.collections.List<OfflineCopyAvailability>
 
 ) {
 

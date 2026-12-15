@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import type { WorkDetail, WorkSummary } from "@/api/schemas";
-import { useUpdateUserState, workQueries } from "@/api/works";
+import { useSetPlayed, workQueries } from "@/api/works";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
@@ -36,7 +36,7 @@ function seasonLabel(season: WorkSummary, specials: string): string {
  */
 export function SeriesDetail({ work }: Props) {
   const { t } = useLingui();
-  const update = useUpdateUserState();
+  const update = useSetPlayed();
   const setPlayed = (id: string, played: boolean) => update.mutate({ params: { path: { id } }, body: { played } });
   // The header shows at once, from the work. The seasons show as they
   // arrive.

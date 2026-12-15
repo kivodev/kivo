@@ -143,7 +143,7 @@ function EventText({ event }: { event: ActivityEvent }): ReactNode {
     );
   }
   if (task) {
-    const name = taskName({ id: task.task });
+    const name = taskName(task.taskId);
     const failed = formatCount(task.failedCount);
     return (
       <>
@@ -158,7 +158,7 @@ function EventText({ event }: { event: ActivityEvent }): ReactNode {
         {task.failedCount > 0 && (
           <>
             {" · "}
-            <Link to="/admin/tasks/$task" params={{ task: task.task }} className={`${rowLink} text-warning`}>
+            <Link to="/admin/tasks/$task" params={{ task: task.taskId }} className={`${rowLink} text-warning`}>
               <Trans>{failed} failed</Trans>
             </Link>
           </>

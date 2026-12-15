@@ -33,19 +33,23 @@ import kotlinx.serialization.encoding.*
  *
  * @param positionMs 
  * @param state What a client's player is doing.
+ * @param saveForSeries Supplied track choices to save for this series (audio or subtitle) when the viewer enables series preferences. Omitted or empty saves nothing. 
  * @param seekToFirstFrameMs After a seek, the time until the first frame showed.
  * @param bandwidthBps The client's measured download rate.
- * @param subtitleTrackId A subtitle track's `id`, or `off`: the one the client shows after switching without a new play (a choice with a `delivery` in `PlayStarted.tracks`). Absent while it shows the play's own. A switch is remembered for an episode's series, as a choice in `startPlay` is. 
- * @param audioTrackId The audio track the client plays after switching inside the file (a choice with delivery `file`). Absent while it plays the play's own. Remembered for an episode's series, as a subtitle switch is. 
+ * @param subtitleTrackId A subtitle track's `id`, or `off`: the one the client shows after switching without a new play (a choice with a `delivery` in `PlayStarted.tracks`). Absent while it shows the play's own. 
+ * @param audioTrackId The audio track the client plays after switching inside the file (a choice with delivery `file`). Absent while it plays the play's own. 
  */
 @Serializable
 
-data class PlayUpdate (
+data class PlayHeartbeat (
 
     @SerialName(value = "positionMs") @Required val positionMs: kotlin.Int,
 
     /* What a client's player is doing. */
     @SerialName(value = "state") @Required val state: kotlin.String,
+
+    /* Supplied track choices to save for this series (audio or subtitle) when the viewer enables series preferences. Omitted or empty saves nothing.  */
+    @SerialName(value = "saveForSeries") val saveForSeries: kotlin.collections.List<kotlin.String>? = null,
 
     /* After a seek, the time until the first frame showed. */
     @SerialName(value = "seekToFirstFrameMs") val seekToFirstFrameMs: kotlin.Int? = null,
@@ -53,10 +57,10 @@ data class PlayUpdate (
     /* The client's measured download rate. */
     @SerialName(value = "bandwidthBps") val bandwidthBps: kotlin.Long? = null,
 
-    /* A subtitle track's `id`, or `off`: the one the client shows after switching without a new play (a choice with a `delivery` in `PlayStarted.tracks`). Absent while it shows the play's own. A switch is remembered for an episode's series, as a choice in `startPlay` is.  */
+    /* A subtitle track's `id`, or `off`: the one the client shows after switching without a new play (a choice with a `delivery` in `PlayStarted.tracks`). Absent while it shows the play's own.  */
     @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null,
 
-    /* The audio track the client plays after switching inside the file (a choice with delivery `file`). Absent while it plays the play's own. Remembered for an episode's series, as a subtitle switch is.  */
+    /* The audio track the client plays after switching inside the file (a choice with delivery `file`). Absent while it plays the play's own.  */
     @SerialName(value = "audioTrackId") val audioTrackId: kotlin.String? = null
 
 ) {

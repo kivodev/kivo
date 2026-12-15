@@ -1,7 +1,7 @@
 package watch.kivo.player.core.caps
 
 import watch.kivo.player.api.models.AudioEntry
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.DolbyVisionEntry
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.SubtitleEntry
@@ -75,7 +75,7 @@ interface CapabilityProbe {
  * profile only, and a Dolby Vision video plays by its base layer where
  * HDR10 shows.
  */
-internal fun correct(measured: Measured): Capabilities {
+internal fun correct(measured: Measured): PlaybackCapabilities {
     val video = measured.video.filter { it.codec != "hevc" || it.accelerated != false }
     val delivery = deliveries(measured)
     val entries = video.map { it.codec }.distinct().map { codec ->
@@ -97,7 +97,7 @@ internal fun correct(measured: Measured): Capabilities {
             doviFallback = true.takeIf { hdr != null && "hdr10" in hdr },
         )
     }
-    return Capabilities(
+    return PlaybackCapabilities(
         video = entries,
         audio = emptyList(),
         subtitles = measured.subtitles,
@@ -117,7 +117,7 @@ internal fun deliveries(measured: Measured): List<String> = if (measured.hls) li
  * over it, as in picture-in-picture or on AirPlay: its subtitle entries
  * without `external`, and an entry with nothing left dropped.
  */
-internal fun withoutExternal(capabilities: Capabilities): Capabilities = capabilities.copy(
+internal fun withoutExternal(capabilities: PlaybackCapabilities): PlaybackCapabilities = capabilities.copy(
     subtitles = capabilities.subtitles.mapNotNull { entry ->
         entry.copy(delivery = entry.delivery - "external").takeIf { it.delivery.isNotEmpty() }
     },
@@ -136,7 +136,7 @@ internal class CapabilityReport(
     private var measured: Measured? = null
 
     /** The report; with [external] false, without subtitle files ([withoutExternal]). */
-    suspend fun report(external: Boolean = true): Capabilities {
+    suspend fun report(external: Boolean = true): PlaybackCapabilities {
         val measured = lock.withLock { measured ?: probe.measure().also { measured = it } }
         val audio: List<AudioEntry> = audioEntries(measured.audio, probe.audioSink(), audioSettings(), deliveries(measured))
         val report = correct(measured).copy(audio = audio)

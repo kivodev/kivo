@@ -642,6 +642,10 @@ msgstr "Show or movie"
 msgid "Warnings"
 msgstr "Warnings"
 
+#: src/features/admin/userFields.tsx
+msgid "{maxConcurrentPlays, plural, one {Up to # stream} other {Up to # streams}}"
+msgstr "{maxConcurrentPlays, plural, one {Up to # stream} other {Up to # streams}}"
+
 #: src/features/admin/TaskScreen.tsx
 #: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Failed"
@@ -2215,6 +2219,10 @@ msgstr "Edit {name}"
 msgid "not in the last"
 msgstr "not in the last"
 
+#: src/components/workLabels.ts
+msgid "Mark as unfinished"
+msgstr "Mark as unfinished"
+
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Choose a JPEG, PNG or WebP image."
 msgstr "Choose a JPEG, PNG or WebP image."
@@ -2637,10 +2645,6 @@ msgstr "Retry all"
 msgid "{count, plural, one {# show} other {# shows}}"
 msgstr "{count, plural, one {# show} other {# shows}}"
 
-#: src/components/TrackPicker.tsx
-msgid "Default ({plays})"
-msgstr "Default ({plays})"
-
 #. placeholder {0}: open.season?.unplayedCount ?? 0
 #: src/features/detail/SeriesDetail.tsx
 msgid "Mark {0} episodes as watched?"
@@ -2941,10 +2945,6 @@ msgstr "Debug"
 msgid "Hardware acceleration"
 msgstr "Hardware acceleration"
 
-#: src/components/TrackPicker.tsx
-msgid "Default"
-msgstr "Default"
-
 #: src/features/admin/AdminLayout.tsx
 #: src/features/admin/UserScreen.tsx
 #: src/features/history/HistoryScreen.tsx
@@ -2959,6 +2959,10 @@ msgstr "Full screen"
 #: src/features/admin/MissingFilesScreen.tsx
 msgid "Files that reappear are treated as new. Watch state is kept. Nothing on disk is deleted."
 msgstr "Files that reappear are treated as new. Watch state is kept. Nothing on disk is deleted."
+
+#: src/components/workLabels.ts
+msgid "Mark as finished"
+msgstr "Mark as finished"
 
 #: src/features/libraries/FoldersField.tsx
 msgid "Choose where this library's files are."
@@ -2975,10 +2979,6 @@ msgstr "30 days"
 #: src/features/admin/UserScreen.tsx
 msgid "Enable"
 msgstr "Enable"
-
-#: src/features/admin/userFields.tsx
-msgid "{maxStreams, plural, one {Up to # stream} other {Up to # streams}}"
-msgstr "{maxStreams, plural, one {Up to # stream} other {Up to # streams}}"
 
 #: src/features/browse/CountLine.tsx
 msgid "finished"
@@ -3231,6 +3231,7 @@ msgstr "Based on this device's audio output"
 msgid "Driver not found."
 msgstr "Driver not found."
 
+#: src/components/workLabels.ts
 #: src/features/browse/WorkCard.tsx
 #: src/features/detail/SeriesDetail.tsx
 #: src/features/detail/WatchToggles.tsx
@@ -3378,8 +3379,7 @@ msgstr " and "
 msgid "Testing accelerators…"
 msgstr "Testing accelerators…"
 
-#: src/features/browse/WorkCard.tsx
-#: src/features/detail/WatchToggles.tsx
+#: src/components/workLabels.ts
 msgid "Mark as unwatched"
 msgstr "Mark as unwatched"
 
@@ -3934,10 +3934,6 @@ msgstr "Couldn't sign out. {signOutProblem}"
 #: src/features/browse/CountLine.tsx
 msgid "Shortest"
 msgstr "Shortest"
-
-#: src/features/admin/ManageLibrariesScreen.tsx
-msgid "A folder can't be reached"
-msgstr "A folder can't be reached"
 
 #: src/features/player/UpNextCard.tsx
 msgid "Hide"

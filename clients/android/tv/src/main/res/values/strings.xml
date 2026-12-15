@@ -253,6 +253,7 @@
     <string name="subtitles_always">Always</string>
     <string name="subtitle_language">Subtitle language</string>
     <string name="subtitle_language_default">Server default</string>
+    <string name="reset_series_track">Clear the saved choice for this show</string>
     <string name="remember_tracks">Remember choices per show</string>
     <string name="autoplay_next">Play next episode automatically</string>
     <string name="no_libraries_yet">No libraries yet</string>

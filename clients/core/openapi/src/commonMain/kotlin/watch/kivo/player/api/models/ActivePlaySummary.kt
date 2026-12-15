@@ -29,20 +29,30 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * A download an app keeps.
+ * One of the user's plays, for the stream limit.
  *
+ * @param id A UUIDv7.
  * @param workId A UUIDv7.
- * @param versionId A UUIDv7.
+ * @param title 
+ * @param startedAt 
+ * @param clientName The name of the session or API key it was started by.
  */
 @Serializable
 
-data class DownloadRef (
+data class ActivePlaySummary (
+
+    /* A UUIDv7. */
+    @SerialName(value = "id") @Required val id: kotlin.String,
 
     /* A UUIDv7. */
     @SerialName(value = "workId") @Required val workId: kotlin.String,
 
-    /* A UUIDv7. */
-    @SerialName(value = "versionId") @Required val versionId: kotlin.String
+    @SerialName(value = "title") @Required val title: kotlin.String,
+
+    @SerialName(value = "startedAt") @Required val startedAt: kotlin.time.Instant,
+
+    /* The name of the session or API key it was started by. */
+    @SerialName(value = "clientName") val clientName: kotlin.String? = null
 
 ) {
 

@@ -67,7 +67,7 @@ import com.mmcdole.kivo.android.mobile.ui.roleName
 import com.mmcdole.kivo.android.mobile.ui.tapAndHold
 import watch.kivo.player.api.models.Credit
 import watch.kivo.player.api.models.ImageRef
-import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.LinkedTrailer
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
@@ -245,7 +245,7 @@ private fun EpisodeSkeleton() {
  * the system opens in the YouTube app if it's installed, else the browser.
  */
 @Composable
-internal fun TrailersRow(local: List<WorkSummary>, online: List<Trailer>, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
+internal fun TrailersRow(local: List<WorkSummary>, online: List<LinkedTrailer>, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
     val uris = LocalUriHandler.current
     Column(Modifier.padding(top = space(4)).testTag("trailers")) {
         Text(stringResource(R.string.mobile_trailers), Modifier.padding(horizontal = space(4), vertical = space(2)).semantics { heading() }, style = MaterialTheme.typography.titleMedium)

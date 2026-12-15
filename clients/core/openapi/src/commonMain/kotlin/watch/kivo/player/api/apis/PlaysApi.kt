@@ -24,10 +24,10 @@
 package watch.kivo.player.api.apis
 
 import watch.kivo.player.api.models.PlayCreate
-import watch.kivo.player.api.models.PlayFallback
+import watch.kivo.player.api.models.PlayFallbackRequest
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayStop
-import watch.kivo.player.api.models.PlayUpdate
 import watch.kivo.player.api.models.Problem
 
 import watch.kivo.player.api.infrastructure.*
@@ -63,15 +63,15 @@ open class PlaysApi : ApiClient {
      * Retry play as transcode
      * On connection loss, retry the same play first. Check it with a heartbeat and start a new play at the saved position on a 404. Sending &#x60;networkError&#x60; here ends the play and returns &#x60;409&#x60; with code &#x60;noFallback&#x60; unless the server&#39;s transcode job also failed.  Ends the failed play and starts a new one at &#x60;positionMs&#x60; with the same version and tracks, transcoding everything: nothing played directly or copied, and a selected subtitle burned in rather than drawn by the client. A video transcode that was on an accelerator is on the CPU. Each track&#39;s reason is &#x60;fallback&#x60; unless it already had one. The client plays the returned play, and asks once per play. When the failed play already transcoded everything on the CPU, it ends and there&#39;s nothing else to try: &#x60;409&#x60; with code &#x60;noFallback&#x60;. The new play can be refused as a start is.
      * @param id 
-     * @param playFallback 
+     * @param playFallbackRequest 
      * @return PlayStarted
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun fallbackPlay(id: kotlin.String, playFallback: PlayFallback): HttpResponse<PlayStarted> {
+    open suspend fun retryPlayWithTranscoding(id: kotlin.String, playFallbackRequest: PlayFallbackRequest): HttpResponse<PlayStarted> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
-        val localVariableBody = playFallback
+        val localVariableBody = playFallbackRequest
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
         val localVariableHeaders = mutableMapOf<String, String>()
@@ -79,6 +79,39 @@ open class PlaysApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.POST,
             "/api/v1/plays/{id}/fallback".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Send play heartbeat
+     * Report playback position and state every 10 seconds and on pause, seek or end. Include the download rate when measured. Send track IDs when switching during playback. Only include &#x60;saveForSeries&#x60; on the heartbeat reporting an explicit choice to remember for a series. Each one also keeps the play alive; a play with no heartbeat or media request for 2 minutes expires. Only the play&#39;s owner may send it. An unknown or expired play is &#x60;404&#x60;; the client starts a new one at its saved position. A play an admin stopped is &#x60;410&#x60; with code &#x60;playEnded&#x60; and the admin&#39;s &#x60;message&#x60;, for a while after; the client stops. 
+     * @param id 
+     * @param playHeartbeat 
+     * @return void
+     */
+    open suspend fun sendPlayHeartbeat(id: kotlin.String, playHeartbeat: PlayHeartbeat): HttpResponse<Unit> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = playHeartbeat
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PATCH,
+            "/api/v1/plays/{id}".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -145,39 +178,6 @@ open class PlaysApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.POST,
             "/api/v1/plays/{id}/stop".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Send play heartbeat
-     * Every 10 seconds, and on pause, seek and end: where playback is, whether it&#39;s playing, and the client&#39;s measured download rate. Each one also keeps the play alive; a play with no heartbeat or media request for 2 minutes expires. Only the play&#39;s owner may send it. An unknown or expired play is &#x60;404&#x60;; the client starts a new one at its saved position. A play an admin stopped is &#x60;410&#x60; with code &#x60;playEnded&#x60; and the admin&#39;s &#x60;message&#x60;, for a while after; the client stops. 
-     * @param id 
-     * @param playUpdate 
-     * @return void
-     */
-    open suspend fun updatePlay(id: kotlin.String, playUpdate: PlayUpdate): HttpResponse<Unit> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = playUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/plays/{id}".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

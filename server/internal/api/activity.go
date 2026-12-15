@@ -82,7 +82,7 @@ func activityEvent(e activity.Event) gen.ActivityEvent {
 			UserID: e.User, Username: e.Username, ChangedBy: opt(e.By), Address: opt(e.Address), CommandLine: opt(e.CommandLine),
 		}
 	case activity.TaskEnded:
-		out.Task = &gen.ActivityTask{Task: gen.TaskName(e.Task), Summary: opt(e.Summary), Error: opt(e.Error), FailedCount: e.Failed}
+		out.Task = &gen.ActivityTask{TaskID: gen.TaskID(e.Task), Summary: opt(e.Summary), Error: opt(e.Error), FailedCount: e.Failed}
 	case activity.ProblemRaised:
 		out.Problem = &gen.ActivityProblem{ID: e.Problem, Code: e.Code, Message: e.Message, Severity: gen.ProblemSeverity(e.Severity)}
 	}

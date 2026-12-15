@@ -5,11 +5,11 @@ import SwiftUI
 /// before it's opened, then its title. With no thumbnail the tile is bare,
 /// as the title is under it.
 public struct TrailerCard: View {
-    private let trailer: Trailer
+    private let trailer: LinkedTrailer
     private let width: CGFloat
     @Environment(\.kivoPalette) private var palette
 
-    public init(_ trailer: Trailer, width: CGFloat) {
+    public init(_ trailer: LinkedTrailer, width: CGFloat) {
         self.trailer = trailer
         self.width = width
     }

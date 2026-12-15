@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeRowChange
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -32,13 +32,14 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param items 
+ * @param items The rows, in the order wanted, each shown or hidden.
  */
 @Serializable
 
-data class HomeRowInfoList (
+data class HomeLayoutUpdate (
 
-    @SerialName(value = "items") @Required val items: kotlin.collections.List<HomeRowInfo>
+    /* The rows, in the order wanted, each shown or hidden. */
+    @SerialName(value = "items") @Required val items: kotlin.collections.List<HomeRowChange>
 
 ) {
 

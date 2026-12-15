@@ -227,7 +227,7 @@ func (h *identityHandlers) CreateDeviceCode(ctx context.Context, req gen.CreateD
 	query := url.Values{"code": {dl.Code}, "server": {h.settings.ServerID().String()}}
 	link := url.URL{Scheme: scheme, Host: r.host, Path: h.basePath + "/link", RawQuery: query.Encode()}
 	return gen.CreateDeviceCode201JSONResponse{
-		Code: dl.Code, Secret: dl.Secret, ExpiresAt: dl.Expires.UTC(), Interval: int(dl.Interval.Seconds()), LinkURL: link.String(),
+		Code: dl.Code, Secret: dl.Secret, ExpiresAt: dl.Expires.UTC(), PollIntervalSeconds: int(dl.Interval.Seconds()), LinkURL: link.String(),
 	}, nil
 }
 
@@ -278,7 +278,7 @@ func (h *identityHandlers) ListInvites(ctx context.Context, _ gen.ListInvitesReq
 
 func (h *identityHandlers) CreateInvite(ctx context.Context, req gen.CreateInviteRequestObject) (gen.CreateInviteResponseObject, error) {
 	b := req.Body
-	n := auth.NewInvite{Grants: parseGrants(b.Libraries), Expires: b.ExpiresAt}
+	n := auth.NewInvite{Grants: parseGrants(b.LibraryAccess), Expires: b.ExpiresAt}
 	if b.Limits != nil {
 		n.Limits = parseLimits(*b.Limits)
 	}
@@ -320,7 +320,7 @@ func (h *identityHandlers) AcceptInviteLink(ctx context.Context, req gen.AcceptI
 
 func invite(i auth.Invite) gen.Invite {
 	return gen.Invite{
-		ID: i.ID, Libraries: libraryAccess(i.Grants), Limits: userLimits(i.Limits),
+		ID: i.ID, LibraryAccess: libraryAccess(i.Grants), Limits: userLimits(i.Limits),
 		CreatedAt: i.Created.UTC(), ExpiresAt: i.Expires.UTC(),
 	}
 }

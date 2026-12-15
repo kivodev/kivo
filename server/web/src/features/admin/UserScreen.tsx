@@ -85,7 +85,7 @@ function UserSettings({ user, locked }: { user: User; locked: string | undefined
   const ratings = useSuspenseQuery(workQueries.contentRatings()).data.items;
   const { draft, edit, discard } = useDraft({
     username: user.username,
-    libraries: user.libraries,
+    libraryAccess: user.libraryAccess,
     admin: user.admin,
     limits: user.limits,
     parental: user.parental,
@@ -118,7 +118,7 @@ function UserSettings({ user, locked }: { user: User; locked: string | undefined
       <SaveForm
         isDirty={Object.keys(body).length > 0}
         isPending={update.isPending}
-        isSaveDisabled={!accessChosen(draft.libraries) || username === ""}
+        isSaveDisabled={!accessChosen(draft.libraryAccess) || username === ""}
         error={nameTaken ? null : update.error}
         onSave={() => (body.admin ? setConfirming(true) : save())}
         onDiscard={() => {
@@ -143,7 +143,7 @@ function UserSettings({ user, locked }: { user: User; locked: string | undefined
           </SettingsSection>
           <SettingsSection id="access" title={<Trans>Access</Trans>}>
             <SettingsCard>
-              <LibraryAccessRows value={draft.libraries} onChange={(libraries) => edit({ libraries })} />
+              <LibraryAccessRows value={draft.libraryAccess} onChange={(libraryAccess) => edit({ libraryAccess })} />
             </SettingsCard>
             <SettingsCard>
               <SettingsRow label={<Trans>Admin</Trans>} description={locked && user.admin ? locked : undefined}>

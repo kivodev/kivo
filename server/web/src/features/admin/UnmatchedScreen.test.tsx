@@ -84,10 +84,15 @@ describe("Unmatched", () => {
     expect(document.querySelectorAll('[data-part="unmatched-title"]')).toHaveLength(150);
     expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
     expect(sent("POST", "/works/query").map((r) => r.body)).toEqual([
-      { query: { kinds: ["movie", "series", "video", "book"] }, library: mockIds.movies, unmatched: true, limit: 100 },
       {
         query: { kinds: ["movie", "series", "video", "book"] },
-        library: mockIds.movies,
+        libraryId: mockIds.movies,
+        unmatched: true,
+        limit: 100,
+      },
+      {
+        query: { kinds: ["movie", "series", "video", "book"] },
+        libraryId: mockIds.movies,
         unmatched: true,
         limit: 100,
         offset: 100,

@@ -1,7 +1,7 @@
 package com.mmcdole.kivo.android.settings
 
 import com.mmcdole.kivo.android.main.tvLibraries
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
@@ -28,9 +28,9 @@ class SettingsTest {
 
     @Test
     fun movingARowPassesOverTheOnesTheTvDoesntList() {
-        val watching = HomeRowInfo("continueWatching", HomeRowKind.ContinueWatching, true)
-        val listening = HomeRowInfo("continueListening", HomeRowKind.ContinueListening, true)
-        val shows = HomeRowInfo("recentlyAdded:shows", HomeRowKind.RecentlyAdded, true, LibraryRef("shows", "Shows", LibraryKind.Shows))
+        val watching = HomeLayoutRow("continueWatching", HomeRowKind.ContinueWatching, true)
+        val listening = HomeLayoutRow("continueListening", HomeRowKind.ContinueListening, true)
+        val shows = HomeLayoutRow("recentlyAdded:shows", HomeRowKind.RecentlyAdded, true, LibraryRef("shows", "Shows", LibraryKind.Shows))
         val all = listOf(watching, listening, shows)
 
         assertEquals(listOf(shows, listening, watching), movedRow(all, tvHomeRows(all), "recentlyAdded:shows", -1))

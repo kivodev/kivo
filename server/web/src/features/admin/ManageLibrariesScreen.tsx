@@ -8,7 +8,7 @@ import {
   useDeleteLibrary,
   useRefreshLibraryMetadata,
   useScanAllLibraries,
-  useScanLibrary,
+  useStartLibraryScan,
   useStopLibraryScan,
 } from "@/api/libraries";
 import type { AdminLibrary as Library } from "@/api/schemas";
@@ -132,7 +132,7 @@ function LibraryRow({
   const navigate = useNavigate();
   const unmatched = library.unmatchedCount ?? 0;
   const missing = useQuery(fileQueries.missingCount(library.id)).data ?? 0;
-  const scan = useScanLibrary();
+  const scan = useStartLibraryScan();
   const stop = useStopLibraryScan();
   const refresh = useRefreshLibraryMetadata();
   const remove = useDeleteLibrary();
@@ -214,15 +214,11 @@ function LibraryRow({
       </div>
 
       <div className="mt-1.5 flex flex-col gap-1 pl-8 empty:hidden">
-        {(unreachable.length > 0 || status?.state === "unreachable") && (
+        {unreachable.length > 0 && (
           <p className="flex min-w-0 items-center gap-1.5 text-warning">
             <Icon name="alert" className="size-4 shrink-0" />
             <span className="truncate">
-              {unreachable.length > 0 ? (
-                <Trans>Can't reach {unreachable.join(", ")}</Trans>
-              ) : (
-                <Trans>A folder can't be reached</Trans>
-              )}
+              <Trans>Can't reach {unreachable.join(", ")}</Trans>
             </span>
           </p>
         )}

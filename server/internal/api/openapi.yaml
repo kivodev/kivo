@@ -4,15 +4,26 @@ info:
   version: 1.0.0
   summary: The Kivo media server's public API.
   description: |
-    The contract between the Kivo server and every client: the web app, the
-    Android TV app and third-party tools. It is long-lived; changes are
-    additive.
+    The contract shared by the Kivo server, its apps and third-party tools.
+    Pre-1.0 changes may require updating clients and servers together.
+
+    ## First playback
+
+    1. Sign in with `POST /api/v1/sessions` using `kind: app`. Send the returned
+       token as `Authorization: Bearer <token>` on subsequent API requests.
+    2. Choose a library from `GET /api/v1/libraries`. Pass its `id` as
+       `libraryId` to `POST /api/v1/works/query`.
+    3. Fetch `GET /api/v1/works/{id}` for a result. Pass its `id` as `workId`
+       and your player's capabilities to `POST /api/v1/plays`.
+    4. Resolve the returned media URL against the server's `/api/v1/` base.
+       Use the play ID for `PATCH /api/v1/plays/{id}` heartbeats. Send
+       `state: ended` with the final position when playback ends.
 
     ## Conventions
 
     1. **Paths.** Everything is under `/api/v1`, except `/healthz`. Segments are
        lowercase plural nouns, kebab-case when multiword (`/play-events`).
-       An ID in a path is `{id}`, or `{trackId}` and similar when nested.
+       An ID in a path is `{id}`, or `{workId}` for a work in a list.
        Actions on a resource are `POST /{resource}/{id}/{action}`, and
        actions on a whole collection `POST /{collection}/{action}`
        (`/downloads/check`, `/device-codes/poll`); no other path holds a
@@ -22,18 +33,18 @@ info:
        `Accepted` when it starts background work, `204` when there is
        nothing to return). `PATCH` edits with merge semantics, so only fields
        present change, and returns the updated resource, except a play's
-       heartbeat, which returns `204`. `DELETE` returns `204`. There is no
-       `PUT`.
-    3. **JSON.** Field names are camelCase. Every resource has `id`;
-       references are `<thing>Id` (`libraryId`, `workId`). Kind fields
-       (`kind`, `type`, `state` and the like) are open strings with documented
-       values, never closed enums: clients skip values they don't know.
+       heartbeat, which returns `204`. `DELETE` returns `204` on completion
+       or `202` for background library removal. There is no `PUT`.
+    3. **JSON.** Field names are lowerCamelCase. Resources use `id`;
+       references use `<thing>Id` (`libraryId`, `workId`). An `enum` is closed.
+       For open strings, `x-extensible-enum` lists the values known today.
+       Accept new values in responses and follow the field's fallback rules.
+       In requests, send only values supported by the target server.
        Kind-specific data is nested under the kind's name
        (`episode: {seasonNumber, number, airDate}`). Absent optional fields
        are omitted, never null. Documented string values are camelCase
-       (`directPlay`, `inProgress`), except task names, which are the
-       server's own, and quality names (`4k`, `1080p`), which are names,
-       not words.
+       (`directPlay`, `inProgress`). Task IDs are URL slugs. Resolution
+       values follow familiar display names (`4k`, `1080p`).
     4. **Units.** Times are RFC 3339 UTC strings named `…At`. Durations and
        positions are integer milliseconds named `…Ms`, on the version's
        timeline for playback. Bitrates are bits per second named `…Bps`.
@@ -55,7 +66,7 @@ info:
        plays, folders, artwork choices and matches). Filters are plain
        query parameters, repeated for several values, a range as its
        `From` and `To`.
-    6. **Errors.** Every non-2xx response is `application/problem+json`
+    6. **Errors.** HTTP errors (4xx and 5xx) use `application/problem+json`
        (RFC 9457) with a stable `code` and the `requestId`. Clients translate
        codes; `detail` is for logs. Something the caller may not see is `404`,
        the same as something that doesn't exist. A request body over 1 MB
@@ -123,7 +134,7 @@ info:
     need a same-origin `Origin` header. An app signs in with
     `POST /api/v1/sessions` and a password, or by linking: it creates a
     code with `POST /api/v1/device-codes`, shows the code and `linkUrl`,
-    and polls `POST /api/v1/device-codes/poll` every `interval` seconds
+    and polls `POST /api/v1/device-codes/poll` every `pollIntervalSeconds` seconds
     until a signed-in user approves or denies the code. A browser can link
     the same way, as a `browser` link. A `401`, or the live-events socket
     closing with 4401, means the session was signed out. Scripts and other
@@ -194,7 +205,7 @@ tags:
   - name: files
     description: Media files, for Show files and the Missing files list.
   - name: tasks
-    description: Background work, for the Tasks page.
+    description: Scheduled and on-demand background work.
   - name: plays
     description: Starting and controlling playback.
   - name: history
@@ -315,8 +326,8 @@ paths:
 
   /api/v1/settings:
     get:
-      operationId: getSettings
-      summary: Get settings
+      operationId: getServerSettings
+      summary: Get server settings
       description: The server's settings.
       tags: [setup]
       x-kivo-access: admin
@@ -325,13 +336,13 @@ paths:
           description: The current settings.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/Settings"}
+              schema: {$ref: "#/components/schemas/ServerSettings"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         default: {$ref: "#/components/responses/Error"}
     patch:
-      operationId: updateSettings
-      summary: Update settings
+      operationId: updateServerSettings
+      summary: Update server settings
       description: Changes the server's settings.
       tags: [setup]
       x-kivo-access: admin
@@ -339,13 +350,13 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/SettingsUpdate"}
+            schema: {$ref: "#/components/schemas/ServerSettingsUpdate"}
       responses:
         "200":
           description: The updated settings.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/Settings"}
+              schema: {$ref: "#/components/schemas/ServerSettings"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -468,6 +479,12 @@ paths:
         content:
           application/json:
             schema: {$ref: "#/components/schemas/SessionCreate"}
+            example:
+              username: alex
+              password: example-only
+              kind: app
+              name: Living Room
+              clientId: '019d6101-f948-7334-a6cd-000000000072'
       responses:
         "201":
           description: Signed in.
@@ -476,6 +493,15 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Session"}
+              example:
+                id: '019d6101-f948-7334-a6cd-000000000070'
+                kind: app
+                name: Living Room
+                createdAt: '2026-04-05T18:00:00Z'
+                lastUsedAt: '2026-04-05T18:00:00Z'
+                current: true
+                token: example-token
+                serverKey: BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "429": {$ref: "#/components/responses/TooManyRequests"}
@@ -635,7 +661,7 @@ paths:
       summary: Start device sign-in
       description: |
         The device shows `code` and `linkUrl` (with a QR code of `linkUrl`),
-        and polls with `secret` every `interval` seconds until a signed-in
+        and polls with `secret` every `pollIntervalSeconds` seconds until a signed-in
         user approves or denies the code. The code is 6 characters, works
         once and expires after 5 minutes; create another for a new one. Too
         many codes pending from one address, or one IPv6 /64, is `429` with
@@ -863,11 +889,9 @@ paths:
       summary: Update current user
       description: |
         Changes the caller's preferences.
-        Every client of the user gets the change: playback applies the
-        languages, subtitle mode and `rememberTracks` to the next play, and
-        `libraries` orders the library list, and Recently Added on a Home
-        that isn't arranged. A library the user doesn't see, or one listed
-        twice, is `400`.
+        Playback preferences apply to the next play. `libraryLayout`
+        sets order and pinning for libraries the caller can already see.
+        It cannot grant access. Duplicate or inaccessible libraries return `400`.
       tags: [users]
       x-kivo-access: viewer
       requestBody:
@@ -933,7 +957,7 @@ paths:
       summary: Update user
       description: |
         Changes a user's username, access, limits, admin or disabled state.
-        `libraries`, `limits` and `parental` each replace the user's
+        `libraryAccess`, `limits` and `parental` each replace the user's
         whole setting. A username in use, compared ignoring case, is `409`
         with code `nameTaken`; the user's sessions keep working.
         Disabling a user signs it out everywhere at once.
@@ -1120,7 +1144,7 @@ paths:
       summary: List libraries
       description: |
         The libraries the user may see, in its own order.
-        The libraries the user placed (`libraries` in
+        The libraries the user placed (`libraryLayout` in
         `CurrentUserUpdate`), then any others A to Z by name.
       tags: [libraries]
       x-kivo-access: viewer
@@ -1130,6 +1154,13 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/LibraryList"}
+              example:
+                items:
+                  - id: 019d6101-f948-7334-a6cd-000000000002
+                    name: Movies
+                    kind: movies
+                    workCount: 1
+                    pinned: true
         "401": {$ref: "#/components/responses/Unauthorized"}
         default: {$ref: "#/components/responses/Error"}
     post:
@@ -1216,7 +1247,7 @@ paths:
       x-kivo-access: admin
       responses:
         "202":
-          description: Asked for.
+          description: Accepted for background processing.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Accepted"}
@@ -1309,8 +1340,8 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     post:
-      operationId: scanLibrary
-      summary: Scan library
+      operationId: startLibraryScan
+      summary: Start a library scan
       description: Asks for a scan of every folder. Progress arrives in `Library.scan`; `tasksChanged` events say when it moved.
       tags: [libraries]
       x-kivo-access: admin
@@ -1318,12 +1349,15 @@ paths:
         content:
           application/json:
             schema: {$ref: "#/components/schemas/ScanRequest"}
+            example:
+              rescanUnchangedDirectories: false
       responses:
         "202":
-          description: Asked for.
+          description: Accepted for background processing.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Accepted"}
+              example: {}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -1367,7 +1401,7 @@ paths:
       x-kivo-access: admin
       responses:
         "202":
-          description: Asked for.
+          description: Accepted for background processing.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Accepted"}
@@ -1405,8 +1439,8 @@ paths:
 
   /api/v1/home/rows:
     get:
-      operationId: listHomeRows
-      summary: List Home rows
+      operationId: getHomeLayout
+      summary: Get the Home layout
       description: |
         Every row of the user's Home, in order, shown or not, including
         rows with no works. For the Home & Libraries editor.
@@ -1417,17 +1451,17 @@ paths:
           description: The layout.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/HomeRowInfoList"}
+              schema: {$ref: "#/components/schemas/HomeLayout"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         default: {$ref: "#/components/responses/Error"}
     patch:
-      operationId: updateHomeRows
+      operationId: updateHomeLayout
       summary: Change the Home layout
       description: |
         Places the listed rows first, in the order given. A row left out
         keeps whether it's shown and follows the listed rows. A well-formed
-        `id` of a row that no longer exists is ignored; a malformed or
-        repeated `id` is `400`. A Home once changed here is arranged: a new
+        `rowId` of a row that no longer exists is ignored; a malformed or
+        repeated `rowId` is `400`. A Home once changed here is arranged: a new
         library's Recently Added row joins the end shown, and a row of a
         new built-in kind joins off. A `homeChanged` event tells the user's
         clients.
@@ -1437,20 +1471,20 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/HomeRowsUpdate"}
+            schema: {$ref: "#/components/schemas/HomeLayoutUpdate"}
       responses:
         "200":
           description: The layout.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/HomeRowInfoList"}
+              schema: {$ref: "#/components/schemas/HomeLayout"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         default: {$ref: "#/components/responses/Error"}
 
   /api/v1/home/rows/reset:
     post:
-      operationId: resetHomeRows
+      operationId: resetHomeLayout
       summary: Reset the Home layout
       description: |
         Forgets the user's order and hidden rows, so Home returns to the
@@ -1464,7 +1498,7 @@ paths:
           description: The layout.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/HomeRowInfoList"}
+              schema: {$ref: "#/components/schemas/HomeLayout"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         default: {$ref: "#/components/responses/Error"}
 
@@ -1478,14 +1512,14 @@ paths:
       parameters:
         - name: previews
           in: query
-          description: Fill each list's `items` and count each smart list by running its rules; without it a smart list's `workCount` is omitted.
+          description: Fill each list's `previewWorks` and count each smart list by running its rules; without it a smart list's `workCount` is omitted.
           schema: {type: boolean}
       responses:
         "200":
           description: The lists.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/WorkListList"}
+              schema: {$ref: "#/components/schemas/WorkLists"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         default: {$ref: "#/components/responses/Error"}
     post:
@@ -1583,8 +1617,8 @@ paths:
     parameters:
       - {name: id, in: path, required: true, schema: {$ref: "#/components/schemas/ID"}}
     get:
-      operationId: listListWorks
-      summary: List a list's works
+      operationId: listWorksInList
+      summary: List works in a list
       description: |
         A list's works the user sees: a manual list's in its `sort`, or in
         the `sort` asked for, a smart list's as its rules select them. With
@@ -1604,9 +1638,8 @@ paths:
         - name: sort
           in: query
           description: |
-            Lists a manual list's works in this order, whatever its own
-            `sort`: `custom` is what a screen that moves them shows. A
-            smart list ignores it.
+            Overrides the sort order for a manual list. Use `custom` for the
+            order set by the user. Smart lists ignore this parameter.
           schema: {$ref: "#/components/schemas/ListSort"}
         - {$ref: "#/components/parameters/Offset"}
         - {$ref: "#/components/parameters/Limit"}
@@ -1621,7 +1654,7 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
     post:
-      operationId: addListWork
+      operationId: addWorkToList
       summary: Add a work to a list
       description: |
         A smart list's works come from its rules: `409` with code
@@ -1646,13 +1679,13 @@ paths:
     parameters:
       - {name: id, in: path, required: true, schema: {$ref: "#/components/schemas/ID"}}
     post:
-      operationId: moveListWorks
+      operationId: moveWorksInList
       summary: Move works in a list's custom order
       description: |
-        Puts `workIds`, in the order given, just after the work `after` in
-        a manual list's custom order, or first without `after`, and sets
+        Puts `workIds`, in the order given, just after the work `afterWorkId` in
+        a manual list's custom order, or first without `afterWorkId`, and sets
         the list's `sort` to `custom`. A work that isn't in the list is
-        skipped, so repeating a move changes nothing. `after` must be in the
+        skipped, so repeating a move changes nothing. `afterWorkId` must be in the
         list and not among `workIds`: `400` otherwise. A smart list's rules
         order it: `409` with code `conflict`. A `listsChanged` event tells
         the user's clients.
@@ -1662,7 +1695,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/ListMove"}
+            schema: {$ref: "#/components/schemas/ListReorder"}
       responses:
         "204": {description: Moved.}
         "400": {$ref: "#/components/responses/BadRequest"}
@@ -1676,7 +1709,7 @@ paths:
       - {name: id, in: path, required: true, schema: {$ref: "#/components/schemas/ID"}}
       - {name: workId, in: path, required: true, schema: {$ref: "#/components/schemas/ID"}}
     delete:
-      operationId: removeListWork
+      operationId: removeWorkFromList
       summary: Remove a work from a list
       description: |
         A smart list's works come from its rules: `409` with code
@@ -1733,7 +1766,7 @@ paths:
         a JSON pointer per problem, such as
         `/query/where/groups/0/rules/2/op`.
 
-        With `library`, the query is read in that library alone, which is
+        With `libraryId`, the query is read in that library alone, which is
         how a library's grid is read: the query's kind is the library's
         top-level one (`movie` in a movies library, `series` in a shows
         library, `video` in a videos library, `book` in an audiobooks
@@ -1748,12 +1781,36 @@ paths:
         content:
           application/json:
             schema: {$ref: "#/components/schemas/WorkQueryRequest"}
+            example:
+              libraryId: '019d6101-f948-7334-a6cd-000000000002'
+              query:
+                kinds:
+                - movie
+              limit: 20
       responses:
         "200":
           description: A page of summaries.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/WorkSummaryPage"}
+              example:
+                items:
+                - addedAt: '2026-04-05T18:00:00Z'
+                  available: true
+                  durationMs: 7200000
+                  id: '019d6101-f948-7334-a6cd-000000000001'
+                  images: {}
+                  kind: movie
+                  libraryId: '019d6101-f948-7334-a6cd-000000000002'
+                  matchState: matched
+                  title: Heatwave
+                  userState:
+                    played: false
+                  year: 1995
+                letters:
+                - letter: H
+                  offset: 0
+                total: 1
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -1785,10 +1842,10 @@ paths:
         of them. A malformed ID in `ids` is `400`. A field with no values
         to choose from returns none.
 
-        With `library`, they are every value the library's top-level
+        With `libraryId`, they are every value the library's top-level
         items the caller can see have, which is what its grid's filters
         offer: `genre` by name, `year` oldest first (it has values only
-        with `library`), `contentRating` in
+        with `libraryId`), `contentRating` in
         the order `listContentRatings` gives for the library's country and
         then any others youngest first, `resolution` largest first,
         `dynamicRange` with `hdr` first, and `narrator` by name. A library
@@ -1799,7 +1856,7 @@ paths:
       parameters:
         - {name: field, in: path, required: true, schema: {type: string}}
         - {name: q, in: query, schema: {type: string}}
-        - name: library
+        - name: libraryId
           in: query
           description: Only the values of this library's top-level items.
           schema: {$ref: "#/components/schemas/ID"}
@@ -1826,8 +1883,7 @@ paths:
       operationId: getWork
       summary: Get work
       description: |
-        Backs a work's detail page. Versions in libraries the user can't see
-        are left out.
+        Returns the work and its versions in libraries the caller can access.
       tags: [works]
       x-kivo-access: cast
       responses:
@@ -1836,6 +1892,78 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/WorkDetail"}
+              example:
+                addedAt: '2026-04-05T18:00:00Z'
+                available: true
+                durationMs: 7200000
+                id: '019d6101-f948-7334-a6cd-000000000001'
+                images: {}
+                kind: movie
+                libraryId: '019d6101-f948-7334-a6cd-000000000002'
+                matchState: matched
+                title: Heatwave
+                userState:
+                  played: false
+                year: 1995
+                collections: []
+                credits: []
+                externalIds: []
+                extras: []
+                genres: []
+                rememberSeriesTracks: false
+                savedSeriesTracks: []
+                listIds: []
+                lockedFields: []
+                sortTitle: Heatwave
+                studios: []
+                versions:
+                - audioTrackId: '019d6101-f948-7334-a6cd-000000000014'
+                  available: true
+                  bitrateBps: 8000000
+                  chapterCount: 0
+                  container: mov,mp4,m4a,3gp,3g2,mj2
+                  durationMs: 7200000
+                  id: '019d6101-f948-7334-a6cd-000000000015'
+                  libraryId: '019d6101-f948-7334-a6cd-000000000002'
+                  name: 1080p
+                  parts:
+                  - durationMs: 7200000
+                    fileId: '019d6101-f948-7334-a6cd-000000000016'
+                    name: Heatwave (1995) 1.mp4
+                    sizeBytes: 1073741824
+                  resolution: 1080p
+                  sizeBytes: 1073741824
+                  tracks:
+                  - codec: h264
+                    default: false
+                    fullName: H.264 High 1080p
+                    id: '019d6101-f948-7334-a6cd-000000000017'
+                    name: H.264 1080p
+                    type: video
+                    video:
+                      height: 1080
+                      profile: High
+                      resolution: 1080p
+                      width: 1920
+                  - audio:
+                      channels: 2
+                    codec: aac
+                    default: true
+                    fullName: Unknown language · AAC Stereo · Default
+                    id: '019d6101-f948-7334-a6cd-000000000014'
+                    name: Unknown language · Stereo
+                    type: audio
+                  - id: '019d6101-f948-7334-a6cd-000000000018'
+                    type: audio
+                    name: Spanish · Stereo
+                    fullName: Spanish · AAC Stereo
+                    codec: aac
+                    language: es
+                    default: false
+                    audio:
+                      channels: 2
+                  workIds:
+                  - '019d6101-f948-7334-a6cd-000000000001'
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
@@ -1890,15 +2018,35 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     patch:
-      operationId: updateWorkUserState
-      summary: Update user state
+      operationId: setPlayed
+      summary: Mark a work played or unplayed
       description: |
-        Marks a work played or unplayed, or reports an
-        offline position.
-        For the caller. Marking a series or season played or
-        unplayed applies to each of its episodes; marking unplayed clears the
-        resume position.
+        Clears the resume position. Marking a series or season applies to each episode.
+      tags: [works]
+      x-kivo-access: viewer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/PlayedUpdate"}
+      responses:
+        "200":
+          description: The work's state for this user.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/WorkUserState"}
+        "400": {$ref: "#/components/responses/BadRequest"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
 
+  /api/v1/works/{id}/offline-progress:
+    parameters:
+      - {$ref: "#/components/parameters/ID"}
+    post:
+      operationId: reportOfflineProgress
+      summary: Report progress from an offline copy
+      description: |
         `positionMs`, `playedAt` and `versionId` report where a download was
         played to with no server contact, from the app's progress outbox.
         The position is applied only when `playedAt` is newer than the work's last
@@ -1912,13 +2060,22 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/UserStateUpdate"}
+            schema: {$ref: "#/components/schemas/OfflineProgress"}
+            example:
+              versionId: '019d6101-f948-7334-a6cd-000000000015'
+              positionMs: 90500
+              playedAt: '2026-04-05T18:00:00Z'
       responses:
         "200":
           description: The work's state for this user.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/UserState"}
+              schema: {$ref: "#/components/schemas/WorkUserState"}
+              example:
+                played: false
+                versionId: '019d6101-f948-7334-a6cd-000000000015'
+                positionMs: 90500
+                lastPlayedAt: '2026-04-05T18:00:00Z'
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -1928,26 +2085,32 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     patch:
-      operationId: updateWorkTracks
+      operationId: updateSeriesTrackPreferences
       summary: Choose tracks for a series
       description: |
-        Sets the caller's audio and subtitle choice for an episode's
-        series, which every episode's play then starts with when its
-        request chooses no tracks, as choosing tracks for a play does
-        (`remembersTracks`). The choice is kept by language and kind, so
-        it applies to every version and file. A track must be one of the
-        episode's versions' (`400` otherwise). `default` forgets that part
-        of the choice, so plays go back to the caller's preferences for
-        it; forgetting both forgets the series' choice. A part not sent
-        stays as it is. A work that isn't an episode is `404`, and `409`
-        when the caller's `rememberTracks` is off.
+        Save audio or subtitle preferences for the episode's series. Supply
+        a track ID from one of this episode's versions. The server remembers
+        the language and subtitle kind so the choice works across episodes.
+        Use `off` to keep subtitles off or `automatic` to clear a preference.
+        Omit a field to leave it unchanged. The response includes the newly
+        resolved tracks and the preferences still saved for the series.
+
+        An invalid track returns `400`, a work other than an episode returns
+        `404`, and disabled `rememberSeriesTracks` returns `409`.
       tags: [works]
       x-kivo-access: viewer
       requestBody:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/TracksUpdate"}
+            schema: {$ref: "#/components/schemas/SeriesTrackPreferencesUpdate"}
+            examples:
+              resetAudio:
+                summary: Restore automatic audio and keep the subtitle preference
+                value: {audioTrackId: automatic}
+              keepSubtitlesOff:
+                summary: Remember subtitles off for the series
+                value: {subtitleTrackId: "off"}
       responses:
         "200":
           description: The episode's detail, with the tracks its plays now start with.
@@ -1960,12 +2123,12 @@ paths:
         "409": {$ref: "#/components/responses/Conflict"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/works/{id}/user-state/remove-from-continue:
+  /api/v1/works/{id}/user-state/dismiss:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     post:
-      operationId: removeFromContinue
-      summary: Remove from Continue Watching
+      operationId: dismissResumeItem
+      summary: Dismiss a work from Continue Watching or Continue Listening
       description: |
         Takes the work out of the caller's Continue Watching or Continue
         Listening row on Home. The position and played state are kept. An
@@ -1984,8 +2147,8 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     get:
-      operationId: listWorkMatches
-      summary: Search matches
+      operationId: listMatchCandidates
+      summary: List match candidates
       description: |
         The provider search behind Fix match and a book's Match.
         Searches the providers for the work's kind (movies for a movie,
@@ -2051,7 +2214,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/FixMatchRequest"}
+            schema: {$ref: "#/components/schemas/MatchSelection"}
       responses:
         "200":
           description: The matched work.
@@ -2107,7 +2270,7 @@ paths:
       x-kivo-access: admin
       responses:
         "202":
-          description: Asked for.
+          description: Accepted for background processing.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Accepted"}
@@ -2120,8 +2283,8 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     get:
-      operationId: listWorkArtwork
-      summary: List artwork
+      operationId: listArtworkChoices
+      summary: List artwork choices
       description: |
         Artwork to choose from.
         Per type, the work's current artwork first (`selected`, shown through
@@ -2182,7 +2345,7 @@ paths:
       operationId: selectWorkArtwork
       summary: Select artwork
       description: |
-        Fetches a provider image listed by `listWorkArtwork` and makes it the
+        Fetches a provider image listed by `listArtworkChoices` and makes it the
         work's artwork of its type, re-encoded like any artwork. Refreshes
         keep it.
       tags: [works]
@@ -2326,8 +2489,8 @@ paths:
 
   /api/v1/search:
     get:
-      operationId: searchWorks
-      summary: Search works
+      operationId: searchCatalog
+      summary: Search the catalog
       description: |
         Searches works, people and collections across the libraries the user
         sees.
@@ -2387,25 +2550,18 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/files:
+  /api/v1/missing-files:
     get:
-      operationId: listFiles
+      operationId: listMissingFiles
       summary: List missing files
       description: |
         Backs the Missing files list.
-        Files that are gone, newest missing first, each with its title, of
+        Missing files, newest missing first, each with its title, of
         every library or with `libraryId` one. A feed, read in order by
         `after`.
       tags: [files]
       x-kivo-access: admin
       parameters:
-        - name: status
-          in: query
-          required: true
-          description: The files to list; only `gone`.
-          schema:
-            type: string
-            enum: [gone]
         - name: libraryId
           in: query
           schema: {$ref: "#/components/schemas/ID"}
@@ -2423,22 +2579,15 @@ paths:
         default: {$ref: "#/components/responses/Error"}
 
     delete:
-      operationId: deleteMissingFiles
-      summary: Delete missing files
+      operationId: forgetMissingFiles
+      summary: Forget missing files
       description: |
-        Forgets every gone file and its versions, or with `libraryId` one
-        library's, as `DELETE /api/v1/files/{id}` does one. Works and watch
+        Forgets every missing file and its versions, or with `libraryId` one
+        library's, as `DELETE /api/v1/missing-files/{id}` does one. Works and watch
         state stay; the disk is never touched.
       tags: [files]
       x-kivo-access: admin
       parameters:
-        - name: status
-          in: query
-          required: true
-          description: The files to delete; only `gone`.
-          schema:
-            type: string
-            enum: [gone]
         - name: libraryId
           in: query
           schema: {$ref: "#/components/schemas/ID"}
@@ -2450,14 +2599,14 @@ paths:
         "403": {$ref: "#/components/responses/Forbidden"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/files/{id}:
+  /api/v1/missing-files/{id}:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     delete:
-      operationId: deleteFile
-      summary: Delete missing file
+      operationId: forgetMissingFile
+      summary: Forget missing file
       description: |
-        Forgets a gone file and its version, instead of waiting out the 30
+        Forgets a missing file and its version, instead of waiting out the 30
         days. Works and watch state stay. Never touches the disk; a file
         that's present is `409`.
       tags: [files]
@@ -2475,8 +2624,8 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     get:
-      operationId: listFileSubtitleResults
-      summary: Search subtitles
+      operationId: searchFileSubtitles
+      summary: Search for subtitles for a file
       description: |
         Searches by the file's hash and its work's IDs, for any user who
         can see the file. Best first: those made for this exact file, then
@@ -2549,11 +2698,13 @@ paths:
 
   /api/v1/tasks:
     get:
-      operationId: listTasks
-      summary: List tasks
+      operationId: getTaskOverview
+      summary: Get scheduled tasks and on-demand requests
       description: |
         Scheduled tasks with their last and next runs, plus current
-        on-demand work grouped by task or by library for scans.
+        on-demand work grouped by task or by library for scans. The example
+        shows a single library scan alongside its idle scheduled task.
+        Other tasks are omitted for brevity.
       tags: [tasks]
       x-kivo-access: admin
       responses:
@@ -2561,14 +2712,32 @@ paths:
           description: The tasks.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/TaskList"}
+              schema: {$ref: "#/components/schemas/TaskOverview"}
+              example:
+                scheduled:
+                - id: scan-libraries
+                  section: library
+                  nightly: true
+                  pendingCount: 0
+                  running: false
+                  stoppable: false
+                onDemand:
+                - taskId: scan-libraries
+                  libraryId: '019d6101-f948-7334-a6cd-000000000002'
+                  libraryName: Movies
+                  itemCount: 1
+                  progress:
+                    step: probe
+                    done: 12
+                    total: 40
+                  stoppable: true
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/tasks/{task}/run:
+  /api/v1/tasks/{id}/run:
     parameters:
-      - {$ref: "#/components/parameters/TaskID"}
+      - {$ref: "#/components/parameters/TaskPath"}
     post:
       operationId: runTask
       summary: Run task
@@ -2587,9 +2756,9 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/tasks/{task}/stop:
+  /api/v1/tasks/{id}/stop:
     parameters:
-      - {$ref: "#/components/parameters/TaskID"}
+      - {$ref: "#/components/parameters/TaskPath"}
     post:
       operationId: stopTask
       summary: Stop task
@@ -2617,9 +2786,9 @@ paths:
         "409": {$ref: "#/components/responses/Conflict"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/tasks/{task}/failures:
+  /api/v1/tasks/{id}/failures:
     parameters:
-      - {$ref: "#/components/parameters/TaskID"}
+      - {$ref: "#/components/parameters/TaskPath"}
     get:
       operationId: listTaskFailures
       summary: List task failures
@@ -2640,11 +2809,11 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
-  /api/v1/tasks/{task}/retry:
+  /api/v1/tasks/{id}/retry:
     parameters:
-      - {$ref: "#/components/parameters/TaskID"}
+      - {$ref: "#/components/parameters/TaskPath"}
     post:
-      operationId: retryTask
+      operationId: retryFailedItems
       summary: Retry failed items
       description: |
         Forgets the failures of the items named, or of every one when none
@@ -2657,7 +2826,7 @@ paths:
             schema: {$ref: "#/components/schemas/TaskRetry"}
       responses:
         "204":
-          description: Asked for.
+          description: Accepted for background processing.
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -2703,8 +2872,8 @@ paths:
 
   /api/v1/users/me/play-events:
     get:
-      operationId: listCurrentUserPlayEvents
-      summary: List own watch history
+      operationId: listCurrentUserPlaybackHistory
+      summary: List your playback history
       description: |
         The caller's plays, newest first, 50 a page by default. A play of a
         work the user can't see now is left out.
@@ -2721,15 +2890,15 @@ paths:
           description: Plays.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/PlayEventFeed"}
+              schema: {$ref: "#/components/schemas/PlaybackHistoryFeed"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         default: {$ref: "#/components/responses/Error"}
 
   /api/v1/play-events:
     get:
-      operationId: listPlayEvents
-      summary: List watch history
+      operationId: listPlaybackHistory
+      summary: List playback history
       description: |
         The server-wide watch history: every user's plays, newest first,
         50 a page by default, each with who played it, or with `userId` one
@@ -2751,7 +2920,7 @@ paths:
           description: Plays.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/PlayEventFeed"}
+              schema: {$ref: "#/components/schemas/PlaybackHistoryFeed"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
@@ -2759,8 +2928,8 @@ paths:
 
   /api/v1/plays:
     get:
-      operationId: listPlays
-      summary: List plays
+      operationId: listActivePlays
+      summary: List active plays
       description: |
         What's playing now, for Now playing. Every user's plays, oldest first,
         with their decisions and transcode diagnostics.
@@ -2771,7 +2940,7 @@ paths:
           description: The plays.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/PlayList"}
+              schema: {$ref: "#/components/schemas/ActivePlays"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "403": {$ref: "#/components/responses/Forbidden"}
         default: {$ref: "#/components/responses/Error"}
@@ -2796,12 +2965,73 @@ paths:
         content:
           application/json:
             schema: {$ref: "#/components/schemas/PlayCreate"}
+            example:
+              workId: '019d6101-f948-7334-a6cd-000000000001'
+              positionMs: 5000
+              capabilities:
+                file:
+                  containers:
+                  - mp4
+                video:
+                - codec: h264
+                  delivery:
+                  - file
+                audio:
+                - codec: aac
+                  delivery:
+                  - file
+                  maxChannels: 2
+                subtitles:
+                - codec: webvtt
+                  delivery:
+                  - external
       responses:
         "201":
           description: The play and where to fetch its media.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/PlayStarted"}
+              example:
+                bitrateBps: 8000000
+                chapters: []
+                delivery: file
+                dialogueBoost:
+                  enabled: false
+                durationMs: 7200000
+                id: '019d6101-f948-7334-a6cd-000000000040'
+                local: false
+                parts:
+                - durationMs: 7200000
+                  url: plays/019d6101-f948-7334-a6cd-000000000040/files/0
+                previews:
+                  ready: false
+                startMs: 5000
+                tracks:
+                - codec: h264
+                  delivery: file
+                  index: 0
+                  selected: true
+                  trackId: '019d6101-f948-7334-a6cd-000000000017'
+                  type: video
+                - codec: aac
+                  delivery: file
+                  index: 1
+                  selected: true
+                  trackId: '019d6101-f948-7334-a6cd-000000000014'
+                  type: audio
+                - trackId: '019d6101-f948-7334-a6cd-000000000018'
+                  type: audio
+                  codec: aac
+                  delivery: file
+                  index: 2
+                  selected: false
+                - delivery: none
+                  selected: true
+                  trackId: 'off'
+                  type: subtitle
+                url: plays/019d6101-f948-7334-a6cd-000000000040/files/0
+                versionId: '019d6101-f948-7334-a6cd-000000000015'
+                workId: '019d6101-f948-7334-a6cd-000000000001'
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
@@ -2812,11 +3042,13 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     patch:
-      operationId: updatePlay
+      operationId: sendPlayHeartbeat
       summary: Send play heartbeat
       description: |
-        Every 10 seconds, and on pause, seek and end: where playback is,
-        whether it's playing, and the client's measured download rate. Each
+        Report playback position and state every 10 seconds and on pause,
+        seek or end. Include the download rate when measured. Send track IDs
+        when switching during playback. Only include `saveForSeries` on the
+        heartbeat reporting an explicit choice to remember for a series. Each
         one also keeps the play alive; a play with no heartbeat or media
         request for 2 minutes expires. Only the play's owner may send it.
         An unknown or expired play is `404`; the client starts a new one at
@@ -2829,7 +3061,17 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/PlayUpdate"}
+            schema: {$ref: "#/components/schemas/PlayHeartbeat"}
+            examples:
+              progress:
+                summary: Report progress without changing preferences
+                value: {positionMs: 15000, state: playing}
+              switchAudio:
+                summary: Switch to the second audio track for this play
+                value: {positionMs: 25000, state: playing, audioTrackId: "019d6101-f948-7334-a6cd-000000000018"}
+              rememberSubtitlesOff:
+                summary: For an episode, explicitly remember subtitles off for its series
+                value: {positionMs: 35000, state: playing, subtitleTrackId: "off", saveForSeries: [subtitle]}
       responses:
         "204":
           description: Recorded.
@@ -2877,7 +3119,7 @@ paths:
     parameters:
       - {$ref: "#/components/parameters/ID"}
     post:
-      operationId: fallbackPlay
+      operationId: retryPlayWithTranscoding
       summary: Retry play as transcode
       description: |-
         On connection loss, retry the same play first. Check it with a
@@ -2900,7 +3142,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {$ref: "#/components/schemas/PlayFallback"}
+            schema: {$ref: "#/components/schemas/PlayFallbackRequest"}
       responses:
         "201":
           description: The new play and where to fetch its media.
@@ -3082,8 +3324,8 @@ paths:
 
   /api/v1/downloads/check:
     post:
-      operationId: checkDownloads
-      summary: Check downloads
+      operationId: checkOfflineCopies
+      summary: Check offline copies
       description: |
         For each download an app keeps, whether the user may still
         have it: it has downloads allowed, the work is visible to it, and
@@ -3616,12 +3858,12 @@ components:
       in: path
       required: true
       schema: {$ref: "#/components/schemas/ID"}
-    TaskID:
-      name: task
+    TaskPath:
+      name: id
       in: path
       required: true
-      description: A task's `id` (a `TaskName`).
-      schema: {type: string}
+      description: The task definition to operate on.
+      schema: {$ref: "#/components/schemas/TaskId"}
     PlayID:
       name: id
       in: path
@@ -3774,7 +4016,7 @@ components:
         plays:
           type: array
           description: For `streamLimit`, the user's plays, to show what is playing where.
-          items: {$ref: "#/components/schemas/PlaySummary"}
+          items: {$ref: "#/components/schemas/ActivePlaySummary"}
         message:
           type: string
           description: For `playEnded`, the admin's words to the viewer, when they gave any.
@@ -3788,7 +4030,7 @@ components:
       description: |
         A problem's stable code, which clients translate. A client that
         doesn't know a code goes by the response's status.
-      enum: [invalidRequest, unauthenticated, invalidCredentials, wrongPassword, forbidden,
+      x-extensible-enum: [invalidRequest, unauthenticated, invalidCredentials, wrongPassword, forbidden,
         crossOrigin, denied, notFound, expired, notReady, rangeNotSatisfiable, conflict, alreadySetUp,
         nameTaken, lastAdmin, ownUser, fileStillPresent, kindMismatch, notStoppable,
         streamLimit, notPlayable, noFallback, playEnded, throttled, rateLimited, providerUnavailable,
@@ -3811,12 +4053,12 @@ components:
         `unknownEpisodeGroup` for a `group:<ID>` ordering TMDb doesn't list
         for the series, and `notABook` for a work edited with books that
         isn't one.
-      enum: [required, invalid, tooShort, tooLong, tooLarge, unsupported, outOfRange,
+      x-extensible-enum: [required, invalid, tooShort, tooLong, tooLarge, unsupported, outOfRange,
         unknownEpisodeGroup, notABook]
 
     Accepted:
       type: object
-      description: Background work was asked for; follow it on the Tasks page or through `tasksChanged` events.
+      description: Background work accepted. Follow progress with `getTaskOverview` or `tasksChanged` events.
       properties:
         queued:
           type: integer
@@ -3935,7 +4177,7 @@ components:
             Whether the probe came from a local address, after the trusted
             proxies, as the `localNetworks` setting defines one.
 
-    Settings:
+    ServerSettings:
       type: object
       required: [serverName, metadataLanguage, contentRatingCountry, playedThreshold, openSubtitlesKey,
         openSubtitlesUsername, openSubtitlesPasswordSet, fileWatching, rescanEveryMinutes, localNetworks,
@@ -4048,7 +4290,7 @@ components:
             The most a stream outside the local networks may use, for a user
             without a remote streaming limit of their own; 0 is no limit.
 
-    SettingsUpdate:
+    ServerSettingsUpdate:
       type: object
       properties:
         serverName: {type: string}
@@ -4354,7 +4596,7 @@ components:
     DeviceCode:
       type: object
       description: A device code waiting for approval.
-      required: [code, secret, expiresAt, interval, linkUrl]
+      required: [code, secret, expiresAt, pollIntervalSeconds, linkUrl]
       properties:
         code:
           type: string
@@ -4363,7 +4605,7 @@ components:
           type: string
           description: What the device polls with. Shown only here; never show it.
         expiresAt: {type: string, format: date-time}
-        interval:
+        pollIntervalSeconds:
           type: integer
           description: Seconds between polls.
         linkUrl:
@@ -4431,29 +4673,27 @@ components:
       type: object
       properties:
         playback: {$ref: "#/components/schemas/PlaybackPreferencesUpdate"}
-        libraries:
+        libraryLayout:
           type: array
           description: |
-            The sidebar's libraries, in the order the user wants them, each
-            pinned or not; it replaces the last order. A library left out is
-            pinned after the listed ones, A to Z by name,
-            as every library is until the user sets this. Home doesn't follow
-            it.
-          items: {$ref: "#/components/schemas/LibraryChoice"}
+            Replaces the user's library order and pins. Omitted libraries are
+            pinned and follow the listed libraries in alphabetical order.
+            An empty array restores the default. Home has its own layout.
+          items: {$ref: "#/components/schemas/LibraryLayoutItem"}
 
-    LibraryChoice:
+    LibraryLayoutItem:
       type: object
-      required: [id, pinned]
+      required: [libraryId, pinned]
       properties:
-        id: {$ref: "#/components/schemas/ID"}
+        libraryId: {$ref: "#/components/schemas/ID"}
         pinned:
           type: boolean
-          description: Shown in the sidebar.
+          description: Whether the user pins this library for quick access.
 
     User:
       type: object
       description: A user, as admins see it.
-      required: [id, username, admin, disabled, onlyAdmin, libraries, limits, parental, createdAt]
+      required: [id, username, admin, disabled, onlyAdmin, libraryAccess, limits, parental, createdAt]
       properties:
         id: {$ref: "#/components/schemas/ID"}
         username: {type: string}
@@ -4468,7 +4708,7 @@ components:
           description: |
             The one enabled admin, which can't lose admin, be disabled or be
             deleted (`409` with code `lastAdmin`).
-        libraries: {$ref: "#/components/schemas/LibraryAccess"}
+        libraryAccess: {$ref: "#/components/schemas/LibraryAccess"}
         limits: {$ref: "#/components/schemas/UserLimits"}
         parental: {$ref: "#/components/schemas/ParentalControls"}
         createdAt: {type: string, format: date-time}
@@ -4497,7 +4737,7 @@ components:
     UserLimits:
       type: object
       properties:
-        maxStreams:
+        maxConcurrentPlays:
           type: integer
           minimum: 1
           description: Simultaneous streams. Absent for no limit.
@@ -4529,12 +4769,12 @@ components:
 
     UserCreate:
       type: object
-      required: [username, password, libraries]
+      required: [username, password, libraryAccess]
       properties:
         username: {type: string, minLength: 1, maxLength: 64}
         password: {type: string, minLength: 8, maxLength: 1024}
         admin: {type: boolean}
-        libraries: {$ref: "#/components/schemas/LibraryAccess"}
+        libraryAccess: {$ref: "#/components/schemas/LibraryAccess"}
         limits: {$ref: "#/components/schemas/UserLimits"}
         parental: {$ref: "#/components/schemas/ParentalControls"}
 
@@ -4544,7 +4784,7 @@ components:
         username: {type: string, minLength: 1, maxLength: 64}
         admin: {type: boolean}
         disabled: {type: boolean}
-        libraries: {$ref: "#/components/schemas/LibraryAccess"}
+        libraryAccess: {$ref: "#/components/schemas/LibraryAccess"}
         limits: {$ref: "#/components/schemas/UserLimits"}
         parental: {$ref: "#/components/schemas/ParentalControls"}
 
@@ -4571,10 +4811,10 @@ components:
     Invite:
       type: object
       description: A pending invite link.
-      required: [id, libraries, limits, createdAt, expiresAt]
+      required: [id, libraryAccess, limits, createdAt, expiresAt]
       properties:
         id: {$ref: "#/components/schemas/ID"}
-        libraries: {$ref: "#/components/schemas/LibraryAccess"}
+        libraryAccess: {$ref: "#/components/schemas/LibraryAccess"}
         limits: {$ref: "#/components/schemas/UserLimits"}
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
@@ -4592,9 +4832,9 @@ components:
 
     InviteCreate:
       type: object
-      required: [libraries, expiresAt]
+      required: [libraryAccess, expiresAt]
       properties:
-        libraries: {$ref: "#/components/schemas/LibraryAccess"}
+        libraryAccess: {$ref: "#/components/schemas/LibraryAccess"}
         limits: {$ref: "#/components/schemas/UserLimits"}
         expiresAt: {type: string, format: date-time}
 
@@ -4614,8 +4854,8 @@ components:
       description: |
         How the user's plays start, when the request doesn't
         choose tracks. An episode starts with the languages last chosen for
-        its series when `rememberTracks` is on.
-      required: [subtitleMode, rememberTracks, autoplayNext, bookSpeed]
+        its series when `rememberSeriesTracks` is on.
+      required: [subtitleMode, rememberSeriesTracks, autoplayNext, bookSpeed]
       properties:
         audioLanguage:
           type: string
@@ -4629,7 +4869,7 @@ components:
             The preferred subtitle language (BCP 47). Absent for the
             server's metadata language.
         subtitleMode: {$ref: "#/components/schemas/SubtitleMode"}
-        rememberTracks:
+        rememberSeriesTracks:
           type: boolean
           description: |
             Whether an episode starts with the audio and subtitle languages
@@ -4657,7 +4897,7 @@ components:
         audioLanguage: {type: string, maxLength: 35}
         subtitleLanguage: {type: string, maxLength: 35}
         subtitleMode: {$ref: "#/components/schemas/SubtitleMode"}
-        rememberTracks: {type: boolean}
+        rememberSeriesTracks: {type: boolean}
         autoplayNext: {type: boolean}
         bookSpeed: {type: number, format: double, minimum: 0.5, maximum: 3}
 
@@ -4683,9 +4923,8 @@ components:
         pinned:
           type: boolean
           description: |
-            Pinned by the user: shown in its sidebar. Every library is
-            until the user chooses; search finds works in every library
-            either way.
+            Pinned for quick access by default. Unpinning a library does not
+            affect access or search results.
         kind: {$ref: "#/components/schemas/LibraryKind"}
         workCount:
           type: integer
@@ -4728,7 +4967,7 @@ components:
     LibraryKind:
       type: string
       description: What a library holds. Skip kinds you don't know.
-      enum: [movies, shows, videos, audiobooks]
+      x-extensible-enum: [movies, shows, videos, audiobooks]
 
     ProcessingSchedule:
       type: string
@@ -4856,9 +5095,9 @@ components:
     ScanRequest:
       type: object
       properties:
-        full:
+        rescanUnchangedDirectories:
           type: boolean
-          description: List every directory, not just changed ones. Default false.
+          description: Also enumerate directories whose timestamps did not change. Default false.
 
     LibraryScanStatus:
       type: object
@@ -4873,11 +5112,8 @@ components:
 
     LibraryScanState:
       type: string
-      description: |
-        What a library's scan is doing: `scanning` while it's scanned and
-        what it read is identified, `unreachable` when a folder can't be
-        read.
-      enum: [idle, scanning, unreachable]
+      description: Scanning includes pending requests. Check each folder's reachable flag independently.
+      enum: [idle, scanning]
 
     ScanProgress:
       type: object
@@ -4897,7 +5133,7 @@ components:
         A step of a library's scan: `walk` finding files, a folder at a
         time; `probe` reading the files new or changed; `identify` matching
         the folders of the files it read. Skip steps you don't know.
-      enum: [walk, probe, identify]
+      x-extensible-enum: [walk, probe, identify]
 
     Home:
       type: object
@@ -4930,7 +5166,7 @@ components:
           type: array
           items: {$ref: "#/components/schemas/WorkSummary"}
 
-    HomeRowInfo:
+    HomeLayoutRow:
       type: object
       description: A row of the user's Home layout, as the editor lists it.
       required: [id, kind, shown]
@@ -4950,15 +5186,15 @@ components:
           type: boolean
           description: A smart list whose rules no longer run, which never shows on Home.
 
-    HomeRowInfoList:
+    HomeLayout:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          items: {$ref: "#/components/schemas/HomeRowInfo"}
+          items: {$ref: "#/components/schemas/HomeLayoutRow"}
 
-    HomeRowsUpdate:
+    HomeLayoutUpdate:
       type: object
       required: [items]
       properties:
@@ -4969,17 +5205,18 @@ components:
 
     HomeRowChange:
       type: object
-      required: [id, shown]
+      required: [rowId, shown]
       properties:
-        id: {type: string}
+        rowId: {type: string}
         shown: {type: boolean}
 
     WorkQueryRequest:
       type: object
+      additionalProperties: false
       required: [query]
       properties:
         query: {$ref: "#/components/schemas/WorkQuery"}
-        library:
+        libraryId:
           $ref: "#/components/schemas/ID"
           description: Read the query in this library alone; every library when absent.
         unmatched:
@@ -5065,22 +5302,22 @@ components:
     RuleGroupMatch:
       type: string
       description: Whether all of a group's rules and groups must match, or any. Skip values you don't know.
-      enum: [all, any]
+      x-extensible-enum: [all, any]
 
     SortDirection:
       type: string
       description: Skip values you don't know.
-      enum: [asc, desc]
+      x-extensible-enum: [asc, desc]
 
     WorkFieldType:
       type: string
       description: What a field's values are. Skip types you don't know.
-      enum: [choice, set, person, number, date, text]
+      x-extensible-enum: [choice, set, person, number, date, text]
 
     WorkFieldValueSource:
       type: string
       description: Whether a field's values are few, `inline`, or found with `search`. Skip values you don't know.
-      enum: [inline, search]
+      x-extensible-enum: [inline, search]
 
     WorkFieldOp:
       type: object
@@ -5140,8 +5377,8 @@ components:
             Works in the list the user sees. Omitted for a smart list except in
             `listLists` with `previews`; the first page of its works has the
             count as `total`.
-        smart: {$ref: "#/components/schemas/WorkListSmart"}
-        items:
+        smart: {$ref: "#/components/schemas/SmartListRules"}
+        previewWorks:
           type: array
           description: |
             The list's first works the user sees, up to 20, in the list's
@@ -5154,19 +5391,19 @@ components:
     ListKind:
       type: string
       description: What a list is. `manual` is works the user added; `smart` is the works rules select. Skip kinds you don't know.
-      enum: [manual, smart]
+      x-extensible-enum: [manual, smart]
 
     ListSort:
       type: string
       description: |
         The order a manual list is shown in. `custom` is the user's own: a
-        work added goes first, and `moveListWorks` moves them. `title` is A
+        work added goes first, and `moveWorksInList` moves them. `title` is A
         to Z, `releaseDate` newest first, `rating` highest first and
         `dateAdded` most recently added to the list first. Treat a sort you
         don't know as `custom`.
-      enum: [custom, title, releaseDate, rating, dateAdded]
+      x-extensible-enum: [custom, title, releaseDate, rating, dateAdded]
 
-    WorkListList:
+    WorkLists:
       type: object
       required: [items]
       properties:
@@ -5174,7 +5411,7 @@ components:
           type: array
           items: {$ref: "#/components/schemas/WorkList"}
 
-    WorkListSmart:
+    SmartListRules:
       type: object
       description: |
         A smart list's rules. A list whose rules no longer run has `errors`
@@ -5186,7 +5423,7 @@ components:
           type: array
           items: {$ref: "#/components/schemas/FieldError"}
 
-    SmartQuery:
+    SmartListRulesInput:
       type: object
       required: [query]
       properties:
@@ -5198,7 +5435,7 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 64}
         smart:
-          $ref: "#/components/schemas/SmartQuery"
+          $ref: "#/components/schemas/SmartListRulesInput"
           description: Makes a smart list, which runs the rules; without it, a manual list.
 
     ListUpdate:
@@ -5206,14 +5443,15 @@ components:
       properties:
         name: {type: string, minLength: 1, maxLength: 64}
         smart:
-          $ref: "#/components/schemas/SmartQuery"
+          $ref: "#/components/schemas/SmartListRulesInput"
           description: Replaces a smart list's rules; a manual list has none.
         sort:
           $ref: "#/components/schemas/ListSort"
           description: Sets the order a manual list is shown in; a smart list has none.
 
-    ListMove:
+    ListReorder:
       type: object
+      additionalProperties: false
       required: [workIds]
       properties:
         workIds:
@@ -5222,7 +5460,7 @@ components:
           minItems: 1
           maxItems: 100
           items: {$ref: "#/components/schemas/ID"}
-        after:
+        afterWorkId:
           $ref: "#/components/schemas/ID"
           description: The work they go just after; without it they go first.
 
@@ -5249,7 +5487,7 @@ components:
         `continueListening` books in progress; `recentlyAdded` a library's
         newest works; `list` a list's works. Skip kinds you
         don't know.
-      enum: [continueWatching, continueListening, recentlyAdded, list]
+      x-extensible-enum: [continueWatching, continueListening, recentlyAdded, list]
 
     WorkSummary:
       type: object
@@ -5289,7 +5527,7 @@ components:
           type: boolean
           description: False when every version's folder is unreachable.
         images: {$ref: "#/components/schemas/WorkImages"}
-        userState: {$ref: "#/components/schemas/UserState"}
+        userState: {$ref: "#/components/schemas/WorkUserState"}
         movie: {$ref: "#/components/schemas/MovieInfo"}
         series: {$ref: "#/components/schemas/SeriesInfo"}
         season: {$ref: "#/components/schemas/SeasonInfo"}
@@ -5313,7 +5551,7 @@ components:
       description: |
         What a work is: `video` an item of a videos library and `book` an
         item of an audiobooks library. Skip kinds you don't know.
-      enum: [movie, series, season, episode, extra, video, book]
+      x-extensible-enum: [movie, series, season, episode, extra, video, book]
 
     MatchState:
       type: string
@@ -5345,7 +5583,7 @@ components:
           description: The largest stored width.
         height: {type: integer}
 
-    UserState:
+    WorkUserState:
       type: object
       description: The user's state for a work. For a series or season, `played` means every episode is.
       required: [played]
@@ -5362,26 +5600,35 @@ components:
             edition starts from the beginning.
         lastPlayedAt: {type: string, format: date-time}
 
-    TracksUpdate:
+    SeriesTrackPreferencesUpdate:
       type: object
       properties:
         audioTrackId:
           type: string
           maxLength: 36
-          description: An audio track's `id`, or `default`.
+          description: An audio track's `id`, or `automatic`.
         subtitleTrackId:
           type: string
           maxLength: 36
-          description: A subtitle track's `id`, `off`, or `default`.
+          description: A subtitle track's `id`, `off`, or `automatic`.
 
-    UserStateUpdate:
+    PlayedUpdate:
       type: object
+      additionalProperties: false
+      required: [played]
       properties:
-        played: {type: boolean}
+        played: {type: boolean, x-go-type: "*bool"}
+
+    OfflineProgress:
+      type: object
+      additionalProperties: false
+      required: [positionMs, playedAt, versionId]
+      properties:
         positionMs:
+          x-go-type: "*int"
           type: integer
           minimum: 0
-          description: An offline position on the version's timeline; needs `playedAt` and `versionId`.
+          description: The offline position on the downloaded version’s timeline.
         playedAt:
           type: string
           format: date-time
@@ -5398,10 +5645,10 @@ components:
           description: The label the movie's folder's edition tag gives it, such as `Final Cut`. Shown after the title wherever it appears.
         trailers:
           type: array
-          items: {$ref: "#/components/schemas/Trailer"}
+          items: {$ref: "#/components/schemas/LinkedTrailer"}
           description: Detail only. The movie's trailers on YouTube, best first; absent when it has none.
 
-    Trailer:
+    LinkedTrailer:
       type: object
       description: A movie's or series' trailer on YouTube, which a client opens there rather than plays.
       required: [id, title, url]
@@ -5434,10 +5681,10 @@ components:
           description: Detail only. Documented values `aired`, `dvd`, `absolute`, or `group:<provider episode group ID>`.
         nextUp:
           $ref: "#/components/schemas/WorkSummary"
-          description: Detail only. The episode the primary button plays.
+          description: Detail only. The episode to play next for this viewer.
         trailers:
           type: array
-          items: {$ref: "#/components/schemas/Trailer"}
+          items: {$ref: "#/components/schemas/LinkedTrailer"}
           description: Detail only. The series' trailers on YouTube, best first; absent when it has none.
 
     SeasonInfo:
@@ -5826,21 +6073,25 @@ components:
                 each edition by label, ignoring case; within an edition, the
                 taller picture comes first, then the larger size. A play
                 that names no version plays the one the user last played
-                (`UserState.versionId`) while it's listed here, else the
+                (`WorkUserState.versionId`) while it's listed here, else the
                 first. Empty for series and seasons.
               items: {$ref: "#/components/schemas/Version"}
-            remembersTracks:
+            rememberSeriesTracks:
               type: boolean
               description: |
-                With versions: whether choosing tracks for this work
-                remembers them for its series, as for an episode when the
-                user's `rememberTracks` is on (`PlaybackPreferences`).
-            tracksRemembered:
-              type: boolean
+                Whether the viewer's series track setting applies to this work.
+                True only for episodes when the setting is on. For explicit
+                picks, update the series preferences or use `saveForSeries`
+                during playback. Track IDs alone select tracks for one play.
+                Omitted for works without playable versions.
+            savedSeriesTracks:
+              type: array
+              items: {type: string}
               description: |
-                With versions: whether the caller has a choice for this
-                work's series now (`updateWorkTracks`), which the versions'
-                chosen tracks follow.
+                On playable works, which preferences are saved for the series
+                (`audio`, `subtitle` or both). Empty when none are saved.
+                A saved preference can match Automatic or be unavailable on
+                this episode. The version's track IDs say what will play.
             extras:
               type: array
               description: Extras, as summaries of kind `extra`.
@@ -5997,17 +6248,6 @@ components:
             The subtitle track the caller's play of this version starts
             with when the request chooses none (`PlayCreate`); absent when
             subtitles start off.
-        defaultAudioTrackId:
-          $ref: "#/components/schemas/ID"
-          description: |
-            The audio track a play would start with without the series'
-            choice (`tracksRemembered`): the caller's preferences and the
-            file's own flags. Absent when the version has no audio.
-        defaultSubtitleTrackId:
-          $ref: "#/components/schemas/ID"
-          description: |
-            The subtitle track a play would start with without the
-            series' choice; absent when subtitles would start off.
         workIds:
           type: array
           description: The works this version covers, in order; more than one for a multi-episode file.
@@ -6222,7 +6462,7 @@ components:
     MarkerKind:
       type: string
       description: What a marker skips. A later server may add kinds; skip a marker of a kind you don't know.
-      enum: [intro, recap, credits]
+      x-extensible-enum: [intro, recap, credits]
 
     MarkerSource:
       type: string
@@ -6232,7 +6472,7 @@ components:
         pictures), or an admin. A later server may add sources.
       enum: [chapter, fingerprint, manual]
 
-    Match:
+    MatchCandidate:
       type: object
       required: [id, provider, kind, title]
       properties:
@@ -6274,7 +6514,7 @@ components:
       properties:
         items:
           type: array
-          items: {$ref: "#/components/schemas/Match"}
+          items: {$ref: "#/components/schemas/MatchCandidate"}
 
     SubtitleResult:
       type: object
@@ -6313,15 +6553,15 @@ components:
         resultId:
           type: string
           minLength: 1
-          description: A subtitle result's `id`, from `listFileSubtitleResults`.
+          description: A subtitle result's `id`, from `searchFileSubtitles`.
 
-    FixMatchRequest:
+    MatchSelection:
       type: object
       required: [matchId]
       properties:
         matchId:
           type: string
-          description: From `listWorkMatches`.
+          description: From `listMatchCandidates`.
 
     Artwork:
       type: object
@@ -6359,7 +6599,7 @@ components:
         type: {$ref: "#/components/schemas/ArtworkType"}
         url:
           type: string
-          description: A provider image URL from `listWorkArtwork`.
+          description: A provider image URL from `listArtworkChoices`.
 
     ArtworkType:
       type: string
@@ -6407,10 +6647,10 @@ components:
           description: Absolute, as last seen.
         sizeBytes: {type: integer, format: int64}
         status: {$ref: "#/components/schemas/MediaFileStatus"}
-        goneAt:
+        missingSince:
           type: string
           format: date-time
-          description: For `gone`; purged 30 days later.
+          description: For `missing`; purged 30 days later.
         versionId: {$ref: "#/components/schemas/ID"}
         part:
           type: integer
@@ -6429,7 +6669,7 @@ components:
     MediaFileStatus:
       type: string
       description: Whether a file was there when last looked for.
-      enum: [present, gone]
+      enum: [present, missing]
 
     MediaFileFeed:
       type: object
@@ -6449,7 +6689,7 @@ components:
           type: array
           items: {$ref: "#/components/schemas/MediaFile"}
 
-    TaskList:
+    TaskOverview:
       type: object
       required: [scheduled, onDemand]
       properties:
@@ -6458,18 +6698,17 @@ components:
           items: {$ref: "#/components/schemas/Task"}
         onDemand:
           type: array
-          items: {$ref: "#/components/schemas/TaskActivity"}
+          items: {$ref: "#/components/schemas/TaskRequestGroup"}
 
     Task:
       type: object
       description: |
-        A row of the Tasks page: "Preview thumbnails · 8 h ago · Nightly ·
-        14,486 of 32,975 · 2 failed".
+        A scheduled task, its schedule, and the status of its current or last run.
       required: [id, section, nightly, pendingCount, running, stoppable]
       properties:
-        id: {$ref: "#/components/schemas/TaskName"}
+        id: {$ref: "#/components/schemas/TaskId"}
         section: {$ref: "#/components/schemas/TaskSection"}
-        lastRun: {$ref: "#/components/schemas/TaskRun"}
+        lastRun: {$ref: "#/components/schemas/TaskRunSummary"}
         nightly:
           type: boolean
           description: Its runs begin as the maintenance window opens; else every so often.
@@ -6493,7 +6732,7 @@ components:
           type: integer
           description: |
             Its items that failed for good (`GET
-            /api/v1/tasks/{task}/failures`). Absent for a task that keeps no
+            /api/v1/tasks/{id}/failures`). Absent for a task that keeps no
             failures.
         running:
           type: boolean
@@ -6501,14 +6740,14 @@ components:
         stoppable:
           type: boolean
           description: |
-            Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
+            Stop applies (`POST /api/v1/tasks/{id}/stop`): it's running,
             and isn't work that always finishes, such as downloads and
             library changes.
 
-    TaskName:
+    TaskId:
       type: string
-      description: A task's name. Skip tasks you don't know.
-      enum: [scan-libraries, prune-gone-files, refresh-metadata, prune-provider-cache,
+      description: Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
+      x-extensible-enum: [scan-libraries, prune-gone-files, refresh-metadata, prune-provider-cache,
         make-previews, prune-previews, find-markers, prune-markers, extract-subtitles, prune-subtitles,
         prepare-downloads, prune-downloads, library-changes, prune-activity, make-backup, optimize-database]
 
@@ -6516,7 +6755,7 @@ components:
       type: string
       enum: [library, maintenance]
 
-    TaskRun:
+    TaskRunSummary:
       type: object
       description: How a task's last run ended.
       required: [finishedAt]
@@ -6529,13 +6768,13 @@ components:
           type: string
           description: Why it failed, in words for an admin.
 
-    TaskActivity:
+    TaskRequestGroup:
       type: object
       description: One requested library scan or a group of on-demand items.
-      required: [id, count, progress, stoppable]
+      required: [taskId, itemCount, progress, stoppable]
       properties:
-        id: {$ref: "#/components/schemas/TaskName"}
-        count: {type: integer, description: Distinct items queued or running.}
+        taskId: {$ref: "#/components/schemas/TaskId"}
+        itemCount: {type: integer, description: Distinct items queued or running.}
         libraryId: {$ref: "#/components/schemas/ID"}
         libraryName: {type: string}
         progress: {$ref: "#/components/schemas/TaskProgress"}
@@ -6562,7 +6801,7 @@ components:
         `extractSubtitles`, a download's file having its subtitles
         extracted, or `convert`, a download being converted. Skip steps you
         don't know.
-      enum: [walk, probe, identify, extractSubtitles, convert]
+      x-extensible-enum: [walk, probe, identify, extractSubtitles, convert]
 
     TaskRetry:
       type: object
@@ -6717,9 +6956,8 @@ components:
             An audio track's `id`. Default: for an episode, the language
             last chosen for its series; else the user's audio language,
             if the version has it; else the version's default track.
-            Choosing a track for an episode remembers its language for the
-            series. Series memory applies when the user's
-            `rememberTracks` is on (`PlaybackPreferences`).
+            Series memory applies when the user's
+            `rememberSeriesTracks` is on (`PlaybackPreferences`).
         subtitleTrackId:
           type: string
           maxLength: 36
@@ -6728,15 +6966,14 @@ components:
             the language and kind (forced, SDH, full or off) last chosen for
             its series; else by the user's subtitle mode and language
             (`PlaybackPreferences`).
-        rememberTracks:
+        saveForSeries:
           type: array
           items: {type: string}
-          description: |-
-            Which supplied choices to remember for the series (`audio`, `subtitle`).
-            Omit for all supplied choices. Send an empty list when resuming
-            with the current tracks after a quality or playback setting change.
-        capabilities: {$ref: "#/components/schemas/Capabilities"}
-        settings: {$ref: "#/components/schemas/PlaybackSettings"}
+          description: |
+            Supplied track choices to save for this series (audio or subtitle)
+            when the viewer enables series preferences. Omitted or empty saves nothing.
+        capabilities: {$ref: "#/components/schemas/PlaybackCapabilities"}
+        settings: {$ref: "#/components/schemas/PlaySettings"}
         dialogueBoost:
           type: boolean
           description: |-
@@ -6745,12 +6982,12 @@ components:
             A play that can't boost its dialogue
             ignores it; `PlayStarted.dialogueBoost` says what the play does.
 
-    Capabilities:
+    PlaybackCapabilities:
       type: object
       description: |
         What this client plays, measured where it runs and corrected for
         its platform's known misreports. Facts only: choices the user makes
-        go in `PlaybackSettings`. Sent with every play; nothing is stored
+        go in `PlaySettings`. Sent with every play; nothing is stored
         per client.
 
         Each list holds entries, and a track plays when any entry for its
@@ -6921,7 +7158,7 @@ components:
             many as the receiver takes. Audio with more channels is
             transcoded to AAC with as many as the client's AAC entry allows,
             at most 6; to stereo it's mixed keeping dialogue clear.
-        maxSampleRate: {type: integer}
+        maxSampleRateHz: {type: integer}
         maxBitDepth: {type: integer}
         profiles:
           type: array
@@ -6964,7 +7201,7 @@ components:
           description: For `file`, the containers it reads this from; other containers don't match the entry.
           items: {type: string}
 
-    PlaybackSettings:
+    PlaySettings:
       type: object
       description: The client's playback settings, kept on the client.
       properties:
@@ -7013,7 +7250,7 @@ components:
         `tracks` says how every choice shows. A choice without a `delivery`
         starts a new play at the current position with that track. Any
         other shows as its delivery says, and a subtitle shown so is
-        reported in the heartbeat (`PlayUpdate.subtitleTrackId`), as is an
+        reported in the heartbeat (`PlayHeartbeat.subtitleTrackId`), as is an
         audio track chosen inside the file. Players show the play as
         Direct Play when the video's delivery is `file`, Direct Stream when
         it's `stream` without `transcode`, and Transcode with `transcode`.
@@ -7033,7 +7270,7 @@ components:
           type: integer
           format: int64
           description: The stream's bitrate, a video transcode's target or else the source's, when known.
-        limitBps:
+        bitrateLimitBps:
           type: integer
           format: int64
           description: |
@@ -7178,7 +7415,7 @@ components:
         `videoAnamorphicUnsupported` (`anamorphic`), `videoHdrUnsupported`
         (`hdr`, `dolbyVision`), `audioCodecUnsupported` (`codec`),
         `audioChannelsUnsupported` (`maxChannels`),
-        `audioSampleRateUnsupported` (`maxSampleRate`),
+        `audioSampleRateUnsupported` (`maxSampleRateHz`),
         `audioBitDepthUnsupported` (`maxBitDepth`), `audioProfileUnsupported`
         (`profiles`), `audioFrameSizeUnsupported` (`minFrameSamples`),
         `subtitleCodecUnsupported` (a subtitle's `codec` and
@@ -7194,7 +7431,7 @@ components:
         failed) and `downloadQuality`. A video that would otherwise play
         directly takes the reason of the subtitle or audio that keeps it
         from the file.
-      enum: [containerUnsupported, videoCodecUnsupported, videoCodecTagUnsupported, videoProfileUnsupported,
+      x-extensible-enum: [containerUnsupported, videoCodecUnsupported, videoCodecTagUnsupported, videoProfileUnsupported,
         videoLevelUnsupported, videoBitDepthUnsupported, videoResolutionUnsupported, videoFrameRateUnsupported,
         videoBitrateUnsupported, videoRefFramesUnsupported, videoInterlacedUnsupported, videoAnamorphicUnsupported,
         videoHdrUnsupported, audioCodecUnsupported, audioChannelsUnsupported, audioSampleRateUnsupported,
@@ -7254,10 +7491,10 @@ components:
           maxLength: 36
           description: A subtitle track's `id`, or `off`. Default as for playback (`PlayCreate`).
         capabilities:
-          $ref: "#/components/schemas/Capabilities"
+          $ref: "#/components/schemas/PlaybackCapabilities"
           description: What the client plays offline.
         settings:
-          $ref: "#/components/schemas/PlaybackSettings"
+          $ref: "#/components/schemas/PlaySettings"
           description: The settings a download applies, `directPlay` and `burnSubtitles`.
         quality:
           $ref: "#/components/schemas/DownloadQuality"
@@ -7404,9 +7641,9 @@ components:
           maxItems: 1000
           items: {$ref: "#/components/schemas/DownloadEstimateItem"}
         capabilities:
-          $ref: "#/components/schemas/Capabilities"
+          $ref: "#/components/schemas/PlaybackCapabilities"
           description: As for a download (`DownloadCreate`).
-        settings: {$ref: "#/components/schemas/PlaybackSettings"}
+        settings: {$ref: "#/components/schemas/PlaySettings"}
 
     DownloadEstimateItem:
       type: object
@@ -7468,9 +7705,9 @@ components:
         items:
           type: array
           maxItems: 1000
-          items: {$ref: "#/components/schemas/DownloadRef"}
+          items: {$ref: "#/components/schemas/OfflineCopyRef"}
 
-    DownloadRef:
+    OfflineCopyRef:
       type: object
       description: A download an app keeps.
       required: [workId, versionId]
@@ -7485,9 +7722,9 @@ components:
         items:
           type: array
           description: One per download asked about, in order.
-          items: {$ref: "#/components/schemas/DownloadAvailability"}
+          items: {$ref: "#/components/schemas/OfflineCopyAvailability"}
 
-    DownloadAvailability:
+    OfflineCopyAvailability:
       type: object
       required: [workId, versionId, available]
       properties:
@@ -7523,10 +7760,16 @@ components:
           description: Sheet URLs relative to the manifest, in order.
           items: {type: string}
 
-    PlayUpdate:
+    PlayHeartbeat:
       type: object
       required: [positionMs, state]
       properties:
+        saveForSeries:
+          type: array
+          items: {type: string}
+          description: |
+            Supplied track choices to save for this series (audio or subtitle)
+            when the viewer enables series preferences. Omitted or empty saves nothing.
         positionMs: {type: integer}
         state: {$ref: "#/components/schemas/PlayState"}
         seekToFirstFrameMs:
@@ -7543,15 +7786,12 @@ components:
             A subtitle track's `id`, or `off`: the one the client shows
             after switching without a new play (a choice with a `delivery`
             in `PlayStarted.tracks`). Absent while it shows the play's own.
-            A switch is remembered for an episode's series, as a choice in
-            `startPlay` is.
         audioTrackId:
           $ref: "#/components/schemas/ID"
           description: |
             The audio track the client plays after switching inside the file
             (a choice with delivery `file`). Absent while it plays the
-            play's own. Remembered for an episode's series, as a subtitle
-            switch is.
+            play's own.
 
     PlayState:
       type: string
@@ -7574,7 +7814,7 @@ components:
           maxLength: 1000
           description: The player's own error text, for the server log. It goes with a `code`.
 
-    PlayEvent:
+    PlaybackHistoryEntry:
       type: object
       description: One play of a work, from start to stop.
       required: [id, work, userId, username, startedAt, positionMs, completed]
@@ -7591,17 +7831,17 @@ components:
           type: boolean
           description: Whether it reached the played threshold.
 
-    PlayEventFeed:
+    PlaybackHistoryFeed:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          items: {$ref: "#/components/schemas/PlayEvent"}
+          items: {$ref: "#/components/schemas/PlaybackHistoryEntry"}
         next: {type: string}
         total: {type: integer}
 
-    PlayFallback:
+    PlayFallbackRequest:
       type: object
       required: [positionMs, code]
       properties:
@@ -7619,7 +7859,7 @@ components:
       description: What failed in a client's player.
       enum: [mediaDecodeError, mediaSourceError, networkError, unsupported]
 
-    Play:
+    ActivePlay:
       type: object
       description: A play with its diagnostics, for Now playing.
       required: [id, workId, title, userId, username, startedAt, state, local, positionMs, delivery, tracks]
@@ -7729,7 +7969,7 @@ components:
     ActivityKind:
       type: string
       description: What an event tells of. Skip kinds you don't know.
-      enum: [playStarted, playFinished, added, signedIn, signInFailed, userJoined, passwordChanged, taskEnded, problemRaised]
+      x-extensible-enum: [playStarted, playFinished, added, signedIn, signInFailed, userJoined, passwordChanged, taskEnded, problemRaised]
 
     ActivityEvent:
       type: object
@@ -7837,9 +8077,9 @@ components:
     ActivityTask:
       type: object
       description: "`taskEnded`: a night run's end, or Run now's, that did something or failed."
-      required: [task, failedCount]
+      required: [taskId, failedCount]
       properties:
-        task: {$ref: "#/components/schemas/TaskName"}
+        taskId: {$ref: "#/components/schemas/TaskId"}
         summary: {type: string}
         error:
           type: string
@@ -7860,15 +8100,15 @@ components:
         message: {type: string}
         severity: {$ref: "#/components/schemas/ProblemSeverity"}
 
-    PlayList:
+    ActivePlays:
       type: object
       required: [items]
       properties:
         items:
           type: array
-          items: {$ref: "#/components/schemas/Play"}
+          items: {$ref: "#/components/schemas/ActivePlay"}
 
-    PlaySummary:
+    ActivePlaySummary:
       type: object
       description: One of the user's plays, for the stream limit.
       required: [id, workId, title, startedAt]
@@ -7970,7 +8210,7 @@ components:
     EventKind:
       type: string
       description: What an event says changed. Skip kinds you don't know.
-      enum: [workChanged, libraryChanged, userStateChanged, homeChanged, listsChanged, playEnded, downloadsChanged,
+      x-extensible-enum: [workChanged, libraryChanged, userStateChanged, homeChanged, listsChanged, playEnded, downloadsChanged,
         tasksChanged, playsChanged, logsChanged, activityChanged]
 
     ResyncMessage:

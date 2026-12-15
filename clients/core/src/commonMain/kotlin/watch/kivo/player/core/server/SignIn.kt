@@ -52,7 +52,7 @@ internal class SignIn(
     fun link(): Flow<LinkState> = flow {
         val link = connection.sessions.createDeviceCode(DeviceCodeCreate(name, clientId = clientId)).result()
         emit(LinkState.Waiting(link.code, link.linkUrl))
-        val interval = link.interval.seconds
+        val interval = link.pollIntervalSeconds.seconds
         while (true) {
             var wait = interval
             var approved: HttpResponse<Session>? = null

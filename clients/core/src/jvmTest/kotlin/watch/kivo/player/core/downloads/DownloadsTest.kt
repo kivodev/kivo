@@ -2,11 +2,11 @@ package watch.kivo.player.core.downloads
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.SubtitleEntry
 import watch.kivo.player.api.models.CurrentUser
-import watch.kivo.player.api.models.DownloadAvailability
+import watch.kivo.player.api.models.OfflineCopyAvailability
 import watch.kivo.player.api.models.DownloadCheckResult
 import watch.kivo.player.api.models.DownloadEstimate
 import watch.kivo.player.api.models.DownloadEstimateList
@@ -20,7 +20,7 @@ import watch.kivo.player.api.models.PlaybackPreferences
 import watch.kivo.player.api.models.TrackReason
 import watch.kivo.player.api.models.TrackTranscode
 import watch.kivo.player.api.models.UserLimits
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.FakeServer
 import watch.kivo.player.core.server.AddressChange
@@ -98,7 +98,7 @@ import watch.kivo.player.core.SERVER_KEY
 // outbox's latest position wins, and a download the user may no longer have
 // goes, while one they may plays however long the server has been away.
 
-private val caps = Capabilities(
+private val caps = PlaybackCapabilities(
     video = emptyList(),
     audio = emptyList(),
     subtitles = listOf(SubtitleEntry("webvtt", listOf("stream", "external")), SubtitleEntry("ass", listOf("file", "external")), SubtitleEntry("subrip", listOf("file"))),
@@ -629,13 +629,13 @@ class DownloadsTest {
         h.arriveAll()
         val plays = h.downloads.offline(id).plays
         advanceUntilIdle()
-        val path = "/api/v1/works/w1/user-state"
+        val path = "/api/v1/works/w1/offline-progress"
         val sent = mutableListOf<String>()
-        h.server.on("PATCH", path) {
+        h.server.on("POST", path) {
             sent += h.server.seen.last().body
-            json(UserState.serializer(), UserState(played = false, positionMs = 90_000))
+            json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 90_000))
         }
-        val paused = watch.kivo.player.api.models.PlayUpdate(positionMs = 90_000, state = "paused")
+        val paused = watch.kivo.player.api.models.PlayHeartbeat(positionMs = 90_000, state = "paused")
         plays.heartbeat(id, paused)
         advanceUntilIdle()
         plays.heartbeat(id, paused)
@@ -655,7 +655,7 @@ class DownloadsTest {
 
         // Offline: the server can't be reached, so where play got to waits.
         h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
-        h.server.on("PATCH", "/api/v1/works/w1/user-state") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
+        h.server.on("POST", "/api/v1/works/w1/offline-progress") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         val play = h.downloads.offline(id)
         assertEquals(60_000, play.plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs, "where the user left it")
         h.downloads.record(id, 1_000_000)
@@ -665,10 +665,10 @@ class DownloadsTest {
         h.downloads.record(id, 500_000) // an older report, arriving late, doesn't win
         h.clock += 120_000
 
-        // Back online: one PATCH, the latest.
-        h.server.on("PATCH", "/api/v1/works/w1/user-state") {
+        // Back online: one POST, the latest.
+        h.server.on("POST", "/api/v1/works/w1/offline-progress") {
             sent += h.server.seen.last().body
-            json(UserState.serializer(), UserState(played = false, positionMs = 2_000_000))
+            json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 2_000_000))
         }
         h.downloads.sendOutbox()
         advanceUntilIdle()
@@ -680,8 +680,8 @@ class DownloadsTest {
         assertEquals(1, sent.size, "sent once")
 
         // Finishing it offline keeps it: only the user deletes a download.
-        h.server.on("PATCH", "/api/v1/works/w1/user-state") {
-            json(UserState.serializer(), UserState(played = true, positionMs = 0))
+        h.server.on("POST", "/api/v1/works/w1/offline-progress") {
+            json(WorkUserState.serializer(), WorkUserState(played = true, positionMs = 0))
         }
         play.plays.stop("download-$id", watch.kivo.player.api.models.PlayStop(7_200_000))
         advanceUntilIdle()
@@ -818,9 +818,9 @@ class DownloadsTest {
         advanceUntilIdle()
         h.arriveAll()
         h.downloads.record(id, position)
-        h.server.on("PATCH", "/api/v1/works/w1/user-state") {
+        h.server.on("POST", "/api/v1/works/w1/offline-progress") {
             gate.await()
-            json(UserState.serializer(), UserState(played = false, positionMs = position.toInt()))
+            json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = position.toInt()))
         }
         h.server.on("GET", "/api/v1/works/w1") {
             gate.await()
@@ -843,7 +843,7 @@ class DownloadsTest {
         // The server answers once play is under way: the next play starts there.
         gate.complete(Unit)
         advanceUntilIdle()
-        assertEquals(1, h.server.to("PATCH", "/api/v1/works/w1/user-state").size, "the outbox went first")
+        assertEquals(1, h.server.to("POST", "/api/v1/works/w1/offline-progress").size, "the outbox went first")
         h.unreachable.value = true
         assertEquals(3_000_000, h.startMs(id))
     }
@@ -878,13 +878,13 @@ class DownloadsTest {
         assertEquals(1_500_000, h.startMs(id))
         assertEquals(asked, currentTime, "no wait at all")
         advanceTimeBy(10_000)
-        assertTrue(h.server.to("PATCH", "/api/v1/works/w1/user-state").isEmpty(), "nothing is sent until the server answers")
+        assertTrue(h.server.to("POST", "/api/v1/works/w1/offline-progress").isEmpty(), "nothing is sent until the server answers")
 
         // It answers again: the outbox goes, and the next play starts where the server has it.
         reachable.complete(Unit)
         gate.complete(Unit)
         advanceUntilIdle()
-        assertEquals(1, h.server.to("PATCH", "/api/v1/works/w1/user-state").size)
+        assertEquals(1, h.server.to("POST", "/api/v1/works/w1/offline-progress").size)
         assertEquals(3_000_000, h.startMs(id))
     }
 
@@ -1027,7 +1027,7 @@ class DownloadsTest {
         advanceUntilIdle()
         h.arriveAll()
         h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(DownloadAvailability("w1", "v1", available = false))))
+            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
         }
         h.clock += 2 * 60 * 60 * 1000
         h.downloads.sync()
@@ -1326,7 +1326,7 @@ class DownloadsTest {
         // The server forgot it as the work went: asking again finds no work, and the check says so.
         h.server.on("POST", "/api/v1/downloads") { problem(HttpStatusCode.NotFound, "notFound") }
         h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(DownloadAvailability("w1", "v1", available = false))))
+            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
         }
         h.downloads.transferred(TransferEvent.Failed(h.transfer("part-0.mp4").id, 404, "Not Found"))
         advanceUntilIdle()
@@ -1342,7 +1342,7 @@ class DownloadsTest {
         h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
         h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(DownloadAvailability("w1", "v1", available = false))))
+            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
         }
         h.downloads.transferred(TransferEvent.Failed(h.transfer("part-0.mp4").id, 403, "Forbidden"))
         advanceUntilIdle()

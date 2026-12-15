@@ -12,7 +12,7 @@ final class TVRulesTests: XCTestCase {
             id: id, kind: kind, title: "Title \(id)", matchState: .matched, available: true,
             images: WorkImages(poster: ImageRef(id: "poster-\(id)", blurhash: nil, width: nil, height: nil), backdrop: nil, still: nil, logo: nil),
             year: nil, durationMs: KotlinInt(int: 600_000), communityRating: nil, communityVotes: nil, contentRating: nil, addedAt: nil,
-            userState: positionMs.map { UserState(played: false, positionMs: KotlinInt(int: $0), versionId: nil, lastPlayedAt: nil) },
+            userState: positionMs.map { WorkUserState(played: false, positionMs: KotlinInt(int: $0), versionId: nil, lastPlayedAt: nil) },
             movie: nil, series: nil, season: nil, episode: episode, extra: nil, book: nil, libraryId: nil, path: nil
         )
     }
@@ -66,8 +66,8 @@ final class TVRulesTests: XCTestCase {
 
     func testAListHasAShelfOnlyWithSomethingTheTVShows() {
         let lists = [
-            WorkList(id: "my", name: "Watchlist", kind: .manual, builtIn: true, workCount: 2, smart: nil, items: [work("m1", .movie), work("b1", .book)], sort: nil),
-            WorkList(id: "books", name: "Books", kind: .manual, builtIn: false, workCount: 1, smart: nil, items: [work("b2", .book)], sort: nil),
+            WorkList(id: "my", name: "Watchlist", kind: .manual, builtIn: true, workCount: 2, smart: nil, previewWorks: [work("m1", .movie), work("b1", .book)], sort: nil),
+            WorkList(id: "books", name: "Books", kind: .manual, builtIn: false, workCount: 1, smart: nil, previewWorks: [work("b2", .book)], sort: nil),
         ]
         let shelves = ListsView.shelves(lists)
         XCTAssertEqual(shelves.map(\.list.id), ["my"])

@@ -11,7 +11,6 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/users"
-	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 // home reads the Viewer's Home rows.
@@ -188,7 +187,7 @@ func TestRecentlyAddedPlayed(t *testing.T) {
 	if got := added(h.admin, h.movies); len(got) != 20 || got[0] != latest {
 		t.Fatalf("Movies %v, want 20 from the newest", got)
 	}
-	if err := h.state.Update(context.Background(), h.admin, latest, userstate.Change{Played: new(true)}); err != nil {
+	if err := h.state.SetPlayed(context.Background(), h.admin, latest, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := added(h.admin, h.movies); len(got) != 20 || slices.Contains(got, latest) {

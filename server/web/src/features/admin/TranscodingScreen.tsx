@@ -1,7 +1,7 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { acceleratorQueries } from "@/api/playback";
-import type { Accelerator, AcceleratorList, Settings } from "@/api/schemas";
+import type { Accelerator, AcceleratorList, ServerSettings } from "@/api/schemas";
 import { settingsQueries } from "@/api/settings";
 import { Banner } from "@/components/Banner";
 import { Select } from "@/components/Select";
@@ -91,7 +91,7 @@ export function TranscodingScreen() {
 }
 
 /** Why videos are converted on the CPU, when they are, with what to do about it. */
-function AcceleratorStatus({ settings, accelerators }: { settings: Settings; accelerators: AcceleratorList }) {
+function AcceleratorStatus({ settings, accelerators }: { settings: ServerSettings; accelerators: AcceleratorList }) {
   const usable = accelerators.items.filter((a) => !a.problem);
   if (settings.accelerator === "none") {
     return (

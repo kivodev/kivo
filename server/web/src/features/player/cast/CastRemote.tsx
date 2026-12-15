@@ -229,7 +229,7 @@ export function CastRemote() {
               />
             )}
             <PlaybackSettingsMenu
-              play={{ versionId: status.versionId, limitBps: status.limitBps }}
+              play={{ versionId: status.versionId, bitrateLimitBps: status.bitrateLimitBps }}
               version={version}
               versions={work.versions}
               quality={status.quality}

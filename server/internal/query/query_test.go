@@ -15,7 +15,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
-	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -198,7 +197,7 @@ func TestHiddenIsMissing(t *testing.T) {
 // a work the Viewer sees.
 func TestState(t *testing.T) {
 	h := newHousehold(t)
-	if err := h.state.Update(ctx, h.friend, h.toyStory.Work, userstate.Change{Played: new(true)}); err != nil {
+	if err := h.state.SetPlayed(ctx, h.friend, h.toyStory.Work, true); err != nil {
 		t.Fatal(err)
 	}
 	st, err := h.q.Userstate(ctx, h.friend, h.toyStory.Work)

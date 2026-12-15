@@ -256,7 +256,7 @@ private class QualityChoices(val choices: List<Choice>, val selected: String)
 @Composable
 private fun qualityChoices(model: PlayerViewModel, play: PlayStarted): QualityChoices {
     val sourceBps = model.screen.version?.bitrateBps
-    val cap = play.limitBps
+    val cap = play.bitrateLimitBps
     val limited = cap?.let { stringResource(R.string.limited_for_play, Display.bitrate(it)) }
     val selected = Quality.of(play.quality).key
     val autoDetail = stringResource(R.string.auto_detail)

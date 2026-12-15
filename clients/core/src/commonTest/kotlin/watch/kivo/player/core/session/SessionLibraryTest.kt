@@ -28,7 +28,7 @@ import watch.kivo.player.api.models.WorkFieldValueList
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.api.models.WorkQueryRequest
 import watch.kivo.player.api.models.WorkSummary
@@ -213,7 +213,7 @@ class SessionLibraryTest {
     @Test
     fun listsAreReadAndRefetchedAsTheyChange() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
-        server.on("GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(emptyList())) }
+        server.on("GET", "/api/v1/lists") { json(WorkLists.serializer(), WorkLists(emptyList())) }
         server.on("GET", "/api/v1/lists/l1/works") { json(WorkSummaryPage.serializer(), WorkSummaryPage(emptyList(), total = 0)) }
         val invalidations = MutableSharedFlow<Invalidation>()
         val lists = SessionLists(server.connection(), invalidations, Known(), backgroundScope)
@@ -267,7 +267,7 @@ class SessionLibraryTest {
         lists.move("l1", listOf("w3", "w1"), after = "w7")
         lists.move("l1", listOf("w2"), after = null)
         assertEquals(
-            listOf("""{"workIds":["w3","w1"],"after":"w7"}""", """{"workIds":["w2"]}"""),
+            listOf("""{"workIds":["w3","w1"],"afterWorkId":"w7"}""", """{"workIds":["w2"]}"""),
             server.to("POST", "/api/v1/lists/l1/move").map { it.body },
         )
 
@@ -292,14 +292,14 @@ class SessionLibraryTest {
         lib.gridWorksPage(GridQuery("l1", sort = GridSort.Author, genres = listOf("Drama"), yearFrom = 1990, yearTo = 1999), LibraryKind.Audiobooks, offset = 120, limit = 60)
         assertEquals(
             listOf(
-                WorkQueryRequest(WorkQuery(listOf(WorkKind.Movie), sort = listOf(SortKey("title"))), library = "l1", limit = 60),
+                WorkQueryRequest(WorkQuery(listOf(WorkKind.Movie), sort = listOf(SortKey("title"))), libraryId = "l1", limit = 60),
                 WorkQueryRequest(
                     WorkQuery(
                         listOf(WorkKind.Book),
                         where = RuleGroup(RuleGroupMatch.All, listOf(Rule("genre", "anyOf", listOf("Drama")), Rule("year", "between", listOf("1990", "1999")))),
                         sort = listOf(SortKey("author")),
                     ),
-                    library = "l1",
+                    libraryId = "l1",
                     offset = 120,
                     limit = 60,
                 ),
@@ -388,7 +388,7 @@ class SessionLibraryTest {
             read.single(),
         )
         assertEquals(
-            (values.keys + "narrator").map { "/api/v1/work-fields/$it/values" to "library=l1" }.toSet() + ("/api/v1/libraries/l1/collections" to "limit=1"),
+            (values.keys + "narrator").map { "/api/v1/work-fields/$it/values" to "libraryId=l1" }.toSet() + ("/api/v1/libraries/l1/collections" to "limit=1"),
             server.seen.map { it.path to it.query }.toSet(),
         )
         invalidations.emit(Invalidation.LibraryChanged(listOf("l2")))

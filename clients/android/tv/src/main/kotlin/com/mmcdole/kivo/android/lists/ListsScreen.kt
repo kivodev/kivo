@@ -75,7 +75,7 @@ data class Shelf(val list: WorkList, val works: List<WorkSummary>)
 /** The lists as shelves, in their order. A list with nothing the TV plays has none. */
 internal fun shelves(lists: List<WorkList>): List<Shelf> = lists
     .filter { it.hasShelf }
-    .map { list -> Shelf(list, list.items.orEmpty().filter { it.kind in tvWorkKinds }) }
+    .map { list -> Shelf(list, list.previewWorks.orEmpty().filter { it.kind in tvWorkKinds }) }
     .filter { it.works.isNotEmpty() }
 
 /** Lists with their first works, read again as they change. */

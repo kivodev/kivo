@@ -4,7 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import watch.kivo.player.api.models.ListCreate
 import watch.kivo.player.api.models.ListUpdate
-import watch.kivo.player.api.models.SmartQuery
+import watch.kivo.player.api.models.SmartListRulesInput
 import watch.kivo.player.api.models.WorkField
 import watch.kivo.player.api.models.WorkFieldType
 import watch.kivo.player.api.models.WorkFieldValue
@@ -68,7 +68,7 @@ class SmartListEditor internal constructor(private val connection: ServerConnect
     suspend fun save(listId: String?, draft: SmartListDraft): Done<WorkList>? {
         if (!draft.isReady) return null
         val name = draft.name.trim()
-        val query = SmartQuery(draft.query)
+        val query = SmartListRulesInput(draft.query)
         return done {
             if (listId == null) connection.works.createList(ListCreate(name, query)).result()
             else connection.works.updateList(listId, ListUpdate(name, query)).result()

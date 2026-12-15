@@ -86,7 +86,7 @@ final class PlayerModel: PlayerChoices, Scrubbable {
     var play: PlayStarted? { playback.play }
     var version: Version? { playback.version }
     var quality: Quality? { playback.quality }
-    var limitBps: Int64? { playback.limitBps }
+    var bitrateLimitBps: Int64? { playback.bitrateLimitBps }
     var subtitle: String { playback.subtitle }
     var externalSubtitle: TrackShowExternal? { playback.externalSubtitle }
     var audioTrackId: String? { playback.audioTrackId }

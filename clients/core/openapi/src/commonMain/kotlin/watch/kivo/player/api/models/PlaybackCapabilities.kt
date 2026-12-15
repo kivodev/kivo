@@ -34,7 +34,7 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * What this client plays, measured where it runs and corrected for its platform's known misreports. Facts only: choices the user makes go in `PlaybackSettings`. Sent with every play; nothing is stored per client.  Each list holds entries, and a track plays when any entry for its delivery matches it: entries are alternatives, and every field of an entry must hold. An absent field is no limit. Codec names are ffmpeg's `codec_name`, as `Track.codec` gives them. The server ignores fields and enum values it doesn't know rather than refusing the request, and drops an entry left with no delivery. 
+ * What this client plays, measured where it runs and corrected for its platform's known misreports. Facts only: choices the user makes go in `PlaySettings`. Sent with every play; nothing is stored per client.  Each list holds entries, and a track plays when any entry for its delivery matches it: entries are alternatives, and every field of an entry must hold. An absent field is no limit. Codec names are ffmpeg's `codec_name`, as `Track.codec` gives them. The server ignores fields and enum values it doesn't know rather than refusing the request, and drops an entry left with no delivery. 
  *
  * @param video 
  * @param audio 
@@ -44,7 +44,7 @@ import kotlinx.serialization.encoding.*
  */
 @Serializable
 
-data class Capabilities (
+data class PlaybackCapabilities (
 
     @SerialName(value = "video") @Required val video: kotlin.collections.List<VideoEntry>,
 

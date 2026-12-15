@@ -65,6 +65,10 @@ func fill(path string, ids map[string]id.ID) string {
 // what answers.
 func (e *env) body(op string) any {
 	switch op {
+	case "setPlayed":
+		return map[string]any{"played": true}
+	case "reportOfflineProgress":
+		return map[string]any{"versionId": e.heat.Version, "positionMs": 1000, "playedAt": "2026-03-01T00:00:00Z"}
 	case "completeSetup", "createSession", "acceptInviteLink":
 		return map[string]any{"username": "x", "password": "wrong password"}
 	case "startPlay":
@@ -75,13 +79,13 @@ func (e *env) body(op string) any {
 		return map[string]any{"matchId": "tmdb:movie:1"}
 	case "updateSession":
 		return map[string]any{"name": "x"}
-	case "updatePlay":
+	case "sendPlayHeartbeat":
 		return map[string]any{"positionMs": 0, "state": "playing"}
 	case "stopPlay":
 		return map[string]any{"positionMs": 0}
-	case "fallbackPlay":
+	case "retryPlayWithTranscoding":
 		return map[string]any{"positionMs": 0, "code": "unsupported"}
-	case "moveListWorks":
+	case "moveWorksInList":
 		return map[string]any{"workIds": []id.ID{e.heat.Work}}
 	}
 	return map[string]any{}
@@ -124,7 +128,7 @@ func TestNoCredentials(t *testing.T) {
 func TestNoLibraryAccess(t *testing.T) {
 	e := newEnv(t, serving{})
 	ids := map[string]id.ID{
-		"libraries": e.lib, "works": e.heat.Work, "files": e.heat.File, "images": id.New(),
+		"libraries": e.lib, "works": e.heat.Work, "missing-files": e.heat.File, "files": e.heat.File, "images": id.New(),
 	}
 	seeded := append([]string{}, e.seededTitles...)
 	for _, x := range []id.ID{e.lib, e.folder, e.heat.Work, e.heat.Version, e.heat.File, e.series, e.episode.Work, e.episode.File} {

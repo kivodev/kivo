@@ -31,7 +31,7 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param maxStreams Simultaneous streams. Absent for no limit.
+ * @param maxConcurrentPlays Simultaneous streams. Absent for no limit.
  * @param remoteQualityCapBps The most a stream outside the local networks may use. Absent for no cap of the user's own, when the server's remote streaming limit applies. The signed-in user's own (`GET /api/v1/users/me`) is the limit that applies to them, theirs or the server's. 
  */
 @Serializable
@@ -39,7 +39,7 @@ import kotlinx.serialization.encoding.*
 data class UserLimits (
 
     /* Simultaneous streams. Absent for no limit. */
-    @SerialName(value = "maxStreams") val maxStreams: kotlin.Int? = null,
+    @SerialName(value = "maxConcurrentPlays") val maxConcurrentPlays: kotlin.Int? = null,
 
     /* The most a stream outside the local networks may use. Absent for no cap of the user's own, when the server's remote streaming limit applies. The signed-in user's own (`GET /api/v1/users/me`) is the limit that applies to them, theirs or the server's.  */
     @SerialName(value = "remoteQualityCapBps") val remoteQualityCapBps: kotlin.Long? = null

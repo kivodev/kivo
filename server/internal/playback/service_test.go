@@ -1907,7 +1907,7 @@ func TestASeriesRemembersItsTracks(t *testing.T) {
 		return audioOf(s) == f.Stream(file, audio) && subtitleOf(s) == f.Stream(file, sub)
 	}
 	audio, sdh := f.Stream(e1.File, 2), f.Stream(e1.File, 5)
-	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &audio, SubtitleTrack: &sdh}); err != nil {
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &audio, SubtitleTrack: &sdh, SaveForSeries: []string{"audio", "subtitle"}}); err != nil {
 		t.Fatal(err)
 	}
 	s := f.mustStart(e2.Work)
@@ -1915,7 +1915,7 @@ func TestASeriesRemembersItsTracks(t *testing.T) {
 		t.Fatalf("the next episode: audio %v, subtitles %v", audioOf(s), subtitleOf(s))
 	}
 	var off id.ID
-	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &off}); err != nil {
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{SaveForSeries: []string{"subtitle"}, Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &off}); err != nil {
 		t.Fatal(err)
 	}
 	if s = f.mustStart(e1.Work); !is(s, e1.File, 2, -1) {
@@ -1931,7 +1931,7 @@ func TestASeriesRemembersItsTracks(t *testing.T) {
 		t.Fatalf("not remembering: audio %v, subtitles %v", audioOf(s), subtitleOf(s))
 	}
 	full := f.Stream(e2.File, 3)
-	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &full}); err != nil {
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{SaveForSeries: []string{"subtitle"}, Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &full}); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Users.EditPreferences(ctx, f.Viewer, users.PreferencesChange{Playback: &users.PlaybackChange{RememberTracks: new(true)}}); err != nil {
@@ -1956,7 +1956,14 @@ func TestSubtitleSwitchPreservesNewerSeriesAudio(t *testing.T) {
 		t.Fatal(err)
 	}
 	full := f.Stream(first.File, 3)
+	// A periodic report can arrive before the user's explicit change.
 	if err := f.svc.Heartbeat(ctx, f.Caller, play.ID, Heartbeat{Position: time.Minute, Subtitle: &full}); err != nil {
+		t.Fatal(err)
+	}
+	if started := f.mustStart(next.Work); subtitleOf(started) == f.Stream(next.File, 3) {
+		t.Fatal("a passive heartbeat saved a subtitle choice")
+	}
+	if err := f.svc.Heartbeat(ctx, f.Caller, play.ID, Heartbeat{SaveForSeries: []string{"subtitle"}, Position: time.Minute, Subtitle: &full}); err != nil {
 		t.Fatal(err)
 	}
 	started := f.mustStart(next.Work)
@@ -1981,7 +1988,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 		}
 		s := f.mustStart(e.Work)
 		got := p.Versions[e.Version]
-		return p.Remembers && got.Audio == audioOf(s) && got.Subtitle == subtitleOf(s)
+		return p.RememberSeriesTracks && got.Audio == audioOf(s) && got.Subtitle == subtitleOf(s)
 	}
 	if !matches(e1) {
 		t.Fatal("defaults: preferred tracks differ from the play's")
@@ -1990,14 +1997,14 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// A subtitle switched without a new play becomes the series' choice.
 	s := f.mustStart(e1.Work)
 	full := f.Stream(e1.File, 3)
-	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: time.Minute, Subtitle: &full}); err != nil {
+	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{SaveForSeries: []string{"subtitle"}, Position: time.Minute, Subtitle: &full}); err != nil {
 		t.Fatal(err)
 	}
 	if !matches(e2) || subtitleOf(f.mustStart(e2.Work)) != f.Stream(e2.File, 3) {
 		t.Fatal("after a switch: the next episode doesn't start with full subtitles")
 	}
 	var off id.ID
-	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: time.Minute, Subtitle: &off}); err != nil {
+	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{SaveForSeries: []string{"subtitle"}, Position: time.Minute, Subtitle: &off}); err != nil {
 		t.Fatal(err)
 	}
 	if !matches(e2) || !subtitleOf(f.mustStart(e2.Work)).IsZero() {
@@ -2007,7 +2014,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// A movie's choices aren't remembered.
 	m := f.Builder.Movie(f.Folder, "Akira", 1988)
 	f.Anime(m.File)
-	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, m.Work)); err != nil || p.Remembers {
+	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, m.Work)); err != nil || p.RememberSeriesTracks {
 		t.Fatalf("a movie: %+v, %v", p, err)
 	}
 }
@@ -2023,7 +2030,7 @@ func TestChoosingOnlyAudioLeavesSubtitlesToTheMode(t *testing.T) {
 		t.Fatal(err)
 	}
 	japanese := f.Stream(e1.File, 2)
-	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &japanese}); err != nil {
+	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{SaveForSeries: []string{"audio"}, Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &japanese}); err != nil {
 		t.Fatal(err)
 	}
 	// Japanese audio in smart mode shows full English subtitles.
@@ -2250,12 +2257,12 @@ func TestQualityRestartPreservesSmartSubtitles(t *testing.T) {
 	if sid.IsZero() {
 		t.Fatal("no auto sub")
 	}
-	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &sid, RememberTracks: []string{}, Quality: Quality{Mode: QualityLimit, MaxBitrate: 4000000}})
+	_, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e1.Work, Caps: plantest.Browser, ClientIP: lan, SubtitleTrack: &sid, SaveForSeries: []string{}, Quality: Quality{Mode: QualityLimit, MaxBitrate: 4000000}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ja := f.Stream(e2.File, 2)
-	next, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &ja})
+	next, err := f.svc.Start(ctx, f.Caller, f.Viewer, StartRequest{SaveForSeries: []string{"audio"}, Work: e2.Work, Caps: plantest.Browser, ClientIP: lan, AudioTrack: &ja})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2382,5 +2389,24 @@ func TestUnreadableRemuxOnlyRefusesThatVersion(t *testing.T) {
 	r.Version = m.Version
 	if _, err := f.svc.Start(ctx, f.Caller, f.Viewer, r); !errors.Is(err, mediaplan.ErrNotPlayable) {
 		t.Fatalf("explicit: %v", err)
+	}
+}
+
+func TestSeriesPickRequiresExplicitIntent(t *testing.T) {
+	audio, sub := id.New(), id.New()
+	for _, tc := range []struct {
+		save               []string
+		wantAudio, wantSub bool
+	}{
+		{nil, false, false},
+		{[]string{}, false, false},
+		{[]string{"audio"}, true, false},
+		{[]string{"subtitle"}, false, true},
+		{[]string{"audio", "subtitle"}, true, true},
+	} {
+		got := seriesPick(tc.save, &audio, &sub)
+		if (got.Audio == &audio) != tc.wantAudio || (got.Subtitle == &sub) != tc.wantSub {
+			t.Errorf("save %v: got %+v", tc.save, got)
+		}
 	}
 }

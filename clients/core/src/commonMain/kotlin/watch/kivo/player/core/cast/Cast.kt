@@ -134,7 +134,7 @@ data class CastStatus(
     /** The receiver's play's tracks, as a play gives them: how each shows, and its labels. */
     val tracks: List<PlayTrack>,
     val quality: QualityRequest?,
-    val limitBps: Long?,
+    val bitrateLimitBps: Long?,
     val dialogueBoost: DialogueBoost?,
     val audioTrackId: String?,
     /** The subtitle showing, or [SUBTITLES_OFF]; null with no play. */
@@ -172,7 +172,7 @@ data class CastStatus(
                 versionId = wire.versionId,
                 tracks = wire.tracks.orEmpty(),
                 quality = wire.quality,
-                limitBps = wire.limitBps,
+                bitrateLimitBps = wire.limitBps,
                 dialogueBoost = wire.dialogueBoost,
                 audioTrackId = wire.audioTrackId,
                 subtitleTrackId = wire.subtitleTrackId ?: SUBTITLES_OFF.takeIf { wire.versionId != null },

@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { $api } from "./client";
 import { apiPaths, invalidatePaths, pathKey } from "./paths";
-import type { HomeRow, HomeRowInfo } from "./schemas";
+import type { HomeLayoutRow, HomeRow } from "./schemas";
 
 /** The row kinds this client shows; it skips kinds it doesn't know. */
 export const homeRowKinds = new Set<HomeRow["kind"]>([
@@ -22,26 +22,26 @@ export const homeQueries = {
  * drag stays where it was dropped, and Home and the layout refetch once the
  * server has answered. `retry` sends a refused layout again.
  */
-export function useSaveHomeRows() {
+export function useSaveHomeLayout() {
   const queryClient = useQueryClient();
   const mutation = $api.useMutation("patch", "/api/v1/home/rows", {
     onMutate: async ({ body }) => {
-      await queryClient.cancelQueries({ queryKey: pathKey(apiPaths.homeRows) });
+      await queryClient.cancelQueries({ queryKey: pathKey(apiPaths.homeLayout) });
       const key = homeQueries.layout().queryKey;
-      const page = queryClient.getQueryData<{ items: HomeRowInfo[] }>(key);
+      const page = queryClient.getQueryData<{ items: HomeLayoutRow[] }>(key);
       if (!page) return;
       const byId = new Map(page.items.map((r) => [r.id, r]));
       queryClient.setQueryData(key, {
-        items: body.items.flatMap(({ id, shown }) => {
+        items: body.items.flatMap(({ rowId: id, shown }) => {
           const row = byId.get(id);
           return row ? [{ ...row, shown }] : [];
         }),
       });
     },
-    onSettled: () => invalidatePaths(queryClient, [apiPaths.home, apiPaths.homeRows]),
+    onSettled: () => invalidatePaths(queryClient, [apiPaths.home, apiPaths.homeLayout]),
   });
-  const save = (rows: HomeRowInfo[], onSuccess?: () => void) =>
-    mutation.mutate({ body: { items: rows.map(({ id, shown }) => ({ id, shown })) } }, { onSuccess });
+  const save = (rows: HomeLayoutRow[], onSuccess?: () => void) =>
+    mutation.mutate({ body: { items: rows.map(({ id, shown }) => ({ rowId: id, shown })) } }, { onSuccess });
   const retry = (onSuccess?: () => void) => {
     const wanted = mutation.variables;
     if (wanted) mutation.mutate(wanted, { onSuccess });
@@ -50,13 +50,13 @@ export function useSaveHomeRows() {
 }
 
 /** Forget Home's order and hidden rows. */
-export function useResetHomeRows() {
+export function useResetHomeLayout() {
   const queryClient = useQueryClient();
   return $api.useMutation("post", "/api/v1/home/rows/reset", {
-    onMutate: () => queryClient.cancelQueries({ queryKey: pathKey(apiPaths.homeRows) }),
+    onMutate: () => queryClient.cancelQueries({ queryKey: pathKey(apiPaths.homeLayout) }),
     onSuccess: (data) => {
       queryClient.setQueryData(homeQueries.layout().queryKey, data);
     },
-    onSettled: () => invalidatePaths(queryClient, [apiPaths.home, apiPaths.homeRows]),
+    onSettled: () => invalidatePaths(queryClient, [apiPaths.home, apiPaths.homeLayout]),
   });
 }

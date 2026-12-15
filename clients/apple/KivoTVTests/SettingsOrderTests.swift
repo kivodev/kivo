@@ -16,7 +16,7 @@ final class SettingsOrderTests: XCTestCase {
                 return (200, #"{"items":[{"id":"movies","name":"Movies","kind":"movies","pinned":\#(pin),"workCount":0}]}"#)
             case "/api/v1/users/me":
                 if request.method == "PATCH" { pinned.withLock { $0 = true } }
-                return (200, #"{"id":"me","username":"Me","admin":false,"limits":{},"playback":{"subtitleMode":"smart","rememberTracks":true,"autoplayNext":true,"bookSpeed":1}}"#)
+                return (200, #"{"id":"me","username":"Me","admin":false,"limits":{},"playback":{"subtitleMode":"smart","rememberSeriesTracks":true,"autoplayNext":true,"bookSpeed":1}}"#)
             default:
                 return (404, #"{"type":"about:blank","title":"Not found","status":404,"code":"notFound","requestId":"r"}"#)
             }
@@ -28,7 +28,7 @@ final class SettingsOrderTests: XCTestCase {
         let server = ServerModel(session: session, app: app)
         defer { server.close() }
         try await waitUntil { server.otherLibraries.first?.id == "movies" }
-        let done = try await session.account.setLibraries(choices: [LibraryChoice(id: "movies", pinned: true)])
+        let done = try await session.account.setLibraryLayout(choices: [LibraryLayoutItem(libraryId: "movies", pinned: true)])
         XCTAssertNil(done.problemOrNull())
         try await waitUntil { server.pinnedLibraries.first?.id == "movies" }
         XCTAssertEqual(stub.requests(to: "/api/v1/libraries").count, 2)
@@ -118,7 +118,7 @@ final class SettingsOrderTests: XCTestCase {
         let address = try await stub.start()
         let session = try await AppModel.testApp.core.restore(server: SavedServer(id: "reset", name: "Test", addresses: [address]))
         defer { session.close() }
-        let order = SettingsOrder<HomeRowInfo>()
+        let order = SettingsOrder<HomeLayoutRow>()
         order.reset(session.home)
         order.save([]) { _ in XCTFail("cannot edit until the reset returns"); return .saved([]) }
         try await waitUntil { !order.saving }

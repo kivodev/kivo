@@ -38,7 +38,7 @@ import kotlinx.serialization.encoding.*
  */
 @Serializable
 
-data class UserState (
+data class WorkUserState (
 
     @SerialName(value = "played") @Required val played: kotlin.Boolean,
 

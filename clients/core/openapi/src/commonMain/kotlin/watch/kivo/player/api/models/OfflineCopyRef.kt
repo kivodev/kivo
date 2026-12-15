@@ -23,22 +23,26 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.WorkQuery
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * 
+ * A download an app keeps.
  *
- * @param query 
+ * @param workId A UUIDv7.
+ * @param versionId A UUIDv7.
  */
 @Serializable
 
-data class SmartQuery (
+data class OfflineCopyRef (
 
-    @SerialName(value = "query") @Required val query: WorkQuery
+    /* A UUIDv7. */
+    @SerialName(value = "workId") @Required val workId: kotlin.String,
+
+    /* A UUIDv7. */
+    @SerialName(value = "versionId") @Required val versionId: kotlin.String
 
 ) {
 

@@ -10,7 +10,7 @@ import {
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useDeferredValue } from "react";
 import { historyQueries } from "@/api/history";
-import type { PlayEvent, PlayEventFeed, User } from "@/api/schemas";
+import type { PlaybackHistoryEntry, PlaybackHistoryFeed, User } from "@/api/schemas";
 import { userQueries } from "@/api/users";
 import { Artwork } from "@/components/Artwork";
 import { Button } from "@/components/Button";
@@ -50,8 +50,8 @@ export function ServerHistoryScreen() {
 type Props = {
   /** The plays, a page at a time. */
   history:
-    | UseInfiniteQueryResult<InfiniteData<PlayEventFeed>>
-    | UseSuspenseInfiniteQueryResult<InfiniteData<PlayEventFeed>>;
+    | UseInfiniteQueryResult<InfiniteData<PlaybackHistoryFeed>>
+    | UseSuspenseInfiniteQueryResult<InfiniteData<PlaybackHistoryFeed>>;
   /**
    * Whether this is the server-wide history that admins see, with every
    * user's plays, or the plays of the one user it's filtered to.
@@ -136,7 +136,7 @@ function UserPicker({ userId, users }: { userId: string | undefined; users: User
   );
 }
 
-function PlayRow({ play, everyone, autoFocus }: { play: PlayEvent; everyone: boolean; autoFocus: boolean }) {
+function PlayRow({ play, everyone, autoFocus }: { play: PlaybackHistoryEntry; everyone: boolean; autoFocus: boolean }) {
   const { t } = useLingui();
   const work = play.work;
   const episode = work.episode;

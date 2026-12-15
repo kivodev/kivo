@@ -205,7 +205,7 @@ final class CastModel: PlayerChoices, Scrubbable {
 
     var quality: Quality? { state.quality }
 
-    var limitBps: Int64? { nil }
+    var bitrateLimitBps: Int64? { nil }
 
     var speed: Float { media?.speed ?? 1 }
 

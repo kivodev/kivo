@@ -46,10 +46,10 @@ rules:
       - subject:
           type: Schema
         assertions:
-          disallowed: [enum, properties, items, allOf, oneOf, anyOf, $ref]
+          disallowed: [enum, x-extensible-enum, properties, items, allOf, oneOf, anyOf, $ref]
     assertions:
       notPattern: /`[^`]+`(,|, or|, and| or| and) `[^`]+`/
-    message: A string whose description lists its values is an enum.
+    message: Declare known values with enum or x-extensible-enum.
 
   rule/no-put:
     subject:

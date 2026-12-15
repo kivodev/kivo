@@ -1,7 +1,7 @@
 package watch.kivo.player.core.caps
 
 import watch.kivo.player.api.models.AudioEntry
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.DolbyVisionEntry
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.SubtitleEntry
@@ -46,7 +46,7 @@ class CorrectTest {
     @Test
     fun entriesCarryTheirProfilesDecimalLevelSizeAndHdrInBothDeliveries() {
         assertEquals(
-            Capabilities(
+            PlaybackCapabilities(
                 video = listOf(
                     VideoEntry("h264", both, profiles = listOf("High"), maxLevel = 5.1, maxBitDepth = 8, maxWidth = 4096, maxHeight = 2304),
                     VideoEntry(
@@ -121,7 +121,7 @@ class CorrectTest {
 
     @Test
     fun withoutExternalLeavesOutSubtitleFilesAndEntriesLeftEmpty() {
-        val caps = Capabilities(
+        val caps = PlaybackCapabilities(
             video = emptyList(),
             audio = emptyList(),
             subtitles = subtitles + SubtitleEntry("hdmv_pgs_subtitle", listOf("external")),

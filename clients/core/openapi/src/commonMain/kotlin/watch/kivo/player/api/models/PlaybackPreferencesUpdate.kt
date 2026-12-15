@@ -34,7 +34,7 @@ import kotlinx.serialization.encoding.*
  * @param audioLanguage 
  * @param subtitleLanguage 
  * @param subtitleMode 
- * @param rememberTracks 
+ * @param rememberSeriesTracks 
  * @param autoplayNext 
  * @param bookSpeed 
  */
@@ -48,7 +48,7 @@ data class PlaybackPreferencesUpdate (
 
     @SerialName(value = "subtitleMode") val subtitleMode: watch.kivo.player.api.models.SubtitleMode? = null,
 
-    @SerialName(value = "rememberTracks") val rememberTracks: kotlin.Boolean? = null,
+    @SerialName(value = "rememberSeriesTracks") val rememberSeriesTracks: kotlin.Boolean? = null,
 
     @SerialName(value = "autoplayNext") val autoplayNext: kotlin.Boolean? = null,
 

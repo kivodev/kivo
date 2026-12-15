@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Capabilities } from "@/api/schemas";
+import type { PlaybackCapabilities } from "@/api/schemas";
 import { type Browser, browserOf } from "@/lib/browser";
 import { capChannels, outputChannels, type Probe, report, withoutExternal } from "./capabilities";
 
@@ -46,9 +46,9 @@ function probe(plays: string[], options: Partial<Probe> = {}): Probe {
   };
 }
 
-const codecs = (caps: Capabilities) => caps.video.map((v) => v.codec);
-const entry = (caps: Capabilities, codec: string) => caps.video.find((v) => v.codec === codec);
-const audio = (caps: Capabilities, codec: string) => caps.audio.find((a) => a.codec === codec);
+const codecs = (caps: PlaybackCapabilities) => caps.video.map((v) => v.codec);
+const entry = (caps: PlaybackCapabilities, codec: string) => caps.video.find((v) => v.codec === codec);
+const audio = (caps: PlaybackCapabilities, codec: string) => caps.audio.find((a) => a.codec === codec);
 
 describe("report", () => {
   const h264 = ['video/mp4; codecs="avc1.42E01E, mp4a.40.2"', 'video/mp4; codecs="avc1.640029, mp4a.40.2"'];
@@ -385,7 +385,7 @@ describe("report on an LG TV", () => {
 
 describe("withoutExternal", () => {
   it("leaves out external subtitles, and any entry with nothing left", () => {
-    const caps: Capabilities = {
+    const caps: PlaybackCapabilities = {
       video: [],
       audio: [],
       subtitles: [
@@ -398,7 +398,7 @@ describe("withoutExternal", () => {
 });
 
 describe("outputChannels", () => {
-  const caps = (...names: string[]): Capabilities => ({
+  const caps = (...names: string[]): PlaybackCapabilities => ({
     file: { containers: ["mp4"] },
     video: [],
     audio: names.map((codec) => ({ codec, delivery: ["file", "stream"], maxChannels: 6 })),

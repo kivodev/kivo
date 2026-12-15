@@ -2,6 +2,7 @@ package mediaplan_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -31,8 +32,8 @@ func TestPreferredUsesTheTracksOnThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Versions[m.Version] != want || p.Defaults[m.Version] != want {
-		t.Fatalf("preferred and default tracks %+v, want %+v", p, want)
+	if p.Versions[m.Version] != want || p.RememberSeriesTracks || len(p.SavedSeriesTracks) != 0 {
+		t.Fatalf("preferred tracks %+v, want %+v", p, want)
 	}
 }
 
@@ -55,45 +56,56 @@ func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// next returns the second episode's preferred and default tracks as
-	// stream indexes (-1 for none), and whether its series has a choice.
-	next := func() (audio, sub, defAudio, defSub int, remembered bool) {
+	check := func(name string, audio, sub int, saved ...string) {
 		t.Helper()
 		p, err := planner.Preferred(ctx, viewer, detail)
 		if err != nil {
 			t.Fatal(err)
 		}
-		index := func(track id.ID) int {
-			for i := range 6 {
-				if f.Stream(e2.File, i) == track {
-					return i
-				}
-			}
-			return -1
+		want := mediaplan.Tracks{Audio: f.Stream(e2.File, audio)}
+		if sub >= 0 {
+			want.Subtitle = f.Stream(e2.File, sub)
 		}
-		v, d := p.Versions[e2.Version], p.Defaults[e2.Version]
-		return index(v.Audio), index(v.Subtitle), index(d.Audio), index(d.Subtitle), p.Remembered
-	}
-	check := func(name string, audio, sub int, remembered bool) {
-		t.Helper()
-		a, s, da, ds, r := next()
-		if a != audio || s != sub || da != 1 || ds != 4 || r != remembered {
-			t.Errorf("%s: audio %d, subtitles %d, defaults %d %d, remembered %v", name, a, s, da, ds, r)
+		if p.Versions[e2.Version] != want || !p.RememberSeriesTracks || !slices.Equal(p.SavedSeriesTracks, saved) {
+			t.Errorf("%s: got %+v, want %+v saved %v", name, p, want, saved)
 		}
 	}
-	check("no choice", 1, 4, false)
-
-	japanese, sdh, off := f.Stream(e1.File, 2), f.Stream(e1.File, 5), id.ID{}
+	check("no choice", 1, 4)
+	english, japanese, sdh, off := f.Stream(e1.File, 1), f.Stream(e1.File, 2), f.Stream(e1.File, 5), id.ID{}
+	choose(mediaplan.TrackPick{Audio: &english})
+	check("saved audio matches Automatic", 1, 4, "audio")
+	// Playback starts with English before the episode page changes to Japanese.
+	u, err := f.Users.User(ctx, viewer.User())
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefs := planner.Preferences(ctx, u, e1.Work)
+	file, err := f.Builder.Catalog.File(ctx, e1.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := &mediaplan.Plan{Work: e1.Work, Files: []catalog.File{file}}
 	choose(mediaplan.TrackPick{Audio: &japanese})
-	check("Japanese", 2, -1, true) // forced mode has no forced Japanese track
-	choose(mediaplan.TrackPick{Subtitle: &sdh})
-	check("SDH", 2, 5, true)
+	check("audio also changes automatic subtitles", 2, -1, "audio")
+	// The next episode lacks the saved audio. Its fallback is still automatic.
+	tracks := detail.Versions[0].Tracks
+	japaneseID := f.Stream(e2.File, 2)
+	for i, track := range tracks {
+		if track.ID == japaneseID {
+			detail.Versions[0].Tracks = slices.Delete(slices.Clone(tracks), i, i+1)
+			break
+		}
+	}
+	check("unavailable saved audio falls back", 1, 4, "audio")
+	detail.Versions[0].Tracks = tracks
+	planner.RememberTracks(ctx, plan, prefs, mediaplan.TrackPick{Subtitle: &sdh})
+	check("saving SDH from an older play preserves Japanese", 2, 5, "audio", "subtitle")
 	choose(mediaplan.TrackPick{Subtitle: &off})
-	check("off", 2, -1, true)
+	check("off", 2, -1, "audio", "subtitle")
 	choose(mediaplan.TrackPick{ForgetAudio: true})
-	check("audio forgotten", 1, -1, true)
+	check("audio forgotten", 1, -1, "subtitle")
 	choose(mediaplan.TrackPick{ForgetSubtitle: true})
-	check("both forgotten", 1, 4, false)
+	check("both forgotten", 1, 4)
 
 	m := f.Builder.Movie(f.Folder, "Akira", 1988)
 	f.Anime(m.File)

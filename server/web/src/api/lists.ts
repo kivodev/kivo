@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { $api, client } from "./client";
 import { invalidatePaths, listViewPaths } from "./paths";
-import type { WorkListList } from "./schemas";
+import type { WorkLists } from "./schemas";
 
 /** Skips the list kinds this client doesn't know. */
-const knownKinds = (page: WorkListList): WorkListList => ({
+const knownKinds = (page: WorkLists): WorkLists => ({
   items: page.items.filter((list) => list.kind === "manual" || list.kind === "smart"),
 });
 
@@ -41,7 +41,7 @@ export function useDeleteList() {
 }
 
 /** Move works in a manual list's custom order, which the list is then shown in. */
-export function useMoveListWorks() {
+export function useMoveWorksInList() {
   const onSuccess = useListsChanged();
   return $api.useMutation("post", "/api/v1/lists/{id}/move", { onSuccess });
 }

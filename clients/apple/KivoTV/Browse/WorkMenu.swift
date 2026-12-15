@@ -47,7 +47,7 @@ struct WorkMenu: View {
         }
         if continueRow == .continueWatching {
             Button {
-                marks.removeFromContinue(workId: work.id)
+                marks.dismissResumeItem(workId: work.id)
             } label: {
                 Label(String(localized: "Remove from Continue Watching"), systemImage: "xmark.circle")
             }

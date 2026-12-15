@@ -7,7 +7,7 @@ import SwiftUI
 /// user signs in on, and this Apple TV's own; Home and Libraries; and
 /// About. Each change applies at once and says nothing unless it fails.
 struct SettingsView: View {
-    @State private var home = SettingsOrder<HomeRowInfo>()
+    @State private var home = SettingsOrder<HomeLayoutRow>()
     @State private var libraries = SettingsOrder<LibraryRow>()
     @Environment(ServerModel.self) private var server
 
@@ -141,10 +141,10 @@ private struct OrderedRow<Title: View>: View {
 /// goes back with why if the server refuses it.
 private struct HomeRowsSettingsView: View {
     @Environment(ServerModel.self) private var server
-    let order: SettingsOrder<HomeRowInfo>
+    let order: SettingsOrder<HomeLayoutRow>
 
     /// The rows the TV lists: the kinds Home shows here, and no audiobooks library's.
-    private static func listed(_ row: HomeRowInfo) -> Bool {
+    private static func listed(_ row: HomeLayoutRow) -> Bool {
         TVContent.showsRow(row.kind, library: row.library)
     }
 
@@ -157,7 +157,7 @@ private struct HomeRowsSettingsView: View {
                         on: Binding(get: { row.shown }, set: { shown in
                             var rows = order.rows
                             guard let index = rows.firstIndex(where: { $0.id == row.id }) else { return }
-                            rows[index] = HomeRowInfo(id: row.id, kind: row.kind, shown: shown, library: row.library, list: row.list, broken: row.broken)
+                            rows[index] = HomeLayoutRow(id: row.id, kind: row.kind, shown: shown, library: row.library, list: row.list, broken: row.broken)
                             save(rows)
                         }),
                         canMoveUp: row.id != listed.first?.id,
@@ -181,17 +181,17 @@ private struct HomeRowsSettingsView: View {
         .navigationTitle(String(localized: "Home"))
         .task {
             for await load in server.session.home.rows() {
-                if let read = load.getOrNull() as? [HomeRowInfo] { order.receive(read) }
+                if let read = load.getOrNull() as? [HomeLayoutRow] { order.receive(read) }
             }
         }
     }
 
-    private func save(_ rows: [HomeRowInfo]) {
+    private func save(_ rows: [HomeLayoutRow]) {
         order.save(rows) { [home = server.session.home] rows in
-            let changes = rows.map { HomeRowChange(id: $0.id, shown: $0.shown) }
+            let changes = rows.map { HomeRowChange(rowId: $0.id, shown: $0.shown) }
             let result = try await home.setRows(rows: changes)
             if let problem = result.problemOrNull() { return .failed(problem.sentence) }
-            return .saved(result.getOrNull() as? [HomeRowInfo] ?? rows)
+            return .saved(result.getOrNull() as? [HomeLayoutRow] ?? rows)
         }
     }
 }
@@ -256,8 +256,8 @@ private struct LibrariesSettingsView: View {
 
     private func save(_ rows: [LibraryRow]) {
         order.save(rows) { [account = server.session.account] rows in
-            let choices = rows.map { LibraryChoice(id: $0.id, pinned: $0.pinned) }
-            if let problem = try await account.setLibraries(choices: choices).problemOrNull() {
+            let choices = rows.map { LibraryLayoutItem(libraryId: $0.id, pinned: $0.pinned) }
+            if let problem = try await account.setLibraryLayout(choices: choices).problemOrNull() {
                 return .failed(problem.sentence)
             }
             return .saved(rows)

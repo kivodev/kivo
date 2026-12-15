@@ -81,7 +81,7 @@ struct PlayerMenus: Equatable {
                     id: option.quality.key,
                     title: playback.display.quality(option: option, sourceBps: version.bitrateBps),
                     chosen: option.quality == current,
-                    enabled: option.allowedUnder(capBps: playback.limitBps.map { KotlinLong(value: $0) })
+                    enabled: option.allowedUnder(capBps: playback.bitrateLimitBps.map { KotlinLong(value: $0) })
                 )
             }
             if let available = playback.options?.versions, available.count > 1 {

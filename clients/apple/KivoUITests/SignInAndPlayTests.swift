@@ -507,12 +507,12 @@ final class SignInAndPlayTests: XCTestCase {
         let libraries = try call("GET", "libraries")["items"] as? [[String: Any]]
         let found = try XCTUnwrap(libraries?.first { $0["name"] as? String == library }, "the server has no \(library)")
         let kind = ["movies": "movie", "shows": "series", "audiobooks": "book"][found["kind"] as? String ?? ""] ?? "video"
-        let works = try call("POST", "works/query", ["query": ["kinds": [kind]], "library": found["id"] ?? ""])["items"] as? [[String: Any]]
+        let works = try call("POST", "works/query", ["query": ["kinds": [kind]], "libraryId": found["id"] ?? ""])["items"] as? [[String: Any]]
         let work = try XCTUnwrap(works?.first { ($0["title"] as? String)?.contains(title) == true }?["id"] as? String, "\(library) has no \(title)")
         let versions = try call("GET", "works/\(work)")["versions"] as? [[String: Any]]
         let version = try XCTUnwrap(versions?.first?["id"] as? String, "\(title) has no version")
         let at = ISO8601DateFormatter().string(from: Date())
-        let state = try call("PATCH", "works/\(work)/user-state", ["positionMs": ms, "playedAt": at, "versionId": version])
+        let state = try call("POST", "works/\(work)/offline-progress", ["positionMs": ms, "playedAt": at, "versionId": version])
         XCTAssertNotNil(state["positionMs"], "the server didn't take the position: \(state)")
         _ = try call("DELETE", "sessions/current")
     }

@@ -49,9 +49,9 @@ struct LibrariesSettingsView: View {
     }
 
     private func save() {
-        let choices = order.map { LibraryChoice(id: $0.id, pinned: pinned.contains($0.id)) }
+        let choices = order.map { LibraryLayoutItem(libraryId: $0.id, pinned: pinned.contains($0.id)) }
         Task {
-            guard let done = try? await server.session.account.setLibraries(choices: choices) else { return }
+            guard let done = try? await server.session.account.setLibraryLayout(choices: choices) else { return }
             failure = done.problemOrNull()?.sentence
             if failure == nil { server.reloadLibraries() }
         }

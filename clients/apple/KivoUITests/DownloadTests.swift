@@ -292,12 +292,12 @@ final class DownloadTests: XCTestCase {
         _ = try call("POST", "sessions", ["username": "test", "password": password])
         let libraries = try call("GET", "libraries")["items"] as? [[String: Any]]
         let library = try XCTUnwrap(libraries?.first { $0["name"] as? String == "Movies" }?["id"] as? String, "the server has no Movies")
-        let movies = try call("POST", "works/query", ["query": ["kinds": ["movie"]], "library": library])["items"] as? [[String: Any]]
+        let movies = try call("POST", "works/query", ["query": ["kinds": ["movie"]], "libraryId": library])["items"] as? [[String: Any]]
         let id = try XCTUnwrap(movies?.first?["id"] as? String, "the server lists no movie")
         let versions = try call("GET", "works/\(id)")["versions"] as? [[String: Any]]
         let version = try XCTUnwrap(versions?.first?["id"] as? String, "the movie has no version")
         let at = ISO8601DateFormatter().string(from: Date())
-        let state = try call("PATCH", "works/\(id)/user-state", ["positionMs": ms, "playedAt": at, "versionId": version])
+        let state = try call("POST", "works/\(id)/offline-progress", ["positionMs": ms, "playedAt": at, "versionId": version])
         XCTAssertNotNil(state["positionMs"], "the server didn't take the position: \(state)")
         _ = try call("DELETE", "sessions/current")
     }

@@ -146,12 +146,12 @@ func (h *libraryHandlers) DeleteLibrary(ctx context.Context, req gen.DeleteLibra
 	return gen.DeleteLibrary202JSONResponse{}, nil
 }
 
-func (h *libraryHandlers) ScanLibrary(ctx context.Context, req gen.ScanLibraryRequestObject) (gen.ScanLibraryResponseObject, error) {
-	full := req.Body != nil && deref(req.Body.Full)
+func (h *libraryHandlers) StartLibraryScan(ctx context.Context, req gen.StartLibraryScanRequestObject) (gen.StartLibraryScanResponseObject, error) {
+	full := req.Body != nil && deref(req.Body.RescanUnchangedDirectories)
 	if err := h.scan.ScanLibrary(ctx, req.ID, full); err != nil {
 		return nil, err
 	}
-	return gen.ScanLibrary202JSONResponse{}, nil
+	return gen.StartLibraryScan202JSONResponse{}, nil
 }
 
 func (h *libraryHandlers) StopLibraryScan(ctx context.Context, req gen.StopLibraryScanRequestObject) (gen.StopLibraryScanResponseObject, error) {
@@ -224,11 +224,6 @@ func parseSchedule(p *gen.ProcessingSchedule) *catalog.Schedule {
 // was asked for counts as scanning before it starts.
 func libraryScanStatus(l query.AdminLibrary, scans map[id.ID]tasks.ItemProgress, now time.Time) gen.LibraryScanStatus {
 	s := gen.LibraryScanStatus{LibraryID: l.ID, State: gen.LibraryScanStateIdle}
-	for _, f := range l.Folders {
-		if !f.Reachable {
-			s.State = gen.LibraryScanStateUnreachable
-		}
-	}
 	it, active := scans[l.ID]
 	if !active {
 		return s

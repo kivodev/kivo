@@ -17,18 +17,11 @@ type Choices = {
   /** The ID of an Off option, listed before the tracks. Subtitles have one. */
   offId?: string;
   /**
-   * The track a play starts with when none is chosen, or `offId`. It is
-   * offered as an Automatic option labelled with that track's name.
+   * The effective track, or `offId`. Only name it on Automatic when no series choice is saved.
    */
-  automatic?: string;
+  effective?: string;
   /** Says a choice is kept for the rest of the show. */
   remembered?: boolean;
-  /**
-   * Whether choosing a track keeps it for the show. Automatic is then
-   * Default, which forgets the show's choice, labelled with the track a
-   * play goes back to.
-   */
-  resets?: boolean;
   /** Options after the tracks, such as Search subtitles. */
   extra?: readonly Option[];
 };
@@ -39,7 +32,7 @@ export type TrackChoices = {
   /** "Remembered for this show", on an episode whose choices are kept. */
   description: string | undefined;
   options: Option[];
-  /** What Automatic plays, by name, such as "English 5.1" or "Off". */
+  /** The effective track name, such as "English 5.1" or "Off". */
   plays: string | undefined;
 };
 
@@ -53,9 +46,8 @@ export function trackChoices({
   kind,
   tracks,
   offId,
-  automatic,
+  effective,
   remembered,
-  resets = false,
   extra = [],
 }: Choices): TrackChoices | undefined {
   const choices: Option[] = [
@@ -63,31 +55,28 @@ export function trackChoices({
     ...trackOptions(tracks),
     ...extra,
   ];
-  if (choices.length < 2) return undefined;
+  if (choices.length < 2 && !remembered) return undefined;
   const plays =
-    automatic === undefined
+    effective === undefined
       ? undefined
-      : automatic === offId
+      : effective === offId
         ? i18n._(msg`Off`)
-        : tracks.find((t) => t.id === automatic)?.name;
-  const automaticLabel = resets
-    ? plays
-      ? i18n._(msg`Default (${plays})`)
-      : i18n._(msg`Default`)
-    : plays
-      ? i18n._(msg`Automatic (${plays})`)
-      : i18n._(msg`Automatic`);
+        : tracks.find((t) => t.id === effective)?.name;
+  const automaticLabel = !remembered && plays ? i18n._(msg`Automatic (${plays})`) : i18n._(msg`Automatic`);
   return {
     label: kind === "audio" ? i18n._(msg`Audio`) : i18n._(msg`Subtitles`),
     description: remembered ? i18n._(msg`Remembered for this show`) : undefined,
-    options: [...(automatic !== undefined ? [{ id: automaticTrack, label: automaticLabel }] : []), ...choices],
+    options: [
+      ...(effective !== undefined || remembered ? [{ id: automaticTrack, label: automaticLabel }] : []),
+      ...choices,
+    ],
     plays,
   };
 }
 
 type Props = Choices & {
-  /** A track's ID, `offId`, or `automaticTrack`. */
-  selected: string;
+  /** A local pick, if any. The server resolves the rest. */
+  selected?: string;
   onChange: (id: string) => void;
   /** A button in a row of them, saying what plays, rather than a labelled dropdown. */
   chip?: boolean;
@@ -97,9 +86,10 @@ type Props = Choices & {
  * The detail page's audio or subtitle picker, as a labelled dropdown. The
  * player lists the same choices in its menu.
  */
-export function TrackPicker({ selected, onChange, chip = false, ...choices }: Props) {
+export function TrackPicker({ selected: local, onChange, chip = false, ...choices }: Props) {
   const picker = trackChoices(choices);
   if (!picker) return null;
+  const selected = local ?? (choices.remembered ? choices.effective : undefined) ?? automaticTrack;
   return (
     <Select
       variant={chip ? "chip" : "inline"}

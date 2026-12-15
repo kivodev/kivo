@@ -45,9 +45,9 @@ import com.mmcdole.kivo.android.ui.focusKey
 import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.CurrentUser
 import watch.kivo.player.api.models.HomeRowChange
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 import watch.kivo.player.api.models.Library
-import watch.kivo.player.api.models.LibraryChoice
+import watch.kivo.player.api.models.LibraryLayoutItem
 import watch.kivo.player.api.models.PlaybackPreferences
 import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 import watch.kivo.player.core.caps.PassthroughMode
@@ -116,9 +116,9 @@ internal fun PlaybackPage(session: ServerSession) {
                 Column {
                     Toggle(
                         stringResource(R.string.remember_tracks),
-                        playback.rememberTracks,
+                        playback.rememberSeriesTracks,
                         Modifier.focusKey(memory, "remember"),
-                    ) { model.update("remember", PlaybackPreferencesUpdate(rememberTracks = it)) }
+                    ) { model.update("remember", PlaybackPreferencesUpdate(rememberSeriesTracks = it)) }
                     SaveFailed(model.saves.on("remember"))
                 }
             }
@@ -343,7 +343,7 @@ class LibrariesViewModel(private val session: ServerSession) : ViewModel() {
         val after = transform(before)
         all = Load.Loaded(after)
         saves.save(row, undo = { all = Load.Loaded(before) }) {
-            session.session.account.setLibraries(after.map { LibraryChoice(it.id, it.pinned) })
+            session.session.account.setLibraryLayout(after.map { LibraryLayoutItem(it.id, it.pinned) })
         }
     }
 }
@@ -362,7 +362,7 @@ internal fun moved(all: List<Library>, id: String, by: Int): List<Library> =
  * if the server refuses it.
  */
 class HomeRowsViewModel(private val session: ServerSession) : ViewModel() {
-    var all by mutableStateOf<Load<List<HomeRowInfo>>>(Load.Loading)
+    var all by mutableStateOf<Load<List<HomeLayoutRow>>>(Load.Loading)
         private set
     val saves = Saves(viewModelScope)
     private var reading: Job? = null
@@ -389,7 +389,7 @@ class HomeRowsViewModel(private val session: ServerSession) : ViewModel() {
         saves.save("reset") { session.session.home.resetRows().also { done -> done.getOrNull()?.let { all = Load.Loaded(it) } } }
     }
 
-    private fun change(row: String, transform: (List<HomeRowInfo>) -> List<HomeRowInfo>) {
+    private fun change(row: String, transform: (List<HomeLayoutRow>) -> List<HomeLayoutRow>) {
         val before = all.getOrNull() ?: return
         val after = transform(before)
         all = Load.Loaded(after)
@@ -400,7 +400,7 @@ class HomeRowsViewModel(private val session: ServerSession) : ViewModel() {
 }
 
 /** The rows the TV lists of [all]: the kinds Home shows here, and no audiobooks library's. */
-internal fun tvHomeRows(all: List<HomeRowInfo>) = all.filter { row ->
+internal fun tvHomeRows(all: List<HomeLayoutRow>) = all.filter { row ->
     row.kind in tvRows && row.library?.kind != LibraryKind.Audiobooks
 }
 
@@ -434,7 +434,7 @@ private fun OrderedRow(
 
 /** A row's icon: what kind of row it is, a smart list's in the accent. */
 @Composable
-private fun HomeRowIcon(row: HomeRowInfo) {
+private fun HomeRowIcon(row: HomeLayoutRow) {
     val icon = when {
         row.list?.kind == ListKind.Smart -> KivoIcon.Sparkle
         row.kind == HomeRowKind.ContinueWatching -> KivoIcon.Play

@@ -39,7 +39,7 @@ import kotlinx.serialization.encoding.*
  */
 @Serializable
 
-data class PlaybackSettings (
+data class PlaySettings (
 
     /* The client's quality on the server's local networks. */
     @SerialName(value = "localQuality") val localQuality: QualityRequest? = null,

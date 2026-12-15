@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { $api } from "./client";
 import { apiPaths, invalidatePaths } from "./paths";
-import type { TaskName } from "./schemas";
+import type { TaskId } from "./schemas";
 
 export const taskQueries = {
   /**
@@ -12,8 +12,8 @@ export const taskQueries = {
    */
   list: () => $api.queryOptions("get", "/api/v1/tasks", undefined, { staleTime: 0 }),
   /** A task's items that failed, newest first. */
-  failures: (task: TaskName) =>
-    $api.queryOptions("get", "/api/v1/tasks/{task}/failures", { params: { path: { task } } }, { staleTime: 0 }),
+  failures: (task: TaskId) =>
+    $api.queryOptions("get", "/api/v1/tasks/{id}/failures", { params: { path: { id: task } } }, { staleTime: 0 }),
 };
 
 function useInvalidateTasks() {
@@ -30,23 +30,23 @@ function useInvalidateTasks() {
 /** Run a scheduled task now, outside the maintenance window too. */
 export function useRunTask() {
   const invalidate = useInvalidateTasks();
-  return $api.useMutation("post", "/api/v1/tasks/{task}/run", {
-    onSuccess: (_, { params }) => invalidate(params.path.task),
+  return $api.useMutation("post", "/api/v1/tasks/{id}/run", {
+    onSuccess: (_, { params }) => invalidate(params.path.id),
   });
 }
 
 /** Stop only the selected activity. */
 export function useStopTask() {
   const invalidate = useInvalidateTasks();
-  return $api.useMutation("post", "/api/v1/tasks/{task}/stop", {
-    onSuccess: (_, { params }) => invalidate(params.path.task),
+  return $api.useMutation("post", "/api/v1/tasks/{id}/stop", {
+    onSuccess: (_, { params }) => invalidate(params.path.id),
   });
 }
 
 /** Retry a task's failed items, either those named or every one. */
-export function useRetryTask() {
+export function useRetryFailedItems() {
   const invalidate = useInvalidateTasks();
-  return $api.useMutation("post", "/api/v1/tasks/{task}/retry", {
-    onSuccess: (_, { params }) => invalidate(params.path.task),
+  return $api.useMutation("post", "/api/v1/tasks/{id}/retry", {
+    onSuccess: (_, { params }) => invalidate(params.path.id),
   });
 }

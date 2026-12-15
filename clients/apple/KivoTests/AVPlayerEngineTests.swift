@@ -233,7 +233,7 @@ final class AVPlayerEngineTests: XCTestCase {
             parts: (0..<partCount).map { _ in PlayPart(durationMs: 1_000, url: nil) },
             chapters: [],
             bitrateBps: nil,
-            limitBps: nil,
+            bitrateLimitBps: nil,
             previews: nil,
             markers: nil,
             quality: nil,

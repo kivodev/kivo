@@ -10,7 +10,7 @@ import (
 
 // parseSettings reads the client's playback settings. Absent, Direct Play
 // is on and subtitles aren't burned in.
-func parseSettings(s *gen.PlaybackSettings) delivery.Settings {
+func parseSettings(s *gen.PlaySettings) delivery.Settings {
 	if s == nil {
 		return delivery.Settings{}
 	}
@@ -31,7 +31,7 @@ var (
 // codec or a known delivery is dropped, and so is an audio entry without
 // its channels. A video or audio entry's external
 // delivery means nothing, and is left out.
-func parseCapabilities(c gen.Capabilities) delivery.Capabilities {
+func parseCapabilities(c gen.PlaybackCapabilities) delivery.Capabilities {
 	var out delivery.Capabilities
 	if c.Stream != nil {
 		out.Stream = delivery.StreamCaps{MuxedAudio: deref(c.Stream.MuxedAudio)}
@@ -52,7 +52,7 @@ func parseCapabilities(c gen.Capabilities) delivery.Capabilities {
 		}
 		out.Audio = append(out.Audio, delivery.AudioEntry{
 			Codec: media.Codec(a.Codec), Delivery: d, Containers: deref(a.Containers), MaxChannels: a.MaxChannels,
-			MaxSampleRate: deref(a.MaxSampleRate), MaxBitDepth: deref(a.MaxBitDepth), Profiles: deref(a.Profiles),
+			MaxSampleRate: deref(a.MaxSampleRateHz), MaxBitDepth: deref(a.MaxBitDepth), Profiles: deref(a.Profiles),
 			MinFrameSamples: deref(a.MinFrameSamples),
 		})
 	}
