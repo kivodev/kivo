@@ -256,7 +256,7 @@ describe("Tasks", () => {
 
   it("shows On demand rows only while they have work, and hides On demand when none does", async () => {
     const api = serveMockApi();
-    api.onDemand.push({ id: "library-changes", count: 1, progress: { done: 0, total: 0 }, stoppable: false });
+    api.onDemand.push({ taskId: "library-changes", itemCount: 1, progress: { done: 0, total: 0 }, stoppable: false });
     renderApp("/admin/tasks");
     await screen.findByRole("heading", { name: "On demand" });
     const onDemand = section("On demand");
@@ -292,7 +292,7 @@ describe("Tasks", () => {
       await user.click(await screen.findByRole("button", { name }));
       const dialog = await screen.findByRole("alertdialog");
       await user.click(within(dialog).getByRole("button", { name: "Stop" }));
-      await waitFor(() => expect(sent("POST", "/tasks/{task}/stop").at(-1)?.url.searchParams.get("scope")).toBe(scope));
+      await waitFor(() => expect(sent("POST", "/tasks/{id}/stop").at(-1)?.url.searchParams.get("scope")).toBe(scope));
     };
     await user.click(start());
     await stop("Stop Scan all libraries", "run");
@@ -318,7 +318,7 @@ describe("Tasks", () => {
     const confirm = await screen.findByRole("alertdialog", { name: "Stop Scan all libraries?" });
     await user.click(within(confirm).getByRole("button", { name: "Stop" }));
     await waitFor(() =>
-      expect(sent("POST", "/tasks/{task}/stop")[0]?.url.pathname).toBe("/api/v1/tasks/scan-libraries/stop"),
+      expect(sent("POST", "/tasks/{id}/stop")[0]?.url.pathname).toBe("/api/v1/tasks/scan-libraries/stop"),
     );
 
     Object.assign(taskOf(api.tasks, "scan-libraries"), { running: false, stoppable: false, progress: undefined });
@@ -336,16 +336,14 @@ describe("Tasks", () => {
     serveMockApi();
     const { user } = renderApp("/admin/tasks");
     await user.click(await screen.findByRole("button", { name: "Run Back up database now" }));
-    await waitFor(() =>
-      expect(sent("POST", "/tasks/{task}/run")[0]?.url.pathname).toBe("/api/v1/tasks/make-backup/run"),
-    );
+    await waitFor(() => expect(sent("POST", "/tasks/{id}/run")[0]?.url.pathname).toBe("/api/v1/tasks/make-backup/run"));
   });
 
   it("tells of a run started from Run now when it ends, in red when it failed", async () => {
     const api = serveMockApi();
     let outcome: { summary: string; error?: string } = { summary: "Optimized" };
-    onRequest("post", "/tasks/{task}/run", (_, params) => {
-      taskOf(api.tasks, params.task ?? "").lastRun = { finishedAt: new Date().toISOString(), ...outcome };
+    onRequest("post", "/tasks/{id}/run", (_, params) => {
+      taskOf(api.tasks, params.id ?? "").lastRun = { finishedAt: new Date().toISOString(), ...outcome };
     });
     const { user } = renderApp("/admin/tasks");
     await user.click(await screen.findByRole("button", { name: "Run Optimize database now" }));
@@ -366,7 +364,7 @@ describe("Tasks", () => {
     const confirm = await screen.findByRole("alertdialog", { name: "Stop Intro and credits?" });
     await user.click(within(confirm).getByRole("button", { name: "Stop" }));
     await waitFor(() =>
-      expect(sent("POST", "/tasks/{task}/stop")[0]?.url.pathname).toBe("/api/v1/tasks/find-markers/stop"),
+      expect(sent("POST", "/tasks/{id}/stop")[0]?.url.pathname).toBe("/api/v1/tasks/find-markers/stop"),
     );
     await waitFor(() => expect(screen.getByRole("button", { name: "Run Intro and credits now" })).toBeInTheDocument());
   });
@@ -395,15 +393,15 @@ describe("A task's page", () => {
     expect(within(failed).getAllByRole("listitem")).toHaveLength(2);
     await user.click(within(row).getByRole("button", { name: "Retry Heat (1995)/Heat.mkv" }));
     const id = api.taskFailures["make-previews"]?.[0]?.itemId;
-    await waitFor(() => expect(sent("POST", "/tasks/{task}/retry")[0]?.body).toEqual({ itemIds: [id] }));
+    await waitFor(() => expect(sent("POST", "/tasks/{id}/retry")[0]?.body).toEqual({ itemIds: [id] }));
 
-    onRequest("post", "/tasks/{task}/retry", () => {
+    onRequest("post", "/tasks/{id}/retry", () => {
       api.taskFailures["make-previews"] = [];
     });
     await user.click(within(failed).getByRole("button", { name: "Retry all" }));
-    await waitFor(() => expect(sent("POST", "/tasks/{task}/retry")).toHaveLength(2));
-    expect(sent("POST", "/tasks/{task}/retry")[1]?.url.pathname).toBe("/api/v1/tasks/make-previews/retry");
-    expect(sent("POST", "/tasks/{task}/retry")[1]?.body).toBeUndefined();
+    await waitFor(() => expect(sent("POST", "/tasks/{id}/retry")).toHaveLength(2));
+    expect(sent("POST", "/tasks/{id}/retry")[1]?.url.pathname).toBe("/api/v1/tasks/make-previews/retry");
+    expect(sent("POST", "/tasks/{id}/retry")[1]?.body).toBeUndefined();
     expect(await screen.findByText("Nothing failed")).toBeInTheDocument();
   });
 

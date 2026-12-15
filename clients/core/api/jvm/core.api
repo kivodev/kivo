@@ -503,9 +503,9 @@ public final class watch/kivo/player/core/cast/CastStatus {
 	public static synthetic fun copy$default (Lwatch/kivo/player/core/cast/CastStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lwatch/kivo/player/api/models/QualityRequest;Ljava/lang/Long;Lwatch/kivo/player/api/models/DialogueBoost;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Lwatch/kivo/player/core/player/UpNext;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/cast/CastStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAudioTrackId ()Ljava/lang/String;
+	public final fun getBitrateLimitBps ()Ljava/lang/Long;
 	public final fun getDialogueBoost ()Lwatch/kivo/player/api/models/DialogueBoost;
 	public final fun getError ()Ljava/lang/String;
-	public final fun getLimitBps ()Ljava/lang/Long;
 	public final fun getLocal ()Ljava/lang/Boolean;
 	public final fun getMessage ()Ljava/lang/String;
 	public final fun getNextWorkId ()Ljava/lang/String;
@@ -958,8 +958,56 @@ public final class watch/kivo/player/core/display/Display {
 	public static final field INSTANCE Lwatch/kivo/player/core/display/Display;
 	public final fun codec (Ljava/lang/String;)Ljava/lang/String;
 	public final fun language (Ljava/lang/String;)Ljava/lang/String;
+	public final fun qualityBadges (Lwatch/kivo/player/api/models/Version;)Ljava/util/List;
 	public final fun reason (Ljava/lang/String;)Ljava/lang/String;
 	public final fun resolution (Lwatch/kivo/player/api/models/Resolution;)Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/display/FileFact {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lwatch/kivo/player/core/display/FileFact;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/display/FileFact;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/display/FileFact;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDuration ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getSize ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/display/FileFacts {
+	public static final field Companion Lwatch/kivo/player/core/display/FileFacts$Companion;
+	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)V
+	public final fun component1 ()Ljava/util/List;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/util/List;
+	public final fun component8 ()Ljava/util/List;
+	public final fun component9 ()Ljava/util/List;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;)Lwatch/kivo/player/core/display/FileFacts;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/display/FileFacts;Ljava/util/List;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Ljava/util/List;Ljava/util/List;ILjava/lang/Object;)Lwatch/kivo/player/core/display/FileFacts;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAudio ()Ljava/util/List;
+	public final fun getBitrate ()Ljava/lang/String;
+	public final fun getContainer ()Ljava/lang/String;
+	public final fun getDuration ()Ljava/lang/String;
+	public final fun getFiles ()Ljava/util/List;
+	public final fun getResolution ()Ljava/lang/String;
+	public final fun getSize ()Ljava/lang/String;
+	public final fun getSubtitles ()Ljava/util/List;
+	public final fun getVideo ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/display/FileFacts$Companion {
+	public final fun of (Lwatch/kivo/player/api/models/Version;)Lwatch/kivo/player/core/display/FileFacts;
 }
 
 public final class watch/kivo/player/core/display/FormatsKt {
@@ -2323,7 +2371,7 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public final fun signedIn (Lwatch/kivo/player/core/session/KivoSession;)V
 	public final fun start ()V
 	public final fun transferChanged (Lwatch/kivo/player/core/downloads/TransferEvent;)V
-	public final fun updateSettings (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun updateDeviceSettings (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class watch/kivo/player/core/session/KivoSession {
@@ -2616,7 +2664,7 @@ public final class watch/kivo/player/core/session/SessionAccount {
 	public final fun sessions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setAudioLanguage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setAutoplayNext (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun setLibraries (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setLibraryLayout (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setRememberTracks (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setSubtitleLanguage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setSubtitleMode (Lwatch/kivo/player/api/models/SubtitleMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2731,8 +2779,8 @@ public final class watch/kivo/player/core/session/SessionState {
 }
 
 public final class watch/kivo/player/core/session/SessionWorkActions {
+	public final fun dismissResumeItem (Ljava/lang/String;)V
 	public final fun getProblems ()Lkotlinx/coroutines/flow/SharedFlow;
-	public final fun removeFromContinue (Ljava/lang/String;)V
 	public final fun setOnList (Ljava/lang/String;Ljava/lang/String;Z)V
 	public final fun setPlayed (Ljava/lang/String;Z)V
 }

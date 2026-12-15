@@ -29,12 +29,13 @@ func (s *Server) chain(mux *http.ServeMux) http.Handler {
 // request holds what the middleware learns about a request. Every layer
 // shares it through the context.
 type request struct {
-	id     string
-	route  string // the mux pattern, never the raw path, which can hold a play's ID
-	op     string // the route's operation ID, if it's an API route
-	ip     netip.Addr
-	secure bool // TLS, here or at a trusted proxy
-	host   string
+	id       string
+	rawQuery string // for handlers that reject unknown parameters
+	route    string // the mux pattern, never the raw path, which can hold a play's ID
+	op       string // the route's operation ID, if it's an API route
+	ip       netip.Addr
+	secure   bool // TLS, here or at a trusted proxy
+	host     string
 	// clientCookie is the browser's client ID from its client cookie. It
 	// is empty if the browser sent none.
 	clientCookie string
@@ -57,7 +58,7 @@ func (s *Server) observe(next http.Handler) http.Handler {
 		start := time.Now()
 		var b [8]byte
 		_, _ = rand.Read(b[:])
-		req := &request{id: hex.EncodeToString(b[:]), route: "unmatched"}
+		req := &request{id: hex.EncodeToString(b[:]), route: "unmatched", rawQuery: r.URL.RawQuery}
 		req.ip, req.secure, req.host = s.client(r)
 		if c, err := r.Cookie(cookieName(clientCookieName, req.secure)); err == nil {
 			req.clientCookie = c.Value

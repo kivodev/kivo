@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"net/url"
 	"slices"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
@@ -19,7 +20,7 @@ func (h *catalogHandlers) QueryWorks(ctx context.Context, req gen.QueryWorksRequ
 	}
 	v := callerOf(ctx).viewer
 	// Only admins read the unmatched works alone.
-	in := query.Scope{Library: deref(req.Body.Library), Unmatched: deref(req.Body.Unmatched) && v.Admin()}
+	in := query.Scope{Library: deref(req.Body.LibraryID), Unmatched: deref(req.Body.Unmatched) && v.Admin()}
 	page, err := h.query.QueryWorks(ctx, v, workQuery(req.Body.Query), in, o)
 	var bad *workquery.InvalidError
 	if errors.As(err, &bad) {
@@ -127,7 +128,19 @@ func workField(f workquery.Field) gen.WorkField {
 }
 
 func (h *catalogHandlers) ListWorkFieldValues(ctx context.Context, req gen.ListWorkFieldValuesRequestObject) (gen.ListWorkFieldValuesResponseObject, error) {
-	lib := deref(req.Params.Library)
+	// A misspelled scope must not silently return values from every library.
+	params, err := url.ParseQuery(requestOf(ctx).rawQuery)
+	if err != nil {
+		return nil, invalid("invalid field-values query")
+	}
+	for key := range params {
+		switch key {
+		case "libraryId", "ids", "q":
+		default:
+			return nil, invalid("unknown field-values parameter", field(key, "invalid"))
+		}
+	}
+	lib := deref(req.Params.LibraryID)
 	values, err := h.query.FieldValues(ctx, callerOf(ctx).viewer, req.Field, lib, deref(req.Params.Q), deref(req.Params.Ids))
 	if err != nil {
 		return nil, err

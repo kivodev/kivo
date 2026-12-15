@@ -113,20 +113,20 @@ func (h *workHandlers) UpdateWorks(ctx context.Context, req gen.UpdateWorksReque
 	return gen.UpdateWorks200JSONResponse(gen.WorkSummaryList{Items: summaries(books)}), nil
 }
 
-// UpdateWorkTracks sets the caller's track choice for an episode's
+// UpdateSeriesTrackPreferences sets the caller's track choice for an episode's
 // series and returns the episode's detail, which now starts with it.
-func (h *workHandlers) UpdateWorkTracks(ctx context.Context, req gen.UpdateWorkTracksRequestObject) (gen.UpdateWorkTracksResponseObject, error) {
+func (h *workHandlers) UpdateSeriesTrackPreferences(ctx context.Context, req gen.UpdateSeriesTrackPreferencesRequestObject) (gen.UpdateSeriesTrackPreferencesResponseObject, error) {
 	var pick mediaplan.TrackPick
-	if a := req.Body.AudioTrackID; a != nil && *a == "default" {
+	if a := req.Body.AudioTrackID; a != nil && *a == "automatic" {
 		pick.ForgetAudio = true
 	} else if a != nil {
 		t, err := id.Parse(*a)
 		if err != nil {
-			return nil, invalid("audioTrackId: a track ID or default", field("/audioTrackId", "invalid"))
+			return nil, invalid("audioTrackId: a track ID or automatic", field("/audioTrackId", "invalid"))
 		}
 		pick.Audio = &t
 	}
-	if s := req.Body.SubtitleTrackID; s != nil && *s == "default" {
+	if s := req.Body.SubtitleTrackID; s != nil && *s == "automatic" {
 		pick.ForgetSubtitle = true
 	} else if s != nil {
 		var err error
@@ -142,17 +142,17 @@ func (h *workHandlers) UpdateWorkTracks(ctx context.Context, req gen.UpdateWorkT
 	if err != nil {
 		return nil, err
 	}
-	return gen.UpdateWorkTracks200JSONResponse(w), nil
+	return gen.UpdateSeriesTrackPreferences200JSONResponse(w), nil
 }
 
-func (h *workHandlers) ListWorkMatches(ctx context.Context, req gen.ListWorkMatchesRequestObject) (gen.ListWorkMatchesResponseObject, error) {
+func (h *workHandlers) ListMatchCandidates(ctx context.Context, req gen.ListMatchCandidatesRequestObject) (gen.ListMatchCandidatesResponseObject, error) {
 	p := req.Params
 	s := identify.MatchSearch{Provider: optAs[string](deref(p.Provider)), Query: p.Query, Year: p.Year, Author: p.Author}
 	matches, err := h.identify.SearchMatches(ctx, callerOf(ctx).viewer, req.ID, s)
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListWorkMatches200JSONResponse{Items: each(matches, match)}, nil
+	return gen.ListMatchCandidates200JSONResponse{Items: each(matches, match)}, nil
 }
 
 func (h *workHandlers) MatchWork(ctx context.Context, req gen.MatchWorkRequestObject) (gen.MatchWorkResponseObject, error) {

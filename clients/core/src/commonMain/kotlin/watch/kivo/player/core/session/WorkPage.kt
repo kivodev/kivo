@@ -1,11 +1,13 @@
 package watch.kivo.player.core.session
 
+import watch.kivo.player.api.models.SeriesTrackPreferencesUpdate
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.done
 import watch.kivo.player.core.catalog.SeasonRef
 import watch.kivo.player.core.catalog.Seasons
 import watch.kivo.player.core.catalog.summary
@@ -19,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * A work's page behind its screen ([SessionLibrary.workPage]): the work,
@@ -41,10 +45,11 @@ class WorkPage internal constructor(
     id: String,
     card: WorkSummary?,
     openOn: SeasonRef?,
-    private val reads: WorkPageReads,
-    scope: CoroutineScope,
+    private val source: WorkPageSource,
+    private val sessionScope: CoroutineScope,
 ) {
-    private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+    private val scope = CoroutineScope(sessionScope.coroutineContext + SupervisorJob(sessionScope.coroutineContext[Job]))
+    private val trackUpdates = Mutex()
 
     /** The work whose page is read: a season's series. */
     private var target: String
@@ -62,7 +67,7 @@ class WorkPage internal constructor(
     val state: StateFlow<WorkPageState>
 
     init {
-        val seed = card ?: reads.known(id)
+        val seed = card ?: source.known(id)
         val season = seed?.season
         target = season?.seriesId ?: id
         if (seed != null && season != null) asked = SeasonRef(seed.id, season.number)
@@ -84,7 +89,7 @@ class WorkPage internal constructor(
         // What's known says which reads the page needs, so they start beside the work's.
         if (head?.kind == WorkKind.Series) readSeasons(target)
         (asked?.id ?: head?.episode?.seasonId)?.let(::readEpisodes)
-        this.scope.launch { reads.myListId.collect { listId -> show { it.copy(myListId = listId) } } }
+        this.scope.launch { source.myListId.collect { listId -> show { it.copy(myListId = listId) } } }
     }
 
     /** Opens the season [id] of a series' page, which then stays open. */
@@ -95,15 +100,35 @@ class WorkPage internal constructor(
     /** Plays the version [id]: its tracks are its own, so the track choices go back to the server's. */
     fun chooseVersion(id: String) = show { it.copy(choice = PlayChoice(it.choice.workId, versionId = id)) }
 
-    /** Plays the audio track [id], or the server's choice when null. */
-    fun chooseAudio(id: String?) = show { it.copy(choice = it.choice.copy(audioTrackId = id)) }
+    /** A null choice restores Automatic for just this kind of track. */
+    fun chooseAudio(id: String?) {
+        show { it.copy(choice = it.choice.copy(audioTrackId = id)) }
+        saveTracks(SeriesTrackPreferencesUpdate(audioTrackId = id ?: "automatic"))
+    }
 
-    /** Plays the subtitle track [id], `off`, or the server's choice when null. */
-    fun chooseSubtitle(id: String?) = show { it.copy(choice = it.choice.copy(subtitleTrackId = id)) }
+    /** Subtitles off is an explicit choice, distinct from Automatic. */
+    fun chooseSubtitle(id: String?) {
+        show { it.copy(choice = it.choice.copy(subtitleTrackId = id)) }
+        saveTracks(SeriesTrackPreferencesUpdate(subtitleTrackId = id ?: "automatic"))
+    }
+
+    // A pick works immediately for Play, even offline. Save episode preferences in tap order,
+    // including when the user leaves for playback before the write finishes.
+    private fun saveTracks(update: SeriesTrackPreferencesUpdate) {
+        val work = state.value.work ?: return
+        if (work.rememberSeriesTracks != true) return
+        sessionScope.launch {
+            trackUpdates.withLock {
+                val saved = done { source.saveTracks(work.id, update) }.getOrNull() ?: return@withLock
+                // The series remembers a language, but this play needs the exact track (e.g. commentary).
+                show { it.copy(work = saved) }
+            }
+        }
+    }
 
     /** Asks the server again now, and reads again what failed, keeping what's shown meanwhile. */
     fun retry() {
-        reads.retryNow()
+        source.retryNow()
         readWork()
         seasonsRead?.let { (id, job) -> job.cancel(); seasonsRead = null; readSeasons(id) }
         episodesRead?.let { (id, job) -> job.cancel(); episodesRead = null; readEpisodes(id) }
@@ -122,7 +147,7 @@ class WorkPage internal constructor(
         workRead?.cancel()
         val id = target
         workRead = scope.launch {
-            reads.work(id).collect { load ->
+            source.work(id).collect { load ->
                 when (load) {
                     is Load.Loaded -> read(load.value)
                     is Load.Failed -> {
@@ -161,7 +186,7 @@ class WorkPage internal constructor(
         seasonsRead?.second?.cancel()
         if (state.value.seasons == null) show { it.copy(seasons = Load.Loading) }
         seasonsRead = seriesId to scope.launch {
-            reads.children(seriesId).collect { load ->
+            source.children(seriesId).collect { load ->
                 if (load == Load.Loading) return@collect
                 if (load is Load.Loaded) reopen(load) else show { it.copy(seasons = load) }
             }
@@ -195,7 +220,7 @@ class WorkPage internal constructor(
         if (episodesRead?.first == seasonId) return
         episodesRead?.second?.cancel()
         episodesRead = seasonId to scope.launch {
-            reads.children(seasonId).collect { load ->
+            source.children(seasonId).collect { load ->
                 if (load != Load.Loading) {
                     val episodes = SeasonEpisodes(seasonId, load.getOrNull(), load.problemOrNull())
                     show { it.copy(episodes = episodes) }
@@ -211,7 +236,7 @@ class WorkPage internal constructor(
      */
     private fun seriesOf(season: WorkSummary): WorkSummary {
         val info = season.season ?: return season
-        return reads.known(info.seriesId) ?: WorkSummary(
+        return source.known(info.seriesId) ?: WorkSummary(
             id = info.seriesId,
             kind = WorkKind.Series,
             title = info.seriesTitle,
@@ -269,11 +294,12 @@ data class SeasonEpisodes internal constructor(
     val problem: RequestProblem? = null,
 )
 
-/** What a [WorkPage] reads, from the session's library. */
-internal class WorkPageReads(
+/** The session operations used by a [WorkPage]. */
+internal class WorkPageSource(
     val work: (String) -> Flow<Load<WorkDetail>>,
     val children: (String) -> Flow<Load<List<WorkSummary>>>,
     val known: (String) -> WorkSummary?,
     val myListId: Flow<String?>,
     val retryNow: () -> Unit,
+    val saveTracks: suspend (String, SeriesTrackPreferencesUpdate) -> WorkDetail,
 )

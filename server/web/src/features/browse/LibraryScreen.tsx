@@ -47,7 +47,7 @@ import { WorkCard } from "./WorkCard";
 const libraryRoute = getRouteApi("/authed/libraries/$libraryId");
 
 function unreachable(library: Library): boolean {
-  return library.scan?.state === "unreachable" || (library.folders ?? []).some((f) => !f.reachable);
+  return (library.folders ?? []).some((f) => !f.reachable);
 }
 
 /** The library's screen: its view once the library is read. */

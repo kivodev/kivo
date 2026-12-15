@@ -69,7 +69,7 @@ fun workActions(menu: WorkMenu, seriesPage: String? = null): List<WorkAction> = 
 fun SessionWorkActions.perform(action: WorkAction, work: WorkSummary) {
     when (action) {
         WorkAction.TogglePlayed -> setPlayed(work.id, work.userState?.played != true)
-        WorkAction.RemoveFromContinue -> removeFromContinue(work.id)
+        WorkAction.RemoveFromContinue -> dismissResumeItem(work.id)
         else -> Unit
     }
 }

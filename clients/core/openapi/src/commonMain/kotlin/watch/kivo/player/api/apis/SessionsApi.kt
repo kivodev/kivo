@@ -131,7 +131,7 @@ open class SessionsApi : ApiClient {
 
     /**
      * Start device sign-in
-     * The device shows &#x60;code&#x60; and &#x60;linkUrl&#x60; (with a QR code of &#x60;linkUrl&#x60;), and polls with &#x60;secret&#x60; every &#x60;interval&#x60; seconds until a signed-in user approves or denies the code. The code is 6 characters, works once and expires after 5 minutes; create another for a new one. Too many codes pending from one address, or one IPv6 /64, is &#x60;429&#x60; with code &#x60;throttled&#x60;. 
+     * The device shows &#x60;code&#x60; and &#x60;linkUrl&#x60; (with a QR code of &#x60;linkUrl&#x60;), and polls with &#x60;secret&#x60; every &#x60;pollIntervalSeconds&#x60; seconds until a signed-in user approves or denies the code. The code is 6 characters, works once and expires after 5 minutes; create another for a new one. Too many codes pending from one address, or one IPv6 /64, is &#x60;429&#x60; with code &#x60;throttled&#x60;. 
      * @param deviceCodeCreate 
      * @return DeviceCode
      */

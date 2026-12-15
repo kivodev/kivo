@@ -1,6 +1,6 @@
 package watch.kivo.player.core.session
 
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.result
 import watch.kivo.player.core.server.ServerConnection
@@ -51,7 +51,7 @@ class BookPlayerModel internal constructor(
     private val engine: PlayerEngine,
     private val audio: BookAudio,
     private val open: suspend (workId: String) -> BookSource,
-    private val capabilities: suspend () -> Capabilities,
+    private val capabilities: suspend () -> PlaybackCapabilities,
     private val readSpeed: suspend () -> Double,
     private val saveSpeed: suspend (Double) -> Unit,
     private val scope: CoroutineScope,

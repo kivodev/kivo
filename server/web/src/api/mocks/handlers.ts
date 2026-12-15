@@ -4,7 +4,7 @@ import { apiPaths } from "../paths";
 import type { paths } from "../schema";
 import type {
   EventMessage,
-  HomeRowInfo,
+  HomeLayoutRow,
   LetterStart,
   ListSort,
   PlayCreate,
@@ -24,7 +24,7 @@ import { mockId } from "./ids";
 export const http = createOpenApiHttp<paths>({ baseUrl: "*" });
 
 /** The rows of Home's layout, the mock's stored ones or every row shown. */
-function homeLayout(api: MockApi): HomeRowInfo[] {
+function homeLayout(api: MockApi): HomeLayoutRow[] {
   return (
     api.homeLayout ??
     api.home.rows.map(({ id, kind, library, list }) => ({
@@ -58,7 +58,7 @@ function workListOf(api: MockApi, list: MockList, previews = false): WorkList {
     ...rest,
     ...(workCount !== undefined ? { workCount } : {}),
     ...(list.kind === "manual" ? { sort: list.sort ?? "custom" } : {}),
-    ...(previews ? { items: listWorks(api, list).slice(0, 20) } : {}),
+    ...(previews ? { previewWorks: listWorks(api, list).slice(0, 20) } : {}),
   };
 }
 
@@ -214,7 +214,7 @@ export function createHandlers(api: MockApi) {
         code: "K7Q2M9",
         secret: "secret",
         expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
-        interval: 2,
+        pollIntervalSeconds: 2,
         linkUrl: "http://192.168.1.10:8484/link?code=K7Q2M9",
       }),
     ),
@@ -234,11 +234,11 @@ export function createHandlers(api: MockApi) {
       api.signedIn ? response(200).json(api.currentUser) : unauthenticated(),
     ),
     http.patch("/api/v1/users/me", async ({ request, response }) => {
-      const { playback, libraries } = await request.json();
+      const { playback, libraryLayout: libraries } = await request.json();
       if (playback) Object.assign(api.currentUser.playback, playback);
       if (libraries) {
         const byId = new Map(api.libraries.map((l) => [l.id, l]));
-        api.libraries = libraries.flatMap(({ id, pinned }) => {
+        api.libraries = libraries.flatMap(({ libraryId: id, pinned }) => {
           const library = byId.get(id);
           return library ? [{ ...library, pinned }] : [];
         });
@@ -318,7 +318,7 @@ export function createHandlers(api: MockApi) {
     http.get("/api/v1/home/rows", ({ response }) => response(200).json({ items: homeLayout(api) })),
     http.patch("/api/v1/home/rows", async ({ request, response }) => {
       const byId = new Map(homeLayout(api).map((r) => [r.id, r]));
-      api.homeLayout = (await request.json()).items.flatMap(({ id, shown }) => {
+      api.homeLayout = (await request.json()).items.flatMap(({ rowId: id, shown }) => {
         const row = byId.get(id);
         return row ? [{ ...row, shown }] : [];
       });
@@ -387,7 +387,7 @@ export function createHandlers(api: MockApi) {
     http.get("/api/v1/work-fields", ({ response }) => response(200).json({ items: api.workFields })),
     http.get("/api/v1/work-fields/{field}/values", ({ params, query, response }) => {
       // With a library, the values its works have.
-      const library = query.get("library");
+      const library = query.get("libraryId");
       if (library && !api.libraries.some((l) => l.id === library)) return notFound();
       const values =
         (library ? api.libraryFieldValues[library]?.[params.field] : api.workFieldValues[params.field]) ?? [];
@@ -402,7 +402,7 @@ export function createHandlers(api: MockApi) {
     // A query, by offset. In a library it is the library's grid, whatever
     // the rules and sort ask, with letters when it sorts by title A to Z.
     http.post("/api/v1/works/query", async ({ request, response }) => {
-      const { query, library, unmatched, offset, limit } = await request.json();
+      const { query, libraryId: library, unmatched, offset, limit } = await request.json();
       const grid = library === undefined ? undefined : api.browse[library];
       if (library !== undefined && !grid) return notFound();
       const onlyUnmatched = unmatched && api.currentUser.admin;
@@ -448,7 +448,7 @@ export function createHandlers(api: MockApi) {
       const list = api.lists.find((l) => l.id === params.id);
       if (!list) return notFound();
       if (list.kind === "smart") return problem(409, "conflict");
-      const { workIds, after } = await request.json();
+      const { workIds, afterWorkId: after } = await request.json();
       const rest = list.workIds.filter((id) => !workIds.includes(id));
       const at = after === undefined ? 0 : rest.indexOf(after) + 1;
       if (after !== undefined && at === 0) return problem(400, "invalidRequest");
@@ -532,20 +532,27 @@ export function createHandlers(api: MockApi) {
     // choice for the rest of the show.
     http.patch("/api/v1/works/{id}/user-state/tracks", async ({ params, request, response }) => {
       const work = api.works[params.id];
-      if (!work?.remembersTracks) return notFound();
+      if (!work?.rememberSeriesTracks) return notFound();
       const { audioTrackId: audio, subtitleTrackId: subtitle } = await request.json();
-      for (const v of work.versions) {
-        if (audio !== undefined) v.audioTrackId = audio === "default" ? v.defaultAudioTrackId : audio;
-        if (subtitle !== undefined)
-          v.subtitleTrackId =
-            subtitle === "default" ? v.defaultSubtitleTrackId : subtitle === "off" ? undefined : subtitle;
+      const saved = new Set(work.savedSeriesTracks);
+      for (const [kind, value] of [
+        ["audio", audio],
+        ["subtitle", subtitle],
+      ] as const) {
+        if (value === undefined) continue;
+        if (value === "automatic") saved.delete(kind);
+        else saved.add(kind);
       }
-      work.tracksRemembered = work.versions.some(
-        (v) => v.audioTrackId !== v.defaultAudioTrackId || v.subtitleTrackId !== v.defaultSubtitleTrackId,
-      );
+      work.savedSeriesTracks = [...saved];
+      for (const v of work.versions) {
+        if (audio !== undefined)
+          v.audioTrackId = audio === "automatic" ? v.tracks.find((t) => t.type === "audio" && t.default)?.id : audio;
+        if (subtitle !== undefined)
+          v.subtitleTrackId = subtitle === "automatic" || subtitle === "off" ? undefined : subtitle;
+      }
       return response(200).json(work);
     }),
-    http.post("/api/v1/works/{id}/user-state/remove-from-continue", ({ params, response }) => {
+    http.post("/api/v1/works/{id}/user-state/dismiss", ({ params, response }) => {
       for (const row of api.home.rows) {
         if (row.kind === "continueWatching" || row.kind === "continueListening")
           row.items = row.items.filter((w) => w.id !== params.id);
@@ -621,38 +628,38 @@ export function createHandlers(api: MockApi) {
     http.get("/api/v1/works/{id}/files", ({ params, response }) =>
       response(200).json({ items: api.files[params.id] ?? [] }),
     ),
-    http.get("/api/v1/files", ({ query, response }) => {
+    http.get("/api/v1/missing-files", ({ query, response }) => {
       const libraryId = query.get("libraryId");
       const items = api.missingFiles.filter((f) => !libraryId || f.libraryId === libraryId);
       const limit = Number(query.get("limit") ?? items.length);
       return response(200).json({ items: items.slice(0, limit), total: items.length });
     }),
-    http.delete("/api/v1/files/{id}", ({ response }) => response(204).empty()),
-    http.delete("/api/v1/files", ({ response }) => response(204).empty()),
+    http.delete("/api/v1/missing-files/{id}", ({ response }) => response(204).empty()),
+    http.delete("/api/v1/missing-files", ({ response }) => response(204).empty()),
     http.get("/api/v1/files/{id}/subtitle-results", ({ response }) =>
       response(200).json({ items: api.subtitleResults }),
     ),
     http.post("/api/v1/files/{id}/subtitles", ({ response }) => response(200).json(api.addedSubtitle)),
 
     http.get("/api/v1/tasks", ({ response }) => response(200).json({ scheduled: api.tasks, onDemand: api.onDemand })),
-    http.post("/api/v1/tasks/{task}/run", ({ params, response }) => {
-      const task = api.tasks.find((t) => t.id === params.task);
-      if (task && api.onDemand.some((a) => a.id === task.id)) {
+    http.post("/api/v1/tasks/{id}/run", ({ params, response }) => {
+      const task = api.tasks.find((t) => t.id === params.id);
+      if (task && api.onDemand.some((a) => a.taskId === task.id)) {
         task.running = task.stoppable = true;
         task.progress =
           task.id === "scan-libraries" ? { step: "walk", done: 1, total: 3 } : { done: 1, total: task.pendingCount };
       }
       return task ? response(204).empty() : notFound();
     }),
-    http.post("/api/v1/tasks/{task}/stop", ({ params, query, response }) => {
-      const task = api.tasks.find((t) => t.id === params.task);
+    http.post("/api/v1/tasks/{id}/stop", ({ params, query, response }) => {
+      const task = api.tasks.find((t) => t.id === params.id);
       if (!task) return notFound();
       const scope = query.get("scope");
       const id = query.get("libraryId");
       if (id && (scope !== "requests" || task.id !== "scan-libraries")) return problem(400, "invalidRequest");
       if (scope === "requests") {
         api.onDemand = api.onDemand.filter((a) => {
-          if (a.id !== task.id || (id && a.libraryId !== id)) return true;
+          if (a.taskId !== task.id || (id && a.libraryId !== id)) return true;
           const library = api.libraries.find((l) => l.id === a.libraryId);
           if (library) library.scan = { libraryId: library.id, state: "idle" };
           return false;
@@ -665,12 +672,12 @@ export function createHandlers(api: MockApi) {
       }
       return response(204).empty();
     }),
-    http.get("/api/v1/tasks/{task}/failures", ({ params, response }) => {
-      const items = api.taskFailures[params.task];
+    http.get("/api/v1/tasks/{id}/failures", ({ params, response }) => {
+      const items = api.taskFailures[params.id];
       return items ? response(200).json({ items }) : notFound();
     }),
-    http.post("/api/v1/tasks/{task}/retry", ({ params, response }) =>
-      api.taskFailures[params.task] ? response(204).empty() : notFound(),
+    http.post("/api/v1/tasks/{id}/retry", ({ params, response }) =>
+      api.taskFailures[params.id] ? response(204).empty() : notFound(),
     ),
     // The cursor is the last event's ID.
     http.get("/api/v1/activity", ({ query, response }) => {

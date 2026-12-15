@@ -88,7 +88,7 @@ sub start()
     ' Whether it has collections, for the tab, and what its filters offer.
     m.tasks.hasCollections = Kivo.send(KivoApi.listLibraryCollections(m.top.params.id, { limit: 1 }), "onHasCollections")
     for each field in ["genre", "year", "contentRating", "resolution", "dynamicRange"]
-        task = Kivo.send(KivoApi.listWorkFieldValues(field, { library: m.top.params.id }), "onValues")
+        task = Kivo.send(KivoApi.listWorkFieldValues(field, { libraryId: m.top.params.id }), "onValues")
         task.AddFields({ fieldName: field })
         m.tasks["values" + field] = task
     end for

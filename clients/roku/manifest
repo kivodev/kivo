@@ -7,7 +7,7 @@ major_version=0
 minor_version=5
 # x-release-please-end
 # x-release-please-start-patch
-build_version=0
+build_version=2
 # x-release-please-end
 mm_icon_focus_fhd=pkg:/images/icon-fhd.png
 mm_icon_focus_hd=pkg:/images/icon-hd.png

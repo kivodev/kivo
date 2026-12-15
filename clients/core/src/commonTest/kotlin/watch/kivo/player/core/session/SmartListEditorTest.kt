@@ -4,7 +4,7 @@ import watch.kivo.player.api.infrastructure.ApiClient
 import watch.kivo.player.api.models.ListCreate
 import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.ListUpdate
-import watch.kivo.player.api.models.SmartQuery
+import watch.kivo.player.api.models.SmartListRulesInput
 import watch.kivo.player.api.models.WorkFieldList
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
@@ -65,7 +65,7 @@ class SmartListEditorTest {
         assertEquals(list, editor.save("s", changed)?.getOrNull())
         val create = server.to("POST", "/api/v1/lists").single().body
         val update = server.to("PATCH", "/api/v1/lists/s").single().body
-        assertEquals(ListCreate("Mine", SmartQuery(draft.query)), ApiClient.JSON_DEFAULT.decodeFromString(ListCreate.serializer(), create))
-        assertEquals(ListUpdate("Mine", SmartQuery(changed.query)), ApiClient.JSON_DEFAULT.decodeFromString(ListUpdate.serializer(), update))
+        assertEquals(ListCreate("Mine", SmartListRulesInput(draft.query)), ApiClient.JSON_DEFAULT.decodeFromString(ListCreate.serializer(), create))
+        assertEquals(ListUpdate("Mine", SmartListRulesInput(changed.query)), ApiClient.JSON_DEFAULT.decodeFromString(ListUpdate.serializer(), update))
     }
 }

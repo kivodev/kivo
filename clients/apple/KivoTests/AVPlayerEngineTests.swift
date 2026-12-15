@@ -180,8 +180,7 @@ final class AVPlayerEngineTests: XCTestCase {
 
     func testFailedSubtitleLoadDoesNotRetryForTheSameKey() async throws {
         let engine = Self.engine()
-        let surface = PlayerSurfaceView(player: engine.player)
-        let overlay = SubtitleOverlayView(surface: surface, engine: engine)
+        let overlay = SubtitleOverlayView(engine: engine) { _ in .zero }
         var attempts = 0
         let fail: @Sendable () async throws -> SubtitleRenderer? = {
             await MainActor.run { attempts += 1 }
@@ -234,7 +233,7 @@ final class AVPlayerEngineTests: XCTestCase {
             parts: (0..<partCount).map { _ in PlayPart(durationMs: 1_000, url: nil) },
             chapters: [],
             bitrateBps: nil,
-            limitBps: nil,
+            bitrateLimitBps: nil,
             previews: nil,
             markers: nil,
             quality: nil,

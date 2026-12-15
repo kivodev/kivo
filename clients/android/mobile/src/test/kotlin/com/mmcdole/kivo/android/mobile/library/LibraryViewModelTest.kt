@@ -80,7 +80,7 @@ class LibraryViewModelTest : CoreTest() {
         val pages = awaitValue(state.pager.state) { it.total != null }
         assertEquals(3, pages.total)
         assertEquals("B", pages.letterAt(1))
-        assertTrue(asked.all { it.library == "lib1" && it.query.kinds == listOf(WorkKind.Movie) }, "read as the movies library's grid")
+        assertTrue(asked.all { it.libraryId == "lib1" && it.query.kinds == listOf(WorkKind.Movie) }, "read as the movies library's grid")
     }
 
     @Test

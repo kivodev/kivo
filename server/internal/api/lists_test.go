@@ -59,17 +59,17 @@ func TestLists(t *testing.T) {
 	// With previews each list has its first works, and without them none.
 	type shelves struct {
 		Items []struct {
-			ID        string
-			WorkCount *int `json:"workCount"`
-			Items     *[]struct{ ID string }
+			ID           string
+			WorkCount    *int `json:"workCount"`
+			PreviewWorks *[]struct{ ID string }
 		}
 	}
 	counted := decode[shelves](t, e.do("GET", "/api/v1/lists?previews=true", e.adminToken, nil)).Items
-	if len(counted) != 2 || counted[0].Items == nil || len(*counted[0].Items) != 1 || (*counted[0].Items)[0].ID != e.heat.Work.String() ||
-		counted[1].Items == nil || len(*counted[1].Items) != 0 {
+	if len(counted) != 2 || counted[0].PreviewWorks == nil || len(*counted[0].PreviewWorks) != 1 || (*counted[0].PreviewWorks)[0].ID != e.heat.Work.String() ||
+		counted[1].PreviewWorks == nil || len(*counted[1].PreviewWorks) != 0 {
 		t.Errorf("preview lists' items: %+v", counted)
 	}
-	if plain := decode[shelves](t, e.do("GET", "/api/v1/lists", e.adminToken, nil)).Items; plain[0].Items != nil {
+	if plain := decode[shelves](t, e.do("GET", "/api/v1/lists", e.adminToken, nil)).Items; plain[0].PreviewWorks != nil {
 		t.Errorf("plain lists have items: %+v", plain)
 	}
 	if w := e.do("DELETE", "/api/v1/lists/"+myList+"/works/"+e.heat.Work.String(), e.adminToken, nil); w.Code != http.StatusNoContent {
@@ -164,7 +164,7 @@ func TestListOrder(t *testing.T) {
 	move := func(token string, body map[string]any) int {
 		return e.do("POST", path+"/move", token, body).Code
 	}
-	if code := move(e.adminToken, map[string]any{"workIds": []string{heat}, "after": episode}); code != http.StatusNoContent {
+	if code := move(e.adminToken, map[string]any{"workIds": []string{heat}, "afterWorkId": episode}); code != http.StatusNoContent {
 		t.Fatalf("a move: %d", code)
 	}
 	listed("moved", "custom", episode, heat, series)
@@ -172,7 +172,7 @@ func TestListOrder(t *testing.T) {
 		t.Fatalf("a move to the top: %d", code)
 	}
 	listed("moved to the top", "custom", series, heat, episode)
-	if code := move(e.adminToken, map[string]any{"workIds": []string{heat}, "after": heat}); code != http.StatusBadRequest {
+	if code := move(e.adminToken, map[string]any{"workIds": []string{heat}, "afterWorkId": heat}); code != http.StatusBadRequest {
 		t.Errorf("a move after itself: %d", code)
 	}
 	if code := move(e.adminToken, map[string]any{"workIds": []string{}}); code != http.StatusBadRequest {

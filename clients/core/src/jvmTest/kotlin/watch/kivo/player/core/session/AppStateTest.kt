@@ -446,7 +446,7 @@ class AppStateTest {
     }
 
     @Test
-    fun comingToTheForegroundChecksTheServerAgainstTheAppAgain() = appTest(release("0.5.0"), appVersion = "0.5.0") { h ->
+    fun comingToTheForegroundChecksTheServerAgainstTheAppAgain() = appTest(release(MIN_SERVER_VERSION), appVersion = "0.5.0") { h ->
         h.core.start()
         val session = h.core.session()
         assertEquals(Compatibility.Compatible, session.compatibility.value)

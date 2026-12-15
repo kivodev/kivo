@@ -203,9 +203,7 @@ describe("Home", () => {
     const watching = document.querySelector('[data-row="continueWatching"]') as HTMLElement;
     await user.click(within(watching).getByRole("button", { name: "More actions for Dune: Part Two" }));
     await user.click(screen.getByRole("menuitem", { name: "Remove from Continue Watching" }));
-    await waitFor(() =>
-      expect(sent("POST", `/works/${mockIds.dunePartTwo}/user-state/remove-from-continue`)).toHaveLength(1),
-    );
+    await waitFor(() => expect(sent("POST", `/works/${mockIds.dunePartTwo}/user-state/dismiss`)).toHaveLength(1));
     await waitFor(() =>
       expect(within(watching).queryByRole("button", { name: "More actions for Dune: Part Two" })).toBeNull(),
     );

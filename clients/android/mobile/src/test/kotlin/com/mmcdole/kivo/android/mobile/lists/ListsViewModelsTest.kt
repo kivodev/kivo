@@ -21,7 +21,7 @@ import watch.kivo.player.api.models.WorkFieldValueSource
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.WorkSummaryPage
 import com.mmcdole.kivo.android.mobile.waitFor
 import io.ktor.http.content.OutgoingContent
@@ -44,7 +44,7 @@ class ListsViewModelsTest : CoreTest() {
     private var held = listOf("my")
 
     init {
-        server.get("/api/v1/lists", WorkListList.serializer()) { WorkListList(lists) }
+        server.get("/api/v1/lists", WorkLists.serializer()) { WorkLists(lists) }
         server.get("/api/v1/works/m1", WorkDetail.serializer()) {
             WorkDetail(
                 id = "m1", kind = WorkKind.Movie, title = "m1", matchState = MatchState.Matched, available = true, images = WorkImages(),
@@ -64,11 +64,11 @@ class ListsViewModelsTest : CoreTest() {
     @Test
     fun theTabShelvesEveryListInItsOrderWithItsFirstWorks() {
         val smart = WorkList("x", "Later", ListKind.Smart, builtIn = false, workCount = 9)
-        lists = listOf(myList.copy(items = listOf(work("m1"), work("m2"))), dateNight, smart, WorkList("y", "Other", ListKind.Unknown, builtIn = false, workCount = 1))
+        lists = listOf(myList.copy(previewWorks = listOf(work("m1"), work("m2"))), dateNight, smart, WorkList("y", "Other", ListKind.Unknown, builtIn = false, workCount = 1))
         val model = held { ListsViewModel(signIn()) }
         val state = awaitValue(model.state) { it.lists != null }
         assertEquals(listOf("my", "d", "x"), state.shelves.map { it.id })
-        assertEquals(listOf("m1", "m2"), state.shelves.first().items?.map { it.id })
+        assertEquals(listOf("m1", "m2"), state.shelves.first().previewWorks?.map { it.id })
         assertTrue("GET /api/v1/lists?previews=true" in server.seen, server.seen.toString())
     }
 
@@ -193,7 +193,7 @@ class ListsViewModelsTest : CoreTest() {
         assertEquals(listOf("c", "b", "a"), rows(model))
         model.step(2, 1)
         waitFor { moves.size == 2 }
-        assertEquals(listOf("""{"workIds":["c"]}""", """{"workIds":["a"],"after":"b"}"""), moves.toList())
+        assertEquals(listOf("""{"workIds":["c"]}""", """{"workIds":["a"],"afterWorkId":"b"}"""), moves.toList())
 
         model.endReorder()
         assertNull(model.reorder.value)

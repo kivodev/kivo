@@ -1,6 +1,6 @@
 package com.mmcdole.kivo.android.settings
 
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 
 /**
  * Returns this list with the item matching [match] swapped with its neighbour
@@ -24,5 +24,5 @@ fun <T> List<T>.moved(listed: List<T> = this, by: Int, match: (T) -> Boolean): L
  * among [listed], the rows the editor lists, the others staying where they
  * are; [all] itself when there's none.
  */
-fun movedRow(all: List<HomeRowInfo>, listed: List<HomeRowInfo>, id: String, by: Int): List<HomeRowInfo> =
+fun movedRow(all: List<HomeLayoutRow>, listed: List<HomeLayoutRow>, id: String, by: Int): List<HomeLayoutRow> =
     all.moved(listed, by) { it.id == id }

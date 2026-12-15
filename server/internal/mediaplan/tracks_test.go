@@ -68,6 +68,7 @@ func TestDualAudioWithNoPreferencePlaysTheDefaultTrack(t *testing.T) {
 		wantAudio, wantSubs id.ID
 	}{
 		{"dub default, forced mode", dub, Preferences{subtitle: "en", mode: users.SubtitlesForced}, eng, signs},
+		{"series audio changes smart subtitles", dub, Preferences{subtitle: "en", mode: users.SubtitlesSmart, choice: &userstate.TrackChoice{AudioLanguage: "ja"}}, jpn, full},
 		{"dub default, smart mode", dub, Preferences{subtitle: "en", mode: users.SubtitlesSmart}, eng, signs},
 		{"dub default, always", dub, Preferences{subtitle: "en", mode: users.SubtitlesAlways}, eng, full},
 		{"dub default, never subtitles", dub, Preferences{subtitle: "en", mode: users.SubtitlesNone}, eng, id.ID{}},

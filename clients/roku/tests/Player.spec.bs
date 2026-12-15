@@ -44,6 +44,20 @@ namespace tests
 
         @describe("tracks")
 
+        @it("names automatic tracks, distinguishes saved Off and clears one preference")
+        sub _()
+            v = { audioTrackId: "a", tracks: [{ id: "a", type: "audio", name: "English" }] }
+            m.assertEqual(KivoTracks.items(v, "audio", false)[0].label, "Automatic (English)")
+            m.assertEqual(KivoTracks.items(v, "subtitle", false)[0].label, "Automatic (Off)")
+            options = KivoTracks.items(v, "subtitle", true)
+            m.assertEqual(options[0], { id: "automatic", label: "Automatic" })
+            m.assertEqual(options[1], { id: "off", label: "Off" })
+            request = KivoApi.updateSeriesTrackPreferences("e1", { subtitleTrackId: options[0].id })
+            m.assertEqual(request.method, "PATCH")
+            m.assertEqual(request.path, "/api/v1/works/e1/user-state/tracks")
+            m.assertEqual(request.body, { subtitleTrackId: "automatic" })
+        end sub
+
         @it("shows a stream rendition by its place among the stream's renditions, else asks for a new play")
         sub _()
             play = { tracks: [
@@ -70,7 +84,7 @@ namespace tests
             filters.genres = ["Drama"]
             filters.decade = "1990"
             body = KivoGrid.request("lib", "movies", "rating", filters, 60)
-            m.assertEqual(body.library, "lib")
+            m.assertEqual(body.libraryId, "lib")
             m.assertEqual(body.offset, 60)
             m.assertEqual(body.query.kinds, ["movie"])
             m.assertEqual(body.query.sort, [{ field: "rating" }])

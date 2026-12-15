@@ -29,8 +29,8 @@ import watch.kivo.player.api.models.ExtraInfo
 import watch.kivo.player.api.models.MovieInfo
 import watch.kivo.player.api.models.SeasonInfo
 import watch.kivo.player.api.models.SeriesInfo
-import watch.kivo.player.api.models.UserState
 import watch.kivo.player.api.models.WorkImages
+import watch.kivo.player.api.models.WorkUserState
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -95,7 +95,7 @@ data class WorkSummary (
 
     @SerialName(value = "addedAt") val addedAt: kotlin.time.Instant? = null,
 
-    @SerialName(value = "userState") val userState: UserState? = null,
+    @SerialName(value = "userState") val userState: WorkUserState? = null,
 
     @SerialName(value = "movie") val movie: MovieInfo? = null,
 

@@ -4,7 +4,7 @@ import watch.kivo.player.api.models.ExtraInfo
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.MovieInfo
 import watch.kivo.player.api.models.SeriesInfo
-import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.LinkedTrailer
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
@@ -30,7 +30,7 @@ class TrailersTest {
 
     @Test
     fun aMoviesOrSeriesTrailersOnYouTubeAreItsOwn() {
-        val trailer = Trailer("t1", "Official Trailer", "https://www.youtube.com/watch?v=abc")
+        val trailer = LinkedTrailer("t1", "Official LinkedTrailer", "https://www.youtube.com/watch?v=abc")
         assertEquals(listOf(trailer), work(emptyList()).copy(movie = MovieInfo(trailers = listOf(trailer))).youTubeTrailers())
         assertEquals(listOf(trailer), work(emptyList()).copy(kind = WorkKind.Series, series = SeriesInfo(0, trailers = listOf(trailer))).youTubeTrailers())
         assertEquals(emptyList(), work(emptyList()).youTubeTrailers())

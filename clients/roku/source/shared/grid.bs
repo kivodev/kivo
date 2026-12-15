@@ -88,7 +88,7 @@ namespace KivoGrid
         if filters.dynamicRanges.Count() > 0 then rules.Push({ field: "dynamicRange", op: "anyOf", values: filters.dynamicRanges })
         query = { kinds: [KivoGrid.workKind(kind)], sort: [{ field: sort }] }
         if rules.Count() > 0 then query.where = { match: "all", rules: rules }
-        body = { query: query, library: libraryId, limit: KivoGrid.pageSize }
+        body = { query: query, libraryId: libraryId, limit: KivoGrid.pageSize }
         if offset > 0 then body.offset = offset
         return body
     end function

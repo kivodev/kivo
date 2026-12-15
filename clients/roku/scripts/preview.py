@@ -25,7 +25,11 @@ for index, card in enumerate(cards):
 film = dict(cards[0], id='film', title='The Long Crossing', durationMs=6840000, libraryId='movies',
             overview='On the last ferry of the season, two old friends finally get a chance to talk about the summer they left home.',
             genres=['Drama', 'Adventure'], similar=cards, listIds=['watchlist'], userState={'positionMs': 2538000},
-            versions=[dict(id='original', name='Original', tracks=[dict(type='subtitle', id='en', name='English')])])
+            rememberSeriesTracks=False, savedSeriesTracks=[],
+            versions=[dict(id='original', name='Original', available=True, audioTrackId='main', tracks=[
+                dict(type='audio', id='main', name='English · 5.1'),
+                dict(type='audio', id='commentary', name='English · Stereo', title='Commentary'),
+                dict(type='subtitle', id='en', name='English')])])
 seasons = [dict(id=f's{n}', title=f'Season {n}', season=dict(number=n)) for n in (1, 2)]
 episodes = {}
 for n in (1, 2):
@@ -47,20 +51,20 @@ responses = {
     'search': dict(works=cards, people=[], collections=[]),
     'lists/watchlist': dict(id='watchlist', name='Watchlist', kind='manual'),
     'lists/watchlist/works': dict(items=cards, total=len(cards)),
-    'device-codes': dict(code='ABC123', secret='sample', interval=300, linkUrl='https://example.invalid/link'),
+    'device-codes': dict(code='ABC123', secret='sample', pollIntervalSeconds=300, linkUrl='https://example.invalid/link'),
     'works/film': film,
-    'lists': dict(items=[dict(id='watchlist', name='Watchlist', builtIn=True, kind='manual', items=cards, workCount=len(cards))]),
+    'lists': dict(items=[dict(id='watchlist', name='Watchlist', builtIn=True, kind='manual', previewWorks=cards, workCount=len(cards))]),
     'libraries': dict(items=[dict(id='movies', name='Movies', kind='movies', pinned=True)]),
     'home': dict(rows=[dict(kind='continueWatching', items=[film, *episodes['s2'][1:3]]),
                        dict(kind='recentlyAdded', library={'id': 'movies'}, items=cards)]),
     'works/query': dict(items=cards, total=len(cards), letters=[dict(letter='H', offset=0), dict(letter='M', offset=1)]),
-    'users/me': dict(admin=False, username='Alex'),
-    'server': dict(name='Sample server', version='1.0'),
+    'users/me': dict(admin=False, username='Alex', playback=dict(rememberSeriesTracks=True, autoplayNext=True, subtitleMode='forced', bookSpeed=1)),
+    'server': dict(name='Sample server', version='0.5.2'),
 }
 for season, titles in episodes.items():
     responses[f'works/{season}/children'] = dict(items=titles)
     for episode in titles:
-        responses['works/' + episode['id']] = dict(film, **episode)
+        responses['works/' + episode['id']] = dict(film, **episode, rememberSeriesTracks=True, savedSeriesTracks=['subtitle'])
 for card in cards:
     responses['works/' + card['id']] = dict(film, **card)
 
@@ -85,7 +89,7 @@ end sub
 '''
         if path == 'components/MainScene.brs':
             src = data.decode()
-            start = src.index('    if m.global.server')
+            start = src.index('    show("ServerScreen"')
             end = src.index('    m.global.ObserveField', start)
             arg = json.dumps(params).replace('"', '""')
             data = src[:start] + f'    show("{screen}Screen", ParseJson("{arg}"), true)\n' + src[end:]

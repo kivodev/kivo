@@ -23,9 +23,9 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.ActivePlaySummary
 import watch.kivo.player.api.models.CapabilityMismatch
 import watch.kivo.player.api.models.FieldError
-import watch.kivo.player.api.models.PlaySummary
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -85,7 +85,7 @@ data class Problem (
     @SerialName(value = "errors") val errors: kotlin.collections.List<FieldError>? = null,
 
     /* For `streamLimit`, the user's plays, to show what is playing where. */
-    @SerialName(value = "plays") val plays: kotlin.collections.List<PlaySummary>? = null,
+    @SerialName(value = "plays") val plays: kotlin.collections.List<ActivePlaySummary>? = null,
 
     /* For `playEnded`, the admin's words to the viewer, when they gave any. */
     @SerialName(value = "message") val message: kotlin.String? = null,

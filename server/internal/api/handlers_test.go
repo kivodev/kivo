@@ -125,18 +125,18 @@ func TestSettings(t *testing.T) {
 func TestCurrentUserPlayback(t *testing.T) {
 	e := newEnv(t, serving{})
 	pb := decode[map[string]any](t, e.do("GET", "/api/v1/users/me", e.adminToken, nil))["playback"]
-	want := map[string]any{"subtitleMode": "forced", "rememberTracks": true, "autoplayNext": true, "bookSpeed": 1.0}
+	want := map[string]any{"subtitleMode": "forced", "rememberSeriesTracks": true, "autoplayNext": true, "bookSpeed": 1.0}
 	if !maps.Equal(pb.(map[string]any), want) {
 		t.Errorf("defaults %v", pb)
 	}
 
 	// Settings merge, so only the fields sent change.
 	w := e.do("PATCH", "/api/v1/users/me", e.adminToken, map[string]any{"playback": map[string]any{
-		"audioLanguage": "ja", "subtitleLanguage": "en-gb", "subtitleMode": "smart", "rememberTracks": false, "autoplayNext": false,
+		"audioLanguage": "ja", "subtitleLanguage": "en-gb", "subtitleMode": "smart", "rememberSeriesTracks": false, "autoplayNext": false,
 		"bookSpeed": 1.5,
 	}})
 	want = map[string]any{
-		"audioLanguage": "ja", "subtitleLanguage": "en-GB", "subtitleMode": "smart", "rememberTracks": false, "autoplayNext": false,
+		"audioLanguage": "ja", "subtitleLanguage": "en-GB", "subtitleMode": "smart", "rememberSeriesTracks": false, "autoplayNext": false,
 		"bookSpeed": 1.5,
 	}
 	if got := decode[map[string]any](t, w)["playback"]; w.Code != http.StatusOK || !maps.Equal(got.(map[string]any), want) {
@@ -167,7 +167,7 @@ func TestCurrentUserLibraries(t *testing.T) {
 		t.Errorf("default pinned = %v", got)
 	}
 	w := e.do("PATCH", "/api/v1/users/me", e.adminToken, map[string]any{
-		"libraries": []map[string]any{{"id": e.lib.String(), "pinned": false}},
+		"libraryLayout": []map[string]any{{"libraryId": e.lib.String(), "pinned": false}},
 	})
 	if w.Code != http.StatusOK {
 		t.Fatalf("set: %d %s", w.Code, w.Body.String())
@@ -176,7 +176,7 @@ func TestCurrentUserLibraries(t *testing.T) {
 		t.Errorf("pinned after unpinning = %v", got)
 	}
 	w = e.do("PATCH", "/api/v1/users/me", e.adminToken, map[string]any{
-		"libraries": []map[string]any{{"id": id.New().String(), "pinned": true}},
+		"libraryLayout": []map[string]any{{"libraryId": id.New().String(), "pinned": true}},
 	})
 	if w.Code != http.StatusBadRequest || problemCode(w) != codeInvalidRequest {
 		t.Errorf("unknown library: %d %s", w.Code, w.Body.String())
@@ -205,22 +205,22 @@ func TestUsersAndInvites(t *testing.T) {
 
 	// Saving needs a choice of libraries.
 	w := e.do("POST", "/api/v1/users", e.adminToken, map[string]any{
-		"username": "ben", "password": "a good password", "libraries": map[string]any{"all": false, "libraryIds": []string{}},
+		"username": "ben", "password": "a good password", "libraryAccess": map[string]any{"all": false, "libraryIds": []string{}},
 	})
 	if w.Code != http.StatusBadRequest {
 		t.Errorf("no libraries: %d %s", w.Code, w.Body.String())
 	}
 	w = e.do("POST", "/api/v1/users", e.adminToken, map[string]any{
-		"username": "ben", "password": "a good password", "libraries": map[string]any{"all": false, "libraryIds": []string{e.lib.String()}},
-		"limits": map[string]any{"maxStreams": 2}, "parental": map[string]any{"maxAge": 13, "blockUnrated": true},
+		"username": "ben", "password": "a good password", "libraryAccess": map[string]any{"all": false, "libraryIds": []string{e.lib.String()}},
+		"limits": map[string]any{"maxConcurrentPlays": 2}, "parental": map[string]any{"maxAge": 13, "blockUnrated": true},
 	})
 	ben := decode[map[string]any](t, w)
-	if w.Code != http.StatusCreated || ben["admin"] != false || ben["limits"].(map[string]any)["maxStreams"] != 2.0 ||
-		ben["parental"].(map[string]any)["maxAge"] != 13.0 || ben["libraries"].(map[string]any)["libraryIds"].([]any)[0] != e.lib.String() {
+	if w.Code != http.StatusCreated || ben["admin"] != false || ben["limits"].(map[string]any)["maxConcurrentPlays"] != 2.0 ||
+		ben["parental"].(map[string]any)["maxAge"] != 13.0 || ben["libraryAccess"].(map[string]any)["libraryIds"].([]any)[0] != e.lib.String() {
 		t.Fatalf("create: %d %v", w.Code, ben)
 	}
 	if w := e.do("POST", "/api/v1/users", e.adminToken, map[string]any{
-		"username": "BEN", "password": "a good password", "libraries": map[string]any{"all": true, "libraryIds": []string{}},
+		"username": "BEN", "password": "a good password", "libraryAccess": map[string]any{"all": true, "libraryIds": []string{}},
 	}); w.Code != http.StatusConflict || problemCode(w) != "nameTaken" {
 		t.Errorf("a taken name: %d %s", w.Code, problemCode(w))
 	}
@@ -230,7 +230,7 @@ func TestUsersAndInvites(t *testing.T) {
 	}
 	// Ben sees his own limits.
 	me := decode[map[string]any](t, e.do("GET", "/api/v1/users/me", decode[map[string]any](t, w)["token"].(string), nil))
-	if me["limits"].(map[string]any)["maxStreams"] != 2.0 {
+	if me["limits"].(map[string]any)["maxConcurrentPlays"] != 2.0 {
 		t.Errorf("ben's own limits: %v", me)
 	}
 
@@ -267,7 +267,7 @@ func TestUsersAndInvites(t *testing.T) {
 
 	// An invite link, previewed and accepted without credentials.
 	w = e.do("POST", "/api/v1/invites", e.adminToken, map[string]any{
-		"libraries": map[string]any{"all": true, "libraryIds": []string{}}, "limits": map[string]any{"maxStreams": 2},
+		"libraryAccess": map[string]any{"all": true, "libraryIds": []string{}}, "limits": map[string]any{"maxConcurrentPlays": 2},
 		"expiresAt": time.Now().Add(time.Hour).UTC().Format(time.RFC3339),
 	})
 	inv := decode[map[string]any](t, w)
@@ -332,7 +332,7 @@ func TestLibraries(t *testing.T) {
 			t.Errorf("the library's %s values %v, want %v", field, got, want)
 		}
 	}
-	if w := e.do("GET", "/api/v1/work-fields/year/values?library="+id.New().String(), e.adminToken, nil); w.Code != http.StatusNotFound {
+	if w := e.do("GET", "/api/v1/work-fields/year/values?libraryId="+id.New().String(), e.adminToken, nil); w.Code != http.StatusNotFound {
 		t.Errorf("the values of no such library: %d", w.Code)
 	}
 	w = e.do("POST", path+"/refresh-metadata", e.adminToken, nil)
@@ -602,7 +602,7 @@ func TestBrowseAndDetail(t *testing.T) {
 		t.Errorf("the library's content ratings %v", r)
 	}
 	for _, libID := range []id.ID{e.lib, id.New()} {
-		if w := e.do("GET", "/api/v1/work-fields/contentRating/values?library="+libID.String(), e.nobodyToken, nil); w.Code != http.StatusNotFound {
+		if w := e.do("GET", "/api/v1/work-fields/contentRating/values?libraryId="+libID.String(), e.nobodyToken, nil); w.Code != http.StatusNotFound {
 			t.Errorf("ungranted/nonexistent contentRating values (%s): %d %s", libID, w.Code, w.Body.String())
 		}
 	}
@@ -723,7 +723,7 @@ func TestUnmatch(t *testing.T) {
 	}
 	if r := e.do("POST", "/api/v1/works/query", e.adminToken, map[string]any{
 		"query":     map[string]any{"kinds": []string{"movie", "series", "video", "book"}},
-		"library":   id.New(),
+		"libraryId": id.New(),
 		"unmatched": true,
 	}); r.Code != http.StatusNotFound {
 		t.Errorf("unknown library unmatched query: %d %s", r.Code, r.Body.String())
@@ -856,20 +856,20 @@ func TestFiles(t *testing.T) {
 	if len(files.Items) != 1 || files.Items[0]["status"] != "present" || files.Items[0]["versionId"] != e.heat.Version.String() {
 		t.Fatalf("show files %+v", files)
 	}
-	if w := e.do("DELETE", "/api/v1/files/"+e.heat.File.String(), e.adminToken, nil); w.Code != http.StatusConflict || problemCode(w) != "fileStillPresent" {
+	if w := e.do("DELETE", "/api/v1/missing-files/"+e.heat.File.String(), e.adminToken, nil); w.Code != http.StatusConflict || problemCode(w) != "fileStillPresent" {
 		t.Errorf("delete a present file: %d", w.Code)
 	}
 	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		return e.b.MarkGone(ctx, tx, e.episode.File)
 	})
-	gone := decode[list](t, e.do("GET", "/api/v1/files?status=gone", e.adminToken, nil))
-	if len(gone.Items) != 1 || gone.Items[0]["id"] != e.episode.File.String() || gone.Items[0]["title"] == nil || gone.Items[0]["goneAt"] == nil {
+	gone := decode[list](t, e.do("GET", "/api/v1/missing-files", e.adminToken, nil))
+	if len(gone.Items) != 1 || gone.Items[0]["id"] != e.episode.File.String() || gone.Items[0]["title"] == nil || gone.Items[0]["missingSince"] == nil {
 		t.Fatalf("missing files %+v", gone)
 	}
-	if w := e.do("DELETE", "/api/v1/files/"+e.episode.File.String(), e.adminToken, nil); w.Code != http.StatusNoContent {
+	if w := e.do("DELETE", "/api/v1/missing-files/"+e.episode.File.String(), e.adminToken, nil); w.Code != http.StatusNoContent {
 		t.Errorf("delete: %d %s", w.Code, w.Body.String())
 	}
-	if w := e.do("GET", "/api/v1/files", e.adminToken, nil); w.Code != http.StatusBadRequest {
+	if w := e.do("GET", "/api/v1/files", e.adminToken, nil); w.Code != http.StatusNotFound {
 		t.Errorf("no filter: %d", w.Code)
 	}
 
@@ -877,23 +877,23 @@ func TestFiles(t *testing.T) {
 	e.b.Write(func(ctx context.Context, tx *store.Tx) error {
 		return e.b.MarkGone(ctx, tx, e.heat.File)
 	})
-	if gone := decode[list](t, e.do("GET", "/api/v1/files?status=gone", e.adminToken, nil)); len(gone.Items) != 1 || gone.Items[0]["workId"] != nil {
+	if gone := decode[list](t, e.do("GET", "/api/v1/missing-files", e.adminToken, nil)); len(gone.Items) != 1 || gone.Items[0]["workId"] != nil {
 		t.Fatalf("a work in no library has no workId: %+v", gone)
 	}
-	if w := e.do("DELETE", "/api/v1/files?status=present", e.adminToken, nil); w.Code != http.StatusBadRequest {
+	if w := e.do("DELETE", "/api/v1/files?status=present", e.adminToken, nil); w.Code != http.StatusNotFound {
 		t.Errorf("delete present files: %d", w.Code)
 	}
 	// Forget all for one library leaves the others' files.
-	if w := e.do("DELETE", "/api/v1/files?status=gone&libraryId="+id.New().String(), e.adminToken, nil); w.Code != http.StatusNoContent {
+	if w := e.do("DELETE", "/api/v1/missing-files?libraryId="+id.New().String(), e.adminToken, nil); w.Code != http.StatusNoContent {
 		t.Errorf("delete another library's missing: %d %s", w.Code, w.Body.String())
 	}
-	if gone := decode[list](t, e.do("GET", "/api/v1/files?status=gone", e.adminToken, nil)); len(gone.Items) != 1 {
+	if gone := decode[list](t, e.do("GET", "/api/v1/missing-files", e.adminToken, nil)); len(gone.Items) != 1 {
 		t.Errorf("after deleting another library's missing: %+v", gone)
 	}
-	if w := e.do("DELETE", "/api/v1/files?status=gone&libraryId="+e.lib.String(), e.adminToken, nil); w.Code != http.StatusNoContent {
+	if w := e.do("DELETE", "/api/v1/missing-files?libraryId="+e.lib.String(), e.adminToken, nil); w.Code != http.StatusNoContent {
 		t.Errorf("delete all missing: %d %s", w.Code, w.Body.String())
 	}
-	if gone := decode[list](t, e.do("GET", "/api/v1/files?status=gone", e.adminToken, nil)); len(gone.Items) != 0 {
+	if gone := decode[list](t, e.do("GET", "/api/v1/missing-files", e.adminToken, nil)); len(gone.Items) != 0 {
 		t.Errorf("after deleting all missing: %+v", gone)
 	}
 }
@@ -1025,7 +1025,7 @@ func TestLibraryScanStatusFromItsScan(t *testing.T) {
 		t.Errorf("probing 10 of 40 in a minute: %+v %+v", a, a.Progress)
 	}
 	lib.Folders = append(lib.Folders, catalog.Folder{Reachable: false})
-	if a := libraryScanStatus(lib, nil, now); a.State != "unreachable" {
+	if a := libraryScanStatus(lib, nil, now); a.State != "idle" {
 		t.Errorf("a folder unreachable: %+v", a)
 	}
 }
@@ -1084,5 +1084,16 @@ func TestServerLadder(t *testing.T) {
 	if len(ladder) != 7 || ladder[0] != (gen.QualityRung{BitrateBps: 20_000_000, Height: 1080}) ||
 		ladder[6] != (gen.QualityRung{BitrateBps: 720_000, Height: 360}) {
 		t.Errorf("ladder %v", ladder)
+	}
+}
+
+func TestUnknownLibraryScopeCannotBroadenAQuery(t *testing.T) {
+	e := newEnv(t, serving{})
+	body := map[string]any{"query": map[string]any{"kinds": []string{"movie"}}, "library": e.lib}
+	if w := e.do("POST", "/api/v1/works/query", e.adminToken, body); w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown scope: %d", w.Code)
+	}
+	if w := e.do("GET", "/api/v1/work-fields/year/values?library="+e.lib.String(), e.adminToken, nil); w.Code != http.StatusBadRequest {
+		t.Fatalf("unknown field scope: %d", w.Code)
 	}
 }

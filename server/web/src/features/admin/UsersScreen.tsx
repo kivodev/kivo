@@ -49,7 +49,7 @@ export function UsersScreen() {
               </Link>
               <UserBadges user={u} />
             </span>
-            <span className="text-sm text-text-muted">{summary(u.libraries)}</span>
+            <span className="text-sm text-text-muted">{summary(u.libraryAccess)}</span>
           </AdminRow>
         ))}
       </ul>
@@ -98,7 +98,9 @@ function InviteRow({ invite }: { invite: Invite }) {
   const limits = useLimitsSummary();
   const [confirming, setConfirming] = useState(false);
   const expires = formatDay(invite.expiresAt);
-  const line = [summary(invite.libraries), limits(invite.limits), t`Expires ${expires}`].filter(Boolean).join(" · ");
+  const line = [summary(invite.libraryAccess), limits(invite.limits), t`Expires ${expires}`]
+    .filter(Boolean)
+    .join(" · ");
   return (
     <AdminRow
       part="invite"

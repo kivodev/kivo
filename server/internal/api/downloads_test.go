@@ -175,21 +175,21 @@ func TestDownloadCheck(t *testing.T) {
 
 func TestOfflineProgress(t *testing.T) {
 	e := newEnv(t, serving{})
-	state := "/api/v1/works/" + e.heat.Work.String() + "/user-state"
+	state := "/api/v1/works/" + e.heat.Work.String() + "/offline-progress"
 	at := time.Now().UTC().Add(-time.Minute)
-	w := e.do("PATCH", state, e.adminToken, map[string]any{"positionMs": 1_800_000, "playedAt": at})
+	w := e.do("POST", state, e.adminToken, map[string]any{"positionMs": 1_800_000, "playedAt": at})
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("without a version: %d", w.Code)
 	}
-	w = e.do("PATCH", state, e.adminToken, map[string]any{"positionMs": 1_800_000, "playedAt": at, "versionId": e.heat.Version})
+	w = e.do("POST", state, e.adminToken, map[string]any{"positionMs": 1_800_000, "playedAt": at, "versionId": e.heat.Version})
 	if w.Code != http.StatusOK || decode[map[string]any](t, w)["positionMs"] != 1_800_000.0 {
 		t.Fatalf("an offline position: %d %s", w.Code, w.Body.String())
 	}
-	w = e.do("PATCH", state, e.adminToken, map[string]any{"positionMs": 3_600_000, "playedAt": at.Add(-time.Hour), "versionId": e.heat.Version})
+	w = e.do("POST", state, e.adminToken, map[string]any{"positionMs": 3_600_000, "playedAt": at.Add(-time.Hour), "versionId": e.heat.Version})
 	if w.Code != http.StatusOK || decode[map[string]any](t, w)["positionMs"] != 1_800_000.0 {
 		t.Fatalf("an older one: %d %s", w.Code, w.Body.String())
 	}
-	w = e.do("PATCH", state, e.adminToken, map[string]any{"positionMs": 60_000, "playedAt": at, "versionId": e.episode.Version})
+	w = e.do("POST", state, e.adminToken, map[string]any{"positionMs": 60_000, "playedAt": at, "versionId": e.episode.Version})
 	if w.Code != http.StatusNotFound {
 		t.Fatalf("another work's version: %d", w.Code)
 	}
@@ -230,5 +230,25 @@ func TestADownloadsTracksOnTheWire(t *testing.T) {
 			t.Fatalf("download: %v", d)
 		}
 		d = decode[map[string]any](t, e.do("GET", "/api/v1/downloads/"+d["id"].(string), e.adminToken, nil))
+	}
+}
+
+func TestProgressCommandsRejectMixedOrIncompleteWrites(t *testing.T) {
+	e := newEnv(t, serving{})
+	work := "/api/v1/works/" + e.heat.Work.String()
+	mixed := map[string]any{"played": true, "versionId": e.heat.Version, "positionMs": 1000, "playedAt": time.Now().UTC()}
+	for _, tc := range []struct {
+		method, path string
+		body         map[string]any
+	}{
+		{"PATCH", "/user-state", mixed},
+		{"POST", "/offline-progress", mixed},
+		{"PATCH", "/user-state", map[string]any{}},
+		{"POST", "/offline-progress", map[string]any{"playedAt": time.Now().UTC(), "versionId": e.heat.Version}},
+		{"POST", "/offline-progress", map[string]any{"positionMs": 0, "versionId": e.heat.Version}},
+	} {
+		if w := e.do(tc.method, work+tc.path, e.adminToken, tc.body); w.Code != http.StatusBadRequest {
+			t.Errorf("%s %v: %d", tc.path, tc.body, w.Code)
+		}
 	}
 }

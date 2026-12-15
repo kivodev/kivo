@@ -3,6 +3,9 @@ package api
 import (
 	"net/http"
 	"testing"
+	"time"
+
+	"github.com/mmcdole/kivo/internal/api/internal/gen"
 )
 
 func TestHomeAllHidden(t *testing.T) {
@@ -22,7 +25,7 @@ func TestHomeAllHidden(t *testing.T) {
 	}](t, e.do("GET", "/api/v1/home/rows", e.adminToken, nil)).Items
 	var items []map[string]any
 	for _, r := range rows {
-		items = append(items, map[string]any{"id": r.ID, "shown": false})
+		items = append(items, map[string]any{"rowId": r.ID, "shown": false})
 	}
 	if w := e.do("PATCH", "/api/v1/home/rows", e.adminToken, map[string]any{"items": items}); w.Code != http.StatusOK {
 		t.Fatalf("hide all: %d %s", w.Code, w.Body.String())
@@ -34,7 +37,7 @@ func TestHomeAllHidden(t *testing.T) {
 
 func TestHomeRowsValidation(t *testing.T) {
 	e := newEnv(t, serving{})
-	item := func(id string) map[string]any { return map[string]any{"id": id, "shown": true} }
+	item := func(id string) map[string]any { return map[string]any{"rowId": id, "shown": true} }
 	for _, ids := range [][]string{
 		{"recentlyAdded:not-an-id"},
 		{"sometimes"},
@@ -65,5 +68,21 @@ func TestHomeRowsValidation(t *testing.T) {
 	}
 	if w := e.do("GET", "/api/v1/home?kind=nonsense", e.adminToken, nil); w.Code != http.StatusBadRequest {
 		t.Errorf("an unknown kind: %d", w.Code)
+	}
+}
+
+func TestDismissResumeItemPreservesPosition(t *testing.T) {
+	e := newEnv(t, serving{})
+	work := "/api/v1/works/" + e.heat.Work.String()
+	progress := map[string]any{"positionMs": 1_800_000, "versionId": e.heat.Version, "playedAt": time.Now().UTC()}
+	if w := e.do("POST", work+"/offline-progress", e.adminToken, progress); w.Code != http.StatusOK {
+		t.Fatalf("record progress: %d %s", w.Code, w.Body.String())
+	}
+	if w := e.do("POST", work+"/user-state/dismiss", e.adminToken, nil); w.Code != http.StatusNoContent {
+		t.Fatalf("dismiss: %d %s", w.Code, w.Body.String())
+	}
+	detail := decode[gen.WorkDetail](t, e.do("GET", work, e.adminToken, nil))
+	if st := detail.UserState; st == nil || st.Played || st.PositionMs == nil || *st.PositionMs != 1_800_000 {
+		t.Fatalf("dismiss changed the saved position or marked the work played: %+v", st)
 	}
 }

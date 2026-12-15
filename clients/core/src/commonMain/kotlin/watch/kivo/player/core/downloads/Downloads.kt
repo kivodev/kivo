@@ -4,7 +4,7 @@ import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
 import app.cash.sqldelight.coroutines.mapToOneOrNull
 import watch.kivo.player.api.check
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.server.ServerConnection
@@ -369,7 +369,7 @@ internal class Downloads(
  */
 internal class DownloadServer(
     val connection: ServerConnection,
-    val capabilities: suspend () -> Capabilities,
+    val capabilities: suspend () -> PlaybackCapabilities,
     val unreachable: StateFlow<Boolean> = MutableStateFlow(false),
     val awaitReachable: suspend () -> Unit = {},
 ) {

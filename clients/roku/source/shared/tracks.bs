@@ -7,7 +7,7 @@ namespace KivoTracks
     const off = "off"
     ' The picker choice that clears a pick: the series' choice for an
     ' episode that remembers tracks, else the play's own default.
-    const automatic = "default"
+    const automatic = "automatic"
 
     ' The version a play of [work] starts with: [versionId] when listed,
     ' else the one the user last played, else the first; invalid without any.
@@ -43,14 +43,14 @@ namespace KivoTracks
         return ""
     end function
 
-    ' A picker's items for [kind] of [edition]: first "Default (…)" naming
-    ' the track [automaticId] stands for, then for subtitles Off, then each
-    ' track by its name, with its title after it when the file gives one.
-    function items(edition as dynamic, kind as string, automaticId as dynamic) as object
-        shown = KivoTracks.name(edition, automaticId)
-        if shown = "" and kind = "subtitle" then shown = "Off"
-        first = "Default"
-        if shown <> "" then first = "Default (" + shown + ")"
+    ' The effective track describes Automatic only without a saved series choice.
+    function items(edition as dynamic, kind as string, saved as boolean) as object
+        first = "Automatic"
+        if not saved
+            shown = KivoTracks.name(edition, edition[kind + "TrackId"])
+            if shown = "" and kind = "subtitle" then shown = "Off"
+            if shown <> "" then first = first + " (" + shown + ")"
+        end if
         out = [{ id: KivoTracks.automatic, label: first }]
         if kind = "subtitle" then out.Push({ id: KivoTracks.off, label: "Off" })
         for each track in KivoTracks.tracksOf(edition, kind)

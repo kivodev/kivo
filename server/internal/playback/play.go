@@ -25,19 +25,19 @@ import (
 
 // StartRequest is a request to play a work.
 type StartRequest struct {
-	Work           id.ID
-	Version        id.ID          // zero means the chosen track's version, else the work's default version
-	Position       *time.Duration // nil means the resume position
-	AudioTrack     *id.ID         // nil means choose by preference
-	SubtitleTrack  *id.ID         // nil means choose by preference; the zero ID means off
-	RememberTracks []string       // nil remembers all supplied choices, empty preserves preferences
-	Caps           delivery.Capabilities
-	Settings       delivery.Settings
-	Quality        Quality     // the client's quality setting
-	RemoteQuality  *Quality    // the client's separate setting for remote viewing, if it has one
-	DialogueBoost  bool        // whether the client requested dialogue boost
-	Device         auth.Device // the app and device that asked, as its request identified them
-	ClientIP       netip.Addr
+	Work          id.ID
+	Version       id.ID          // zero means the chosen track's version, else the work's default version
+	Position      *time.Duration // nil means the resume position
+	AudioTrack    *id.ID         // nil means choose by preference
+	SubtitleTrack *id.ID         // nil means choose by preference; the zero ID means off
+	SaveForSeries []string       // only deliberate track choices persist
+	Caps          delivery.Capabilities
+	Settings      delivery.Settings
+	Quality       Quality     // the client's quality setting
+	RemoteQuality *Quality    // the client's separate setting for remote viewing, if it has one
+	DialogueBoost bool        // whether the client requested dialogue boost
+	Device        auth.Device // the app and device that asked, as its request identified them
+	ClientIP      netip.Addr
 }
 
 // Quality is the quality a client asks for.
@@ -87,15 +87,14 @@ type Started struct {
 	Previews          bool                         // whether the version's scrub previews are made
 }
 
-// Older clients omit RememberTracks. Newer clients distinguish deliberate
-// changes from tracks carried over on a quality or boost restart.
-func (r StartRequest) rememberedTracks() mediaplan.TrackPick {
+// seriesPick filters carried tracks out of a viewer's explicit choices.
+func seriesPick(save []string, audio, subtitle *id.ID) mediaplan.TrackPick {
 	var pick mediaplan.TrackPick
-	if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "audio") {
-		pick.Audio = r.AudioTrack
+	if slices.Contains(save, "audio") {
+		pick.Audio = audio
 	}
-	if r.RememberTracks == nil || slices.Contains(r.RememberTracks, "subtitle") {
-		pick.Subtitle = r.SubtitleTrack
+	if slices.Contains(save, "subtitle") {
+		pick.Subtitle = subtitle
 	}
 	return pick
 }
@@ -187,7 +186,7 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		pl.logStart("playback: play started", "reason", delivery.ReasonFallback)
 	} else {
 		pl.logStart("playback: play started", "reason", "start")
-		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, r.rememberedTracks())
+		s.deps.Planner.RememberTracks(ctx, pl.Plan, prefs, seriesPick(r.SaveForSeries, r.AudioTrack, r.SubtitleTrack))
 		s.recordStart(ctx, pl)
 	}
 	// TODO: no webhook is sent for a play's start.

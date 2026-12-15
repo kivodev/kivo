@@ -112,16 +112,26 @@ namespace Kivo
         }
     end function
 
-    ' Whether semantic version [a] is older than [b], by major, minor and patch.
+    const minServerVersion = "0.5.2"
+
+    function updateMessage(info as object, appVersion as string) as string
+        if info.version <> invalid and Kivo.isOlder(info.version, Kivo.minServerVersion)
+            return "Update this server to Kivo " + Kivo.minServerVersion + " or later."
+        end if
+        if info.minAppVersion <> invalid and Kivo.isOlder(appVersion, info.minAppVersion)
+            return "This server needs Kivo " + info.minAppVersion + " or later on this Roku."
+        end if
+        return ""
+    end function
+
+    ' Match the other clients: ignore build suffixes, and allow unnumbered dev builds.
     function isOlder(a as string, b as string) as boolean
-        x = a.Split("+")[0].Split("-")[0].Split(".")
-        y = b.Split("+")[0].Split("-")[0].Split(".")
-        for i = 0 to 2
-            p = 0
-            q = 0
-            if i < x.Count() then p = x[i].ToInt()
-            if i < y.Count() then q = y[i].ToInt()
-            if p <> q then return p < q
+        version = CreateObject("roRegex", "^v?([0-9]+)[.]([0-9]+)[.]([0-9]+)([-+].*)?$", "")
+        x = version.Match(a)
+        y = version.Match(b)
+        if x.Count() < 4 or y.Count() < 4 then return false
+        for i = 1 to 3
+            if x[i].ToInt() <> y[i].ToInt() then return x[i].ToInt() < y[i].ToInt()
         end for
         return false
     end function

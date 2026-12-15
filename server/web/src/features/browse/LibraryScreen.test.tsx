@@ -31,13 +31,13 @@ describe("browse search params", () => {
     expect(gridRequest(library("movies"), { matchState: "unmatched", tab: "collections", view: "list" }, true)).toEqual(
       {
         query: { kinds: ["movie"] },
-        library: "lib",
+        libraryId: "lib",
         unmatched: true,
       },
     );
     expect(gridRequest(library("movies"), { matchState: "unmatched" }, false)).toEqual({
       query: { kinds: ["movie"] },
-      library: "lib",
+      libraryId: "lib",
     });
   });
 });
@@ -108,7 +108,7 @@ describe("Library view", () => {
     expect(await screen.findByRole("heading", { name: "Movies", level: 1 })).toBeInTheDocument();
     expect(await screen.findByText("238 movies")).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /^Arrival/ }).length).toBeGreaterThan(0);
-    expect(lastBrowse()).toEqual({ query: { kinds: ["movie"] }, library: mockIds.movies, limit: 100 });
+    expect(lastBrowse()).toEqual({ query: { kinds: ["movie"] }, libraryId: mockIds.movies, limit: 100 });
     const rail = screen.getByRole("slider", { name: "Jump to letter" });
     expect(rail).toHaveAttribute("aria-valuetext", "A");
   });
@@ -324,7 +324,7 @@ describe("Library view", () => {
     await waitFor(() =>
       expect(lastBrowse()).toEqual({
         query: { kinds: ["series"], sort: [{ field: "lastEpisodeAddedAt" }] },
-        library: mockIds.shows,
+        libraryId: mockIds.shows,
         limit: 100,
       }),
     );
@@ -339,7 +339,7 @@ describe("Library view", () => {
     server.use(
       untyped.post("*/api/v1/works/query", async ({ request }) => {
         const body = (await request.clone().json()) as WorkQueryRequest;
-        if (body.library === mockIds.shows) await held;
+        if (body.libraryId === mockIds.shows) await held;
       }),
     );
     const { router } = renderApp(movies);
@@ -421,7 +421,7 @@ describe("Library view", () => {
     expect(await screen.findByText("1 movie")).toBeInTheDocument();
     expect(lastBrowse()).toEqual({
       query: { kinds: ["movie"] },
-      library: mockIds.movies,
+      libraryId: mockIds.movies,
       unmatched: true,
       limit: 100,
     });
@@ -435,7 +435,7 @@ describe("Library view", () => {
     serveMockApi(scenarios.viewer);
     renderApp(`${movies}?matchState=unmatched`);
     expect(await screen.findByText("238 movies")).toBeInTheDocument();
-    expect(lastBrowse()).toEqual({ query: { kinds: ["movie"] }, library: mockIds.movies, limit: 100 });
+    expect(lastBrowse()).toEqual({ query: { kinds: ["movie"] }, libraryId: mockIds.movies, limit: 100 });
   });
 
   it("explains an empty filter result and clears it in one action", async () => {

@@ -16,12 +16,12 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Finds servers on the network, choosing the one found by itself and listing several, with "Enter address" a step away | Enter address only | c | Finding servers needs multicast DNS from BrightScript, which can't be checked without a Roku. |
 | "Server address", "Such as 192.168.1.20, nas:8484 or https://kivo.example.com", "Connecting…", "No server found at that address." | The same words | a | |
 | A typed address tries HTTPS first, then HTTP | The same | same | Ported from the core. |
-| A server the app doesn't work with says which needs an update, with Try again and Change server | Says the server needs a newer Kivo on this Roku | b | One line rather than a screen. |
+| A server the app doesn't work with says which needs an update, with Try again and Change server | Checks both versions before linking or resuming. The address screen shows which side needs updating. | b | Connect retries the saved address or one typed in its place. |
 | The sign-in code in a panel with a QR code of its link, "Sign in to {server}", the server's name under the code | The code with a QR code of its link at the right, drawn by the server, "Sign in to {server}" and the server's name; the link is written out instead if the QR code doesn't load | a | The Roku can't draw a QR code, so the server draws it as a PNG for a waiting code. |
 | A code that expires is replaced; one declined says "Sign-in was declined." over its replacement | The same | a | |
 | "Couldn't get a sign-in code." with Try again | The same | a | |
 | Sign in with password: the username, Next, then the password naming the username; Back from the password returns to the username | The same, in Roku's keyboard dialogs | a | Roku keyboards (b). |
-| The saved server unreachable: "Can't reach {server}." retrying, with Retry now and Change server | The same, on the screen that couldn't load | a | Shared `StateView`. |
+| The saved server unreachable: "Can't reach {server}." retrying, with Retry now and Change server | Connect retries the saved address at startup. Once connected, the screen that could not load offers Retry. | b | Shared `StateView`. |
 
 ## The rail (main screen)
 
@@ -117,7 +117,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 | Play, or "Resume 12:34", and Play from beginning beside Resume | Play or Resume above the shelf, Play from beginning in `*` | b | Down from the last action enters the shelf. |
 | A series' Play is Next Up, "Play S1 E2", with "S3 · E4 · Reload · 30 min left" under it | The same | a | |
 | "This file is missing" in Play's place when no version can play | The same | a | |
-| Version, Audio and Subtitles pickers; Audio & Subtitles with Automatic heading each column | Audio & Subtitles opens Audio, Subtitles and Version, with Default and "Remembered for this show" | b | One menu panel; it saves a pick for the whole show as the web does (#164). |
+| Version, Audio and Subtitles pickers; Audio & Subtitles with Automatic heading each column | Audio & Subtitles opens Audio, Subtitles and Version, with Automatic and "Remembered for this show" | b | One menu panel; it saves a pick for the whole show as the web does (#164). |
 | Search subtitles… in Audio & Subtitles | No | c | Subtitle search isn't done on Roku yet. |
 | Watchlist: Add to Watchlist or Remove from Watchlist | The same | a | Press `*` on a title action for Watchlist and watched status. |
 | Mark as watched or unwatched; a series asks "Mark 12 episodes as watched?" with Cancel first | The same | a | |

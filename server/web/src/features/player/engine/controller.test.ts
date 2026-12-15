@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fallbackPlay } from "@/api/playback";
+import { retryPlayWithTranscoding } from "@/api/playback";
 import type { PlayStarted } from "@/api/schemas";
 import { PlayerController } from "./controller";
 import type { Engine, EngineEvents } from "./engineTypes";
 
 const startPlay = vi.fn<() => Promise<PlayStarted>>();
-const updatePlay = vi.fn().mockResolvedValue(undefined);
+const sendPlayHeartbeat = vi.fn().mockResolvedValue(undefined);
 const stopPlay = vi.fn().mockResolvedValue(undefined);
 const playMedia = vi.fn<Engine["play"]>().mockResolvedValue(undefined);
 const onAttach = vi.fn<(events: EngineEvents) => void>();
@@ -14,9 +14,9 @@ let attachedEvents: EngineEvents | undefined;
 
 vi.mock("@/api/playback", () => ({
   startPlay: (...args: unknown[]) => startPlay(...(args as [])),
-  updatePlay: (...args: unknown[]) => updatePlay(...args),
+  sendPlayHeartbeat: (...args: unknown[]) => sendPlayHeartbeat(...args),
   stopPlay: (...args: unknown[]) => stopPlay(...args),
-  fallbackPlay: vi.fn(),
+  retryPlayWithTranscoding: vi.fn(),
   subtitlesOff: "off",
 }));
 
@@ -75,7 +75,7 @@ describe("PlayerController", () => {
     attachedEvents?.onReady();
     expect(playMedia).not.toHaveBeenCalled();
     expect(startPlay).toHaveBeenCalledTimes(1);
-    expect(fallbackPlay).not.toHaveBeenCalled();
+    expect(retryPlayWithTranscoding).not.toHaveBeenCalled();
     controller.dispose();
   });
 
@@ -87,7 +87,7 @@ describe("PlayerController", () => {
     attachedEvents?.onReady();
     attachedEvents?.onFailure({ code: "networkError", detail: "timeout", networkRetriesExhausted: true });
     await vi.waitFor(() => expect(stopPlay).toHaveBeenCalled());
-    expect(fallbackPlay).not.toHaveBeenCalled();
+    expect(retryPlayWithTranscoding).not.toHaveBeenCalled();
     expect(dispatch).toHaveBeenLastCalledWith({
       type: "fail",
       failure: { kind: "problem", code: "network" },
@@ -98,14 +98,14 @@ describe("PlayerController", () => {
 
   it("restarts a missing play at the last position without changing delivery settings", async () => {
     startPlay.mockResolvedValueOnce(play).mockResolvedValueOnce({ ...play, id: "next" });
-    updatePlay.mockRejectedValueOnce({ status: 404, code: "notFound" });
+    sendPlayHeartbeat.mockRejectedValueOnce({ status: 404, code: "notFound" });
     const controller = new PlayerController(document.createElement("video"), vi.fn(), vi.fn());
     await controller.play({ workId: "w1" });
     attachedEvents?.onReady();
     attachedEvents?.onFailure({ code: "networkError", detail: "missing", networkRetriesExhausted: true });
     await vi.waitFor(() => expect(startPlay).toHaveBeenCalledTimes(2));
     expect(startPlay).toHaveBeenLastCalledWith(expect.objectContaining({ positionMs: 60_000, versionId: "v1" }));
-    expect(fallbackPlay).not.toHaveBeenCalled();
+    expect(retryPlayWithTranscoding).not.toHaveBeenCalled();
     controller.dispose();
   });
 
@@ -172,14 +172,14 @@ describe("PlayerController", () => {
     attachedEvents?.onReady();
     await controller.chooseAudio("en");
     await controller.chooseSubtitle("en");
-    expect(updatePlay).not.toHaveBeenCalled();
+    expect(sendPlayHeartbeat).not.toHaveBeenCalled();
 
     const defaults = expect.objectContaining({ audioTrackId: undefined, subtitleTrackId: undefined });
     attachedEvents?.onPause();
-    expect(updatePlay).toHaveBeenLastCalledWith("p1", defaults);
+    expect(sendPlayHeartbeat).toHaveBeenLastCalledWith("p1", defaults);
     await controller.chooseAudio("fr");
     await controller.chooseSubtitle("off");
-    expect(updatePlay).toHaveBeenLastCalledWith(
+    expect(sendPlayHeartbeat).toHaveBeenLastCalledWith(
       "p1",
       expect.objectContaining({
         audioTrackId: "fr",
@@ -190,7 +190,7 @@ describe("PlayerController", () => {
     await controller.chooseVersion("v2");
     attachedEvents?.onReady();
     attachedEvents?.onPause();
-    expect(updatePlay).toHaveBeenLastCalledWith("next", defaults);
+    expect(sendPlayHeartbeat).toHaveBeenLastCalledWith("next", defaults);
     controller.dispose();
   });
 
@@ -233,7 +233,7 @@ describe("PlayerController", () => {
     attachedEvents?.onReady();
     attachedEvents?.onPause();
 
-    expect(updatePlay).toHaveBeenCalledWith("p1", expect.objectContaining({ bandwidthBps: 1_000_000 }));
+    expect(sendPlayHeartbeat).toHaveBeenCalledWith("p1", expect.objectContaining({ bandwidthBps: 1_000_000 }));
     expect(JSON.parse(localStorage.getItem("kivo.bandwidth") ?? "null")?.bps).toBe(50_000_000);
     controller.dispose();
   });

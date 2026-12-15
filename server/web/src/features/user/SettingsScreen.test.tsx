@@ -1,7 +1,7 @@
 import { act, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bookIds } from "@/api/mocks/books";
-import type { HomeRowInfo } from "@/api/schemas";
+import type { HomeLayoutRow } from "@/api/schemas";
 import { deviceSettings } from "@/lib/deviceSettings";
 import { renderApp, screen } from "@/test/render";
 import { http, mockId, mockIds, problem, sent, serveMockApi, server } from "@/test/server";
@@ -163,7 +163,7 @@ describe("Settings", () => {
         { playback: { audioLanguage: "ja" } },
         { playback: { subtitleMode: "smart" } },
         { playback: { subtitleLanguage: "en" } },
-        { playback: { rememberTracks: false } },
+        { playback: { rememberSeriesTracks: false } },
         { playback: { autoplayNext: false } },
       ]),
     );
@@ -285,7 +285,9 @@ describe("Settings", () => {
     expect(focused()).toBe("Insert between TV Shows and Home Videos");
     await user.keyboard("{Enter}");
     await waitFor(() => expect(names()).toEqual(["Movies", "TV Shows", "Audiobooks", "Home Videos"]));
-    const ids = (...ls: [string, boolean][]) => ({ libraries: ls.map(([id, pinned]) => ({ id, pinned })) });
+    const ids = (...ls: [string, boolean][]) => ({
+      libraryLayout: ls.map(([id, pinned]) => ({ libraryId: id, pinned })),
+    });
     await waitFor(() =>
       expect(sent("PATCH", "/users/me").map((r) => r.body)).toEqual([
         ids([mockIds.movies, true], [mockIds.shows, true], [mockIds.videos, false], [bookIds.audiobooks, true]),
@@ -307,7 +309,7 @@ describe("Settings", () => {
     await user.click(within(order).getByRole("switch", { name: "Shown: Continue Watching" }));
     await waitFor(() =>
       expect(sent("PATCH", "/home/rows").at(-1)?.body).toMatchObject({
-        items: expect.arrayContaining([{ id: "continueWatching", shown: false }]),
+        items: expect.arrayContaining([{ rowId: "continueWatching", shown: false }]),
       }),
     );
 
@@ -319,7 +321,7 @@ describe("Settings", () => {
   it("sends every Home row, a kind it doesn't know keeping its slot when a shown row moves", async () => {
     let shownIds: string[] = [];
     serveMockApi((api) => {
-      const layout: HomeRowInfo[] = api.home.rows.map((row) => ({
+      const layout: HomeLayoutRow[] = api.home.rows.map((row) => ({
         id: row.id,
         kind: row.kind,
         ...(row.library ? { library: row.library } : {}),
@@ -327,7 +329,7 @@ describe("Settings", () => {
         shown: true,
       }));
       shownIds = layout.map((r) => r.id);
-      layout.splice(1, 0, { id: "future", kind: "future" as HomeRowInfo["kind"], shown: true });
+      layout.splice(1, 0, { id: "future", kind: "future" as HomeLayoutRow["kind"], shown: true });
       api.homeLayout = layout;
     });
     const { user } = renderApp("/settings");
@@ -348,7 +350,7 @@ describe("Settings", () => {
 
     const [first, second, ...rest] = shownIds as [string, string, ...string[]];
     expect(sent("PATCH", "/home/rows")[0]?.body).toEqual({
-      items: [second, "future", first, ...rest].map((id) => ({ id, shown: true })),
+      items: [second, "future", first, ...rest].map((rowId) => ({ rowId, shown: true })),
     });
   });
 

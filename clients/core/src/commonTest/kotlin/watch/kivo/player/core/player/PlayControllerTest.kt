@@ -1,6 +1,6 @@
 package watch.kivo.player.core.player
 
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayDelivery
@@ -72,7 +72,7 @@ private fun fileTracks(subtitle: String = "off") = listOf(
     PlayTrack("off", TrackType.Subtitle, delivery = TrackDelivery.None),
 ).map { if (it.trackId == subtitle) it.copy(selected = true) else it }
 
-private val capabilities = Capabilities(
+private val capabilities = PlaybackCapabilities(
     video = emptyList(),
     audio = emptyList(),
     subtitles = listOf(SubtitleEntry("webvtt", listOf("stream", "external"))),
@@ -477,15 +477,18 @@ class PlayControllerTest {
         assertEquals(TrackShow.File(3), h.engine.subtitles.last())
         assertEquals("t4", h.controller.state.value.subtitleTrackId)
         assertEquals("t4", h.beats("s1").last()["subtitleTrackId"]?.jsonPrimitive?.content)
+        assertEquals("subtitle", h.beats("s1").last()["saveForSeries"]?.jsonArray?.single()?.jsonPrimitive?.content)
         advanceTimeBy(HEARTBEAT_INTERVAL)
         runCurrent()
         assertEquals("t4", h.beats("s1").last()["subtitleTrackId"]?.jsonPrimitive?.content)
+        assertNull(h.beats("s1").last()["saveForSeries"])
 
         // Another audio track in the file, the same way.
         h.controller.chooseAudio("a2")
         runCurrent()
         assertEquals(listOf(1, 2), h.engine.audio, "the play's own, then the one chosen")
         assertEquals("a2", h.beats("s1").last()["audioTrackId"]?.jsonPrimitive?.content)
+        assertEquals("audio", h.beats("s1").last()["saveForSeries"]?.jsonArray?.single()?.jsonPrimitive?.content)
 
         // Off shows none at once.
         h.controller.chooseSubtitle("off")
@@ -501,7 +504,7 @@ class PlayControllerTest {
         val switch = body(h.server.to("POST", START).last().body)
         assertEquals("v1", switch["versionId"]?.jsonPrimitive?.content)
         assertEquals("audio-fr", switch["audioTrackId"]?.jsonPrimitive?.content)
-        assertEquals("audio", switch["rememberTracks"]?.jsonArray?.single()?.jsonPrimitive?.content)
+        assertEquals("audio", switch["saveForSeries"]?.jsonArray?.single()?.jsonPrimitive?.content)
         assertEquals("off", switch["subtitleTrackId"]?.jsonPrimitive?.content)
 
         // The new play shows it as its own, so its heartbeats don't report it.

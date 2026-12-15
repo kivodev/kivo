@@ -92,20 +92,20 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get settings
+         * Get server settings
          * @description The server's settings.
          */
-        get: operations["getSettings"];
+        get: operations["getServerSettings"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         /**
-         * Update settings
+         * Update server settings
          * @description Changes the server's settings.
          */
-        patch: operations["updateSettings"];
+        patch: operations["updateServerSettings"];
         trace?: never;
     };
     "/api/v1/directories": {
@@ -331,7 +331,7 @@ export interface paths {
         /**
          * Start device sign-in
          * @description The device shows `code` and `linkUrl` (with a QR code of `linkUrl`),
-         *     and polls with `secret` every `interval` seconds until a signed-in
+         *     and polls with `secret` every `pollIntervalSeconds` seconds until a signed-in
          *     user approves or denies the code. The code is 6 characters, works
          *     once and expires after 5 minutes; create another for a new one. Too
          *     many codes pending from one address, or one IPv6 /64, is `429` with
@@ -564,11 +564,9 @@ export interface paths {
         /**
          * Update current user
          * @description Changes the caller's preferences.
-         *     Every client of the user gets the change: playback applies the
-         *     languages, subtitle mode and `rememberTracks` to the next play, and
-         *     `libraries` orders the library list, and Recently Added on a Home
-         *     that isn't arranged. A library the user doesn't see, or one listed
-         *     twice, is `400`.
+         *     Playback preferences apply to the next play. `libraryLayout`
+         *     sets order and pinning for libraries the caller can already see.
+         *     It cannot grant access. Duplicate or inaccessible libraries return `400`.
          */
         patch: operations["updateCurrentUser"];
         trace?: never;
@@ -622,7 +620,7 @@ export interface paths {
         /**
          * Update user
          * @description Changes a user's username, access, limits, admin or disabled state.
-         *     `libraries`, `limits` and `parental` each replace the user's
+         *     `libraryAccess`, `limits` and `parental` each replace the user's
          *     whole setting. A username in use, compared ignoring case, is `409`
          *     with code `nameTaken`; the user's sessions keep working.
          *     Disabling a user signs it out everywhere at once.
@@ -761,7 +759,7 @@ export interface paths {
         /**
          * List libraries
          * @description The libraries the user may see, in its own order.
-         *     The libraries the user placed (`libraries` in
+         *     The libraries the user placed (`libraryLayout` in
          *     `CurrentUserUpdate`), then any others A to Z by name.
          */
         get: operations["listLibraries"];
@@ -901,10 +899,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Scan library
+         * Start a library scan
          * @description Asks for a scan of every folder. Progress arrives in `Library.scan`; `tasksChanged` events say when it moved.
          */
-        post: operations["scanLibrary"];
+        post: operations["startLibraryScan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -992,11 +990,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List Home rows
+         * Get the Home layout
          * @description Every row of the user's Home, in order, shown or not, including
          *     rows with no works. For the Home & Libraries editor.
          */
-        get: operations["listHomeRows"];
+        get: operations["getHomeLayout"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1006,13 +1004,13 @@ export interface paths {
          * Change the Home layout
          * @description Places the listed rows first, in the order given. A row left out
          *     keeps whether it's shown and follows the listed rows. A well-formed
-         *     `id` of a row that no longer exists is ignored; a malformed or
-         *     repeated `id` is `400`. A Home once changed here is arranged: a new
+         *     `rowId` of a row that no longer exists is ignored; a malformed or
+         *     repeated `rowId` is `400`. A Home once changed here is arranged: a new
          *     library's Recently Added row joins the end shown, and a row of a
          *     new built-in kind joins off. A `homeChanged` event tells the user's
          *     clients.
          */
-        patch: operations["updateHomeRows"];
+        patch: operations["updateHomeLayout"];
         trace?: never;
     };
     "/api/v1/home/rows/reset": {
@@ -1031,7 +1029,7 @@ export interface paths {
          *     Home, except Watchlist. A `homeChanged` event
          *     tells the user's clients.
          */
-        post: operations["resetHomeRows"];
+        post: operations["resetHomeLayout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1113,13 +1111,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List a list's works
+         * List works in a list
          * @description A list's works the user sees: a manual list's in its `sort`, or in
          *     the `sort` asked for, a smart list's as its rules select them. With
          *     `kind`, only those kinds. A smart list whose rules no longer run is empty. A grid, paged by `offset`, with `total` on
          *     the first page (offset 0) only.
          */
-        get: operations["listListWorks"];
+        get: operations["listWorksInList"];
         put?: never;
         /**
          * Add a work to a list
@@ -1128,7 +1126,7 @@ export interface paths {
          *     already in the list keeps its place. It stays there after
          *     being played. A `listsChanged` event tells the user's clients.
          */
-        post: operations["addListWork"];
+        post: operations["addWorkToList"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1148,15 +1146,15 @@ export interface paths {
         put?: never;
         /**
          * Move works in a list's custom order
-         * @description Puts `workIds`, in the order given, just after the work `after` in
-         *     a manual list's custom order, or first without `after`, and sets
+         * @description Puts `workIds`, in the order given, just after the work `afterWorkId` in
+         *     a manual list's custom order, or first without `afterWorkId`, and sets
          *     the list's `sort` to `custom`. A work that isn't in the list is
-         *     skipped, so repeating a move changes nothing. `after` must be in the
+         *     skipped, so repeating a move changes nothing. `afterWorkId` must be in the
          *     list and not among `workIds`: `400` otherwise. A smart list's rules
          *     order it: `409` with code `conflict`. A `listsChanged` event tells
          *     the user's clients.
          */
-        post: operations["moveListWorks"];
+        post: operations["moveWorksInList"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1181,7 +1179,7 @@ export interface paths {
          * @description A smart list's works come from its rules: `409` with code
          *     `conflict`. A `listsChanged` event tells the user's clients.
          */
-        delete: operations["removeListWork"];
+        delete: operations["removeWorkFromList"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1231,7 +1229,7 @@ export interface paths {
          *     a JSON pointer per problem, such as
          *     `/query/where/groups/0/rules/2/op`.
          *
-         *     With `library`, the query is read in that library alone, which is
+         *     With `libraryId`, the query is read in that library alone, which is
          *     how a library's grid is read: the query's kind is the library's
          *     top-level one (`movie` in a movies library, `series` in a shows
          *     library, `video` in a videos library, `book` in an audiobooks
@@ -1281,10 +1279,10 @@ export interface paths {
          *     of them. A malformed ID in `ids` is `400`. A field with no values
          *     to choose from returns none.
          *
-         *     With `library`, they are every value the library's top-level
+         *     With `libraryId`, they are every value the library's top-level
          *     items the caller can see have, which is what its grid's filters
          *     offer: `genre` by name, `year` oldest first (it has values only
-         *     with `library`), `contentRating` in
+         *     with `libraryId`), `contentRating` in
          *     the order `listContentRatings` gives for the library's country and
          *     then any others youngest first, `resolution` largest first,
          *     `dynamicRange` with `hdr` first, and `narrator` by name. A library
@@ -1311,8 +1309,7 @@ export interface paths {
         };
         /**
          * Get work
-         * @description Backs a work's detail page. Versions in libraries the user can't see
-         *     are left out.
+         * @description Returns the work and its versions in libraries the caller can access.
          */
         get: operations["getWork"];
         put?: never;
@@ -1368,14 +1365,26 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update user state
-         * @description Marks a work played or unplayed, or reports an
-         *     offline position.
-         *     For the caller. Marking a series or season played or
-         *     unplayed applies to each of its episodes; marking unplayed clears the
-         *     resume position.
-         *
-         *     `positionMs`, `playedAt` and `versionId` report where a download was
+         * Mark a work played or unplayed
+         * @description Clears the resume position. Marking a series or season applies to each episode.
+         */
+        patch: operations["setPlayed"];
+        trace?: never;
+    };
+    "/api/v1/works/{id}/offline-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report progress from an offline copy
+         * @description `positionMs`, `playedAt` and `versionId` report where a download was
          *     played to with no server contact, from the app's progress outbox.
          *     The position is applied only when `playedAt` is newer than the work's last
          *     update, so the latest play wins wherever it was; an older one is ignored. Then the usual rules apply: a video is
@@ -1383,7 +1392,11 @@ export interface paths {
          *     left, and the play shows in watch history. A version that isn't
          *     the work's is `404`.
          */
-        patch: operations["updateWorkUserState"];
+        post: operations["reportOfflineProgress"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/works/{id}/user-state/tracks": {
@@ -1403,21 +1416,20 @@ export interface paths {
         head?: never;
         /**
          * Choose tracks for a series
-         * @description Sets the caller's audio and subtitle choice for an episode's
-         *     series, which every episode's play then starts with when its
-         *     request chooses no tracks, as choosing tracks for a play does
-         *     (`remembersTracks`). The choice is kept by language and kind, so
-         *     it applies to every version and file. A track must be one of the
-         *     episode's versions' (`400` otherwise). `default` forgets that part
-         *     of the choice, so plays go back to the caller's preferences for
-         *     it; forgetting both forgets the series' choice. A part not sent
-         *     stays as it is. A work that isn't an episode is `404`, and `409`
-         *     when the caller's `rememberTracks` is off.
+         * @description Save audio or subtitle preferences for the episode's series. Supply
+         *     a track ID from one of this episode's versions. The server remembers
+         *     the language and subtitle kind so the choice works across episodes.
+         *     Use `off` to keep subtitles off or `automatic` to clear a preference.
+         *     Omit a field to leave it unchanged. The response includes the newly
+         *     resolved tracks and the preferences still saved for the series.
+         *
+         *     An invalid track returns `400`, a work other than an episode returns
+         *     `404`, and disabled `rememberSeriesTracks` returns `409`.
          */
-        patch: operations["updateWorkTracks"];
+        patch: operations["updateSeriesTrackPreferences"];
         trace?: never;
     };
-    "/api/v1/works/{id}/user-state/remove-from-continue": {
+    "/api/v1/works/{id}/user-state/dismiss": {
         parameters: {
             query?: never;
             header?: never;
@@ -1429,13 +1441,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Remove from Continue Watching
+         * Dismiss a work from Continue Watching or Continue Listening
          * @description Takes the work out of the caller's Continue Watching or Continue
          *     Listening row on Home. The position and played state are kept. An
          *     episode or season takes its series out. The work comes back the
          *     next time the caller plays it, or for a series any of its episodes.
          */
-        post: operations["removeFromContinue"];
+        post: operations["dismissResumeItem"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1452,7 +1464,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search matches
+         * List match candidates
          * @description The provider search behind Fix match and a book's Match.
          *     Searches the providers for the work's kind (movies for a movie,
          *     series for a series or episode, Audible's books for a book), best
@@ -1464,7 +1476,7 @@ export interface paths {
          *     the one request that calls a provider; it gives up after 10 seconds
          *     with `503` and code `providerUnavailable`.
          */
-        get: operations["listWorkMatches"];
+        get: operations["listMatchCandidates"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1565,7 +1577,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List artwork
+         * List artwork choices
          * @description Artwork to choose from.
          *     Per type, the work's current artwork first (`selected`, shown through
          *     `GET /api/v1/images/{id}`), then TMDb's images in the metadata language
@@ -1575,7 +1587,7 @@ export interface paths {
          *     `logo` for a movie, series or other video, `poster` for a season,
          *     `still` for an episode.
          */
-        get: operations["listWorkArtwork"];
+        get: operations["listArtworkChoices"];
         put?: never;
         /**
          * Upload artwork
@@ -1603,7 +1615,7 @@ export interface paths {
         put?: never;
         /**
          * Select artwork
-         * @description Fetches a provider image listed by `listWorkArtwork` and makes it the
+         * @description Fetches a provider image listed by `listArtworkChoices` and makes it the
          *     work's artwork of its type, re-encoded like any artwork. Refreshes
          *     keep it.
          */
@@ -1709,7 +1721,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search works
+         * Search the catalog
          * @description Searches works, people and collections across the libraries the user
          *     sees.
          *     Matches words: runs of letters and digits, without case or
@@ -1728,7 +1740,7 @@ export interface paths {
          *     only from its start. `limit` applies to works, people and
          *     collections each.
          */
-        get: operations["searchWorks"];
+        get: operations["searchCatalog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1761,7 +1773,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/files": {
+    "/api/v1/missing-files": {
         parameters: {
             query?: never;
             header?: never;
@@ -1771,26 +1783,26 @@ export interface paths {
         /**
          * List missing files
          * @description Backs the Missing files list.
-         *     Files that are gone, newest missing first, each with its title, of
+         *     Missing files, newest missing first, each with its title, of
          *     every library or with `libraryId` one. A feed, read in order by
          *     `after`.
          */
-        get: operations["listFiles"];
+        get: operations["listMissingFiles"];
         put?: never;
         post?: never;
         /**
-         * Delete missing files
-         * @description Forgets every gone file and its versions, or with `libraryId` one
-         *     library's, as `DELETE /api/v1/files/{id}` does one. Works and watch
+         * Forget missing files
+         * @description Forgets every missing file and its versions, or with `libraryId` one
+         *     library's, as `DELETE /api/v1/missing-files/{id}` does one. Works and watch
          *     state stay; the disk is never touched.
          */
-        delete: operations["deleteMissingFiles"];
+        delete: operations["forgetMissingFiles"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/files/{id}": {
+    "/api/v1/missing-files/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1803,12 +1815,12 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete missing file
-         * @description Forgets a gone file and its version, instead of waiting out the 30
+         * Forget missing file
+         * @description Forgets a missing file and its version, instead of waiting out the 30
          *     days. Works and watch state stay. Never touches the disk; a file
          *     that's present is `409`.
          */
-        delete: operations["deleteFile"];
+        delete: operations["forgetMissingFile"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1824,7 +1836,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Search subtitles
+         * Search for subtitles for a file
          * @description Searches by the file's hash and its work's IDs, for any user who
          *     can see the file. Best first: those made for this exact file, then
          *     full subtitles before forced ones, then those not for the deaf and
@@ -1833,7 +1845,7 @@ export interface paths {
          *     Without an OpenSubtitles key on the server: `503` with code
          *     `notConfigured`.
          */
-        get: operations["listFileSubtitleResults"];
+        get: operations["searchFileSubtitles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1881,11 +1893,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List tasks
+         * Get scheduled tasks and on-demand requests
          * @description Scheduled tasks with their last and next runs, plus current
-         *     on-demand work grouped by task or by library for scans.
+         *     on-demand work grouped by task or by library for scans. The example
+         *     shows a single library scan alongside its idle scheduled task.
+         *     Other tasks are omitted for brevity.
          */
-        get: operations["listTasks"];
+        get: operations["getTaskOverview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1894,13 +1908,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{task}/run": {
+    "/api/v1/tasks/{id}/run": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -1920,13 +1934,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{task}/stop": {
+    "/api/v1/tasks/{id}/stop": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -1943,13 +1957,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{task}/failures": {
+    "/api/v1/tasks/{id}/failures": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -1968,13 +1982,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/tasks/{task}/retry": {
+    "/api/v1/tasks/{id}/retry": {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -1985,7 +1999,7 @@ export interface paths {
          * @description Forgets the failures of the items named, or of every one when none
          *     is, and has them done now. A task that keeps no failures is `404`.
          */
-        post: operations["retryTask"];
+        post: operations["retryFailedItems"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2028,11 +2042,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List own watch history
+         * List your playback history
          * @description The caller's plays, newest first, 50 a page by default. A play of a
          *     work the user can't see now is left out.
          */
-        get: operations["listCurrentUserPlayEvents"];
+        get: operations["listCurrentUserPlaybackHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2049,12 +2063,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List watch history
+         * List playback history
          * @description The server-wide watch history: every user's plays, newest first,
          *     50 a page by default, each with who played it, or with `userId` one
          *     user's.
          */
-        get: operations["listPlayEvents"];
+        get: operations["listPlaybackHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2071,11 +2085,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List plays
+         * List active plays
          * @description What's playing now, for Now playing. Every user's plays, oldest first,
          *     with their decisions and transcode diagnostics.
          */
-        get: operations["listPlays"];
+        get: operations["listActivePlays"];
         put?: never;
         /**
          * Start play
@@ -2114,8 +2128,10 @@ export interface paths {
         head?: never;
         /**
          * Send play heartbeat
-         * @description Every 10 seconds, and on pause, seek and end: where playback is,
-         *     whether it's playing, and the client's measured download rate. Each
+         * @description Report playback position and state every 10 seconds and on pause,
+         *     seek or end. Include the download rate when measured. Send track IDs
+         *     when switching during playback. Only include `saveForSeries` on the
+         *     heartbeat reporting an explicit choice to remember for a series. Each
          *     one also keeps the play alive; a play with no heartbeat or media
          *     request for 2 minutes expires. Only the play's owner may send it.
          *     An unknown or expired play is `404`; the client starts a new one at
@@ -2123,7 +2139,7 @@ export interface paths {
          *     `playEnded` and the admin's `message`, for a while after; the client
          *     stops.
          */
-        patch: operations["updatePlay"];
+        patch: operations["sendPlayHeartbeat"];
         trace?: never;
     };
     "/api/v1/plays/{id}/stop": {
@@ -2186,7 +2202,7 @@ export interface paths {
          *     ends and there's nothing else to try: `409` with code `noFallback`.
          *     The new play can be refused as a start is.
          */
-        post: operations["fallbackPlay"];
+        post: operations["retryPlayWithTranscoding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2346,14 +2362,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Check downloads
+         * Check offline copies
          * @description For each download an app keeps, whether the user may still
          *     have it: it has downloads allowed, the work is visible to it, and
          *     the version still exists as one of the work's. A download that's
          *     gone and one the user can't see are both unavailable, alike.
          *     Answers in the order asked.
          */
-        post: operations["checkDownloads"];
+        post: operations["checkOfflineCopies"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2774,7 +2790,7 @@ export interface components {
             /** @description For `invalidRequest`, what's wrong with which field. */
             errors?: components["schemas"]["FieldError"][];
             /** @description For `streamLimit`, the user's plays, to show what is playing where. */
-            plays?: components["schemas"]["PlaySummary"][];
+            plays?: components["schemas"]["ActivePlaySummary"][];
             /** @description For `playEnded`, the admin's words to the viewer, when they gave any. */
             message?: string;
             /**
@@ -2803,7 +2819,7 @@ export interface components {
          * @enum {string}
          */
         FieldErrorCode: "required" | "invalid" | "tooShort" | "tooLong" | "tooLarge" | "unsupported" | "outOfRange" | "unknownEpisodeGroup" | "notABook";
-        /** @description Background work was asked for; follow it on the Tasks page or through `tasksChanged` events. */
+        /** @description Background work accepted. Follow progress with `getTaskOverview` or `tasksChanged` events. */
         Accepted: {
             /** @description How many items were asked for, when the request asks for many. */
             queued?: number;
@@ -2894,7 +2910,7 @@ export interface components {
              */
             local: boolean;
         };
-        Settings: {
+        ServerSettings: {
             /** @description Shown to clients and on the network. */
             serverName: string;
             /** @description A BCP 47 tag, such as `en-US`; a library may have its own. */
@@ -2983,7 +2999,7 @@ export interface components {
              */
             remoteQualityCapBps: number;
         };
-        SettingsUpdate: {
+        ServerSettingsUpdate: {
             serverName?: string;
             metadataLanguage?: string;
             contentRatingCountry?: string;
@@ -3199,7 +3215,7 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             /** @description Seconds between polls. */
-            interval: number;
+            pollIntervalSeconds: number;
             /**
              * @description The web client's `/link` page with `code` and the server's ID
              *     (`server`) filled in, at the address the device reached the
@@ -3250,17 +3266,15 @@ export interface components {
         CurrentUserUpdate: {
             playback?: components["schemas"]["PlaybackPreferencesUpdate"];
             /**
-             * @description The sidebar's libraries, in the order the user wants them, each
-             *     pinned or not; it replaces the last order. A library left out is
-             *     pinned after the listed ones, A to Z by name,
-             *     as every library is until the user sets this. Home doesn't follow
-             *     it.
+             * @description Replaces the user's library order and pins. Omitted libraries are
+             *     pinned and follow the listed libraries in alphabetical order.
+             *     An empty array restores the default. Home has its own layout.
              */
-            libraries?: components["schemas"]["LibraryChoice"][];
+            libraryLayout?: components["schemas"]["LibraryLayoutItem"][];
         };
-        LibraryChoice: {
-            id: components["schemas"]["ID"];
-            /** @description Shown in the sidebar. */
+        LibraryLayoutItem: {
+            libraryId: components["schemas"]["ID"];
+            /** @description Whether the user pins this library for quick access. */
             pinned: boolean;
         };
         /** @description A user, as admins see it. */
@@ -3276,7 +3290,7 @@ export interface components {
              *     deleted (`409` with code `lastAdmin`).
              */
             onlyAdmin: boolean;
-            libraries: components["schemas"]["LibraryAccess"];
+            libraryAccess: components["schemas"]["LibraryAccess"];
             limits: components["schemas"]["UserLimits"];
             parental: components["schemas"]["ParentalControls"];
             /** Format: date-time */
@@ -3294,7 +3308,7 @@ export interface components {
         };
         UserLimits: {
             /** @description Simultaneous streams. Absent for no limit. */
-            maxStreams?: number;
+            maxConcurrentPlays?: number;
             /**
              * Format: int64
              * @description The most a stream outside the local networks may use. Absent for
@@ -3320,7 +3334,7 @@ export interface components {
             username: string;
             password: string;
             admin?: boolean;
-            libraries: components["schemas"]["LibraryAccess"];
+            libraryAccess: components["schemas"]["LibraryAccess"];
             limits?: components["schemas"]["UserLimits"];
             parental?: components["schemas"]["ParentalControls"];
         };
@@ -3328,7 +3342,7 @@ export interface components {
             username?: string;
             admin?: boolean;
             disabled?: boolean;
-            libraries?: components["schemas"]["LibraryAccess"];
+            libraryAccess?: components["schemas"]["LibraryAccess"];
             limits?: components["schemas"]["UserLimits"];
             parental?: components["schemas"]["ParentalControls"];
         };
@@ -3345,7 +3359,7 @@ export interface components {
         /** @description A pending invite link. */
         Invite: {
             id: components["schemas"]["ID"];
-            libraries: components["schemas"]["LibraryAccess"];
+            libraryAccess: components["schemas"]["LibraryAccess"];
             limits: components["schemas"]["UserLimits"];
             /** Format: date-time */
             createdAt: string;
@@ -3358,7 +3372,7 @@ export interface components {
             items: components["schemas"]["Invite"][];
         };
         InviteCreate: {
-            libraries: components["schemas"]["LibraryAccess"];
+            libraryAccess: components["schemas"]["LibraryAccess"];
             limits?: components["schemas"]["UserLimits"];
             /** Format: date-time */
             expiresAt: string;
@@ -3374,7 +3388,7 @@ export interface components {
         /**
          * @description How the user's plays start, when the request doesn't
          *     choose tracks. An episode starts with the languages last chosen for
-         *     its series when `rememberTracks` is on.
+         *     its series when `rememberSeriesTracks` is on.
          */
         PlaybackPreferences: {
             /**
@@ -3394,7 +3408,7 @@ export interface components {
              *     last chosen for its series, and choosing tracks for an episode
              *     remembers them. Off, each episode starts from these preferences.
              */
-            rememberTracks: boolean;
+            rememberSeriesTracks: boolean;
             /**
              * @description Whether up next plays the next episode by itself, counting down
              *     near the end of an episode. Off, up next shows the next episode
@@ -3413,7 +3427,7 @@ export interface components {
             audioLanguage?: string;
             subtitleLanguage?: string;
             subtitleMode?: components["schemas"]["SubtitleMode"];
-            rememberTracks?: boolean;
+            rememberSeriesTracks?: boolean;
             autoplayNext?: boolean;
             /** Format: double */
             bookSpeed?: number;
@@ -3435,9 +3449,8 @@ export interface components {
             id: components["schemas"]["ID"];
             name: string;
             /**
-             * @description Pinned by the user: shown in its sidebar. Every library is
-             *     until the user chooses; search finds works in every library
-             *     either way.
+             * @description Pinned for quick access by default. Unpinning a library does not
+             *     affect access or search results.
              */
             pinned: boolean;
             kind: components["schemas"]["LibraryKind"];
@@ -3557,8 +3570,8 @@ export interface components {
             items: components["schemas"]["ContentRating"][];
         };
         ScanRequest: {
-            /** @description List every directory, not just changed ones. Default false. */
-            full?: boolean;
+            /** @description Also enumerate directories whose timestamps did not change. Default false. */
+            rescanUnchangedDirectories?: boolean;
         };
         /**
          * @description What a library's scan is doing, as its row shows it: "Reading files ·
@@ -3570,12 +3583,10 @@ export interface components {
             progress?: components["schemas"]["ScanProgress"];
         };
         /**
-         * @description What a library's scan is doing: `scanning` while it's scanned and
-         *     what it read is identified, `unreachable` when a folder can't be
-         *     read.
+         * @description Scanning includes pending requests. Check each folder's reachable flag independently.
          * @enum {string}
          */
-        LibraryScanState: "idle" | "scanning" | "unreachable";
+        LibraryScanState: "idle" | "scanning";
         /** @description The step a library's scan is on, and how far it's got. */
         ScanProgress: {
             step: components["schemas"]["ScanStep"];
@@ -3610,7 +3621,7 @@ export interface components {
             items: components["schemas"]["WorkSummary"][];
         };
         /** @description A row of the user's Home layout, as the editor lists it. */
-        HomeRowInfo: {
+        HomeLayoutRow: {
             /** @description As `HomeRow.id`. */
             id: string;
             kind: components["schemas"]["HomeRowKind"];
@@ -3622,21 +3633,21 @@ export interface components {
             /** @description A smart list whose rules no longer run, which never shows on Home. */
             broken?: boolean;
         };
-        HomeRowInfoList: {
-            items: components["schemas"]["HomeRowInfo"][];
+        HomeLayout: {
+            items: components["schemas"]["HomeLayoutRow"][];
         };
-        HomeRowsUpdate: {
+        HomeLayoutUpdate: {
             /** @description The rows, in the order wanted, each shown or hidden. */
             items: components["schemas"]["HomeRowChange"][];
         };
         HomeRowChange: {
-            id: string;
+            rowId: string;
             shown: boolean;
         };
         WorkQueryRequest: {
             query: components["schemas"]["WorkQuery"];
             /** @description Read the query in this library alone; every library when absent. */
-            library?: components["schemas"]["ID"];
+            libraryId?: components["schemas"]["ID"];
             /** @description Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false. */
             unmatched?: boolean;
             offset?: number;
@@ -3741,12 +3752,12 @@ export interface components {
              *     count as `total`.
              */
             workCount?: number;
-            smart?: components["schemas"]["WorkListSmart"];
+            smart?: components["schemas"]["SmartListRules"];
             /**
              * @description The list's first works the user sees, up to 20, in the list's
              *     order, as a Home row has them. Set by `listLists` with `previews`.
              */
-            items?: components["schemas"]["WorkSummary"][];
+            previewWorks?: components["schemas"]["WorkSummary"][];
             /** @description The order a manual list's works are in, wherever they are listed. A smart list has none. */
             sort?: components["schemas"]["ListSort"];
         };
@@ -3757,44 +3768,44 @@ export interface components {
         ListKind: "manual" | "smart";
         /**
          * @description The order a manual list is shown in. `custom` is the user's own: a
-         *     work added goes first, and `moveListWorks` moves them. `title` is A
+         *     work added goes first, and `moveWorksInList` moves them. `title` is A
          *     to Z, `releaseDate` newest first, `rating` highest first and
          *     `dateAdded` most recently added to the list first. Treat a sort you
          *     don't know as `custom`.
          * @enum {string}
          */
         ListSort: "custom" | "title" | "releaseDate" | "rating" | "dateAdded";
-        WorkListList: {
+        WorkLists: {
             items: components["schemas"]["WorkList"][];
         };
         /**
          * @description A smart list's rules. A list whose rules no longer run has `errors`
          *     pointing at what's wrong, returns an empty page and is off Home.
          */
-        WorkListSmart: {
+        SmartListRules: {
             query: components["schemas"]["WorkQuery"];
             errors?: components["schemas"]["FieldError"][];
         };
-        SmartQuery: {
+        SmartListRulesInput: {
             query: components["schemas"]["WorkQuery"];
         };
         ListCreate: {
             name: string;
             /** @description Makes a smart list, which runs the rules; without it, a manual list. */
-            smart?: components["schemas"]["SmartQuery"];
+            smart?: components["schemas"]["SmartListRulesInput"];
         };
         ListUpdate: {
             name?: string;
             /** @description Replaces a smart list's rules; a manual list has none. */
-            smart?: components["schemas"]["SmartQuery"];
+            smart?: components["schemas"]["SmartListRulesInput"];
             /** @description Sets the order a manual list is shown in; a smart list has none. */
             sort?: components["schemas"]["ListSort"];
         };
-        ListMove: {
+        ListReorder: {
             /** @description The works to move, in the order they are to be in. */
             workIds: components["schemas"]["ID"][];
             /** @description The work they go just after; without it they go first. */
-            after?: components["schemas"]["ID"];
+            afterWorkId?: components["schemas"]["ID"];
         };
         ListWorkAdd: {
             workId: components["schemas"]["ID"];
@@ -3845,7 +3856,7 @@ export interface components {
             /** @description False when every version's folder is unreachable. */
             available: boolean;
             images: components["schemas"]["WorkImages"];
-            userState?: components["schemas"]["UserState"];
+            userState?: components["schemas"]["WorkUserState"];
             movie?: components["schemas"]["MovieInfo"];
             series?: components["schemas"]["SeriesInfo"];
             season?: components["schemas"]["SeasonInfo"];
@@ -3893,7 +3904,7 @@ export interface components {
             height?: number;
         };
         /** @description The user's state for a work. For a series or season, `played` means every episode is. */
-        UserState: {
+        WorkUserState: {
             played: boolean;
             /** @description The resume position, when in progress. */
             positionMs?: number;
@@ -3906,32 +3917,34 @@ export interface components {
             /** Format: date-time */
             lastPlayedAt?: string;
         };
-        TracksUpdate: {
-            /** @description An audio track's `id`, or `default`. */
+        SeriesTrackPreferencesUpdate: {
+            /** @description An audio track's `id`, or `automatic`. */
             audioTrackId?: string;
-            /** @description A subtitle track's `id`, `off`, or `default`. */
+            /** @description A subtitle track's `id`, `off`, or `automatic`. */
             subtitleTrackId?: string;
         };
-        UserStateUpdate: {
-            played?: boolean;
-            /** @description An offline position on the version's timeline; needs `playedAt` and `versionId`. */
-            positionMs?: number;
+        PlayedUpdate: {
+            played: boolean;
+        };
+        OfflineProgress: {
+            /** @description The offline position on the downloaded version’s timeline. */
+            positionMs: number;
             /**
              * Format: date-time
              * @description When the app saw the offline position.
              */
-            playedAt?: string;
+            playedAt: string;
             /** @description The version the offline position is in, the one downloaded. */
-            versionId?: components["schemas"]["ID"];
+            versionId: components["schemas"]["ID"];
         };
         MovieInfo: {
             /** @description The label the movie's folder's edition tag gives it, such as `Final Cut`. Shown after the title wherever it appears. */
             edition?: string;
             /** @description Detail only. The movie's trailers on YouTube, best first; absent when it has none. */
-            trailers?: components["schemas"]["Trailer"][];
+            trailers?: components["schemas"]["LinkedTrailer"][];
         };
         /** @description A movie's or series' trailer on YouTube, which a client opens there rather than plays. */
-        Trailer: {
+        LinkedTrailer: {
             id: components["schemas"]["ID"];
             title: string;
             /** @description The trailer's page on YouTube. */
@@ -3949,10 +3962,10 @@ export interface components {
             lastAirYear?: number;
             /** @description Detail only. Documented values `aired`, `dvd`, `absolute`, or `group:<provider episode group ID>`. */
             ordering?: string;
-            /** @description Detail only. The episode the primary button plays. */
+            /** @description Detail only. The episode to play next for this viewer. */
             nextUp?: components["schemas"]["WorkSummary"];
             /** @description Detail only. The series' trailers on YouTube, best first; absent when it has none. */
-            trailers?: components["schemas"]["Trailer"][];
+            trailers?: components["schemas"]["LinkedTrailer"][];
         };
         SeasonInfo: {
             /** @description 0 is Specials. */
@@ -4185,22 +4198,25 @@ export interface components {
              *     each edition by label, ignoring case; within an edition, the
              *     taller picture comes first, then the larger size. A play
              *     that names no version plays the one the user last played
-             *     (`UserState.versionId`) while it's listed here, else the
+             *     (`WorkUserState.versionId`) while it's listed here, else the
              *     first. Empty for series and seasons.
              */
             versions: components["schemas"]["Version"][];
             /**
-             * @description With versions: whether choosing tracks for this work
-             *     remembers them for its series, as for an episode when the
-             *     user's `rememberTracks` is on (`PlaybackPreferences`).
+             * @description Whether the viewer's series track setting applies to this work.
+             *     True only for episodes when the setting is on. For explicit
+             *     picks, update the series preferences or use `saveForSeries`
+             *     during playback. Track IDs alone select tracks for one play.
+             *     Omitted for works without playable versions.
              */
-            remembersTracks?: boolean;
+            rememberSeriesTracks?: boolean;
             /**
-             * @description With versions: whether the caller has a choice for this
-             *     work's series now (`updateWorkTracks`), which the versions'
-             *     chosen tracks follow.
+             * @description On playable works, which preferences are saved for the series
+             *     (`audio`, `subtitle` or both). Empty when none are saved.
+             *     A saved preference can match Automatic or be unavailable on
+             *     this episode. The version's track IDs say what will play.
              */
-            tracksRemembered?: boolean;
+            savedSeriesTracks?: string[];
             /** @description Extras, as summaries of kind `extra`. */
             extras: components["schemas"]["WorkSummary"][];
             /** @description Collections this work is in. */
@@ -4317,17 +4333,6 @@ export interface components {
              *     subtitles start off.
              */
             subtitleTrackId?: components["schemas"]["ID"];
-            /**
-             * @description The audio track a play would start with without the series'
-             *     choice (`tracksRemembered`): the caller's preferences and the
-             *     file's own flags. Absent when the version has no audio.
-             */
-            defaultAudioTrackId?: components["schemas"]["ID"];
-            /**
-             * @description The subtitle track a play would start with without the
-             *     series' choice; absent when subtitles would start off.
-             */
-            defaultSubtitleTrackId?: components["schemas"]["ID"];
             /** @description The works this version covers, in order; more than one for a multi-episode file. */
             workIds: components["schemas"]["ID"][];
             /**
@@ -4517,7 +4522,7 @@ export interface components {
          * @enum {string}
          */
         MarkerSource: "chapter" | "fingerprint" | "manual";
-        Match: {
+        MatchCandidate: {
             /** @description Opaque; pass it to `matchWork`. */
             id: string;
             provider: components["schemas"]["ExternalProvider"];
@@ -4543,7 +4548,7 @@ export interface components {
          */
         MatchKind: "movie" | "series" | "book";
         MatchList: {
-            items: components["schemas"]["Match"][];
+            items: components["schemas"]["MatchCandidate"][];
         };
         SubtitleResult: {
             /** @description Opaque; pass it to `addFileSubtitle`. */
@@ -4563,11 +4568,11 @@ export interface components {
             items: components["schemas"]["SubtitleResult"][];
         };
         FileSubtitleAdd: {
-            /** @description A subtitle result's `id`, from `listFileSubtitleResults`. */
+            /** @description A subtitle result's `id`, from `searchFileSubtitles`. */
             resultId: string;
         };
-        FixMatchRequest: {
-            /** @description From `listWorkMatches`. */
+        MatchSelection: {
+            /** @description From `listMatchCandidates`. */
             matchId: string;
         };
         Artwork: {
@@ -4591,7 +4596,7 @@ export interface components {
         };
         ArtworkSelect: {
             type: components["schemas"]["ArtworkType"];
-            /** @description A provider image URL from `listWorkArtwork`. */
+            /** @description A provider image URL from `listArtworkChoices`. */
             url: string;
         };
         /**
@@ -4631,9 +4636,9 @@ export interface components {
             status: components["schemas"]["MediaFileStatus"];
             /**
              * Format: date-time
-             * @description For `gone`; purged 30 days later.
+             * @description For `missing`; purged 30 days later.
              */
-            goneAt?: string;
+            missingSince?: string;
             versionId?: components["schemas"]["ID"];
             /** @description Its part in the version, from 0. */
             part?: number;
@@ -4650,7 +4655,7 @@ export interface components {
          * @description Whether a file was there when last looked for.
          * @enum {string}
          */
-        MediaFileStatus: "present" | "gone";
+        MediaFileStatus: "present" | "missing";
         MediaFileFeed: {
             items: components["schemas"]["MediaFile"][];
             next?: string;
@@ -4659,18 +4664,15 @@ export interface components {
         MediaFileList: {
             items: components["schemas"]["MediaFile"][];
         };
-        TaskList: {
+        TaskOverview: {
             scheduled: components["schemas"]["Task"][];
-            onDemand: components["schemas"]["TaskActivity"][];
+            onDemand: components["schemas"]["TaskRequestGroup"][];
         };
-        /**
-         * @description A row of the Tasks page: "Preview thumbnails · 8 h ago · Nightly ·
-         *     14,486 of 32,975 · 2 failed".
-         */
+        /** @description A scheduled task, its schedule, and the status of its current or last run. */
         Task: {
-            id: components["schemas"]["TaskName"];
+            id: components["schemas"]["TaskId"];
             section: components["schemas"]["TaskSection"];
-            lastRun?: components["schemas"]["TaskRun"];
+            lastRun?: components["schemas"]["TaskRunSummary"];
             /** @description Its runs begin as the maintenance window opens; else every so often. */
             nightly: boolean;
             /**
@@ -4690,28 +4692,28 @@ export interface components {
             pendingCount: number;
             /**
              * @description Its items that failed for good (`GET
-             *     /api/v1/tasks/{task}/failures`). Absent for a task that keeps no
+             *     /api/v1/tasks/{id}/failures`). Absent for a task that keeps no
              *     failures.
              */
             failedCount?: number;
             /** @description A whole run is active. */
             running: boolean;
             /**
-             * @description Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
+             * @description Stop applies (`POST /api/v1/tasks/{id}/stop`): it's running,
              *     and isn't work that always finishes, such as downloads and
              *     library changes.
              */
             stoppable: boolean;
         };
         /**
-         * @description A task's name. Skip tasks you don't know.
+         * @description Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
          * @enum {string}
          */
-        TaskName: "scan-libraries" | "prune-gone-files" | "refresh-metadata" | "prune-provider-cache" | "make-previews" | "prune-previews" | "find-markers" | "prune-markers" | "extract-subtitles" | "prune-subtitles" | "prepare-downloads" | "prune-downloads" | "library-changes" | "prune-activity" | "make-backup" | "optimize-database";
+        TaskId: "scan-libraries" | "prune-gone-files" | "refresh-metadata" | "prune-provider-cache" | "make-previews" | "prune-previews" | "find-markers" | "prune-markers" | "extract-subtitles" | "prune-subtitles" | "prepare-downloads" | "prune-downloads" | "library-changes" | "prune-activity" | "make-backup" | "optimize-database";
         /** @enum {string} */
         TaskSection: "library" | "maintenance";
         /** @description How a task's last run ended. */
-        TaskRun: {
+        TaskRunSummary: {
             /** Format: date-time */
             finishedAt: string;
             /** @description What it did, or that it was stopped. */
@@ -4720,10 +4722,10 @@ export interface components {
             error?: string;
         };
         /** @description One requested library scan or a group of on-demand items. */
-        TaskActivity: {
-            id: components["schemas"]["TaskName"];
+        TaskRequestGroup: {
+            taskId: components["schemas"]["TaskId"];
             /** @description Distinct items queued or running. */
-            count: number;
+            itemCount: number;
             libraryId?: components["schemas"]["ID"];
             libraryName?: string;
             progress: components["schemas"]["TaskProgress"];
@@ -4853,9 +4855,8 @@ export interface components {
              * @description An audio track's `id`. Default: for an episode, the language
              *     last chosen for its series; else the user's audio language,
              *     if the version has it; else the version's default track.
-             *     Choosing a track for an episode remembers its language for the
-             *     series. Series memory applies when the user's
-             *     `rememberTracks` is on (`PlaybackPreferences`).
+             *     Series memory applies when the user's
+             *     `rememberSeriesTracks` is on (`PlaybackPreferences`).
              */
             audioTrackId?: components["schemas"]["ID"];
             /**
@@ -4866,13 +4867,12 @@ export interface components {
              */
             subtitleTrackId?: string;
             /**
-             * @description Which supplied choices to remember for the series (`audio`, `subtitle`).
-             *     Omit for all supplied choices. Send an empty list when resuming
-             *     with the current tracks after a quality or playback setting change.
+             * @description Supplied track choices to save for this series (audio or subtitle)
+             *     when the viewer enables series preferences. Omitted or empty saves nothing.
              */
-            rememberTracks?: string[];
-            capabilities: components["schemas"]["Capabilities"];
-            settings?: components["schemas"]["PlaybackSettings"];
+            saveForSeries?: string[];
+            capabilities: components["schemas"]["PlaybackCapabilities"];
+            settings?: components["schemas"]["PlaySettings"];
             /**
              * @description Raise the centre channel and compress loud passages when encoding
              *     audio. Boost alone never requires video encoding. Default false.
@@ -4884,7 +4884,7 @@ export interface components {
         /**
          * @description What this client plays, measured where it runs and corrected for
          *     its platform's known misreports. Facts only: choices the user makes
-         *     go in `PlaybackSettings`. Sent with every play; nothing is stored
+         *     go in `PlaySettings`. Sent with every play; nothing is stored
          *     per client.
          *
          *     Each list holds entries, and a track plays when any entry for its
@@ -4894,7 +4894,7 @@ export interface components {
          *     ignores fields and enum values it doesn't know rather than
          *     refusing the request, and drops an entry left with no delivery.
          */
-        Capabilities: {
+        PlaybackCapabilities: {
             /** @description Files it plays whole, the original or a download. Absent, it plays none. */
             file?: components["schemas"]["FileCapabilities"];
             /** @description How it plays the HLS stream. Absent, every default applies. */
@@ -5004,7 +5004,7 @@ export interface components {
             containers?: string[];
             /** @description The most channels that reach the output: decoded on the device, no more than its speakers or its own setting; passed through, as many as the receiver takes. Audio with more channels is transcoded to AAC with as many as the client's AAC entry allows, at most 6; to stereo it's mixed keeping dialogue clear. */
             maxChannels: number;
-            maxSampleRate?: number;
+            maxSampleRateHz?: number;
             maxBitDepth?: number;
             /** @description Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`. */
             profiles?: string[];
@@ -5036,7 +5036,7 @@ export interface components {
             containers?: string[];
         };
         /** @description The client's playback settings, kept on the client. */
-        PlaybackSettings: {
+        PlaySettings: {
             /** @description The client's quality on the server's local networks. */
             localQuality?: components["schemas"]["QualityRequest"];
             /** @description The client's quality anywhere else, used instead of `localQuality` when the server counts the client as remote. */
@@ -5074,7 +5074,7 @@ export interface components {
          *     `tracks` says how every choice shows. A choice without a `delivery`
          *     starts a new play at the current position with that track. Any
          *     other shows as its delivery says, and a subtitle shown so is
-         *     reported in the heartbeat (`PlayUpdate.subtitleTrackId`), as is an
+         *     reported in the heartbeat (`PlayHeartbeat.subtitleTrackId`), as is an
          *     audio track chosen inside the file. Players show the play as
          *     Direct Play when the video's delivery is `file`, Direct Stream when
          *     it's `stream` without `transcode`, and Transcode with `transcode`.
@@ -5099,7 +5099,7 @@ export interface components {
              *     client picks, when one applies. A quality above it can't be
              *     chosen.
              */
-            limitBps?: number;
+            bitrateLimitBps?: number;
             delivery: components["schemas"]["PlayDelivery"];
             /** @description For `file`, the first part; for `stream`, the multivariant playlist. */
             url: string;
@@ -5208,7 +5208,7 @@ export interface components {
          *     `videoAnamorphicUnsupported` (`anamorphic`), `videoHdrUnsupported`
          *     (`hdr`, `dolbyVision`), `audioCodecUnsupported` (`codec`),
          *     `audioChannelsUnsupported` (`maxChannels`),
-         *     `audioSampleRateUnsupported` (`maxSampleRate`),
+         *     `audioSampleRateUnsupported` (`maxSampleRateHz`),
          *     `audioBitDepthUnsupported` (`maxBitDepth`), `audioProfileUnsupported`
          *     (`profiles`), `audioFrameSizeUnsupported` (`minFrameSamples`),
          *     `subtitleCodecUnsupported` (a subtitle's `codec` and
@@ -5261,9 +5261,9 @@ export interface components {
             /** @description A subtitle track's `id`, or `off`. Default as for playback (`PlayCreate`). */
             subtitleTrackId?: string;
             /** @description What the client plays offline. */
-            capabilities: components["schemas"]["Capabilities"];
+            capabilities: components["schemas"]["PlaybackCapabilities"];
             /** @description The settings a download applies, `directPlay` and `burnSubtitles`. */
-            settings?: components["schemas"]["PlaybackSettings"];
+            settings?: components["schemas"]["PlaySettings"];
             /**
              * @description A video's quality, default `high`. The original goes as it is
              *     wherever the app plays it and it's no larger than the quality's
@@ -5378,8 +5378,8 @@ export interface components {
         DownloadEstimateRequest: {
             items: components["schemas"]["DownloadEstimateItem"][];
             /** @description As for a download (`DownloadCreate`). */
-            capabilities: components["schemas"]["Capabilities"];
-            settings?: components["schemas"]["PlaybackSettings"];
+            capabilities: components["schemas"]["PlaybackCapabilities"];
+            settings?: components["schemas"]["PlaySettings"];
         };
         /** @description A work to estimate, with the choices its download would be asked with. */
         DownloadEstimateItem: {
@@ -5415,18 +5415,18 @@ export interface components {
             delivery: components["schemas"]["DownloadDelivery"];
         };
         DownloadCheck: {
-            items: components["schemas"]["DownloadRef"][];
+            items: components["schemas"]["OfflineCopyRef"][];
         };
         /** @description A download an app keeps. */
-        DownloadRef: {
+        OfflineCopyRef: {
             workId: components["schemas"]["ID"];
             versionId: components["schemas"]["ID"];
         };
         DownloadCheckResult: {
             /** @description One per download asked about, in order. */
-            items: components["schemas"]["DownloadAvailability"][];
+            items: components["schemas"]["OfflineCopyAvailability"][];
         };
-        DownloadAvailability: {
+        OfflineCopyAvailability: {
             workId: components["schemas"]["ID"];
             versionId: components["schemas"]["ID"];
             /** @description False means the app deletes the download. */
@@ -5448,7 +5448,12 @@ export interface components {
             /** @description Sheet URLs relative to the manifest, in order. */
             sheets: string[];
         };
-        PlayUpdate: {
+        PlayHeartbeat: {
+            /**
+             * @description Supplied track choices to save for this series (audio or subtitle)
+             *     when the viewer enables series preferences. Omitted or empty saves nothing.
+             */
+            saveForSeries?: string[];
             positionMs: number;
             state: components["schemas"]["PlayState"];
             /** @description After a seek, the time until the first frame showed. */
@@ -5462,15 +5467,12 @@ export interface components {
              * @description A subtitle track's `id`, or `off`: the one the client shows
              *     after switching without a new play (a choice with a `delivery`
              *     in `PlayStarted.tracks`). Absent while it shows the play's own.
-             *     A switch is remembered for an episode's series, as a choice in
-             *     `startPlay` is.
              */
             subtitleTrackId?: string;
             /**
              * @description The audio track the client plays after switching inside the file
              *     (a choice with delivery `file`). Absent while it plays the
-             *     play's own. Remembered for an episode's series, as a subtitle
-             *     switch is.
+             *     play's own.
              */
             audioTrackId?: components["schemas"]["ID"];
         };
@@ -5489,7 +5491,7 @@ export interface components {
             detail?: string;
         };
         /** @description One play of a work, from start to stop. */
-        PlayEvent: {
+        PlaybackHistoryEntry: {
             id: components["schemas"]["ID"];
             work: components["schemas"]["WorkSummary"];
             userId: components["schemas"]["ID"];
@@ -5501,12 +5503,12 @@ export interface components {
             /** @description Whether it reached the played threshold. */
             completed: boolean;
         };
-        PlayEventFeed: {
-            items: components["schemas"]["PlayEvent"][];
+        PlaybackHistoryFeed: {
+            items: components["schemas"]["PlaybackHistoryEntry"][];
             next?: string;
             total?: number;
         };
-        PlayFallback: {
+        PlayFallbackRequest: {
             positionMs: number;
             /** @description What failed. */
             code: components["schemas"]["PlayerErrorCode"];
@@ -5519,7 +5521,7 @@ export interface components {
          */
         PlayerErrorCode: "mediaDecodeError" | "mediaSourceError" | "networkError" | "unsupported";
         /** @description A play with its diagnostics, for Now playing. */
-        Play: {
+        ActivePlay: {
             id: components["schemas"]["ID"];
             workId: components["schemas"]["ID"];
             title: string;
@@ -5680,7 +5682,7 @@ export interface components {
         };
         /** @description `taskEnded`: a night run's end, or Run now's, that did something or failed. */
         ActivityTask: {
-            task: components["schemas"]["TaskName"];
+            taskId: components["schemas"]["TaskId"];
             summary?: string;
             /** @description Why the run failed. */
             error?: string;
@@ -5695,11 +5697,11 @@ export interface components {
             message: string;
             severity: components["schemas"]["ProblemSeverity"];
         };
-        PlayList: {
-            items: components["schemas"]["Play"][];
+        ActivePlays: {
+            items: components["schemas"]["ActivePlay"][];
         };
         /** @description One of the user's plays, for the stream limit. */
-        PlaySummary: {
+        ActivePlaySummary: {
             id: components["schemas"]["ID"];
             workId: components["schemas"]["ID"];
             title: string;
@@ -5895,8 +5897,8 @@ export interface components {
     };
     parameters: {
         ID: components["schemas"]["ID"];
-        /** @description A task's `id` (a `TaskName`). */
-        TaskID: string;
+        /** @description The task definition to operate on. */
+        TaskPath: components["schemas"]["TaskId"];
         /** @description The play's ID; it is the credential for this route. */
         PlayID: components["schemas"]["ID"];
         /** @description The invite link's token; it is the credential for this route. */
@@ -6025,7 +6027,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    getSettings: {
+    getServerSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -6040,7 +6042,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Settings"];
+                    "application/json": components["schemas"]["ServerSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -6048,7 +6050,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    updateSettings: {
+    updateServerSettings: {
         parameters: {
             query?: never;
             header?: never;
@@ -6057,7 +6059,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SettingsUpdate"];
+                "application/json": components["schemas"]["ServerSettingsUpdate"];
             };
         };
         responses: {
@@ -6067,7 +6069,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Settings"];
+                    "application/json": components["schemas"]["ServerSettings"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -6187,6 +6189,15 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "username": "alex",
+                 *       "password": "example-only",
+                 *       "kind": "app",
+                 *       "name": "Living Room",
+                 *       "clientId": "019d6101-f948-7334-a6cd-000000000072"
+                 *     }
+                 */
                 "application/json": components["schemas"]["SessionCreate"];
             };
         };
@@ -6198,6 +6209,18 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": "019d6101-f948-7334-a6cd-000000000070",
+                     *       "kind": "app",
+                     *       "name": "Living Room",
+                     *       "createdAt": "2026-04-05T18:00:00Z",
+                     *       "lastUsedAt": "2026-04-05T18:00:00Z",
+                     *       "current": true,
+                     *       "token": "example-token",
+                     *       "serverKey": "BGsX0fLhLEJH-Lzm5WOkQPJ3A32BLeszoPShOUXYmMKWT-NC4v4af5uO5-tKfA-eFivOM1drMV7Oy7ZAaDe_UfU"
+                     *     }
+                     */
                     "application/json": components["schemas"]["Session"];
                 };
             };
@@ -6987,6 +7010,19 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "019d6101-f948-7334-a6cd-000000000002",
+                     *           "name": "Movies",
+                     *           "kind": "movies",
+                     *           "workCount": 1,
+                     *           "pinned": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["LibraryList"];
                 };
             };
@@ -7059,7 +7095,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Asked for. */
+            /** @description Accepted for background processing. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -7199,7 +7235,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    scanLibrary: {
+    startLibraryScan: {
         parameters: {
             query?: never;
             header?: never;
@@ -7210,16 +7246,22 @@ export interface operations {
         };
         requestBody?: {
             content: {
+                /**
+                 * @example {
+                 *       "rescanUnchangedDirectories": false
+                 *     }
+                 */
                 "application/json": components["schemas"]["ScanRequest"];
             };
         };
         responses: {
-            /** @description Asked for. */
+            /** @description Accepted for background processing. */
             202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    /** @example {} */
                     "application/json": components["schemas"]["Accepted"];
                 };
             };
@@ -7265,7 +7307,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Asked for. */
+            /** @description Accepted for background processing. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -7306,7 +7348,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listHomeRows: {
+    getHomeLayout: {
         parameters: {
             query?: never;
             header?: never;
@@ -7321,14 +7363,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HomeRowInfoList"];
+                    "application/json": components["schemas"]["HomeLayout"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             default: components["responses"]["Error"];
         };
     };
-    updateHomeRows: {
+    updateHomeLayout: {
         parameters: {
             query?: never;
             header?: never;
@@ -7337,7 +7379,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["HomeRowsUpdate"];
+                "application/json": components["schemas"]["HomeLayoutUpdate"];
             };
         };
         responses: {
@@ -7347,7 +7389,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HomeRowInfoList"];
+                    "application/json": components["schemas"]["HomeLayout"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7355,7 +7397,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    resetHomeRows: {
+    resetHomeLayout: {
         parameters: {
             query?: never;
             header?: never;
@@ -7370,7 +7412,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HomeRowInfoList"];
+                    "application/json": components["schemas"]["HomeLayout"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -7380,7 +7422,7 @@ export interface operations {
     listLists: {
         parameters: {
             query?: {
-                /** @description Fill each list's `items` and count each smart list by running its rules; without it a smart list's `workCount` is omitted. */
+                /** @description Fill each list's `previewWorks` and count each smart list by running its rules; without it a smart list's `workCount` is omitted. */
                 previews?: boolean;
             };
             header?: never;
@@ -7395,7 +7437,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkListList"];
+                    "application/json": components["schemas"]["WorkLists"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -7510,15 +7552,14 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listListWorks: {
+    listWorksInList: {
         parameters: {
             query?: {
                 /** @description Only these kinds. */
                 kind?: components["schemas"]["WorkKind"][];
                 /**
-                 * @description Lists a manual list's works in this order, whatever its own
-                 *     `sort`: `custom` is what a screen that moves them shows. A
-                 *     smart list ignores it.
+                 * @description Overrides the sort order for a manual list. Use `custom` for the
+                 *     order set by the user. Smart lists ignore this parameter.
                  */
                 sort?: components["schemas"]["ListSort"];
                 /** @description How many items to skip from the start. */
@@ -7549,7 +7590,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    addListWork: {
+    addWorkToList: {
         parameters: {
             query?: never;
             header?: never;
@@ -7577,7 +7618,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    moveListWorks: {
+    moveWorksInList: {
         parameters: {
             query?: never;
             header?: never;
@@ -7588,7 +7629,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ListMove"];
+                "application/json": components["schemas"]["ListReorder"];
             };
         };
         responses: {
@@ -7606,7 +7647,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    removeListWork: {
+    removeWorkFromList: {
         parameters: {
             query?: never;
             header?: never;
@@ -7669,6 +7710,17 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "libraryId": "019d6101-f948-7334-a6cd-000000000002",
+                 *       "query": {
+                 *         "kinds": [
+                 *           "movie"
+                 *         ]
+                 *       },
+                 *       "limit": 20
+                 *     }
+                 */
                 "application/json": components["schemas"]["WorkQueryRequest"];
             };
         };
@@ -7679,6 +7731,34 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "addedAt": "2026-04-05T18:00:00Z",
+                     *           "available": true,
+                     *           "durationMs": 7200000,
+                     *           "id": "019d6101-f948-7334-a6cd-000000000001",
+                     *           "images": {},
+                     *           "kind": "movie",
+                     *           "libraryId": "019d6101-f948-7334-a6cd-000000000002",
+                     *           "matchState": "matched",
+                     *           "title": "Heatwave",
+                     *           "userState": {
+                     *             "played": false
+                     *           },
+                     *           "year": 1995
+                     *         }
+                     *       ],
+                     *       "letters": [
+                     *         {
+                     *           "letter": "H",
+                     *           "offset": 0
+                     *         }
+                     *       ],
+                     *       "total": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["WorkSummaryPage"];
                 };
             };
@@ -7715,7 +7795,7 @@ export interface operations {
             query?: {
                 q?: string;
                 /** @description Only the values of this library's top-level items. */
-                library?: components["schemas"]["ID"];
+                libraryId?: components["schemas"]["ID"];
                 ids?: string[];
             };
             header?: never;
@@ -7758,6 +7838,99 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "addedAt": "2026-04-05T18:00:00Z",
+                     *       "available": true,
+                     *       "durationMs": 7200000,
+                     *       "id": "019d6101-f948-7334-a6cd-000000000001",
+                     *       "images": {},
+                     *       "kind": "movie",
+                     *       "libraryId": "019d6101-f948-7334-a6cd-000000000002",
+                     *       "matchState": "matched",
+                     *       "title": "Heatwave",
+                     *       "userState": {
+                     *         "played": false
+                     *       },
+                     *       "year": 1995,
+                     *       "collections": [],
+                     *       "credits": [],
+                     *       "externalIds": [],
+                     *       "extras": [],
+                     *       "genres": [],
+                     *       "rememberSeriesTracks": false,
+                     *       "savedSeriesTracks": [],
+                     *       "listIds": [],
+                     *       "lockedFields": [],
+                     *       "sortTitle": "Heatwave",
+                     *       "studios": [],
+                     *       "versions": [
+                     *         {
+                     *           "audioTrackId": "019d6101-f948-7334-a6cd-000000000014",
+                     *           "available": true,
+                     *           "bitrateBps": 8000000,
+                     *           "chapterCount": 0,
+                     *           "container": "mov,mp4,m4a,3gp,3g2,mj2",
+                     *           "durationMs": 7200000,
+                     *           "id": "019d6101-f948-7334-a6cd-000000000015",
+                     *           "libraryId": "019d6101-f948-7334-a6cd-000000000002",
+                     *           "name": "1080p",
+                     *           "parts": [
+                     *             {
+                     *               "durationMs": 7200000,
+                     *               "fileId": "019d6101-f948-7334-a6cd-000000000016",
+                     *               "name": "Heatwave (1995) 1.mp4",
+                     *               "sizeBytes": 1073741824
+                     *             }
+                     *           ],
+                     *           "resolution": "1080p",
+                     *           "sizeBytes": 1073741824,
+                     *           "tracks": [
+                     *             {
+                     *               "codec": "h264",
+                     *               "default": false,
+                     *               "fullName": "H.264 High 1080p",
+                     *               "id": "019d6101-f948-7334-a6cd-000000000017",
+                     *               "name": "H.264 1080p",
+                     *               "type": "video",
+                     *               "video": {
+                     *                 "height": 1080,
+                     *                 "profile": "High",
+                     *                 "resolution": "1080p",
+                     *                 "width": 1920
+                     *               }
+                     *             },
+                     *             {
+                     *               "audio": {
+                     *                 "channels": 2
+                     *               },
+                     *               "codec": "aac",
+                     *               "default": true,
+                     *               "fullName": "Unknown language · AAC Stereo · Default",
+                     *               "id": "019d6101-f948-7334-a6cd-000000000014",
+                     *               "name": "Unknown language · Stereo",
+                     *               "type": "audio"
+                     *             },
+                     *             {
+                     *               "id": "019d6101-f948-7334-a6cd-000000000018",
+                     *               "type": "audio",
+                     *               "name": "Spanish · Stereo",
+                     *               "fullName": "Spanish · AAC Stereo",
+                     *               "codec": "aac",
+                     *               "language": "es",
+                     *               "default": false,
+                     *               "audio": {
+                     *                 "channels": 2
+                     *               }
+                     *             }
+                     *           ],
+                     *           "workIds": [
+                     *             "019d6101-f948-7334-a6cd-000000000001"
+                     *           ]
+                     *         }
+                     *       ]
+                     *     }
+                     */
                     "application/json": components["schemas"]["WorkDetail"];
                 };
             };
@@ -7822,7 +7995,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    updateWorkUserState: {
+    setPlayed: {
         parameters: {
             query?: never;
             header?: never;
@@ -7833,7 +8006,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["UserStateUpdate"];
+                "application/json": components["schemas"]["PlayedUpdate"];
             };
         };
         responses: {
@@ -7843,7 +8016,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserState"];
+                    "application/json": components["schemas"]["WorkUserState"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7852,7 +8025,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    updateWorkTracks: {
+    reportOfflineProgress: {
         parameters: {
             query?: never;
             header?: never;
@@ -7863,7 +8036,52 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TracksUpdate"];
+                /**
+                 * @example {
+                 *       "versionId": "019d6101-f948-7334-a6cd-000000000015",
+                 *       "positionMs": 90500,
+                 *       "playedAt": "2026-04-05T18:00:00Z"
+                 *     }
+                 */
+                "application/json": components["schemas"]["OfflineProgress"];
+            };
+        };
+        responses: {
+            /** @description The work's state for this user. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "played": false,
+                     *       "versionId": "019d6101-f948-7334-a6cd-000000000015",
+                     *       "positionMs": 90500,
+                     *       "lastPlayedAt": "2026-04-05T18:00:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkUserState"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    updateSeriesTrackPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeriesTrackPreferencesUpdate"];
             };
         };
         responses: {
@@ -7883,7 +8101,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    removeFromContinue: {
+    dismissResumeItem: {
         parameters: {
             query?: never;
             header?: never;
@@ -7906,7 +8124,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listWorkMatches: {
+    listMatchCandidates: {
         parameters: {
             query?: {
                 query?: string;
@@ -7952,7 +8170,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["FixMatchRequest"];
+                "application/json": components["schemas"]["MatchSelection"];
             };
         };
         responses: {
@@ -8012,7 +8230,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Asked for. */
+            /** @description Accepted for background processing. */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -8027,7 +8245,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listWorkArtwork: {
+    listArtworkChoices: {
         parameters: {
             query?: {
                 type?: components["schemas"]["ArtworkType"];
@@ -8256,7 +8474,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    searchWorks: {
+    searchCatalog: {
         parameters: {
             query: {
                 q: string;
@@ -8309,11 +8527,9 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listFiles: {
+    listMissingFiles: {
         parameters: {
-            query: {
-                /** @description The files to list; only `gone`. */
-                status: "gone";
+            query?: {
                 libraryId?: components["schemas"]["ID"];
                 /** @description The `next` cursor from the previous page. */
                 after?: components["parameters"]["After"];
@@ -8341,11 +8557,9 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    deleteMissingFiles: {
+    forgetMissingFiles: {
         parameters: {
-            query: {
-                /** @description The files to delete; only `gone`. */
-                status: "gone";
+            query?: {
                 libraryId?: components["schemas"]["ID"];
             };
             header?: never;
@@ -8367,7 +8581,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    deleteFile: {
+    forgetMissingFile: {
         parameters: {
             query?: never;
             header?: never;
@@ -8392,7 +8606,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listFileSubtitleResults: {
+    searchFileSubtitles: {
         parameters: {
             query?: {
                 /**
@@ -8457,7 +8671,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listTasks: {
+    getTaskOverview: {
         parameters: {
             query?: never;
             header?: never;
@@ -8472,7 +8686,35 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskList"];
+                    /**
+                     * @example {
+                     *       "scheduled": [
+                     *         {
+                     *           "id": "scan-libraries",
+                     *           "section": "library",
+                     *           "nightly": true,
+                     *           "pendingCount": 0,
+                     *           "running": false,
+                     *           "stoppable": false
+                     *         }
+                     *       ],
+                     *       "onDemand": [
+                     *         {
+                     *           "taskId": "scan-libraries",
+                     *           "libraryId": "019d6101-f948-7334-a6cd-000000000002",
+                     *           "libraryName": "Movies",
+                     *           "itemCount": 1,
+                     *           "progress": {
+                     *             "step": "probe",
+                     *             "done": 12,
+                     *             "total": 40
+                     *           },
+                     *           "stoppable": true
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TaskOverview"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -8485,8 +8727,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -8515,8 +8757,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -8542,8 +8784,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -8564,13 +8806,13 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    retryTask: {
+    retryFailedItems: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                /** @description A task's `id` (a `TaskName`). */
-                task: components["parameters"]["TaskID"];
+                /** @description The task definition to operate on. */
+                id: components["parameters"]["TaskPath"];
             };
             cookie?: never;
         };
@@ -8580,7 +8822,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Asked for. */
+            /** @description Accepted for background processing. */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -8625,7 +8867,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listCurrentUserPlayEvents: {
+    listCurrentUserPlaybackHistory: {
         parameters: {
             query?: {
                 /** @description The `next` cursor from the previous page. */
@@ -8645,7 +8887,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlayEventFeed"];
+                    "application/json": components["schemas"]["PlaybackHistoryFeed"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -8653,7 +8895,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listPlayEvents: {
+    listPlaybackHistory: {
         parameters: {
             query?: {
                 /** @description The user; every user when absent. */
@@ -8675,7 +8917,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlayEventFeed"];
+                    "application/json": components["schemas"]["PlaybackHistoryFeed"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -8684,7 +8926,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listPlays: {
+    listActivePlays: {
         parameters: {
             query?: never;
             header?: never;
@@ -8699,7 +8941,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlayList"];
+                    "application/json": components["schemas"]["ActivePlays"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -8716,6 +8958,44 @@ export interface operations {
         };
         requestBody: {
             content: {
+                /**
+                 * @example {
+                 *       "workId": "019d6101-f948-7334-a6cd-000000000001",
+                 *       "positionMs": 5000,
+                 *       "capabilities": {
+                 *         "file": {
+                 *           "containers": [
+                 *             "mp4"
+                 *           ]
+                 *         },
+                 *         "video": [
+                 *           {
+                 *             "codec": "h264",
+                 *             "delivery": [
+                 *               "file"
+                 *             ]
+                 *           }
+                 *         ],
+                 *         "audio": [
+                 *           {
+                 *             "codec": "aac",
+                 *             "delivery": [
+                 *               "file"
+                 *             ],
+                 *             "maxChannels": 2
+                 *           }
+                 *         ],
+                 *         "subtitles": [
+                 *           {
+                 *             "codec": "webvtt",
+                 *             "delivery": [
+                 *               "external"
+                 *             ]
+                 *           }
+                 *         ]
+                 *       }
+                 *     }
+                 */
                 "application/json": components["schemas"]["PlayCreate"];
             };
         };
@@ -8726,6 +9006,64 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "bitrateBps": 8000000,
+                     *       "chapters": [],
+                     *       "delivery": "file",
+                     *       "dialogueBoost": {
+                     *         "enabled": false
+                     *       },
+                     *       "durationMs": 7200000,
+                     *       "id": "019d6101-f948-7334-a6cd-000000000040",
+                     *       "local": false,
+                     *       "parts": [
+                     *         {
+                     *           "durationMs": 7200000,
+                     *           "url": "plays/019d6101-f948-7334-a6cd-000000000040/files/0"
+                     *         }
+                     *       ],
+                     *       "previews": {
+                     *         "ready": false
+                     *       },
+                     *       "startMs": 5000,
+                     *       "tracks": [
+                     *         {
+                     *           "codec": "h264",
+                     *           "delivery": "file",
+                     *           "index": 0,
+                     *           "selected": true,
+                     *           "trackId": "019d6101-f948-7334-a6cd-000000000017",
+                     *           "type": "video"
+                     *         },
+                     *         {
+                     *           "codec": "aac",
+                     *           "delivery": "file",
+                     *           "index": 1,
+                     *           "selected": true,
+                     *           "trackId": "019d6101-f948-7334-a6cd-000000000014",
+                     *           "type": "audio"
+                     *         },
+                     *         {
+                     *           "trackId": "019d6101-f948-7334-a6cd-000000000018",
+                     *           "type": "audio",
+                     *           "codec": "aac",
+                     *           "delivery": "file",
+                     *           "index": 2,
+                     *           "selected": false
+                     *         },
+                     *         {
+                     *           "delivery": "none",
+                     *           "selected": true,
+                     *           "trackId": "off",
+                     *           "type": "subtitle"
+                     *         }
+                     *       ],
+                     *       "url": "plays/019d6101-f948-7334-a6cd-000000000040/files/0",
+                     *       "versionId": "019d6101-f948-7334-a6cd-000000000015",
+                     *       "workId": "019d6101-f948-7334-a6cd-000000000001"
+                     *     }
+                     */
                     "application/json": components["schemas"]["PlayStarted"];
                 };
             };
@@ -8736,7 +9074,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    updatePlay: {
+    sendPlayHeartbeat: {
         parameters: {
             query?: never;
             header?: never;
@@ -8747,7 +9085,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlayUpdate"];
+                "application/json": components["schemas"]["PlayHeartbeat"];
             };
         };
         responses: {
@@ -8794,7 +9132,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    fallbackPlay: {
+    retryPlayWithTranscoding: {
         parameters: {
             query?: never;
             header?: never;
@@ -8805,7 +9143,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PlayFallback"];
+                "application/json": components["schemas"]["PlayFallbackRequest"];
             };
         };
         responses: {
@@ -8996,7 +9334,7 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    checkDownloads: {
+    checkOfflineCopies: {
         parameters: {
             query?: never;
             header?: never;

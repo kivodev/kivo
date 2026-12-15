@@ -53,7 +53,7 @@ struct WorkActions: View {
         if let continueRow {
             Button {
                 Haptics.success()
-                server.session.workActions.removeFromContinue(workId: work.id)
+                server.session.workActions.dismissResumeItem(workId: work.id)
             } label: {
                 SwiftUI.Label(
                     continueRow == .continueListening
@@ -103,12 +103,5 @@ struct WorkActions: View {
             return
         }
         server.player.play(PlayChoice(workId: work.id), fromStart: fromStart, downloadId: server.readyDownload(of: work.id)?.id)
-    }
-}
-
-extension WorkSummary {
-    /// Whether it plays straight from a card: a movie, an episode, a video or a book.
-    var playable: Bool {
-        [WorkKind.movie, .episode, .video, .extra, .book].contains(kind) && available
     }
 }

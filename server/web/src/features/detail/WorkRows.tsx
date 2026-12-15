@@ -1,6 +1,6 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import type { CollectionSummary, Credit, Trailer, WorkDetail, WorkSummary } from "@/api/schemas";
+import type { CollectionSummary, Credit, LinkedTrailer, WorkDetail, WorkSummary } from "@/api/schemas";
 import { workQueries } from "@/api/works";
 import { Artwork, cardDensity } from "@/components/Artwork";
 import { PersonCard, useRoleLabel } from "@/components/PersonCard";
@@ -65,9 +65,15 @@ function CastRow({ credits }: { credits: readonly Credit[] }) {
  * then its trailers on YouTube, which open there. The packaged TV app never
  * leaves its page, so it shows the files alone.
  */
-function TrailersRow({ extras, trailers = [] }: { extras: readonly WorkSummary[]; trailers?: readonly Trailer[] }) {
+function TrailersRow({
+  extras,
+  trailers = [],
+}: {
+  extras: readonly WorkSummary[];
+  trailers?: readonly LinkedTrailer[];
+}) {
   const { t } = useLingui();
-  const items: (WorkSummary | Trailer)[] = [
+  const items: (WorkSummary | LinkedTrailer)[] = [
     ...extras.filter((e) => e.extra?.type === "trailer"),
     ...(isTv ? [] : trailers),
   ];
@@ -95,7 +101,7 @@ function TrailersRow({ extras, trailers = [] }: { extras: readonly WorkSummary[]
  * before the click. With no thumbnail the tile is bare, as the title is
  * under it.
  */
-function TrailerCard({ trailer }: { trailer: Trailer }) {
+function TrailerCard({ trailer }: { trailer: LinkedTrailer }) {
   const { t } = useLingui();
   return (
     <a

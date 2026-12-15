@@ -45,7 +45,7 @@ type problem struct {
 	retryAfter time.Duration
 	reason     string
 	mismatch   *gen.CapabilityMismatch
-	plays      []gen.PlaySummary
+	plays      []gen.ActivePlaySummary
 	message    string    // an admin's words to a stopped play's viewer
 	resetsAt   time.Time // when a used-up quota resets
 }

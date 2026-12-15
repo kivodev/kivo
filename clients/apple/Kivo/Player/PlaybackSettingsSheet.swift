@@ -84,7 +84,7 @@ struct PlaybackSettingsSheet: View {
 
     /// Whether the server's cap on this play allows [option]: Auto always, Original only without a cap.
     private func underCap(_ option: QualityOption) -> Bool {
-        option.allowedUnder(capBps: model.limitBps.map { KotlinLong(value: $0) })
+        option.allowedUnder(capBps: model.bitrateLimitBps.map { KotlinLong(value: $0) })
     }
 
     /// A quality as the menu lists it, Original with the file's bitrate: "Original · 20 Mb/s".

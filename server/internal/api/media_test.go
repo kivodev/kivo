@@ -427,7 +427,7 @@ func TestParseCapabilities(t *testing.T) {
 			{"codec": "vc1", "delivery": ["file", "external"]}
 		],
 		"audio": [
-			{"codec": "eac3", "delivery": ["file"], "maxChannels": 8, "maxSampleRate": 48000, "maxBitDepth": 24, "profiles": ["Dolby Digital Plus + Dolby Atmos"]},
+			{"codec": "eac3", "delivery": ["file"], "maxChannels": 8, "maxSampleRateHz": 48000, "maxBitDepth": 24, "profiles": ["Dolby Digital Plus + Dolby Atmos"]},
 			{"codec": "aac", "delivery": ["stream"]},
 			{"codec": "opus", "delivery": ["file", "beam"], "maxChannels": 2}
 		],
@@ -438,7 +438,7 @@ func TestParseCapabilities(t *testing.T) {
 			{"codec": "hdmv_pgs_subtitle", "delivery": ["file"], "containers": ["mkv"]}
 		]
 	}`)
-	var c gen.Capabilities
+	var c gen.PlaybackCapabilities
 	if err := json.Unmarshal(raw, &c); err != nil {
 		t.Fatal(err)
 	}
@@ -473,7 +473,7 @@ func TestParseCapabilities(t *testing.T) {
 	}
 	// Absent, or without muxedAudio, the stream's audio is its own rendition.
 	for _, raw := range []string{`{}`, `{"stream": {}}`} {
-		var c gen.Capabilities
+		var c gen.PlaybackCapabilities
 		if err := json.Unmarshal([]byte(raw), &c); err != nil {
 			t.Fatal(err)
 		}
@@ -481,7 +481,7 @@ func TestParseCapabilities(t *testing.T) {
 			t.Errorf("%s: muxed audio", raw)
 		}
 	}
-	if s := parseSettings(&gen.PlaybackSettings{DirectPlay: ptr(false), BurnSubtitles: ptr(true)}); s != (delivery.Settings{DisableDirectPlay: true, BurnSubtitles: true}) {
+	if s := parseSettings(&gen.PlaySettings{DirectPlay: ptr(false), BurnSubtitles: ptr(true)}); s != (delivery.Settings{DisableDirectPlay: true, BurnSubtitles: true}) {
 		t.Errorf("settings %+v", s)
 	}
 }

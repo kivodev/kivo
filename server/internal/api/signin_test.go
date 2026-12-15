@@ -31,7 +31,7 @@ func TestDeviceCode(t *testing.T) {
 	code, _ := dl["code"].(string)
 	secret, _ := dl["secret"].(string)
 	server := e.d.Settings.ServerID().String()
-	if w.Code != http.StatusCreated || len(code) != 6 || secret == "" || dl["interval"] != 2.0 ||
+	if w.Code != http.StatusCreated || len(code) != 6 || secret == "" || dl["pollIntervalSeconds"] != 2.0 ||
 		dl["linkUrl"] != "http://example.com/kivo/link?code="+code+"&server="+server {
 		t.Fatalf("start: %d %v", w.Code, dl)
 	}

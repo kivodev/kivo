@@ -3,6 +3,7 @@ import "pkg:/source/shared/session.bs"
 import "pkg:/source/shared/ui.bs"
 
 sub init()
+    m.tried = false
     m.keyboard = m.top.FindNode("keyboard")
     m.connect = m.top.FindNode("connect")
     m.status = m.top.FindNode("status")
@@ -16,6 +17,13 @@ sub init()
 end sub
 
 sub focus()
+    if m.top.params.reconnect = true and not m.tried
+        m.tried = true
+        m.top.FindNode("form").visible = false
+        m.top.SetFocus(true)
+        onConnect()
+        return
+    end if
     m.keyboard.SetFocus(true)
 end sub
 
@@ -38,18 +46,16 @@ end sub
 sub onFound(event as object)
     found = event.GetData()
     m.probe = invalid
-    if found.error <> invalid
+    problem = "No server found at that address."
+    if found.error = invalid then problem = Kivo.updateMessage(found.server, CreateObject("roAppInfo").GetVersion())
+    if problem <> ""
+        m.top.FindNode("form").visible = true
         m.status.color = KivoTokens.Color.danger
-        m.status.text = "No server found at that address."
+        m.status.text = problem
+        m.connect.SetFocus(true)
         return
     end if
-    minimum = found.server.minAppVersion
-    if minimum <> invalid and Kivo.isOlder(CreateObject("roAppInfo").GetVersion(), minimum)
-        m.status.color = KivoTokens.Color.danger
-        m.status.text = "This server needs Kivo " + minimum + " or later on this Roku."
-        return
-    end if
-    Kivo.saveServer(found.url, found.server.id)
+    if m.global.server <> found.url or m.global.serverId <> found.server.id then Kivo.saveServer(found.url, found.server.id)
     if m.global.serverId <> found.server.id then m.global.token = ""
     m.global.server = found.url
     m.global.serverId = found.server.id

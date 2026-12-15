@@ -17,16 +17,6 @@ struct SearchView: View {
     @State private var search: LibrarySearch?
     @State private var state: SearchState?
 
-    private func title(_ category: SearchCategory) -> String {
-        switch category {
-        case .movies: String(localized: "Movies")
-        case .shows: String(localized: "Shows")
-        case .episodes: String(localized: "Episodes")
-        case .videos: String(localized: "Other videos")
-        case .books: String(localized: "Books")
-        }
-    }
-
     var body: some View {
         let failed = state?.answer?.problem
         ScrollView {
@@ -52,7 +42,7 @@ struct SearchView: View {
                     LazyVStack(alignment: .leading, spacing: KivoTokens.spacing * 6) {
                         if !results.people.isEmpty { peopleRow(results.people) }
                         ForEach(answer.rows, id: \.category) { group in
-                            row(title(group.category), group.works)
+                            row(SearchWords.title(group.category), group.works)
                         }
                         if !results.collections.isEmpty { collectionsRow(results.collections) }
                     }
@@ -139,7 +129,7 @@ struct SearchView: View {
                                     Text(person.name)
                                         .font(.caption.weight(.semibold))
                                         .foregroundStyle(palette.text)
-                                    Text(personDetail(person))
+                                    Text(SearchWords.detail(person))
                                         .font(.caption)
                                         .foregroundStyle(palette.textMuted)
                                 }
@@ -157,10 +147,4 @@ struct SearchView: View {
         }
     }
 
-    /// "Actor · 23 titles".
-    private func personDetail(_ person: PersonSummary) -> String {
-        let n = Int(person.workCount)
-        let titles = n == 1 ? String(localized: "1 title") : String(localized: "\(n) titles")
-        return "\(Words.role(person.knownRole, person.role)) · \(titles)"
-    }
 }

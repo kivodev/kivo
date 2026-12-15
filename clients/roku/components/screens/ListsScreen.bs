@@ -60,7 +60,7 @@ sub onLists(event as object)
         ' A shelf for a list of a kind this app knows, Watchlist only with
         ' something in it, and none for a list with nothing the TV plays.
         known = list.kind = KivoApi.ListKind.manual or list.kind = KivoApi.ListKind.smart
-        works = KivoContent.tvWorks(list.items)
+        works = KivoContent.tvWorks(list.previewWorks)
         if known and (list.builtIn <> true or list.workCount > 0) and works.Count() > 0
             row = KivoContent.row(shelfTitle(list), works, false)
             row.AppendChild(KivoContent.seeAll(list.id))

@@ -16,7 +16,7 @@ import watch.kivo.player.api.models.HomeRow
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.LibraryList
@@ -361,7 +361,7 @@ class KivoSessionTest {
     @Test
     fun comingToTheForegroundChecksTheServerAgain() = runTest {
         val h = Harness(this, appVersion = "0.5.0")
-        h.servers.server("home.test", release("0.5.0"))
+        h.servers.server("home.test", release(MIN_SERVER_VERSION))
         h.device.signedInTo("server-1")
         val session = h.core.restore(home)
         assertEquals(Compatibility.Compatible, session.compatibility.value)
@@ -375,7 +375,7 @@ class KivoSessionTest {
 
     @Test
     fun aServerThatRestartsOnAnotherVersionIsCheckedAsTheLiveEventsReconnect() = runBlocking {
-        val version = AtomicReference("0.5.0")
+        val version = AtomicReference(MIN_SERVER_VERSION)
         val sockets = AtomicInteger()
         val opened = CompletableDeferred<Unit>()
         val restart = CompletableDeferred<Unit>()
@@ -721,7 +721,7 @@ class KivoSessionTest {
         val h = Harness(this)
         h.servers.server("home.test", info("server-1"))
         h.device.signedInTo("server-1")
-        h.core.updateSettings { it.copy(localQuality = Quality.Limit(8_000_000), remoteQuality = Quality.Limit(3_000_000), dialogueBoost = true) }
+        h.core.updateDeviceSettings { it.copy(localQuality = Quality.Limit(8_000_000), remoteQuality = Quality.Limit(3_000_000), dialogueBoost = true) }
         h.core.bandwidth.remember(5_000_000)
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         val player = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
@@ -744,7 +744,7 @@ class KivoSessionTest {
     fun aPlayWithoutTheLadderGoesBySettingsAsTheyAre() = runTest {
         val h = Harness(this)
         h.device.signedInTo("server-1")
-        h.core.updateSettings { it.copy(localQuality = Quality.Original, remoteQuality = Quality.Limit(3_000_000)) }
+        h.core.updateDeviceSettings { it.copy(localQuality = Quality.Original, remoteQuality = Quality.Limit(3_000_000)) }
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         val player = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
 
@@ -841,10 +841,10 @@ class KivoSessionTest {
         val movie = WorkSummary("m1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages())
         val other = movie.copy(id = "m2", title = "Charade")
         val feed = Home(listOf(HomeRow("recentlyAdded:l1", HomeRowKind.RecentlyAdded, listOf(movie))))
-        val list = WorkList("my", "My List", ListKind.Manual, builtIn = true, items = listOf(other))
+        val list = WorkList("my", "My List", ListKind.Manual, builtIn = true, previewWorks = listOf(other))
         h.servers.on("home.test", "GET", "/api/v1/home") { json(Home.serializer(), feed) }
-        h.servers.on("home.test", "GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(listOf(list))) }
-        h.servers.on("home.test", "POST", "/api/v1/works/m1/user-state/remove-from-continue") { empty() }
+        h.servers.on("home.test", "GET", "/api/v1/lists") { json(WorkLists.serializer(), WorkLists(listOf(list))) }
+        h.servers.on("home.test", "POST", "/api/v1/works/m1/user-state/dismiss") { empty() }
         h.device.signedInTo("server-1")
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
 

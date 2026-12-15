@@ -66,11 +66,11 @@ sub onChosen()
     else if id = "fromStart"
         m.top.navigate = { screen: "PlayerScreen", params: { id: card.workId, fromStart: true } }
     else if id = "played"
-        m.task = Kivo.send(KivoApi.updateWorkUserState(card.workId, { played: not card.played }), "onDone")
+        m.task = Kivo.send(KivoApi.setPlayed(card.workId, { played: not card.played }), "onDone")
     else if id = "removeFromList"
-        m.task = Kivo.send(KivoApi.removeListWork(m.where.listId, card.workId), "onDone")
+        m.task = Kivo.send(KivoApi.removeWorkFromList(m.where.listId, card.workId), "onDone")
     else if id = "removeFromContinue"
-        m.task = Kivo.send(KivoApi.removeFromContinue(card.workId), "onDone")
+        m.task = Kivo.send(KivoApi.dismissResumeItem(card.workId), "onDone")
     else if id = "series"
         m.top.navigate = { screen: "DetailScreen", params: { id: card.episodeSeriesId } }
     else if id = "library"

@@ -33,7 +33,7 @@ class OpenEnumsContractTest {
     fun theEnumsAreTheContracts() {
         val spec = File("../../../server/internal/api/openapi.yaml").readText()
         for ((name, values) in enums) {
-            val list = Regex("""\n    $name:\n(?:      .*\n|\n)*?      enum: \[([^\]]*)]""").find(spec)?.groupValues?.get(1)
+            val list = Regex("""\n    $name:\n(?:      .*\n|\n)*?      (?:x-extensible-)?enum: \[([^\]]*)]""").find(spec)?.groupValues?.get(1)
                 ?: error("$name isn't an enum of the contract")
             assertEquals(list.split(',').map { it.trim() } + "", values, name)
         }

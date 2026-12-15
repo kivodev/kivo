@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Headphones
@@ -122,7 +122,7 @@ fun PlaybackSettingsScreen(session: ServerSession, nav: MobileNav) {
     val rememberNote = stringResource(R.string.mobile_remember_tracks_note)
     PreferencesPage(stringResource(R.string.mobile_settings_playback), "playbackSettings", nav, model, account = { playback, vm ->
         item { Toggle(autoplay, playback.autoplayNext, "autoplayNext") { vm.setAutoplayNext(it) } }
-        item { Toggle(remember, playback.rememberTracks, "rememberTracks", detail = rememberNote) { vm.setRememberTracks(it) } }
+        item { Toggle(remember, playback.rememberSeriesTracks, "rememberSeriesTracks", detail = rememberNote) { vm.setRememberTracks(it) } }
     })
 }
 
@@ -304,7 +304,7 @@ fun HomeSettingsScreen(session: ServerSession, nav: MobileNav) {
 
 /** A row's icon: what kind of row it is, a smart list's in the accent. */
 @Composable
-private fun HomeRowIcon(row: HomeRowInfo) {
+private fun HomeRowIcon(row: HomeLayoutRow) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when {
         row.list?.kind == ListKind.Smart -> Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)

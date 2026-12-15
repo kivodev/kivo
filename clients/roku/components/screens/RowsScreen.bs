@@ -121,13 +121,13 @@ sub onList(event as object)
     m.list = list
     m.listWorks = []
     m.listTotal = 0
-    m.tasks.works = Kivo.send(KivoApi.listListWorks(list.id, { kind: KivoContent.tvKinds(), limit: 100 }), "onListWorks")
+    m.tasks.works = Kivo.send(KivoApi.listWorksInList(list.id, { kind: KivoContent.tvKinds(), limit: 100 }), "onListWorks")
 end sub
 
 ' A list's works, a page at a time until the last (up to a thousand).
 sub onListWorks(event as object)
     response = event.GetData()
-    answer = KivoApi.listListWorksAnswer(response)
+    answer = KivoApi.listWorksInListAnswer(response)
     m.tasks.works = invalid
     if response.code <> 200
         m.rows.visible = false
@@ -137,7 +137,7 @@ sub onListWorks(event as object)
     if answer.total <> invalid then m.listTotal = answer.total
     listWorkItems().Append(answer.items)
     if answer.items.Count() > 0 and listWorkItems().Count() < m.listTotal and listWorkItems().Count() < 1000
-        m.tasks.works = Kivo.send(KivoApi.listListWorks(m.top.params.id, { kind: KivoContent.tvKinds(), limit: 100, offset: listWorkItems().Count() }), "onListWorks")
+        m.tasks.works = Kivo.send(KivoApi.listWorksInList(m.top.params.id, { kind: KivoContent.tvKinds(), limit: 100, offset: listWorkItems().Count() }), "onListWorks")
         return
     end if
     m.loaded = true

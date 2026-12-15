@@ -5,14 +5,14 @@ import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.ListRef
 import watch.kivo.player.api.models.EpisodeInfo
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.WorkKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 
 class WorkActionsTest {
-    private val started = work("m1").copy(durationMs = 100_000, userState = UserState(played = false, positionMs = 40_000))
+    private val started = work("m1").copy(durationMs = 100_000, userState = WorkUserState(played = false, positionMs = 40_000))
 
     @Test
     fun aStartedMovieInContinueWatchingOffersEverything() {

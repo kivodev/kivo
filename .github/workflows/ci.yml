@@ -285,7 +285,7 @@ jobs:
       - run: npm test
 
   # The Roku app and its tests compile with BrighterScript and pass bslint.
-  # Its Rooibos tests run only on a Roku, so not here; its generated API and
+  # Run Rooibos locally in the simulator or on the device. The API and
   # tokens are checked by the server's check-generated and :tokens:test.
   roku:
     runs-on: ubuntu-latest

@@ -11,12 +11,12 @@ import SwiftUI
 /// nothing was known.
 struct DetailView: View {
     let kind: WorkKind?
-    @State private var model: WorkPageModel
+    @StateObject private var model: WorkPageModel
     @Environment(ServerModel.self) private var server
 
     init(route: WorkRoute, server: ServerModel) {
         kind = route.kind
-        _model = State(initialValue: WorkPageModel(route: route, session: server.session))
+        _model = StateObject(wrappedValue: WorkPageModel(route: route, session: server.session))
     }
 
     var body: some View {
@@ -53,29 +53,6 @@ struct DetailView: View {
             // The core shows a season's page as its series'.
             DetailSkeleton(kind: .series)
         }
-    }
-}
-
-/// A work's page as the core keeps it, followed for its view, which closes it as it goes.
-@MainActor
-@Observable
-final class WorkPageModel {
-    @ObservationIgnored let page: WorkPage
-    private let observed: Observed<WorkPageState>
-
-    var state: WorkPageState { observed.value }
-
-    init(route: WorkRoute, session: KivoSession) {
-        page = session.library.workPage(
-            id: route.id,
-            card: route.seed,
-            openOn: route.episode.map { SeasonRef(id: $0.seasonId, number: $0.seasonNumber) }
-        )
-        observed = Observed(page.state)
-    }
-
-    deinit {
-        page.close()
     }
 }
 

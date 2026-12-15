@@ -239,8 +239,10 @@ test('a subtitle with a delivery shows at once, one without and audio start a ne
   await r.onMessage({ type: 'kivo.setTracks', audioTrackId: 'a9' });
   assert.equal(plays.length, 3);
   assert.equal(plays[2].body.audioTrackId, 'a9');
+  assert.deepEqual(plays[2].body.saveForSeries, ['audio']);
   await r.onMessage({ type: 'kivo.setDialogueBoost', enabled: true });
   assert.equal(plays[3].body.dialogueBoost, true);
+  assert.deepEqual(plays[3].body.saveForSeries, []);
   await r.onMessage({ type: 'kivo.setQuality', localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' } });
   assert.deepEqual(plays[4].body.settings, { localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' }, quality: { mode: 'original' } }); // Migration (api-naming): remove after every client has updated past this release.
 });
@@ -254,7 +256,7 @@ test('a subtitle a play carries in its stream is matched to its rendition and sh
     { trackId: 's3', type: 'subtitle', reason: 'subtitleCodecUnsupported' },
     { trackId: 'off', type: 'subtitle', delivery: 'none' },
   ];
-  const { r, player, plays } = setup(t, {}, { answer: () => ({ tracks }) });
+  const { r, player, plays, srv } = setup(t, {}, { answer: () => ({ tracks }) });
   await player.senderLoad(senderLoad());
   assert.equal(player.loads[0].media.tracks.length, 0, 'no subtitle files');
   // The player lists the stream's renditions once it has loaded it, in the playlist's order.
@@ -263,6 +265,10 @@ test('a subtitle a play carries in its stream is matched to its rendition and sh
   assert.deepEqual(player.active, [8], 'the play\'s own subtitle');
   await r.onMessage({ type: 'kivo.setTracks', subtitleTrackId: 's1' });
   assert.deepEqual(player.active, [7]);
+  const lastBeat = () => srv.requests.filter((q) => q.method === 'PATCH').at(-1).body;
+  assert.deepEqual(lastBeat().saveForSeries, ['subtitle']);
+  await r.beat();
+  assert.equal(lastBeat().saveForSeries, undefined);
   assert.equal(plays.length, 1);
   await r.onMessage({ type: 'kivo.setTracks', subtitleTrackId: 's3' });
   assert.equal(plays.length, 2);

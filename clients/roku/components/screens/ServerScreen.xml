@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <component name="ServerScreen" extends="KivoScreen">
   <children>
-    <Label id="title" translation="[160, 96]" text="Connect to Kivo" />
-    <Label id="hint" translation="[160, 168]" width="1600" wrap="true"
-      text="Enter your server address, such as nas:8484 or https://kivo.example.com" />
-    <Keyboard id="keyboard" translation="[160, 260]" />
-    <LabelList id="connect" translation="[160, 760]" itemSize="[440, 76]" numRows="1" vertFocusAnimationStyle="floatingFocus" />
+    <Group id="form">
+      <Label id="title" translation="[160, 96]" text="Connect to Kivo" />
+      <Label id="hint" translation="[160, 168]" width="1600" wrap="true"
+        text="Enter your server address, such as nas:8484 or https://kivo.example.com" />
+      <Keyboard id="keyboard" translation="[160, 260]" />
+      <LabelList id="connect" translation="[160, 760]" itemSize="[440, 76]" numRows="1" vertFocusAnimationStyle="floatingFocus" />
+    </Group>
     <Label id="status" translation="[160, 860]" width="1600" wrap="true" />
   </children>
 </component>

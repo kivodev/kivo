@@ -5,7 +5,7 @@ import { useState } from "react";
 import { activityQueries } from "@/api/activity";
 import { libraryQueries } from "@/api/libraries";
 import { playQueries } from "@/api/playback";
-import type { Play } from "@/api/schemas";
+import type { ActivePlay } from "@/api/schemas";
 import { serverQueries } from "@/api/server";
 import { taskQueries } from "@/api/tasks";
 import { Banner } from "@/components/Banner";
@@ -63,7 +63,7 @@ function NewRelease() {
  * The number of plays, how many are transcoded, and the bitrate they send,
  * such as "2 playing · 1 transcoding · 12 Mb/s".
  */
-function usePlaysSummary(plays: Play[]): string {
+function usePlaysSummary(plays: ActivePlay[]): string {
   const { t } = useLingui();
   const playing = formatCount(plays.length);
   const transcoding = plays.filter((p) => playMethod(p.tracks) === "transcode").length;
@@ -147,7 +147,7 @@ function WorkingNow() {
               <ScanLine
                 name={
                   <>
-                    {taskName(task)}
+                    {taskName(task.id)}
                     {step && <span className="text-text-muted">{` · ${step}`}</span>}
                   </>
                 }

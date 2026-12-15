@@ -19,7 +19,7 @@ func (h *identityHandlers) ListUsers(ctx context.Context, _ gen.ListUsersRequest
 
 func (h *identityHandlers) CreateUser(ctx context.Context, req gen.CreateUserRequestObject) (gen.CreateUserResponseObject, error) {
 	b := req.Body
-	nu := users.NewUser{Username: b.Username, Admin: deref(b.Admin), Grants: parseGrants(b.Libraries)}
+	nu := users.NewUser{Username: b.Username, Admin: deref(b.Admin), Grants: parseGrants(b.LibraryAccess)}
 	if b.Limits != nil {
 		nu.Limits = parseLimits(*b.Limits)
 	}
@@ -44,8 +44,8 @@ func (h *identityHandlers) GetUser(ctx context.Context, req gen.GetUserRequestOb
 func (h *identityHandlers) UpdateUser(ctx context.Context, req gen.UpdateUserRequestObject) (gen.UpdateUserResponseObject, error) {
 	b := req.Body
 	c := users.Change{Username: b.Username, Admin: b.Admin, Disabled: b.Disabled}
-	if b.Libraries != nil {
-		c.Grants = ptr(parseGrants(*b.Libraries))
+	if b.LibraryAccess != nil {
+		c.Grants = ptr(parseGrants(*b.LibraryAccess))
 	}
 	if b.Limits != nil {
 		c.Limits = ptr(parseLimits(*b.Limits))
@@ -105,17 +105,17 @@ func (h *identityHandlers) GetCurrentUser(ctx context.Context, _ gen.GetCurrentU
 func (h *identityHandlers) UpdateCurrentUser(ctx context.Context, req gen.UpdateCurrentUserRequestObject) (gen.UpdateCurrentUserResponseObject, error) {
 	b, v := req.Body, callerOf(ctx).viewer
 	var c users.PreferencesChange
-	if b.Libraries != nil {
-		order := make([]users.LibraryChoice, len(*b.Libraries))
-		for i, l := range *b.Libraries {
-			order[i] = users.LibraryChoice{Library: l.ID, Pinned: l.Pinned}
+	if b.LibraryLayout != nil {
+		order := make([]users.LibraryChoice, len(*b.LibraryLayout))
+		for i, l := range *b.LibraryLayout {
+			order[i] = users.LibraryChoice{Library: l.LibraryID, Pinned: l.Pinned}
 		}
 		c.Libraries = &order
 	}
 	if p := b.Playback; p != nil {
 		c.Playback = &users.PlaybackChange{
 			AudioLanguage: p.AudioLanguage, SubtitleLanguage: p.SubtitleLanguage, SubtitleMode: (*string)(p.SubtitleMode),
-			RememberTracks: p.RememberTracks, AutoplayNext: p.AutoplayNext, BookSpeed: p.BookSpeed,
+			RememberTracks: p.RememberSeriesTracks, AutoplayNext: p.AutoplayNext, BookSpeed: p.BookSpeed,
 		}
 	}
 	if err := h.users.EditPreferences(ctx, v, c); err != nil {
@@ -131,7 +131,7 @@ func (h *identityHandlers) UpdateCurrentUser(ctx context.Context, req gen.Update
 func user(u users.User) gen.User {
 	return gen.User{
 		ID: u.ID, Username: u.Username, Admin: u.Admin, Disabled: u.Disabled, OnlyAdmin: u.OnlyAdmin, CreatedAt: u.Created.UTC(),
-		Libraries: libraryAccess(u.Grants), Limits: userLimits(u.Limits),
+		LibraryAccess: libraryAccess(u.Grants), Limits: userLimits(u.Limits),
 		Parental: gen.ParentalControls{MaxAge: u.Parental.Ceiling, BlockUnrated: u.Parental.BlockUnrated},
 	}
 }
@@ -144,7 +144,7 @@ func (h *identityHandlers) currentUser(u users.User) gen.CurrentUser {
 	limits.RemoteQualityCap = playback.RemoteCap(u, h.settings.Get().RemoteQualityCap)
 	return gen.CurrentUser{ID: u.ID, Username: u.Username, Admin: u.Admin, Playback: gen.PlaybackPreferences{
 		AudioLanguage: opt(pb.AudioLanguage), SubtitleLanguage: opt(pb.SubtitleLanguage), SubtitleMode: gen.SubtitleMode(pb.SubtitleMode),
-		RememberTracks: pb.RememberTracks, AutoplayNext: pb.AutoplayNext, BookSpeed: pb.BookSpeed,
+		RememberSeriesTracks: pb.RememberTracks, AutoplayNext: pb.AutoplayNext, BookSpeed: pb.BookSpeed,
 	}, Limits: userLimits(limits)}
 }
 

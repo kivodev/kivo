@@ -141,7 +141,6 @@ namespace KivoApi
     enum LibraryScanState
         idle = "idle"
         scanning = "scanning"
-        unreachable = "unreachable"
     end enum
 
     enum ScanStep
@@ -303,10 +302,10 @@ namespace KivoApi
 
     enum MediaFileStatus
         present = "present"
-        gone = "gone"
+        missing = "missing"
     end enum
 
-    enum TaskName
+    enum TaskId
         scan_libraries = "scan-libraries"
         prune_gone_files = "prune-gone-files"
         refresh_metadata = "refresh-metadata"
@@ -537,6 +536,44 @@ namespace KivoApi
         optional queued as integer
     end interface
 
+    interface ActivePlay
+        id as string
+        workId as string
+        title as string
+        optional work as KivoApi.WorkSummary
+        optional versionId as string
+        userId as string
+        username as string
+        optional clientName as string
+        optional address as string
+        startedAt as string
+        state as KivoApi.PlayState
+        local as boolean
+        positionMs as integer
+        optional durationMs as integer
+        optional bitrateBps as integer or longinteger
+        optional bandwidthBps as integer or longinteger
+        optional device as KivoApi.ClientDevice
+        delivery as KivoApi.PlayDelivery
+        optional videoProcessing as KivoApi.ProcessedOn
+        tracks as KivoApi.PlayTrack[]
+        optional sourceTracks as KivoApi.Track[]
+        optional transcode as KivoApi.TranscodeInfo
+        optional seekToFirstFrameMs as integer[]
+    end interface
+
+    interface ActivePlaySummary
+        id as string
+        workId as string
+        title as string
+        optional clientName as string
+        startedAt as string
+    end interface
+
+    interface ActivePlays
+        items as KivoApi.ActivePlay[]
+    end interface
+
     interface ActivityAdded
         libraryName as string
         work as KivoApi.ActivityWork
@@ -600,7 +637,7 @@ namespace KivoApi
     end interface
 
     interface ActivityTask
-        task as KivoApi.TaskName
+        taskId as KivoApi.TaskId
         optional summary as string
         optional error as string
         failedCount as integer
@@ -662,7 +699,7 @@ namespace KivoApi
         delivery as KivoApi.CapabilityDelivery[]
         optional containers as string[]
         maxChannels as integer
-        optional maxSampleRate as integer
+        optional maxSampleRateHz as integer
         optional maxBitDepth as integer
         optional profiles as string[]
         optional minFrameSamples as integer
@@ -714,14 +751,6 @@ namespace KivoApi
         name as string
         optional position as string
         optional primary as boolean
-    end interface
-
-    interface Capabilities
-        optional file as KivoApi.FileCapabilities
-        optional stream as KivoApi.StreamCapabilities
-        video as KivoApi.VideoEntry[]
-        audio as KivoApi.AudioEntry[]
-        subtitles as KivoApi.SubtitleEntry[]
     end interface
 
     interface CapabilityMismatch
@@ -826,12 +855,7 @@ namespace KivoApi
 
     interface CurrentUserUpdate
         optional playback as KivoApi.PlaybackPreferencesUpdate
-        optional libraries as KivoApi.LibraryChoice[]
-    end interface
-
-    interface DeleteMissingFilesQuery
-        status as string
-        optional libraryId as string
+        optional libraryLayout as KivoApi.LibraryLayoutItem[]
     end interface
 
     interface DeleteOtherSessionsQuery
@@ -842,7 +866,7 @@ namespace KivoApi
         code as string
         secret as string
         expiresAt as string
-        interval as integer
+        pollIntervalSeconds as integer
         linkUrl as string
     end interface
 
@@ -895,18 +919,12 @@ namespace KivoApi
         optional expiresAt as string
     end interface
 
-    interface DownloadAvailability
-        workId as string
-        versionId as string
-        available as boolean
-    end interface
-
     interface DownloadCheck
-        items as KivoApi.DownloadRef[]
+        items as KivoApi.OfflineCopyRef[]
     end interface
 
     interface DownloadCheckResult
-        items as KivoApi.DownloadAvailability[]
+        items as KivoApi.OfflineCopyAvailability[]
     end interface
 
     interface DownloadCreate
@@ -914,8 +932,8 @@ namespace KivoApi
         optional versionId as string
         optional audioTrackId as string
         optional subtitleTrackId as string
-        capabilities as KivoApi.Capabilities
-        optional settings as KivoApi.PlaybackSettings
+        capabilities as KivoApi.PlaybackCapabilities
+        optional settings as KivoApi.PlaySettings
         optional quality as KivoApi.DownloadQuality
     end interface
 
@@ -940,8 +958,8 @@ namespace KivoApi
 
     interface DownloadEstimateRequest
         items as KivoApi.DownloadEstimateItem[]
-        capabilities as KivoApi.Capabilities
-        optional settings as KivoApi.PlaybackSettings
+        capabilities as KivoApi.PlaybackCapabilities
+        optional settings as KivoApi.PlaySettings
     end interface
 
     interface DownloadList
@@ -962,11 +980,6 @@ namespace KivoApi
         optional sizeBytes as integer or longinteger
         optional etag as string
         optional sha256 as string
-    end interface
-
-    interface DownloadRef
-        workId as string
-        versionId as string
     end interface
 
     interface EpisodeInfo
@@ -1016,8 +1029,8 @@ namespace KivoApi
         resultId as string
     end interface
 
-    interface FixMatchRequest
-        matchId as string
+    interface ForgetMissingFilesQuery
+        optional libraryId as string
     end interface
 
     interface GetBandwidthTestQuery
@@ -1045,6 +1058,23 @@ namespace KivoApi
         optional allHidden as boolean
     end interface
 
+    interface HomeLayout
+        items as KivoApi.HomeLayoutRow[]
+    end interface
+
+    interface HomeLayoutRow
+        id as string
+        kind as KivoApi.HomeRowKind
+        optional library as KivoApi.LibraryRef
+        optional list as KivoApi.ListRef
+        shown as boolean
+        optional broken as boolean
+    end interface
+
+    interface HomeLayoutUpdate
+        items as KivoApi.HomeRowChange[]
+    end interface
+
     interface HomeRow
         id as string
         kind as KivoApi.HomeRowKind
@@ -1054,25 +1084,8 @@ namespace KivoApi
     end interface
 
     interface HomeRowChange
-        id as string
+        rowId as string
         shown as boolean
-    end interface
-
-    interface HomeRowInfo
-        id as string
-        kind as KivoApi.HomeRowKind
-        optional library as KivoApi.LibraryRef
-        optional list as KivoApi.ListRef
-        shown as boolean
-        optional broken as boolean
-    end interface
-
-    interface HomeRowInfoList
-        items as KivoApi.HomeRowInfo[]
-    end interface
-
-    interface HomeRowsUpdate
-        items as KivoApi.HomeRowChange[]
     end interface
 
     interface ImageRef
@@ -1084,7 +1097,7 @@ namespace KivoApi
 
     interface Invite
         id as string
-        libraries as KivoApi.LibraryAccess
+        libraryAccess as KivoApi.LibraryAccess
         limits as KivoApi.UserLimits
         createdAt as string
         expiresAt as string
@@ -1092,7 +1105,7 @@ namespace KivoApi
     end interface
 
     interface InviteCreate
-        libraries as KivoApi.LibraryAccess
+        libraryAccess as KivoApi.LibraryAccess
         optional limits as KivoApi.UserLimits
         expiresAt as string
     end interface
@@ -1139,11 +1152,6 @@ namespace KivoApi
         libraryIds as string[]
     end interface
 
-    interface LibraryChoice
-        id as string
-        pinned as boolean
-    end interface
-
     interface LibraryCreate
         name as string
         kind as KivoApi.LibraryKind
@@ -1162,6 +1170,11 @@ namespace KivoApi
         path as string
         reachable as boolean
         optional lastScanAt as string
+    end interface
+
+    interface LibraryLayoutItem
+        libraryId as string
+        pinned as boolean
     end interface
 
     interface LibraryList
@@ -1192,10 +1205,21 @@ namespace KivoApi
         optional contentRatingCountry as string
     end interface
 
+    interface LinkedTrailer
+        id as string
+        title as string
+        url as string
+        optional image as KivoApi.ImageRef
+    end interface
+
     interface ListActivityQuery
         optional group as KivoApi.ActivityGroup
         optional after as string
         optional limit as integer
+    end interface
+
+    interface ListArtworkChoicesQuery
+        optional type as KivoApi.ArtworkType
     end interface
 
     interface ListContentRatingsQuery
@@ -1204,27 +1228,16 @@ namespace KivoApi
 
     interface ListCreate
         name as string
-        optional smart as KivoApi.SmartQuery
+        optional smart as KivoApi.SmartListRulesInput
     end interface
 
-    interface ListCurrentUserPlayEventsQuery
+    interface ListCurrentUserPlaybackHistoryQuery
         optional after as string
         optional limit as integer
     end interface
 
     interface ListDirectoriesQuery
         optional path as string
-    end interface
-
-    interface ListFileSubtitleResultsQuery
-        optional language as string[]
-    end interface
-
-    interface ListFilesQuery
-        status as string
-        optional libraryId as string
-        optional after as string
-        optional limit as integer
     end interface
 
     interface ListLibraryAuthorsQuery
@@ -1242,13 +1255,6 @@ namespace KivoApi
         optional limit as integer
     end interface
 
-    interface ListListWorksQuery
-        optional kind as KivoApi.WorkKind[]
-        optional sort as KivoApi.ListSort
-        optional offset as integer
-        optional limit as integer
-    end interface
-
     interface ListListsQuery
         optional previews as boolean
     end interface
@@ -1260,12 +1266,20 @@ namespace KivoApi
         optional limit as integer
     end interface
 
-    interface ListMove
-        workIds as string[]
-        optional after as string
+    interface ListMatchCandidatesQuery
+        optional query as string
+        optional year as integer
+        optional author as string
+        optional provider as KivoApi.ExternalProvider
     end interface
 
-    interface ListPlayEventsQuery
+    interface ListMissingFilesQuery
+        optional libraryId as string
+        optional after as string
+        optional limit as integer
+    end interface
+
+    interface ListPlaybackHistoryQuery
         optional userId as string
         optional after as string
         optional limit as integer
@@ -1277,13 +1291,18 @@ namespace KivoApi
         kind as KivoApi.ListKind
     end interface
 
+    interface ListReorder
+        workIds as string[]
+        optional afterWorkId as string
+    end interface
+
     interface ListSessionsQuery
         optional userId as string
     end interface
 
     interface ListUpdate
         optional name as string
-        optional smart as KivoApi.SmartQuery
+        optional smart as KivoApi.SmartListRulesInput
         optional sort as KivoApi.ListSort
     end interface
 
@@ -1291,21 +1310,17 @@ namespace KivoApi
         workId as string
     end interface
 
-    interface ListWorkArtworkQuery
-        optional type as KivoApi.ArtworkType
-    end interface
-
     interface ListWorkFieldValuesQuery
         optional q as string
-        optional library as string
+        optional libraryId as string
         optional ids as string[]
     end interface
 
-    interface ListWorkMatchesQuery
-        optional query as string
-        optional year as integer
-        optional author as string
-        optional provider as KivoApi.ExternalProvider
+    interface ListWorksInListQuery
+        optional kind as KivoApi.WorkKind[]
+        optional sort as KivoApi.ListSort
+        optional offset as integer
+        optional limit as integer
     end interface
 
     interface LogAttr
@@ -1335,7 +1350,7 @@ namespace KivoApi
         optional final as boolean
     end interface
 
-    interface Match
+    interface MatchCandidate
         id as string
         provider as KivoApi.ExternalProvider
         kind as KivoApi.MatchKind
@@ -1351,7 +1366,11 @@ namespace KivoApi
     end interface
 
     interface MatchList
-        items as KivoApi.Match[]
+        items as KivoApi.MatchCandidate[]
+    end interface
+
+    interface MatchSelection
+        matchId as string
     end interface
 
     interface MediaFile
@@ -1360,7 +1379,7 @@ namespace KivoApi
         path as string
         sizeBytes as integer or longinteger
         status as KivoApi.MediaFileStatus
-        optional goneAt as string
+        optional missingSince as string
         optional versionId as string
         optional part as integer
         optional title as string
@@ -1383,7 +1402,7 @@ namespace KivoApi
 
     interface MovieInfo
         optional edition as string
-        optional trailers as KivoApi.Trailer[]
+        optional trailers as KivoApi.LinkedTrailer[]
     end interface
 
     interface NameUpdate
@@ -1393,6 +1412,23 @@ namespace KivoApi
     interface NewRelease
         version as string
         url as string
+    end interface
+
+    interface OfflineCopyAvailability
+        workId as string
+        versionId as string
+        available as boolean
+    end interface
+
+    interface OfflineCopyRef
+        workId as string
+        versionId as string
+    end interface
+
+    interface OfflineProgress
+        positionMs as integer
+        playedAt as string
+        versionId as string
     end interface
 
     interface ParentalControls
@@ -1441,72 +1477,44 @@ namespace KivoApi
         optional letters as KivoApi.LetterStart[]
     end interface
 
-    interface Play
-        id as string
-        workId as string
-        title as string
-        optional work as KivoApi.WorkSummary
-        optional versionId as string
-        userId as string
-        username as string
-        optional clientName as string
-        optional address as string
-        startedAt as string
-        state as KivoApi.PlayState
-        local as boolean
-        positionMs as integer
-        optional durationMs as integer
-        optional bitrateBps as integer or longinteger
-        optional bandwidthBps as integer or longinteger
-        optional device as KivoApi.ClientDevice
-        delivery as KivoApi.PlayDelivery
-        optional videoProcessing as KivoApi.ProcessedOn
-        tracks as KivoApi.PlayTrack[]
-        optional sourceTracks as KivoApi.Track[]
-        optional transcode as KivoApi.TranscodeInfo
-        optional seekToFirstFrameMs as integer[]
-    end interface
-
     interface PlayCreate
         workId as string
         optional versionId as string
         optional positionMs as integer
         optional audioTrackId as string
         optional subtitleTrackId as string
-        capabilities as KivoApi.Capabilities
-        optional settings as KivoApi.PlaybackSettings
+        optional saveForSeries as string[]
+        capabilities as KivoApi.PlaybackCapabilities
+        optional settings as KivoApi.PlaySettings
         optional dialogueBoost as boolean
     end interface
 
-    interface PlayEvent
-        id as string
-        work as KivoApi.WorkSummary
-        userId as string
-        username as string
-        startedAt as string
-        positionMs as integer
-        completed as boolean
-    end interface
-
-    interface PlayEventFeed
-        items as KivoApi.PlayEvent[]
-        optional next as string
-        optional total as integer
-    end interface
-
-    interface PlayFallback
+    interface PlayFallbackRequest
         positionMs as integer
         code as KivoApi.PlayerErrorCode
         optional detail as string
     end interface
 
-    interface PlayList
-        items as KivoApi.Play[]
+    interface PlayHeartbeat
+        optional saveForSeries as string[]
+        positionMs as integer
+        state as KivoApi.PlayState
+        optional seekToFirstFrameMs as integer
+        optional bandwidthBps as integer or longinteger
+        optional subtitleTrackId as string
+        optional audioTrackId as string
     end interface
 
     interface PlayPart
         durationMs as integer
         optional url as string
+    end interface
+
+    interface PlaySettings
+        optional localQuality as KivoApi.QualityRequest
+        optional remoteQuality as KivoApi.QualityRequest
+        optional directPlay as boolean
+        optional burnSubtitles as boolean
     end interface
 
     interface PlayStarted
@@ -1517,7 +1525,7 @@ namespace KivoApi
         durationMs as integer
         local as boolean
         optional bitrateBps as integer or longinteger
-        optional limitBps as integer or longinteger
+        optional bitrateLimitBps as integer or longinteger
         delivery as KivoApi.PlayDelivery
         url as string
         tracks as KivoApi.PlayTrack[]
@@ -1536,14 +1544,6 @@ namespace KivoApi
         optional detail as string
     end interface
 
-    interface PlaySummary
-        id as string
-        workId as string
-        title as string
-        optional clientName as string
-        startedAt as string
-    end interface
-
     interface PlayTrack
         trackId as string
         type as KivoApi.TrackType
@@ -1559,20 +1559,35 @@ namespace KivoApi
         optional fonts as string[]
     end interface
 
-    interface PlayUpdate
+    interface PlaybackCapabilities
+        optional file as KivoApi.FileCapabilities
+        optional stream as KivoApi.StreamCapabilities
+        video as KivoApi.VideoEntry[]
+        audio as KivoApi.AudioEntry[]
+        subtitles as KivoApi.SubtitleEntry[]
+    end interface
+
+    interface PlaybackHistoryEntry
+        id as string
+        work as KivoApi.WorkSummary
+        userId as string
+        username as string
+        startedAt as string
         positionMs as integer
-        state as KivoApi.PlayState
-        optional seekToFirstFrameMs as integer
-        optional bandwidthBps as integer or longinteger
-        optional subtitleTrackId as string
-        optional audioTrackId as string
+        completed as boolean
+    end interface
+
+    interface PlaybackHistoryFeed
+        items as KivoApi.PlaybackHistoryEntry[]
+        optional next as string
+        optional total as integer
     end interface
 
     interface PlaybackPreferences
         optional audioLanguage as string
         optional subtitleLanguage as string
         subtitleMode as KivoApi.SubtitleMode
-        rememberTracks as boolean
+        rememberSeriesTracks as boolean
         autoplayNext as boolean
         bookSpeed as integer or float or double
     end interface
@@ -1581,16 +1596,13 @@ namespace KivoApi
         optional audioLanguage as string
         optional subtitleLanguage as string
         optional subtitleMode as KivoApi.SubtitleMode
-        optional rememberTracks as boolean
+        optional rememberSeriesTracks as boolean
         optional autoplayNext as boolean
         optional bookSpeed as integer or float or double
     end interface
 
-    interface PlaybackSettings
-        optional localQuality as KivoApi.QualityRequest
-        optional remoteQuality as KivoApi.QualityRequest
-        optional directPlay as boolean
-        optional burnSubtitles as boolean
+    interface PlayedUpdate
+        played as boolean
     end interface
 
     interface PreviewManifest
@@ -1619,7 +1631,7 @@ namespace KivoApi
         optional mismatch as KivoApi.CapabilityMismatch
         optional retryAfterSeconds as integer
         optional errors as KivoApi.FieldError[]
-        optional plays as KivoApi.PlaySummary[]
+        optional plays as KivoApi.ActivePlaySummary[]
         optional message as string
         optional resetsAt as string
     end interface
@@ -1659,18 +1671,22 @@ namespace KivoApi
     end interface
 
     interface ScanRequest
-        optional full as boolean
+        optional rescanUnchangedDirectories as boolean
+    end interface
+
+    interface SearchCatalogQuery
+        q as string
+        optional limit as integer
+    end interface
+
+    interface SearchFileSubtitlesQuery
+        optional language as string[]
     end interface
 
     interface SearchResults
         works as KivoApi.WorkSummary[]
         people as KivoApi.PersonSummary[]
         collections as KivoApi.CollectionSummary[]
-    end interface
-
-    interface SearchWorksQuery
-        q as string
-        optional limit as integer
     end interface
 
     interface SeasonInfo
@@ -1688,7 +1704,12 @@ namespace KivoApi
         optional lastAirYear as integer
         optional ordering as string
         optional nextUp as KivoApi.WorkSummary
-        optional trailers as KivoApi.Trailer[]
+        optional trailers as KivoApi.LinkedTrailer[]
+    end interface
+
+    interface SeriesTrackPreferencesUpdate
+        optional audioTrackId as string
+        optional subtitleTrackId as string
     end interface
 
     interface ServerInfo
@@ -1708,6 +1729,49 @@ namespace KivoApi
         signature as string
         host as string
         local as boolean
+    end interface
+
+    interface ServerSettings
+        serverName as string
+        metadataLanguage as string
+        contentRatingCountry as string
+        openSubtitlesKey as string
+        openSubtitlesUsername as string
+        openSubtitlesPasswordSet as boolean
+        optional openSubtitlesRefused as string
+        fileWatching as boolean
+        rescanEveryMinutes as integer
+        playedThreshold as integer or float or double
+        localNetworks as string[]
+        accelerator as string
+        videoTranscodeLimit as integer
+        maintenanceStartHour as integer
+        maintenanceEndHour as integer
+        previewsAtOnce as integer
+        markersAtOnce as integer
+        publicUrl as string
+        remoteQualityCapBps as integer or longinteger
+    end interface
+
+    interface ServerSettingsUpdate
+        optional serverName as string
+        optional metadataLanguage as string
+        optional contentRatingCountry as string
+        optional playedThreshold as integer or float or double
+        optional openSubtitlesKey as string
+        optional openSubtitlesUsername as string
+        optional openSubtitlesPassword as string
+        optional fileWatching as boolean
+        optional rescanEveryMinutes as integer
+        optional localNetworks as string[]
+        optional accelerator as string
+        optional videoTranscodeLimit as integer
+        optional maintenanceStartHour as integer
+        optional maintenanceEndHour as integer
+        optional previewsAtOnce as integer
+        optional markersAtOnce as integer
+        optional publicUrl as string
+        optional remoteQualityCapBps as integer or longinteger
     end interface
 
     interface Session
@@ -1738,55 +1802,17 @@ namespace KivoApi
         name as string
     end interface
 
-    interface Settings
-        serverName as string
-        metadataLanguage as string
-        contentRatingCountry as string
-        openSubtitlesKey as string
-        openSubtitlesUsername as string
-        openSubtitlesPasswordSet as boolean
-        optional openSubtitlesRefused as string
-        fileWatching as boolean
-        rescanEveryMinutes as integer
-        playedThreshold as integer or float or double
-        localNetworks as string[]
-        accelerator as string
-        videoTranscodeLimit as integer
-        maintenanceStartHour as integer
-        maintenanceEndHour as integer
-        previewsAtOnce as integer
-        markersAtOnce as integer
-        publicUrl as string
-        remoteQualityCapBps as integer or longinteger
-    end interface
-
-    interface SettingsUpdate
-        optional serverName as string
-        optional metadataLanguage as string
-        optional contentRatingCountry as string
-        optional playedThreshold as integer or float or double
-        optional openSubtitlesKey as string
-        optional openSubtitlesUsername as string
-        optional openSubtitlesPassword as string
-        optional fileWatching as boolean
-        optional rescanEveryMinutes as integer
-        optional localNetworks as string[]
-        optional accelerator as string
-        optional videoTranscodeLimit as integer
-        optional maintenanceStartHour as integer
-        optional maintenanceEndHour as integer
-        optional previewsAtOnce as integer
-        optional markersAtOnce as integer
-        optional publicUrl as string
-        optional remoteQualityCapBps as integer or longinteger
-    end interface
-
     interface SetupState
         required as boolean
         serverName as string
     end interface
 
-    interface SmartQuery
+    interface SmartListRules
+        query as KivoApi.WorkQuery
+        optional errors as KivoApi.FieldError[]
+    end interface
+
+    interface SmartListRulesInput
         query as KivoApi.WorkQuery
     end interface
 
@@ -1834,9 +1860,9 @@ namespace KivoApi
     end interface
 
     interface Task
-        id as KivoApi.TaskName
+        id as KivoApi.TaskId
         section as KivoApi.TaskSection
-        optional lastRun as KivoApi.TaskRun
+        optional lastRun as KivoApi.TaskRunSummary
         nightly as boolean
         optional everyMinutes as integer
         optional nextRunAt as string
@@ -1844,15 +1870,6 @@ namespace KivoApi
         pendingCount as integer
         optional failedCount as integer
         running as boolean
-        stoppable as boolean
-    end interface
-
-    interface TaskActivity
-        id as KivoApi.TaskName
-        count as integer
-        optional libraryId as string
-        optional libraryName as string
-        progress as KivoApi.TaskProgress
         stoppable as boolean
     end interface
 
@@ -1867,9 +1884,9 @@ namespace KivoApi
         items as KivoApi.TaskFailure[]
     end interface
 
-    interface TaskList
+    interface TaskOverview
         scheduled as KivoApi.Task[]
-        onDemand as KivoApi.TaskActivity[]
+        onDemand as KivoApi.TaskRequestGroup[]
     end interface
 
     interface TaskProgress
@@ -1878,11 +1895,20 @@ namespace KivoApi
         total as integer
     end interface
 
+    interface TaskRequestGroup
+        taskId as KivoApi.TaskId
+        itemCount as integer
+        optional libraryId as string
+        optional libraryName as string
+        progress as KivoApi.TaskProgress
+        stoppable as boolean
+    end interface
+
     interface TaskRetry
         optional itemIds as string[]
     end interface
 
-    interface TaskRun
+    interface TaskRunSummary
         finishedAt as string
         optional summary as string
         optional error as string
@@ -1914,18 +1940,6 @@ namespace KivoApi
         optional encoder as string
     end interface
 
-    interface TracksUpdate
-        optional audioTrackId as string
-        optional subtitleTrackId as string
-    end interface
-
-    interface Trailer
-        id as string
-        title as string
-        url as string
-        optional image as KivoApi.ImageRef
-    end interface
-
     interface TranscodeInfo
         optional state as KivoApi.TranscodeState
         optional encodedMs as integer
@@ -1941,7 +1955,7 @@ namespace KivoApi
         admin as boolean
         disabled as boolean
         onlyAdmin as boolean
-        libraries as KivoApi.LibraryAccess
+        libraryAccess as KivoApi.LibraryAccess
         limits as KivoApi.UserLimits
         parental as KivoApi.ParentalControls
         createdAt as string
@@ -1951,13 +1965,13 @@ namespace KivoApi
         username as string
         password as string
         optional admin as boolean
-        libraries as KivoApi.LibraryAccess
+        libraryAccess as KivoApi.LibraryAccess
         optional limits as KivoApi.UserLimits
         optional parental as KivoApi.ParentalControls
     end interface
 
     interface UserLimits
-        optional maxStreams as integer
+        optional maxConcurrentPlays as integer
         optional remoteQualityCapBps as integer or longinteger
     end interface
 
@@ -1965,25 +1979,11 @@ namespace KivoApi
         items as KivoApi.User[]
     end interface
 
-    interface UserState
-        played as boolean
-        optional positionMs as integer
-        optional versionId as string
-        optional lastPlayedAt as string
-    end interface
-
-    interface UserStateUpdate
-        optional played as boolean
-        optional positionMs as integer
-        optional playedAt as string
-        optional versionId as string
-    end interface
-
     interface UserUpdate
         optional username as string
         optional admin as boolean
         optional disabled as boolean
-        optional libraries as KivoApi.LibraryAccess
+        optional libraryAccess as KivoApi.LibraryAccess
         optional limits as KivoApi.UserLimits
         optional parental as KivoApi.ParentalControls
     end interface
@@ -2003,8 +2003,6 @@ namespace KivoApi
         tracks as KivoApi.Track[]
         optional audioTrackId as string
         optional subtitleTrackId as string
-        optional defaultAudioTrackId as string
-        optional defaultSubtitleTrackId as string
         workIds as string[]
         name as string
         optional chapterCount as integer
@@ -2061,7 +2059,7 @@ namespace KivoApi
         matchState as KivoApi.MatchState
         available as boolean
         images as KivoApi.WorkImages
-        optional userState as KivoApi.UserState
+        optional userState as KivoApi.WorkUserState
         optional movie as KivoApi.MovieInfo
         optional series as KivoApi.SeriesInfo
         optional season as KivoApi.SeasonInfo
@@ -2078,8 +2076,8 @@ namespace KivoApi
         credits as KivoApi.Credit[]
         externalIds as KivoApi.ExternalId[]
         versions as KivoApi.Version[]
-        optional remembersTracks as boolean
-        optional tracksRemembered as boolean
+        optional rememberSeriesTracks as boolean
+        optional savedSeriesTracks as string[]
         extras as KivoApi.WorkSummary[]
         collections as KivoApi.CollectionSummary[]
         optional similar as KivoApi.WorkSummary[]
@@ -2130,18 +2128,13 @@ namespace KivoApi
         kind as KivoApi.ListKind
         builtIn as boolean
         optional workCount as integer
-        optional smart as KivoApi.WorkListSmart
-        optional items as KivoApi.WorkSummary[]
+        optional smart as KivoApi.SmartListRules
+        optional previewWorks as KivoApi.WorkSummary[]
         optional sort as KivoApi.ListSort
     end interface
 
-    interface WorkListList
+    interface WorkLists
         items as KivoApi.WorkList[]
-    end interface
-
-    interface WorkListSmart
-        query as KivoApi.WorkQuery
-        optional errors as KivoApi.FieldError[]
     end interface
 
     interface WorkQuery
@@ -2154,7 +2147,7 @@ namespace KivoApi
 
     interface WorkQueryRequest
         query as KivoApi.WorkQuery
-        optional library as string
+        optional libraryId as string
         optional unmatched as boolean
         optional offset as integer
         optional limit as integer
@@ -2173,7 +2166,7 @@ namespace KivoApi
         matchState as KivoApi.MatchState
         available as boolean
         images as KivoApi.WorkImages
-        optional userState as KivoApi.UserState
+        optional userState as KivoApi.WorkUserState
         optional movie as KivoApi.MovieInfo
         optional series as KivoApi.SeriesInfo
         optional season as KivoApi.SeasonInfo
@@ -2224,6 +2217,13 @@ namespace KivoApi
 
     interface WorkUpdateSeries
         optional ordering as string
+    end interface
+
+    interface WorkUserState
+        played as boolean
+        optional positionMs as integer
+        optional versionId as string
+        optional lastPlayedAt as string
     end interface
 
     interface WorksUpdate

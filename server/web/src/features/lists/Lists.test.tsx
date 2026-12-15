@@ -172,7 +172,7 @@ describe("A list's page", () => {
     await waitFor(() => expect(sent("POST", `/lists/${mockIds.myList}/move`)).toHaveLength(1));
     expect(sent("POST", `/lists/${mockIds.myList}/move`)[0]?.body).toEqual({
       workIds: [mockIds.dune],
-      after: mockIds.expanse,
+      afterWorkId: mockIds.expanse,
     });
     await waitFor(() => expect(rows()).toEqual(["The Expanse2015", "Dune2021"]));
 

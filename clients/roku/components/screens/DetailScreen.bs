@@ -50,7 +50,7 @@ sub init()
     m.cardMenu.ObserveField("changed", "load")
     m.cardMenu.ObserveField("problem", "onCardMenuProblem")
     m.cardMenu.ObserveField("closed", "onCardMenuClosed")
-    ' A movie's picks, which apply to its next play only.
+    ' Keep the exact track for this play. A series remembers only language and kind.
     m.choice = {}
     m.tasks = {}
     ' The built-in Watchlist supplies the title menu action.
@@ -426,12 +426,15 @@ sub playWork(fromStart as boolean)
     target = playTarget(shownWork())
     if target = invalid then return
     params = { id: target.id, fromStart: fromStart }
-    if target.id = shownWork().id then params.Append(m.choice)
+    if target.id = shownWork().id
+        params.Append(m.choice)
+        m.choice = {}
+    end if
     m.top.navigate = { screen: "PlayerScreen", params: params }
 end sub
 
 sub setPlayed(value as boolean)
-    m.tasks.mark = Kivo.send(KivoApi.updateWorkUserState(shownWork().id, { played: value }), "onMarked")
+    m.tasks.mark = Kivo.send(KivoApi.setPlayed(shownWork().id, { played: value }), "onMarked")
 end sub
 
 sub onMarked(event as object)
@@ -447,12 +450,12 @@ end sub
 function picksTracks(work as KivoApi.WorkDetail) as boolean
     v = KivoTracks.version(work, chosenVersion())
     if v = invalid then return false
-    return KivoTracks.tracksOf(v, "audio").Count() > 1 or KivoTracks.tracksOf(v, "subtitle").Count() > 0 or work.versions.Count() > 1
+    return savedTrack("audio") or savedTrack("subtitle") or KivoTracks.tracksOf(v, "audio").Count() > 1 or KivoTracks.tracksOf(v, "subtitle").Count() > 0 or work.versions.Count() > 1
 end function
 
 ' Whether a pick here is remembered for the series rather than for the next play.
 function remembers() as boolean
-    return shownWork().remembersTracks = true
+    return shownWork().rememberSeriesTracks = true
 end function
 
 function chosenVersion() as string
@@ -464,7 +467,7 @@ end function
 sub openMenu()
     v = KivoTracks.version(shownWork(), chosenVersion())
     items = []
-    if KivoTracks.tracksOf(v, "audio").Count() > 0
+    if KivoTracks.tracksOf(v, "audio").Count() > 0 or savedTrack("audio")
         items.Push({ id: "audio", label: "Audio: " + KivoTracks.name(v, startsWith(v, "audio")) })
     end if
     subtitle = KivoTracks.name(v, startsWith(v, "subtitle"))
@@ -475,10 +478,10 @@ sub openMenu()
 end sub
 
 ' The track of [kind] a play of version [v] starts with: the pick made
-' here for a movie, else the server's (which follows the series' choice).
+' here, else the server's (which follows the series' choice).
 function startsWith(v as object, kind as string) as dynamic
     key = kind + "TrackId"
-    if not remembers() and m.choice[key] <> invalid then return m.choice[key]
+    if m.choice[key] <> invalid then return m.choice[key]
     return v[key]
 end function
 
@@ -486,8 +489,8 @@ sub showMenu(page as string, title as string, items as object, checked as string
     m.menuPage = page
     m.menu.title = title
     m.menu.note = ""
-    if page <> "version" and page <> "season" and remembers()
-        if shownWork().tracksRemembered = true
+    if (page = "audio" or page = "subtitle") and remembers()
+        if savedTrack(page)
             m.menu.note = "Remembered for this show"
         else
             m.menu.note = "A pick here is kept for the whole show."
@@ -517,7 +520,7 @@ sub onMenuChosen()
         if id = "version"
             showMenu("version", "Version", KivoTracks.versionItems(shownWork()), v.id)
         else
-            showMenu(id, menuTitle(id), KivoTracks.items(v, id, automaticOf(v, id)), checkedOf(v, id))
+            showMenu(id, menuTitle(id), KivoTracks.items(v, id, savedTrack(id)), checkedOf(v, id))
         end if
         return
     end if
@@ -529,17 +532,18 @@ sub onMenuChosen()
         return
     end if
     key = page + "TrackId"
-    if remembers()
-        body = {}
-        body[key] = id
-        m.tasks.tracks = Kivo.send(KivoApi.updateWorkTracks(shownWork().id, body), "onTracks")
-        m.tasks.tracks.AddFields({ page: page })
-        return
-    end if
+    if m.tasks.tracks <> invalid then return
     if id = KivoTracks.automatic
         m.choice.Delete(key)
     else
         m.choice[key] = id
+    end if
+    if remembers()
+        body = {}
+        body[key] = id
+        m.tasks.tracks = Kivo.send(KivoApi.updateSeriesTrackPreferences(shownWork().id, body), "onTracks")
+        m.tasks.tracks.AddFields({ page: page })
+        return
     end if
     openMenu()
 end sub
@@ -549,26 +553,22 @@ function menuTitle(kind as string) as string
     return "Subtitles"
 end function
 
-' The track "Default" stands for: without the series' choice for an
-' episode that remembers tracks, else the server's own.
-function automaticOf(v as object, kind as string) as dynamic
-    if kind = "audio"
-        if remembers() then return v.defaultAudioTrackId
-        return v.audioTrackId
-    end if
-    if remembers() then return v.defaultSubtitleTrackId
-    return v.subtitleTrackId
+function savedTrack(kind as string) as boolean
+    saved = shownWork().savedSeriesTracks
+    if saved = invalid then return false
+    for each entry in saved
+        if entry = kind then return true
+    end for
+    return false
 end function
 
-' The item checked: the series' choice or this page's pick, else Default.
 function checkedOf(v as object, kind as string) as string
     key = kind + "TrackId"
-    if remembers()
-        if shownWork().tracksRemembered <> true then return KivoTracks.automatic
-        if v[key] = invalid then return KivoTracks.off
-        return v[key]
-    end if
     if m.choice[key] <> invalid then return m.choice[key]
+    if savedTrack(kind)
+        if v[key] <> invalid then return v[key]
+        if kind = "subtitle" then return KivoTracks.off
+    end if
     return KivoTracks.automatic
 end function
 
@@ -576,14 +576,15 @@ end function
 sub onTracks(event as object)
     if m.tasks.tracks = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.tracks) then return
     response = event.GetData()
-    answer = KivoApi.updateWorkTracksAnswer(response)
+    answer = KivoApi.updateSeriesTrackPreferencesAnswer(response)
     m.tasks.tracks = invalid
     if response.code = 200
         m.work = answer
         show(shownWork())
     else if response.code = 409
         ' Remembering was turned off meanwhile: the pick is for the next play.
-        m.work.remembersTracks = false
+        m.work.rememberSeriesTracks = false
+        m.work.savedSeriesTracks = []
     else
         m.problem.text = KivoDisplay.problem(response)
     end if
@@ -643,9 +644,9 @@ sub onMoreChosen(id as string)
     closeMenu()
     if id = "watchlist"
         if onMyList(shownWork())
-            m.tasks.mark = Kivo.send(KivoApi.removeListWork(m.myListId, shownWork().id), "onMarked")
+            m.tasks.mark = Kivo.send(KivoApi.removeWorkFromList(m.myListId, shownWork().id), "onMarked")
         else
-            m.tasks.mark = Kivo.send(KivoApi.addListWork(m.myListId, { workId: shownWork().id }), "onMarked")
+            m.tasks.mark = Kivo.send(KivoApi.addWorkToList(m.myListId, { workId: shownWork().id }), "onMarked")
         end if
         return
     end if

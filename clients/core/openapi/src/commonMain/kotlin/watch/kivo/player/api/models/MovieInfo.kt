@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.LinkedTrailer
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -43,7 +43,7 @@ data class MovieInfo (
     @SerialName(value = "edition") val edition: kotlin.String? = null,
 
     /* Detail only. The movie's trailers on YouTube, best first; absent when it has none. */
-    @SerialName(value = "trailers") val trailers: kotlin.collections.List<Trailer>? = null
+    @SerialName(value = "trailers") val trailers: kotlin.collections.List<LinkedTrailer>? = null
 
 ) {
 

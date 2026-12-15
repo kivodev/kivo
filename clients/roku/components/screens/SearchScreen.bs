@@ -56,7 +56,7 @@ sub search()
         KivoStates.empty(m.state, "Type to search every library.", "")
         return
     end if
-    task = Kivo.send(KivoApi.searchWorks({ q: words, limit: 50 }), "onResults")
+    task = Kivo.send(KivoApi.searchCatalog({ q: words, limit: 50 }), "onResults")
     task.AddFields({ generation: m.generation })
     m.task = task
 end sub
@@ -68,7 +68,7 @@ sub onResults(event as object)
     if task.generation <> m.generation then return
     m.task = invalid
     response = event.GetData()
-    answer = KivoApi.searchWorksAnswer(response)
+    answer = KivoApi.searchCatalogAnswer(response)
     if response.code = 401
         m.top.navigate = { signedOut: true }
         return

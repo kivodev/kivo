@@ -1,10 +1,10 @@
 package watch.kivo.player.core.player
 
 import watch.kivo.player.api.ProblemException
-import watch.kivo.player.api.models.Capabilities
-import watch.kivo.player.api.models.PlayFallback
-import watch.kivo.player.api.models.PlaybackSettings
-import watch.kivo.player.api.models.PlayUpdate
+import watch.kivo.player.api.models.PlaybackCapabilities
+import watch.kivo.player.api.models.PlayFallbackRequest
+import watch.kivo.player.api.models.PlaySettings
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayCreate
 import watch.kivo.player.api.models.PlayStop
@@ -45,7 +45,7 @@ internal class PlayController(
     private val plays: PlaySource,
     private val engine: PlayerEngine,
     /** The capability report; with `external` false, without subtitle files. */
-    private val capabilities: suspend (external: Boolean) -> Capabilities,
+    private val capabilities: suspend (external: Boolean) -> PlaybackCapabilities,
     private val scope: CoroutineScope,
     private val canFallBack: Boolean = true,
     private val onEnded: () -> Unit = {},
@@ -99,7 +99,7 @@ internal class PlayController(
      * engine, paused, until the new play's replaces it, so the picture never
      * goes empty between them.
      */
-    fun play(request: PlayRequest, rememberTracks: List<String>? = null, paused: Boolean = false) {
+    fun play(request: PlayRequest, saveForSeries: List<String>? = null, paused: Boolean = false) {
         val generation = end(keepMedia = true)
         stoppedOnExit = false
         startPaused = paused
@@ -122,7 +122,7 @@ internal class PlayController(
                     settings = request.settings(),
                     positionMs = request.positionMs?.toInt(),
                     dialogueBoost = request.dialogueBoost,
-                    rememberTracks = rememberTracks,
+                    saveForSeries = saveForSeries,
                 )
                 val play = plays.start(body)
                 if (generation != this@PlayController.generation) {
@@ -143,14 +143,14 @@ internal class PlayController(
     }
 
     /** Plays the current request again from the current position, with [change] applied, such as another audio track. */
-    fun switchTo(rememberTracks: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest = { it }) {
+    fun switchTo(saveForSeries: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest = { it }) {
         val last = request ?: return
-        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)), rememberTracks)
+        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)), saveForSeries)
     }
 
     /** Plays other tracks from the current position, with [change] applied, on the play's version: a track belongs to one version. */
-    private fun switchTracks(rememberTracks: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest) =
-        switchTo(rememberTracks) { change(it).copy(versionId = current?.versionId ?: it.versionId) }
+    private fun switchTracks(saveForSeries: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest) =
+        switchTo(saveForSeries) { change(it).copy(versionId = current?.versionId ?: it.versionId) }
 
     /** Plays on from the current position with the dialogue boost switched [on], which the server applies to a new play. */
     fun boostDialogue(on: Boolean) = switchTracks { it.copy(dialogueBoost = on) }
@@ -173,7 +173,7 @@ internal class PlayController(
         request = request?.copy(subtitleTrackId = trackId)
         dispatch(PlayerAction.Shown(state.value.audioTrackId, trackId, show))
         if (loaded) engine.showSubtitle(show)
-        beat()
+        beat(saveForSeries = listOf("subtitle"))
     }
 
     /**
@@ -193,7 +193,7 @@ internal class PlayController(
         request = request?.copy(audioTrackId = trackId)
         dispatch(PlayerAction.Shown(trackId, state.value.subtitleTrackId, state.value.subtitle))
         if (loaded) engine.selectAudio(show.index)
-        beat()
+        beat(saveForSeries = listOf("audio"))
     }
 
     /**
@@ -412,7 +412,7 @@ internal class PlayController(
         if (reconnected) return fail("network", failure)
         reconnected = true
         reconnecting = recover(play, PlayerAction.Waiting) { positionMs ->
-            val update = PlayUpdate(
+            val update = PlayHeartbeat(
                 positionMs,
                 if (startPaused) "paused" else "buffering",
                 subtitleTrackId = shownSubtitle,
@@ -429,7 +429,7 @@ internal class PlayController(
         fallbacks++
         // Let this request finish even after a switch so we can stop the replacement.
         recover(play, PlayerAction.Fallback(failure.detail)) { positionMs ->
-            plays.fallback(play.id, PlayFallback(positionMs, failure.code, failure.detail.take(1000)))
+            plays.fallback(play.id, PlayFallbackRequest(positionMs, failure.code, failure.detail.take(1000)))
         }
     }
 
@@ -480,16 +480,17 @@ internal class PlayController(
         play(last.copy(versionId = expired.versionId, positionMs = positionMs), emptyList(), paused)
     }
 
-    private fun beat(state: String? = null, seekToFirstFrameMs: Int? = null) {
+    private fun beat(state: String? = null, seekToFirstFrameMs: Int? = null, saveForSeries: List<String>? = null) {
         val play = current ?: return
         if (!loaded) return
-        val body = PlayUpdate(
+        val body = PlayHeartbeat(
             positionMs = positionMs().toInt(),
             state = state ?: when {
                 engine.paused -> "paused"
                 waiting -> "buffering"
                 else -> "playing"
             },
+            saveForSeries = saveForSeries,
             seekToFirstFrameMs = seekToFirstFrameMs,
             bandwidthBps = engine.bandwidthBps,
             subtitleTrackId = shownSubtitle,
@@ -546,8 +547,8 @@ internal data class PlayRequest(
     val dialogueBoost: Boolean = false,
 ) {
     /** The settings the play request carries: the qualities, when there are any. */
-    fun settings(): PlaybackSettings? =
-        if (localQuality == null && remoteQuality == null) null else PlaybackSettings(localQuality = localQuality, remoteQuality = remoteQuality)
+    fun settings(): PlaySettings? =
+        if (localQuality == null && remoteQuality == null) null else PlaySettings(localQuality = localQuality, remoteQuality = remoteQuality)
 }
 
 private fun isGone(error: Exception) = error is ProblemException && error.status == 404

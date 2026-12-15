@@ -74,9 +74,9 @@ export function LibraryAccessRows({ value, onChange }: { value: LibraryAccess; o
 /** "Up to 2 streams · Remote up to 8 Mb/s", or nothing when there are none. */
 export function useLimitsSummary(): (l: UserLimits) => string {
   const { t } = useLingui();
-  return ({ maxStreams, remoteQualityCapBps }) => {
+  return ({ maxConcurrentPlays, remoteQualityCapBps }) => {
     const parts = [
-      maxStreams ? plural(maxStreams, { one: "Up to # stream", other: "Up to # streams" }) : undefined,
+      maxConcurrentPlays ? plural(maxConcurrentPlays, { one: "Up to # stream", other: "Up to # streams" }) : undefined,
       remoteQualityCapBps ? t`Remote up to ${formatBitrate(remoteQualityCapBps)}` : undefined,
     ];
     return parts.filter(Boolean).join(" · ");
@@ -91,7 +91,7 @@ const noCap = "none";
 export function LimitsRows({ value, onChange }: { value: UserLimits; onChange: (l: UserLimits) => void }) {
   const { t } = useLingui();
   const qualityLadder = useQualityLadder();
-  const streams = useLimitOptions(value.maxStreams);
+  const streams = useLimitOptions(value.maxConcurrentPlays);
   const qualities = [
     { id: noCap, label: t`Server's limit` },
     ...qualityLadder.map((rung) => ({ id: String(rung.bitrateBps), label: formatRung(rung) })),
@@ -101,8 +101,8 @@ export function LimitsRows({ value, onChange }: { value: UserLimits; onChange: (
       <SettingsRow label={<Trans>Simultaneous streams</Trans>}>
         <Select
           options={streams}
-          selected={limitKey(value.maxStreams)}
-          onChange={(id) => onChange(withLimit(value, "maxStreams", limitOf(id)))}
+          selected={limitKey(value.maxConcurrentPlays)}
+          onChange={(id) => onChange(withLimit(value, "maxConcurrentPlays", limitOf(id)))}
         />
       </SettingsRow>
       <SettingsRow label={<Trans>Remote streaming limit</Trans>}>

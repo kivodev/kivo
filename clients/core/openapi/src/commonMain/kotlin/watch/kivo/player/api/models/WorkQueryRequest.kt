@@ -33,7 +33,7 @@ import kotlinx.serialization.encoding.*
  * 
  *
  * @param query 
- * @param library Read the query in this library alone; every library when absent.
+ * @param libraryId Read the query in this library alone; every library when absent.
  * @param unmatched Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false.
  * @param offset 
  * @param limit 
@@ -45,7 +45,7 @@ data class WorkQueryRequest (
     @SerialName(value = "query") @Required val query: WorkQuery,
 
     /* Read the query in this library alone; every library when absent. */
-    @SerialName(value = "library") val library: kotlin.String? = null,
+    @SerialName(value = "libraryId") val libraryId: kotlin.String? = null,
 
     /* Admins only (ignored for others). Only unmatched items, each summary carrying its `path`. Default false. */
     @SerialName(value = "unmatched") val unmatched: kotlin.Boolean? = null,

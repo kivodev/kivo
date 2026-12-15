@@ -15,14 +15,8 @@ sub init()
     m.top.backgroundUri = ""
     m.top.FindNode("ground").color = KivoTokens.Color.bg
     m.stack = m.top.FindNode("stack")
-    if m.global.server = ""
-        show("ServerScreen", {}, true)
-    else if m.global.token = ""
-        show("LinkScreen", {}, true)
-    else
-        show("HomeScreen", {}, true)
-        openDeepLink()
-    end if
+    ' Probe a saved address before sending a token or opening a deep link.
+    show("ServerScreen", { reconnect: m.global.server <> "" }, true)
     m.global.ObserveField("deepLink", "openDeepLink")
 end sub
 
@@ -30,10 +24,11 @@ end sub
 ' player, as Roku's search and home screen expect, or any other work's
 ' page. A link that comes while the app runs goes over Home again.
 sub openDeepLink()
+    if m.stack.GetChildCount() = 0 or m.stack.GetChild(0).subtype() <> "HomeScreen" then return
     link = m.global.deepLink
     if link = invalid or link.contentId = "" or m.global.server = "" or m.global.token = "" then return
     m.global.deepLink = { contentId: "", mediaType: "" }
-    if m.stack.GetChildCount() <> 1 or m.stack.GetChild(0).subtype() <> "HomeScreen" then show("HomeScreen", {}, true)
+    if m.stack.GetChildCount() <> 1 then show("HomeScreen", {}, true)
     playable = { movie: true, episode: true, shortFormVideo: true, special: true }
     if playable[link.mediaType] = true
         show("PlayerScreen", { id: link.contentId }, false)
@@ -87,6 +82,7 @@ sub onNavigate(event as object)
         params = nav.params
         if params = invalid then params = {}
         show(nav.screen, params, nav.replace = true, nav.swap = true)
+        if nav.screen = "HomeScreen" and nav.replace = true then openDeepLink()
     end if
 end sub
 

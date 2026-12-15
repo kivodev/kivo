@@ -1,6 +1,6 @@
-import { fallbackPlay, startPlay, stopPlay, subtitlesOff, updatePlay } from "@/api/playback";
+import { retryPlayWithTranscoding, sendPlayHeartbeat, startPlay, stopPlay, subtitlesOff } from "@/api/playback";
 import { isProblem } from "@/api/problem";
-import type { PlayCreate, PlayStarted, PlayTrack, PlayUpdate, QualityRequest } from "@/api/schemas";
+import type { PlayCreate, PlayHeartbeat, PlayStarted, PlayTrack, QualityRequest } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
 import { lastBandwidth, measureBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
@@ -144,7 +144,7 @@ export class PlayerController {
   /** Starts a play, ending the current one first. A play started paused loads and waits. */
   async play(
     request: PlayRequest,
-    { paused = false, rememberTracks }: { paused?: boolean; rememberTracks?: string[] } = {},
+    { paused = false, saveForSeries }: { paused?: boolean; saveForSeries?: string[] } = {},
   ): Promise<void> {
     this.#suspended = undefined;
     const generation = this.#end();
@@ -172,7 +172,7 @@ export class PlayerController {
       const remoteQuality = withBandwidth(request.remoteQuality, bandwidthBps);
       const body: PlayCreate = {
         workId: request.workId,
-        rememberTracks,
+        saveForSeries,
         capabilities: capabilityReport({ pictureInPicture }),
         settings: { localQuality, remoteQuality },
         // An empty version is the server's pick, as is one left out.
@@ -198,11 +198,11 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes such as another audio track. */
-  #restart(changes: Partial<PlayRequest>, rememberTracks: string[] = []): Promise<void> {
+  #restart(changes: Partial<PlayRequest>, saveForSeries: string[] = []): Promise<void> {
     if (!this.#request) return Promise.resolve();
     return this.play(
       { ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() },
-      { rememberTracks },
+      { saveForSeries },
     );
   }
 
@@ -226,9 +226,9 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes, on the play's version. */
-  #onThisVersion(changes: Partial<PlayRequest>, rememberTracks: string[] = []): Promise<void> {
+  #onThisVersion(changes: Partial<PlayRequest>, saveForSeries: string[] = []): Promise<void> {
     const versionId = this.#play?.versionId ?? this.#request?.versionId;
-    return this.#restart({ ...changes, versionId }, rememberTracks);
+    return this.#restart({ ...changes, versionId }, saveForSeries);
   }
 
   /**
@@ -248,7 +248,7 @@ export class PlayerController {
       this.#subtitleOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, subtitleTrackId: trackId };
       this.#engine?.showSubtitle(delivery === "stream" || delivery === "file" ? trackId : undefined);
-      this.#beat();
+      this.#beat(undefined, { saveForSeries: ["subtitle"] });
       this.#followPictureInPicture();
       return Promise.resolve();
     }
@@ -271,7 +271,7 @@ export class PlayerController {
       this.#audioOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, audioTrackId: trackId };
       this.#engine?.selectAudio?.(trackId);
-      this.#beat();
+      this.#beat(undefined, { saveForSeries: ["audio"] });
       return Promise.resolve();
     }
     return this.#onThisVersion(
@@ -378,7 +378,7 @@ export class PlayerController {
     if (!suspended || !this.#request || this.#play) return;
     void this.play(
       { ...this.#request, positionMs: this.positionMs() },
-      { paused: suspended.paused, rememberTracks: [] },
+      { paused: suspended.paused, saveForSeries: [] },
     );
   }
 
@@ -556,7 +556,7 @@ export class PlayerController {
     try {
       if (failure.code === "networkError") {
         this.#dispatch({ type: "waiting" });
-        await updatePlay(play.id, { positionMs, state: paused ? "paused" : "buffering" });
+        await sendPlayHeartbeat(play.id, { positionMs, state: paused ? "paused" : "buffering" });
         if (generation !== this.#generation) return;
         if (this.#reconnecting || failure.networkRetriesExhausted) {
           return this.#endFailed(failure, positionMs, "network");
@@ -569,7 +569,7 @@ export class PlayerController {
       }
       this.#fallbacks++;
       this.#dispatch({ type: "fallback", detail: failure.detail });
-      const next = await fallbackPlay(play.id, {
+      const next = await retryPlayWithTranscoding(play.id, {
         positionMs,
         code: failure.code,
         detail: failure.detail.slice(0, 1000),
@@ -594,15 +594,15 @@ export class PlayerController {
   #restartExpired(play: PlayStarted, positionMs: number, paused: boolean): void {
     this.#play = undefined;
     if (this.#request) {
-      void this.play({ ...this.#request, versionId: play.versionId, positionMs }, { paused, rememberTracks: [] });
+      void this.play({ ...this.#request, versionId: play.versionId, positionMs }, { paused, saveForSeries: [] });
     }
   }
 
-  #beat(state?: PlayUpdate["state"], extra: Partial<PlayUpdate> = {}): void {
+  #beat(state?: PlayHeartbeat["state"], extra: Partial<PlayHeartbeat> = {}): void {
     const play = this.#play;
     if (!play || !this.#engine) return;
     const bandwidthBps = this.#engine.bandwidthBps();
-    const body: PlayUpdate = {
+    const body: PlayHeartbeat = {
       positionMs: Math.round(this.positionMs()),
       state: state ?? (this.#engine.paused() ? "paused" : this.#waiting ? "buffering" : "playing"),
       bandwidthBps,
@@ -611,7 +611,7 @@ export class PlayerController {
       ...extra,
     };
     const generation = this.#generation;
-    updatePlay(play.id, body).catch((error: unknown) => {
+    sendPlayHeartbeat(play.id, body).catch((error: unknown) => {
       // An unknown play means the server restarted, so start again at the saved position.
       if (isGone(error) && generation === this.#generation) {
         this.#restartExpired(play, body.positionMs, body.state === "paused");

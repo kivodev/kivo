@@ -1,6 +1,6 @@
 package watch.kivo.player.core.session
 
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.display.Display
@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 // Actions return Done and report each failure once to active collectors.
 
 class SessionWorkActionsTest {
-    private val played = UserState(played = true)
+    private val played = WorkUserState(played = true)
 
     private suspend fun TestScope.signedIn(): Pair<Harness, KivoSession> {
         val h = Harness(this)
@@ -47,7 +47,7 @@ class SessionWorkActionsTest {
     @Test
     fun aChangeTheServerMakesIsOkWithWhatItGivesBack() = runTest {
         val (h, session) = signedIn()
-        h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { json(UserState.serializer(), played) }
+        h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { json(WorkUserState.serializer(), played) }
 
         val done = session.workActions.updatePlayed("m1", true)
 
@@ -79,7 +79,7 @@ class SessionWorkActionsTest {
     @Test
     fun aChangeWithNothingToGiveBackIsOkWithUnit() = runTest {
         val (h, session) = signedIn()
-        h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/remove-from-continue") { empty() }
+        h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/dismiss") { empty() }
 
         assertEquals(Done.Ok(Unit), session.workActions.dismissFromContinue("e1"))
     }
@@ -88,7 +88,7 @@ class SessionWorkActionsTest {
     fun aFailedActionIsToldOnceAndOneThatWorksIsntToldAtAll() = runTest {
         val (h, session) = signedIn()
         h.servers.on("home.test", "PATCH", "/api/v1/works/m1/user-state") { problem(HttpStatusCode.NotFound, "notFound") }
-        h.servers.on("home.test", "PATCH", "/api/v1/works/m2/user-state") { json(UserState.serializer(), played) }
+        h.servers.on("home.test", "PATCH", "/api/v1/works/m2/user-state") { json(WorkUserState.serializer(), played) }
         h.servers.on("home.test", "POST", "/api/v1/lists/my/works") { throw IOException("no route to host") }
         val told = CopyOnWriteArrayList<RequestProblem>()
         val listening = launch(start = CoroutineStart.UNDISPATCHED) { session.workActions.problems.collect { told += it } }
@@ -113,11 +113,11 @@ class SessionWorkActionsTest {
     fun aFailedActionWithNoOneListeningIsntToldLater() = runTest {
         val (h, session) = signedIn()
         val answered = CompletableDeferred<Unit>()
-        h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/remove-from-continue") {
+        h.servers.on("home.test", "POST", "/api/v1/works/e1/user-state/dismiss") {
             answered.complete(Unit)
             problem(HttpStatusCode.NotFound, "notFound")
         }
-        session.workActions.removeFromContinue("e1")
+        session.workActions.dismissResumeItem("e1")
         answered.await()
         withContext(Dispatchers.Default) { delay(100) }
 

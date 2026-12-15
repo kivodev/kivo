@@ -192,8 +192,8 @@ func letterStarts(letters []query.Letter) *[]gen.LetterStart {
 	return &out
 }
 
-func userState(st query.Userstate) gen.UserState {
-	return gen.UserState{
+func userState(st query.Userstate) gen.WorkUserState {
+	return gen.WorkUserState{
 		Played: st.Played, PositionMs: opt(ms(st.Position)), VersionID: opt(st.Version), LastPlayedAt: optTime(st.LastPlayed),
 	}
 }
@@ -363,7 +363,7 @@ func libraryAccess(g users.Grants) gen.LibraryAccess {
 }
 
 func userLimits(l users.Limits) gen.UserLimits {
-	return gen.UserLimits{MaxStreams: opt(l.StreamLimit), RemoteQualityCapBps: opt(l.RemoteQualityCap)}
+	return gen.UserLimits{MaxConcurrentPlays: opt(l.StreamLimit), RemoteQualityCapBps: opt(l.RemoteQualityCap)}
 }
 
 func parseGrants(a gen.LibraryAccess) users.Grants {
@@ -371,5 +371,5 @@ func parseGrants(a gen.LibraryAccess) users.Grants {
 }
 
 func parseLimits(l gen.UserLimits) users.Limits {
-	return users.Limits{StreamLimit: deref(l.MaxStreams), RemoteQualityCap: deref(l.RemoteQualityCapBps)}
+	return users.Limits{StreamLimit: deref(l.MaxConcurrentPlays), RemoteQualityCap: deref(l.RemoteQualityCapBps)}
 }

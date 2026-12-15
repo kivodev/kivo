@@ -7,7 +7,7 @@ DEADCODE_MAX     := 0
 DUPL_MAX         := 20
 # Count functions scoring over 20, regardless of how far above 20 they are.
 # Review crossings for readability before splitting a function.
-GOCOGNIT_MAX     := 34
+GOCOGNIT_MAX     := 33
 # Count methods on *...Handlers and (*Server).serve... scoring over 15.
 # Keep request parsing here and move domain decisions into services.
 API_HANDLERS_MAX := 0
@@ -29,6 +29,7 @@ UNANSWERED_MAX    := 0
 # Swift's references to Kotlin file classes (XxxKt.), which a file rename breaks.
 SWIFT_KT_MAX      := 0
 # Waits in the apps' video players; the core's VideoPlayer runs the timed rules.
-APP_PLAYER_TIMERS_MAX := 3
+# The Apple TV player keeps its "Ends at" line current with a 1-second tick.
+APP_PLAYER_TIMERS_MAX := 4
 # Numbers the apps format themselves rather than through the core's Display.
 APP_FORMATS_MAX       := 0

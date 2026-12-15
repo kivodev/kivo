@@ -13,7 +13,7 @@ import { describeProblem } from "@/i18n/problems";
 import { accessChosen, LibraryAccessRows, LimitsRows, noAccess } from "./userFields";
 
 /**
- * Add user. The admin sets the username, password and libraries, then
+ * Add user. The admin sets the username, password and libraryAccess, then
  * lands on the new user's page.
  */
 export function AddUserButton() {
@@ -47,7 +47,7 @@ function AddUserForm({ onCancel }: { onCancel: () => void }) {
       className="flex flex-col gap-5"
       onSubmit={() => {
         create.mutate(
-          { body: { username, password, libraries: access, limits } },
+          { body: { username, password, libraryAccess: access, limits } },
           { onSuccess: (user) => void navigate({ to: "/admin/users/$userId", params: { userId: user.id } }) },
         );
       }}

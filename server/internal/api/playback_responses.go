@@ -16,8 +16,8 @@ import (
 
 // playInfo describes a play for an admin. w is the zero WorkSummary when
 // the admin may not see the work.
-func playInfo(pl playback.Play, w query.WorkSummary) gen.Play {
-	info := gen.Play{
+func playInfo(pl playback.Play, w query.WorkSummary) gen.ActivePlay {
+	info := gen.ActivePlay{
 		ID: pl.ID, WorkID: pl.Work, VersionID: opt(pl.Version), UserID: pl.User, Username: pl.Username, ClientName: opt(pl.Client),
 		StartedAt: pl.Started.UTC(), State: gen.PlayState(pl.State), Local: pl.Local, Device: clientDevice(pl.Device),
 		Delivery: gen.PlayDelivery(pl.Decision.Delivery), Tracks: playTracks(pl.Decision, nil, "", id.ID{}),
@@ -75,7 +75,7 @@ func playStarted(st playback.Started) gen.PlayStarted {
 		Previews: &gen.PreviewsDelivery{Ready: st.Previews},
 	}
 	if st.Cap.MaxBitrate > 0 {
-		out.LimitBps = ptr(int64(st.Cap.MaxBitrate))
+		out.BitrateLimitBps = ptr(int64(st.Cap.MaxBitrate))
 	}
 	if st.Previews {
 		out.Previews.URL = ptr(mediaURL(playMedia, st.ID, "previews", playback.PreviewManifest))

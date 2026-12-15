@@ -155,12 +155,15 @@ class SessionLibrary internal constructor(
         id,
         card,
         openOn,
-        WorkPageReads(
+        WorkPageSource(
             work = ::work,
             children = ::children,
             known = ::known,
             myListId = myListId,
             retryNow = reachability::retryNow,
+            saveTracks = { workId, update ->
+                connection.works.updateSeriesTrackPreferences(workId, update).result().also(seen::read)
+            },
         ),
         scope,
     )
@@ -210,7 +213,7 @@ class SessionLibrary internal constructor(
 
     internal suspend fun gridWorksPage(query: GridQuery, libraryKind: LibraryKind?, offset: Int, limit: Int): WorkSummaryPage =
         connection.works.queryWorks(
-            WorkQueryRequest(SmartLists.gridQuery(query, libraryKind), library = query.libraryId, offset = offset.takeIf { it > 0 }, limit = limit),
+            WorkQueryRequest(SmartLists.gridQuery(query, libraryKind), libraryId = query.libraryId, offset = offset.takeIf { it > 0 }, limit = limit),
         ).result()
 
     internal fun libraryFilters(libraryId: String): Flow<LibraryFilters> =
@@ -220,7 +223,7 @@ class SessionLibrary internal constructor(
                 val fields = if (kind == LibraryKind.Audiobooks) AUDIOBOOK_FILTER_FIELDS else FILTER_FIELDS
                 val values = fields.map { field -> async { fieldValues(field, libraryId) } }
                 val narrators = if (kind == null || kind == LibraryKind.Audiobooks) {
-                    async { connection.works.listWorkFieldValues("narrator", library = libraryId).result().items }
+                    async { connection.works.listWorkFieldValues("narrator", libraryId = libraryId).result().items }
                 } else {
                     null
                 }
@@ -249,11 +252,11 @@ class SessionLibrary internal constructor(
     /** Search results populate the same cache as the grids and detail pages. */
     fun searchScreen(initial: String, limit: Int?, immediate: Boolean): LibrarySearch =
         LibrarySearch(initial, immediate) { query ->
-            connection.works.searchWorks(query, limit).result().also(seen::read)
+            connection.works.searchCatalog(query, limit).result().also(seen::read)
         }
 
     private suspend fun fieldValues(field: String, libraryId: String): List<String> =
-        connection.works.listWorkFieldValues(field, library = libraryId).result().items.map { it.value }
+        connection.works.listWorkFieldValues(field, libraryId = libraryId).result().items.map { it.value }
 
     private suspend fun keptLibraries(): List<Library>? {
         val user = connection.user.value?.id ?: return null

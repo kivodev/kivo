@@ -63,7 +63,7 @@ end sub
 sub onSection()
     m.group = m.groups[m.sections.itemFocused].id
     m.status.text = ""
-    if m.group = "home" and homeRowList() = invalid then m.tasks.home = Kivo.send(KivoApi.listHomeRows(), "onHomeRows")
+    if m.group = "home" and homeRowList() = invalid then m.tasks.home = Kivo.send(KivoApi.getHomeLayout(), "onHomeRows")
     if m.group = "libraries" and libraryList() = invalid then m.tasks.libraries = Kivo.send(KivoApi.listLibraries(), "onLibraries")
     show()
 end sub
@@ -104,7 +104,7 @@ end sub
 sub onHomeRows(event as object)
     m.tasks.home = invalid
     response = event.GetData()
-    answer = KivoApi.listHomeRowsAnswer(response)
+    answer = KivoApi.getHomeLayoutAnswer(response)
     if response.code = 200 then m.homeRows = answer.items
     if response.code <> 200 then m.status.text = "Couldn't load this. " + KivoDisplay.problem(response)
     show()
@@ -137,7 +137,7 @@ sub show()
     else if g = "playback" and pb <> invalid
         scope = "All your devices"
         items.Push({ id: "autoplayNext", label: "Play next episode automatically: " + onOff(pb.autoplayNext) })
-        items.Push({ id: "rememberTracks", label: "Remember choices per show: " + onOff(pb.rememberTracks) })
+        items.Push({ id: "rememberSeriesTracks", label: "Remember choices per show: " + onOff(pb.rememberSeriesTracks) })
     else if g = "audio" and pb <> invalid
         scope = "All your devices, then this TV"
         items.Push({ id: "audioLanguage", label: "Audio language: " + languageLabel(pb.audioLanguage, "Original language") })
@@ -221,7 +221,7 @@ function tvHomeRows() as object
     return out
 end function
 
-function homeRowName(row as KivoApi.HomeRowInfo) as string
+function homeRowName(row as KivoApi.HomeLayoutRow) as string
     if row.kind = KivoApi.HomeRowKind.continueWatching then return "Continue Watching"
     if row.kind = KivoApi.HomeRowKind.list and row.list <> invalid then return row.list.name
     if row.library <> invalid then return "Recently Added in " + row.library.name
@@ -276,7 +276,7 @@ sub onSetting()
             items.Push({ id: mode, label: modeLabel(mode) })
         end for
         showMenu("Show subtitles", items, currentUser().playback.subtitleMode)
-    else if id = "rememberTracks" or id = "autoplayNext"
+    else if id = "rememberSeriesTracks" or id = "autoplayNext"
         body = {}
         body[id] = currentUser().playback[id] <> true
         save(body)
@@ -292,7 +292,7 @@ sub onSetting()
     else if id = "linkDevice"
         askCode("")
     else if id = "resetHome"
-        m.tasks.home = Kivo.send(KivoApi.resetHomeRows(), "onHomeRows")
+        m.tasks.home = Kivo.send(KivoApi.resetHomeLayout(), "onHomeRows")
     else if id.Left(4) = "row:"
         rowMenu(id.Mid(4))
     else if id.Left(4) = "lib:"
@@ -420,43 +420,44 @@ sub changeRow(action as string)
     end for
     order = []
     for each row in all
-        order.Push({ id: row.id, shown: row.shown })
+        order.Push({ rowId: row.id, shown: row.shown })
     end for
-    i = indexOf(order, m.rowId)
+    i = indexOf(all, m.rowId)
     if action = "toggle"
         order[i].shown = not order[i].shown
     else
-        j = neighbour(order, i, shownIds, action)
+        j = neighbour(all, i, shownIds, action)
         if j < 0 then return
         swap = order[i]
         order[i] = order[j]
         order[j] = swap
     end if
-    m.tasks.home = Kivo.send(KivoApi.updateHomeRows({ items: order }), "onHomeRows")
+    m.tasks.home = Kivo.send(KivoApi.updateHomeLayout({ items: order }), "onHomeRows")
 end sub
 
 ' Pins or unpins a library, or moves it past the next one the TV lists,
 ' the others, such as audiobooks libraries, staying where they are.
 sub changeLibrary(action as string)
+    all = libraryList()
     shownIds = []
     for each lib in KivoContent.tvLibraries(libraryList())
         shownIds.Push(lib.id)
     end for
     order = []
-    for each lib in libraryList()
-        order.Push({ id: lib.id, pinned: lib.pinned = true })
+    for each lib in all
+        order.Push({ libraryId: lib.id, pinned: lib.pinned = true })
     end for
-    i = indexOf(order, m.libraryId)
+    i = indexOf(all, m.libraryId)
     if action = "toggle"
         order[i].pinned = not order[i].pinned
     else
-        j = neighbour(order, i, shownIds, action)
+        j = neighbour(all, i, shownIds, action)
         if j < 0 then return
         swap = order[i]
         order[i] = order[j]
         order[j] = swap
     end if
-    m.tasks.libraryOrder = Kivo.send(KivoApi.updateCurrentUser({ libraries: order }), "onLibrariesSaved")
+    m.tasks.libraryOrder = Kivo.send(KivoApi.updateCurrentUser({ libraryLayout: order }), "onLibrariesSaved")
 end sub
 
 function indexOf(items as object, id as string) as integer
@@ -612,7 +613,7 @@ function libraryList() as KivoApi.Library[]
 end function
 
 ' Home's rows, for showing, hiding and ordering, as its type.
-function homeRowList() as KivoApi.HomeRowInfo[]
+function homeRowList() as KivoApi.HomeLayoutRow[]
     return m.homeRows
 end function
 

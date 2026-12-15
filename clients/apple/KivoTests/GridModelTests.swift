@@ -137,7 +137,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         XCTAssertEqual(grid.paged.total, Self.total)
         XCTAssertEqual(grid.paged.letters.count, 26)
         XCTAssertNil(grid.paged.failed)
@@ -152,7 +152,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         let page = grid.paged.page(containing: 1210)
         XCTAssertNil(page.item(at: 1210))
         grid.paged.show(1200...1230)
@@ -166,7 +166,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         grid.paged.show(1200...1230)
         try await until("page 20 loads") { grid.paged.item(at: 1210) != nil }
         let generation = grid.generation
@@ -181,7 +181,7 @@ final class GridModelTests: XCTestCase {
     func testALibrarySeenLatelyShowsAtOnce() async throws {
         let first = model()
         let run = Task { await first.run() }
-        await first.ready()
+        try await until("first page") { first.paged.total != nil }
         run.cancel()
         let again = model()
         XCTAssertEqual(again.paged.total, Self.total, "the count before any read")
@@ -192,7 +192,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         let generation = grid.generation
         grid.choose(sort: .addedAt)
         try await until("the new order shows") { grid.paged.item(at: 0)?.title == Self.name(Self.total - 1) }
@@ -206,7 +206,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         grid.choose(sort: .addedAt)
         XCTAssertEqual(grid.state.sort, .addedAt, "the new sort shows at once")
         XCTAssertNil(grid.paged.total, "its placeholders until its first page arrives, not the grid before")
@@ -221,7 +221,7 @@ final class GridModelTests: XCTestCase {
         let grid = GridModel(library: library, session: session, sort: .addedAt)
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         XCTAssertEqual(grid.state.tab, .titles)
         XCTAssertEqual(grid.state.sort, .addedAt)
         XCTAssertTrue(grid.state.filters.isEmpty, "none of the kept filters")
@@ -237,7 +237,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         let before = server.requests(to: Self.worksPath).count
         for row in stride(from: 0, to: 2400, by: 60) {
             grid.paged.show(row...(row + 20))
@@ -254,7 +254,7 @@ final class GridModelTests: XCTestCase {
         let grid = PagedGrid(session.lists.grid(listId: "l1", kinds: nil, settleMs: PagedGrid.settleMs))
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.total != nil }
         XCTAssertEqual(grid.total, Self.total)
         XCTAssertEqual(grid.item(at: 0)?.title, Self.name(0))
         let page = grid.page(containing: 1210)
@@ -274,7 +274,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page failure") { grid.paged.failed != nil }
         XCTAssertNil(grid.paged.total)
         XCTAssertEqual(grid.paged.failed?.code, "notFound")
     }
@@ -347,7 +347,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         let before = server.requests(to: Self.worksPath).count
         let generation = grid.generation
         grid.toggle(GridFilter.Genre(name: "Drama"), settle: true)
@@ -363,7 +363,7 @@ final class GridModelTests: XCTestCase {
         let grid = model()
         let run = Task { await grid.run() }
         defer { run.cancel() }
-        await grid.ready()
+        try await until("first page") { grid.paged.total != nil }
         let before = server.requests(to: Self.worksPath).count
         var filters = grid.state.filters
         for filter in [

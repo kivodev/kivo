@@ -1,6 +1,6 @@
 {
   "id": "com.kivo.player",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "vendor": "Kivo",
   "type": "web",
   "main": "index.html",

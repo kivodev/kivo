@@ -59,7 +59,7 @@ class ThisDeviceViewModel(private val session: ServerSession) : ViewModel() {
         session.graph.screenSettings.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun update(transform: (DeviceSettings) -> DeviceSettings) {
-        viewModelScope.launch { session.graph.core.updateSettings(transform) }
+        viewModelScope.launch { session.graph.core.updateDeviceSettings(transform) }
     }
 
     fun updateScreen(change: suspend ScreenSettingsStore.() -> Unit) {

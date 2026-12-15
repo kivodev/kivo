@@ -78,7 +78,7 @@ sub onCode(event as object)
         m.status.color = KivoTokens.Color.danger
         m.status.text = "Sign-in was declined."
     end if
-    interval = code.interval
+    interval = code.pollIntervalSeconds
     if interval = invalid or interval < 1 then interval = 5
     m.poll.duration = interval
     m.poll.control = "start"

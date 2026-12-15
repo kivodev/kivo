@@ -545,6 +545,7 @@
     <string name="mobile_app">App</string>
     <string name="mobile_last_used">Last used %1$s</string>
     <string name="mobile_autoplay_next">Play next episode automatically</string>
+    <string name="mobile_reset_series_track">Clear the saved choice for this show</string>
     <string name="mobile_remember_tracks">Remember choices per show</string>
     <string name="mobile_remember_tracks_note">Episodes use the tracks last chosen for the show.</string>
     <string name="mobile_audio_language">Audio language</string>

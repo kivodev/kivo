@@ -133,7 +133,7 @@ sub onNext(event as object)
 end sub
 
 ' Asks for a play of the request from [position] (invalid for the resume point).
-sub begin(position as dynamic)
+sub begin(position as dynamic, saveForSeries = invalid as dynamic)
     settings = Kivo.qualities()
     if m.videoQuality <> invalid
         settings.localQuality = m.videoQuality
@@ -143,6 +143,7 @@ sub begin(position as dynamic)
     body = { workId: playingWork().id, capabilities: KivoPlayer.capabilities(), settings: settings }
     ' The dialogue boost, kept in this device's settings for later plays.
     if Kivo.dialogueBoost() then body.dialogueBoost = true
+    if saveForSeries <> invalid then body.saveForSeries = saveForSeries
     if position <> invalid then body.positionMs = position
     for each key in ["versionId", "audioTrackId", "subtitleTrackId"]
         if m.request[key] <> invalid and m.request[key] <> "" then body[key] = m.request[key]
@@ -180,6 +181,7 @@ sub start(play as KivoApi.PlayStarted)
     m.markers = KivoUpNext.known(play)
     m.credits = KivoUpNext.credits(m.markers)
     m.skipAt = { startMs: -1, shownFor: 0, skipped: false }
+    m.pendingPicks = {}
     m.shownAudio = invalid
     m.shownSubtitle = invalid
     m.partOffsets = []
@@ -297,9 +299,13 @@ sub report()
     state = states[m.video.state]
     if state = invalid then return
     body = { positionMs: positionMs(), state: state }
-    if m.shownAudio <> invalid and m.shownAudio <> KivoTracks.selected(currentPlay(), "audio") then body.audioTrackId = m.shownAudio
-    if m.shownSubtitle <> invalid and m.shownSubtitle <> KivoTracks.selected(currentPlay(), "subtitle") then body.subtitleTrackId = m.shownSubtitle
-    m.tasks.update = Kivo.send(KivoApi.updatePlay(currentPlay().id, body), "onReported")
+    if m.shownAudio <> invalid then body.audioTrackId = m.shownAudio
+    if m.shownSubtitle <> invalid then body.subtitleTrackId = m.shownSubtitle
+    if m.pendingPicks.Count() > 0
+        body.saveForSeries = m.pendingPicks.Keys()
+        m.pendingPicks = {}
+    end if
+    m.tasks.update = Kivo.send(KivoApi.sendPlayHeartbeat(currentPlay().id, body), "onReported")
 end sub
 
 sub onPosition()
@@ -498,6 +504,7 @@ sub onReported(event as object)
     if m.tasks.update = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.update) then return
     m.tasks.update = invalid
     if currentPlay() = invalid then return
+    if m.pendingPicks.Count() > 0 and event.GetData().code = 204 then report()
     ' The play ended elsewhere: an admin stopped it, or the user did on another device.
     if event.GetData().code = 410 and not m.leaving
         m.leaving = true
@@ -516,7 +523,7 @@ sub failed()
     error = { positionMs: positionMs(), code: KivoApi.PlayerErrorCode.mediaDecodeError, detail: m.video.errorMsg }
     if m.fellBack <> true
         m.fellBack = true
-        m.tasks.fallback = Kivo.send(KivoApi.fallbackPlay(currentPlay().id, error), "onFallback")
+        m.tasks.fallback = Kivo.send(KivoApi.retryPlayWithTranscoding(currentPlay().id, error), "onFallback")
         m.tasks.fallback.AddFields({ playId: currentPlay().id })
         return
     end if
@@ -527,7 +534,7 @@ end sub
 
 sub onFallback(event as object)
     response = event.GetData()
-    answer = KivoApi.fallbackPlayAnswer(response)
+    answer = KivoApi.retryPlayWithTranscodingAnswer(response)
     m.tasks.fallback = invalid
     if m.leaving or currentPlay() = invalid or event.GetRoSGNode().playId <> currentPlay().id
         if response.code = 201 then Kivo.send(KivoApi.stopPlay(answer.id, { positionMs: answer.startMs }), "onSwitchStopped")
@@ -599,9 +606,16 @@ end sub
 
 ' Plays on from the current position as a new play, with [change] (some of
 ' versionId, audioTrackId and subtitleTrackId) applied to the request.
-sub switchTo(change as object)
+sub switchTo(change as object, pick = "" as string)
     if currentPlay() = invalid then return
     position = positionMs()
+    if pick <> "" then m.pendingPicks[pick] = true
+    if change.versionId <> invalid and change.versionId <> currentPlay().versionId then m.pendingPicks = {}
+    if change.Count() = 0
+        m.request.versionId = currentPlay().versionId
+        m.request.audioTrackId = currentAudio()
+        m.request.subtitleTrackId = currentSubtitle()
+    end if
     m.request.Append(change)
     m.heartbeat.control = "stop"
     m.video.control = "stop"
@@ -609,7 +623,7 @@ sub switchTo(change as object)
     m.play = invalid
     m.fellBack = false
     m.status.text = "Loading…"
-    begin(position)
+    begin(position, m.pendingPicks.Keys())
 end sub
 
 sub onSwitchStopped()
@@ -624,11 +638,12 @@ sub chooseAudio(trackId as string)
     renditions = m.video.availableAudioTracks
     if show.how = "stream" and renditions <> invalid and show.index < renditions.Count()
         m.video.audioTrack = renditions[show.index].Track
+        m.pendingPicks["audio"] = true
         m.shownAudio = trackId
         report()
         return
     end if
-    switchTo({ versionId: currentPlay().versionId, audioTrackId: trackId, subtitleTrackId: currentSubtitle() })
+    switchTo({ versionId: currentPlay().versionId, audioTrackId: trackId, subtitleTrackId: currentSubtitle() }, "audio")
 end sub
 
 ' Shows a subtitle track, or off, as the play's tracks say: a rendition of
@@ -636,7 +651,7 @@ end sub
 sub chooseSubtitle(trackId as string)
     if currentPlay() = invalid or trackId = currentSubtitle() then return
     if not showSubtitle(trackId, true)
-        switchTo({ versionId: currentPlay().versionId, audioTrackId: currentAudio(), subtitleTrackId: trackId })
+        switchTo({ versionId: currentPlay().versionId, audioTrackId: currentAudio(), subtitleTrackId: trackId }, "subtitle")
     end if
 end sub
 
@@ -657,7 +672,10 @@ function showSubtitle(trackId as string, chosen as boolean) as boolean
         return false
     end if
     m.shownSubtitle = trackId
-    if chosen then report()
+    if chosen
+        m.pendingPicks["subtitle"] = true
+        report()
+    end if
     return true
 end function
 
@@ -705,7 +723,7 @@ end sub
 function qualityItems() as object
     words = KivoDisplay.tables().words.quality
     items = [{ id: "auto", label: words.auto }]
-    cap = currentPlay().limitBps
+    cap = currentPlay().bitrateLimitBps
     if cap = invalid then items.Push({ id: "original", label: words.original })
     source = invalid
     if playingVersion() <> invalid then source = playingVersion().bitrateBps
@@ -729,8 +747,8 @@ sub showMenu(page as string, title as string, items as object, checked as string
     m.menuPage = page
     m.menu.title = title
     m.menu.note = ""
-    if page <> "menu" and playingWork().remembersTracks = true and page <> "version"
-        m.menu.note = "Remembered for this show"
+    if (page = "audio" or page = "subtitle") and playingWork().rememberSeriesTracks = true
+        m.menu.note = "A pick here is kept for the whole show."
     end if
     m.menu.checkedId = checked
     m.menu.items = items

@@ -34,9 +34,19 @@ namespace tests
 
         @describe("versions")
 
+        @it("checks the server and app independently before linking or resuming")
+        sub _()
+            m.assertNotEqual(Kivo.updateMessage({ version: "0.5.1" }, "0.5.2"), "")
+            m.assertNotEqual(Kivo.updateMessage({ version: "0.6.0", minAppVersion: "0.6.0" }, "0.5.2"), "")
+            m.assertEqual(Kivo.updateMessage({ version: "0.5.2-dev+abc" }, "0.5.2"), "")
+        end sub
+
         @it("compares semantic versions by major, minor and patch")
         sub _()
             m.assertTrue(Kivo.isOlder("0.3.0", "0.4.0"))
+            m.assertFalse(Kivo.isOlder("v0.5.2-dev+abc", "0.5.2"))
+            m.assertFalse(Kivo.isOlder("dev", "0.5.2"))
+            m.assertFalse(Kivo.isOlder("0.5", "0.5.2"))
             m.assertTrue(Kivo.isOlder("0.3.9", "0.10.0"))
             m.assertFalse(Kivo.isOlder("0.4.0", "0.3.1-dev+56c0018d"))
             m.assertFalse(Kivo.isOlder("0.3.0", "0.3.0"))

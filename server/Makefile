@@ -122,12 +122,12 @@ GO_TOOLS      = $(shell grep -rl --include='*.go' '^package main$$' internal)
 GO_SOURCES    = $(sort $(filter-out $(GO_TOOLS),$(shell grep -rL --include='*.go' --exclude='*_test.go' '^// Code generated' $(GO_FILES))))
 WEB_EXCLUDED := **/*.test.ts,**/*.test.tsx,**/src/test/**,**/src/api/mocks/**,**/src/api/schema.d.ts,**/src/i18n/locales/**
 KNIP_COUNT    := let n = 0; for (const f of JSON.parse(require("fs").readFileSync(0)).issues) for (const [k, v] of Object.entries(f)) if (k !== "file") n += Object.keys(v).length; console.log(n)
-APP_SOURCES   := $(wildcard ../clients/android/*/src/main) ../clients/apple/Kivo ../clients/apple/KivoUI
+APP_SOURCES   := $(wildcard ../clients/android/*/src/main) ../clients/apple/Kivo ../clients/apple/KivoUI ../clients/apple/Shared ../clients/apple/KivoTV ../clients/apple/KivoTopShelf
 # The core's session wiring, as an app would build it: its constructors.
 APP_WIRING    := '\b(ServerConnection|LiveEvents|SignIn|Discovery|ServerList|ClientId|DeviceSettingsStore|Bandwidth|CapabilityReport|ServerPlays|PlayController)\('
 CORE_SOURCES  := $(wildcard ../clients/core/src/*Main)
 # The apps' video players, and the waits a timed rule would need.
-APP_PLAYERS   := $(wildcard ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/player ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/*/player) ../clients/apple/Kivo/Player
+APP_PLAYERS   := $(wildcard ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/player ../clients/android/*/src/main/kotlin/com/mmcdole/kivo/android/*/player) ../clients/apple/Kivo/Player ../clients/apple/Shared/Player ../clients/apple/KivoTV/Player
 APP_TIMERS    := '\b(delay\(|Task\.sleep|asyncAfter|Timer\.|withTimeout)'
 # Numbers formatted, and units and time left worded, by the apps themselves.
 APP_FORMATS   := '\b(NumberFormat|MeasureFormat)\.|NumberFormatter\(|ByteCountFormatter|DateComponentsFormatter|String\(format:|%02l?d|Mb/s|min left'
@@ -162,7 +162,7 @@ KOTLIN_ENUM_MAPPINGS := $(subst $(space),$(comma),$(foreach e,$(KOTLIN_ENUMS),$(
 generate: $(OPENAPI_GENERATOR)
 	go generate $(GO_PKGS)
 	$(SQLC) generate
-	$(OPENAPI_TS) internal/api/openapi.yaml -o web/src/api/schema.d.ts
+	$(OPENAPI_TS) bin/openapi-server.yaml -o web/src/api/schema.d.ts
 	@if [ -f $(KOTLIN_API)/.openapi-generator/FILES ]; then cd $(KOTLIN_API) && xargs rm -f < .openapi-generator/FILES; fi
 	go run ./tools/kotlinspec -spec internal/api/openapi.yaml -out bin/openapi-kotlin.yaml
 	java -jar $(OPENAPI_GENERATOR) generate -g kotlin --library multiplatform \

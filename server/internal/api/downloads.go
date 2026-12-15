@@ -103,7 +103,7 @@ func (h *downloadHandlers) EstimateDownloads(ctx context.Context, req gen.Estima
 	return gen.EstimateDownloads200JSONResponse(out), nil
 }
 
-func (h *downloadHandlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsRequestObject) (gen.CheckDownloadsResponseObject, error) {
+func (h *downloadHandlers) CheckOfflineCopies(ctx context.Context, req gen.CheckOfflineCopiesRequestObject) (gen.CheckOfflineCopiesResponseObject, error) {
 	b := req.Body
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 downloads a check", field("/items", "tooLarge"))
@@ -116,11 +116,11 @@ func (h *downloadHandlers) CheckDownloads(ctx context.Context, req gen.CheckDown
 	if err != nil {
 		return nil, err
 	}
-	out := gen.DownloadCheckResult{Items: make([]gen.DownloadAvailability, len(b.Items))}
+	out := gen.DownloadCheckResult{Items: make([]gen.OfflineCopyAvailability, len(b.Items))}
 	for i, d := range b.Items {
-		out.Items[i] = gen.DownloadAvailability{WorkID: d.WorkID, VersionID: d.VersionID, Available: available[i]}
+		out.Items[i] = gen.OfflineCopyAvailability{WorkID: d.WorkID, VersionID: d.VersionID, Available: available[i]}
 	}
-	return gen.CheckDownloads200JSONResponse(out), nil
+	return gen.CheckOfflineCopies200JSONResponse(out), nil
 }
 
 func download(d downloads.Status) gen.Download {

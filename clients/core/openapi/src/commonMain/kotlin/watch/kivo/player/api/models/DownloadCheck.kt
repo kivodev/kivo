@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.DownloadRef
+import watch.kivo.player.api.models.OfflineCopyRef
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -38,7 +38,7 @@ import kotlinx.serialization.encoding.*
 
 data class DownloadCheck (
 
-    @SerialName(value = "items") @Required val items: kotlin.collections.List<DownloadRef>
+    @SerialName(value = "items") @Required val items: kotlin.collections.List<OfflineCopyRef>
 
 ) {
 

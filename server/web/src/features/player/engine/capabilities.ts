@@ -1,4 +1,4 @@
-import type { AudioEntry, Capabilities, CapabilityDelivery, SubtitleEntry, VideoEntry } from "@/api/schemas";
+import type { AudioEntry, CapabilityDelivery, PlaybackCapabilities, SubtitleEntry, VideoEntry } from "@/api/schemas";
 import { type Browser, currentBrowser } from "@/lib/browser";
 import { deviceSettings } from "@/lib/deviceSettings";
 import { isPackaged, isTv } from "@/tv/flag";
@@ -44,7 +44,7 @@ const hlsTypes = ["application/x-mpegurl", "application/vnd.apple.mpegURL"];
  * browser. The stream is HLS with fragmented MP4, so a codec plays in it
  * only where Jellyfin plays it in fMP4 HLS.
  */
-export function report(probe: Probe, p: Browser): Capabilities {
+export function report(probe: Probe, p: Browser): PlaybackCapabilities {
   const can = probe.canPlay;
   const tizen = p.tizen > 0;
   // An LG TV's video element plays through the TV's own media pipeline,
@@ -264,7 +264,7 @@ function av1Level(index: number): number {
  * The report for a play in picture-in-picture, where nothing drawn over the
  * video shows: its subtitles without their own files.
  */
-export function withoutExternal(capabilities: Capabilities): Capabilities {
+export function withoutExternal(capabilities: PlaybackCapabilities): PlaybackCapabilities {
   return {
     ...capabilities,
     subtitles: capabilities.subtitles.flatMap((entry) => {
@@ -283,7 +283,7 @@ export function withoutExternal(capabilities: Capabilities): Capabilities {
  */
 export function outputChannels(
   setting: number | undefined,
-  capabilities: Capabilities,
+  capabilities: PlaybackCapabilities,
   p: Browser,
   tv: boolean,
   speakers: number,
@@ -302,7 +302,7 @@ export function outputChannels(
  * channels. The server then mixes down what the browser can't output. The
  * browser's own downmix leaves dialogue too quiet.
  */
-export function capChannels(capabilities: Capabilities, channels: number): Capabilities {
+export function capChannels(capabilities: PlaybackCapabilities, channels: number): PlaybackCapabilities {
   return {
     ...capabilities,
     audio: capabilities.audio.map((a) => ({ ...a, maxChannels: Math.min(a.maxChannels, channels) })),
@@ -343,10 +343,10 @@ function browserProbe(): Probe {
   };
 }
 
-let reported: Capabilities | undefined;
+let reported: PlaybackCapabilities | undefined;
 
 /** What this browser plays, computed once per page load. */
-function browserReport(): Capabilities {
+function browserReport(): PlaybackCapabilities {
   reported ??= report(browserProbe(), currentBrowser());
   return reported;
 }
@@ -358,7 +358,7 @@ function browserReport(): Capabilities {
  * and the setting are read on every call, so a change to either applies to
  * the next play.
  */
-export function capabilityReport({ pictureInPicture = false } = {}): Capabilities {
+export function capabilityReport({ pictureInPicture = false } = {}): PlaybackCapabilities {
   const caps = browserReport();
   const capped = capChannels(
     caps,

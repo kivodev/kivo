@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import type { Task, TaskFailure } from "@/api/schemas";
-import { taskQueries, useRetryTask } from "@/api/tasks";
+import { taskQueries, useRetryFailedItems } from "@/api/tasks";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
 import { Section } from "@/components/Section";
@@ -31,7 +31,7 @@ export function TaskScreen() {
   return (
     <AdminPage
       page="task"
-      title={taskName(task)}
+      title={taskName(task.id)}
       parent={
         <Link to="/admin/tasks" className="hover:text-text">
           <Trans>Tasks</Trans>
@@ -46,7 +46,7 @@ export function TaskScreen() {
           <TaskProgress task={task} />
         </div>
       )}
-      <OnDemand activities={onDemand.filter((a) => a.id === id)} />
+      <OnDemand activities={onDemand.filter((a) => a.taskId === id)} />
       <Failed task={task} />
     </AdminPage>
   );
@@ -55,7 +55,7 @@ export function TaskScreen() {
 /** The task's failed items, each with Retry, and Retry all when there's more than one. */
 function Failed({ task }: { task: Task }) {
   const failures = useSuspenseQuery(taskQueries.failures(task.id)).data.items;
-  const retryAll = useRetryTask();
+  const retryAll = useRetryFailedItems();
   return (
     <Section
       title={<Trans>Failed</Trans>}
@@ -64,7 +64,7 @@ function Failed({ task }: { task: Task }) {
           <Button
             size="sm"
             isPending={retryAll.isPending}
-            onPress={() => retryAll.mutate({ params: { path: { task: task.id } } })}
+            onPress={() => retryAll.mutate({ params: { path: { id: task.id } } })}
           >
             <Trans>Retry all</Trans>
           </Button>
@@ -90,7 +90,7 @@ function Failed({ task }: { task: Task }) {
 /** A failed item, showing what it is, then why and when it failed, with Retry. */
 function FailedRow({ task, failure }: { task: Task; failure: TaskFailure }) {
   const { t } = useLingui();
-  const retry = useRetryTask();
+  const retry = useRetryFailedItems();
   const title = failure.title ?? failure.itemId;
   return (
     <AdminListItem part="task-failure">
@@ -105,7 +105,7 @@ function FailedRow({ task, failure }: { task: Task; failure: TaskFailure }) {
           size="sm"
           aria-label={t`Retry ${title}`}
           isPending={retry.isPending}
-          onPress={() => retry.mutate({ params: { path: { task: task.id } }, body: { itemIds: [failure.itemId] } })}
+          onPress={() => retry.mutate({ params: { path: { id: task.id } }, body: { itemIds: [failure.itemId] } })}
         >
           <Trans>Retry</Trans>
         </Button>

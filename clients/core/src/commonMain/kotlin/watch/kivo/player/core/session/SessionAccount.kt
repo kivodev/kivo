@@ -6,7 +6,7 @@ import watch.kivo.player.api.models.ClientPlatform
 import watch.kivo.player.api.models.CurrentUser
 import watch.kivo.player.api.models.CurrentUserPasswordChange
 import watch.kivo.player.api.models.CurrentUserUpdate
-import watch.kivo.player.api.models.LibraryChoice
+import watch.kivo.player.api.models.LibraryLayoutItem
 import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 import watch.kivo.player.api.models.SessionKind
 import watch.kivo.player.api.models.SubtitleMode
@@ -63,7 +63,7 @@ class SessionAccount internal constructor(
 
     @Throws(CancellationException::class)
     suspend fun setRememberTracks(remember: Boolean): Done<CurrentUser> =
-        updatePlayback(PlaybackPreferencesUpdate(rememberTracks = remember))
+        updatePlayback(PlaybackPreferencesUpdate(rememberSeriesTracks = remember))
 
     /** Whether up next plays the next episode by itself. */
     @Throws(CancellationException::class)
@@ -94,8 +94,8 @@ class SessionAccount internal constructor(
 
     /** The libraries' order and which are pinned, every library the user sees; [SessionLibrary.libraries] reads them again. */
     @Throws(CancellationException::class)
-    suspend fun setLibraries(choices: List<LibraryChoice>): Done<CurrentUser> = done {
-        connection.users.updateCurrentUser(CurrentUserUpdate(libraries = choices)).result()
+    suspend fun setLibraryLayout(choices: List<LibraryLayoutItem>): Done<CurrentUser> = done {
+        connection.users.updateCurrentUser(CurrentUserUpdate(libraryLayout = choices)).result()
             .also { connection.keep(it) }
             .also { rereadLibraries() }
     }

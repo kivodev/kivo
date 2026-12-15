@@ -29,10 +29,10 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * How the user's plays start, when the request doesn't choose tracks. An episode starts with the languages last chosen for its series when `rememberTracks` is on. 
+ * How the user's plays start, when the request doesn't choose tracks. An episode starts with the languages last chosen for its series when `rememberSeriesTracks` is on. 
  *
  * @param subtitleMode 
- * @param rememberTracks Whether an episode starts with the audio and subtitle languages last chosen for its series, and choosing tracks for an episode remembers them. Off, each episode starts from these preferences. 
+ * @param rememberSeriesTracks Whether an episode starts with the audio and subtitle languages last chosen for its series, and choosing tracks for an episode remembers them. Off, each episode starts from these preferences. 
  * @param autoplayNext Whether up next plays the next episode by itself, counting down near the end of an episode. Off, up next shows the next episode without counting down, and playback stops at the end. 
  * @param bookSpeed The speed books play at, which the audio player sets; 1 is normal. Video always plays at normal speed. 
  * @param audioLanguage The preferred audio language (BCP 47), played when the version has it. Absent for the original language: the version's default track. 
@@ -45,7 +45,7 @@ data class PlaybackPreferences (
     @SerialName(value = "subtitleMode") @Required val subtitleMode: watch.kivo.player.api.models.SubtitleMode,
 
     /* Whether an episode starts with the audio and subtitle languages last chosen for its series, and choosing tracks for an episode remembers them. Off, each episode starts from these preferences.  */
-    @SerialName(value = "rememberTracks") @Required val rememberTracks: kotlin.Boolean,
+    @SerialName(value = "rememberSeriesTracks") @Required val rememberSeriesTracks: kotlin.Boolean,
 
     /* Whether up next plays the next episode by itself, counting down near the end of an episode. Off, up next shows the next episode without counting down, and playback stops at the end.  */
     @SerialName(value = "autoplayNext") @Required val autoplayNext: kotlin.Boolean,

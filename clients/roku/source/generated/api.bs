@@ -75,23 +75,23 @@ namespace KivoApi
         return response.body
     end function
 
-    ' Get settings: GET /api/v1/settings.
-    function getSettings() as KivoApi.Request
+    ' Get server settings: GET /api/v1/settings.
+    function getServerSettings() as KivoApi.Request
         return { method: "GET", path: "/api/v1/settings", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' getSettings's answer, as its type.
-    function getSettingsAnswer(response as object) as KivoApi.Settings
+    ' getServerSettings's answer, as its type.
+    function getServerSettingsAnswer(response as object) as KivoApi.ServerSettings
         return response.body
     end function
 
-    ' Update settings: PATCH /api/v1/settings.
-    function updateSettings(body as KivoApi.SettingsUpdate) as KivoApi.Request
+    ' Update server settings: PATCH /api/v1/settings.
+    function updateServerSettings(body as KivoApi.ServerSettingsUpdate) as KivoApi.Request
         return { method: "PATCH", path: "/api/v1/settings", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' updateSettings's answer, as its type.
-    function updateSettingsAnswer(response as object) as KivoApi.Settings
+    ' updateServerSettings's answer, as its type.
+    function updateServerSettingsAnswer(response as object) as KivoApi.ServerSettings
         return response.body
     end function
 
@@ -468,13 +468,13 @@ namespace KivoApi
         return response.body
     end function
 
-    ' Scan library: POST /api/v1/libraries/{id}/scan.
-    function scanLibrary(id as string, body as KivoApi.ScanRequest) as KivoApi.Request
+    ' Start a library scan: POST /api/v1/libraries/{id}/scan.
+    function startLibraryScan(id as string, body as KivoApi.ScanRequest) as KivoApi.Request
         return { method: "POST", path: "/api/v1/libraries/" + KivoApi.pathEscape(id) + "/scan", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' scanLibrary's answer, as its type.
-    function scanLibraryAnswer(response as object) as KivoApi.Accepted
+    ' startLibraryScan's answer, as its type.
+    function startLibraryScanAnswer(response as object) as KivoApi.Accepted
         return response.body
     end function
 
@@ -504,33 +504,33 @@ namespace KivoApi
         return response.body
     end function
 
-    ' List Home rows: GET /api/v1/home/rows.
-    function listHomeRows() as KivoApi.Request
+    ' Get the Home layout: GET /api/v1/home/rows.
+    function getHomeLayout() as KivoApi.Request
         return { method: "GET", path: "/api/v1/home/rows", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listHomeRows's answer, as its type.
-    function listHomeRowsAnswer(response as object) as KivoApi.HomeRowInfoList
+    ' getHomeLayout's answer, as its type.
+    function getHomeLayoutAnswer(response as object) as KivoApi.HomeLayout
         return response.body
     end function
 
     ' Change the Home layout: PATCH /api/v1/home/rows.
-    function updateHomeRows(body as KivoApi.HomeRowsUpdate) as KivoApi.Request
+    function updateHomeLayout(body as KivoApi.HomeLayoutUpdate) as KivoApi.Request
         return { method: "PATCH", path: "/api/v1/home/rows", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' updateHomeRows's answer, as its type.
-    function updateHomeRowsAnswer(response as object) as KivoApi.HomeRowInfoList
+    ' updateHomeLayout's answer, as its type.
+    function updateHomeLayoutAnswer(response as object) as KivoApi.HomeLayout
         return response.body
     end function
 
     ' Reset the Home layout: POST /api/v1/home/rows/reset.
-    function resetHomeRows() as KivoApi.Request
+    function resetHomeLayout() as KivoApi.Request
         return { method: "POST", path: "/api/v1/home/rows/reset", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' resetHomeRows's answer, as its type.
-    function resetHomeRowsAnswer(response as object) as KivoApi.HomeRowInfoList
+    ' resetHomeLayout's answer, as its type.
+    function resetHomeLayoutAnswer(response as object) as KivoApi.HomeLayout
         return response.body
     end function
 
@@ -541,7 +541,7 @@ namespace KivoApi
     end function
 
     ' listLists's answer, as its type.
-    function listListsAnswer(response as object) as KivoApi.WorkListList
+    function listListsAnswer(response as object) as KivoApi.WorkLists
         return response.body
     end function
 
@@ -580,29 +580,29 @@ namespace KivoApi
         return { method: "DELETE", path: "/api/v1/lists/" + KivoApi.pathEscape(id), query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' List a list's works: GET /api/v1/lists/{id}/works.
+    ' List works in a list: GET /api/v1/lists/{id}/works.
     ' Query: kind, sort, offset, limit.
-    function listListWorks(id as string, query = invalid as KivoApi.ListListWorksQuery) as KivoApi.Request
+    function listWorksInList(id as string, query = invalid as KivoApi.ListWorksInListQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/lists/" + KivoApi.pathEscape(id) + "/works", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listListWorks's answer, as its type.
-    function listListWorksAnswer(response as object) as KivoApi.WorkSummaryPage
+    ' listWorksInList's answer, as its type.
+    function listWorksInListAnswer(response as object) as KivoApi.WorkSummaryPage
         return response.body
     end function
 
     ' Add a work to a list: POST /api/v1/lists/{id}/works.
-    function addListWork(id as string, body as KivoApi.ListWorkAdd) as KivoApi.Request
+    function addWorkToList(id as string, body as KivoApi.ListWorkAdd) as KivoApi.Request
         return { method: "POST", path: "/api/v1/lists/" + KivoApi.pathEscape(id) + "/works", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
     ' Move works in a list's custom order: POST /api/v1/lists/{id}/move.
-    function moveListWorks(id as string, body as KivoApi.ListMove) as KivoApi.Request
+    function moveWorksInList(id as string, body as KivoApi.ListReorder) as KivoApi.Request
         return { method: "POST", path: "/api/v1/lists/" + KivoApi.pathEscape(id) + "/move", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
     ' Remove a work from a list: DELETE /api/v1/lists/{id}/works/{workId}.
-    function removeListWork(id as string, workId as string) as KivoApi.Request
+    function removeWorkFromList(id as string, workId as string) as KivoApi.Request
         return { method: "DELETE", path: "/api/v1/lists/" + KivoApi.pathEscape(id) + "/works/" + KivoApi.pathEscape(workId), query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
@@ -637,7 +637,7 @@ namespace KivoApi
     end function
 
     ' List a field's values: GET /api/v1/work-fields/{field}/values.
-    ' Query: q, library, ids.
+    ' Query: q, libraryId, ids.
     function listWorkFieldValues(field as string, query = invalid as KivoApi.ListWorkFieldValuesQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/work-fields/" + KivoApi.pathEscape(field) + "/values", query: query, body: invalid, contentType: invalid, auth: true }
     end function
@@ -677,44 +677,54 @@ namespace KivoApi
         return response.body
     end function
 
-    ' Update user state: PATCH /api/v1/works/{id}/user-state.
-    function updateWorkUserState(id as string, body as KivoApi.UserStateUpdate) as KivoApi.Request
+    ' Mark a work played or unplayed: PATCH /api/v1/works/{id}/user-state.
+    function setPlayed(id as string, body as KivoApi.PlayedUpdate) as KivoApi.Request
         return { method: "PATCH", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/user-state", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' updateWorkUserState's answer, as its type.
-    function updateWorkUserStateAnswer(response as object) as KivoApi.UserState
+    ' setPlayed's answer, as its type.
+    function setPlayedAnswer(response as object) as KivoApi.WorkUserState
+        return response.body
+    end function
+
+    ' Report progress from an offline copy: POST /api/v1/works/{id}/offline-progress.
+    function reportOfflineProgress(id as string, body as KivoApi.OfflineProgress) as KivoApi.Request
+        return { method: "POST", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/offline-progress", query: invalid, body: body, contentType: "application/json", auth: true }
+    end function
+
+    ' reportOfflineProgress's answer, as its type.
+    function reportOfflineProgressAnswer(response as object) as KivoApi.WorkUserState
         return response.body
     end function
 
     ' Choose tracks for a series: PATCH /api/v1/works/{id}/user-state/tracks.
-    function updateWorkTracks(id as string, body as KivoApi.TracksUpdate) as KivoApi.Request
+    function updateSeriesTrackPreferences(id as string, body as KivoApi.SeriesTrackPreferencesUpdate) as KivoApi.Request
         return { method: "PATCH", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/user-state/tracks", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' updateWorkTracks's answer, as its type.
-    function updateWorkTracksAnswer(response as object) as KivoApi.WorkDetail
+    ' updateSeriesTrackPreferences's answer, as its type.
+    function updateSeriesTrackPreferencesAnswer(response as object) as KivoApi.WorkDetail
         return response.body
     end function
 
-    ' Remove from Continue Watching: POST /api/v1/works/{id}/user-state/remove-from-continue.
-    function removeFromContinue(id as string) as KivoApi.Request
-        return { method: "POST", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/user-state/remove-from-continue", query: invalid, body: invalid, contentType: invalid, auth: true }
+    ' Dismiss a work from Continue Watching or Continue Listening: POST /api/v1/works/{id}/user-state/dismiss.
+    function dismissResumeItem(id as string) as KivoApi.Request
+        return { method: "POST", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/user-state/dismiss", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' Search matches: GET /api/v1/works/{id}/matches.
+    ' List match candidates: GET /api/v1/works/{id}/matches.
     ' Query: query, year, author, provider.
-    function listWorkMatches(id as string, query = invalid as KivoApi.ListWorkMatchesQuery) as KivoApi.Request
+    function listMatchCandidates(id as string, query = invalid as KivoApi.ListMatchCandidatesQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/matches", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listWorkMatches's answer, as its type.
-    function listWorkMatchesAnswer(response as object) as KivoApi.MatchList
+    ' listMatchCandidates's answer, as its type.
+    function listMatchCandidatesAnswer(response as object) as KivoApi.MatchList
         return response.body
     end function
 
     ' Match work: POST /api/v1/works/{id}/match.
-    function matchWork(id as string, body as KivoApi.FixMatchRequest) as KivoApi.Request
+    function matchWork(id as string, body as KivoApi.MatchSelection) as KivoApi.Request
         return { method: "POST", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/match", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
@@ -743,14 +753,14 @@ namespace KivoApi
         return response.body
     end function
 
-    ' List artwork: GET /api/v1/works/{id}/artwork.
+    ' List artwork choices: GET /api/v1/works/{id}/artwork.
     ' Query: type.
-    function listWorkArtwork(id as string, query = invalid as KivoApi.ListWorkArtworkQuery) as KivoApi.Request
+    function listArtworkChoices(id as string, query = invalid as KivoApi.ListArtworkChoicesQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/works/" + KivoApi.pathEscape(id) + "/artwork", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listWorkArtwork's answer, as its type.
-    function listWorkArtworkAnswer(response as object) as KivoApi.ArtworkList
+    ' listArtworkChoices's answer, as its type.
+    function listArtworkChoicesAnswer(response as object) as KivoApi.ArtworkList
         return response.body
     end function
 
@@ -824,14 +834,14 @@ namespace KivoApi
         return response.body
     end function
 
-    ' Search works: GET /api/v1/search.
+    ' Search the catalog: GET /api/v1/search.
     ' Query: q, limit.
-    function searchWorks(query = invalid as KivoApi.SearchWorksQuery) as KivoApi.Request
+    function searchCatalog(query = invalid as KivoApi.SearchCatalogQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/search", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' searchWorks's answer, as its type.
-    function searchWorksAnswer(response as object) as KivoApi.SearchResults
+    ' searchCatalog's answer, as its type.
+    function searchCatalogAnswer(response as object) as KivoApi.SearchResults
         return response.body
     end function
 
@@ -845,36 +855,36 @@ namespace KivoApi
         return response.body
     end function
 
-    ' List missing files: GET /api/v1/files.
-    ' Query: status, libraryId, after, limit.
-    function listFiles(query = invalid as KivoApi.ListFilesQuery) as KivoApi.Request
-        return { method: "GET", path: "/api/v1/files", query: query, body: invalid, contentType: invalid, auth: true }
+    ' List missing files: GET /api/v1/missing-files.
+    ' Query: libraryId, after, limit.
+    function listMissingFiles(query = invalid as KivoApi.ListMissingFilesQuery) as KivoApi.Request
+        return { method: "GET", path: "/api/v1/missing-files", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listFiles's answer, as its type.
-    function listFilesAnswer(response as object) as KivoApi.MediaFileFeed
+    ' listMissingFiles's answer, as its type.
+    function listMissingFilesAnswer(response as object) as KivoApi.MediaFileFeed
         return response.body
     end function
 
-    ' Delete missing files: DELETE /api/v1/files.
-    ' Query: status, libraryId.
-    function deleteMissingFiles(query = invalid as KivoApi.DeleteMissingFilesQuery) as KivoApi.Request
-        return { method: "DELETE", path: "/api/v1/files", query: query, body: invalid, contentType: invalid, auth: true }
+    ' Forget missing files: DELETE /api/v1/missing-files.
+    ' Query: libraryId.
+    function forgetMissingFiles(query = invalid as KivoApi.ForgetMissingFilesQuery) as KivoApi.Request
+        return { method: "DELETE", path: "/api/v1/missing-files", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' Delete missing file: DELETE /api/v1/files/{id}.
-    function deleteFile(id as string) as KivoApi.Request
-        return { method: "DELETE", path: "/api/v1/files/" + KivoApi.pathEscape(id), query: invalid, body: invalid, contentType: invalid, auth: true }
+    ' Forget missing file: DELETE /api/v1/missing-files/{id}.
+    function forgetMissingFile(id as string) as KivoApi.Request
+        return { method: "DELETE", path: "/api/v1/missing-files/" + KivoApi.pathEscape(id), query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' Search subtitles: GET /api/v1/files/{id}/subtitle-results.
+    ' Search for subtitles for a file: GET /api/v1/files/{id}/subtitle-results.
     ' Query: language.
-    function listFileSubtitleResults(id as string, query = invalid as KivoApi.ListFileSubtitleResultsQuery) as KivoApi.Request
+    function searchFileSubtitles(id as string, query = invalid as KivoApi.SearchFileSubtitlesQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/files/" + KivoApi.pathEscape(id) + "/subtitle-results", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listFileSubtitleResults's answer, as its type.
-    function listFileSubtitleResultsAnswer(response as object) as KivoApi.SubtitleResultList
+    ' searchFileSubtitles's answer, as its type.
+    function searchFileSubtitlesAnswer(response as object) as KivoApi.SubtitleResultList
         return response.body
     end function
 
@@ -888,30 +898,30 @@ namespace KivoApi
         return response.body
     end function
 
-    ' List tasks: GET /api/v1/tasks.
-    function listTasks() as KivoApi.Request
+    ' Get scheduled tasks and on-demand requests: GET /api/v1/tasks.
+    function getTaskOverview() as KivoApi.Request
         return { method: "GET", path: "/api/v1/tasks", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listTasks's answer, as its type.
-    function listTasksAnswer(response as object) as KivoApi.TaskList
+    ' getTaskOverview's answer, as its type.
+    function getTaskOverviewAnswer(response as object) as KivoApi.TaskOverview
         return response.body
     end function
 
-    ' Run task: POST /api/v1/tasks/{task}/run.
-    function runTask(task as string) as KivoApi.Request
-        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(task) + "/run", query: invalid, body: invalid, contentType: invalid, auth: true }
+    ' Run task: POST /api/v1/tasks/{id}/run.
+    function runTask(id as string) as KivoApi.Request
+        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(id) + "/run", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' Stop task: POST /api/v1/tasks/{task}/stop.
+    ' Stop task: POST /api/v1/tasks/{id}/stop.
     ' Query: scope, libraryId.
-    function stopTask(task as string, query = invalid as KivoApi.StopTaskQuery) as KivoApi.Request
-        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(task) + "/stop", query: query, body: invalid, contentType: invalid, auth: true }
+    function stopTask(id as string, query = invalid as KivoApi.StopTaskQuery) as KivoApi.Request
+        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(id) + "/stop", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' List task failures: GET /api/v1/tasks/{task}/failures.
-    function listTaskFailures(task as string) as KivoApi.Request
-        return { method: "GET", path: "/api/v1/tasks/" + KivoApi.pathEscape(task) + "/failures", query: invalid, body: invalid, contentType: invalid, auth: true }
+    ' List task failures: GET /api/v1/tasks/{id}/failures.
+    function listTaskFailures(id as string) as KivoApi.Request
+        return { method: "GET", path: "/api/v1/tasks/" + KivoApi.pathEscape(id) + "/failures", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
     ' listTaskFailures's answer, as its type.
@@ -919,9 +929,9 @@ namespace KivoApi
         return response.body
     end function
 
-    ' Retry failed items: POST /api/v1/tasks/{task}/retry.
-    function retryTask(task as string, body as KivoApi.TaskRetry) as KivoApi.Request
-        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(task) + "/retry", query: invalid, body: body, contentType: "application/json", auth: true }
+    ' Retry failed items: POST /api/v1/tasks/{id}/retry.
+    function retryFailedItems(id as string, body as KivoApi.TaskRetry) as KivoApi.Request
+        return { method: "POST", path: "/api/v1/tasks/" + KivoApi.pathEscape(id) + "/retry", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
     ' List activity: GET /api/v1/activity.
@@ -935,35 +945,35 @@ namespace KivoApi
         return response.body
     end function
 
-    ' List own watch history: GET /api/v1/users/me/play-events.
+    ' List your playback history: GET /api/v1/users/me/play-events.
     ' Query: after, limit.
-    function listCurrentUserPlayEvents(query = invalid as KivoApi.ListCurrentUserPlayEventsQuery) as KivoApi.Request
+    function listCurrentUserPlaybackHistory(query = invalid as KivoApi.ListCurrentUserPlaybackHistoryQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/users/me/play-events", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listCurrentUserPlayEvents's answer, as its type.
-    function listCurrentUserPlayEventsAnswer(response as object) as KivoApi.PlayEventFeed
+    ' listCurrentUserPlaybackHistory's answer, as its type.
+    function listCurrentUserPlaybackHistoryAnswer(response as object) as KivoApi.PlaybackHistoryFeed
         return response.body
     end function
 
-    ' List watch history: GET /api/v1/play-events.
+    ' List playback history: GET /api/v1/play-events.
     ' Query: userId, after, limit.
-    function listPlayEvents(query = invalid as KivoApi.ListPlayEventsQuery) as KivoApi.Request
+    function listPlaybackHistory(query = invalid as KivoApi.ListPlaybackHistoryQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/play-events", query: query, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listPlayEvents's answer, as its type.
-    function listPlayEventsAnswer(response as object) as KivoApi.PlayEventFeed
+    ' listPlaybackHistory's answer, as its type.
+    function listPlaybackHistoryAnswer(response as object) as KivoApi.PlaybackHistoryFeed
         return response.body
     end function
 
-    ' List plays: GET /api/v1/plays.
-    function listPlays() as KivoApi.Request
+    ' List active plays: GET /api/v1/plays.
+    function listActivePlays() as KivoApi.Request
         return { method: "GET", path: "/api/v1/plays", query: invalid, body: invalid, contentType: invalid, auth: true }
     end function
 
-    ' listPlays's answer, as its type.
-    function listPlaysAnswer(response as object) as KivoApi.PlayList
+    ' listActivePlays's answer, as its type.
+    function listActivePlaysAnswer(response as object) as KivoApi.ActivePlays
         return response.body
     end function
 
@@ -978,7 +988,7 @@ namespace KivoApi
     end function
 
     ' Send play heartbeat: PATCH /api/v1/plays/{id}.
-    function updatePlay(id as string, body as KivoApi.PlayUpdate) as KivoApi.Request
+    function sendPlayHeartbeat(id as string, body as KivoApi.PlayHeartbeat) as KivoApi.Request
         return { method: "PATCH", path: "/api/v1/plays/" + KivoApi.pathEscape(id), query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
@@ -988,12 +998,12 @@ namespace KivoApi
     end function
 
     ' Retry play as transcode: POST /api/v1/plays/{id}/fallback.
-    function fallbackPlay(id as string, body as KivoApi.PlayFallback) as KivoApi.Request
+    function retryPlayWithTranscoding(id as string, body as KivoApi.PlayFallbackRequest) as KivoApi.Request
         return { method: "POST", path: "/api/v1/plays/" + KivoApi.pathEscape(id) + "/fallback", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' fallbackPlay's answer, as its type.
-    function fallbackPlayAnswer(response as object) as KivoApi.PlayStarted
+    ' retryPlayWithTranscoding's answer, as its type.
+    function retryPlayWithTranscodingAnswer(response as object) as KivoApi.PlayStarted
         return response.body
     end function
 
@@ -1052,13 +1062,13 @@ namespace KivoApi
         return response.body
     end function
 
-    ' Check downloads: POST /api/v1/downloads/check.
-    function checkDownloads(body as KivoApi.DownloadCheck) as KivoApi.Request
+    ' Check offline copies: POST /api/v1/downloads/check.
+    function checkOfflineCopies(body as KivoApi.DownloadCheck) as KivoApi.Request
         return { method: "POST", path: "/api/v1/downloads/check", query: invalid, body: body, contentType: "application/json", auth: true }
     end function
 
-    ' checkDownloads's answer, as its type.
-    function checkDownloadsAnswer(response as object) as KivoApi.DownloadCheckResult
+    ' checkOfflineCopies's answer, as its type.
+    function checkOfflineCopiesAnswer(response as object) as KivoApi.DownloadCheckResult
         return response.body
     end function
 
