@@ -135,18 +135,13 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
   const keeps = work.canSaveSeriesTracks === true && version !== undefined;
   const choose = useUpdateSeriesTrackPreferences();
   const pick = (key: "audio" | "subtitle", id: string) => {
-    if (!keeps) return pickTrack(key, id);
-    choose.mutate(
-      {
-        params: { path: { id: work.id } },
-        body: key === "audio" ? { audioTrackId: id } : { subtitleTrackId: id },
-      },
-      // A choice the server won't keep still applies to the next play.
-      {
-        onSuccess: () => search[key] !== undefined && setSearch({ ...search, [key]: undefined }),
-        onError: () => pickTrack(key, id),
-      },
-    );
+    // The series remembers a language. Keep the exact track for this play.
+    pickTrack(key, id);
+    if (!keeps) return;
+    choose.mutate({
+      params: { path: { id: work.id } },
+      body: key === "audio" ? { audioTrackId: id } : { subtitleTrackId: id },
+    });
   };
   const saved = keeps ? work.savedSeriesTracks : undefined;
   const [searching, setSearching] = useState(false);

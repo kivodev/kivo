@@ -120,16 +120,8 @@ class WorkPage internal constructor(
         sessionScope.launch {
             trackUpdates.withLock {
                 val saved = done { source.saveTracks(work.id, update) }.getOrNull() ?: return@withLock
-                show { page ->
-                    val choice = page.choice
-                    // Keep any newer pick until its own response arrives.
-                    val next = when {
-                        update.audioTrackId == choice.audioTrackId && update.audioTrackId != null -> choice.copy(audioTrackId = null)
-                        update.subtitleTrackId == choice.subtitleTrackId && update.subtitleTrackId != null -> choice.copy(subtitleTrackId = null)
-                        else -> choice
-                    }
-                    page.copy(work = saved, choice = next)
-                }
+                // The series remembers a language, but this play needs the exact track (e.g. commentary).
+                show { it.copy(work = saved) }
             }
         }
     }

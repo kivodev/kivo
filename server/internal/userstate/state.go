@@ -207,33 +207,54 @@ func (s *Service) SeriesChoice(ctx context.Context, u users.User, work id.ID) (s
 	if err != nil || w.Kind != catalog.KindEpisode || w.Root.IsZero() {
 		return id.ID{}, TrackChoice{}, false, err
 	}
-	row, err := s.q.GetTrackChoice(ctx, dbq.GetTrackChoiceParams{UserID: u.ID, SeriesID: w.Root})
-	if errors.Is(err, sql.ErrNoRows) {
-		return w.Root, TrackChoice{}, false, nil
-	}
+	c, ok, err = trackChoice(ctx, s.q, u.ID, w.Root)
 	if err != nil {
 		return id.ID{}, TrackChoice{}, false, err
 	}
-	c = TrackChoice{AudioLanguage: row.AudioLanguage.String, SubtitleLanguage: row.SubtitleLanguage.String, SubtitleKind: row.SubtitleKind.String}
-	return w.Root, c, true, nil
+	return w.Root, c, ok, nil
 }
 
-// SetTrackChoice remembers a user's audio and subtitle choice for a
-// series. A choice of neither part forgets the series' choice.
-func (s *Service) SetTrackChoice(ctx context.Context, user, series id.ID, c TrackChoice) error {
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		if c.AudioLanguage == "" && c.SubtitleKind == "" {
-			return dbq.New(tx).DeleteTrackChoice(ctx, dbq.DeleteTrackChoiceParams{UserID: user, SeriesID: series})
+func trackChoice(ctx context.Context, q *dbq.Queries, user, series id.ID) (TrackChoice, bool, error) {
+	row, err := q.GetTrackChoice(ctx, dbq.GetTrackChoiceParams{UserID: user, SeriesID: series})
+	if errors.Is(err, sql.ErrNoRows) {
+		return TrackChoice{}, false, nil
+	}
+	if err != nil {
+		return TrackChoice{}, false, err
+	}
+	return TrackChoice{AudioLanguage: row.AudioLanguage.String, SubtitleLanguage: row.SubtitleLanguage.String, SubtitleKind: row.SubtitleKind.String}, true, nil
+}
+
+// TrackChoiceChange leaves nil fields alone. An empty language or kind
+// restores Automatic. SubtitleLanguage travels with SubtitleKind.
+type TrackChoiceChange struct {
+	AudioLanguage, SubtitleKind *string
+	SubtitleLanguage            string
+}
+
+// SetTrackChoice merges the pick with the latest choice inside the write
+// transaction. Playback and the episode page can update different tracks.
+func (s *Service) SetTrackChoice(ctx context.Context, user, series id.ID, change TrackChoiceChange) error {
+	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		q := dbq.New(tx)
+		c, _, err := trackChoice(ctx, q, user, series)
+		if err != nil {
+			return err
 		}
-		return dbq.New(tx).SetTrackChoice(ctx, dbq.SetTrackChoiceParams{
+		if change.AudioLanguage != nil {
+			c.AudioLanguage = *change.AudioLanguage
+		}
+		if change.SubtitleKind != nil {
+			c.SubtitleKind, c.SubtitleLanguage = *change.SubtitleKind, change.SubtitleLanguage
+		}
+		if c.AudioLanguage == "" && c.SubtitleKind == "" {
+			return q.DeleteTrackChoice(ctx, dbq.DeleteTrackChoiceParams{UserID: user, SeriesID: series})
+		}
+		return q.SetTrackChoice(ctx, dbq.SetTrackChoiceParams{
 			UserID: user, SeriesID: series, AudioLanguage: nullString(c.AudioLanguage),
 			SubtitleLanguage: nullString(c.SubtitleLanguage), SubtitleKind: nullString(c.SubtitleKind), UpdatedAt: time.Now().UnixMilli(),
 		})
 	})
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 // MergeEpisode moves an episode's watch state to the episode of its series

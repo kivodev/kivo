@@ -514,16 +514,15 @@ describe("Episode page", () => {
     await user.click(await screen.findByRole("option", { name: "Automatic" }));
     await screen.findByRole("button", { name: /Automatic \(Off\)/ });
 
-    // A pick is kept for the show at once, rather than held for the next
-    // play, so the play asks for no track.
+    // The show remembers the language and this play keeps the exact track.
     await user.click(screen.getByRole("button", { name: /Automatic \(Off\)/ }));
     await user.click(await screen.findByRole("option", { name: /^English/ }));
     expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /English/ })).toBeInTheDocument();
-    expect(router.state.location.search).toEqual({});
+    expect(router.state.location.search).toEqual({ subtitle: "reload-sub-en" });
     expect(screen.getByRole("link", { name: "Play" })).toHaveAttribute(
       "href",
-      `/watch/${mockIds.expanseReload}?version=${api.works[mockIds.expanseReload]?.versions[0]?.id}`,
+      `/watch/${mockIds.expanseReload}?version=${api.works[mockIds.expanseReload]?.versions[0]?.id}&subtitle=reload-sub-en`,
     );
 
     // Automatic forgets it.

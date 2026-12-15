@@ -283,6 +283,7 @@ export function useSetPlayed() {
 export function useUpdateSeriesTrackPreferences() {
   const queryClient = useQueryClient();
   return $api.useMutation("patch", "/api/v1/works/{id}/user-state/tracks", {
+    scope: { id: "series-track-preferences" },
     onSuccess: (work) => {
       queryClient.setQueryData(workQueries.detail(work.id).queryKey, work);
       void invalidatePaths(queryClient, [apiPaths.work]);

@@ -74,6 +74,17 @@ func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 	english, japanese, sdh, off := f.Stream(e1.File, 1), f.Stream(e1.File, 2), f.Stream(e1.File, 5), id.ID{}
 	choose(mediaplan.TrackPick{Audio: &english})
 	check("saved audio matches Automatic", 1, 4, "audio")
+	// Playback starts with English before the episode page changes to Japanese.
+	u, err := f.Users.User(ctx, viewer.User())
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefs := planner.Preferences(ctx, u, e1.Work)
+	file, err := f.Builder.Catalog.File(ctx, e1.File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan := &mediaplan.Plan{Work: e1.Work, Files: []catalog.File{file}}
 	choose(mediaplan.TrackPick{Audio: &japanese})
 	check("audio also changes automatic subtitles", 2, -1, "audio")
 	// The next episode lacks the saved audio. Its fallback is still automatic.
@@ -87,8 +98,8 @@ func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 	}
 	check("unavailable saved audio falls back", 1, 4, "audio")
 	detail.Versions[0].Tracks = tracks
-	choose(mediaplan.TrackPick{Subtitle: &sdh})
-	check("SDH", 2, 5, "audio", "subtitle")
+	planner.RememberTracks(ctx, plan, prefs, mediaplan.TrackPick{Subtitle: &sdh})
+	check("saving SDH from an older play preserves Japanese", 2, 5, "audio", "subtitle")
 	choose(mediaplan.TrackPick{Subtitle: &off})
 	check("off", 2, -1, "audio", "subtitle")
 	choose(mediaplan.TrackPick{ForgetAudio: true})

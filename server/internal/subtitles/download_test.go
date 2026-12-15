@@ -164,7 +164,7 @@ func TestSearchSubtitlesForTheUser(t *testing.T) {
 		}
 	}
 	search("an episode with no choice", episode, notSDH)
-	if err := d.userstate.SetTrackChoice(ctx, v.User(), series, userstate.TrackChoice{SubtitleLanguage: "en", SubtitleKind: "sdh"}); err != nil {
+	if err := d.userstate.SetTrackChoice(ctx, v.User(), series, userstate.TrackChoiceChange{SubtitleLanguage: "en", SubtitleKind: new("sdh")}); err != nil {
 		t.Fatal(err)
 	}
 	search("an episode of a series last watched with SDH", episode, sdh)

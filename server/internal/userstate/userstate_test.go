@@ -793,7 +793,7 @@ func TestPurgedWorkTakesItsState(t *testing.T) {
 	f := newFixture(t)
 	a, _ := f.episodes(100 * time.Minute)
 	f.play(id.New(), a.Version, 99*time.Minute)
-	if err := f.s.SetTrackChoice(ctx, f.user, a.Work, userstate.TrackChoice{AudioLanguage: "de"}); err != nil {
+	if err := f.s.SetTrackChoice(ctx, f.user, a.Work, userstate.TrackChoiceChange{AudioLanguage: new("de")}); err != nil {
 		t.Fatal(err)
 	}
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
@@ -821,7 +821,7 @@ func TestSeriesChoice(t *testing.T) {
 	ep, other := f.b.Episode(shows, dark, 1, 1), f.b.Episode(shows, lost, 1, 1)
 	movie := f.movie("Heat", time.Hour)
 	sdh := userstate.TrackChoice{AudioLanguage: "de", SubtitleLanguage: "en", SubtitleKind: "sdh"}
-	if err := f.s.SetTrackChoice(ctx, f.user, dark, sdh); err != nil {
+	if err := f.s.SetTrackChoice(ctx, f.user, dark, userstate.TrackChoiceChange{AudioLanguage: &sdh.AudioLanguage, SubtitleLanguage: sdh.SubtitleLanguage, SubtitleKind: &sdh.SubtitleKind}); err != nil {
 		t.Fatal(err)
 	}
 	remembers := users.User{ID: f.user, Playback: users.Playback{RememberTracks: true}}
@@ -849,7 +849,7 @@ func TestSeriesChoice(t *testing.T) {
 		})
 	}
 	full := userstate.TrackChoice{AudioLanguage: "ja", SubtitleLanguage: "en", SubtitleKind: "full"}
-	if err := f.s.SetTrackChoice(ctx, f.user, dark, full); err != nil {
+	if err := f.s.SetTrackChoice(ctx, f.user, dark, userstate.TrackChoiceChange{AudioLanguage: &full.AudioLanguage, SubtitleLanguage: full.SubtitleLanguage, SubtitleKind: &full.SubtitleKind}); err != nil {
 		t.Fatal(err)
 	}
 	if _, got, ok, err := f.s.SeriesChoice(ctx, remembers, ep.Work); !ok || err != nil || got != full {

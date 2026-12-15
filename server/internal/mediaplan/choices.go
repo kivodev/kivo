@@ -13,8 +13,7 @@ import (
 	"github.com/mmcdole/kivo/internal/userstate"
 )
 
-// RememberSwitch reloads preferences because the viewer may have changed
-// the other track or disabled remembering since the play started.
+// RememberSwitch checks whether the viewer still remembers tracks.
 func (s *Planner) RememberSwitch(ctx context.Context, plan *Plan, user id.ID, pick TrackPick) {
 	u, err := s.deps.Users.User(ctx, user)
 	if err != nil {
@@ -30,11 +29,7 @@ func (s *Planner) RememberTracks(ctx context.Context, plan *Plan, prefs Preferen
 	if prefs.series.IsZero() || pick == (TrackPick{}) {
 		return
 	}
-	var c userstate.TrackChoice
-	if prefs.choice != nil {
-		c = *prefs.choice
-	}
-	c, err := picked(c, plan.Files[:1], pick)
+	c, err := picked(plan.Files[:1], pick)
 	if err == nil {
 		err = s.deps.Userstate.SetTrackChoice(ctx, prefs.user, prefs.series, c)
 	}
@@ -72,7 +67,7 @@ func (s *Planner) ChooseTracks(ctx context.Context, v users.Viewer, work id.ID, 
 	if !u.Playback.RememberTracks {
 		return ErrNotRemembered
 	}
-	series, c, _, err := s.deps.Userstate.SeriesChoice(ctx, u, work)
+	series, _, _, err := s.deps.Userstate.SeriesChoice(ctx, u, work)
 	if err != nil {
 		return err
 	}
@@ -83,7 +78,8 @@ func (s *Planner) ChooseTracks(ctx context.Context, v users.Viewer, work id.ID, 
 	if err != nil {
 		return err
 	}
-	if c, err = picked(c, parts, pick); err != nil {
+	c, err := picked(parts, pick)
+	if err != nil {
 		return err
 	}
 	return s.deps.Userstate.SetTrackChoice(ctx, u.ID, series, c)
@@ -91,26 +87,27 @@ func (s *Planner) ChooseTracks(ctx context.Context, v users.Viewer, work id.ID, 
 
 // picked applies only the fields the viewer changed. Audio and subtitles
 // can come from different versions of an episode.
-func picked(c userstate.TrackChoice, parts []catalog.File, pick TrackPick) (userstate.TrackChoice, error) {
+func picked(parts []catalog.File, pick TrackPick) (userstate.TrackChoiceChange, error) {
+	var c userstate.TrackChoiceChange
 	if pick.ForgetAudio {
-		c.AudioLanguage = ""
+		c.AudioLanguage = new("")
 	}
 	if pick.ForgetSubtitle {
-		c.SubtitleLanguage, c.SubtitleKind = "", ""
+		c.SubtitleKind = new("")
 	}
 	if a := pick.Audio; a != nil {
 		lang, ok := audioLanguage(parts, *a)
 		if !ok {
 			return c, fault.About(errUnknownTrack, fault.Field{Name: "/audioTrackId", Code: "invalid"})
 		}
-		c.AudioLanguage = lang
+		c.AudioLanguage = &lang
 	}
 	if sub := pick.Subtitle; sub != nil {
 		lang, kind, ok := subtitleChoice(parts, *sub)
 		if !ok {
 			return c, fault.About(errUnknownTrack, fault.Field{Name: "/subtitleTrackId", Code: "invalid"})
 		}
-		c.SubtitleLanguage, c.SubtitleKind = lang, kind
+		c.SubtitleLanguage, c.SubtitleKind = lang, &kind
 	}
 	return c, nil
 }
