@@ -12,16 +12,17 @@ Kivo is pre-1.0. The API and settings may change between releases.
 
 Available:
 
+- Web
 - iPhone and iPad
 - Android phones and tablets
 - Android TV and Google TV (also Fire TV)
-- Web
+- Apple TV
 - Samsung Smart TV
 - LG Smart TV
 
 Coming soon:
 
-- Apple TV
+
 - Roku
 - VR
 
