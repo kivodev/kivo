@@ -159,9 +159,9 @@ func (s *Planner) firstParts(ctx context.Context, work id.ID) ([]catalog.File, e
 // Preferred is how a user's plays of a work start when their requests
 // choose no tracks.
 type Preferred struct {
-	Versions            map[id.ID]Tracks
-	CanSaveSeriesTracks bool
-	SavedSeriesTracks   []string
+	Versions             map[id.ID]Tracks
+	RememberSeriesTracks bool
+	SavedSeriesTracks    []string
 }
 
 // Preferred chooses the starting tracks for the versions visible on the
@@ -173,9 +173,9 @@ func (s *Planner) Preferred(ctx context.Context, v users.Viewer, detail *query.W
 	}
 	p := s.Preferences(ctx, u, detail.Summary.ID)
 	out := Preferred{
-		Versions:            make(map[id.ID]Tracks, len(detail.Versions)),
-		CanSaveSeriesTracks: !p.series.IsZero(),
-		SavedSeriesTracks:   []string{},
+		Versions:             make(map[id.ID]Tracks, len(detail.Versions)),
+		RememberSeriesTracks: !p.series.IsZero(),
+		SavedSeriesTracks:    []string{},
 	}
 	// A preference survives even when an episode lacks the matching track.
 	if c := p.choice; c != nil {

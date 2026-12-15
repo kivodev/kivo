@@ -532,7 +532,7 @@ export function createHandlers(api: MockApi) {
     // choice for the rest of the show.
     http.patch("/api/v1/works/{id}/user-state/tracks", async ({ params, request, response }) => {
       const work = api.works[params.id];
-      if (!work?.canSaveSeriesTracks) return notFound();
+      if (!work?.rememberSeriesTracks) return notFound();
       const { audioTrackId: audio, subtitleTrackId: subtitle } = await request.json();
       const saved = new Set(work.savedSeriesTracks);
       for (const [kind, value] of [

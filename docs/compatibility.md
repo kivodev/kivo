@@ -47,7 +47,8 @@ switching, especially those sending these requests.
   `playedAt` and `positionMs` together to `POST /works/{id}/offline-progress`.
   Existing outbox records keep their original timestamps.
 - On each version, read `audioTrackId` and `subtitleTrackId` for what will play.
-  An absent subtitle ID means Off. Read `savedSeriesTracks` on the work to
+  An absent subtitle ID means Off. On the work, `rememberSeriesTracks` tells
+  you whether the viewer’s setting applies here. Read `savedSeriesTracks` to
   see which preferences exist, even if a track is unavailable. Send
   `automatic` to clear one preference on the series, or `off` to save subtitles off.
 - Supply `saveForSeries` only for explicit audio or subtitle choices. Track IDs

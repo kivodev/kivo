@@ -116,7 +116,7 @@ class WorkPage internal constructor(
     // including when the user leaves for playback before the write finishes.
     private fun saveTracks(update: SeriesTrackPreferencesUpdate) {
         val work = state.value.work ?: return
-        if (work.canSaveSeriesTracks != true) return
+        if (work.rememberSeriesTracks != true) return
         sessionScope.launch {
             trackUpdates.withLock {
                 val saved = done { source.saveTracks(work.id, update) }.getOrNull() ?: return@withLock

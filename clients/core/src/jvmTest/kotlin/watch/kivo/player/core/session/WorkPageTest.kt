@@ -440,7 +440,7 @@ class WorkPageTest {
 
     @Test
     fun seriesPicksSaveIndependentlyAndResetToAutomatic() = runTest {
-        reads.pages["e3"] = reads.pages.getValue("e3").copy(canSaveSeriesTracks = true)
+        reads.pages["e3"] = reads.pages.getValue("e3").copy(rememberSeriesTracks = true)
         val page = page(reads, "e3")
         page.until { it.work != null }
         page.chooseAudio("a2")

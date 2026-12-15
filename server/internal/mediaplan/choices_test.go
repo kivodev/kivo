@@ -32,7 +32,7 @@ func TestPreferredUsesTheTracksOnThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if p.Versions[m.Version] != want || p.CanSaveSeriesTracks || len(p.SavedSeriesTracks) != 0 {
+	if p.Versions[m.Version] != want || p.RememberSeriesTracks || len(p.SavedSeriesTracks) != 0 {
 		t.Fatalf("preferred tracks %+v, want %+v", p, want)
 	}
 }
@@ -66,7 +66,7 @@ func TestChooseTracksSetsTheSeriesChoice(t *testing.T) {
 		if sub >= 0 {
 			want.Subtitle = f.Stream(e2.File, sub)
 		}
-		if p.Versions[e2.Version] != want || !p.CanSaveSeriesTracks || !slices.Equal(p.SavedSeriesTracks, saved) {
+		if p.Versions[e2.Version] != want || !p.RememberSeriesTracks || !slices.Equal(p.SavedSeriesTracks, saved) {
 			t.Errorf("%s: got %+v, want %+v saved %v", name, p, want, saved)
 		}
 	}

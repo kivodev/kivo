@@ -4173,10 +4173,13 @@ export interface components {
              */
             versions: components["schemas"]["Version"][];
             /**
-             * @description True for episodes when the viewer enables `rememberSeriesTracks`.
+             * @description Whether the viewer's series track setting applies to this work.
+             *     True only for episodes when the setting is on. For explicit
+             *     picks, update the series preferences or use `saveForSeries`
+             *     during playback. Track IDs alone select tracks for one play.
              *     Omitted for works without playable versions.
              */
-            canSaveSeriesTracks?: boolean;
+            rememberSeriesTracks?: boolean;
             /**
              * @description On playable works, which preferences are saved for the series
              *     (`audio`, `subtitle` or both). Empty when none are saved.
@@ -7793,12 +7796,12 @@ export interface operations {
                      *         "played": false
                      *       },
                      *       "year": 1995,
-                     *       "canSaveSeriesTracks": false,
                      *       "collections": [],
                      *       "credits": [],
                      *       "externalIds": [],
                      *       "extras": [],
                      *       "genres": [],
+                     *       "rememberSeriesTracks": false,
                      *       "savedSeriesTracks": [],
                      *       "listIds": [],
                      *       "lockedFields": [],

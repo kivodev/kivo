@@ -45,7 +45,7 @@ func workDetail(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID]
 	}
 	out.Versions = versions(d, tracks, marks)
 	if len(out.Versions) > 0 {
-		out.CanSaveSeriesTracks = &tracks.CanSaveSeriesTracks
+		out.RememberSeriesTracks = &tracks.RememberSeriesTracks
 		out.SavedSeriesTracks = &tracks.SavedSeriesTracks
 	}
 	if out.Series != nil {

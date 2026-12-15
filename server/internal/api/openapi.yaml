@@ -1905,12 +1905,12 @@ paths:
                 userState:
                   played: false
                 year: 1995
-                canSaveSeriesTracks: false
                 collections: []
                 credits: []
                 externalIds: []
                 extras: []
                 genres: []
+                rememberSeriesTracks: false
                 savedSeriesTracks: []
                 listIds: []
                 lockedFields: []
@@ -6076,10 +6076,13 @@ components:
                 (`WorkUserState.versionId`) while it's listed here, else the
                 first. Empty for series and seasons.
               items: {$ref: "#/components/schemas/Version"}
-            canSaveSeriesTracks:
+            rememberSeriesTracks:
               type: boolean
               description: |
-                True for episodes when the viewer enables `rememberSeriesTracks`.
+                Whether the viewer's series track setting applies to this work.
+                True only for episodes when the setting is on. For explicit
+                picks, update the series preferences or use `saveForSeries`
+                during playback. Track IDs alone select tracks for one play.
                 Omitted for works without playable versions.
             savedSeriesTracks:
               type: array

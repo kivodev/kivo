@@ -132,7 +132,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
     setSearch({ ...search, [key]: id === automaticTrack ? undefined : id });
   // An episode keeps a track chosen for its show, so the next play of any
   // episode starts with it. Otherwise the choice is for the next play only.
-  const keeps = work.canSaveSeriesTracks === true && version !== undefined;
+  const keeps = work.rememberSeriesTracks === true && version !== undefined;
   const choose = useUpdateSeriesTrackPreferences();
   const pick = (key: "audio" | "subtitle", id: string) => {
     // The series remembers a language. Keep the exact track for this play.

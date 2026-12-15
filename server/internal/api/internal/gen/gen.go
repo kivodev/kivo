@@ -5157,10 +5157,6 @@ type WorkDetail struct {
 	// Embedded struct due to allOf(#/components/schemas/WorkSummary)
 	WorkSummary `yaml:",inline"`
 	// Embedded fields due to inline allOf schema
-	// CanSaveSeriesTracks True for episodes when the viewer enables `rememberSeriesTracks`.
-	// Omitted for works without playable versions.
-	CanSaveSeriesTracks *bool `json:"canSaveSeriesTracks,omitempty"`
-
 	// Collections Collections this work is in.
 	Collections []CollectionSummary `json:"collections"`
 	Credits     []Credit            `json:"credits"`
@@ -5177,6 +5173,13 @@ type WorkDetail struct {
 	LockedFields  *[]string `json:"lockedFields,omitempty"`
 	OriginalTitle *string   `json:"originalTitle,omitempty"`
 	Overview      *string   `json:"overview,omitempty"`
+
+	// RememberSeriesTracks Whether the viewer's series track setting applies to this work.
+	// True only for episodes when the setting is on. For explicit
+	// picks, update the series preferences or use `saveForSeries`
+	// during playback. Track IDs alone select tracks for one play.
+	// Omitted for works without playable versions.
+	RememberSeriesTracks *bool `json:"rememberSeriesTracks,omitempty"`
 
 	// SavedSeriesTracks On playable works, which preferences are saved for the series
 	// (`audio`, `subtitle` or both). Empty when none are saved.

@@ -560,7 +560,7 @@ export function createMockApi(): MockApi {
           positionMs: id === mockId(1303) ? 30 * minute : undefined,
         },
         versions: [version(next(), id, mockIds.shows, "1080p", durationMs, tracks1080, 2e9)],
-        canSaveSeriesTracks: true,
+        rememberSeriesTracks: true,
         savedSeriesTracks: [],
         libraryId: series.libraryId,
       });

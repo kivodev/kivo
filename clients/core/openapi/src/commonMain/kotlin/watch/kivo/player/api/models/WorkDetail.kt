@@ -75,7 +75,7 @@ import kotlinx.serialization.encoding.*
  * @param originalTitle 
  * @param sortTitle 
  * @param overview 
- * @param canSaveSeriesTracks True for episodes when the viewer enables `rememberSeriesTracks`. Omitted for works without playable versions. 
+ * @param rememberSeriesTracks Whether the viewer's series track setting applies to this work. True only for episodes when the setting is on. For explicit picks, update the series preferences or use `saveForSeries` during playback. Track IDs alone select tracks for one play. Omitted for works without playable versions. 
  * @param savedSeriesTracks On playable works, which preferences are saved for the series (`audio`, `subtitle` or both). Empty when none are saved. A saved preference can match Automatic or be unavailable on this episode. The version's track IDs say what will play. 
  * @param similar Titles like a movie, series or book, of its own kind, best first: up to 20 the user sees and hasn't played, leaving out the other members of its collections and book series. Absent for other kinds and when nothing is alike enough. 
  * @param listIds The user's lists holding the work; the server always sends it.
@@ -158,8 +158,8 @@ data class WorkDetail (
 
     @SerialName(value = "overview") val overview: kotlin.String? = null,
 
-    /* True for episodes when the viewer enables `rememberSeriesTracks`. Omitted for works without playable versions.  */
-    @SerialName(value = "canSaveSeriesTracks") val canSaveSeriesTracks: kotlin.Boolean? = null,
+    /* Whether the viewer's series track setting applies to this work. True only for episodes when the setting is on. For explicit picks, update the series preferences or use `saveForSeries` during playback. Track IDs alone select tracks for one play. Omitted for works without playable versions.  */
+    @SerialName(value = "rememberSeriesTracks") val rememberSeriesTracks: kotlin.Boolean? = null,
 
     /* On playable works, which preferences are saved for the series (`audio`, `subtitle` or both). Empty when none are saved. A saved preference can match Automatic or be unavailable on this episode. The version's track IDs say what will play.  */
     @SerialName(value = "savedSeriesTracks") val savedSeriesTracks: kotlin.collections.List<kotlin.String>? = null,
