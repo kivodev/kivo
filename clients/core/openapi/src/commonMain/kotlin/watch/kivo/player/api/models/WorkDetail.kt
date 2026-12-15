@@ -32,10 +32,10 @@ import watch.kivo.player.api.models.ExtraInfo
 import watch.kivo.player.api.models.MovieInfo
 import watch.kivo.player.api.models.SeasonInfo
 import watch.kivo.player.api.models.SeriesInfo
-import watch.kivo.player.api.models.UserState
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkSummary
+import watch.kivo.player.api.models.WorkUserState
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -54,7 +54,7 @@ import kotlinx.serialization.encoding.*
  * @param studios 
  * @param credits 
  * @param externalIds 
- * @param versions Playable versions in libraries the user can see. A version with a missing file isn't listed, and is again if the file returns within 30 days. Untagged versions come first, then each edition by label, ignoring case; within an edition, the taller picture comes first, then the larger size. A play that names no version plays the one the user last played (`UserState.versionId`) while it's listed here, else the first. Empty for series and seasons. 
+ * @param versions Playable versions in libraries the user can see. A version with a missing file isn't listed, and is again if the file returns within 30 days. Untagged versions come first, then each edition by label, ignoring case; within an edition, the taller picture comes first, then the larger size. A play that names no version plays the one the user last played (`WorkUserState.versionId`) while it's listed here, else the first. Empty for series and seasons. 
  * @param extras Extras, as summaries of kind `extra`.
  * @param collections Collections this work is in.
  * @param year 
@@ -75,8 +75,8 @@ import kotlinx.serialization.encoding.*
  * @param originalTitle 
  * @param sortTitle 
  * @param overview 
- * @param remembersTracks With versions: whether choosing tracks for this work remembers them for its series, as for an episode when the user's `rememberTracks` is on (`PlaybackPreferences`). 
- * @param tracksRemembered With versions: whether the caller has a choice for this work's series now (`updateWorkTracks`), which the versions' chosen tracks follow. 
+ * @param canSaveSeriesTracks With versions: whether the viewer can save choices for this series, as for an episode when the user's `rememberSeriesTracks` is on (`PlaybackPreferences`). 
+ * @param hasSavedSeriesTracks With versions: whether the caller has a choice for this work's series now (`updateSeriesTrackPreferences`), which the versions' chosen tracks follow. 
  * @param similar Titles like a movie, series or book, of its own kind, best first: up to 20 the user sees and hasn't played, leaving out the other members of its collections and book series. Absent for other kinds and when nothing is alike enough. 
  * @param listIds The user's lists holding the work; the server always sends it.
  * @param lockedFields Admins only. Fields an admin edited, shown with a lock icon.
@@ -107,7 +107,7 @@ data class WorkDetail (
 
     @SerialName(value = "externalIds") @Required val externalIds: kotlin.collections.List<ExternalId>,
 
-    /* Playable versions in libraries the user can see. A version with a missing file isn't listed, and is again if the file returns within 30 days. Untagged versions come first, then each edition by label, ignoring case; within an edition, the taller picture comes first, then the larger size. A play that names no version plays the one the user last played (`UserState.versionId`) while it's listed here, else the first. Empty for series and seasons.  */
+    /* Playable versions in libraries the user can see. A version with a missing file isn't listed, and is again if the file returns within 30 days. Untagged versions come first, then each edition by label, ignoring case; within an edition, the taller picture comes first, then the larger size. A play that names no version plays the one the user last played (`WorkUserState.versionId`) while it's listed here, else the first. Empty for series and seasons.  */
     @SerialName(value = "versions") @Required val versions: kotlin.collections.List<Version>,
 
     /* Extras, as summaries of kind `extra`. */
@@ -132,7 +132,7 @@ data class WorkDetail (
 
     @SerialName(value = "addedAt") val addedAt: kotlin.time.Instant? = null,
 
-    @SerialName(value = "userState") val userState: UserState? = null,
+    @SerialName(value = "userState") val userState: WorkUserState? = null,
 
     @SerialName(value = "movie") val movie: MovieInfo? = null,
 
@@ -158,11 +158,11 @@ data class WorkDetail (
 
     @SerialName(value = "overview") val overview: kotlin.String? = null,
 
-    /* With versions: whether choosing tracks for this work remembers them for its series, as for an episode when the user's `rememberTracks` is on (`PlaybackPreferences`).  */
-    @SerialName(value = "remembersTracks") val remembersTracks: kotlin.Boolean? = null,
+    /* With versions: whether the viewer can save choices for this series, as for an episode when the user's `rememberSeriesTracks` is on (`PlaybackPreferences`).  */
+    @SerialName(value = "canSaveSeriesTracks") val canSaveSeriesTracks: kotlin.Boolean? = null,
 
-    /* With versions: whether the caller has a choice for this work's series now (`updateWorkTracks`), which the versions' chosen tracks follow.  */
-    @SerialName(value = "tracksRemembered") val tracksRemembered: kotlin.Boolean? = null,
+    /* With versions: whether the caller has a choice for this work's series now (`updateSeriesTrackPreferences`), which the versions' chosen tracks follow.  */
+    @SerialName(value = "hasSavedSeriesTracks") val hasSavedSeriesTracks: kotlin.Boolean? = null,
 
     /* Titles like a movie, series or book, of its own kind, best first: up to 20 the user sees and hasn't played, leaving out the other members of its collections and book series. Absent for other kinds and when nothing is alike enough.  */
     @SerialName(value = "similar") val similar: kotlin.collections.List<WorkSummary>? = null,

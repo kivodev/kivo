@@ -23,6 +23,7 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.HomeLayoutRow
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -31,18 +32,13 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param id A UUIDv7.
- * @param pinned Shown in the sidebar.
+ * @param items 
  */
 @Serializable
 
-data class LibraryChoice (
+data class HomeLayout (
 
-    /* A UUIDv7. */
-    @SerialName(value = "id") @Required val id: kotlin.String,
-
-    /* Shown in the sidebar. */
-    @SerialName(value = "pinned") @Required val pinned: kotlin.Boolean
+    @SerialName(value = "items") @Required val items: kotlin.collections.List<HomeLayoutRow>
 
 ) {
 

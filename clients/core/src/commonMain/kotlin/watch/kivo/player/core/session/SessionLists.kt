@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import watch.kivo.player.api.check
 import watch.kivo.player.api.models.ListCreate
-import watch.kivo.player.api.models.ListMove
+import watch.kivo.player.api.models.ListReorder
 import watch.kivo.player.api.models.ListSort
 import watch.kivo.player.api.models.ListUpdate
 import watch.kivo.player.api.models.ListWorkAdd
@@ -42,7 +42,7 @@ class SessionLists internal constructor(
     fun all(previews: Boolean = false): Flow<Load<List<WorkList>>> = connection.reachability.load(
         refreshing(invalidations, { affectsLists() }) {
             connection.works.listLists(previews = previews.takeIf { it }).result().items
-        }.onEach { lists -> lists.forEach { seen.read(it.items.orEmpty()) } },
+        }.onEach { lists -> lists.forEach { seen.read(it.previewWorks.orEmpty()) } },
     )
 
     /**
@@ -65,7 +65,7 @@ class SessionLists internal constructor(
     )
 
     internal suspend fun listPage(listId: String, offset: Int, limit: Int? = null, kinds: List<WorkKind>? = null, sort: ListSort? = null): WorkSummaryPage =
-        connection.works.listListWorks(listId, kind = kinds, sort = sort, offset = offset.takeIf { it > 0 }, limit = limit).result()
+        connection.works.listWorksInList(listId, kind = kinds, sort = sort, offset = offset.takeIf { it > 0 }, limit = limit).result()
 
     @Throws(CancellationException::class)
     suspend fun create(name: String): Done<WorkList> = done { connection.works.createList(ListCreate(name)).result() }
@@ -91,18 +91,18 @@ class SessionLists internal constructor(
     /** Puts [workIds], in that order, just after [after] in a manual list's custom order, or first when it's null, and shows the list in that order. */
     @Throws(CancellationException::class)
     suspend fun move(listId: String, workIds: List<String>, after: String?): Done<Unit> =
-        done { connection.works.moveListWorks(listId, ListMove(workIds, after)).check() }
+        done { connection.works.moveWorksInList(listId, ListReorder(workIds, after)).check() }
 
     @Throws(CancellationException::class)
     suspend fun delete(id: String): Done<Unit> = done { connection.works.deleteList(id).check() }
 
     @Throws(CancellationException::class)
     suspend fun add(listId: String, workId: String): Done<Unit> =
-        done { connection.works.addListWork(listId, ListWorkAdd(workId)).check().also { seen.forget(Invalidation.ListsChanged) } }
+        done { connection.works.addWorkToList(listId, ListWorkAdd(workId)).check().also { seen.forget(Invalidation.ListsChanged) } }
 
     @Throws(CancellationException::class)
     suspend fun remove(listId: String, workId: String): Done<Unit> =
-        done { connection.works.removeListWork(listId, workId).check().also { seen.forget(Invalidation.ListsChanged) } }
+        done { connection.works.removeWorkFromList(listId, workId).check().also { seen.forget(Invalidation.ListsChanged) } }
 }
 
 /** The most works the server gives in a page. */

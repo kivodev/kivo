@@ -448,32 +448,32 @@ class KivoClient internal constructor(
 
     /** Saves [transform] of this device's settings; downloads under way go on under the new ones at once. */
     @Throws(Exception::class)
-    suspend fun updateSettings(transform: (DeviceSettings) -> DeviceSettings) {
+    suspend fun updateDeviceSettings(transform: (DeviceSettings) -> DeviceSettings) {
         deviceSettings.update(transform)
         downloads?.settingsChanged()
     }
 
     @Throws(Exception::class)
-    suspend fun setLocalQuality(quality: Quality) = updateSettings { it.copy(localQuality = quality) }
+    suspend fun setLocalQuality(quality: Quality) = updateDeviceSettings { it.copy(localQuality = quality) }
 
     @Throws(Exception::class)
-    suspend fun setRemoteQuality(quality: Quality) = updateSettings { it.copy(remoteQuality = quality) }
+    suspend fun setRemoteQuality(quality: Quality) = updateDeviceSettings { it.copy(remoteQuality = quality) }
 
     /** Maximum audio channels: 2, 6 or 8, or 0 for Auto. */
     @Throws(Exception::class)
     suspend fun setMaxAudioChannels(channels: Int) =
-        updateSettings { it.copy(audio = it.audio.copy(maxChannels = channels.takeIf { n -> n > 0 })) }
+        updateDeviceSettings { it.copy(audio = it.audio.copy(maxChannels = channels.takeIf { n -> n > 0 })) }
 
     @Throws(Exception::class)
-    suspend fun setDialogueBoost(on: Boolean) = updateSettings { it.copy(dialogueBoost = on) }
+    suspend fun setDialogueBoost(on: Boolean) = updateDeviceSettings { it.copy(dialogueBoost = on) }
 
 
     @Throws(Exception::class)
-    suspend fun setDownloadQuality(quality: DownloadQuality) = updateSettings { it.copy(downloadQuality = quality) }
+    suspend fun setDownloadQuality(quality: DownloadQuality) = updateDeviceSettings { it.copy(downloadQuality = quality) }
 
     /** Allows cellular downloads or no longer does; the downloads under way go on under the new rule at once. */
     @Throws(Exception::class)
-    suspend fun setCellularDownloads(allowed: Boolean) = updateSettings { it.copy(cellularDownloads = allowed) }
+    suspend fun setCellularDownloads(allowed: Boolean) = updateDeviceSettings { it.copy(cellularDownloads = allowed) }
 }
 
 /** How many more times opening a server tries before saying it can't be reached, and how long it waits between. */

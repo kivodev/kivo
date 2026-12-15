@@ -1,5 +1,5 @@
 import { useLingui } from "@lingui/react/macro";
-import type { HomeRowInfo } from "@/api/schemas";
+import type { HomeLayoutRow } from "@/api/schemas";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { DragHandle, ReorderList } from "@/components/ReorderList";
@@ -9,8 +9,8 @@ import { useHomeRowTitle } from "@/features/home/useHomeRowTitle";
 import { TvFocusable } from "@/tv/focus";
 
 type Props = {
-  rows: HomeRowInfo[];
-  onChange: (rows: HomeRowInfo[]) => void;
+  rows: HomeLayoutRow[];
+  onChange: (rows: HomeLayoutRow[]) => void;
 };
 
 const rowIcons = {
@@ -21,7 +21,7 @@ const rowIcons = {
 } as const;
 
 /** A row's icon: what kind of row it is, a smart list's in the accent. */
-function RowIcon({ row }: { row: HomeRowInfo }) {
+function RowIcon({ row }: { row: HomeLayoutRow }) {
   return row.list?.kind === "smart" ? (
     <Icon name="sparkle" className="size-5 shrink-0 text-accent" />
   ) : (

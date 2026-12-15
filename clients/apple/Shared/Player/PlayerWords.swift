@@ -24,7 +24,7 @@ struct PlayerFailureWords {
     let title: String
     let sentence: String
     let limit: String?
-    let plays: [PlaySummary]
+    let plays: [ActivePlaySummary]
 
     init(_ failure: PlayerFailure?, display: Display = .app) {
         guard let failure else {

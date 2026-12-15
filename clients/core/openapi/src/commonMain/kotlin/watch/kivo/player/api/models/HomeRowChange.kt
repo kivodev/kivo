@@ -31,14 +31,14 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param id 
+ * @param rowId 
  * @param shown 
  */
 @Serializable
 
 data class HomeRowChange (
 
-    @SerialName(value = "id") @Required val id: kotlin.String,
+    @SerialName(value = "rowId") @Required val rowId: kotlin.String,
 
     @SerialName(value = "shown") @Required val shown: kotlin.Boolean
 

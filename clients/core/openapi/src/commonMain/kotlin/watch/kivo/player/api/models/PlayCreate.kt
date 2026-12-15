@@ -23,8 +23,8 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.Capabilities
-import watch.kivo.player.api.models.PlaybackSettings
+import watch.kivo.player.api.models.PlaySettings
+import watch.kivo.player.api.models.PlaybackCapabilities
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -37,9 +37,9 @@ import kotlinx.serialization.encoding.*
  * @param capabilities 
  * @param versionId Play this version. Default the version a chosen audio or subtitle track belongs to. Otherwise prefer the last played version when resuming. Within the same edition, try playable alternatives and prefer one that avoids video transcoding.
  * @param positionMs Where to start on the version's timeline. Default the resume position, or the beginning when the version is of another edition than the one the position is on. 
- * @param audioTrackId An audio track's `id`. Default: for an episode, the language last chosen for its series; else the user's audio language, if the version has it; else the version's default track. Choosing a track for an episode remembers its language for the series. Series memory applies when the user's `rememberTracks` is on (`PlaybackPreferences`). 
+ * @param audioTrackId An audio track's `id`. Default: for an episode, the language last chosen for its series; else the user's audio language, if the version has it; else the version's default track. Series memory applies when the user's `rememberSeriesTracks` is on (`PlaybackPreferences`). 
  * @param subtitleTrackId A subtitle track's `id`, or `off`. Default: for an episode, the language and kind (forced, SDH, full or off) last chosen for its series; else by the user's subtitle mode and language (`PlaybackPreferences`). 
- * @param rememberTracks Which supplied choices to remember for the series (`audio`, `subtitle`). Omit for all supplied choices. Send an empty list when resuming with the current tracks after a quality or playback setting change.
+ * @param saveForSeries Supplied track choices to save for this series (audio or subtitle) when the viewer enables series preferences. Omitted or empty saves nothing. 
  * @param settings 
  * @param dialogueBoost Raise the centre channel and compress loud passages when encoding audio. Boost alone never requires video encoding. Default false. A play that can't boost its dialogue ignores it; `PlayStarted.dialogueBoost` says what the play does.
  */
@@ -50,7 +50,7 @@ data class PlayCreate (
     /* A UUIDv7. */
     @SerialName(value = "workId") @Required val workId: kotlin.String,
 
-    @SerialName(value = "capabilities") @Required val capabilities: Capabilities,
+    @SerialName(value = "capabilities") @Required val capabilities: PlaybackCapabilities,
 
     /* Play this version. Default the version a chosen audio or subtitle track belongs to. Otherwise prefer the last played version when resuming. Within the same edition, try playable alternatives and prefer one that avoids video transcoding. */
     @SerialName(value = "versionId") val versionId: kotlin.String? = null,
@@ -58,16 +58,16 @@ data class PlayCreate (
     /* Where to start on the version's timeline. Default the resume position, or the beginning when the version is of another edition than the one the position is on.  */
     @SerialName(value = "positionMs") val positionMs: kotlin.Int? = null,
 
-    /* An audio track's `id`. Default: for an episode, the language last chosen for its series; else the user's audio language, if the version has it; else the version's default track. Choosing a track for an episode remembers its language for the series. Series memory applies when the user's `rememberTracks` is on (`PlaybackPreferences`).  */
+    /* An audio track's `id`. Default: for an episode, the language last chosen for its series; else the user's audio language, if the version has it; else the version's default track. Series memory applies when the user's `rememberSeriesTracks` is on (`PlaybackPreferences`).  */
     @SerialName(value = "audioTrackId") val audioTrackId: kotlin.String? = null,
 
     /* A subtitle track's `id`, or `off`. Default: for an episode, the language and kind (forced, SDH, full or off) last chosen for its series; else by the user's subtitle mode and language (`PlaybackPreferences`).  */
     @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null,
 
-    /* Which supplied choices to remember for the series (`audio`, `subtitle`). Omit for all supplied choices. Send an empty list when resuming with the current tracks after a quality or playback setting change. */
-    @SerialName(value = "rememberTracks") val rememberTracks: kotlin.collections.List<kotlin.String>? = null,
+    /* Supplied track choices to save for this series (audio or subtitle) when the viewer enables series preferences. Omitted or empty saves nothing.  */
+    @SerialName(value = "saveForSeries") val saveForSeries: kotlin.collections.List<kotlin.String>? = null,
 
-    @SerialName(value = "settings") val settings: PlaybackSettings? = null,
+    @SerialName(value = "settings") val settings: PlaySettings? = null,
 
     /* Raise the centre channel and compress loud passages when encoding audio. Boost alone never requires video encoding. Default false. A play that can't boost its dialogue ignores it; `PlayStarted.dialogueBoost` says what the play does. */
     @SerialName(value = "dialogueBoost") val dialogueBoost: kotlin.Boolean? = null

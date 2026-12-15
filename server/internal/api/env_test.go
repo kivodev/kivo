@@ -390,7 +390,7 @@ func (e *env) seed() {
 // fields from with.
 func gridQuery(lib id.ID, kind string, with map[string]any) map[string]any {
 	q := map[string]any{"kinds": []string{kind}}
-	body := map[string]any{"query": q, "library": lib}
+	body := map[string]any{"query": q, "libraryId": lib}
 	for k, v := range with {
 		if k == "sort" || k == "where" {
 			q[k] = v
@@ -418,7 +418,7 @@ func allOf(rules ...[]string) map[string]any {
 // admin reads them.
 func (e *env) libraryValues(lib id.ID, field string) []string {
 	e.t.Helper()
-	w := e.do("GET", "/api/v1/work-fields/"+field+"/values?library="+lib.String(), e.adminToken, nil)
+	w := e.do("GET", "/api/v1/work-fields/"+field+"/values?libraryId="+lib.String(), e.adminToken, nil)
 	if w.Code != http.StatusOK {
 		e.t.Fatalf("the library's %s values: %d %s", field, w.Code, w.Body.String())
 	}

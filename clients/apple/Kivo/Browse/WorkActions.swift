@@ -53,7 +53,7 @@ struct WorkActions: View {
         if let continueRow {
             Button {
                 Haptics.success()
-                server.session.workActions.removeFromContinue(workId: work.id)
+                server.session.workActions.dismissResumeItem(workId: work.id)
             } label: {
                 SwiftUI.Label(
                     continueRow == .continueListening

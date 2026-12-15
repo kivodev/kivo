@@ -9,13 +9,13 @@ import { $api, client } from "./client";
 import { apiPaths, invalidatePaths, pathKey, readsPath, workViewPaths } from "./paths";
 import { retryPageDelay, shouldRetryPage } from "./problem";
 import type { paths } from "./schema";
-import type { ArtworkType, UserState, WorkDetail, WorkQueryRequest, WorkSummary } from "./schemas";
+import type { ArtworkType, WorkDetail, WorkQueryRequest, WorkSummary, WorkUserState } from "./schemas";
 
 /**
  * A library grid's read: a work query in the library, whose rules are the
  * grid's filters and whose sort is its order. `unmatched` is for admins.
  */
-export type GridRequest = Required<Pick<WorkQueryRequest, "query" | "library">> & Pick<WorkQueryRequest, "unmatched">;
+export type GridRequest = Required<Pick<WorkQueryRequest, "query" | "libraryId">> & Pick<WorkQueryRequest, "unmatched">;
 
 /** The most works the server gives in a page. */
 const orderPageSize = 200;
@@ -145,7 +145,7 @@ export const workQueries = {
   unmatched: (libraryId: string) => {
     const body: WorkQueryRequest = {
       query: { kinds: ["movie", "series", "video", "book"] },
-      library: libraryId,
+      libraryId,
       unmatched: true,
       limit: gridPageSize,
     };
@@ -266,7 +266,7 @@ export function useRefreshWorkMetadata() {
 }
 
 /** Mark played or unplayed, for you. */
-export function useUpdateUserState() {
+export function useSetPlayed() {
   const queryClient = useQueryClient();
   return $api.useMutation("patch", "/api/v1/works/{id}/user-state", {
     // Cards everywhere show the state, so it changes in place. A series or
@@ -280,7 +280,7 @@ export function useUpdateUserState() {
  * you. The episode's page takes the server's answer, and other episodes'
  * pages refetch.
  */
-export function useChooseTracks() {
+export function useUpdateSeriesTrackPreferences() {
   const queryClient = useQueryClient();
   return $api.useMutation("patch", "/api/v1/works/{id}/user-state/tracks", {
     onSuccess: (work) => {
@@ -291,9 +291,9 @@ export function useChooseTracks() {
 }
 
 /** Take a work out of Continue Watching or Continue Listening, for you. */
-export function useRemoveFromContinue() {
+export function useDismissResumeItem() {
   const queryClient = useQueryClient();
-  return $api.useMutation("post", "/api/v1/works/{id}/user-state/remove-from-continue", {
+  return $api.useMutation("post", "/api/v1/works/{id}/user-state/dismiss", {
     onSuccess: () => invalidatePaths(queryClient, [apiPaths.home]),
   });
 }
@@ -303,7 +303,7 @@ export function useRemoveFromContinue() {
  * page and its card in every list. Returns the kinds of the copies it
  * found.
  */
-function replaceUserState(data: unknown, workId: string, userState: UserState, kinds: Set<string>): unknown {
+function replaceUserState(data: unknown, workId: string, userState: WorkUserState, kinds: Set<string>): unknown {
   if (Array.isArray(data)) {
     let changed = false;
     const out = data.map((x) => {
@@ -334,7 +334,7 @@ function replaceUserState(data: unknown, workId: string, userState: UserState, k
  * season also marks its episodes, whose views then refetch. Otherwise Home
  * refetches, because its rows follow what was watched.
  */
-export function applyUserState(queryClient: QueryClient, workId: string, userState: UserState) {
+export function applyUserState(queryClient: QueryClient, workId: string, userState: WorkUserState) {
   const kinds = new Set<string>();
   for (const query of queryClient.getQueryCache().getAll()) {
     if (!workViewPaths.some((path) => readsPath(query.queryKey, path)) || query.state.data === undefined) continue;

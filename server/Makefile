@@ -157,7 +157,7 @@ KOTLIN_ENUM_MAPPINGS := $(subst $(space),$(comma),$(foreach e,$(KOTLIN_ENUMS),$(
 generate: $(OPENAPI_GENERATOR)
 	go generate $(GO_PKGS)
 	$(SQLC) generate
-	$(OPENAPI_TS) internal/api/openapi.yaml -o web/src/api/schema.d.ts
+	$(OPENAPI_TS) bin/openapi-server.yaml -o web/src/api/schema.d.ts
 	@if [ -f $(KOTLIN_API)/.openapi-generator/FILES ]; then cd $(KOTLIN_API) && xargs rm -f < .openapi-generator/FILES; fi
 	go run ./tools/kotlinspec -spec internal/api/openapi.yaml -out bin/openapi-kotlin.yaml
 	java -jar $(OPENAPI_GENERATOR) generate -g kotlin --library multiplatform \

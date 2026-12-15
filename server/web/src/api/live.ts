@@ -31,7 +31,7 @@ export type Scope = { ids: readonly string[] };
 
 export type CacheOp =
   | { kind: "invalidate"; path: ApiPath; scope?: Scope }
-  | { kind: "updatePlay"; playId: string; ended: true; message?: string }
+  | { kind: "playEnded"; playId: string; message?: string }
   | { kind: "refetchAll" };
 
 const invalidate = (path: ApiPath, scope?: Scope): CacheOp =>
@@ -51,7 +51,7 @@ export function planEvent(event: EventMessage): CacheOp[] {
       const ids = event.libraryIds ?? [];
       return [
         invalidate(apiPaths.home),
-        invalidate(apiPaths.homeRows),
+        invalidate(apiPaths.homeLayout),
         invalidate(apiPaths.lists),
         invalidate(apiPaths.listWorks),
         invalidate(apiPaths.libraries),
@@ -61,7 +61,7 @@ export function planEvent(event: EventMessage): CacheOp[] {
       ];
     }
     case "homeChanged":
-      return [invalidate(apiPaths.home), invalidate(apiPaths.homeRows)];
+      return [invalidate(apiPaths.home), invalidate(apiPaths.homeLayout)];
     case "listsChanged":
       return listViewPaths.map((path) => invalidate(path));
     case "userStateChanged":
@@ -76,10 +76,14 @@ export function planEvent(event: EventMessage): CacheOp[] {
         invalidate(apiPaths.libraries),
         invalidate(apiPaths.library),
         invalidate(apiPaths.workFiles),
-        invalidate(apiPaths.files),
+        invalidate(apiPaths.missingFiles),
       ];
     case "playsChanged":
-      return [invalidate(apiPaths.plays), invalidate(apiPaths.playEvents), invalidate(apiPaths.currentUserPlayEvents)];
+      return [
+        invalidate(apiPaths.plays),
+        invalidate(apiPaths.playbackHistory),
+        invalidate(apiPaths.currentUserPlaybackHistory),
+      ];
     case "logsChanged":
       return [invalidate(apiPaths.logs)];
     case "activityChanged":
@@ -88,9 +92,8 @@ export function planEvent(event: EventMessage): CacheOp[] {
       return event.playId
         ? [
             {
-              kind: "updatePlay",
+              kind: "playEnded",
               playId: event.playId,
-              ended: true,
               message: event.message,
             },
           ]
@@ -115,14 +118,14 @@ export function planMessage(message: EventStreamMessage, reconnect: boolean): Ca
   }
 }
 
-type KeyInit = { params?: { path?: { id?: string }; query?: { library?: string } }; body?: { library?: string } };
+type KeyInit = { params?: { path?: { id?: string }; query?: { libraryId?: string } }; body?: { libraryId?: string } };
 
 /** Whether an invalidation reaches a query. The query must have the same path and be inside its scope. */
 export function matchesQuery(op: { path: ApiPath; scope?: Scope }, queryKey: readonly unknown[]): boolean {
   if (!readsPath(queryKey, op.path)) return false;
   if (!op.scope) return true;
   const init = (queryKey[2] ?? {}) as KeyInit;
-  const id = init.params?.path?.id ?? init.params?.query?.library ?? init.body?.library;
+  const id = init.params?.path?.id ?? init.params?.query?.libraryId ?? init.body?.libraryId;
   return id !== undefined && op.scope.ids.includes(id);
 }
 
@@ -146,7 +149,7 @@ export function createCacheSync(queryClient: QueryClient, batchMs = 1000) {
         pending.set(JSON.stringify(op), op);
         timer ??= setTimeout(flush, batchMs);
         return;
-      case "updatePlay":
+      case "playEnded":
         queryClient.setQueryData(liveQueries.play(op.playId).queryKey, {
           ended: true,
           message: op.message,

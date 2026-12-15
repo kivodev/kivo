@@ -1,7 +1,7 @@
 {
   "name": "chromecast",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.5.2",
   "type": "module",
   "description": "A Google Cast Web Receiver for a self-hosted media server, served as static files with no build.",
   "scripts": {

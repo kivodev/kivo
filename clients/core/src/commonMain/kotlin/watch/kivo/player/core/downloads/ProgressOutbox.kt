@@ -1,7 +1,7 @@
 package watch.kivo.player.core.downloads
 
 import watch.kivo.player.api.ProblemException
-import watch.kivo.player.api.models.UserStateUpdate
+import watch.kivo.player.api.models.OfflineProgress
 import watch.kivo.player.api.result
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import kotlinx.coroutines.sync.Mutex
@@ -29,9 +29,9 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
     suspend fun send(s: DownloadServer) = sending.withLock {
         for (entry in q.outbox(s.connection.serverId).executeAsList()) {
             try {
-                s.connection.works.updateWorkUserState(
+                s.connection.works.reportOfflineProgress(
                     entry.work_id,
-                    UserStateUpdate(positionMs = entry.position_ms.toInt(), playedAt = Instant.fromEpochMilliseconds(entry.at), versionId = entry.version_id),
+                    OfflineProgress(positionMs = entry.position_ms.toInt(), playedAt = Instant.fromEpochMilliseconds(entry.at), versionId = entry.version_id),
                 ).result()
             } catch (e: ProblemException) {
                 if (e.status !in PERMANENT_STATUSES) throw e

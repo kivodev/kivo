@@ -1,10 +1,10 @@
 import { useLingui } from "@lingui/react/macro";
-import type { HomeRow, HomeRowInfo } from "@/api/schemas";
+import type { HomeLayoutRow, HomeRow } from "@/api/schemas";
 
 /** The title of a Home row, in the editor as on Home. */
 export function useHomeRowTitle() {
   const { t } = useLingui();
-  return (row: HomeRow | HomeRowInfo): string => {
+  return (row: HomeRow | HomeLayoutRow): string => {
     switch (row.kind) {
       case "continueWatching":
         return t`Continue Watching`;

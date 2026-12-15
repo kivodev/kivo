@@ -59,7 +59,7 @@ final class SettingsOrder<Row: Equatable> {
     }
 }
 
-extension SettingsOrder where Row == HomeRowInfo {
+extension SettingsOrder where Row == HomeLayoutRow {
     /// The replacement order is unknown until the server returns it.
     func reset(_ home: SessionHome) {
         guard !saving else { return }
@@ -73,7 +73,7 @@ extension SettingsOrder where Row == HomeRowInfo {
                 resetting = false
             }
             guard let result = try? await home.resetRows() else { return }
-            if let reset = result.getOrNull() as? [HomeRowInfo] {
+            if let reset = result.getOrNull() as? [HomeLayoutRow] {
                 confirmed = reset
             } else if let problem = result.problemOrNull() {
                 failure = SaveFailure(message: problem.sentence) { [weak self] in self?.reset(home) }

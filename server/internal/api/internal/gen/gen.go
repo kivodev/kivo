@@ -683,9 +683,8 @@ func (e LibraryKind) Valid() bool {
 
 // Defines values for LibraryScanState.
 const (
-	LibraryScanStateIdle        LibraryScanState = "idle"
-	LibraryScanStateScanning    LibraryScanState = "scanning"
-	LibraryScanStateUnreachable LibraryScanState = "unreachable"
+	LibraryScanStateIdle     LibraryScanState = "idle"
+	LibraryScanStateScanning LibraryScanState = "scanning"
 )
 
 // Valid indicates whether the value is a known member of the LibraryScanState enum.
@@ -694,8 +693,6 @@ func (e LibraryScanState) Valid() bool {
 	case LibraryScanStateIdle:
 		return true
 	case LibraryScanStateScanning:
-		return true
-	case LibraryScanStateUnreachable:
 		return true
 	default:
 		return false
@@ -857,14 +854,14 @@ func (e MatchState) Valid() bool {
 
 // Defines values for MediaFileStatus.
 const (
-	MediaFileStatusGone    MediaFileStatus = "gone"
+	MediaFileStatusMissing MediaFileStatus = "missing"
 	MediaFileStatusPresent MediaFileStatus = "present"
 )
 
 // Valid indicates whether the value is a known member of the MediaFileStatus enum.
 func (e MediaFileStatus) Valid() bool {
 	switch e {
-	case MediaFileStatusGone:
+	case MediaFileStatusMissing:
 		return true
 	case MediaFileStatusPresent:
 		return true
@@ -1269,6 +1266,24 @@ func (e ScanStep) Valid() bool {
 	}
 }
 
+// Defines values for ServerSettingsOpenSubtitlesRefused.
+const (
+	ServerSettingsOpenSubtitlesRefusedAccount ServerSettingsOpenSubtitlesRefused = "account"
+	ServerSettingsOpenSubtitlesRefusedKey     ServerSettingsOpenSubtitlesRefused = "key"
+)
+
+// Valid indicates whether the value is a known member of the ServerSettingsOpenSubtitlesRefused enum.
+func (e ServerSettingsOpenSubtitlesRefused) Valid() bool {
+	switch e {
+	case ServerSettingsOpenSubtitlesRefusedAccount:
+		return true
+	case ServerSettingsOpenSubtitlesRefusedKey:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionKind.
 const (
 	SessionKindApp     SessionKind = "app"
@@ -1281,24 +1296,6 @@ func (e SessionKind) Valid() bool {
 	case SessionKindApp:
 		return true
 	case SessionKindBrowser:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SettingsOpenSubtitlesRefused.
-const (
-	SettingsOpenSubtitlesRefusedAccount SettingsOpenSubtitlesRefused = "account"
-	SettingsOpenSubtitlesRefusedKey     SettingsOpenSubtitlesRefused = "key"
-)
-
-// Valid indicates whether the value is a known member of the SettingsOpenSubtitlesRefused enum.
-func (e SettingsOpenSubtitlesRefused) Valid() bool {
-	switch e {
-	case SettingsOpenSubtitlesRefusedAccount:
-		return true
-	case SettingsOpenSubtitlesRefusedKey:
 		return true
 	default:
 		return false
@@ -1383,60 +1380,60 @@ func (e SubtitleSource) Valid() bool {
 	}
 }
 
-// Defines values for TaskName.
+// Defines values for TaskID.
 const (
-	TaskNameExtractSubtitles   TaskName = "extract-subtitles"
-	TaskNameFindMarkers        TaskName = "find-markers"
-	TaskNameLibraryChanges     TaskName = "library-changes"
-	TaskNameMakeBackup         TaskName = "make-backup"
-	TaskNameMakePreviews       TaskName = "make-previews"
-	TaskNameOptimizeDatabase   TaskName = "optimize-database"
-	TaskNamePrepareDownloads   TaskName = "prepare-downloads"
-	TaskNamePruneActivity      TaskName = "prune-activity"
-	TaskNamePruneDownloads     TaskName = "prune-downloads"
-	TaskNamePruneGoneFiles     TaskName = "prune-gone-files"
-	TaskNamePruneMarkers       TaskName = "prune-markers"
-	TaskNamePrunePreviews      TaskName = "prune-previews"
-	TaskNamePruneProviderCache TaskName = "prune-provider-cache"
-	TaskNamePruneSubtitles     TaskName = "prune-subtitles"
-	TaskNameRefreshMetadata    TaskName = "refresh-metadata"
-	TaskNameScanLibraries      TaskName = "scan-libraries"
+	TaskIDExtractSubtitles   TaskID = "extract-subtitles"
+	TaskIDFindMarkers        TaskID = "find-markers"
+	TaskIDLibraryChanges     TaskID = "library-changes"
+	TaskIDMakeBackup         TaskID = "make-backup"
+	TaskIDMakePreviews       TaskID = "make-previews"
+	TaskIDOptimizeDatabase   TaskID = "optimize-database"
+	TaskIDPrepareDownloads   TaskID = "prepare-downloads"
+	TaskIDPruneActivity      TaskID = "prune-activity"
+	TaskIDPruneDownloads     TaskID = "prune-downloads"
+	TaskIDPruneGoneFiles     TaskID = "prune-gone-files"
+	TaskIDPruneMarkers       TaskID = "prune-markers"
+	TaskIDPrunePreviews      TaskID = "prune-previews"
+	TaskIDPruneProviderCache TaskID = "prune-provider-cache"
+	TaskIDPruneSubtitles     TaskID = "prune-subtitles"
+	TaskIDRefreshMetadata    TaskID = "refresh-metadata"
+	TaskIDScanLibraries      TaskID = "scan-libraries"
 )
 
-// Valid indicates whether the value is a known member of the TaskName enum.
-func (e TaskName) Valid() bool {
+// Valid indicates whether the value is a known member of the TaskID enum.
+func (e TaskID) Valid() bool {
 	switch e {
-	case TaskNameExtractSubtitles:
+	case TaskIDExtractSubtitles:
 		return true
-	case TaskNameFindMarkers:
+	case TaskIDFindMarkers:
 		return true
-	case TaskNameLibraryChanges:
+	case TaskIDLibraryChanges:
 		return true
-	case TaskNameMakeBackup:
+	case TaskIDMakeBackup:
 		return true
-	case TaskNameMakePreviews:
+	case TaskIDMakePreviews:
 		return true
-	case TaskNameOptimizeDatabase:
+	case TaskIDOptimizeDatabase:
 		return true
-	case TaskNamePrepareDownloads:
+	case TaskIDPrepareDownloads:
 		return true
-	case TaskNamePruneActivity:
+	case TaskIDPruneActivity:
 		return true
-	case TaskNamePruneDownloads:
+	case TaskIDPruneDownloads:
 		return true
-	case TaskNamePruneGoneFiles:
+	case TaskIDPruneGoneFiles:
 		return true
-	case TaskNamePruneMarkers:
+	case TaskIDPruneMarkers:
 		return true
-	case TaskNamePrunePreviews:
+	case TaskIDPrunePreviews:
 		return true
-	case TaskNamePruneProviderCache:
+	case TaskIDPruneProviderCache:
 		return true
-	case TaskNamePruneSubtitles:
+	case TaskIDPruneSubtitles:
 		return true
-	case TaskNameRefreshMetadata:
+	case TaskIDRefreshMetadata:
 		return true
-	case TaskNameScanLibraries:
+	case TaskIDScanLibraries:
 		return true
 	default:
 		return false
@@ -1749,36 +1746,6 @@ func (e WorkKind) Valid() bool {
 	}
 }
 
-// Defines values for DeleteMissingFilesParamsStatus.
-const (
-	DeleteMissingFilesParamsStatusGone DeleteMissingFilesParamsStatus = "gone"
-)
-
-// Valid indicates whether the value is a known member of the DeleteMissingFilesParamsStatus enum.
-func (e DeleteMissingFilesParamsStatus) Valid() bool {
-	switch e {
-	case DeleteMissingFilesParamsStatusGone:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for ListFilesParamsStatus.
-const (
-	ListFilesParamsStatusGone ListFilesParamsStatus = "gone"
-)
-
-// Valid indicates whether the value is a known member of the ListFilesParamsStatus enum.
-func (e ListFilesParamsStatus) Valid() bool {
-	switch e {
-	case ListFilesParamsStatusGone:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for DeleteOtherSessionsParamsExcept.
 const (
 	DeleteOtherSessionsParamsExceptCurrent DeleteOtherSessionsParamsExcept = "current"
@@ -1877,10 +1844,94 @@ type AcceleratorProblem struct {
 // AcceleratorProblemReason Why an accelerator can't be used.
 type AcceleratorProblemReason string
 
-// Accepted Background work was asked for; follow it on the Tasks page or through `tasksChanged` events.
+// Accepted Background work accepted. Follow progress with `getTaskOverview` or `tasksChanged` events.
 type Accepted struct {
 	// Queued How many items were asked for, when the request asks for many.
 	Queued *int `json:"queued,omitempty"`
+}
+
+// ActivePlay A play with its diagnostics, for Now playing.
+type ActivePlay struct {
+	// Address The client's IP address, through trusted proxies.
+	Address *string `json:"address,omitempty"`
+
+	// BandwidthBps The client's measured download rate, as its last heartbeat reported it.
+	BandwidthBps *int64 `json:"bandwidthBps,omitempty"`
+
+	// BitrateBps The stream's bitrate, a video transcode's target or else the source's, when known.
+	BitrateBps *int64 `json:"bitrateBps,omitempty"`
+
+	// ClientName The name of the session or API key it was started by, such as "Living Room".
+	ClientName *string `json:"clientName,omitempty"`
+
+	// Delivery How a play's media is fetched: `file` is the original, each part's
+	// `url` with range requests; `stream` is the HLS playlist at `url`.
+	Delivery PlayDelivery `json:"delivery"`
+
+	// Device The app and device that started it, as its requests identify them.
+	Device *ClientDevice `json:"device,omitempty"`
+
+	// DurationMs The version's duration, every part's.
+	DurationMs *int `json:"durationMs,omitempty"`
+
+	// ID A UUIDv7.
+	ID    ID   `json:"id"`
+	Local bool `json:"local"`
+
+	// PositionMs Where playback is, as the last heartbeat reported it.
+	PositionMs int `json:"positionMs"`
+
+	// SeekToFirstFrameMs After each of the play's recent seeks, the time to the first frame the client reported, oldest first.
+	SeekToFirstFrameMs *[]int `json:"seekToFirstFrameMs,omitempty"`
+
+	// SourceTracks The selected source tracks, titled as a version's tracks are.
+	SourceTracks *[]Track  `json:"sourceTracks,omitempty"`
+	StartedAt    time.Time `json:"startedAt"`
+
+	// State What the player is doing, as the last heartbeat reported it.
+	State PlayState `json:"state"`
+	Title string    `json:"title"`
+
+	// Tracks Every track of the version and the subtitle choice `off`, as `PlayStarted.tracks` gives them.
+	Tracks []PlayTrack `json:"tracks"`
+
+	// Transcode An HLS play's ffmpeg job, for display only.
+	Transcode *TranscodeInfo `json:"transcode,omitempty"`
+
+	// UserID A UUIDv7.
+	UserID   ID     `json:"userId"`
+	Username string `json:"username"`
+
+	// VersionID A UUIDv7.
+	VersionID *ID `json:"versionId,omitempty"`
+
+	// VideoProcessing Where the video is transcoded, `accelerator` when an accelerator encodes it; absent when the video isn't transcoded.
+	VideoProcessing *ProcessedOn `json:"videoProcessing,omitempty"`
+
+	// Work The work's summary, with its artwork; absent for a work the admin may not see.
+	Work *WorkSummary `json:"work,omitempty"`
+
+	// WorkID A UUIDv7.
+	WorkID ID `json:"workId"`
+}
+
+// ActivePlaySummary One of the user's plays, for the stream limit.
+type ActivePlaySummary struct {
+	// ClientName The name of the session or API key it was started by.
+	ClientName *string `json:"clientName,omitempty"`
+
+	// ID A UUIDv7.
+	ID        ID        `json:"id"`
+	StartedAt time.Time `json:"startedAt"`
+	Title     string    `json:"title"`
+
+	// WorkID A UUIDv7.
+	WorkID ID `json:"workId"`
+}
+
+// ActivePlays defines model for ActivePlays.
+type ActivePlays struct {
+	Items []ActivePlay `json:"items"`
 }
 
 // ActivityAdded `added`: a folder's new files, after a scan, under the root work
@@ -2023,8 +2074,8 @@ type ActivityTask struct {
 	FailedCount int     `json:"failedCount"`
 	Summary     *string `json:"summary,omitempty"`
 
-	// Task A task's name. Skip tasks you don't know.
-	Task TaskName `json:"task"`
+	// TaskID Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
+	TaskID TaskID `json:"taskId"`
 }
 
 // ActivityWork A work as an event names it; an episode by its series, with its season and number.
@@ -2113,7 +2164,7 @@ type ArtworkSelect struct {
 	// Type An image's role.
 	Type ArtworkType `json:"type"`
 
-	// URL A provider image URL from `listWorkArtwork`.
+	// URL A provider image URL from `listArtworkChoices`.
 	URL string `json:"url"`
 }
 
@@ -2146,8 +2197,8 @@ type AudioEntry struct {
 	MaxBitDepth *int                 `json:"maxBitDepth,omitempty"`
 
 	// MaxChannels The most channels that reach the output: decoded on the device, no more than its speakers or its own setting; passed through, as many as the receiver takes. Audio with more channels is transcoded to AAC with as many as the client's AAC entry allows, at most 6; to stereo it's mixed keeping dialogue clear.
-	MaxChannels   int  `json:"maxChannels"`
-	MaxSampleRate *int `json:"maxSampleRate,omitempty"`
+	MaxChannels     int  `json:"maxChannels"`
+	MaxSampleRateHz *int `json:"maxSampleRateHz,omitempty"`
 
 	// MinFrameSamples The fewest samples per syncframe it plays, for a player that miscounts E-AC-3 with short frames. Audio with shorter frames is transcoded.
 	MinFrameSamples *int `json:"minFrameSamples,omitempty"`
@@ -2249,29 +2300,6 @@ type BookSeriesUpdate struct {
 
 	// Primary One series is primary; with none marked, the first.
 	Primary *bool `json:"primary,omitempty"`
-}
-
-// Capabilities What this client plays, measured where it runs and corrected for
-// its platform's known misreports. Facts only: choices the user makes
-// go in `PlaybackSettings`. Sent with every play; nothing is stored
-// per client.
-//
-// Each list holds entries, and a track plays when any entry for its
-// delivery matches it: entries are alternatives, and every field of
-// an entry must hold. An absent field is no limit. Codec names are
-// ffmpeg's `codec_name`, as `Track.codec` gives them. The server
-// ignores fields and enum values it doesn't know rather than
-// refusing the request, and drops an entry left with no delivery.
-type Capabilities struct {
-	Audio []AudioEntry `json:"audio"`
-
-	// File Files it plays whole, the original or a download. Absent, it plays none.
-	File *FileCapabilities `json:"file,omitempty"`
-
-	// Stream How it plays the HLS stream. Absent, every default applies.
-	Stream    *StreamCapabilities `json:"stream,omitempty"`
-	Subtitles []SubtitleEntry     `json:"subtitles"`
-	Video     []VideoEntry        `json:"video"`
 }
 
 // CapabilityDelivery How a track reaches the client: `file` inside the played file;
@@ -2476,7 +2504,7 @@ type CurrentUser struct {
 
 	// Playback How the user's plays start, when the request doesn't
 	// choose tracks. An episode starts with the languages last chosen for
-	// its series when `rememberTracks` is on.
+	// its series when `rememberSeriesTracks` is on.
 	Playback PlaybackPreferences `json:"playback"`
 	Username string              `json:"username"`
 }
@@ -2494,12 +2522,10 @@ type CurrentUserPasswordChange struct {
 
 // CurrentUserUpdate defines model for CurrentUserUpdate.
 type CurrentUserUpdate struct {
-	// Libraries The sidebar's libraries, in the order the user wants them, each
-	// pinned or not; it replaces the last order. A library left out is
-	// pinned after the listed ones, A to Z by name,
-	// as every library is until the user sets this. Home doesn't follow
-	// it.
-	Libraries *[]LibraryChoice `json:"libraries,omitempty"`
+	// LibraryLayout Replaces the user's library order and pins. Omitted libraries are
+	// pinned and follow the listed libraries in alphabetical order.
+	// An empty array restores the default. Home has its own layout.
+	LibraryLayout *[]LibraryLayoutItem `json:"libraryLayout,omitempty"`
 
 	// Playback Fields as in `PlaybackPreferences`; an empty language sets it back to its default.
 	Playback *PlaybackPreferencesUpdate `json:"playback,omitempty"`
@@ -2511,13 +2537,13 @@ type DeviceCode struct {
 	Code      string    `json:"code"`
 	ExpiresAt time.Time `json:"expiresAt"`
 
-	// Interval Seconds between polls.
-	Interval int `json:"interval"`
-
 	// LinkURL The web client's `/link` page with `code` and the server's ID
 	// (`server`) filled in, at the address the device reached the
 	// server by; for the QR code. It holds no secret.
 	LinkURL string `json:"linkUrl"`
+
+	// PollIntervalSeconds Seconds between polls.
+	PollIntervalSeconds int `json:"pollIntervalSeconds"`
 
 	// Secret What the device polls with. Shown only here; never show it.
 	Secret string `json:"secret"`
@@ -2646,27 +2672,15 @@ type Download struct {
 	WorkID ID `json:"workId"`
 }
 
-// DownloadAvailability defines model for DownloadAvailability.
-type DownloadAvailability struct {
-	// Available False means the app deletes the download.
-	Available bool `json:"available"`
-
-	// VersionID A UUIDv7.
-	VersionID ID `json:"versionId"`
-
-	// WorkID A UUIDv7.
-	WorkID ID `json:"workId"`
-}
-
 // DownloadCheck defines model for DownloadCheck.
 type DownloadCheck struct {
-	Items []DownloadRef `json:"items"`
+	Items []OfflineCopyRef `json:"items"`
 }
 
 // DownloadCheckResult defines model for DownloadCheckResult.
 type DownloadCheckResult struct {
 	// Items One per download asked about, in order.
-	Items []DownloadAvailability `json:"items"`
+	Items []OfflineCopyAvailability `json:"items"`
 }
 
 // DownloadCreate defines model for DownloadCreate.
@@ -2675,7 +2689,7 @@ type DownloadCreate struct {
 	AudioTrackID *ID `json:"audioTrackId,omitempty"`
 
 	// Capabilities What the client plays offline.
-	Capabilities Capabilities `json:"capabilities"`
+	Capabilities PlaybackCapabilities `json:"capabilities"`
 
 	// Quality A video's quality, default `high`. The original goes as it is
 	// wherever the app plays it and it's no larger than the quality's
@@ -2683,7 +2697,7 @@ type DownloadCreate struct {
 	Quality *DownloadQuality `json:"quality,omitempty"`
 
 	// Settings The settings a download applies, `directPlay` and `burnSubtitles`.
-	Settings *PlaybackSettings `json:"settings,omitempty"`
+	Settings *PlaySettings `json:"settings,omitempty"`
 
 	// SubtitleTrackID A subtitle track's `id`, or `off`. Default as for playback (`PlayCreate`).
 	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
@@ -2739,11 +2753,11 @@ type DownloadEstimateList struct {
 // DownloadEstimateRequest defines model for DownloadEstimateRequest.
 type DownloadEstimateRequest struct {
 	// Capabilities As for a download (`DownloadCreate`).
-	Capabilities Capabilities           `json:"capabilities"`
+	Capabilities PlaybackCapabilities   `json:"capabilities"`
 	Items        []DownloadEstimateItem `json:"items"`
 
 	// Settings The client's playback settings, kept on the client.
-	Settings *PlaybackSettings `json:"settings,omitempty"`
+	Settings *PlaySettings `json:"settings,omitempty"`
 }
 
 // DownloadList defines model for DownloadList.
@@ -2802,15 +2816,6 @@ type DownloadPart struct {
 // aims at the quality's picture, so easy titles come out smaller,
 // and a grainy title can come out over the cap.
 type DownloadQuality string
-
-// DownloadRef A download an app keeps.
-type DownloadRef struct {
-	// VersionID A UUIDv7.
-	VersionID ID `json:"versionId"`
-
-	// WorkID A UUIDv7.
-	WorkID ID `json:"workId"`
-}
 
 // DownloadState Where a download is: `queued` waiting in line on the server;
 // `preparing` its subtitles or conversion being made (`progress` and
@@ -2974,14 +2979,8 @@ type FileCapabilities struct {
 
 // FileSubtitleAdd defines model for FileSubtitleAdd.
 type FileSubtitleAdd struct {
-	// ResultID A subtitle result's `id`, from `listFileSubtitleResults`.
+	// ResultID A subtitle result's `id`, from `searchFileSubtitles`.
 	ResultID string `json:"resultId"`
-}
-
-// FixMatchRequest defines model for FixMatchRequest.
-type FixMatchRequest struct {
-	// MatchID From `listWorkMatches`.
-	MatchID string `json:"matchId"`
 }
 
 // HdrFormat A high dynamic range format. A video's is one of `hdr10`, `hlg` and
@@ -3003,6 +3002,40 @@ type Home struct {
 	// AllHidden Set when `rows` is empty because the user hid every row.
 	AllHidden *bool     `json:"allHidden,omitempty"`
 	Rows      []HomeRow `json:"rows"`
+}
+
+// HomeLayout defines model for HomeLayout.
+type HomeLayout struct {
+	Items []HomeLayoutRow `json:"items"`
+}
+
+// HomeLayoutRow A row of the user's Home layout, as the editor lists it.
+type HomeLayoutRow struct {
+	// Broken A smart list whose rules no longer run, which never shows on Home.
+	Broken *bool `json:"broken,omitempty"`
+
+	// ID As `HomeRow.id`.
+	ID string `json:"id"`
+
+	// Kind What a Home row shows: `continueWatching` what to watch on with,
+	// videos in progress and each series' episode up next;
+	// `continueListening` books in progress; `recentlyAdded` a library's
+	// newest works; `list` a list's works. Skip kinds you
+	// don't know.
+	Kind HomeRowKind `json:"kind"`
+
+	// Library For `recentlyAdded`, the library.
+	Library *LibraryRef `json:"library,omitempty"`
+
+	// List For `list`, the list.
+	List  *ListRef `json:"list,omitempty"`
+	Shown bool     `json:"shown"`
+}
+
+// HomeLayoutUpdate defines model for HomeLayoutUpdate.
+type HomeLayoutUpdate struct {
+	// Items The rows, in the order wanted, each shown or hidden.
+	Items []HomeRowChange `json:"items"`
 }
 
 // HomeRow defines model for HomeRow.
@@ -3028,36 +3061,8 @@ type HomeRow struct {
 
 // HomeRowChange defines model for HomeRowChange.
 type HomeRowChange struct {
-	ID    string `json:"id"`
+	RowID string `json:"rowId"`
 	Shown bool   `json:"shown"`
-}
-
-// HomeRowInfo A row of the user's Home layout, as the editor lists it.
-type HomeRowInfo struct {
-	// Broken A smart list whose rules no longer run, which never shows on Home.
-	Broken *bool `json:"broken,omitempty"`
-
-	// ID As `HomeRow.id`.
-	ID string `json:"id"`
-
-	// Kind What a Home row shows: `continueWatching` what to watch on with,
-	// videos in progress and each series' episode up next;
-	// `continueListening` books in progress; `recentlyAdded` a library's
-	// newest works; `list` a list's works. Skip kinds you
-	// don't know.
-	Kind HomeRowKind `json:"kind"`
-
-	// Library For `recentlyAdded`, the library.
-	Library *LibraryRef `json:"library,omitempty"`
-
-	// List For `list`, the list.
-	List  *ListRef `json:"list,omitempty"`
-	Shown bool     `json:"shown"`
-}
-
-// HomeRowInfoList defines model for HomeRowInfoList.
-type HomeRowInfoList struct {
-	Items []HomeRowInfo `json:"items"`
 }
 
 // HomeRowKind What a Home row shows: `continueWatching` what to watch on with,
@@ -3066,12 +3071,6 @@ type HomeRowInfoList struct {
 // newest works; `list` a list's works. Skip kinds you
 // don't know.
 type HomeRowKind string
-
-// HomeRowsUpdate defines model for HomeRowsUpdate.
-type HomeRowsUpdate struct {
-	// Items The rows, in the order wanted, each shown or hidden.
-	Items []HomeRowChange `json:"items"`
-}
 
 // ID A UUIDv7.
 type ID = id.ID
@@ -3096,9 +3095,9 @@ type Invite struct {
 	// ID A UUIDv7.
 	ID ID `json:"id"`
 
-	// Libraries The libraries a user sees.
-	Libraries LibraryAccess `json:"libraries"`
-	Limits    UserLimits    `json:"limits"`
+	// LibraryAccess The libraries a user sees.
+	LibraryAccess LibraryAccess `json:"libraryAccess"`
+	Limits        UserLimits    `json:"limits"`
 
 	// Token Only in the response that created the invite.
 	Token *string `json:"token,omitempty"`
@@ -3108,9 +3107,9 @@ type Invite struct {
 type InviteCreate struct {
 	ExpiresAt time.Time `json:"expiresAt"`
 
-	// Libraries The libraries a user sees.
-	Libraries LibraryAccess `json:"libraries"`
-	Limits    *UserLimits   `json:"limits,omitempty"`
+	// LibraryAccess The libraries a user sees.
+	LibraryAccess LibraryAccess `json:"libraryAccess"`
+	Limits        *UserLimits   `json:"limits,omitempty"`
 }
 
 // InviteLink What the invite page shows before the user is made.
@@ -3175,9 +3174,8 @@ type Library struct {
 	MetadataLanguage *string `json:"metadataLanguage,omitempty"`
 	Name             string  `json:"name"`
 
-	// Pinned Pinned by the user: shown in its sidebar. Every library is
-	// until the user chooses; search finds works in every library
-	// either way.
+	// Pinned Pinned for quick access by default. Unpinning a library does not
+	// affect access or search results.
 	Pinned bool `json:"pinned"`
 
 	// Previews When a library processes its media: its preview thumbnails made, its
@@ -3216,15 +3214,6 @@ type LibraryAccess struct {
 
 	// LibraryIds The libraries it sees when not `all`; empty when `all`.
 	LibraryIds []ID `json:"libraryIds"`
-}
-
-// LibraryChoice defines model for LibraryChoice.
-type LibraryChoice struct {
-	// ID A UUIDv7.
-	ID ID `json:"id"`
-
-	// Pinned Shown in the sidebar.
-	Pinned bool `json:"pinned"`
 }
 
 // LibraryCreate defines model for LibraryCreate.
@@ -3269,6 +3258,15 @@ type LibraryFolder struct {
 // LibraryKind What a library holds. Skip kinds you don't know.
 type LibraryKind string
 
+// LibraryLayoutItem defines model for LibraryLayoutItem.
+type LibraryLayoutItem struct {
+	// LibraryID A UUIDv7.
+	LibraryID ID `json:"libraryId"`
+
+	// Pinned Whether the user pins this library for quick access.
+	Pinned bool `json:"pinned"`
+}
+
 // LibraryList defines model for LibraryList.
 type LibraryList struct {
 	Items []Library `json:"items"`
@@ -3284,9 +3282,7 @@ type LibraryRef struct {
 	Name string      `json:"name"`
 }
 
-// LibraryScanState What a library's scan is doing: `scanning` while it's scanned and
-// what it read is identified, `unreachable` when a folder can't be
-// read.
+// LibraryScanState Scanning includes pending requests. Check each folder's reachable flag independently.
 type LibraryScanState string
 
 // LibraryScanStatus What a library's scan is doing, as its row shows it: "Reading files ·
@@ -3298,9 +3294,7 @@ type LibraryScanStatus struct {
 	// Progress The step a library's scan is on, and how far it's got.
 	Progress *ScanProgress `json:"progress,omitempty"`
 
-	// State What a library's scan is doing: `scanning` while it's scanned and
-	// what it read is identified, `unreachable` when a folder can't be
-	// read.
+	// State Scanning includes pending requests. Check each folder's reachable flag independently.
 	State LibraryScanState `json:"state"`
 }
 
@@ -3339,25 +3333,29 @@ type LibraryUpdate struct {
 	UseLocalMetadata *bool               `json:"useLocalMetadata,omitempty"`
 }
 
+// LinkedTrailer A movie's or series' trailer on YouTube, which a client opens there rather than plays.
+type LinkedTrailer struct {
+	// ID A UUIDv7.
+	ID ID `json:"id"`
+
+	// Image The trailer's thumbnail; absent until the server has fetched it.
+	Image *ImageRef `json:"image,omitempty"`
+	Title string    `json:"title"`
+
+	// URL The trailer's page on YouTube.
+	URL string `json:"url"`
+}
+
 // ListCreate defines model for ListCreate.
 type ListCreate struct {
 	Name string `json:"name"`
 
 	// Smart Makes a smart list, which runs the rules; without it, a manual list.
-	Smart *SmartQuery `json:"smart,omitempty"`
+	Smart *SmartListRulesInput `json:"smart,omitempty"`
 }
 
 // ListKind What a list is. `manual` is works the user added; `smart` is the works rules select. Skip kinds you don't know.
 type ListKind string
-
-// ListMove defines model for ListMove.
-type ListMove struct {
-	// After The work they go just after; without it they go first.
-	After *ID `json:"after,omitempty"`
-
-	// WorkIds The works to move, in the order they are to be in.
-	WorkIds []ID `json:"workIds"`
-}
 
 // ListRef A list as a Home row names it.
 type ListRef struct {
@@ -3369,8 +3367,17 @@ type ListRef struct {
 	Name string   `json:"name"`
 }
 
+// ListReorder defines model for ListReorder.
+type ListReorder struct {
+	// AfterWorkID The work they go just after; without it they go first.
+	AfterWorkID *ID `json:"afterWorkId,omitempty"`
+
+	// WorkIds The works to move, in the order they are to be in.
+	WorkIds []ID `json:"workIds"`
+}
+
 // ListSort The order a manual list is shown in. `custom` is the user's own: a
-// work added goes first, and `moveListWorks` moves them. `title` is A
+// work added goes first, and `moveWorksInList` moves them. `title` is A
 // to Z, `releaseDate` newest first, `rating` highest first and
 // `dateAdded` most recently added to the list first. Treat a sort you
 // don't know as `custom`.
@@ -3381,7 +3388,7 @@ type ListUpdate struct {
 	Name *string `json:"name,omitempty"`
 
 	// Smart Replaces a smart list's rules; a manual list has none.
-	Smart *SmartQuery `json:"smart,omitempty"`
+	Smart *SmartListRulesInput `json:"smart,omitempty"`
 
 	// Sort Sets the order a manual list is shown in; a smart list has none.
 	Sort *ListSort `json:"sort,omitempty"`
@@ -3461,8 +3468,8 @@ type MarkerKind string
 // pictures), or an admin. A later server may add sources.
 type MarkerSource string
 
-// Match defines model for Match.
-type Match struct {
+// MatchCandidate defines model for MatchCandidate.
+type MatchCandidate struct {
 	// Authors Books.
 	Authors *[]string `json:"authors,omitempty"`
 
@@ -3497,7 +3504,13 @@ type MatchKind string
 
 // MatchList defines model for MatchList.
 type MatchList struct {
-	Items []Match `json:"items"`
+	Items []MatchCandidate `json:"items"`
+}
+
+// MatchSelection defines model for MatchSelection.
+type MatchSelection struct {
+	// MatchID From `listMatchCandidates`.
+	MatchID string `json:"matchId"`
 }
 
 // MatchState Whether a work is identified: `identifying` is provisional, its first
@@ -3511,14 +3524,14 @@ type MediaFile struct {
 	Container  *string `json:"container,omitempty"`
 	DurationMs *int    `json:"durationMs,omitempty"`
 
-	// GoneAt For `gone`; purged 30 days later.
-	GoneAt *time.Time `json:"goneAt,omitempty"`
-
 	// ID A UUIDv7.
 	ID ID `json:"id"`
 
 	// LibraryID A UUIDv7.
 	LibraryID ID `json:"libraryId"`
+
+	// MissingSince For `missing`; purged 30 days later.
+	MissingSince *time.Time `json:"missingSince,omitempty"`
 
 	// Part Its part in the version, from 0.
 	Part *int `json:"part,omitempty"`
@@ -3562,7 +3575,7 @@ type MovieInfo struct {
 	Edition *string `json:"edition,omitempty"`
 
 	// Trailers Detail only. The movie's trailers on YouTube, best first; absent when it has none.
-	Trailers *[]Trailer `json:"trailers,omitempty"`
+	Trailers *[]LinkedTrailer `json:"trailers,omitempty"`
 }
 
 // NameUpdate defines model for NameUpdate.
@@ -3577,6 +3590,39 @@ type NewRelease struct {
 
 	// Version Such as `0.5.0`.
 	Version string `json:"version"`
+}
+
+// OfflineCopyAvailability defines model for OfflineCopyAvailability.
+type OfflineCopyAvailability struct {
+	// Available False means the app deletes the download.
+	Available bool `json:"available"`
+
+	// VersionID A UUIDv7.
+	VersionID ID `json:"versionId"`
+
+	// WorkID A UUIDv7.
+	WorkID ID `json:"workId"`
+}
+
+// OfflineCopyRef A download an app keeps.
+type OfflineCopyRef struct {
+	// VersionID A UUIDv7.
+	VersionID ID `json:"versionId"`
+
+	// WorkID A UUIDv7.
+	WorkID ID `json:"workId"`
+}
+
+// OfflineProgress defines model for OfflineProgress.
+type OfflineProgress struct {
+	// PlayedAt When the app saw the offline position.
+	PlayedAt time.Time `json:"playedAt"`
+
+	// PositionMs The offline position on the downloaded version’s timeline.
+	PositionMs *int `json:"positionMs"`
+
+	// VersionID The version the offline position is in, the one downloaded.
+	VersionID ID `json:"versionId"`
 }
 
 // ParentalControls defines model for ParentalControls.
@@ -3667,84 +3713,18 @@ type PersonSummaryPage struct {
 	Total   int            `json:"total"`
 }
 
-// Play A play with its diagnostics, for Now playing.
-type Play struct {
-	// Address The client's IP address, through trusted proxies.
-	Address *string `json:"address,omitempty"`
-
-	// BandwidthBps The client's measured download rate, as its last heartbeat reported it.
-	BandwidthBps *int64 `json:"bandwidthBps,omitempty"`
-
-	// BitrateBps The stream's bitrate, a video transcode's target or else the source's, when known.
-	BitrateBps *int64 `json:"bitrateBps,omitempty"`
-
-	// ClientName The name of the session or API key it was started by, such as "Living Room".
-	ClientName *string `json:"clientName,omitempty"`
-
-	// Delivery How a play's media is fetched: `file` is the original, each part's
-	// `url` with range requests; `stream` is the HLS playlist at `url`.
-	Delivery PlayDelivery `json:"delivery"`
-
-	// Device The app and device that started it, as its requests identify them.
-	Device *ClientDevice `json:"device,omitempty"`
-
-	// DurationMs The version's duration, every part's.
-	DurationMs *int `json:"durationMs,omitempty"`
-
-	// ID A UUIDv7.
-	ID    ID   `json:"id"`
-	Local bool `json:"local"`
-
-	// PositionMs Where playback is, as the last heartbeat reported it.
-	PositionMs int `json:"positionMs"`
-
-	// SeekToFirstFrameMs After each of the play's recent seeks, the time to the first frame the client reported, oldest first.
-	SeekToFirstFrameMs *[]int `json:"seekToFirstFrameMs,omitempty"`
-
-	// SourceTracks The selected source tracks, titled as a version's tracks are.
-	SourceTracks *[]Track  `json:"sourceTracks,omitempty"`
-	StartedAt    time.Time `json:"startedAt"`
-
-	// State What the player is doing, as the last heartbeat reported it.
-	State PlayState `json:"state"`
-	Title string    `json:"title"`
-
-	// Tracks Every track of the version and the subtitle choice `off`, as `PlayStarted.tracks` gives them.
-	Tracks []PlayTrack `json:"tracks"`
-
-	// Transcode An HLS play's ffmpeg job, for display only.
-	Transcode *TranscodeInfo `json:"transcode,omitempty"`
-
-	// UserID A UUIDv7.
-	UserID   ID     `json:"userId"`
-	Username string `json:"username"`
-
-	// VersionID A UUIDv7.
-	VersionID *ID `json:"versionId,omitempty"`
-
-	// VideoProcessing Where the video is transcoded, `accelerator` when an accelerator encodes it; absent when the video isn't transcoded.
-	VideoProcessing *ProcessedOn `json:"videoProcessing,omitempty"`
-
-	// Work The work's summary, with its artwork; absent for a work the admin may not see.
-	Work *WorkSummary `json:"work,omitempty"`
-
-	// WorkID A UUIDv7.
-	WorkID ID `json:"workId"`
-}
-
 // PlayCreate defines model for PlayCreate.
 type PlayCreate struct {
 	// AudioTrackID An audio track's `id`. Default: for an episode, the language
 	// last chosen for its series; else the user's audio language,
 	// if the version has it; else the version's default track.
-	// Choosing a track for an episode remembers its language for the
-	// series. Series memory applies when the user's
-	// `rememberTracks` is on (`PlaybackPreferences`).
+	// Series memory applies when the user's
+	// `rememberSeriesTracks` is on (`PlaybackPreferences`).
 	AudioTrackID *ID `json:"audioTrackId,omitempty"`
 
 	// Capabilities What this client plays, measured where it runs and corrected for
 	// its platform's known misreports. Facts only: choices the user makes
-	// go in `PlaybackSettings`. Sent with every play; nothing is stored
+	// go in `PlaySettings`. Sent with every play; nothing is stored
 	// per client.
 	//
 	// Each list holds entries, and a track plays when any entry for its
@@ -3753,7 +3733,7 @@ type PlayCreate struct {
 	// ffmpeg's `codec_name`, as `Track.codec` gives them. The server
 	// ignores fields and enum values it doesn't know rather than
 	// refusing the request, and drops an entry left with no delivery.
-	Capabilities Capabilities `json:"capabilities"`
+	Capabilities PlaybackCapabilities `json:"capabilities"`
 
 	// DialogueBoost Raise the centre channel and compress loud passages when encoding
 	// audio. Boost alone never requires video encoding. Default false.
@@ -3766,13 +3746,12 @@ type PlayCreate struct {
 	// edition than the one the position is on.
 	PositionMs *int `json:"positionMs,omitempty"`
 
-	// RememberTracks Which supplied choices to remember for the series (`audio`, `subtitle`).
-	// Omit for all supplied choices. Send an empty list when resuming
-	// with the current tracks after a quality or playback setting change.
-	RememberTracks *[]string `json:"rememberTracks,omitempty"`
+	// SaveForSeries Supplied track choices to save for this series (audio or subtitle)
+	// when the viewer enables series preferences. Omitted or empty saves nothing.
+	SaveForSeries *[]string `json:"saveForSeries,omitempty"`
 
 	// Settings The client's playback settings, kept on the client.
-	Settings *PlaybackSettings `json:"settings,omitempty"`
+	Settings *PlaySettings `json:"settings,omitempty"`
 
 	// SubtitleTrackID A subtitle track's `id`, or `off`. Default: for an episode,
 	// the language and kind (forced, SDH, full or off) last chosen for
@@ -3794,36 +3773,8 @@ type PlayCreate struct {
 // `url` with range requests; `stream` is the HLS playlist at `url`.
 type PlayDelivery string
 
-// PlayEvent One play of a work, from start to stop.
-type PlayEvent struct {
-	// Completed Whether it reached the played threshold.
-	Completed bool `json:"completed"`
-
-	// ID A UUIDv7.
-	ID ID `json:"id"`
-
-	// PositionMs Where playback stopped.
-	PositionMs int       `json:"positionMs"`
-	StartedAt  time.Time `json:"startedAt"`
-
-	// UserID A UUIDv7.
-	UserID   ID     `json:"userId"`
-	Username string `json:"username"`
-
-	// Work The summary of a work, the same everywhere it appears. Kind-specific
-	// data is under the kind's name.
-	Work WorkSummary `json:"work"`
-}
-
-// PlayEventFeed defines model for PlayEventFeed.
-type PlayEventFeed struct {
-	Items []PlayEvent `json:"items"`
-	Next  *string     `json:"next,omitempty"`
-	Total *int        `json:"total,omitempty"`
-}
-
-// PlayFallback defines model for PlayFallback.
-type PlayFallback struct {
+// PlayFallbackRequest defines model for PlayFallbackRequest.
+type PlayFallbackRequest struct {
 	// Code What failed.
 	Code PlayerErrorCode `json:"code"`
 
@@ -3832,9 +3783,31 @@ type PlayFallback struct {
 	PositionMs int     `json:"positionMs"`
 }
 
-// PlayList defines model for PlayList.
-type PlayList struct {
-	Items []Play `json:"items"`
+// PlayHeartbeat defines model for PlayHeartbeat.
+type PlayHeartbeat struct {
+	// AudioTrackID The audio track the client plays after switching inside the file
+	// (a choice with delivery `file`). Absent while it plays the
+	// play's own.
+	AudioTrackID *ID `json:"audioTrackId,omitempty"`
+
+	// BandwidthBps The client's measured download rate.
+	BandwidthBps *int64 `json:"bandwidthBps,omitempty"`
+	PositionMs   int    `json:"positionMs"`
+
+	// SaveForSeries Supplied track choices to save for this series (audio or subtitle)
+	// when the viewer enables series preferences. Omitted or empty saves nothing.
+	SaveForSeries *[]string `json:"saveForSeries,omitempty"`
+
+	// SeekToFirstFrameMs After a seek, the time until the first frame showed.
+	SeekToFirstFrameMs *int `json:"seekToFirstFrameMs,omitempty"`
+
+	// State What a client's player is doing.
+	State PlayState `json:"state"`
+
+	// SubtitleTrackID A subtitle track's `id`, or `off`: the one the client shows
+	// after switching without a new play (a choice with a `delivery`
+	// in `PlayStarted.tracks`). Absent while it shows the play's own.
+	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
 }
 
 // PlayPart defines model for PlayPart.
@@ -3845,6 +3818,21 @@ type PlayPart struct {
 	URL *string `json:"url,omitempty"`
 }
 
+// PlaySettings The client's playback settings, kept on the client.
+type PlaySettings struct {
+	// BurnSubtitles Always burn in subtitles. Default false.
+	BurnSubtitles *bool `json:"burnSubtitles,omitempty"`
+
+	// DirectPlay Play files directly. Default true.
+	DirectPlay *bool `json:"directPlay,omitempty"`
+
+	// LocalQuality The client's quality on the server's local networks.
+	LocalQuality *QualityRequest `json:"localQuality,omitempty"`
+
+	// RemoteQuality The client's quality anywhere else, used instead of `localQuality` when the server counts the client as remote.
+	RemoteQuality *QualityRequest `json:"remoteQuality,omitempty"`
+}
+
 // PlayStarted A play that started, and where to fetch its media. Media URLs are
 // relative to the API root (`/api/v1/`) and carry the play's ID, which
 // is a credential: treat them like a token.
@@ -3852,14 +3840,19 @@ type PlayPart struct {
 // `tracks` says how every choice shows. A choice without a `delivery`
 // starts a new play at the current position with that track. Any
 // other shows as its delivery says, and a subtitle shown so is
-// reported in the heartbeat (`PlayUpdate.subtitleTrackId`), as is an
+// reported in the heartbeat (`PlayHeartbeat.subtitleTrackId`), as is an
 // audio track chosen inside the file. Players show the play as
 // Direct Play when the video's delivery is `file`, Direct Stream when
 // it's `stream` without `transcode`, and Transcode with `transcode`.
 type PlayStarted struct {
 	// BitrateBps The stream's bitrate, a video transcode's target or else the source's, when known.
-	BitrateBps *int64    `json:"bitrateBps,omitempty"`
-	Chapters   []Chapter `json:"chapters"`
+	BitrateBps *int64 `json:"bitrateBps,omitempty"`
+
+	// BitrateLimitBps The bitrate cap the server sets on the play whatever quality the
+	// client picks, when one applies. A quality above it can't be
+	// chosen.
+	BitrateLimitBps *int64    `json:"bitrateLimitBps,omitempty"`
+	Chapters        []Chapter `json:"chapters"`
 
 	// Delivery How a play's media is fetched: `file` is the original, each part's
 	// `url` with range requests; `stream` is the HLS playlist at `url`.
@@ -3873,11 +3866,6 @@ type PlayStarted struct {
 
 	// ID A UUIDv7.
 	ID ID `json:"id"`
-
-	// LimitBps The bitrate cap the server sets on the play whatever quality the
-	// client picks, when one applies. A quality above it can't be
-	// chosen.
-	LimitBps *int64 `json:"limitBps,omitempty"`
 
 	// Local Whether the client is on a local network.
 	Local bool `json:"local"`
@@ -3926,20 +3914,6 @@ type PlayStop struct {
 	PositionMs *int    `json:"positionMs,omitempty"`
 }
 
-// PlaySummary One of the user's plays, for the stream limit.
-type PlaySummary struct {
-	// ClientName The name of the session or API key it was started by.
-	ClientName *string `json:"clientName,omitempty"`
-
-	// ID A UUIDv7.
-	ID        ID        `json:"id"`
-	StartedAt time.Time `json:"startedAt"`
-	Title     string    `json:"title"`
-
-	// WorkID A UUIDv7.
-	WorkID ID `json:"workId"`
-}
-
 // PlayTrack One choice of a play: a track of its version, or the subtitle choice
 // `off`, and how it shows.
 type PlayTrack struct {
@@ -3984,35 +3958,60 @@ type PlayTrack struct {
 	URL *string `json:"url,omitempty"`
 }
 
-// PlayUpdate defines model for PlayUpdate.
-type PlayUpdate struct {
-	// AudioTrackID The audio track the client plays after switching inside the file
-	// (a choice with delivery `file`). Absent while it plays the
-	// play's own. Remembered for an episode's series, as a subtitle
-	// switch is.
-	AudioTrackID *ID `json:"audioTrackId,omitempty"`
+// PlaybackCapabilities What this client plays, measured where it runs and corrected for
+// its platform's known misreports. Facts only: choices the user makes
+// go in `PlaySettings`. Sent with every play; nothing is stored
+// per client.
+//
+// Each list holds entries, and a track plays when any entry for its
+// delivery matches it: entries are alternatives, and every field of
+// an entry must hold. An absent field is no limit. Codec names are
+// ffmpeg's `codec_name`, as `Track.codec` gives them. The server
+// ignores fields and enum values it doesn't know rather than
+// refusing the request, and drops an entry left with no delivery.
+type PlaybackCapabilities struct {
+	Audio []AudioEntry `json:"audio"`
 
-	// BandwidthBps The client's measured download rate.
-	BandwidthBps *int64 `json:"bandwidthBps,omitempty"`
-	PositionMs   int    `json:"positionMs"`
+	// File Files it plays whole, the original or a download. Absent, it plays none.
+	File *FileCapabilities `json:"file,omitempty"`
 
-	// SeekToFirstFrameMs After a seek, the time until the first frame showed.
-	SeekToFirstFrameMs *int `json:"seekToFirstFrameMs,omitempty"`
+	// Stream How it plays the HLS stream. Absent, every default applies.
+	Stream    *StreamCapabilities `json:"stream,omitempty"`
+	Subtitles []SubtitleEntry     `json:"subtitles"`
+	Video     []VideoEntry        `json:"video"`
+}
 
-	// State What a client's player is doing.
-	State PlayState `json:"state"`
+// PlaybackHistoryEntry One play of a work, from start to stop.
+type PlaybackHistoryEntry struct {
+	// Completed Whether it reached the played threshold.
+	Completed bool `json:"completed"`
 
-	// SubtitleTrackID A subtitle track's `id`, or `off`: the one the client shows
-	// after switching without a new play (a choice with a `delivery`
-	// in `PlayStarted.tracks`). Absent while it shows the play's own.
-	// A switch is remembered for an episode's series, as a choice in
-	// `startPlay` is.
-	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
+	// ID A UUIDv7.
+	ID ID `json:"id"`
+
+	// PositionMs Where playback stopped.
+	PositionMs int       `json:"positionMs"`
+	StartedAt  time.Time `json:"startedAt"`
+
+	// UserID A UUIDv7.
+	UserID   ID     `json:"userId"`
+	Username string `json:"username"`
+
+	// Work The summary of a work, the same everywhere it appears. Kind-specific
+	// data is under the kind's name.
+	Work WorkSummary `json:"work"`
+}
+
+// PlaybackHistoryFeed defines model for PlaybackHistoryFeed.
+type PlaybackHistoryFeed struct {
+	Items []PlaybackHistoryEntry `json:"items"`
+	Next  *string                `json:"next,omitempty"`
+	Total *int                   `json:"total,omitempty"`
 }
 
 // PlaybackPreferences How the user's plays start, when the request doesn't
 // choose tracks. An episode starts with the languages last chosen for
-// its series when `rememberTracks` is on.
+// its series when `rememberSeriesTracks` is on.
 type PlaybackPreferences struct {
 	// AudioLanguage The preferred audio language (BCP 47), played when the version
 	// has it. Absent for the original language: the version's default
@@ -4028,10 +4027,10 @@ type PlaybackPreferences struct {
 	// normal. Video always plays at normal speed.
 	BookSpeed float64 `json:"bookSpeed"`
 
-	// RememberTracks Whether an episode starts with the audio and subtitle languages
+	// RememberSeriesTracks Whether an episode starts with the audio and subtitle languages
 	// last chosen for its series, and choosing tracks for an episode
 	// remembers them. Off, each episode starts from these preferences.
-	RememberTracks bool `json:"rememberTracks"`
+	RememberSeriesTracks bool `json:"rememberSeriesTracks"`
 
 	// SubtitleLanguage The preferred subtitle language (BCP 47). Absent for the
 	// server's metadata language.
@@ -4046,11 +4045,11 @@ type PlaybackPreferences struct {
 
 // PlaybackPreferencesUpdate Fields as in `PlaybackPreferences`; an empty language sets it back to its default.
 type PlaybackPreferencesUpdate struct {
-	AudioLanguage    *string  `json:"audioLanguage,omitempty"`
-	AutoplayNext     *bool    `json:"autoplayNext,omitempty"`
-	BookSpeed        *float64 `json:"bookSpeed,omitempty"`
-	RememberTracks   *bool    `json:"rememberTracks,omitempty"`
-	SubtitleLanguage *string  `json:"subtitleLanguage,omitempty"`
+	AudioLanguage        *string  `json:"audioLanguage,omitempty"`
+	AutoplayNext         *bool    `json:"autoplayNext,omitempty"`
+	BookSpeed            *float64 `json:"bookSpeed,omitempty"`
+	RememberSeriesTracks *bool    `json:"rememberSeriesTracks,omitempty"`
+	SubtitleLanguage     *string  `json:"subtitleLanguage,omitempty"`
 
 	// SubtitleMode When subtitles show: `none` never; `forced` a forced track in the
 	// audio's language; `smart` full subtitles in the subtitle language when
@@ -4059,19 +4058,9 @@ type PlaybackPreferencesUpdate struct {
 	SubtitleMode *SubtitleMode `json:"subtitleMode,omitempty"`
 }
 
-// PlaybackSettings The client's playback settings, kept on the client.
-type PlaybackSettings struct {
-	// BurnSubtitles Always burn in subtitles. Default false.
-	BurnSubtitles *bool `json:"burnSubtitles,omitempty"`
-
-	// DirectPlay Play files directly. Default true.
-	DirectPlay *bool `json:"directPlay,omitempty"`
-
-	// LocalQuality The client's quality on the server's local networks.
-	LocalQuality *QualityRequest `json:"localQuality,omitempty"`
-
-	// RemoteQuality The client's quality anywhere else, used instead of `localQuality` when the server counts the client as remote.
-	RemoteQuality *QualityRequest `json:"remoteQuality,omitempty"`
+// PlayedUpdate defines model for PlayedUpdate.
+type PlayedUpdate struct {
+	Played *bool `json:"played"`
 }
 
 // PlayerErrorCode What failed in a client's player.
@@ -4120,7 +4109,7 @@ type Problem struct {
 	Mismatch *CapabilityMismatch `json:"mismatch,omitempty"`
 
 	// Plays For `streamLimit`, the user's plays, to show what is playing where.
-	Plays *[]PlaySummary `json:"plays,omitempty"`
+	Plays *[]ActivePlaySummary `json:"plays,omitempty"`
 
 	// Reason For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`:
 	// `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`,
@@ -4253,8 +4242,8 @@ type ScanProgress struct {
 
 // ScanRequest defines model for ScanRequest.
 type ScanRequest struct {
-	// Full List every directory, not just changed ones. Default false.
-	Full *bool `json:"full,omitempty"`
+	// RescanUnchangedDirectories Also enumerate directories whose timestamps did not change. Default false.
+	RescanUnchangedDirectories *bool `json:"rescanUnchangedDirectories,omitempty"`
 }
 
 // ScanStep A step of a library's scan: `walk` finding files, a folder at a
@@ -4306,10 +4295,19 @@ type SeriesInfo struct {
 	SeasonCount *int `json:"seasonCount,omitempty"`
 
 	// Trailers Detail only. The series' trailers on YouTube, best first; absent when it has none.
-	Trailers *[]Trailer `json:"trailers,omitempty"`
+	Trailers *[]LinkedTrailer `json:"trailers,omitempty"`
 
 	// UnplayedCount Unplayed episodes.
 	UnplayedCount int `json:"unplayedCount"`
+}
+
+// SeriesTrackPreferencesUpdate defines model for SeriesTrackPreferencesUpdate.
+type SeriesTrackPreferencesUpdate struct {
+	// AudioTrackID An audio track's `id`, or `default`.
+	AudioTrackID *string `json:"audioTrackId,omitempty"`
+
+	// SubtitleTrackID A subtitle track's `id`, `off`, or `default`.
+	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
 }
 
 // ServerInfo The server, as `GET /api/v1/server` gives it.
@@ -4374,6 +4372,114 @@ type ServerProof struct {
 
 	// Signature ASN.1 DER, base64url without padding.
 	Signature string `json:"signature"`
+}
+
+// ServerSettings defines model for ServerSettings.
+type ServerSettings struct {
+	// Accelerator The video accelerator transcodes use: `auto` (the tested
+	// accelerators, best first), `none` (the CPU), or one accelerator's
+	// `id` from `GET /api/v1/accelerators`, such as
+	// `qsv:/dev/dri/renderD128`.
+	Accelerator string `json:"accelerator"`
+
+	// ContentRatingCountry An ISO 3166-1 alpha-2 code, such as `US`; whose content ratings
+	// works store and the filter and edit dialog list. A library may
+	// have its own.
+	ContentRatingCountry string `json:"contentRatingCountry"`
+
+	// FileWatching Scan a folder as soon as files in it change. Off, changes are
+	// found by the scan of every library every `rescanEveryMinutes`,
+	// or a scan an admin starts.
+	FileWatching bool `json:"fileWatching"`
+
+	// LocalNetworks CIDR ranges whose clients are local. Empty means private
+	// (RFC 1918 and unique local), loopback and link-local addresses.
+	// Another range, such as Tailscale's 100.64.0.0/10, is local only
+	// once listed.
+	LocalNetworks []string `json:"localNetworks"`
+
+	// MaintenanceEndHour The hour it closes, after midnight when it's not after the
+	// start. Maintenance work still running then stops, and goes on
+	// the next night.
+	MaintenanceEndHour int `json:"maintenanceEndHour"`
+
+	// MaintenanceStartHour The hour, in the server's time, the nightly maintenance window
+	// opens: the scheduled tasks start then.
+	MaintenanceStartHour int `json:"maintenanceStartHour"`
+
+	// MarkersAtOnce How many files are fingerprinted for intro and credits markers
+	// at once, in the maintenance window and outside it.
+	MarkersAtOnce int `json:"markersAtOnce"`
+
+	// MetadataLanguage A BCP 47 tag, such as `en-US`; a library may have its own.
+	MetadataLanguage string `json:"metadataLanguage"`
+
+	// OpenSubtitlesKey An OpenSubtitles API key; without one, subtitles aren't searched or downloaded.
+	OpenSubtitlesKey string `json:"openSubtitlesKey"`
+
+	// OpenSubtitlesPasswordSet Whether the OpenSubtitles account has a password; the password itself is never sent.
+	OpenSubtitlesPasswordSet bool `json:"openSubtitlesPasswordSet"`
+
+	// OpenSubtitlesRefused Set while OpenSubtitles refuses the saved API key, or the saved
+	// username or password.
+	OpenSubtitlesRefused *ServerSettingsOpenSubtitlesRefused `json:"openSubtitlesRefused,omitempty"`
+
+	// OpenSubtitlesUsername An OpenSubtitles account, which raises the daily download quota; empty for none.
+	OpenSubtitlesUsername string `json:"openSubtitlesUsername"`
+
+	// PlayedThreshold The fraction of a work that, once played, marks it played, such as 0.9.
+	PlayedThreshold float64 `json:"playedThreshold"`
+
+	// PreviewsAtOnce How many files' preview thumbnails are made at once, in the
+	// maintenance window and outside it.
+	PreviewsAtOnce int `json:"previewsAtOnce"`
+
+	// PublicURL The address apps use away from home, such as
+	// `https://kivo.example.com`; empty when the server isn't reachable
+	// from outside. Signed-in apps get it from `GET /api/v1/server`.
+	PublicURL string `json:"publicUrl"`
+
+	// RemoteQualityCapBps The most a stream outside the local networks may use, for a user
+	// without a remote streaming limit of their own; 0 is no limit.
+	RemoteQualityCapBps int64 `json:"remoteQualityCapBps"`
+
+	// RescanEveryMinutes How often every library is scanned, in minutes. The scan finds
+	// the files that file watching misses.
+	RescanEveryMinutes int `json:"rescanEveryMinutes"`
+
+	// ServerName Shown to clients and on the network.
+	ServerName string `json:"serverName"`
+
+	// VideoTranscodeLimit Simultaneous video transcodes the server runs; 0 is no limit.
+	VideoTranscodeLimit int `json:"videoTranscodeLimit"`
+}
+
+// ServerSettingsOpenSubtitlesRefused Set while OpenSubtitles refuses the saved API key, or the saved
+// username or password.
+type ServerSettingsOpenSubtitlesRefused string
+
+// ServerSettingsUpdate defines model for ServerSettingsUpdate.
+type ServerSettingsUpdate struct {
+	Accelerator          *string   `json:"accelerator,omitempty"`
+	ContentRatingCountry *string   `json:"contentRatingCountry,omitempty"`
+	FileWatching         *bool     `json:"fileWatching,omitempty"`
+	LocalNetworks        *[]string `json:"localNetworks,omitempty"`
+	MaintenanceEndHour   *int      `json:"maintenanceEndHour,omitempty"`
+	MaintenanceStartHour *int      `json:"maintenanceStartHour,omitempty"`
+	MarkersAtOnce        *int      `json:"markersAtOnce,omitempty"`
+	MetadataLanguage     *string   `json:"metadataLanguage,omitempty"`
+	OpenSubtitlesKey     *string   `json:"openSubtitlesKey,omitempty"`
+
+	// OpenSubtitlesPassword The OpenSubtitles account's password; empty for none.
+	OpenSubtitlesPassword *string  `json:"openSubtitlesPassword,omitempty"`
+	OpenSubtitlesUsername *string  `json:"openSubtitlesUsername,omitempty"`
+	PlayedThreshold       *float64 `json:"playedThreshold,omitempty"`
+	PreviewsAtOnce        *int     `json:"previewsAtOnce,omitempty"`
+	PublicURL             *string  `json:"publicUrl,omitempty"`
+	RemoteQualityCapBps   *int64   `json:"remoteQualityCapBps,omitempty"`
+	RescanEveryMinutes    *int     `json:"rescanEveryMinutes,omitempty"`
+	ServerName            *string  `json:"serverName,omitempty"`
+	VideoTranscodeLimit   *int     `json:"videoTranscodeLimit,omitempty"`
 }
 
 // Session A browser or app a user is signed in on.
@@ -4441,114 +4547,6 @@ type SessionUpdate struct {
 	Name string `json:"name"`
 }
 
-// Settings defines model for Settings.
-type Settings struct {
-	// Accelerator The video accelerator transcodes use: `auto` (the tested
-	// accelerators, best first), `none` (the CPU), or one accelerator's
-	// `id` from `GET /api/v1/accelerators`, such as
-	// `qsv:/dev/dri/renderD128`.
-	Accelerator string `json:"accelerator"`
-
-	// ContentRatingCountry An ISO 3166-1 alpha-2 code, such as `US`; whose content ratings
-	// works store and the filter and edit dialog list. A library may
-	// have its own.
-	ContentRatingCountry string `json:"contentRatingCountry"`
-
-	// FileWatching Scan a folder as soon as files in it change. Off, changes are
-	// found by the scan of every library every `rescanEveryMinutes`,
-	// or a scan an admin starts.
-	FileWatching bool `json:"fileWatching"`
-
-	// LocalNetworks CIDR ranges whose clients are local. Empty means private
-	// (RFC 1918 and unique local), loopback and link-local addresses.
-	// Another range, such as Tailscale's 100.64.0.0/10, is local only
-	// once listed.
-	LocalNetworks []string `json:"localNetworks"`
-
-	// MaintenanceEndHour The hour it closes, after midnight when it's not after the
-	// start. Maintenance work still running then stops, and goes on
-	// the next night.
-	MaintenanceEndHour int `json:"maintenanceEndHour"`
-
-	// MaintenanceStartHour The hour, in the server's time, the nightly maintenance window
-	// opens: the scheduled tasks start then.
-	MaintenanceStartHour int `json:"maintenanceStartHour"`
-
-	// MarkersAtOnce How many files are fingerprinted for intro and credits markers
-	// at once, in the maintenance window and outside it.
-	MarkersAtOnce int `json:"markersAtOnce"`
-
-	// MetadataLanguage A BCP 47 tag, such as `en-US`; a library may have its own.
-	MetadataLanguage string `json:"metadataLanguage"`
-
-	// OpenSubtitlesKey An OpenSubtitles API key; without one, subtitles aren't searched or downloaded.
-	OpenSubtitlesKey string `json:"openSubtitlesKey"`
-
-	// OpenSubtitlesPasswordSet Whether the OpenSubtitles account has a password; the password itself is never sent.
-	OpenSubtitlesPasswordSet bool `json:"openSubtitlesPasswordSet"`
-
-	// OpenSubtitlesRefused Set while OpenSubtitles refuses the saved API key, or the saved
-	// username or password.
-	OpenSubtitlesRefused *SettingsOpenSubtitlesRefused `json:"openSubtitlesRefused,omitempty"`
-
-	// OpenSubtitlesUsername An OpenSubtitles account, which raises the daily download quota; empty for none.
-	OpenSubtitlesUsername string `json:"openSubtitlesUsername"`
-
-	// PlayedThreshold The fraction of a work that, once played, marks it played, such as 0.9.
-	PlayedThreshold float64 `json:"playedThreshold"`
-
-	// PreviewsAtOnce How many files' preview thumbnails are made at once, in the
-	// maintenance window and outside it.
-	PreviewsAtOnce int `json:"previewsAtOnce"`
-
-	// PublicURL The address apps use away from home, such as
-	// `https://kivo.example.com`; empty when the server isn't reachable
-	// from outside. Signed-in apps get it from `GET /api/v1/server`.
-	PublicURL string `json:"publicUrl"`
-
-	// RemoteQualityCapBps The most a stream outside the local networks may use, for a user
-	// without a remote streaming limit of their own; 0 is no limit.
-	RemoteQualityCapBps int64 `json:"remoteQualityCapBps"`
-
-	// RescanEveryMinutes How often every library is scanned, in minutes. The scan finds
-	// the files that file watching misses.
-	RescanEveryMinutes int `json:"rescanEveryMinutes"`
-
-	// ServerName Shown to clients and on the network.
-	ServerName string `json:"serverName"`
-
-	// VideoTranscodeLimit Simultaneous video transcodes the server runs; 0 is no limit.
-	VideoTranscodeLimit int `json:"videoTranscodeLimit"`
-}
-
-// SettingsOpenSubtitlesRefused Set while OpenSubtitles refuses the saved API key, or the saved
-// username or password.
-type SettingsOpenSubtitlesRefused string
-
-// SettingsUpdate defines model for SettingsUpdate.
-type SettingsUpdate struct {
-	Accelerator          *string   `json:"accelerator,omitempty"`
-	ContentRatingCountry *string   `json:"contentRatingCountry,omitempty"`
-	FileWatching         *bool     `json:"fileWatching,omitempty"`
-	LocalNetworks        *[]string `json:"localNetworks,omitempty"`
-	MaintenanceEndHour   *int      `json:"maintenanceEndHour,omitempty"`
-	MaintenanceStartHour *int      `json:"maintenanceStartHour,omitempty"`
-	MarkersAtOnce        *int      `json:"markersAtOnce,omitempty"`
-	MetadataLanguage     *string   `json:"metadataLanguage,omitempty"`
-	OpenSubtitlesKey     *string   `json:"openSubtitlesKey,omitempty"`
-
-	// OpenSubtitlesPassword The OpenSubtitles account's password; empty for none.
-	OpenSubtitlesPassword *string  `json:"openSubtitlesPassword,omitempty"`
-	OpenSubtitlesUsername *string  `json:"openSubtitlesUsername,omitempty"`
-	PlayedThreshold       *float64 `json:"playedThreshold,omitempty"`
-	PreviewsAtOnce        *int     `json:"previewsAtOnce,omitempty"`
-	PublicURL             *string  `json:"publicUrl,omitempty"`
-	RemoteQualityCapBps   *int64   `json:"remoteQualityCapBps,omitempty"`
-	RescanEveryMinutes    *int     `json:"rescanEveryMinutes,omitempty"`
-	ServerName            *string  `json:"serverName,omitempty"`
-	VideoTranscodeLimit   *int     `json:"videoTranscodeLimit,omitempty"`
-}
-
 // SetupState defines model for SetupState.
 type SetupState struct {
 	// Required True until the admin user exists.
@@ -4558,8 +4556,24 @@ type SetupState struct {
 	ServerName string `json:"serverName"`
 }
 
-// SmartQuery defines model for SmartQuery.
-type SmartQuery struct {
+// SmartListRules A smart list's rules. A list whose rules no longer run has `errors`
+// pointing at what's wrong, returns an empty page and is off Home.
+type SmartListRules struct {
+	Errors *[]FieldError `json:"errors,omitempty"`
+
+	// Query Which works a query selects. `version` is written by the server;
+	// leave it out, and a newer one is refused. `extra` isn't a kind that
+	// can be asked for. A query has at most 20 rules, 5 groups including
+	// the root and 3 sort keys, and a rule at most 100 values. Values of a rule are in the form its field's
+	// type takes: a date `YYYY-MM-DD`, a duration such as `P30D`, an ID
+	// as a UUID, or a name. The `dynamicRange` field's `hdr` is any HDR
+	// format but Dolby Vision (`hdr10`, `hdr10plus`, `hlg`), and its
+	// `dolbyVision` Dolby Vision.
+	Query WorkQuery `json:"query"`
+}
+
+// SmartListRulesInput defines model for SmartListRulesInput.
+type SmartListRulesInput struct {
 	// Query Which works a query selects. `version` is written by the server;
 	// leave it out, and a newer one is refused. `extra` isn't a kind that
 	// can be asked for. A query has at most 20 rules, 5 groups including
@@ -4669,23 +4683,22 @@ type SubtitleTrackInfo struct {
 	Source SubtitleSource `json:"source"`
 }
 
-// Task A row of the Tasks page: "Preview thumbnails · 8 h ago · Nightly ·
-// 14,486 of 32,975 · 2 failed".
+// Task A scheduled task, its schedule, and the status of its current or last run.
 type Task struct {
 	// EveryMinutes How long after a run's end its next begins, for a task that runs
 	// every so often. Absent for a nightly task.
 	EveryMinutes *int `json:"everyMinutes,omitempty"`
 
 	// FailedCount Its items that failed for good (`GET
-	// /api/v1/tasks/{task}/failures`). Absent for a task that keeps no
+	// /api/v1/tasks/{id}/failures`). Absent for a task that keeps no
 	// failures.
 	FailedCount *int `json:"failedCount,omitempty"`
 
-	// ID A task's name. Skip tasks you don't know.
-	ID TaskName `json:"id"`
+	// ID Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
+	ID TaskID `json:"id"`
 
 	// LastRun How a task's last run ended.
-	LastRun *TaskRun `json:"lastRun,omitempty"`
+	LastRun *TaskRunSummary `json:"lastRun,omitempty"`
 
 	// NextRunAt When its next run begins. Absent for a task
 	// whose work every library is set to never do, such as refreshing
@@ -4707,29 +4720,10 @@ type Task struct {
 	Running bool        `json:"running"`
 	Section TaskSection `json:"section"`
 
-	// Stoppable Stop applies (`POST /api/v1/tasks/{task}/stop`): it's running,
+	// Stoppable Stop applies (`POST /api/v1/tasks/{id}/stop`): it's running,
 	// and isn't work that always finishes, such as downloads and
 	// library changes.
 	Stoppable bool `json:"stoppable"`
-}
-
-// TaskActivity One requested library scan or a group of on-demand items.
-type TaskActivity struct {
-	// Count Distinct items queued or running.
-	Count int `json:"count"`
-
-	// ID A task's name. Skip tasks you don't know.
-	ID TaskName `json:"id"`
-
-	// LibraryID A UUIDv7.
-	LibraryID   *ID     `json:"libraryId,omitempty"`
-	LibraryName *string `json:"libraryName,omitempty"`
-
-	// Progress Progress for one activity. Counts cover completed and remaining
-	// items in the run, or the current worker's step.
-	// `total` is 0 without a count.
-	Progress  TaskProgress `json:"progress"`
-	Stoppable bool         `json:"stoppable"`
 }
 
 // TaskFailure An item a task failed for good.
@@ -4753,14 +4747,14 @@ type TaskFailureList struct {
 	Items []TaskFailure `json:"items"`
 }
 
-// TaskList defines model for TaskList.
-type TaskList struct {
-	OnDemand  []TaskActivity `json:"onDemand"`
-	Scheduled []Task         `json:"scheduled"`
-}
+// TaskID Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
+type TaskID string
 
-// TaskName A task's name. Skip tasks you don't know.
-type TaskName string
+// TaskOverview defines model for TaskOverview.
+type TaskOverview struct {
+	OnDemand  []TaskRequestGroup `json:"onDemand"`
+	Scheduled []Task             `json:"scheduled"`
+}
 
 // TaskProgress Progress for one activity. Counts cover completed and remaining
 // items in the run, or the current worker's step.
@@ -4773,14 +4767,33 @@ type TaskProgress struct {
 	Total int       `json:"total"`
 }
 
+// TaskRequestGroup One requested library scan or a group of on-demand items.
+type TaskRequestGroup struct {
+	// ItemCount Distinct items queued or running.
+	ItemCount int `json:"itemCount"`
+
+	// LibraryID A UUIDv7.
+	LibraryID   *ID     `json:"libraryId,omitempty"`
+	LibraryName *string `json:"libraryName,omitempty"`
+
+	// Progress Progress for one activity. Counts cover completed and remaining
+	// items in the run, or the current worker's step.
+	// `total` is 0 without a count.
+	Progress  TaskProgress `json:"progress"`
+	Stoppable bool         `json:"stoppable"`
+
+	// TaskID Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
+	TaskID TaskID `json:"taskId"`
+}
+
 // TaskRetry defines model for TaskRetry.
 type TaskRetry struct {
 	// ItemIds The items to retry; every failed one when absent.
 	ItemIds *[]ID `json:"itemIds,omitempty"`
 }
 
-// TaskRun How a task's last run ended.
-type TaskRun struct {
+// TaskRunSummary How a task's last run ended.
+type TaskRunSummary struct {
 	// Error Why it failed, in words for an admin.
 	Error      *string   `json:"error,omitempty"`
 	FinishedAt time.Time `json:"finishedAt"`
@@ -4882,7 +4895,7 @@ type TrackDelivery string
 // `videoAnamorphicUnsupported` (`anamorphic`), `videoHdrUnsupported`
 // (`hdr`, `dolbyVision`), `audioCodecUnsupported` (`codec`),
 // `audioChannelsUnsupported` (`maxChannels`),
-// `audioSampleRateUnsupported` (`maxSampleRate`),
+// `audioSampleRateUnsupported` (`maxSampleRateHz`),
 // `audioBitDepthUnsupported` (`maxBitDepth`), `audioProfileUnsupported`
 // (`profiles`), `audioFrameSizeUnsupported` (`minFrameSamples`),
 // `subtitleCodecUnsupported` (a subtitle's `codec` and
@@ -4913,28 +4926,6 @@ type TrackTranscode struct {
 
 // TrackType A track's type.
 type TrackType string
-
-// TracksUpdate defines model for TracksUpdate.
-type TracksUpdate struct {
-	// AudioTrackID An audio track's `id`, or `default`.
-	AudioTrackID *string `json:"audioTrackId,omitempty"`
-
-	// SubtitleTrackID A subtitle track's `id`, `off`, or `default`.
-	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
-}
-
-// Trailer A movie's or series' trailer on YouTube, which a client opens there rather than plays.
-type Trailer struct {
-	// ID A UUIDv7.
-	ID ID `json:"id"`
-
-	// Image The trailer's thumbnail; absent until the server has fetched it.
-	Image *ImageRef `json:"image,omitempty"`
-	Title string    `json:"title"`
-
-	// URL The trailer's page on YouTube.
-	URL string `json:"url"`
-}
 
 // TranscodeInfo An HLS play's ffmpeg job, for display only.
 type TranscodeInfo struct {
@@ -4970,9 +4961,9 @@ type User struct {
 	// ID A UUIDv7.
 	ID ID `json:"id"`
 
-	// Libraries The libraries a user sees.
-	Libraries LibraryAccess `json:"libraries"`
-	Limits    UserLimits    `json:"limits"`
+	// LibraryAccess The libraries a user sees.
+	LibraryAccess LibraryAccess `json:"libraryAccess"`
+	Limits        UserLimits    `json:"limits"`
 
 	// OnlyAdmin The one enabled admin, which can't lose admin, be disabled or be
 	// deleted (`409` with code `lastAdmin`).
@@ -4985,18 +4976,18 @@ type User struct {
 type UserCreate struct {
 	Admin *bool `json:"admin,omitempty"`
 
-	// Libraries The libraries a user sees.
-	Libraries LibraryAccess     `json:"libraries"`
-	Limits    *UserLimits       `json:"limits,omitempty"`
-	Parental  *ParentalControls `json:"parental,omitempty"`
-	Password  string            `json:"password"`
-	Username  string            `json:"username"`
+	// LibraryAccess The libraries a user sees.
+	LibraryAccess LibraryAccess     `json:"libraryAccess"`
+	Limits        *UserLimits       `json:"limits,omitempty"`
+	Parental      *ParentalControls `json:"parental,omitempty"`
+	Password      string            `json:"password"`
+	Username      string            `json:"username"`
 }
 
 // UserLimits defines model for UserLimits.
 type UserLimits struct {
-	// MaxStreams Simultaneous streams. Absent for no limit.
-	MaxStreams *int `json:"maxStreams,omitempty"`
+	// MaxConcurrentPlays Simultaneous streams. Absent for no limit.
+	MaxConcurrentPlays *int `json:"maxConcurrentPlays,omitempty"`
 
 	// RemoteQualityCapBps The most a stream outside the local networks may use. Absent for
 	// no cap of the user's own, when the server's remote streaming
@@ -5010,52 +5001,28 @@ type UserList struct {
 	Items []User `json:"items"`
 }
 
-// UserState The user's state for a work. For a series or season, `played` means every episode is.
-type UserState struct {
-	LastPlayedAt *time.Time `json:"lastPlayedAt,omitempty"`
-	Played       bool       `json:"played"`
-
-	// PositionMs The resume position, when in progress.
-	PositionMs *int `json:"positionMs,omitempty"`
-
-	// VersionID The version last played, which `positionMs` is on; it may be
-	// gone. Resume continues its edition, and a version of another
-	// edition starts from the beginning.
-	VersionID *ID `json:"versionId,omitempty"`
-}
-
-// UserStateUpdate defines model for UserStateUpdate.
-type UserStateUpdate struct {
-	Played *bool `json:"played,omitempty"`
-
-	// PlayedAt When the app saw the offline position.
-	PlayedAt *time.Time `json:"playedAt,omitempty"`
-
-	// PositionMs An offline position on the version's timeline; needs `playedAt` and `versionId`.
-	PositionMs *int `json:"positionMs,omitempty"`
-
-	// VersionID The version the offline position is in, the one downloaded.
-	VersionID *ID `json:"versionId,omitempty"`
-}
-
 // UserUpdate defines model for UserUpdate.
 type UserUpdate struct {
 	Admin    *bool `json:"admin,omitempty"`
 	Disabled *bool `json:"disabled,omitempty"`
 
-	// Libraries The libraries a user sees.
-	Libraries *LibraryAccess    `json:"libraries,omitempty"`
-	Limits    *UserLimits       `json:"limits,omitempty"`
-	Parental  *ParentalControls `json:"parental,omitempty"`
-	Username  *string           `json:"username,omitempty"`
+	// LibraryAccess The libraries a user sees.
+	LibraryAccess *LibraryAccess    `json:"libraryAccess,omitempty"`
+	Limits        *UserLimits       `json:"limits,omitempty"`
+	Parental      *ParentalControls `json:"parental,omitempty"`
+	Username      *string           `json:"username,omitempty"`
 }
 
 // Version One playable copy of a work. Its tracks are its first part's.
 type Version struct {
-	// AudioTrackID The audio track the caller's play of this version starts with
-	// when the request chooses none (`PlayCreate`); absent when the
-	// version has no audio.
-	AudioTrackID *ID `json:"audioTrackId,omitempty"`
+	// AutomaticAudioTrackID The audio track a play would start with without the series'
+	// choice (`hasSavedSeriesTracks`): the caller's preferences and the
+	// file's own flags. Absent when the version has no audio.
+	AutomaticAudioTrackID *ID `json:"automaticAudioTrackId,omitempty"`
+
+	// AutomaticSubtitleTrackID The subtitle track a play would start with without the
+	// series' choice; absent when subtitles would start off.
+	AutomaticSubtitleTrackID *ID `json:"automaticSubtitleTrackId,omitempty"`
 
 	// Available False when a part's folder is unreachable.
 	Available  bool   `json:"available"`
@@ -5070,18 +5037,9 @@ type Version struct {
 	// Chapters A book's chapters on the version's timeline, as a play lists
 	// them, for its page to list and start playback at; absent
 	// for other kinds.
-	Chapters  *[]Chapter `json:"chapters,omitempty"`
-	Container *string    `json:"container,omitempty"`
-
-	// DefaultAudioTrackID The audio track a play would start with without the series'
-	// choice (`tracksRemembered`): the caller's preferences and the
-	// file's own flags. Absent when the version has no audio.
-	DefaultAudioTrackID *ID `json:"defaultAudioTrackId,omitempty"`
-
-	// DefaultSubtitleTrackID The subtitle track a play would start with without the
-	// series' choice; absent when subtitles would start off.
-	DefaultSubtitleTrackID *ID `json:"defaultSubtitleTrackId,omitempty"`
-	DurationMs             int `json:"durationMs"`
+	Chapters   *[]Chapter `json:"chapters,omitempty"`
+	Container  *string    `json:"container,omitempty"`
+	DurationMs int        `json:"durationMs"`
 
 	// Edition The cut its files' edition tag names, such as `Final Cut`;
 	// absent for an untagged version.
@@ -5092,6 +5050,16 @@ type Version struct {
 
 	// ID A UUIDv7.
 	ID ID `json:"id"`
+
+	// InitialAudioTrackID The audio track the caller's play of this version starts with
+	// when the request chooses none (`PlayCreate`); absent when the
+	// version has no audio.
+	InitialAudioTrackID *ID `json:"initialAudioTrackId,omitempty"`
+
+	// InitialSubtitleTrackID The subtitle track the caller's play of this version starts
+	// with when the request chooses none (`PlayCreate`); absent when
+	// subtitles start off.
+	InitialSubtitleTrackID *ID `json:"initialSubtitleTrackId,omitempty"`
 
 	// LibraryID A UUIDv7.
 	LibraryID *ID `json:"libraryId,omitempty"`
@@ -5109,12 +5077,7 @@ type Version struct {
 	// Resolution Its video's resolution class; absent without video.
 	Resolution *Resolution `json:"resolution,omitempty"`
 	SizeBytes  int64       `json:"sizeBytes"`
-
-	// SubtitleTrackID The subtitle track the caller's play of this version starts
-	// with when the request chooses none (`PlayCreate`); absent when
-	// subtitles start off.
-	SubtitleTrackID *ID     `json:"subtitleTrackId,omitempty"`
-	Tracks          []Track `json:"tracks"`
+	Tracks     []Track     `json:"tracks"`
 
 	// WorkIds The works this version covers, in order; more than one for a multi-episode file.
 	WorkIds []ID `json:"workIds"`
@@ -5203,6 +5166,10 @@ type WorkDetail struct {
 	// Embedded struct due to allOf(#/components/schemas/WorkSummary)
 	WorkSummary `yaml:",inline"`
 	// Embedded fields due to inline allOf schema
+	// CanSaveSeriesTracks With versions: whether the viewer can save choices for this series, as for an episode when the
+	// user's `rememberSeriesTracks` is on (`PlaybackPreferences`).
+	CanSaveSeriesTracks *bool `json:"canSaveSeriesTracks,omitempty"`
+
 	// Collections Collections this work is in.
 	Collections []CollectionSummary `json:"collections"`
 	Credits     []Credit            `json:"credits"`
@@ -5212,6 +5179,11 @@ type WorkDetail struct {
 	Extras []WorkSummary `json:"extras"`
 	Genres []string      `json:"genres"`
 
+	// HasSavedSeriesTracks With versions: whether the caller has a choice for this
+	// work's series now (`updateSeriesTrackPreferences`), which the versions'
+	// chosen tracks follow.
+	HasSavedSeriesTracks *bool `json:"hasSavedSeriesTracks,omitempty"`
+
 	// ListIds The user's lists holding the work; the server always sends it.
 	ListIds *[]ID `json:"listIds,omitempty"`
 
@@ -5219,11 +5191,6 @@ type WorkDetail struct {
 	LockedFields  *[]string `json:"lockedFields,omitempty"`
 	OriginalTitle *string   `json:"originalTitle,omitempty"`
 	Overview      *string   `json:"overview,omitempty"`
-
-	// RemembersTracks With versions: whether choosing tracks for this work
-	// remembers them for its series, as for an episode when the
-	// user's `rememberTracks` is on (`PlaybackPreferences`).
-	RemembersTracks *bool `json:"remembersTracks,omitempty"`
 
 	// Similar Titles like a movie, series or book, of its own kind, best
 	// first: up to 20 the user sees and hasn't played, leaving out
@@ -5233,18 +5200,13 @@ type WorkDetail struct {
 	SortTitle *string        `json:"sortTitle,omitempty"`
 	Studios   []string       `json:"studios"`
 
-	// TracksRemembered With versions: whether the caller has a choice for this
-	// work's series now (`updateWorkTracks`), which the versions'
-	// chosen tracks follow.
-	TracksRemembered *bool `json:"tracksRemembered,omitempty"`
-
 	// Versions Playable versions in libraries the user can see. A version
 	// with a missing file isn't listed, and is again if the file
 	// returns within 30 days. Untagged versions come first, then
 	// each edition by label, ignoring case; within an edition, the
 	// taller picture comes first, then the larger size. A play
 	// that names no version plays the one the user last played
-	// (`UserState.versionId`) while it's listed here, else the
+	// (`WorkUserState.versionId`) while it's listed here, else the
 	// first. Empty for series and seasons.
 	Versions []Version `json:"versions"`
 }
@@ -5325,17 +5287,17 @@ type WorkList struct {
 	// ID A UUIDv7.
 	ID ID `json:"id"`
 
-	// Items The list's first works the user sees, up to 20, in the list's
-	// order, as a Home row has them. Set by `listLists` with `previews`.
-	Items *[]WorkSummary `json:"items,omitempty"`
-
 	// Kind What a list is. `manual` is works the user added; `smart` is the works rules select. Skip kinds you don't know.
 	Kind ListKind `json:"kind"`
 	Name string   `json:"name"`
 
+	// PreviewWorks The list's first works the user sees, up to 20, in the list's
+	// order, as a Home row has them. Set by `listLists` with `previews`.
+	PreviewWorks *[]WorkSummary `json:"previewWorks,omitempty"`
+
 	// Smart A smart list's rules. A list whose rules no longer run has `errors`
 	// pointing at what's wrong, returns an empty page and is off Home.
-	Smart *WorkListSmart `json:"smart,omitempty"`
+	Smart *SmartListRules `json:"smart,omitempty"`
 
 	// Sort The order a manual list's works are in, wherever they are listed. A smart list has none.
 	Sort *ListSort `json:"sort,omitempty"`
@@ -5346,25 +5308,9 @@ type WorkList struct {
 	WorkCount *int `json:"workCount,omitempty"`
 }
 
-// WorkListList defines model for WorkListList.
-type WorkListList struct {
+// WorkLists defines model for WorkLists.
+type WorkLists struct {
 	Items []WorkList `json:"items"`
-}
-
-// WorkListSmart A smart list's rules. A list whose rules no longer run has `errors`
-// pointing at what's wrong, returns an empty page and is off Home.
-type WorkListSmart struct {
-	Errors *[]FieldError `json:"errors,omitempty"`
-
-	// Query Which works a query selects. `version` is written by the server;
-	// leave it out, and a newer one is refused. `extra` isn't a kind that
-	// can be asked for. A query has at most 20 rules, 5 groups including
-	// the root and 3 sort keys, and a rule at most 100 values. Values of a rule are in the form its field's
-	// type takes: a date `YYYY-MM-DD`, a duration such as `P30D`, an ID
-	// as a UUID, or a name. The `dynamicRange` field's `hdr` is any HDR
-	// format but Dolby Vision (`hdr10`, `hdr10plus`, `hlg`), and its
-	// `dolbyVision` Dolby Vision.
-	Query WorkQuery `json:"query"`
 }
 
 // WorkQuery Which works a query selects. `version` is written by the server;
@@ -5387,10 +5333,10 @@ type WorkQuery struct {
 
 // WorkQueryRequest defines model for WorkQueryRequest.
 type WorkQueryRequest struct {
-	// Library Read the query in this library alone; every library when absent.
-	Library *ID  `json:"library,omitempty"`
-	Limit   *int `json:"limit,omitempty"`
-	Offset  *int `json:"offset,omitempty"`
+	// LibraryID Read the query in this library alone; every library when absent.
+	LibraryID *ID  `json:"libraryId,omitempty"`
+	Limit     *int `json:"limit,omitempty"`
+	Offset    *int `json:"offset,omitempty"`
 
 	// Query Which works a query selects. `version` is written by the server;
 	// leave it out, and a newer one is refused. `extra` isn't a kind that
@@ -5459,8 +5405,8 @@ type WorkSummary struct {
 	Title  string      `json:"title"`
 
 	// UserState The user's state for a work. For a series or season, `played` means every episode is.
-	UserState *UserState `json:"userState,omitempty"`
-	Year      *int       `json:"year,omitempty"`
+	UserState *WorkUserState `json:"userState,omitempty"`
+	Year      *int           `json:"year,omitempty"`
 }
 
 // WorkSummaryList A whole list of works.
@@ -5524,6 +5470,20 @@ type WorkUpdate struct {
 	Year      *int      `json:"year,omitempty"`
 }
 
+// WorkUserState The user's state for a work. For a series or season, `played` means every episode is.
+type WorkUserState struct {
+	LastPlayedAt *time.Time `json:"lastPlayedAt,omitempty"`
+	Played       bool       `json:"played"`
+
+	// PositionMs The resume position, when in progress.
+	PositionMs *int `json:"positionMs,omitempty"`
+
+	// VersionID The version last played, which `positionMs` is on; it may be
+	// gone. Resume continues its edition, and a version of another
+	// edition starts from the beginning.
+	VersionID *ID `json:"versionId,omitempty"`
+}
+
 // WorksUpdate defines model for WorksUpdate.
 type WorksUpdate struct {
 	// Authors Names in order, used as written.
@@ -5558,8 +5518,8 @@ type Offset = int
 // PlayID A UUIDv7.
 type PlayID = ID
 
-// TaskID defines model for TaskID.
-type TaskID = string
+// TaskPath Stable identifier for a task definition. Multiple requests can share it. Skip unknown IDs.
+type TaskPath = TaskID
 
 // UserCode defines model for UserCode.
 type UserCode = string
@@ -5630,34 +5590,8 @@ type ListDirectoriesParams struct {
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
-// DeleteMissingFilesParams defines parameters for DeleteMissingFiles.
-type DeleteMissingFilesParams struct {
-	// Status The files to delete; only `gone`.
-	Status    DeleteMissingFilesParamsStatus `form:"status" json:"status"`
-	LibraryID *ID                            `form:"libraryId,omitempty" json:"libraryId,omitempty"`
-}
-
-// DeleteMissingFilesParamsStatus defines parameters for DeleteMissingFiles.
-type DeleteMissingFilesParamsStatus string
-
-// ListFilesParams defines parameters for ListFiles.
-type ListFilesParams struct {
-	// Status The files to list; only `gone`.
-	Status    ListFilesParamsStatus `form:"status" json:"status"`
-	LibraryID *ID                   `form:"libraryId,omitempty" json:"libraryId,omitempty"`
-
-	// After The `next` cursor from the previous page.
-	After *After `form:"after,omitempty" json:"after,omitempty"`
-
-	// Limit Page size. The default and the most a page holds depend on the listing.
-	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// ListFilesParamsStatus defines parameters for ListFiles.
-type ListFilesParamsStatus string
-
-// ListFileSubtitleResultsParams defines parameters for ListFileSubtitleResults.
-type ListFileSubtitleResultsParams struct {
+// SearchFileSubtitlesParams defines parameters for SearchFileSubtitles.
+type SearchFileSubtitlesParams struct {
 	// Language BCP 47 tags, such as `en`. Default the user's subtitle
 	// language, else the metadata language (the library's, else the
 	// server's).
@@ -5699,18 +5633,17 @@ type ListLibraryCollectionsParams struct {
 
 // ListListsParams defines parameters for ListLists.
 type ListListsParams struct {
-	// Previews Fill each list's `items` and count each smart list by running its rules; without it a smart list's `workCount` is omitted.
+	// Previews Fill each list's `previewWorks` and count each smart list by running its rules; without it a smart list's `workCount` is omitted.
 	Previews *bool `form:"previews,omitempty" json:"previews,omitempty"`
 }
 
-// ListListWorksParams defines parameters for ListListWorks.
-type ListListWorksParams struct {
+// ListWorksInListParams defines parameters for ListWorksInList.
+type ListWorksInListParams struct {
 	// Kind Only these kinds.
 	Kind *[]WorkKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Sort Lists a manual list's works in this order, whatever its own
-	// `sort`: `custom` is what a screen that moves them shows. A
-	// smart list ignores it.
+	// Sort Overrides the sort order for a manual list. Use `custom` for the
+	// order set by the user. Smart lists ignore this parameter.
 	Sort *ListSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Offset How many items to skip from the start.
@@ -5735,8 +5668,24 @@ type ListLogsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListPlayEventsParams defines parameters for ListPlayEvents.
-type ListPlayEventsParams struct {
+// ForgetMissingFilesParams defines parameters for ForgetMissingFiles.
+type ForgetMissingFilesParams struct {
+	LibraryID *ID `form:"libraryId,omitempty" json:"libraryId,omitempty"`
+}
+
+// ListMissingFilesParams defines parameters for ListMissingFiles.
+type ListMissingFilesParams struct {
+	LibraryID *ID `form:"libraryId,omitempty" json:"libraryId,omitempty"`
+
+	// After The `next` cursor from the previous page.
+	After *After `form:"after,omitempty" json:"after,omitempty"`
+
+	// Limit Page size. The default and the most a page holds depend on the listing.
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListPlaybackHistoryParams defines parameters for ListPlaybackHistory.
+type ListPlaybackHistoryParams struct {
 	// UserID The user; every user when absent.
 	UserID *ID `form:"userId,omitempty" json:"userId,omitempty"`
 
@@ -5747,8 +5696,8 @@ type ListPlayEventsParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// SearchWorksParams defines parameters for SearchWorks.
-type SearchWorksParams struct {
+// SearchCatalogParams defines parameters for SearchCatalog.
+type SearchCatalogParams struct {
 	Q string `form:"q" json:"q"`
 
 	// Limit Page size. The default and the most a page holds depend on the listing.
@@ -5788,8 +5737,8 @@ type StopTaskParams struct {
 // StopTaskParamsScope defines parameters for StopTask.
 type StopTaskParamsScope string
 
-// ListCurrentUserPlayEventsParams defines parameters for ListCurrentUserPlayEvents.
-type ListCurrentUserPlayEventsParams struct {
+// ListCurrentUserPlaybackHistoryParams defines parameters for ListCurrentUserPlaybackHistory.
+type ListCurrentUserPlaybackHistoryParams struct {
 	// After The `next` cursor from the previous page.
 	After *After `form:"after,omitempty" json:"after,omitempty"`
 
@@ -5801,18 +5750,18 @@ type ListCurrentUserPlayEventsParams struct {
 type ListWorkFieldValuesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Library Only the values of this library's top-level items.
-	Library *ID       `form:"library,omitempty" json:"library,omitempty"`
-	Ids     *[]string `form:"ids,omitempty" json:"ids,omitempty"`
+	// LibraryID Only the values of this library's top-level items.
+	LibraryID *ID       `form:"libraryId,omitempty" json:"libraryId,omitempty"`
+	Ids       *[]string `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
-// ListWorkArtworkParams defines parameters for ListWorkArtwork.
-type ListWorkArtworkParams struct {
+// ListArtworkChoicesParams defines parameters for ListArtworkChoices.
+type ListArtworkChoicesParams struct {
 	Type *ArtworkType `form:"type,omitempty" json:"type,omitempty"`
 }
 
-// ListWorkMatchesParams defines parameters for ListWorkMatches.
-type ListWorkMatchesParams struct {
+// ListMatchCandidatesParams defines parameters for ListMatchCandidates.
+type ListMatchCandidatesParams struct {
 	Query *string `form:"query,omitempty" json:"query,omitempty"`
 
 	// Year Movies and series.
@@ -5846,8 +5795,8 @@ type PollDeviceCodeJSONRequestBody = DeviceCodePoll
 // CreateDownloadJSONRequestBody defines body for CreateDownload for application/json ContentType.
 type CreateDownloadJSONRequestBody = DownloadCreate
 
-// CheckDownloadsJSONRequestBody defines body for CheckDownloads for application/json ContentType.
-type CheckDownloadsJSONRequestBody = DownloadCheck
+// CheckOfflineCopiesJSONRequestBody defines body for CheckOfflineCopies for application/json ContentType.
+type CheckOfflineCopiesJSONRequestBody = DownloadCheck
 
 // EstimateDownloadsJSONRequestBody defines body for EstimateDownloads for application/json ContentType.
 type EstimateDownloadsJSONRequestBody = DownloadEstimateRequest
@@ -5855,8 +5804,8 @@ type EstimateDownloadsJSONRequestBody = DownloadEstimateRequest
 // AddFileSubtitleJSONRequestBody defines body for AddFileSubtitle for application/json ContentType.
 type AddFileSubtitleJSONRequestBody = FileSubtitleAdd
 
-// UpdateHomeRowsJSONRequestBody defines body for UpdateHomeRows for application/json ContentType.
-type UpdateHomeRowsJSONRequestBody = HomeRowsUpdate
+// UpdateHomeLayoutJSONRequestBody defines body for UpdateHomeLayout for application/json ContentType.
+type UpdateHomeLayoutJSONRequestBody = HomeLayoutUpdate
 
 // AcceptInviteLinkJSONRequestBody defines body for AcceptInviteLink for application/json ContentType.
 type AcceptInviteLinkJSONRequestBody = SessionCreate
@@ -5870,8 +5819,8 @@ type CreateLibraryJSONRequestBody = LibraryCreate
 // UpdateLibraryJSONRequestBody defines body for UpdateLibrary for application/json ContentType.
 type UpdateLibraryJSONRequestBody = LibraryUpdate
 
-// ScanLibraryJSONRequestBody defines body for ScanLibrary for application/json ContentType.
-type ScanLibraryJSONRequestBody = ScanRequest
+// StartLibraryScanJSONRequestBody defines body for StartLibraryScan for application/json ContentType.
+type StartLibraryScanJSONRequestBody = ScanRequest
 
 // CreateListJSONRequestBody defines body for CreateList for application/json ContentType.
 type CreateListJSONRequestBody = ListCreate
@@ -5879,11 +5828,11 @@ type CreateListJSONRequestBody = ListCreate
 // UpdateListJSONRequestBody defines body for UpdateList for application/json ContentType.
 type UpdateListJSONRequestBody = ListUpdate
 
-// MoveListWorksJSONRequestBody defines body for MoveListWorks for application/json ContentType.
-type MoveListWorksJSONRequestBody = ListMove
+// MoveWorksInListJSONRequestBody defines body for MoveWorksInList for application/json ContentType.
+type MoveWorksInListJSONRequestBody = ListReorder
 
-// AddListWorkJSONRequestBody defines body for AddListWork for application/json ContentType.
-type AddListWorkJSONRequestBody = ListWorkAdd
+// AddWorkToListJSONRequestBody defines body for AddWorkToList for application/json ContentType.
+type AddWorkToListJSONRequestBody = ListWorkAdd
 
 // UpdatePersonJSONRequestBody defines body for UpdatePerson for application/json ContentType.
 type UpdatePersonJSONRequestBody = NameUpdate
@@ -5891,11 +5840,11 @@ type UpdatePersonJSONRequestBody = NameUpdate
 // StartPlayJSONRequestBody defines body for StartPlay for application/json ContentType.
 type StartPlayJSONRequestBody = PlayCreate
 
-// UpdatePlayJSONRequestBody defines body for UpdatePlay for application/json ContentType.
-type UpdatePlayJSONRequestBody = PlayUpdate
+// SendPlayHeartbeatJSONRequestBody defines body for SendPlayHeartbeat for application/json ContentType.
+type SendPlayHeartbeatJSONRequestBody = PlayHeartbeat
 
-// FallbackPlayJSONRequestBody defines body for FallbackPlay for application/json ContentType.
-type FallbackPlayJSONRequestBody = PlayFallback
+// RetryPlayWithTranscodingJSONRequestBody defines body for RetryPlayWithTranscoding for application/json ContentType.
+type RetryPlayWithTranscodingJSONRequestBody = PlayFallbackRequest
 
 // StopPlayJSONRequestBody defines body for StopPlay for application/json ContentType.
 type StopPlayJSONRequestBody = PlayStop
@@ -5906,14 +5855,14 @@ type CreateSessionJSONRequestBody = SessionCreate
 // UpdateSessionJSONRequestBody defines body for UpdateSession for application/json ContentType.
 type UpdateSessionJSONRequestBody = SessionUpdate
 
-// UpdateSettingsJSONRequestBody defines body for UpdateSettings for application/json ContentType.
-type UpdateSettingsJSONRequestBody = SettingsUpdate
+// UpdateServerSettingsJSONRequestBody defines body for UpdateServerSettings for application/json ContentType.
+type UpdateServerSettingsJSONRequestBody = ServerSettingsUpdate
 
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SessionCreate
 
-// RetryTaskJSONRequestBody defines body for RetryTask for application/json ContentType.
-type RetryTaskJSONRequestBody = TaskRetry
+// RetryFailedItemsJSONRequestBody defines body for RetryFailedItems for application/json ContentType.
+type RetryFailedItemsJSONRequestBody = TaskRetry
 
 // CreateUserJSONRequestBody defines body for CreateUser for application/json ContentType.
 type CreateUserJSONRequestBody = UserCreate
@@ -5946,13 +5895,16 @@ type UploadWorkArtworkMultipartRequestBody = ArtworkUpload
 type SelectWorkArtworkJSONRequestBody = ArtworkSelect
 
 // MatchWorkJSONRequestBody defines body for MatchWork for application/json ContentType.
-type MatchWorkJSONRequestBody = FixMatchRequest
+type MatchWorkJSONRequestBody = MatchSelection
 
-// UpdateWorkUserStateJSONRequestBody defines body for UpdateWorkUserState for application/json ContentType.
-type UpdateWorkUserStateJSONRequestBody = UserStateUpdate
+// ReportOfflineProgressJSONRequestBody defines body for ReportOfflineProgress for application/json ContentType.
+type ReportOfflineProgressJSONRequestBody = OfflineProgress
 
-// UpdateWorkTracksJSONRequestBody defines body for UpdateWorkTracks for application/json ContentType.
-type UpdateWorkTracksJSONRequestBody = TracksUpdate
+// SetPlayedJSONRequestBody defines body for SetPlayed for application/json ContentType.
+type SetPlayedJSONRequestBody = PlayedUpdate
+
+// UpdateSeriesTrackPreferencesJSONRequestBody defines body for UpdateSeriesTrackPreferences for application/json ContentType.
+type UpdateSeriesTrackPreferencesJSONRequestBody = SeriesTrackPreferencesUpdate
 
 // AsSnapshotMessage returns the union data inside the EventStreamMessage as a SnapshotMessage
 func (t EventStreamMessage) AsSnapshotMessage() (SnapshotMessage, error) {
@@ -6192,9 +6144,9 @@ type ServerInterface interface {
 	// CreateDownload Create download
 	// (POST /api/v1/downloads)
 	CreateDownload(w http.ResponseWriter, r *http.Request)
-	// CheckDownloads Check downloads
+	// CheckOfflineCopies Check offline copies
 	// (POST /api/v1/downloads/check)
-	CheckDownloads(w http.ResponseWriter, r *http.Request)
+	CheckOfflineCopies(w http.ResponseWriter, r *http.Request)
 	// EstimateDownloads Estimate downloads
 	// (POST /api/v1/downloads/estimate)
 	EstimateDownloads(w http.ResponseWriter, r *http.Request)
@@ -6207,33 +6159,24 @@ type ServerInterface interface {
 	// RetryDownload Retry download
 	// (POST /api/v1/downloads/{id}/retry)
 	RetryDownload(w http.ResponseWriter, r *http.Request, id ID)
-	// DeleteMissingFiles Delete missing files
-	// (DELETE /api/v1/files)
-	DeleteMissingFiles(w http.ResponseWriter, r *http.Request, params DeleteMissingFilesParams)
-	// ListFiles List missing files
-	// (GET /api/v1/files)
-	ListFiles(w http.ResponseWriter, r *http.Request, params ListFilesParams)
-	// DeleteFile Delete missing file
-	// (DELETE /api/v1/files/{id})
-	DeleteFile(w http.ResponseWriter, r *http.Request, id ID)
-	// ListFileSubtitleResults Search subtitles
+	// SearchFileSubtitles Search for subtitles for a file
 	// (GET /api/v1/files/{id}/subtitle-results)
-	ListFileSubtitleResults(w http.ResponseWriter, r *http.Request, id ID, params ListFileSubtitleResultsParams)
+	SearchFileSubtitles(w http.ResponseWriter, r *http.Request, id ID, params SearchFileSubtitlesParams)
 	// AddFileSubtitle Add subtitle
 	// (POST /api/v1/files/{id}/subtitles)
 	AddFileSubtitle(w http.ResponseWriter, r *http.Request, id ID)
 	// GetHome Get Home rows
 	// (GET /api/v1/home)
 	GetHome(w http.ResponseWriter, r *http.Request, params GetHomeParams)
-	// ListHomeRows List Home rows
+	// GetHomeLayout Get the Home layout
 	// (GET /api/v1/home/rows)
-	ListHomeRows(w http.ResponseWriter, r *http.Request)
-	// UpdateHomeRows Change the Home layout
+	GetHomeLayout(w http.ResponseWriter, r *http.Request)
+	// UpdateHomeLayout Change the Home layout
 	// (PATCH /api/v1/home/rows)
-	UpdateHomeRows(w http.ResponseWriter, r *http.Request)
-	// ResetHomeRows Reset the Home layout
+	UpdateHomeLayout(w http.ResponseWriter, r *http.Request)
+	// ResetHomeLayout Reset the Home layout
 	// (POST /api/v1/home/rows/reset)
-	ResetHomeRows(w http.ResponseWriter, r *http.Request)
+	ResetHomeLayout(w http.ResponseWriter, r *http.Request)
 	// GetInviteLink Get invite link
 	// (GET /api/v1/invite-links/{token})
 	GetInviteLink(w http.ResponseWriter, r *http.Request, token InviteToken)
@@ -6276,9 +6219,9 @@ type ServerInterface interface {
 	// RefreshLibraryMetadata Refresh library metadata
 	// (POST /api/v1/libraries/{id}/refresh-metadata)
 	RefreshLibraryMetadata(w http.ResponseWriter, r *http.Request, id ID)
-	// ScanLibrary Scan library
+	// StartLibraryScan Start a library scan
 	// (POST /api/v1/libraries/{id}/scan)
-	ScanLibrary(w http.ResponseWriter, r *http.Request, id ID)
+	StartLibraryScan(w http.ResponseWriter, r *http.Request, id ID)
 	// StopLibraryScan Stop library scan
 	// (POST /api/v1/libraries/{id}/stop-scan)
 	StopLibraryScan(w http.ResponseWriter, r *http.Request, id ID)
@@ -6297,51 +6240,60 @@ type ServerInterface interface {
 	// UpdateList Update a list
 	// (PATCH /api/v1/lists/{id})
 	UpdateList(w http.ResponseWriter, r *http.Request, id ID)
-	// MoveListWorks Move works in a list's custom order
+	// MoveWorksInList Move works in a list's custom order
 	// (POST /api/v1/lists/{id}/move)
-	MoveListWorks(w http.ResponseWriter, r *http.Request, id ID)
-	// ListListWorks List a list's works
+	MoveWorksInList(w http.ResponseWriter, r *http.Request, id ID)
+	// ListWorksInList List works in a list
 	// (GET /api/v1/lists/{id}/works)
-	ListListWorks(w http.ResponseWriter, r *http.Request, id ID, params ListListWorksParams)
-	// AddListWork Add a work to a list
+	ListWorksInList(w http.ResponseWriter, r *http.Request, id ID, params ListWorksInListParams)
+	// AddWorkToList Add a work to a list
 	// (POST /api/v1/lists/{id}/works)
-	AddListWork(w http.ResponseWriter, r *http.Request, id ID)
-	// RemoveListWork Remove a work from a list
+	AddWorkToList(w http.ResponseWriter, r *http.Request, id ID)
+	// RemoveWorkFromList Remove a work from a list
 	// (DELETE /api/v1/lists/{id}/works/{workId})
-	RemoveListWork(w http.ResponseWriter, r *http.Request, id ID, workID ID)
+	RemoveWorkFromList(w http.ResponseWriter, r *http.Request, id ID, workID ID)
 	// ListLogs List log lines
 	// (GET /api/v1/logs)
 	ListLogs(w http.ResponseWriter, r *http.Request, params ListLogsParams)
 	// GetLogFile Download log file
 	// (GET /api/v1/logs/file)
 	GetLogFile(w http.ResponseWriter, r *http.Request)
+	// ForgetMissingFiles Forget missing files
+	// (DELETE /api/v1/missing-files)
+	ForgetMissingFiles(w http.ResponseWriter, r *http.Request, params ForgetMissingFilesParams)
+	// ListMissingFiles List missing files
+	// (GET /api/v1/missing-files)
+	ListMissingFiles(w http.ResponseWriter, r *http.Request, params ListMissingFilesParams)
+	// ForgetMissingFile Forget missing file
+	// (DELETE /api/v1/missing-files/{id})
+	ForgetMissingFile(w http.ResponseWriter, r *http.Request, id ID)
 	// GetPerson Get person
 	// (GET /api/v1/people/{id})
 	GetPerson(w http.ResponseWriter, r *http.Request, id ID)
 	// UpdatePerson Rename person
 	// (PATCH /api/v1/people/{id})
 	UpdatePerson(w http.ResponseWriter, r *http.Request, id ID)
-	// ListPlayEvents List watch history
+	// ListPlaybackHistory List playback history
 	// (GET /api/v1/play-events)
-	ListPlayEvents(w http.ResponseWriter, r *http.Request, params ListPlayEventsParams)
-	// ListPlays List plays
+	ListPlaybackHistory(w http.ResponseWriter, r *http.Request, params ListPlaybackHistoryParams)
+	// ListActivePlays List active plays
 	// (GET /api/v1/plays)
-	ListPlays(w http.ResponseWriter, r *http.Request)
+	ListActivePlays(w http.ResponseWriter, r *http.Request)
 	// StartPlay Start play
 	// (POST /api/v1/plays)
 	StartPlay(w http.ResponseWriter, r *http.Request)
-	// UpdatePlay Send play heartbeat
+	// SendPlayHeartbeat Send play heartbeat
 	// (PATCH /api/v1/plays/{id})
-	UpdatePlay(w http.ResponseWriter, r *http.Request, id ID)
-	// FallbackPlay Retry play as transcode
+	SendPlayHeartbeat(w http.ResponseWriter, r *http.Request, id ID)
+	// RetryPlayWithTranscoding Retry play as transcode
 	// (POST /api/v1/plays/{id}/fallback)
-	FallbackPlay(w http.ResponseWriter, r *http.Request, id ID)
+	RetryPlayWithTranscoding(w http.ResponseWriter, r *http.Request, id ID)
 	// StopPlay Stop play
 	// (POST /api/v1/plays/{id}/stop)
 	StopPlay(w http.ResponseWriter, r *http.Request, id ID)
-	// SearchWorks Search works
+	// SearchCatalog Search the catalog
 	// (GET /api/v1/search)
-	SearchWorks(w http.ResponseWriter, r *http.Request, params SearchWorksParams)
+	SearchCatalog(w http.ResponseWriter, r *http.Request, params SearchCatalogParams)
 	// GetServer Get server info
 	// (GET /api/v1/server)
 	GetServer(w http.ResponseWriter, r *http.Request, params GetServerParams)
@@ -6363,33 +6315,33 @@ type ServerInterface interface {
 	// UpdateSession Rename session
 	// (PATCH /api/v1/sessions/{id})
 	UpdateSession(w http.ResponseWriter, r *http.Request, id ID)
-	// GetSettings Get settings
+	// GetServerSettings Get server settings
 	// (GET /api/v1/settings)
-	GetSettings(w http.ResponseWriter, r *http.Request)
-	// UpdateSettings Update settings
+	GetServerSettings(w http.ResponseWriter, r *http.Request)
+	// UpdateServerSettings Update server settings
 	// (PATCH /api/v1/settings)
-	UpdateSettings(w http.ResponseWriter, r *http.Request)
+	UpdateServerSettings(w http.ResponseWriter, r *http.Request)
 	// GetSetup Get setup status
 	// (GET /api/v1/setup)
 	GetSetup(w http.ResponseWriter, r *http.Request)
 	// CompleteSetup Complete setup
 	// (POST /api/v1/setup)
 	CompleteSetup(w http.ResponseWriter, r *http.Request)
-	// ListTasks List tasks
+	// GetTaskOverview Get scheduled tasks and on-demand requests
 	// (GET /api/v1/tasks)
-	ListTasks(w http.ResponseWriter, r *http.Request)
+	GetTaskOverview(w http.ResponseWriter, r *http.Request)
 	// ListTaskFailures List task failures
-	// (GET /api/v1/tasks/{task}/failures)
-	ListTaskFailures(w http.ResponseWriter, r *http.Request, task TaskID)
-	// RetryTask Retry failed items
-	// (POST /api/v1/tasks/{task}/retry)
-	RetryTask(w http.ResponseWriter, r *http.Request, task TaskID)
+	// (GET /api/v1/tasks/{id}/failures)
+	ListTaskFailures(w http.ResponseWriter, r *http.Request, id TaskPath)
+	// RetryFailedItems Retry failed items
+	// (POST /api/v1/tasks/{id}/retry)
+	RetryFailedItems(w http.ResponseWriter, r *http.Request, id TaskPath)
 	// RunTask Run task
-	// (POST /api/v1/tasks/{task}/run)
-	RunTask(w http.ResponseWriter, r *http.Request, task TaskID)
+	// (POST /api/v1/tasks/{id}/run)
+	RunTask(w http.ResponseWriter, r *http.Request, id TaskPath)
 	// StopTask Stop task
-	// (POST /api/v1/tasks/{task}/stop)
-	StopTask(w http.ResponseWriter, r *http.Request, task TaskID, params StopTaskParams)
+	// (POST /api/v1/tasks/{id}/stop)
+	StopTask(w http.ResponseWriter, r *http.Request, id TaskPath, params StopTaskParams)
 	// ListUsers List users
 	// (GET /api/v1/users)
 	ListUsers(w http.ResponseWriter, r *http.Request)
@@ -6405,9 +6357,9 @@ type ServerInterface interface {
 	// ChangeCurrentUserPassword Change own password
 	// (POST /api/v1/users/me/change-password)
 	ChangeCurrentUserPassword(w http.ResponseWriter, r *http.Request)
-	// ListCurrentUserPlayEvents List own watch history
+	// ListCurrentUserPlaybackHistory List your playback history
 	// (GET /api/v1/users/me/play-events)
-	ListCurrentUserPlayEvents(w http.ResponseWriter, r *http.Request, params ListCurrentUserPlayEventsParams)
+	ListCurrentUserPlaybackHistory(w http.ResponseWriter, r *http.Request, params ListCurrentUserPlaybackHistoryParams)
 	// DeleteUser Delete user
 	// (DELETE /api/v1/users/{id})
 	DeleteUser(w http.ResponseWriter, r *http.Request, id ID)
@@ -6438,9 +6390,9 @@ type ServerInterface interface {
 	// UpdateWork Update work
 	// (PATCH /api/v1/works/{id})
 	UpdateWork(w http.ResponseWriter, r *http.Request, id ID)
-	// ListWorkArtwork List artwork
+	// ListArtworkChoices List artwork choices
 	// (GET /api/v1/works/{id}/artwork)
-	ListWorkArtwork(w http.ResponseWriter, r *http.Request, id ID, params ListWorkArtworkParams)
+	ListArtworkChoices(w http.ResponseWriter, r *http.Request, id ID, params ListArtworkChoicesParams)
 	// UploadWorkArtwork Upload artwork
 	// (POST /api/v1/works/{id}/artwork)
 	UploadWorkArtwork(w http.ResponseWriter, r *http.Request, id ID)
@@ -6456,24 +6408,27 @@ type ServerInterface interface {
 	// MatchWork Match work
 	// (POST /api/v1/works/{id}/match)
 	MatchWork(w http.ResponseWriter, r *http.Request, id ID)
-	// ListWorkMatches Search matches
+	// ListMatchCandidates List match candidates
 	// (GET /api/v1/works/{id}/matches)
-	ListWorkMatches(w http.ResponseWriter, r *http.Request, id ID, params ListWorkMatchesParams)
+	ListMatchCandidates(w http.ResponseWriter, r *http.Request, id ID, params ListMatchCandidatesParams)
+	// ReportOfflineProgress Report progress from an offline copy
+	// (POST /api/v1/works/{id}/offline-progress)
+	ReportOfflineProgress(w http.ResponseWriter, r *http.Request, id ID)
 	// RefreshWorkMetadata Refresh work metadata
 	// (POST /api/v1/works/{id}/refresh-metadata)
 	RefreshWorkMetadata(w http.ResponseWriter, r *http.Request, id ID)
 	// UnmatchWork Unmatch work
 	// (POST /api/v1/works/{id}/unmatch)
 	UnmatchWork(w http.ResponseWriter, r *http.Request, id ID)
-	// UpdateWorkUserState Update user state
+	// SetPlayed Mark a work played or unplayed
 	// (PATCH /api/v1/works/{id}/user-state)
-	UpdateWorkUserState(w http.ResponseWriter, r *http.Request, id ID)
-	// RemoveFromContinue Remove from Continue Watching
-	// (POST /api/v1/works/{id}/user-state/remove-from-continue)
-	RemoveFromContinue(w http.ResponseWriter, r *http.Request, id ID)
-	// UpdateWorkTracks Choose tracks for a series
+	SetPlayed(w http.ResponseWriter, r *http.Request, id ID)
+	// DismissResumeItem Dismiss a work from Continue Watching or Continue Listening
+	// (POST /api/v1/works/{id}/user-state/dismiss)
+	DismissResumeItem(w http.ResponseWriter, r *http.Request, id ID)
+	// UpdateSeriesTrackPreferences Choose tracks for a series
 	// (PATCH /api/v1/works/{id}/user-state/tracks)
-	UpdateWorkTracks(w http.ResponseWriter, r *http.Request, id ID)
+	UpdateSeriesTrackPreferences(w http.ResponseWriter, r *http.Request, id ID)
 	// GetHealth Get health
 	// (GET /healthz)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -6968,11 +6923,11 @@ func (siw *ServerInterfaceWrapper) CreateDownload(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// CheckDownloads operation middleware
-func (siw *ServerInterfaceWrapper) CheckDownloads(w http.ResponseWriter, r *http.Request) {
+// CheckOfflineCopies operation middleware
+func (siw *ServerInterfaceWrapper) CheckOfflineCopies(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CheckDownloads(w, r)
+		siw.Handler.CheckOfflineCopies(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7074,152 +7029,8 @@ func (siw *ServerInterfaceWrapper) RetryDownload(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteMissingFiles operation middleware
-func (siw *ServerInterfaceWrapper) DeleteMissingFiles(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params DeleteMissingFilesParams
-
-	// ------------- Required query parameter "status" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "libraryId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteMissingFiles(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFiles operation middleware
-func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// Parameter object where we will unmarshal all parameters from the context
-	var params ListFilesParams
-
-	// ------------- Required query parameter "status" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, true, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "libraryId" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "after" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
-		}
-		return
-	}
-
-	// ------------- Optional query parameter "limit" -------------
-
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
-	if err != nil {
-		var requiredError *runtime.RequiredParameterError
-		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
-		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
-		}
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFiles(w, r, params)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// DeleteFile operation middleware
-func (siw *ServerInterfaceWrapper) DeleteFile(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id ID
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteFile(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// ListFileSubtitleResults operation middleware
-func (siw *ServerInterfaceWrapper) ListFileSubtitleResults(w http.ResponseWriter, r *http.Request) {
+// SearchFileSubtitles operation middleware
+func (siw *ServerInterfaceWrapper) SearchFileSubtitles(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7234,7 +7045,7 @@ func (siw *ServerInterfaceWrapper) ListFileSubtitleResults(w http.ResponseWriter
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListFileSubtitleResultsParams
+	var params SearchFileSubtitlesParams
 
 	// ------------- Optional query parameter "language" -------------
 
@@ -7250,7 +7061,7 @@ func (siw *ServerInterfaceWrapper) ListFileSubtitleResults(w http.ResponseWriter
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListFileSubtitleResults(w, r, id, params)
+		siw.Handler.SearchFileSubtitles(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7319,11 +7130,11 @@ func (siw *ServerInterfaceWrapper) GetHome(w http.ResponseWriter, r *http.Reques
 	handler.ServeHTTP(w, r)
 }
 
-// ListHomeRows operation middleware
-func (siw *ServerInterfaceWrapper) ListHomeRows(w http.ResponseWriter, r *http.Request) {
+// GetHomeLayout operation middleware
+func (siw *ServerInterfaceWrapper) GetHomeLayout(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListHomeRows(w, r)
+		siw.Handler.GetHomeLayout(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7333,11 +7144,11 @@ func (siw *ServerInterfaceWrapper) ListHomeRows(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateHomeRows operation middleware
-func (siw *ServerInterfaceWrapper) UpdateHomeRows(w http.ResponseWriter, r *http.Request) {
+// UpdateHomeLayout operation middleware
+func (siw *ServerInterfaceWrapper) UpdateHomeLayout(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateHomeRows(w, r)
+		siw.Handler.UpdateHomeLayout(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7347,11 +7158,11 @@ func (siw *ServerInterfaceWrapper) UpdateHomeRows(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// ResetHomeRows operation middleware
-func (siw *ServerInterfaceWrapper) ResetHomeRows(w http.ResponseWriter, r *http.Request) {
+// ResetHomeLayout operation middleware
+func (siw *ServerInterfaceWrapper) ResetHomeLayout(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ResetHomeRows(w, r)
+		siw.Handler.ResetHomeLayout(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7764,8 +7575,8 @@ func (siw *ServerInterfaceWrapper) RefreshLibraryMetadata(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
-// ScanLibrary operation middleware
-func (siw *ServerInterfaceWrapper) ScanLibrary(w http.ResponseWriter, r *http.Request) {
+// StartLibraryScan operation middleware
+func (siw *ServerInterfaceWrapper) StartLibraryScan(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7780,7 +7591,7 @@ func (siw *ServerInterfaceWrapper) ScanLibrary(w http.ResponseWriter, r *http.Re
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ScanLibrary(w, r, id)
+		siw.Handler.StartLibraryScan(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7941,8 +7752,8 @@ func (siw *ServerInterfaceWrapper) UpdateList(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// MoveListWorks operation middleware
-func (siw *ServerInterfaceWrapper) MoveListWorks(w http.ResponseWriter, r *http.Request) {
+// MoveWorksInList operation middleware
+func (siw *ServerInterfaceWrapper) MoveWorksInList(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7957,7 +7768,7 @@ func (siw *ServerInterfaceWrapper) MoveListWorks(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.MoveListWorks(w, r, id)
+		siw.Handler.MoveWorksInList(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7967,8 +7778,8 @@ func (siw *ServerInterfaceWrapper) MoveListWorks(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// ListListWorks operation middleware
-func (siw *ServerInterfaceWrapper) ListListWorks(w http.ResponseWriter, r *http.Request) {
+// ListWorksInList operation middleware
+func (siw *ServerInterfaceWrapper) ListWorksInList(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -7983,7 +7794,7 @@ func (siw *ServerInterfaceWrapper) ListListWorks(w http.ResponseWriter, r *http.
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListListWorksParams
+	var params ListWorksInListParams
 
 	// ------------- Optional query parameter "kind" -------------
 
@@ -8038,7 +7849,7 @@ func (siw *ServerInterfaceWrapper) ListListWorks(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListListWorks(w, r, id, params)
+		siw.Handler.ListWorksInList(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8048,8 +7859,8 @@ func (siw *ServerInterfaceWrapper) ListListWorks(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// AddListWork operation middleware
-func (siw *ServerInterfaceWrapper) AddListWork(w http.ResponseWriter, r *http.Request) {
+// AddWorkToList operation middleware
+func (siw *ServerInterfaceWrapper) AddWorkToList(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -8064,7 +7875,7 @@ func (siw *ServerInterfaceWrapper) AddListWork(w http.ResponseWriter, r *http.Re
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddListWork(w, r, id)
+		siw.Handler.AddWorkToList(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8074,8 +7885,8 @@ func (siw *ServerInterfaceWrapper) AddListWork(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// RemoveListWork operation middleware
-func (siw *ServerInterfaceWrapper) RemoveListWork(w http.ResponseWriter, r *http.Request) {
+// RemoveWorkFromList operation middleware
+func (siw *ServerInterfaceWrapper) RemoveWorkFromList(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -8099,7 +7910,7 @@ func (siw *ServerInterfaceWrapper) RemoveListWork(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveListWork(w, r, id, workID)
+		siw.Handler.RemoveWorkFromList(w, r, id, workID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8195,6 +8006,124 @@ func (siw *ServerInterfaceWrapper) GetLogFile(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ForgetMissingFiles operation middleware
+func (siw *ServerInterfaceWrapper) ForgetMissingFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ForgetMissingFilesParams
+
+	// ------------- Optional query parameter "libraryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetMissingFiles(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMissingFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListMissingFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMissingFilesParams
+
+	// ------------- Optional query parameter "libraryId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMissingFiles(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetMissingFile operation middleware
+func (siw *ServerInterfaceWrapper) ForgetMissingFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetMissingFile(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPerson operation middleware
 func (siw *ServerInterfaceWrapper) GetPerson(w http.ResponseWriter, r *http.Request) {
 
@@ -8247,14 +8176,14 @@ func (siw *ServerInterfaceWrapper) UpdatePerson(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
-// ListPlayEvents operation middleware
-func (siw *ServerInterfaceWrapper) ListPlayEvents(w http.ResponseWriter, r *http.Request) {
+// ListPlaybackHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListPlaybackHistory(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListPlayEventsParams
+	var params ListPlaybackHistoryParams
 
 	// ------------- Optional query parameter "userId" -------------
 
@@ -8296,7 +8225,7 @@ func (siw *ServerInterfaceWrapper) ListPlayEvents(w http.ResponseWriter, r *http
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPlayEvents(w, r, params)
+		siw.Handler.ListPlaybackHistory(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8306,11 +8235,11 @@ func (siw *ServerInterfaceWrapper) ListPlayEvents(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// ListPlays operation middleware
-func (siw *ServerInterfaceWrapper) ListPlays(w http.ResponseWriter, r *http.Request) {
+// ListActivePlays operation middleware
+func (siw *ServerInterfaceWrapper) ListActivePlays(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListPlays(w, r)
+		siw.Handler.ListActivePlays(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8334,8 +8263,8 @@ func (siw *ServerInterfaceWrapper) StartPlay(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// UpdatePlay operation middleware
-func (siw *ServerInterfaceWrapper) UpdatePlay(w http.ResponseWriter, r *http.Request) {
+// SendPlayHeartbeat operation middleware
+func (siw *ServerInterfaceWrapper) SendPlayHeartbeat(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -8350,7 +8279,7 @@ func (siw *ServerInterfaceWrapper) UpdatePlay(w http.ResponseWriter, r *http.Req
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdatePlay(w, r, id)
+		siw.Handler.SendPlayHeartbeat(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8360,8 +8289,8 @@ func (siw *ServerInterfaceWrapper) UpdatePlay(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// FallbackPlay operation middleware
-func (siw *ServerInterfaceWrapper) FallbackPlay(w http.ResponseWriter, r *http.Request) {
+// RetryPlayWithTranscoding operation middleware
+func (siw *ServerInterfaceWrapper) RetryPlayWithTranscoding(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -8376,7 +8305,7 @@ func (siw *ServerInterfaceWrapper) FallbackPlay(w http.ResponseWriter, r *http.R
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.FallbackPlay(w, r, id)
+		siw.Handler.RetryPlayWithTranscoding(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8412,14 +8341,14 @@ func (siw *ServerInterfaceWrapper) StopPlay(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
-// SearchWorks operation middleware
-func (siw *ServerInterfaceWrapper) SearchWorks(w http.ResponseWriter, r *http.Request) {
+// SearchCatalog operation middleware
+func (siw *ServerInterfaceWrapper) SearchCatalog(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params SearchWorksParams
+	var params SearchCatalogParams
 
 	// ------------- Required query parameter "q" -------------
 
@@ -8448,7 +8377,7 @@ func (siw *ServerInterfaceWrapper) SearchWorks(w http.ResponseWriter, r *http.Re
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SearchWorks(w, r, params)
+		siw.Handler.SearchCatalog(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8637,11 +8566,11 @@ func (siw *ServerInterfaceWrapper) UpdateSession(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// GetSettings operation middleware
-func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Request) {
+// GetServerSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetServerSettings(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetSettings(w, r)
+		siw.Handler.GetServerSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8651,11 +8580,11 @@ func (siw *ServerInterfaceWrapper) GetSettings(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateSettings operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSettings(w http.ResponseWriter, r *http.Request) {
+// UpdateServerSettings operation middleware
+func (siw *ServerInterfaceWrapper) UpdateServerSettings(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSettings(w, r)
+		siw.Handler.UpdateServerSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8693,11 +8622,11 @@ func (siw *ServerInterfaceWrapper) CompleteSetup(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// ListTasks operation middleware
-func (siw *ServerInterfaceWrapper) ListTasks(w http.ResponseWriter, r *http.Request) {
+// GetTaskOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetTaskOverview(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTasks(w, r)
+		siw.Handler.GetTaskOverview(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8713,17 +8642,17 @@ func (siw *ServerInterfaceWrapper) ListTaskFailures(w http.ResponseWriter, r *ht
 	var err error
 	_ = err
 
-	// ------------- Path parameter "task" -------------
-	var task TaskID
+	// ------------- Path parameter "id" -------------
+	var id TaskPath
 
-	err = runtime.BindStyledParameterWithOptions("simple", "task", r.PathValue("task"), &task, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListTaskFailures(w, r, task)
+		siw.Handler.ListTaskFailures(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8733,23 +8662,23 @@ func (siw *ServerInterfaceWrapper) ListTaskFailures(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
-// RetryTask operation middleware
-func (siw *ServerInterfaceWrapper) RetryTask(w http.ResponseWriter, r *http.Request) {
+// RetryFailedItems operation middleware
+func (siw *ServerInterfaceWrapper) RetryFailedItems(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
-	// ------------- Path parameter "task" -------------
-	var task TaskID
+	// ------------- Path parameter "id" -------------
+	var id TaskPath
 
-	err = runtime.BindStyledParameterWithOptions("simple", "task", r.PathValue("task"), &task, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RetryTask(w, r, task)
+		siw.Handler.RetryFailedItems(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8765,17 +8694,17 @@ func (siw *ServerInterfaceWrapper) RunTask(w http.ResponseWriter, r *http.Reques
 	var err error
 	_ = err
 
-	// ------------- Path parameter "task" -------------
-	var task TaskID
+	// ------------- Path parameter "id" -------------
+	var id TaskPath
 
-	err = runtime.BindStyledParameterWithOptions("simple", "task", r.PathValue("task"), &task, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RunTask(w, r, task)
+		siw.Handler.RunTask(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8791,12 +8720,12 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 	var err error
 	_ = err
 
-	// ------------- Path parameter "task" -------------
-	var task TaskID
+	// ------------- Path parameter "id" -------------
+	var id TaskPath
 
-	err = runtime.BindStyledParameterWithOptions("simple", "task", r.PathValue("task"), &task, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
 		return
 	}
 
@@ -8830,7 +8759,7 @@ func (siw *ServerInterfaceWrapper) StopTask(w http.ResponseWriter, r *http.Reque
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StopTask(w, r, task, params)
+		siw.Handler.StopTask(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8910,14 +8839,14 @@ func (siw *ServerInterfaceWrapper) ChangeCurrentUserPassword(w http.ResponseWrit
 	handler.ServeHTTP(w, r)
 }
 
-// ListCurrentUserPlayEvents operation middleware
-func (siw *ServerInterfaceWrapper) ListCurrentUserPlayEvents(w http.ResponseWriter, r *http.Request) {
+// ListCurrentUserPlaybackHistory operation middleware
+func (siw *ServerInterfaceWrapper) ListCurrentUserPlaybackHistory(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListCurrentUserPlayEventsParams
+	var params ListCurrentUserPlaybackHistoryParams
 
 	// ------------- Optional query parameter "after" -------------
 
@@ -8946,7 +8875,7 @@ func (siw *ServerInterfaceWrapper) ListCurrentUserPlayEvents(w http.ResponseWrit
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListCurrentUserPlayEvents(w, r, params)
+		siw.Handler.ListCurrentUserPlaybackHistory(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9105,15 +9034,15 @@ func (siw *ServerInterfaceWrapper) ListWorkFieldValues(w http.ResponseWriter, r 
 		return
 	}
 
-	// ------------- Optional query parameter "library" -------------
+	// ------------- Optional query parameter "libraryId" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "library", r.URL.Query(), &params.Library, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "libraryId", r.URL.Query(), &params.LibraryID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "library"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "libraryId"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "library", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "libraryId", Err: err})
 		}
 		return
 	}
@@ -9222,8 +9151,8 @@ func (siw *ServerInterfaceWrapper) UpdateWork(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
-// ListWorkArtwork operation middleware
-func (siw *ServerInterfaceWrapper) ListWorkArtwork(w http.ResponseWriter, r *http.Request) {
+// ListArtworkChoices operation middleware
+func (siw *ServerInterfaceWrapper) ListArtworkChoices(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -9238,7 +9167,7 @@ func (siw *ServerInterfaceWrapper) ListWorkArtwork(w http.ResponseWriter, r *htt
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListWorkArtworkParams
+	var params ListArtworkChoicesParams
 
 	// ------------- Optional query parameter "type" -------------
 
@@ -9254,7 +9183,7 @@ func (siw *ServerInterfaceWrapper) ListWorkArtwork(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWorkArtwork(w, r, id, params)
+		siw.Handler.ListArtworkChoices(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9394,8 +9323,8 @@ func (siw *ServerInterfaceWrapper) MatchWork(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
-// ListWorkMatches operation middleware
-func (siw *ServerInterfaceWrapper) ListWorkMatches(w http.ResponseWriter, r *http.Request) {
+// ListMatchCandidates operation middleware
+func (siw *ServerInterfaceWrapper) ListMatchCandidates(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -9410,7 +9339,7 @@ func (siw *ServerInterfaceWrapper) ListWorkMatches(w http.ResponseWriter, r *htt
 	}
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListWorkMatchesParams
+	var params ListMatchCandidatesParams
 
 	// ------------- Optional query parameter "query" -------------
 
@@ -9465,7 +9394,33 @@ func (siw *ServerInterfaceWrapper) ListWorkMatches(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWorkMatches(w, r, id, params)
+		siw.Handler.ListMatchCandidates(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportOfflineProgress operation middleware
+func (siw *ServerInterfaceWrapper) ReportOfflineProgress(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportOfflineProgress(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9527,8 +9482,8 @@ func (siw *ServerInterfaceWrapper) UnmatchWork(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateWorkUserState operation middleware
-func (siw *ServerInterfaceWrapper) UpdateWorkUserState(w http.ResponseWriter, r *http.Request) {
+// SetPlayed operation middleware
+func (siw *ServerInterfaceWrapper) SetPlayed(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -9543,7 +9498,7 @@ func (siw *ServerInterfaceWrapper) UpdateWorkUserState(w http.ResponseWriter, r 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateWorkUserState(w, r, id)
+		siw.Handler.SetPlayed(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9553,8 +9508,8 @@ func (siw *ServerInterfaceWrapper) UpdateWorkUserState(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
-// RemoveFromContinue operation middleware
-func (siw *ServerInterfaceWrapper) RemoveFromContinue(w http.ResponseWriter, r *http.Request) {
+// DismissResumeItem operation middleware
+func (siw *ServerInterfaceWrapper) DismissResumeItem(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -9569,7 +9524,7 @@ func (siw *ServerInterfaceWrapper) RemoveFromContinue(w http.ResponseWriter, r *
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveFromContinue(w, r, id)
+		siw.Handler.DismissResumeItem(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9579,8 +9534,8 @@ func (siw *ServerInterfaceWrapper) RemoveFromContinue(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateWorkTracks operation middleware
-func (siw *ServerInterfaceWrapper) UpdateWorkTracks(w http.ResponseWriter, r *http.Request) {
+// UpdateSeriesTrackPreferences operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSeriesTrackPreferences(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -9595,7 +9550,7 @@ func (siw *ServerInterfaceWrapper) UpdateWorkTracks(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateWorkTracks(w, r, id)
+		siw.Handler.UpdateSeriesTrackPreferences(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9743,8 +9698,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/setup", wrapper.GetSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/setup", wrapper.CompleteSetup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/server", wrapper.GetServer)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings", wrapper.GetSettings)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/settings", wrapper.UpdateSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/settings", wrapper.GetServerSettings)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/settings", wrapper.UpdateServerSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/directories", wrapper.ListDirectories)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/accelerators", wrapper.ListAccelerators)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/content-ratings", wrapper.ListContentRatings)
@@ -9786,22 +9741,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/libraries/{id}/collections", wrapper.ListLibraryCollections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/libraries/{id}/authors", wrapper.ListLibraryAuthors)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/libraries/{id}/book-series", wrapper.ListLibraryBookSeries)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/scan", wrapper.ScanLibrary)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/scan", wrapper.StartLibraryScan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/stop-scan", wrapper.StopLibraryScan)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/libraries/{id}/refresh-metadata", wrapper.RefreshLibraryMetadata)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/home", wrapper.GetHome)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/home/rows", wrapper.ListHomeRows)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/home/rows", wrapper.UpdateHomeRows)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/home/rows/reset", wrapper.ResetHomeRows)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/home/rows", wrapper.GetHomeLayout)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/home/rows", wrapper.UpdateHomeLayout)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/home/rows/reset", wrapper.ResetHomeLayout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/lists", wrapper.ListLists)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/lists", wrapper.CreateList)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/lists/{id}", wrapper.DeleteList)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/lists/{id}", wrapper.GetList)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/lists/{id}", wrapper.UpdateList)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/lists/{id}/works", wrapper.ListListWorks)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/lists/{id}/works", wrapper.AddListWork)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/lists/{id}/move", wrapper.MoveListWorks)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/lists/{id}/works/{workId}", wrapper.RemoveListWork)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/lists/{id}/works", wrapper.ListWorksInList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/lists/{id}/works", wrapper.AddWorkToList)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/lists/{id}/move", wrapper.MoveWorksInList)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/lists/{id}/works/{workId}", wrapper.RemoveWorkFromList)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/works", wrapper.UpdateWorks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/query", wrapper.QueryWorks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/work-fields", wrapper.ListWorkFields)
@@ -9809,14 +9764,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}", wrapper.GetWork)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/works/{id}", wrapper.UpdateWork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/children", wrapper.ListWorkChildren)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/works/{id}/user-state", wrapper.UpdateWorkUserState)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/works/{id}/user-state/tracks", wrapper.UpdateWorkTracks)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/user-state/remove-from-continue", wrapper.RemoveFromContinue)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/matches", wrapper.ListWorkMatches)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/works/{id}/user-state", wrapper.SetPlayed)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/offline-progress", wrapper.ReportOfflineProgress)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/works/{id}/user-state/tracks", wrapper.UpdateSeriesTrackPreferences)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/user-state/dismiss", wrapper.DismissResumeItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/matches", wrapper.ListMatchCandidates)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/match", wrapper.MatchWork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/unmatch", wrapper.UnmatchWork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/refresh-metadata", wrapper.RefreshWorkMetadata)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.ListWorkArtwork)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.ListArtworkChoices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.UploadWorkArtwork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork/select", wrapper.SelectWorkArtwork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/collections/{id}", wrapper.GetCollection)
@@ -9824,28 +9780,28 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.UpdatePerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/book-series/{id}", wrapper.GetBookSeries)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/book-series/{id}", wrapper.UpdateBookSeries)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search", wrapper.SearchWorks)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/search", wrapper.SearchCatalog)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/works/{id}/files", wrapper.ListWorkFiles)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/files", wrapper.DeleteMissingFiles)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/files", wrapper.ListFiles)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/files/{id}", wrapper.DeleteFile)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/files/{id}/subtitle-results", wrapper.ListFileSubtitleResults)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/missing-files", wrapper.ForgetMissingFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/missing-files", wrapper.ListMissingFiles)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/missing-files/{id}", wrapper.ForgetMissingFile)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/files/{id}/subtitle-results", wrapper.SearchFileSubtitles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/files/{id}/subtitles", wrapper.AddFileSubtitle)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tasks", wrapper.ListTasks)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tasks/{task}/run", wrapper.RunTask)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tasks/{task}/stop", wrapper.StopTask)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tasks/{task}/failures", wrapper.ListTaskFailures)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tasks/{task}/retry", wrapper.RetryTask)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tasks", wrapper.GetTaskOverview)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tasks/{id}/run", wrapper.RunTask)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tasks/{id}/stop", wrapper.StopTask)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tasks/{id}/failures", wrapper.ListTaskFailures)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/tasks/{id}/retry", wrapper.RetryFailedItems)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/activity", wrapper.ListActivity)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/play-events", wrapper.ListCurrentUserPlayEvents)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/play-events", wrapper.ListPlayEvents)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/plays", wrapper.ListPlays)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/users/me/play-events", wrapper.ListCurrentUserPlaybackHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/play-events", wrapper.ListPlaybackHistory)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/plays", wrapper.ListActivePlays)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays", wrapper.StartPlay)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/plays/{id}", wrapper.UpdatePlay)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/plays/{id}", wrapper.SendPlayHeartbeat)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays/{id}/stop", wrapper.StopPlay)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays/{id}/fallback", wrapper.FallbackPlay)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/plays/{id}/fallback", wrapper.RetryPlayWithTranscoding)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/bandwidth-test", wrapper.GetBandwidthTest)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/downloads/check", wrapper.CheckDownloads)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/downloads/check", wrapper.CheckOfflineCopies)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/downloads/estimate", wrapper.EstimateDownloads)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/downloads", wrapper.ListDownloads)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/downloads", wrapper.CreateDownload)
@@ -11622,17 +11578,17 @@ func (response CreateDownloaddefaultApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
-type CheckDownloadsRequestObject struct {
-	Body *CheckDownloadsJSONRequestBody
+type CheckOfflineCopiesRequestObject struct {
+	Body *CheckOfflineCopiesJSONRequestBody
 }
 
-type CheckDownloadsResponseObject interface {
-	VisitCheckDownloadsResponse(w http.ResponseWriter) error
+type CheckOfflineCopiesResponseObject interface {
+	VisitCheckOfflineCopiesResponse(w http.ResponseWriter) error
 }
 
-type CheckDownloads200JSONResponse DownloadCheckResult
+type CheckOfflineCopies200JSONResponse DownloadCheckResult
 
-func (response CheckDownloads200JSONResponse) VisitCheckDownloadsResponse(w http.ResponseWriter) error {
+func (response CheckOfflineCopies200JSONResponse) VisitCheckOfflineCopiesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11644,11 +11600,11 @@ func (response CheckDownloads200JSONResponse) VisitCheckDownloadsResponse(w http
 	return err
 }
 
-type CheckDownloads400ApplicationProblemPlusJSONResponse struct {
+type CheckOfflineCopies400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response CheckDownloads400ApplicationProblemPlusJSONResponse) VisitCheckDownloadsResponse(w http.ResponseWriter) error {
+func (response CheckOfflineCopies400ApplicationProblemPlusJSONResponse) VisitCheckOfflineCopiesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11660,11 +11616,11 @@ func (response CheckDownloads400ApplicationProblemPlusJSONResponse) VisitCheckDo
 	return err
 }
 
-type CheckDownloads401ApplicationProblemPlusJSONResponse struct {
+type CheckOfflineCopies401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response CheckDownloads401ApplicationProblemPlusJSONResponse) VisitCheckDownloadsResponse(w http.ResponseWriter) error {
+func (response CheckOfflineCopies401ApplicationProblemPlusJSONResponse) VisitCheckOfflineCopiesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11676,12 +11632,12 @@ func (response CheckDownloads401ApplicationProblemPlusJSONResponse) VisitCheckDo
 	return err
 }
 
-type CheckDownloadsdefaultApplicationProblemPlusJSONResponse struct {
+type CheckOfflineCopiesdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response CheckDownloadsdefaultApplicationProblemPlusJSONResponse) VisitCheckDownloadsResponse(w http.ResponseWriter) error {
+func (response CheckOfflineCopiesdefaultApplicationProblemPlusJSONResponse) VisitCheckOfflineCopiesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -11987,283 +11943,18 @@ func (response RetryDownloaddefaultApplicationProblemPlusJSONResponse) VisitRetr
 	return err
 }
 
-type DeleteMissingFilesRequestObject struct {
-	Params DeleteMissingFilesParams
-}
-
-type DeleteMissingFilesResponseObject interface {
-	VisitDeleteMissingFilesResponse(w http.ResponseWriter) error
-}
-
-type DeleteMissingFiles204Response struct {
-}
-
-func (response DeleteMissingFiles204Response) VisitDeleteMissingFilesResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteMissingFiles400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteMissingFiles400ApplicationProblemPlusJSONResponse) VisitDeleteMissingFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteMissingFiles401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteMissingFiles401ApplicationProblemPlusJSONResponse) VisitDeleteMissingFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteMissingFiles403ApplicationProblemPlusJSONResponse struct {
-	ForbiddenApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteMissingFiles403ApplicationProblemPlusJSONResponse) VisitDeleteMissingFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteMissingFilesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteMissingFilesdefaultApplicationProblemPlusJSONResponse) VisitDeleteMissingFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListFilesRequestObject struct {
-	Params ListFilesParams
-}
-
-type ListFilesResponseObject interface {
-	VisitListFilesResponse(w http.ResponseWriter) error
-}
-
-type ListFiles200JSONResponse MediaFileFeed
-
-func (response ListFiles200JSONResponse) VisitListFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListFiles400ApplicationProblemPlusJSONResponse struct {
-	BadRequestApplicationProblemPlusJSONResponse
-}
-
-func (response ListFiles400ApplicationProblemPlusJSONResponse) VisitListFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListFiles401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response ListFiles401ApplicationProblemPlusJSONResponse) VisitListFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListFiles403ApplicationProblemPlusJSONResponse struct {
-	ForbiddenApplicationProblemPlusJSONResponse
-}
-
-func (response ListFiles403ApplicationProblemPlusJSONResponse) VisitListFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListFilesdefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response ListFilesdefaultApplicationProblemPlusJSONResponse) VisitListFilesResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteFileRequestObject struct {
-	ID ID `json:"id"`
-}
-
-type DeleteFileResponseObject interface {
-	VisitDeleteFileResponse(w http.ResponseWriter) error
-}
-
-type DeleteFile204Response struct {
-}
-
-func (response DeleteFile204Response) VisitDeleteFileResponse(w http.ResponseWriter) error {
-	w.WriteHeader(204)
-	return nil
-}
-
-type DeleteFile401ApplicationProblemPlusJSONResponse struct {
-	UnauthorizedApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteFile401ApplicationProblemPlusJSONResponse) VisitDeleteFileResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteFile403ApplicationProblemPlusJSONResponse struct {
-	ForbiddenApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteFile403ApplicationProblemPlusJSONResponse) VisitDeleteFileResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteFile404ApplicationProblemPlusJSONResponse struct {
-	NotFoundApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteFile404ApplicationProblemPlusJSONResponse) VisitDeleteFileResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteFile409ApplicationProblemPlusJSONResponse struct {
-	ConflictApplicationProblemPlusJSONResponse
-}
-
-func (response DeleteFile409ApplicationProblemPlusJSONResponse) VisitDeleteFileResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteFiledefaultApplicationProblemPlusJSONResponse struct {
-	Body       Problem
-	StatusCode int
-}
-
-func (response DeleteFiledefaultApplicationProblemPlusJSONResponse) VisitDeleteFileResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(response.StatusCode)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type ListFileSubtitleResultsRequestObject struct {
+type SearchFileSubtitlesRequestObject struct {
 	ID     ID `json:"id"`
-	Params ListFileSubtitleResultsParams
+	Params SearchFileSubtitlesParams
 }
 
-type ListFileSubtitleResultsResponseObject interface {
-	VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error
+type SearchFileSubtitlesResponseObject interface {
+	VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error
 }
 
-type ListFileSubtitleResults200JSONResponse SubtitleResultList
+type SearchFileSubtitles200JSONResponse SubtitleResultList
 
-func (response ListFileSubtitleResults200JSONResponse) VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error {
+func (response SearchFileSubtitles200JSONResponse) VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12275,11 +11966,11 @@ func (response ListFileSubtitleResults200JSONResponse) VisitListFileSubtitleResu
 	return err
 }
 
-type ListFileSubtitleResults400ApplicationProblemPlusJSONResponse struct {
+type SearchFileSubtitles400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ListFileSubtitleResults400ApplicationProblemPlusJSONResponse) VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error {
+func (response SearchFileSubtitles400ApplicationProblemPlusJSONResponse) VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12291,11 +11982,11 @@ func (response ListFileSubtitleResults400ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type ListFileSubtitleResults401ApplicationProblemPlusJSONResponse struct {
+type SearchFileSubtitles401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListFileSubtitleResults401ApplicationProblemPlusJSONResponse) VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error {
+func (response SearchFileSubtitles401ApplicationProblemPlusJSONResponse) VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12307,11 +11998,11 @@ func (response ListFileSubtitleResults401ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type ListFileSubtitleResults403ApplicationProblemPlusJSONResponse struct {
+type SearchFileSubtitles403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListFileSubtitleResults403ApplicationProblemPlusJSONResponse) VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error {
+func (response SearchFileSubtitles403ApplicationProblemPlusJSONResponse) VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12323,11 +12014,11 @@ func (response ListFileSubtitleResults403ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type ListFileSubtitleResults404ApplicationProblemPlusJSONResponse struct {
+type SearchFileSubtitles404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ListFileSubtitleResults404ApplicationProblemPlusJSONResponse) VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error {
+func (response SearchFileSubtitles404ApplicationProblemPlusJSONResponse) VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12339,12 +12030,12 @@ func (response ListFileSubtitleResults404ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type ListFileSubtitleResultsdefaultApplicationProblemPlusJSONResponse struct {
+type SearchFileSubtitlesdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListFileSubtitleResultsdefaultApplicationProblemPlusJSONResponse) VisitListFileSubtitleResultsResponse(w http.ResponseWriter) error {
+func (response SearchFileSubtitlesdefaultApplicationProblemPlusJSONResponse) VisitSearchFileSubtitlesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12531,16 +12222,16 @@ func (response GetHomedefaultApplicationProblemPlusJSONResponse) VisitGetHomeRes
 	return err
 }
 
-type ListHomeRowsRequestObject struct {
+type GetHomeLayoutRequestObject struct {
 }
 
-type ListHomeRowsResponseObject interface {
-	VisitListHomeRowsResponse(w http.ResponseWriter) error
+type GetHomeLayoutResponseObject interface {
+	VisitGetHomeLayoutResponse(w http.ResponseWriter) error
 }
 
-type ListHomeRows200JSONResponse HomeRowInfoList
+type GetHomeLayout200JSONResponse HomeLayout
 
-func (response ListHomeRows200JSONResponse) VisitListHomeRowsResponse(w http.ResponseWriter) error {
+func (response GetHomeLayout200JSONResponse) VisitGetHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12552,11 +12243,11 @@ func (response ListHomeRows200JSONResponse) VisitListHomeRowsResponse(w http.Res
 	return err
 }
 
-type ListHomeRows401ApplicationProblemPlusJSONResponse struct {
+type GetHomeLayout401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListHomeRows401ApplicationProblemPlusJSONResponse) VisitListHomeRowsResponse(w http.ResponseWriter) error {
+func (response GetHomeLayout401ApplicationProblemPlusJSONResponse) VisitGetHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12568,12 +12259,12 @@ func (response ListHomeRows401ApplicationProblemPlusJSONResponse) VisitListHomeR
 	return err
 }
 
-type ListHomeRowsdefaultApplicationProblemPlusJSONResponse struct {
+type GetHomeLayoutdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListHomeRowsdefaultApplicationProblemPlusJSONResponse) VisitListHomeRowsResponse(w http.ResponseWriter) error {
+func (response GetHomeLayoutdefaultApplicationProblemPlusJSONResponse) VisitGetHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12585,17 +12276,17 @@ func (response ListHomeRowsdefaultApplicationProblemPlusJSONResponse) VisitListH
 	return err
 }
 
-type UpdateHomeRowsRequestObject struct {
-	Body *UpdateHomeRowsJSONRequestBody
+type UpdateHomeLayoutRequestObject struct {
+	Body *UpdateHomeLayoutJSONRequestBody
 }
 
-type UpdateHomeRowsResponseObject interface {
-	VisitUpdateHomeRowsResponse(w http.ResponseWriter) error
+type UpdateHomeLayoutResponseObject interface {
+	VisitUpdateHomeLayoutResponse(w http.ResponseWriter) error
 }
 
-type UpdateHomeRows200JSONResponse HomeRowInfoList
+type UpdateHomeLayout200JSONResponse HomeLayout
 
-func (response UpdateHomeRows200JSONResponse) VisitUpdateHomeRowsResponse(w http.ResponseWriter) error {
+func (response UpdateHomeLayout200JSONResponse) VisitUpdateHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12607,11 +12298,11 @@ func (response UpdateHomeRows200JSONResponse) VisitUpdateHomeRowsResponse(w http
 	return err
 }
 
-type UpdateHomeRows400ApplicationProblemPlusJSONResponse struct {
+type UpdateHomeLayout400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateHomeRows400ApplicationProblemPlusJSONResponse) VisitUpdateHomeRowsResponse(w http.ResponseWriter) error {
+func (response UpdateHomeLayout400ApplicationProblemPlusJSONResponse) VisitUpdateHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12623,11 +12314,11 @@ func (response UpdateHomeRows400ApplicationProblemPlusJSONResponse) VisitUpdateH
 	return err
 }
 
-type UpdateHomeRows401ApplicationProblemPlusJSONResponse struct {
+type UpdateHomeLayout401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateHomeRows401ApplicationProblemPlusJSONResponse) VisitUpdateHomeRowsResponse(w http.ResponseWriter) error {
+func (response UpdateHomeLayout401ApplicationProblemPlusJSONResponse) VisitUpdateHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12639,12 +12330,12 @@ func (response UpdateHomeRows401ApplicationProblemPlusJSONResponse) VisitUpdateH
 	return err
 }
 
-type UpdateHomeRowsdefaultApplicationProblemPlusJSONResponse struct {
+type UpdateHomeLayoutdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response UpdateHomeRowsdefaultApplicationProblemPlusJSONResponse) VisitUpdateHomeRowsResponse(w http.ResponseWriter) error {
+func (response UpdateHomeLayoutdefaultApplicationProblemPlusJSONResponse) VisitUpdateHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -12656,16 +12347,16 @@ func (response UpdateHomeRowsdefaultApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
-type ResetHomeRowsRequestObject struct {
+type ResetHomeLayoutRequestObject struct {
 }
 
-type ResetHomeRowsResponseObject interface {
-	VisitResetHomeRowsResponse(w http.ResponseWriter) error
+type ResetHomeLayoutResponseObject interface {
+	VisitResetHomeLayoutResponse(w http.ResponseWriter) error
 }
 
-type ResetHomeRows200JSONResponse HomeRowInfoList
+type ResetHomeLayout200JSONResponse HomeLayout
 
-func (response ResetHomeRows200JSONResponse) VisitResetHomeRowsResponse(w http.ResponseWriter) error {
+func (response ResetHomeLayout200JSONResponse) VisitResetHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12677,11 +12368,11 @@ func (response ResetHomeRows200JSONResponse) VisitResetHomeRowsResponse(w http.R
 	return err
 }
 
-type ResetHomeRows401ApplicationProblemPlusJSONResponse struct {
+type ResetHomeLayout401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ResetHomeRows401ApplicationProblemPlusJSONResponse) VisitResetHomeRowsResponse(w http.ResponseWriter) error {
+func (response ResetHomeLayout401ApplicationProblemPlusJSONResponse) VisitResetHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12693,12 +12384,12 @@ func (response ResetHomeRows401ApplicationProblemPlusJSONResponse) VisitResetHom
 	return err
 }
 
-type ResetHomeRowsdefaultApplicationProblemPlusJSONResponse struct {
+type ResetHomeLayoutdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ResetHomeRowsdefaultApplicationProblemPlusJSONResponse) VisitResetHomeRowsResponse(w http.ResponseWriter) error {
+func (response ResetHomeLayoutdefaultApplicationProblemPlusJSONResponse) VisitResetHomeLayoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -13906,18 +13597,18 @@ func (response RefreshLibraryMetadatadefaultApplicationProblemPlusJSONResponse) 
 	return err
 }
 
-type ScanLibraryRequestObject struct {
+type StartLibraryScanRequestObject struct {
 	ID   ID `json:"id"`
-	Body *ScanLibraryJSONRequestBody
+	Body *StartLibraryScanJSONRequestBody
 }
 
-type ScanLibraryResponseObject interface {
-	VisitScanLibraryResponse(w http.ResponseWriter) error
+type StartLibraryScanResponseObject interface {
+	VisitStartLibraryScanResponse(w http.ResponseWriter) error
 }
 
-type ScanLibrary202JSONResponse Accepted
+type StartLibraryScan202JSONResponse Accepted
 
-func (response ScanLibrary202JSONResponse) VisitScanLibraryResponse(w http.ResponseWriter) error {
+func (response StartLibraryScan202JSONResponse) VisitStartLibraryScanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13929,11 +13620,11 @@ func (response ScanLibrary202JSONResponse) VisitScanLibraryResponse(w http.Respo
 	return err
 }
 
-type ScanLibrary400ApplicationProblemPlusJSONResponse struct {
+type StartLibraryScan400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ScanLibrary400ApplicationProblemPlusJSONResponse) VisitScanLibraryResponse(w http.ResponseWriter) error {
+func (response StartLibraryScan400ApplicationProblemPlusJSONResponse) VisitStartLibraryScanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13945,11 +13636,11 @@ func (response ScanLibrary400ApplicationProblemPlusJSONResponse) VisitScanLibrar
 	return err
 }
 
-type ScanLibrary401ApplicationProblemPlusJSONResponse struct {
+type StartLibraryScan401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ScanLibrary401ApplicationProblemPlusJSONResponse) VisitScanLibraryResponse(w http.ResponseWriter) error {
+func (response StartLibraryScan401ApplicationProblemPlusJSONResponse) VisitStartLibraryScanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13961,11 +13652,11 @@ func (response ScanLibrary401ApplicationProblemPlusJSONResponse) VisitScanLibrar
 	return err
 }
 
-type ScanLibrary403ApplicationProblemPlusJSONResponse struct {
+type StartLibraryScan403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ScanLibrary403ApplicationProblemPlusJSONResponse) VisitScanLibraryResponse(w http.ResponseWriter) error {
+func (response StartLibraryScan403ApplicationProblemPlusJSONResponse) VisitStartLibraryScanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13977,11 +13668,11 @@ func (response ScanLibrary403ApplicationProblemPlusJSONResponse) VisitScanLibrar
 	return err
 }
 
-type ScanLibrary404ApplicationProblemPlusJSONResponse struct {
+type StartLibraryScan404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ScanLibrary404ApplicationProblemPlusJSONResponse) VisitScanLibraryResponse(w http.ResponseWriter) error {
+func (response StartLibraryScan404ApplicationProblemPlusJSONResponse) VisitStartLibraryScanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -13993,12 +13684,12 @@ func (response ScanLibrary404ApplicationProblemPlusJSONResponse) VisitScanLibrar
 	return err
 }
 
-type ScanLibrarydefaultApplicationProblemPlusJSONResponse struct {
+type StartLibraryScandefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ScanLibrarydefaultApplicationProblemPlusJSONResponse) VisitScanLibraryResponse(w http.ResponseWriter) error {
+func (response StartLibraryScandefaultApplicationProblemPlusJSONResponse) VisitStartLibraryScanResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14099,7 +13790,7 @@ type ListListsResponseObject interface {
 	VisitListListsResponse(w http.ResponseWriter) error
 }
 
-type ListLists200JSONResponse WorkListList
+type ListLists200JSONResponse WorkLists
 
 func (response ListLists200JSONResponse) VisitListListsResponse(w http.ResponseWriter) error {
 
@@ -14489,28 +14180,28 @@ func (response UpdateListdefaultApplicationProblemPlusJSONResponse) VisitUpdateL
 	return err
 }
 
-type MoveListWorksRequestObject struct {
+type MoveWorksInListRequestObject struct {
 	ID   ID `json:"id"`
-	Body *MoveListWorksJSONRequestBody
+	Body *MoveWorksInListJSONRequestBody
 }
 
-type MoveListWorksResponseObject interface {
-	VisitMoveListWorksResponse(w http.ResponseWriter) error
+type MoveWorksInListResponseObject interface {
+	VisitMoveWorksInListResponse(w http.ResponseWriter) error
 }
 
-type MoveListWorks204Response struct {
+type MoveWorksInList204Response struct {
 }
 
-func (response MoveListWorks204Response) VisitMoveListWorksResponse(w http.ResponseWriter) error {
+func (response MoveWorksInList204Response) VisitMoveWorksInListResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type MoveListWorks400ApplicationProblemPlusJSONResponse struct {
+type MoveWorksInList400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response MoveListWorks400ApplicationProblemPlusJSONResponse) VisitMoveListWorksResponse(w http.ResponseWriter) error {
+func (response MoveWorksInList400ApplicationProblemPlusJSONResponse) VisitMoveWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14522,11 +14213,11 @@ func (response MoveListWorks400ApplicationProblemPlusJSONResponse) VisitMoveList
 	return err
 }
 
-type MoveListWorks401ApplicationProblemPlusJSONResponse struct {
+type MoveWorksInList401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response MoveListWorks401ApplicationProblemPlusJSONResponse) VisitMoveListWorksResponse(w http.ResponseWriter) error {
+func (response MoveWorksInList401ApplicationProblemPlusJSONResponse) VisitMoveWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14538,11 +14229,11 @@ func (response MoveListWorks401ApplicationProblemPlusJSONResponse) VisitMoveList
 	return err
 }
 
-type MoveListWorks404ApplicationProblemPlusJSONResponse struct {
+type MoveWorksInList404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response MoveListWorks404ApplicationProblemPlusJSONResponse) VisitMoveListWorksResponse(w http.ResponseWriter) error {
+func (response MoveWorksInList404ApplicationProblemPlusJSONResponse) VisitMoveWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14554,11 +14245,11 @@ func (response MoveListWorks404ApplicationProblemPlusJSONResponse) VisitMoveList
 	return err
 }
 
-type MoveListWorks409ApplicationProblemPlusJSONResponse struct {
+type MoveWorksInList409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
 
-func (response MoveListWorks409ApplicationProblemPlusJSONResponse) VisitMoveListWorksResponse(w http.ResponseWriter) error {
+func (response MoveWorksInList409ApplicationProblemPlusJSONResponse) VisitMoveWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14570,12 +14261,12 @@ func (response MoveListWorks409ApplicationProblemPlusJSONResponse) VisitMoveList
 	return err
 }
 
-type MoveListWorksdefaultApplicationProblemPlusJSONResponse struct {
+type MoveWorksInListdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response MoveListWorksdefaultApplicationProblemPlusJSONResponse) VisitMoveListWorksResponse(w http.ResponseWriter) error {
+func (response MoveWorksInListdefaultApplicationProblemPlusJSONResponse) VisitMoveWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14587,18 +14278,18 @@ func (response MoveListWorksdefaultApplicationProblemPlusJSONResponse) VisitMove
 	return err
 }
 
-type ListListWorksRequestObject struct {
+type ListWorksInListRequestObject struct {
 	ID     ID `json:"id"`
-	Params ListListWorksParams
+	Params ListWorksInListParams
 }
 
-type ListListWorksResponseObject interface {
-	VisitListListWorksResponse(w http.ResponseWriter) error
+type ListWorksInListResponseObject interface {
+	VisitListWorksInListResponse(w http.ResponseWriter) error
 }
 
-type ListListWorks200JSONResponse WorkSummaryPage
+type ListWorksInList200JSONResponse WorkSummaryPage
 
-func (response ListListWorks200JSONResponse) VisitListListWorksResponse(w http.ResponseWriter) error {
+func (response ListWorksInList200JSONResponse) VisitListWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14610,11 +14301,11 @@ func (response ListListWorks200JSONResponse) VisitListListWorksResponse(w http.R
 	return err
 }
 
-type ListListWorks400ApplicationProblemPlusJSONResponse struct {
+type ListWorksInList400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ListListWorks400ApplicationProblemPlusJSONResponse) VisitListListWorksResponse(w http.ResponseWriter) error {
+func (response ListWorksInList400ApplicationProblemPlusJSONResponse) VisitListWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14626,11 +14317,11 @@ func (response ListListWorks400ApplicationProblemPlusJSONResponse) VisitListList
 	return err
 }
 
-type ListListWorks401ApplicationProblemPlusJSONResponse struct {
+type ListWorksInList401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListListWorks401ApplicationProblemPlusJSONResponse) VisitListListWorksResponse(w http.ResponseWriter) error {
+func (response ListWorksInList401ApplicationProblemPlusJSONResponse) VisitListWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14642,11 +14333,11 @@ func (response ListListWorks401ApplicationProblemPlusJSONResponse) VisitListList
 	return err
 }
 
-type ListListWorks404ApplicationProblemPlusJSONResponse struct {
+type ListWorksInList404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ListListWorks404ApplicationProblemPlusJSONResponse) VisitListListWorksResponse(w http.ResponseWriter) error {
+func (response ListWorksInList404ApplicationProblemPlusJSONResponse) VisitListWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14658,12 +14349,12 @@ func (response ListListWorks404ApplicationProblemPlusJSONResponse) VisitListList
 	return err
 }
 
-type ListListWorksdefaultApplicationProblemPlusJSONResponse struct {
+type ListWorksInListdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListListWorksdefaultApplicationProblemPlusJSONResponse) VisitListListWorksResponse(w http.ResponseWriter) error {
+func (response ListWorksInListdefaultApplicationProblemPlusJSONResponse) VisitListWorksInListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14675,28 +14366,28 @@ func (response ListListWorksdefaultApplicationProblemPlusJSONResponse) VisitList
 	return err
 }
 
-type AddListWorkRequestObject struct {
+type AddWorkToListRequestObject struct {
 	ID   ID `json:"id"`
-	Body *AddListWorkJSONRequestBody
+	Body *AddWorkToListJSONRequestBody
 }
 
-type AddListWorkResponseObject interface {
-	VisitAddListWorkResponse(w http.ResponseWriter) error
+type AddWorkToListResponseObject interface {
+	VisitAddWorkToListResponse(w http.ResponseWriter) error
 }
 
-type AddListWork204Response struct {
+type AddWorkToList204Response struct {
 }
 
-func (response AddListWork204Response) VisitAddListWorkResponse(w http.ResponseWriter) error {
+func (response AddWorkToList204Response) VisitAddWorkToListResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type AddListWork400ApplicationProblemPlusJSONResponse struct {
+type AddWorkToList400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response AddListWork400ApplicationProblemPlusJSONResponse) VisitAddListWorkResponse(w http.ResponseWriter) error {
+func (response AddWorkToList400ApplicationProblemPlusJSONResponse) VisitAddWorkToListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14708,11 +14399,11 @@ func (response AddListWork400ApplicationProblemPlusJSONResponse) VisitAddListWor
 	return err
 }
 
-type AddListWork401ApplicationProblemPlusJSONResponse struct {
+type AddWorkToList401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response AddListWork401ApplicationProblemPlusJSONResponse) VisitAddListWorkResponse(w http.ResponseWriter) error {
+func (response AddWorkToList401ApplicationProblemPlusJSONResponse) VisitAddWorkToListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14724,11 +14415,11 @@ func (response AddListWork401ApplicationProblemPlusJSONResponse) VisitAddListWor
 	return err
 }
 
-type AddListWork404ApplicationProblemPlusJSONResponse struct {
+type AddWorkToList404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response AddListWork404ApplicationProblemPlusJSONResponse) VisitAddListWorkResponse(w http.ResponseWriter) error {
+func (response AddWorkToList404ApplicationProblemPlusJSONResponse) VisitAddWorkToListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14740,12 +14431,12 @@ func (response AddListWork404ApplicationProblemPlusJSONResponse) VisitAddListWor
 	return err
 }
 
-type AddListWorkdefaultApplicationProblemPlusJSONResponse struct {
+type AddWorkToListdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response AddListWorkdefaultApplicationProblemPlusJSONResponse) VisitAddListWorkResponse(w http.ResponseWriter) error {
+func (response AddWorkToListdefaultApplicationProblemPlusJSONResponse) VisitAddWorkToListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14757,28 +14448,28 @@ func (response AddListWorkdefaultApplicationProblemPlusJSONResponse) VisitAddLis
 	return err
 }
 
-type RemoveListWorkRequestObject struct {
+type RemoveWorkFromListRequestObject struct {
 	ID     ID `json:"id"`
 	WorkID ID `json:"workId"`
 }
 
-type RemoveListWorkResponseObject interface {
-	VisitRemoveListWorkResponse(w http.ResponseWriter) error
+type RemoveWorkFromListResponseObject interface {
+	VisitRemoveWorkFromListResponse(w http.ResponseWriter) error
 }
 
-type RemoveListWork204Response struct {
+type RemoveWorkFromList204Response struct {
 }
 
-func (response RemoveListWork204Response) VisitRemoveListWorkResponse(w http.ResponseWriter) error {
+func (response RemoveWorkFromList204Response) VisitRemoveWorkFromListResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type RemoveListWork401ApplicationProblemPlusJSONResponse struct {
+type RemoveWorkFromList401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveListWork401ApplicationProblemPlusJSONResponse) VisitRemoveListWorkResponse(w http.ResponseWriter) error {
+func (response RemoveWorkFromList401ApplicationProblemPlusJSONResponse) VisitRemoveWorkFromListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14790,11 +14481,11 @@ func (response RemoveListWork401ApplicationProblemPlusJSONResponse) VisitRemoveL
 	return err
 }
 
-type RemoveListWork404ApplicationProblemPlusJSONResponse struct {
+type RemoveWorkFromList404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveListWork404ApplicationProblemPlusJSONResponse) VisitRemoveListWorkResponse(w http.ResponseWriter) error {
+func (response RemoveWorkFromList404ApplicationProblemPlusJSONResponse) VisitRemoveWorkFromListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14806,11 +14497,11 @@ func (response RemoveListWork404ApplicationProblemPlusJSONResponse) VisitRemoveL
 	return err
 }
 
-type RemoveListWork409ApplicationProblemPlusJSONResponse struct {
+type RemoveWorkFromList409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveListWork409ApplicationProblemPlusJSONResponse) VisitRemoveListWorkResponse(w http.ResponseWriter) error {
+func (response RemoveWorkFromList409ApplicationProblemPlusJSONResponse) VisitRemoveWorkFromListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14822,12 +14513,12 @@ func (response RemoveListWork409ApplicationProblemPlusJSONResponse) VisitRemoveL
 	return err
 }
 
-type RemoveListWorkdefaultApplicationProblemPlusJSONResponse struct {
+type RemoveWorkFromListdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response RemoveListWorkdefaultApplicationProblemPlusJSONResponse) VisitRemoveListWorkResponse(w http.ResponseWriter) error {
+func (response RemoveWorkFromListdefaultApplicationProblemPlusJSONResponse) VisitRemoveWorkFromListResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -14992,6 +14683,271 @@ type GetLogFiledefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetLogFiledefaultApplicationProblemPlusJSONResponse) VisitGetLogFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFilesRequestObject struct {
+	Params ForgetMissingFilesParams
+}
+
+type ForgetMissingFilesResponseObject interface {
+	VisitForgetMissingFilesResponse(w http.ResponseWriter) error
+}
+
+type ForgetMissingFiles204Response struct {
+}
+
+func (response ForgetMissingFiles204Response) VisitForgetMissingFilesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetMissingFiles400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFiles400ApplicationProblemPlusJSONResponse) VisitForgetMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFiles401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFiles401ApplicationProblemPlusJSONResponse) VisitForgetMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFiles403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFiles403ApplicationProblemPlusJSONResponse) VisitForgetMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFilesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ForgetMissingFilesdefaultApplicationProblemPlusJSONResponse) VisitForgetMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMissingFilesRequestObject struct {
+	Params ListMissingFilesParams
+}
+
+type ListMissingFilesResponseObject interface {
+	VisitListMissingFilesResponse(w http.ResponseWriter) error
+}
+
+type ListMissingFiles200JSONResponse MediaFileFeed
+
+func (response ListMissingFiles200JSONResponse) VisitListMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMissingFiles400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListMissingFiles400ApplicationProblemPlusJSONResponse) VisitListMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMissingFiles401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMissingFiles401ApplicationProblemPlusJSONResponse) VisitListMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMissingFiles403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMissingFiles403ApplicationProblemPlusJSONResponse) VisitListMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMissingFilesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListMissingFilesdefaultApplicationProblemPlusJSONResponse) VisitListMissingFilesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFileRequestObject struct {
+	ID ID `json:"id"`
+}
+
+type ForgetMissingFileResponseObject interface {
+	VisitForgetMissingFileResponse(w http.ResponseWriter) error
+}
+
+type ForgetMissingFile204Response struct {
+}
+
+func (response ForgetMissingFile204Response) VisitForgetMissingFileResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetMissingFile401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFile401ApplicationProblemPlusJSONResponse) VisitForgetMissingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFile403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFile403ApplicationProblemPlusJSONResponse) VisitForgetMissingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFile404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFile404ApplicationProblemPlusJSONResponse) VisitForgetMissingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFile409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetMissingFile409ApplicationProblemPlusJSONResponse) VisitForgetMissingFileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetMissingFiledefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ForgetMissingFiledefaultApplicationProblemPlusJSONResponse) VisitForgetMissingFileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15194,17 +15150,17 @@ func (response UpdatePersondefaultApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
-type ListPlayEventsRequestObject struct {
-	Params ListPlayEventsParams
+type ListPlaybackHistoryRequestObject struct {
+	Params ListPlaybackHistoryParams
 }
 
-type ListPlayEventsResponseObject interface {
-	VisitListPlayEventsResponse(w http.ResponseWriter) error
+type ListPlaybackHistoryResponseObject interface {
+	VisitListPlaybackHistoryResponse(w http.ResponseWriter) error
 }
 
-type ListPlayEvents200JSONResponse PlayEventFeed
+type ListPlaybackHistory200JSONResponse PlaybackHistoryFeed
 
-func (response ListPlayEvents200JSONResponse) VisitListPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListPlaybackHistory200JSONResponse) VisitListPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15216,11 +15172,11 @@ func (response ListPlayEvents200JSONResponse) VisitListPlayEventsResponse(w http
 	return err
 }
 
-type ListPlayEvents400ApplicationProblemPlusJSONResponse struct {
+type ListPlaybackHistory400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ListPlayEvents400ApplicationProblemPlusJSONResponse) VisitListPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListPlaybackHistory400ApplicationProblemPlusJSONResponse) VisitListPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15232,11 +15188,11 @@ func (response ListPlayEvents400ApplicationProblemPlusJSONResponse) VisitListPla
 	return err
 }
 
-type ListPlayEvents401ApplicationProblemPlusJSONResponse struct {
+type ListPlaybackHistory401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListPlayEvents401ApplicationProblemPlusJSONResponse) VisitListPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListPlaybackHistory401ApplicationProblemPlusJSONResponse) VisitListPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15248,11 +15204,11 @@ func (response ListPlayEvents401ApplicationProblemPlusJSONResponse) VisitListPla
 	return err
 }
 
-type ListPlayEvents403ApplicationProblemPlusJSONResponse struct {
+type ListPlaybackHistory403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListPlayEvents403ApplicationProblemPlusJSONResponse) VisitListPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListPlaybackHistory403ApplicationProblemPlusJSONResponse) VisitListPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15264,12 +15220,12 @@ func (response ListPlayEvents403ApplicationProblemPlusJSONResponse) VisitListPla
 	return err
 }
 
-type ListPlayEventsdefaultApplicationProblemPlusJSONResponse struct {
+type ListPlaybackHistorydefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListPlayEventsdefaultApplicationProblemPlusJSONResponse) VisitListPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListPlaybackHistorydefaultApplicationProblemPlusJSONResponse) VisitListPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15281,16 +15237,16 @@ func (response ListPlayEventsdefaultApplicationProblemPlusJSONResponse) VisitLis
 	return err
 }
 
-type ListPlaysRequestObject struct {
+type ListActivePlaysRequestObject struct {
 }
 
-type ListPlaysResponseObject interface {
-	VisitListPlaysResponse(w http.ResponseWriter) error
+type ListActivePlaysResponseObject interface {
+	VisitListActivePlaysResponse(w http.ResponseWriter) error
 }
 
-type ListPlays200JSONResponse PlayList
+type ListActivePlays200JSONResponse ActivePlays
 
-func (response ListPlays200JSONResponse) VisitListPlaysResponse(w http.ResponseWriter) error {
+func (response ListActivePlays200JSONResponse) VisitListActivePlaysResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15302,11 +15258,11 @@ func (response ListPlays200JSONResponse) VisitListPlaysResponse(w http.ResponseW
 	return err
 }
 
-type ListPlays401ApplicationProblemPlusJSONResponse struct {
+type ListActivePlays401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListPlays401ApplicationProblemPlusJSONResponse) VisitListPlaysResponse(w http.ResponseWriter) error {
+func (response ListActivePlays401ApplicationProblemPlusJSONResponse) VisitListActivePlaysResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15318,11 +15274,11 @@ func (response ListPlays401ApplicationProblemPlusJSONResponse) VisitListPlaysRes
 	return err
 }
 
-type ListPlays403ApplicationProblemPlusJSONResponse struct {
+type ListActivePlays403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListPlays403ApplicationProblemPlusJSONResponse) VisitListPlaysResponse(w http.ResponseWriter) error {
+func (response ListActivePlays403ApplicationProblemPlusJSONResponse) VisitListActivePlaysResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15334,12 +15290,12 @@ func (response ListPlays403ApplicationProblemPlusJSONResponse) VisitListPlaysRes
 	return err
 }
 
-type ListPlaysdefaultApplicationProblemPlusJSONResponse struct {
+type ListActivePlaysdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListPlaysdefaultApplicationProblemPlusJSONResponse) VisitListPlaysResponse(w http.ResponseWriter) error {
+func (response ListActivePlaysdefaultApplicationProblemPlusJSONResponse) VisitListActivePlaysResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15454,28 +15410,28 @@ func (response StartPlaydefaultApplicationProblemPlusJSONResponse) VisitStartPla
 	return err
 }
 
-type UpdatePlayRequestObject struct {
+type SendPlayHeartbeatRequestObject struct {
 	ID   ID `json:"id"`
-	Body *UpdatePlayJSONRequestBody
+	Body *SendPlayHeartbeatJSONRequestBody
 }
 
-type UpdatePlayResponseObject interface {
-	VisitUpdatePlayResponse(w http.ResponseWriter) error
+type SendPlayHeartbeatResponseObject interface {
+	VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error
 }
 
-type UpdatePlay204Response struct {
+type SendPlayHeartbeat204Response struct {
 }
 
-func (response UpdatePlay204Response) VisitUpdatePlayResponse(w http.ResponseWriter) error {
+func (response SendPlayHeartbeat204Response) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type UpdatePlay400ApplicationProblemPlusJSONResponse struct {
+type SendPlayHeartbeat400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response UpdatePlay400ApplicationProblemPlusJSONResponse) VisitUpdatePlayResponse(w http.ResponseWriter) error {
+func (response SendPlayHeartbeat400ApplicationProblemPlusJSONResponse) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15487,11 +15443,11 @@ func (response UpdatePlay400ApplicationProblemPlusJSONResponse) VisitUpdatePlayR
 	return err
 }
 
-type UpdatePlay401ApplicationProblemPlusJSONResponse struct {
+type SendPlayHeartbeat401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdatePlay401ApplicationProblemPlusJSONResponse) VisitUpdatePlayResponse(w http.ResponseWriter) error {
+func (response SendPlayHeartbeat401ApplicationProblemPlusJSONResponse) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15503,11 +15459,11 @@ func (response UpdatePlay401ApplicationProblemPlusJSONResponse) VisitUpdatePlayR
 	return err
 }
 
-type UpdatePlay404ApplicationProblemPlusJSONResponse struct {
+type SendPlayHeartbeat404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response UpdatePlay404ApplicationProblemPlusJSONResponse) VisitUpdatePlayResponse(w http.ResponseWriter) error {
+func (response SendPlayHeartbeat404ApplicationProblemPlusJSONResponse) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15519,11 +15475,11 @@ func (response UpdatePlay404ApplicationProblemPlusJSONResponse) VisitUpdatePlayR
 	return err
 }
 
-type UpdatePlay410ApplicationProblemPlusJSONResponse struct {
+type SendPlayHeartbeat410ApplicationProblemPlusJSONResponse struct {
 	PlayEndedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdatePlay410ApplicationProblemPlusJSONResponse) VisitUpdatePlayResponse(w http.ResponseWriter) error {
+func (response SendPlayHeartbeat410ApplicationProblemPlusJSONResponse) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15535,12 +15491,12 @@ func (response UpdatePlay410ApplicationProblemPlusJSONResponse) VisitUpdatePlayR
 	return err
 }
 
-type UpdatePlaydefaultApplicationProblemPlusJSONResponse struct {
+type SendPlayHeartbeatdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response UpdatePlaydefaultApplicationProblemPlusJSONResponse) VisitUpdatePlayResponse(w http.ResponseWriter) error {
+func (response SendPlayHeartbeatdefaultApplicationProblemPlusJSONResponse) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15552,18 +15508,18 @@ func (response UpdatePlaydefaultApplicationProblemPlusJSONResponse) VisitUpdateP
 	return err
 }
 
-type FallbackPlayRequestObject struct {
+type RetryPlayWithTranscodingRequestObject struct {
 	ID   ID `json:"id"`
-	Body *FallbackPlayJSONRequestBody
+	Body *RetryPlayWithTranscodingJSONRequestBody
 }
 
-type FallbackPlayResponseObject interface {
-	VisitFallbackPlayResponse(w http.ResponseWriter) error
+type RetryPlayWithTranscodingResponseObject interface {
+	VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error
 }
 
-type FallbackPlay201JSONResponse PlayStarted
+type RetryPlayWithTranscoding201JSONResponse PlayStarted
 
-func (response FallbackPlay201JSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscoding201JSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15575,11 +15531,11 @@ func (response FallbackPlay201JSONResponse) VisitFallbackPlayResponse(w http.Res
 	return err
 }
 
-type FallbackPlay400ApplicationProblemPlusJSONResponse struct {
+type RetryPlayWithTranscoding400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response FallbackPlay400ApplicationProblemPlusJSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscoding400ApplicationProblemPlusJSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15591,11 +15547,11 @@ func (response FallbackPlay400ApplicationProblemPlusJSONResponse) VisitFallbackP
 	return err
 }
 
-type FallbackPlay401ApplicationProblemPlusJSONResponse struct {
+type RetryPlayWithTranscoding401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response FallbackPlay401ApplicationProblemPlusJSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscoding401ApplicationProblemPlusJSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15607,11 +15563,11 @@ func (response FallbackPlay401ApplicationProblemPlusJSONResponse) VisitFallbackP
 	return err
 }
 
-type FallbackPlay404ApplicationProblemPlusJSONResponse struct {
+type RetryPlayWithTranscoding404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response FallbackPlay404ApplicationProblemPlusJSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscoding404ApplicationProblemPlusJSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15623,11 +15579,11 @@ func (response FallbackPlay404ApplicationProblemPlusJSONResponse) VisitFallbackP
 	return err
 }
 
-type FallbackPlay409ApplicationProblemPlusJSONResponse struct {
+type RetryPlayWithTranscoding409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
 
-func (response FallbackPlay409ApplicationProblemPlusJSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscoding409ApplicationProblemPlusJSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15639,11 +15595,11 @@ func (response FallbackPlay409ApplicationProblemPlusJSONResponse) VisitFallbackP
 	return err
 }
 
-type FallbackPlay410ApplicationProblemPlusJSONResponse struct {
+type RetryPlayWithTranscoding410ApplicationProblemPlusJSONResponse struct {
 	PlayEndedApplicationProblemPlusJSONResponse
 }
 
-func (response FallbackPlay410ApplicationProblemPlusJSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscoding410ApplicationProblemPlusJSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15655,12 +15611,12 @@ func (response FallbackPlay410ApplicationProblemPlusJSONResponse) VisitFallbackP
 	return err
 }
 
-type FallbackPlaydefaultApplicationProblemPlusJSONResponse struct {
+type RetryPlayWithTranscodingdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response FallbackPlaydefaultApplicationProblemPlusJSONResponse) VisitFallbackPlayResponse(w http.ResponseWriter) error {
+func (response RetryPlayWithTranscodingdefaultApplicationProblemPlusJSONResponse) VisitRetryPlayWithTranscodingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15770,17 +15726,17 @@ func (response StopPlaydefaultApplicationProblemPlusJSONResponse) VisitStopPlayR
 	return err
 }
 
-type SearchWorksRequestObject struct {
-	Params SearchWorksParams
+type SearchCatalogRequestObject struct {
+	Params SearchCatalogParams
 }
 
-type SearchWorksResponseObject interface {
-	VisitSearchWorksResponse(w http.ResponseWriter) error
+type SearchCatalogResponseObject interface {
+	VisitSearchCatalogResponse(w http.ResponseWriter) error
 }
 
-type SearchWorks200JSONResponse SearchResults
+type SearchCatalog200JSONResponse SearchResults
 
-func (response SearchWorks200JSONResponse) VisitSearchWorksResponse(w http.ResponseWriter) error {
+func (response SearchCatalog200JSONResponse) VisitSearchCatalogResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15792,11 +15748,11 @@ func (response SearchWorks200JSONResponse) VisitSearchWorksResponse(w http.Respo
 	return err
 }
 
-type SearchWorks400ApplicationProblemPlusJSONResponse struct {
+type SearchCatalog400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response SearchWorks400ApplicationProblemPlusJSONResponse) VisitSearchWorksResponse(w http.ResponseWriter) error {
+func (response SearchCatalog400ApplicationProblemPlusJSONResponse) VisitSearchCatalogResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15808,11 +15764,11 @@ func (response SearchWorks400ApplicationProblemPlusJSONResponse) VisitSearchWork
 	return err
 }
 
-type SearchWorks401ApplicationProblemPlusJSONResponse struct {
+type SearchCatalog401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response SearchWorks401ApplicationProblemPlusJSONResponse) VisitSearchWorksResponse(w http.ResponseWriter) error {
+func (response SearchCatalog401ApplicationProblemPlusJSONResponse) VisitSearchCatalogResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15824,12 +15780,12 @@ func (response SearchWorks401ApplicationProblemPlusJSONResponse) VisitSearchWork
 	return err
 }
 
-type SearchWorksdefaultApplicationProblemPlusJSONResponse struct {
+type SearchCatalogdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response SearchWorksdefaultApplicationProblemPlusJSONResponse) VisitSearchWorksResponse(w http.ResponseWriter) error {
+func (response SearchCatalogdefaultApplicationProblemPlusJSONResponse) VisitSearchCatalogResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16373,16 +16329,16 @@ func (response UpdateSessiondefaultApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
-type GetSettingsRequestObject struct {
+type GetServerSettingsRequestObject struct {
 }
 
-type GetSettingsResponseObject interface {
-	VisitGetSettingsResponse(w http.ResponseWriter) error
+type GetServerSettingsResponseObject interface {
+	VisitGetServerSettingsResponse(w http.ResponseWriter) error
 }
 
-type GetSettings200JSONResponse Settings
+type GetServerSettings200JSONResponse ServerSettings
 
-func (response GetSettings200JSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+func (response GetServerSettings200JSONResponse) VisitGetServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16394,11 +16350,11 @@ func (response GetSettings200JSONResponse) VisitGetSettingsResponse(w http.Respo
 	return err
 }
 
-type GetSettings401ApplicationProblemPlusJSONResponse struct {
+type GetServerSettings401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response GetSettings401ApplicationProblemPlusJSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+func (response GetServerSettings401ApplicationProblemPlusJSONResponse) VisitGetServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16410,11 +16366,11 @@ func (response GetSettings401ApplicationProblemPlusJSONResponse) VisitGetSetting
 	return err
 }
 
-type GetSettings403ApplicationProblemPlusJSONResponse struct {
+type GetServerSettings403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response GetSettings403ApplicationProblemPlusJSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+func (response GetServerSettings403ApplicationProblemPlusJSONResponse) VisitGetServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16426,12 +16382,12 @@ func (response GetSettings403ApplicationProblemPlusJSONResponse) VisitGetSetting
 	return err
 }
 
-type GetSettingsdefaultApplicationProblemPlusJSONResponse struct {
+type GetServerSettingsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response GetSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetSettingsResponse(w http.ResponseWriter) error {
+func (response GetServerSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16443,17 +16399,17 @@ func (response GetSettingsdefaultApplicationProblemPlusJSONResponse) VisitGetSet
 	return err
 }
 
-type UpdateSettingsRequestObject struct {
-	Body *UpdateSettingsJSONRequestBody
+type UpdateServerSettingsRequestObject struct {
+	Body *UpdateServerSettingsJSONRequestBody
 }
 
-type UpdateSettingsResponseObject interface {
-	VisitUpdateSettingsResponse(w http.ResponseWriter) error
+type UpdateServerSettingsResponseObject interface {
+	VisitUpdateServerSettingsResponse(w http.ResponseWriter) error
 }
 
-type UpdateSettings200JSONResponse Settings
+type UpdateServerSettings200JSONResponse ServerSettings
 
-func (response UpdateSettings200JSONResponse) VisitUpdateSettingsResponse(w http.ResponseWriter) error {
+func (response UpdateServerSettings200JSONResponse) VisitUpdateServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16465,11 +16421,11 @@ func (response UpdateSettings200JSONResponse) VisitUpdateSettingsResponse(w http
 	return err
 }
 
-type UpdateSettings400ApplicationProblemPlusJSONResponse struct {
+type UpdateServerSettings400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSettings400ApplicationProblemPlusJSONResponse) VisitUpdateSettingsResponse(w http.ResponseWriter) error {
+func (response UpdateServerSettings400ApplicationProblemPlusJSONResponse) VisitUpdateServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16481,11 +16437,11 @@ func (response UpdateSettings400ApplicationProblemPlusJSONResponse) VisitUpdateS
 	return err
 }
 
-type UpdateSettings401ApplicationProblemPlusJSONResponse struct {
+type UpdateServerSettings401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSettings401ApplicationProblemPlusJSONResponse) VisitUpdateSettingsResponse(w http.ResponseWriter) error {
+func (response UpdateServerSettings401ApplicationProblemPlusJSONResponse) VisitUpdateServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16497,11 +16453,11 @@ func (response UpdateSettings401ApplicationProblemPlusJSONResponse) VisitUpdateS
 	return err
 }
 
-type UpdateSettings403ApplicationProblemPlusJSONResponse struct {
+type UpdateServerSettings403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSettings403ApplicationProblemPlusJSONResponse) VisitUpdateSettingsResponse(w http.ResponseWriter) error {
+func (response UpdateServerSettings403ApplicationProblemPlusJSONResponse) VisitUpdateServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16513,12 +16469,12 @@ func (response UpdateSettings403ApplicationProblemPlusJSONResponse) VisitUpdateS
 	return err
 }
 
-type UpdateSettingsdefaultApplicationProblemPlusJSONResponse struct {
+type UpdateServerSettingsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response UpdateSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateSettingsResponse(w http.ResponseWriter) error {
+func (response UpdateServerSettingsdefaultApplicationProblemPlusJSONResponse) VisitUpdateServerSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16668,16 +16624,16 @@ func (response CompleteSetupdefaultApplicationProblemPlusJSONResponse) VisitComp
 	return err
 }
 
-type ListTasksRequestObject struct {
+type GetTaskOverviewRequestObject struct {
 }
 
-type ListTasksResponseObject interface {
-	VisitListTasksResponse(w http.ResponseWriter) error
+type GetTaskOverviewResponseObject interface {
+	VisitGetTaskOverviewResponse(w http.ResponseWriter) error
 }
 
-type ListTasks200JSONResponse TaskList
+type GetTaskOverview200JSONResponse TaskOverview
 
-func (response ListTasks200JSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+func (response GetTaskOverview200JSONResponse) VisitGetTaskOverviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16689,11 +16645,11 @@ func (response ListTasks200JSONResponse) VisitListTasksResponse(w http.ResponseW
 	return err
 }
 
-type ListTasks401ApplicationProblemPlusJSONResponse struct {
+type GetTaskOverview401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListTasks401ApplicationProblemPlusJSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+func (response GetTaskOverview401ApplicationProblemPlusJSONResponse) VisitGetTaskOverviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16705,11 +16661,11 @@ func (response ListTasks401ApplicationProblemPlusJSONResponse) VisitListTasksRes
 	return err
 }
 
-type ListTasks403ApplicationProblemPlusJSONResponse struct {
+type GetTaskOverview403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListTasks403ApplicationProblemPlusJSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+func (response GetTaskOverview403ApplicationProblemPlusJSONResponse) VisitGetTaskOverviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16721,12 +16677,12 @@ func (response ListTasks403ApplicationProblemPlusJSONResponse) VisitListTasksRes
 	return err
 }
 
-type ListTasksdefaultApplicationProblemPlusJSONResponse struct {
+type GetTaskOverviewdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListTasksdefaultApplicationProblemPlusJSONResponse) VisitListTasksResponse(w http.ResponseWriter) error {
+func (response GetTaskOverviewdefaultApplicationProblemPlusJSONResponse) VisitGetTaskOverviewResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16739,7 +16695,7 @@ func (response ListTasksdefaultApplicationProblemPlusJSONResponse) VisitListTask
 }
 
 type ListTaskFailuresRequestObject struct {
-	Task TaskID `json:"task"`
+	ID TaskPath `json:"id"`
 }
 
 type ListTaskFailuresResponseObject interface {
@@ -16825,28 +16781,28 @@ func (response ListTaskFailuresdefaultApplicationProblemPlusJSONResponse) VisitL
 	return err
 }
 
-type RetryTaskRequestObject struct {
-	Task TaskID `json:"task"`
-	Body *RetryTaskJSONRequestBody
+type RetryFailedItemsRequestObject struct {
+	ID   TaskPath `json:"id"`
+	Body *RetryFailedItemsJSONRequestBody
 }
 
-type RetryTaskResponseObject interface {
-	VisitRetryTaskResponse(w http.ResponseWriter) error
+type RetryFailedItemsResponseObject interface {
+	VisitRetryFailedItemsResponse(w http.ResponseWriter) error
 }
 
-type RetryTask204Response struct {
+type RetryFailedItems204Response struct {
 }
 
-func (response RetryTask204Response) VisitRetryTaskResponse(w http.ResponseWriter) error {
+func (response RetryFailedItems204Response) VisitRetryFailedItemsResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type RetryTask400ApplicationProblemPlusJSONResponse struct {
+type RetryFailedItems400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response RetryTask400ApplicationProblemPlusJSONResponse) VisitRetryTaskResponse(w http.ResponseWriter) error {
+func (response RetryFailedItems400ApplicationProblemPlusJSONResponse) VisitRetryFailedItemsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16858,11 +16814,11 @@ func (response RetryTask400ApplicationProblemPlusJSONResponse) VisitRetryTaskRes
 	return err
 }
 
-type RetryTask401ApplicationProblemPlusJSONResponse struct {
+type RetryFailedItems401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response RetryTask401ApplicationProblemPlusJSONResponse) VisitRetryTaskResponse(w http.ResponseWriter) error {
+func (response RetryFailedItems401ApplicationProblemPlusJSONResponse) VisitRetryFailedItemsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16874,11 +16830,11 @@ func (response RetryTask401ApplicationProblemPlusJSONResponse) VisitRetryTaskRes
 	return err
 }
 
-type RetryTask403ApplicationProblemPlusJSONResponse struct {
+type RetryFailedItems403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response RetryTask403ApplicationProblemPlusJSONResponse) VisitRetryTaskResponse(w http.ResponseWriter) error {
+func (response RetryFailedItems403ApplicationProblemPlusJSONResponse) VisitRetryFailedItemsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16890,11 +16846,11 @@ func (response RetryTask403ApplicationProblemPlusJSONResponse) VisitRetryTaskRes
 	return err
 }
 
-type RetryTask404ApplicationProblemPlusJSONResponse struct {
+type RetryFailedItems404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response RetryTask404ApplicationProblemPlusJSONResponse) VisitRetryTaskResponse(w http.ResponseWriter) error {
+func (response RetryFailedItems404ApplicationProblemPlusJSONResponse) VisitRetryFailedItemsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16906,12 +16862,12 @@ func (response RetryTask404ApplicationProblemPlusJSONResponse) VisitRetryTaskRes
 	return err
 }
 
-type RetryTaskdefaultApplicationProblemPlusJSONResponse struct {
+type RetryFailedItemsdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response RetryTaskdefaultApplicationProblemPlusJSONResponse) VisitRetryTaskResponse(w http.ResponseWriter) error {
+func (response RetryFailedItemsdefaultApplicationProblemPlusJSONResponse) VisitRetryFailedItemsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16924,7 +16880,7 @@ func (response RetryTaskdefaultApplicationProblemPlusJSONResponse) VisitRetryTas
 }
 
 type RunTaskRequestObject struct {
-	Task TaskID `json:"task"`
+	ID TaskPath `json:"id"`
 }
 
 type RunTaskResponseObject interface {
@@ -17005,7 +16961,7 @@ func (response RunTaskdefaultApplicationProblemPlusJSONResponse) VisitRunTaskRes
 }
 
 type StopTaskRequestObject struct {
-	Task   TaskID `json:"task"`
+	ID     TaskPath `json:"id"`
 	Params StopTaskParams
 }
 
@@ -17519,17 +17475,17 @@ func (response ChangeCurrentUserPassworddefaultApplicationProblemPlusJSONRespons
 	return err
 }
 
-type ListCurrentUserPlayEventsRequestObject struct {
-	Params ListCurrentUserPlayEventsParams
+type ListCurrentUserPlaybackHistoryRequestObject struct {
+	Params ListCurrentUserPlaybackHistoryParams
 }
 
-type ListCurrentUserPlayEventsResponseObject interface {
-	VisitListCurrentUserPlayEventsResponse(w http.ResponseWriter) error
+type ListCurrentUserPlaybackHistoryResponseObject interface {
+	VisitListCurrentUserPlaybackHistoryResponse(w http.ResponseWriter) error
 }
 
-type ListCurrentUserPlayEvents200JSONResponse PlayEventFeed
+type ListCurrentUserPlaybackHistory200JSONResponse PlaybackHistoryFeed
 
-func (response ListCurrentUserPlayEvents200JSONResponse) VisitListCurrentUserPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListCurrentUserPlaybackHistory200JSONResponse) VisitListCurrentUserPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -17541,11 +17497,11 @@ func (response ListCurrentUserPlayEvents200JSONResponse) VisitListCurrentUserPla
 	return err
 }
 
-type ListCurrentUserPlayEvents400ApplicationProblemPlusJSONResponse struct {
+type ListCurrentUserPlaybackHistory400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ListCurrentUserPlayEvents400ApplicationProblemPlusJSONResponse) VisitListCurrentUserPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListCurrentUserPlaybackHistory400ApplicationProblemPlusJSONResponse) VisitListCurrentUserPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -17557,11 +17513,11 @@ func (response ListCurrentUserPlayEvents400ApplicationProblemPlusJSONResponse) V
 	return err
 }
 
-type ListCurrentUserPlayEvents401ApplicationProblemPlusJSONResponse struct {
+type ListCurrentUserPlaybackHistory401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListCurrentUserPlayEvents401ApplicationProblemPlusJSONResponse) VisitListCurrentUserPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListCurrentUserPlaybackHistory401ApplicationProblemPlusJSONResponse) VisitListCurrentUserPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -17573,12 +17529,12 @@ func (response ListCurrentUserPlayEvents401ApplicationProblemPlusJSONResponse) V
 	return err
 }
 
-type ListCurrentUserPlayEventsdefaultApplicationProblemPlusJSONResponse struct {
+type ListCurrentUserPlaybackHistorydefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListCurrentUserPlayEventsdefaultApplicationProblemPlusJSONResponse) VisitListCurrentUserPlayEventsResponse(w http.ResponseWriter) error {
+func (response ListCurrentUserPlaybackHistorydefaultApplicationProblemPlusJSONResponse) VisitListCurrentUserPlaybackHistoryResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -18518,18 +18474,18 @@ func (response UpdateWorkdefaultApplicationProblemPlusJSONResponse) VisitUpdateW
 	return err
 }
 
-type ListWorkArtworkRequestObject struct {
+type ListArtworkChoicesRequestObject struct {
 	ID     ID `json:"id"`
-	Params ListWorkArtworkParams
+	Params ListArtworkChoicesParams
 }
 
-type ListWorkArtworkResponseObject interface {
-	VisitListWorkArtworkResponse(w http.ResponseWriter) error
+type ListArtworkChoicesResponseObject interface {
+	VisitListArtworkChoicesResponse(w http.ResponseWriter) error
 }
 
-type ListWorkArtwork200JSONResponse ArtworkList
+type ListArtworkChoices200JSONResponse ArtworkList
 
-func (response ListWorkArtwork200JSONResponse) VisitListWorkArtworkResponse(w http.ResponseWriter) error {
+func (response ListArtworkChoices200JSONResponse) VisitListArtworkChoicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -18541,11 +18497,11 @@ func (response ListWorkArtwork200JSONResponse) VisitListWorkArtworkResponse(w ht
 	return err
 }
 
-type ListWorkArtwork400ApplicationProblemPlusJSONResponse struct {
+type ListArtworkChoices400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkArtwork400ApplicationProblemPlusJSONResponse) VisitListWorkArtworkResponse(w http.ResponseWriter) error {
+func (response ListArtworkChoices400ApplicationProblemPlusJSONResponse) VisitListArtworkChoicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -18557,11 +18513,11 @@ func (response ListWorkArtwork400ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkArtwork401ApplicationProblemPlusJSONResponse struct {
+type ListArtworkChoices401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkArtwork401ApplicationProblemPlusJSONResponse) VisitListWorkArtworkResponse(w http.ResponseWriter) error {
+func (response ListArtworkChoices401ApplicationProblemPlusJSONResponse) VisitListArtworkChoicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -18573,11 +18529,11 @@ func (response ListWorkArtwork401ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkArtwork403ApplicationProblemPlusJSONResponse struct {
+type ListArtworkChoices403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkArtwork403ApplicationProblemPlusJSONResponse) VisitListWorkArtworkResponse(w http.ResponseWriter) error {
+func (response ListArtworkChoices403ApplicationProblemPlusJSONResponse) VisitListArtworkChoicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -18589,11 +18545,11 @@ func (response ListWorkArtwork403ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkArtwork404ApplicationProblemPlusJSONResponse struct {
+type ListArtworkChoices404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkArtwork404ApplicationProblemPlusJSONResponse) VisitListWorkArtworkResponse(w http.ResponseWriter) error {
+func (response ListArtworkChoices404ApplicationProblemPlusJSONResponse) VisitListArtworkChoicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -18605,12 +18561,12 @@ func (response ListWorkArtwork404ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkArtworkdefaultApplicationProblemPlusJSONResponse struct {
+type ListArtworkChoicesdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListWorkArtworkdefaultApplicationProblemPlusJSONResponse) VisitListWorkArtworkResponse(w http.ResponseWriter) error {
+func (response ListArtworkChoicesdefaultApplicationProblemPlusJSONResponse) VisitListArtworkChoicesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -19108,18 +19064,18 @@ func (response MatchWorkdefaultApplicationProblemPlusJSONResponse) VisitMatchWor
 	return err
 }
 
-type ListWorkMatchesRequestObject struct {
+type ListMatchCandidatesRequestObject struct {
 	ID     ID `json:"id"`
-	Params ListWorkMatchesParams
+	Params ListMatchCandidatesParams
 }
 
-type ListWorkMatchesResponseObject interface {
-	VisitListWorkMatchesResponse(w http.ResponseWriter) error
+type ListMatchCandidatesResponseObject interface {
+	VisitListMatchCandidatesResponse(w http.ResponseWriter) error
 }
 
-type ListWorkMatches200JSONResponse MatchList
+type ListMatchCandidates200JSONResponse MatchList
 
-func (response ListWorkMatches200JSONResponse) VisitListWorkMatchesResponse(w http.ResponseWriter) error {
+func (response ListMatchCandidates200JSONResponse) VisitListMatchCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19131,11 +19087,11 @@ func (response ListWorkMatches200JSONResponse) VisitListWorkMatchesResponse(w ht
 	return err
 }
 
-type ListWorkMatches400ApplicationProblemPlusJSONResponse struct {
+type ListMatchCandidates400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkMatches400ApplicationProblemPlusJSONResponse) VisitListWorkMatchesResponse(w http.ResponseWriter) error {
+func (response ListMatchCandidates400ApplicationProblemPlusJSONResponse) VisitListMatchCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19147,11 +19103,11 @@ func (response ListWorkMatches400ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkMatches401ApplicationProblemPlusJSONResponse struct {
+type ListMatchCandidates401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkMatches401ApplicationProblemPlusJSONResponse) VisitListWorkMatchesResponse(w http.ResponseWriter) error {
+func (response ListMatchCandidates401ApplicationProblemPlusJSONResponse) VisitListMatchCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19163,11 +19119,11 @@ func (response ListWorkMatches401ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkMatches403ApplicationProblemPlusJSONResponse struct {
+type ListMatchCandidates403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkMatches403ApplicationProblemPlusJSONResponse) VisitListWorkMatchesResponse(w http.ResponseWriter) error {
+func (response ListMatchCandidates403ApplicationProblemPlusJSONResponse) VisitListMatchCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19179,11 +19135,11 @@ func (response ListWorkMatches403ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkMatches404ApplicationProblemPlusJSONResponse struct {
+type ListMatchCandidates404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ListWorkMatches404ApplicationProblemPlusJSONResponse) VisitListWorkMatchesResponse(w http.ResponseWriter) error {
+func (response ListMatchCandidates404ApplicationProblemPlusJSONResponse) VisitListMatchCandidatesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19195,12 +19151,100 @@ func (response ListWorkMatches404ApplicationProblemPlusJSONResponse) VisitListWo
 	return err
 }
 
-type ListWorkMatchesdefaultApplicationProblemPlusJSONResponse struct {
+type ListMatchCandidatesdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response ListWorkMatchesdefaultApplicationProblemPlusJSONResponse) VisitListWorkMatchesResponse(w http.ResponseWriter) error {
+func (response ListMatchCandidatesdefaultApplicationProblemPlusJSONResponse) VisitListMatchCandidatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportOfflineProgressRequestObject struct {
+	ID   ID `json:"id"`
+	Body *ReportOfflineProgressJSONRequestBody
+}
+
+type ReportOfflineProgressResponseObject interface {
+	VisitReportOfflineProgressResponse(w http.ResponseWriter) error
+}
+
+type ReportOfflineProgress200JSONResponse WorkUserState
+
+func (response ReportOfflineProgress200JSONResponse) VisitReportOfflineProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportOfflineProgress400ApplicationProblemPlusJSONResponse struct {
+	BadRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReportOfflineProgress400ApplicationProblemPlusJSONResponse) VisitReportOfflineProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportOfflineProgress401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReportOfflineProgress401ApplicationProblemPlusJSONResponse) VisitReportOfflineProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportOfflineProgress404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReportOfflineProgress404ApplicationProblemPlusJSONResponse) VisitReportOfflineProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportOfflineProgressdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ReportOfflineProgressdefaultApplicationProblemPlusJSONResponse) VisitReportOfflineProgressResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -19418,18 +19462,18 @@ func (response UnmatchWorkdefaultApplicationProblemPlusJSONResponse) VisitUnmatc
 	return err
 }
 
-type UpdateWorkUserStateRequestObject struct {
+type SetPlayedRequestObject struct {
 	ID   ID `json:"id"`
-	Body *UpdateWorkUserStateJSONRequestBody
+	Body *SetPlayedJSONRequestBody
 }
 
-type UpdateWorkUserStateResponseObject interface {
-	VisitUpdateWorkUserStateResponse(w http.ResponseWriter) error
+type SetPlayedResponseObject interface {
+	VisitSetPlayedResponse(w http.ResponseWriter) error
 }
 
-type UpdateWorkUserState200JSONResponse UserState
+type SetPlayed200JSONResponse WorkUserState
 
-func (response UpdateWorkUserState200JSONResponse) VisitUpdateWorkUserStateResponse(w http.ResponseWriter) error {
+func (response SetPlayed200JSONResponse) VisitSetPlayedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19441,11 +19485,11 @@ func (response UpdateWorkUserState200JSONResponse) VisitUpdateWorkUserStateRespo
 	return err
 }
 
-type UpdateWorkUserState400ApplicationProblemPlusJSONResponse struct {
+type SetPlayed400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkUserState400ApplicationProblemPlusJSONResponse) VisitUpdateWorkUserStateResponse(w http.ResponseWriter) error {
+func (response SetPlayed400ApplicationProblemPlusJSONResponse) VisitSetPlayedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19457,11 +19501,11 @@ func (response UpdateWorkUserState400ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
-type UpdateWorkUserState401ApplicationProblemPlusJSONResponse struct {
+type SetPlayed401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkUserState401ApplicationProblemPlusJSONResponse) VisitUpdateWorkUserStateResponse(w http.ResponseWriter) error {
+func (response SetPlayed401ApplicationProblemPlusJSONResponse) VisitSetPlayedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19473,11 +19517,11 @@ func (response UpdateWorkUserState401ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
-type UpdateWorkUserState404ApplicationProblemPlusJSONResponse struct {
+type SetPlayed404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkUserState404ApplicationProblemPlusJSONResponse) VisitUpdateWorkUserStateResponse(w http.ResponseWriter) error {
+func (response SetPlayed404ApplicationProblemPlusJSONResponse) VisitSetPlayedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19489,12 +19533,12 @@ func (response UpdateWorkUserState404ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
-type UpdateWorkUserStatedefaultApplicationProblemPlusJSONResponse struct {
+type SetPlayeddefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response UpdateWorkUserStatedefaultApplicationProblemPlusJSONResponse) VisitUpdateWorkUserStateResponse(w http.ResponseWriter) error {
+func (response SetPlayeddefaultApplicationProblemPlusJSONResponse) VisitSetPlayedResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -19506,27 +19550,27 @@ func (response UpdateWorkUserStatedefaultApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
-type RemoveFromContinueRequestObject struct {
+type DismissResumeItemRequestObject struct {
 	ID ID `json:"id"`
 }
 
-type RemoveFromContinueResponseObject interface {
-	VisitRemoveFromContinueResponse(w http.ResponseWriter) error
+type DismissResumeItemResponseObject interface {
+	VisitDismissResumeItemResponse(w http.ResponseWriter) error
 }
 
-type RemoveFromContinue204Response struct {
+type DismissResumeItem204Response struct {
 }
 
-func (response RemoveFromContinue204Response) VisitRemoveFromContinueResponse(w http.ResponseWriter) error {
+func (response DismissResumeItem204Response) VisitDismissResumeItemResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type RemoveFromContinue401ApplicationProblemPlusJSONResponse struct {
+type DismissResumeItem401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveFromContinue401ApplicationProblemPlusJSONResponse) VisitRemoveFromContinueResponse(w http.ResponseWriter) error {
+func (response DismissResumeItem401ApplicationProblemPlusJSONResponse) VisitDismissResumeItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19538,11 +19582,11 @@ func (response RemoveFromContinue401ApplicationProblemPlusJSONResponse) VisitRem
 	return err
 }
 
-type RemoveFromContinue404ApplicationProblemPlusJSONResponse struct {
+type DismissResumeItem404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveFromContinue404ApplicationProblemPlusJSONResponse) VisitRemoveFromContinueResponse(w http.ResponseWriter) error {
+func (response DismissResumeItem404ApplicationProblemPlusJSONResponse) VisitDismissResumeItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19554,12 +19598,12 @@ func (response RemoveFromContinue404ApplicationProblemPlusJSONResponse) VisitRem
 	return err
 }
 
-type RemoveFromContinuedefaultApplicationProblemPlusJSONResponse struct {
+type DismissResumeItemdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response RemoveFromContinuedefaultApplicationProblemPlusJSONResponse) VisitRemoveFromContinueResponse(w http.ResponseWriter) error {
+func (response DismissResumeItemdefaultApplicationProblemPlusJSONResponse) VisitDismissResumeItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -19571,18 +19615,18 @@ func (response RemoveFromContinuedefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
-type UpdateWorkTracksRequestObject struct {
+type UpdateSeriesTrackPreferencesRequestObject struct {
 	ID   ID `json:"id"`
-	Body *UpdateWorkTracksJSONRequestBody
+	Body *UpdateSeriesTrackPreferencesJSONRequestBody
 }
 
-type UpdateWorkTracksResponseObject interface {
-	VisitUpdateWorkTracksResponse(w http.ResponseWriter) error
+type UpdateSeriesTrackPreferencesResponseObject interface {
+	VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error
 }
 
-type UpdateWorkTracks200JSONResponse WorkDetail
+type UpdateSeriesTrackPreferences200JSONResponse WorkDetail
 
-func (response UpdateWorkTracks200JSONResponse) VisitUpdateWorkTracksResponse(w http.ResponseWriter) error {
+func (response UpdateSeriesTrackPreferences200JSONResponse) VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19594,11 +19638,11 @@ func (response UpdateWorkTracks200JSONResponse) VisitUpdateWorkTracksResponse(w 
 	return err
 }
 
-type UpdateWorkTracks400ApplicationProblemPlusJSONResponse struct {
+type UpdateSeriesTrackPreferences400ApplicationProblemPlusJSONResponse struct {
 	BadRequestApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkTracks400ApplicationProblemPlusJSONResponse) VisitUpdateWorkTracksResponse(w http.ResponseWriter) error {
+func (response UpdateSeriesTrackPreferences400ApplicationProblemPlusJSONResponse) VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19610,11 +19654,11 @@ func (response UpdateWorkTracks400ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
-type UpdateWorkTracks401ApplicationProblemPlusJSONResponse struct {
+type UpdateSeriesTrackPreferences401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkTracks401ApplicationProblemPlusJSONResponse) VisitUpdateWorkTracksResponse(w http.ResponseWriter) error {
+func (response UpdateSeriesTrackPreferences401ApplicationProblemPlusJSONResponse) VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19626,11 +19670,11 @@ func (response UpdateWorkTracks401ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
-type UpdateWorkTracks404ApplicationProblemPlusJSONResponse struct {
+type UpdateSeriesTrackPreferences404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkTracks404ApplicationProblemPlusJSONResponse) VisitUpdateWorkTracksResponse(w http.ResponseWriter) error {
+func (response UpdateSeriesTrackPreferences404ApplicationProblemPlusJSONResponse) VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19642,11 +19686,11 @@ func (response UpdateWorkTracks404ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
-type UpdateWorkTracks409ApplicationProblemPlusJSONResponse struct {
+type UpdateSeriesTrackPreferences409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateWorkTracks409ApplicationProblemPlusJSONResponse) VisitUpdateWorkTracksResponse(w http.ResponseWriter) error {
+func (response UpdateSeriesTrackPreferences409ApplicationProblemPlusJSONResponse) VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -19658,12 +19702,12 @@ func (response UpdateWorkTracks409ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
-type UpdateWorkTracksdefaultApplicationProblemPlusJSONResponse struct {
+type UpdateSeriesTrackPreferencesdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
 }
 
-func (response UpdateWorkTracksdefaultApplicationProblemPlusJSONResponse) VisitUpdateWorkTracksResponse(w http.ResponseWriter) error {
+func (response UpdateSeriesTrackPreferencesdefaultApplicationProblemPlusJSONResponse) VisitUpdateSeriesTrackPreferencesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -19775,9 +19819,9 @@ type StrictServerInterface interface {
 	// CreateDownload Create download
 	// (POST /api/v1/downloads)
 	CreateDownload(ctx context.Context, request CreateDownloadRequestObject) (CreateDownloadResponseObject, error)
-	// CheckDownloads Check downloads
+	// CheckOfflineCopies Check offline copies
 	// (POST /api/v1/downloads/check)
-	CheckDownloads(ctx context.Context, request CheckDownloadsRequestObject) (CheckDownloadsResponseObject, error)
+	CheckOfflineCopies(ctx context.Context, request CheckOfflineCopiesRequestObject) (CheckOfflineCopiesResponseObject, error)
 	// EstimateDownloads Estimate downloads
 	// (POST /api/v1/downloads/estimate)
 	EstimateDownloads(ctx context.Context, request EstimateDownloadsRequestObject) (EstimateDownloadsResponseObject, error)
@@ -19790,33 +19834,24 @@ type StrictServerInterface interface {
 	// RetryDownload Retry download
 	// (POST /api/v1/downloads/{id}/retry)
 	RetryDownload(ctx context.Context, request RetryDownloadRequestObject) (RetryDownloadResponseObject, error)
-	// DeleteMissingFiles Delete missing files
-	// (DELETE /api/v1/files)
-	DeleteMissingFiles(ctx context.Context, request DeleteMissingFilesRequestObject) (DeleteMissingFilesResponseObject, error)
-	// ListFiles List missing files
-	// (GET /api/v1/files)
-	ListFiles(ctx context.Context, request ListFilesRequestObject) (ListFilesResponseObject, error)
-	// DeleteFile Delete missing file
-	// (DELETE /api/v1/files/{id})
-	DeleteFile(ctx context.Context, request DeleteFileRequestObject) (DeleteFileResponseObject, error)
-	// ListFileSubtitleResults Search subtitles
+	// SearchFileSubtitles Search for subtitles for a file
 	// (GET /api/v1/files/{id}/subtitle-results)
-	ListFileSubtitleResults(ctx context.Context, request ListFileSubtitleResultsRequestObject) (ListFileSubtitleResultsResponseObject, error)
+	SearchFileSubtitles(ctx context.Context, request SearchFileSubtitlesRequestObject) (SearchFileSubtitlesResponseObject, error)
 	// AddFileSubtitle Add subtitle
 	// (POST /api/v1/files/{id}/subtitles)
 	AddFileSubtitle(ctx context.Context, request AddFileSubtitleRequestObject) (AddFileSubtitleResponseObject, error)
 	// GetHome Get Home rows
 	// (GET /api/v1/home)
 	GetHome(ctx context.Context, request GetHomeRequestObject) (GetHomeResponseObject, error)
-	// ListHomeRows List Home rows
+	// GetHomeLayout Get the Home layout
 	// (GET /api/v1/home/rows)
-	ListHomeRows(ctx context.Context, request ListHomeRowsRequestObject) (ListHomeRowsResponseObject, error)
-	// UpdateHomeRows Change the Home layout
+	GetHomeLayout(ctx context.Context, request GetHomeLayoutRequestObject) (GetHomeLayoutResponseObject, error)
+	// UpdateHomeLayout Change the Home layout
 	// (PATCH /api/v1/home/rows)
-	UpdateHomeRows(ctx context.Context, request UpdateHomeRowsRequestObject) (UpdateHomeRowsResponseObject, error)
-	// ResetHomeRows Reset the Home layout
+	UpdateHomeLayout(ctx context.Context, request UpdateHomeLayoutRequestObject) (UpdateHomeLayoutResponseObject, error)
+	// ResetHomeLayout Reset the Home layout
 	// (POST /api/v1/home/rows/reset)
-	ResetHomeRows(ctx context.Context, request ResetHomeRowsRequestObject) (ResetHomeRowsResponseObject, error)
+	ResetHomeLayout(ctx context.Context, request ResetHomeLayoutRequestObject) (ResetHomeLayoutResponseObject, error)
 	// GetInviteLink Get invite link
 	// (GET /api/v1/invite-links/{token})
 	GetInviteLink(ctx context.Context, request GetInviteLinkRequestObject) (GetInviteLinkResponseObject, error)
@@ -19859,9 +19894,9 @@ type StrictServerInterface interface {
 	// RefreshLibraryMetadata Refresh library metadata
 	// (POST /api/v1/libraries/{id}/refresh-metadata)
 	RefreshLibraryMetadata(ctx context.Context, request RefreshLibraryMetadataRequestObject) (RefreshLibraryMetadataResponseObject, error)
-	// ScanLibrary Scan library
+	// StartLibraryScan Start a library scan
 	// (POST /api/v1/libraries/{id}/scan)
-	ScanLibrary(ctx context.Context, request ScanLibraryRequestObject) (ScanLibraryResponseObject, error)
+	StartLibraryScan(ctx context.Context, request StartLibraryScanRequestObject) (StartLibraryScanResponseObject, error)
 	// StopLibraryScan Stop library scan
 	// (POST /api/v1/libraries/{id}/stop-scan)
 	StopLibraryScan(ctx context.Context, request StopLibraryScanRequestObject) (StopLibraryScanResponseObject, error)
@@ -19880,51 +19915,60 @@ type StrictServerInterface interface {
 	// UpdateList Update a list
 	// (PATCH /api/v1/lists/{id})
 	UpdateList(ctx context.Context, request UpdateListRequestObject) (UpdateListResponseObject, error)
-	// MoveListWorks Move works in a list's custom order
+	// MoveWorksInList Move works in a list's custom order
 	// (POST /api/v1/lists/{id}/move)
-	MoveListWorks(ctx context.Context, request MoveListWorksRequestObject) (MoveListWorksResponseObject, error)
-	// ListListWorks List a list's works
+	MoveWorksInList(ctx context.Context, request MoveWorksInListRequestObject) (MoveWorksInListResponseObject, error)
+	// ListWorksInList List works in a list
 	// (GET /api/v1/lists/{id}/works)
-	ListListWorks(ctx context.Context, request ListListWorksRequestObject) (ListListWorksResponseObject, error)
-	// AddListWork Add a work to a list
+	ListWorksInList(ctx context.Context, request ListWorksInListRequestObject) (ListWorksInListResponseObject, error)
+	// AddWorkToList Add a work to a list
 	// (POST /api/v1/lists/{id}/works)
-	AddListWork(ctx context.Context, request AddListWorkRequestObject) (AddListWorkResponseObject, error)
-	// RemoveListWork Remove a work from a list
+	AddWorkToList(ctx context.Context, request AddWorkToListRequestObject) (AddWorkToListResponseObject, error)
+	// RemoveWorkFromList Remove a work from a list
 	// (DELETE /api/v1/lists/{id}/works/{workId})
-	RemoveListWork(ctx context.Context, request RemoveListWorkRequestObject) (RemoveListWorkResponseObject, error)
+	RemoveWorkFromList(ctx context.Context, request RemoveWorkFromListRequestObject) (RemoveWorkFromListResponseObject, error)
 	// ListLogs List log lines
 	// (GET /api/v1/logs)
 	ListLogs(ctx context.Context, request ListLogsRequestObject) (ListLogsResponseObject, error)
 	// GetLogFile Download log file
 	// (GET /api/v1/logs/file)
 	GetLogFile(ctx context.Context, request GetLogFileRequestObject) (GetLogFileResponseObject, error)
+	// ForgetMissingFiles Forget missing files
+	// (DELETE /api/v1/missing-files)
+	ForgetMissingFiles(ctx context.Context, request ForgetMissingFilesRequestObject) (ForgetMissingFilesResponseObject, error)
+	// ListMissingFiles List missing files
+	// (GET /api/v1/missing-files)
+	ListMissingFiles(ctx context.Context, request ListMissingFilesRequestObject) (ListMissingFilesResponseObject, error)
+	// ForgetMissingFile Forget missing file
+	// (DELETE /api/v1/missing-files/{id})
+	ForgetMissingFile(ctx context.Context, request ForgetMissingFileRequestObject) (ForgetMissingFileResponseObject, error)
 	// GetPerson Get person
 	// (GET /api/v1/people/{id})
 	GetPerson(ctx context.Context, request GetPersonRequestObject) (GetPersonResponseObject, error)
 	// UpdatePerson Rename person
 	// (PATCH /api/v1/people/{id})
 	UpdatePerson(ctx context.Context, request UpdatePersonRequestObject) (UpdatePersonResponseObject, error)
-	// ListPlayEvents List watch history
+	// ListPlaybackHistory List playback history
 	// (GET /api/v1/play-events)
-	ListPlayEvents(ctx context.Context, request ListPlayEventsRequestObject) (ListPlayEventsResponseObject, error)
-	// ListPlays List plays
+	ListPlaybackHistory(ctx context.Context, request ListPlaybackHistoryRequestObject) (ListPlaybackHistoryResponseObject, error)
+	// ListActivePlays List active plays
 	// (GET /api/v1/plays)
-	ListPlays(ctx context.Context, request ListPlaysRequestObject) (ListPlaysResponseObject, error)
+	ListActivePlays(ctx context.Context, request ListActivePlaysRequestObject) (ListActivePlaysResponseObject, error)
 	// StartPlay Start play
 	// (POST /api/v1/plays)
 	StartPlay(ctx context.Context, request StartPlayRequestObject) (StartPlayResponseObject, error)
-	// UpdatePlay Send play heartbeat
+	// SendPlayHeartbeat Send play heartbeat
 	// (PATCH /api/v1/plays/{id})
-	UpdatePlay(ctx context.Context, request UpdatePlayRequestObject) (UpdatePlayResponseObject, error)
-	// FallbackPlay Retry play as transcode
+	SendPlayHeartbeat(ctx context.Context, request SendPlayHeartbeatRequestObject) (SendPlayHeartbeatResponseObject, error)
+	// RetryPlayWithTranscoding Retry play as transcode
 	// (POST /api/v1/plays/{id}/fallback)
-	FallbackPlay(ctx context.Context, request FallbackPlayRequestObject) (FallbackPlayResponseObject, error)
+	RetryPlayWithTranscoding(ctx context.Context, request RetryPlayWithTranscodingRequestObject) (RetryPlayWithTranscodingResponseObject, error)
 	// StopPlay Stop play
 	// (POST /api/v1/plays/{id}/stop)
 	StopPlay(ctx context.Context, request StopPlayRequestObject) (StopPlayResponseObject, error)
-	// SearchWorks Search works
+	// SearchCatalog Search the catalog
 	// (GET /api/v1/search)
-	SearchWorks(ctx context.Context, request SearchWorksRequestObject) (SearchWorksResponseObject, error)
+	SearchCatalog(ctx context.Context, request SearchCatalogRequestObject) (SearchCatalogResponseObject, error)
 	// GetServer Get server info
 	// (GET /api/v1/server)
 	GetServer(ctx context.Context, request GetServerRequestObject) (GetServerResponseObject, error)
@@ -19946,32 +19990,32 @@ type StrictServerInterface interface {
 	// UpdateSession Rename session
 	// (PATCH /api/v1/sessions/{id})
 	UpdateSession(ctx context.Context, request UpdateSessionRequestObject) (UpdateSessionResponseObject, error)
-	// GetSettings Get settings
+	// GetServerSettings Get server settings
 	// (GET /api/v1/settings)
-	GetSettings(ctx context.Context, request GetSettingsRequestObject) (GetSettingsResponseObject, error)
-	// UpdateSettings Update settings
+	GetServerSettings(ctx context.Context, request GetServerSettingsRequestObject) (GetServerSettingsResponseObject, error)
+	// UpdateServerSettings Update server settings
 	// (PATCH /api/v1/settings)
-	UpdateSettings(ctx context.Context, request UpdateSettingsRequestObject) (UpdateSettingsResponseObject, error)
+	UpdateServerSettings(ctx context.Context, request UpdateServerSettingsRequestObject) (UpdateServerSettingsResponseObject, error)
 	// GetSetup Get setup status
 	// (GET /api/v1/setup)
 	GetSetup(ctx context.Context, request GetSetupRequestObject) (GetSetupResponseObject, error)
 	// CompleteSetup Complete setup
 	// (POST /api/v1/setup)
 	CompleteSetup(ctx context.Context, request CompleteSetupRequestObject) (CompleteSetupResponseObject, error)
-	// ListTasks List tasks
+	// GetTaskOverview Get scheduled tasks and on-demand requests
 	// (GET /api/v1/tasks)
-	ListTasks(ctx context.Context, request ListTasksRequestObject) (ListTasksResponseObject, error)
+	GetTaskOverview(ctx context.Context, request GetTaskOverviewRequestObject) (GetTaskOverviewResponseObject, error)
 	// ListTaskFailures List task failures
-	// (GET /api/v1/tasks/{task}/failures)
+	// (GET /api/v1/tasks/{id}/failures)
 	ListTaskFailures(ctx context.Context, request ListTaskFailuresRequestObject) (ListTaskFailuresResponseObject, error)
-	// RetryTask Retry failed items
-	// (POST /api/v1/tasks/{task}/retry)
-	RetryTask(ctx context.Context, request RetryTaskRequestObject) (RetryTaskResponseObject, error)
+	// RetryFailedItems Retry failed items
+	// (POST /api/v1/tasks/{id}/retry)
+	RetryFailedItems(ctx context.Context, request RetryFailedItemsRequestObject) (RetryFailedItemsResponseObject, error)
 	// RunTask Run task
-	// (POST /api/v1/tasks/{task}/run)
+	// (POST /api/v1/tasks/{id}/run)
 	RunTask(ctx context.Context, request RunTaskRequestObject) (RunTaskResponseObject, error)
 	// StopTask Stop task
-	// (POST /api/v1/tasks/{task}/stop)
+	// (POST /api/v1/tasks/{id}/stop)
 	StopTask(ctx context.Context, request StopTaskRequestObject) (StopTaskResponseObject, error)
 	// ListUsers List users
 	// (GET /api/v1/users)
@@ -19988,9 +20032,9 @@ type StrictServerInterface interface {
 	// ChangeCurrentUserPassword Change own password
 	// (POST /api/v1/users/me/change-password)
 	ChangeCurrentUserPassword(ctx context.Context, request ChangeCurrentUserPasswordRequestObject) (ChangeCurrentUserPasswordResponseObject, error)
-	// ListCurrentUserPlayEvents List own watch history
+	// ListCurrentUserPlaybackHistory List your playback history
 	// (GET /api/v1/users/me/play-events)
-	ListCurrentUserPlayEvents(ctx context.Context, request ListCurrentUserPlayEventsRequestObject) (ListCurrentUserPlayEventsResponseObject, error)
+	ListCurrentUserPlaybackHistory(ctx context.Context, request ListCurrentUserPlaybackHistoryRequestObject) (ListCurrentUserPlaybackHistoryResponseObject, error)
 	// DeleteUser Delete user
 	// (DELETE /api/v1/users/{id})
 	DeleteUser(ctx context.Context, request DeleteUserRequestObject) (DeleteUserResponseObject, error)
@@ -20021,9 +20065,9 @@ type StrictServerInterface interface {
 	// UpdateWork Update work
 	// (PATCH /api/v1/works/{id})
 	UpdateWork(ctx context.Context, request UpdateWorkRequestObject) (UpdateWorkResponseObject, error)
-	// ListWorkArtwork List artwork
+	// ListArtworkChoices List artwork choices
 	// (GET /api/v1/works/{id}/artwork)
-	ListWorkArtwork(ctx context.Context, request ListWorkArtworkRequestObject) (ListWorkArtworkResponseObject, error)
+	ListArtworkChoices(ctx context.Context, request ListArtworkChoicesRequestObject) (ListArtworkChoicesResponseObject, error)
 	// UploadWorkArtwork Upload artwork
 	// (POST /api/v1/works/{id}/artwork)
 	UploadWorkArtwork(ctx context.Context, request UploadWorkArtworkRequestObject) (UploadWorkArtworkResponseObject, error)
@@ -20039,24 +20083,27 @@ type StrictServerInterface interface {
 	// MatchWork Match work
 	// (POST /api/v1/works/{id}/match)
 	MatchWork(ctx context.Context, request MatchWorkRequestObject) (MatchWorkResponseObject, error)
-	// ListWorkMatches Search matches
+	// ListMatchCandidates List match candidates
 	// (GET /api/v1/works/{id}/matches)
-	ListWorkMatches(ctx context.Context, request ListWorkMatchesRequestObject) (ListWorkMatchesResponseObject, error)
+	ListMatchCandidates(ctx context.Context, request ListMatchCandidatesRequestObject) (ListMatchCandidatesResponseObject, error)
+	// ReportOfflineProgress Report progress from an offline copy
+	// (POST /api/v1/works/{id}/offline-progress)
+	ReportOfflineProgress(ctx context.Context, request ReportOfflineProgressRequestObject) (ReportOfflineProgressResponseObject, error)
 	// RefreshWorkMetadata Refresh work metadata
 	// (POST /api/v1/works/{id}/refresh-metadata)
 	RefreshWorkMetadata(ctx context.Context, request RefreshWorkMetadataRequestObject) (RefreshWorkMetadataResponseObject, error)
 	// UnmatchWork Unmatch work
 	// (POST /api/v1/works/{id}/unmatch)
 	UnmatchWork(ctx context.Context, request UnmatchWorkRequestObject) (UnmatchWorkResponseObject, error)
-	// UpdateWorkUserState Update user state
+	// SetPlayed Mark a work played or unplayed
 	// (PATCH /api/v1/works/{id}/user-state)
-	UpdateWorkUserState(ctx context.Context, request UpdateWorkUserStateRequestObject) (UpdateWorkUserStateResponseObject, error)
-	// RemoveFromContinue Remove from Continue Watching
-	// (POST /api/v1/works/{id}/user-state/remove-from-continue)
-	RemoveFromContinue(ctx context.Context, request RemoveFromContinueRequestObject) (RemoveFromContinueResponseObject, error)
-	// UpdateWorkTracks Choose tracks for a series
+	SetPlayed(ctx context.Context, request SetPlayedRequestObject) (SetPlayedResponseObject, error)
+	// DismissResumeItem Dismiss a work from Continue Watching or Continue Listening
+	// (POST /api/v1/works/{id}/user-state/dismiss)
+	DismissResumeItem(ctx context.Context, request DismissResumeItemRequestObject) (DismissResumeItemResponseObject, error)
+	// UpdateSeriesTrackPreferences Choose tracks for a series
 	// (PATCH /api/v1/works/{id}/user-state/tracks)
-	UpdateWorkTracks(ctx context.Context, request UpdateWorkTracksRequestObject) (UpdateWorkTracksResponseObject, error)
+	UpdateSeriesTrackPreferences(ctx context.Context, request UpdateSeriesTrackPreferencesRequestObject) (UpdateSeriesTrackPreferencesResponseObject, error)
 	// GetHealth Get health
 	// (GET /healthz)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -20676,11 +20723,11 @@ func (sh *strictHandler) CreateDownload(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// CheckDownloads operation middleware
-func (sh *strictHandler) CheckDownloads(w http.ResponseWriter, r *http.Request) {
-	var request CheckDownloadsRequestObject
+// CheckOfflineCopies operation middleware
+func (sh *strictHandler) CheckOfflineCopies(w http.ResponseWriter, r *http.Request) {
+	var request CheckOfflineCopiesRequestObject
 
-	var body CheckDownloadsJSONRequestBody
+	var body CheckOfflineCopiesJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -20688,18 +20735,18 @@ func (sh *strictHandler) CheckDownloads(w http.ResponseWriter, r *http.Request) 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.CheckDownloads(ctx, request.(CheckDownloadsRequestObject))
+		return sh.ssi.CheckOfflineCopies(ctx, request.(CheckOfflineCopiesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CheckDownloads")
+		handler = middleware(handler, "CheckOfflineCopies")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CheckDownloadsResponseObject); ok {
-		if err := validResponse.VisitCheckDownloadsResponse(w); err != nil {
+	} else if validResponse, ok := response.(CheckOfflineCopiesResponseObject); ok {
+		if err := validResponse.VisitCheckOfflineCopiesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20816,104 +20863,26 @@ func (sh *strictHandler) RetryDownload(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
-// DeleteMissingFiles operation middleware
-func (sh *strictHandler) DeleteMissingFiles(w http.ResponseWriter, r *http.Request, params DeleteMissingFilesParams) {
-	var request DeleteMissingFilesRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteMissingFiles(ctx, request.(DeleteMissingFilesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteMissingFiles")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteMissingFilesResponseObject); ok {
-		if err := validResponse.VisitDeleteMissingFilesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListFiles operation middleware
-func (sh *strictHandler) ListFiles(w http.ResponseWriter, r *http.Request, params ListFilesParams) {
-	var request ListFilesRequestObject
-
-	request.Params = params
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListFiles(ctx, request.(ListFilesRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListFiles")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListFilesResponseObject); ok {
-		if err := validResponse.VisitListFilesResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteFile operation middleware
-func (sh *strictHandler) DeleteFile(w http.ResponseWriter, r *http.Request, id ID) {
-	var request DeleteFileRequestObject
-
-	request.ID = id
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteFile(ctx, request.(DeleteFileRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteFile")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteFileResponseObject); ok {
-		if err := validResponse.VisitDeleteFileResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// ListFileSubtitleResults operation middleware
-func (sh *strictHandler) ListFileSubtitleResults(w http.ResponseWriter, r *http.Request, id ID, params ListFileSubtitleResultsParams) {
-	var request ListFileSubtitleResultsRequestObject
+// SearchFileSubtitles operation middleware
+func (sh *strictHandler) SearchFileSubtitles(w http.ResponseWriter, r *http.Request, id ID, params SearchFileSubtitlesParams) {
+	var request SearchFileSubtitlesRequestObject
 
 	request.ID = id
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListFileSubtitleResults(ctx, request.(ListFileSubtitleResultsRequestObject))
+		return sh.ssi.SearchFileSubtitles(ctx, request.(SearchFileSubtitlesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListFileSubtitleResults")
+		handler = middleware(handler, "SearchFileSubtitles")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListFileSubtitleResultsResponseObject); ok {
-		if err := validResponse.VisitListFileSubtitleResultsResponse(w); err != nil {
+	} else if validResponse, ok := response.(SearchFileSubtitlesResponseObject); ok {
+		if err := validResponse.VisitSearchFileSubtitlesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20980,23 +20949,23 @@ func (sh *strictHandler) GetHome(w http.ResponseWriter, r *http.Request, params 
 	}
 }
 
-// ListHomeRows operation middleware
-func (sh *strictHandler) ListHomeRows(w http.ResponseWriter, r *http.Request) {
-	var request ListHomeRowsRequestObject
+// GetHomeLayout operation middleware
+func (sh *strictHandler) GetHomeLayout(w http.ResponseWriter, r *http.Request) {
+	var request GetHomeLayoutRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListHomeRows(ctx, request.(ListHomeRowsRequestObject))
+		return sh.ssi.GetHomeLayout(ctx, request.(GetHomeLayoutRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListHomeRows")
+		handler = middleware(handler, "GetHomeLayout")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListHomeRowsResponseObject); ok {
-		if err := validResponse.VisitListHomeRowsResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetHomeLayoutResponseObject); ok {
+		if err := validResponse.VisitGetHomeLayoutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21004,11 +20973,11 @@ func (sh *strictHandler) ListHomeRows(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdateHomeRows operation middleware
-func (sh *strictHandler) UpdateHomeRows(w http.ResponseWriter, r *http.Request) {
-	var request UpdateHomeRowsRequestObject
+// UpdateHomeLayout operation middleware
+func (sh *strictHandler) UpdateHomeLayout(w http.ResponseWriter, r *http.Request) {
+	var request UpdateHomeLayoutRequestObject
 
-	var body UpdateHomeRowsJSONRequestBody
+	var body UpdateHomeLayoutJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -21016,18 +20985,18 @@ func (sh *strictHandler) UpdateHomeRows(w http.ResponseWriter, r *http.Request) 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateHomeRows(ctx, request.(UpdateHomeRowsRequestObject))
+		return sh.ssi.UpdateHomeLayout(ctx, request.(UpdateHomeLayoutRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateHomeRows")
+		handler = middleware(handler, "UpdateHomeLayout")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateHomeRowsResponseObject); ok {
-		if err := validResponse.VisitUpdateHomeRowsResponse(w); err != nil {
+	} else if validResponse, ok := response.(UpdateHomeLayoutResponseObject); ok {
+		if err := validResponse.VisitUpdateHomeLayoutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21035,23 +21004,23 @@ func (sh *strictHandler) UpdateHomeRows(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// ResetHomeRows operation middleware
-func (sh *strictHandler) ResetHomeRows(w http.ResponseWriter, r *http.Request) {
-	var request ResetHomeRowsRequestObject
+// ResetHomeLayout operation middleware
+func (sh *strictHandler) ResetHomeLayout(w http.ResponseWriter, r *http.Request) {
+	var request ResetHomeLayoutRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ResetHomeRows(ctx, request.(ResetHomeRowsRequestObject))
+		return sh.ssi.ResetHomeLayout(ctx, request.(ResetHomeLayoutRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ResetHomeRows")
+		handler = middleware(handler, "ResetHomeLayout")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ResetHomeRowsResponseObject); ok {
-		if err := validResponse.VisitResetHomeRowsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ResetHomeLayoutResponseObject); ok {
+		if err := validResponse.VisitResetHomeLayoutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21446,13 +21415,13 @@ func (sh *strictHandler) RefreshLibraryMetadata(w http.ResponseWriter, r *http.R
 	}
 }
 
-// ScanLibrary operation middleware
-func (sh *strictHandler) ScanLibrary(w http.ResponseWriter, r *http.Request, id ID) {
-	var request ScanLibraryRequestObject
+// StartLibraryScan operation middleware
+func (sh *strictHandler) StartLibraryScan(w http.ResponseWriter, r *http.Request, id ID) {
+	var request StartLibraryScanRequestObject
 
 	request.ID = id
 
-	var body ScanLibraryJSONRequestBody
+	var body StartLibraryScanJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		if !errors.Is(err, io.EOF) {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
@@ -21463,18 +21432,18 @@ func (sh *strictHandler) ScanLibrary(w http.ResponseWriter, r *http.Request, id 
 	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ScanLibrary(ctx, request.(ScanLibraryRequestObject))
+		return sh.ssi.StartLibraryScan(ctx, request.(StartLibraryScanRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ScanLibrary")
+		handler = middleware(handler, "StartLibraryScan")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ScanLibraryResponseObject); ok {
-		if err := validResponse.VisitScanLibraryResponse(w); err != nil {
+	} else if validResponse, ok := response.(StartLibraryScanResponseObject); ok {
+		if err := validResponse.VisitStartLibraryScanResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21650,13 +21619,13 @@ func (sh *strictHandler) UpdateList(w http.ResponseWriter, r *http.Request, id I
 	}
 }
 
-// MoveListWorks operation middleware
-func (sh *strictHandler) MoveListWorks(w http.ResponseWriter, r *http.Request, id ID) {
-	var request MoveListWorksRequestObject
+// MoveWorksInList operation middleware
+func (sh *strictHandler) MoveWorksInList(w http.ResponseWriter, r *http.Request, id ID) {
+	var request MoveWorksInListRequestObject
 
 	request.ID = id
 
-	var body MoveListWorksJSONRequestBody
+	var body MoveWorksInListJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -21664,18 +21633,18 @@ func (sh *strictHandler) MoveListWorks(w http.ResponseWriter, r *http.Request, i
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.MoveListWorks(ctx, request.(MoveListWorksRequestObject))
+		return sh.ssi.MoveWorksInList(ctx, request.(MoveWorksInListRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "MoveListWorks")
+		handler = middleware(handler, "MoveWorksInList")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(MoveListWorksResponseObject); ok {
-		if err := validResponse.VisitMoveListWorksResponse(w); err != nil {
+	} else if validResponse, ok := response.(MoveWorksInListResponseObject); ok {
+		if err := validResponse.VisitMoveWorksInListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21683,26 +21652,26 @@ func (sh *strictHandler) MoveListWorks(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
-// ListListWorks operation middleware
-func (sh *strictHandler) ListListWorks(w http.ResponseWriter, r *http.Request, id ID, params ListListWorksParams) {
-	var request ListListWorksRequestObject
+// ListWorksInList operation middleware
+func (sh *strictHandler) ListWorksInList(w http.ResponseWriter, r *http.Request, id ID, params ListWorksInListParams) {
+	var request ListWorksInListRequestObject
 
 	request.ID = id
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListListWorks(ctx, request.(ListListWorksRequestObject))
+		return sh.ssi.ListWorksInList(ctx, request.(ListWorksInListRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListListWorks")
+		handler = middleware(handler, "ListWorksInList")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListListWorksResponseObject); ok {
-		if err := validResponse.VisitListListWorksResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListWorksInListResponseObject); ok {
+		if err := validResponse.VisitListWorksInListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21710,13 +21679,13 @@ func (sh *strictHandler) ListListWorks(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
-// AddListWork operation middleware
-func (sh *strictHandler) AddListWork(w http.ResponseWriter, r *http.Request, id ID) {
-	var request AddListWorkRequestObject
+// AddWorkToList operation middleware
+func (sh *strictHandler) AddWorkToList(w http.ResponseWriter, r *http.Request, id ID) {
+	var request AddWorkToListRequestObject
 
 	request.ID = id
 
-	var body AddListWorkJSONRequestBody
+	var body AddWorkToListJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -21724,18 +21693,18 @@ func (sh *strictHandler) AddListWork(w http.ResponseWriter, r *http.Request, id 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AddListWork(ctx, request.(AddListWorkRequestObject))
+		return sh.ssi.AddWorkToList(ctx, request.(AddWorkToListRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddListWork")
+		handler = middleware(handler, "AddWorkToList")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddListWorkResponseObject); ok {
-		if err := validResponse.VisitAddListWorkResponse(w); err != nil {
+	} else if validResponse, ok := response.(AddWorkToListResponseObject); ok {
+		if err := validResponse.VisitAddWorkToListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21743,26 +21712,26 @@ func (sh *strictHandler) AddListWork(w http.ResponseWriter, r *http.Request, id 
 	}
 }
 
-// RemoveListWork operation middleware
-func (sh *strictHandler) RemoveListWork(w http.ResponseWriter, r *http.Request, id ID, workID ID) {
-	var request RemoveListWorkRequestObject
+// RemoveWorkFromList operation middleware
+func (sh *strictHandler) RemoveWorkFromList(w http.ResponseWriter, r *http.Request, id ID, workID ID) {
+	var request RemoveWorkFromListRequestObject
 
 	request.ID = id
 	request.WorkID = workID
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RemoveListWork(ctx, request.(RemoveListWorkRequestObject))
+		return sh.ssi.RemoveWorkFromList(ctx, request.(RemoveWorkFromListRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RemoveListWork")
+		handler = middleware(handler, "RemoveWorkFromList")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RemoveListWorkResponseObject); ok {
-		if err := validResponse.VisitRemoveListWorkResponse(w); err != nil {
+	} else if validResponse, ok := response.(RemoveWorkFromListResponseObject); ok {
+		if err := validResponse.VisitRemoveWorkFromListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21813,6 +21782,84 @@ func (sh *strictHandler) GetLogFile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetLogFileResponseObject); ok {
 		if err := validResponse.VisitGetLogFileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetMissingFiles operation middleware
+func (sh *strictHandler) ForgetMissingFiles(w http.ResponseWriter, r *http.Request, params ForgetMissingFilesParams) {
+	var request ForgetMissingFilesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ForgetMissingFiles(ctx, request.(ForgetMissingFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetMissingFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetMissingFilesResponseObject); ok {
+		if err := validResponse.VisitForgetMissingFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMissingFiles operation middleware
+func (sh *strictHandler) ListMissingFiles(w http.ResponseWriter, r *http.Request, params ListMissingFilesParams) {
+	var request ListMissingFilesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMissingFiles(ctx, request.(ListMissingFilesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMissingFiles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMissingFilesResponseObject); ok {
+		if err := validResponse.VisitListMissingFilesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetMissingFile operation middleware
+func (sh *strictHandler) ForgetMissingFile(w http.ResponseWriter, r *http.Request, id ID) {
+	var request ForgetMissingFileRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ForgetMissingFile(ctx, request.(ForgetMissingFileRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetMissingFile")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetMissingFileResponseObject); ok {
+		if err := validResponse.VisitForgetMissingFileResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21879,25 +21926,25 @@ func (sh *strictHandler) UpdatePerson(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
-// ListPlayEvents operation middleware
-func (sh *strictHandler) ListPlayEvents(w http.ResponseWriter, r *http.Request, params ListPlayEventsParams) {
-	var request ListPlayEventsRequestObject
+// ListPlaybackHistory operation middleware
+func (sh *strictHandler) ListPlaybackHistory(w http.ResponseWriter, r *http.Request, params ListPlaybackHistoryParams) {
+	var request ListPlaybackHistoryRequestObject
 
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListPlayEvents(ctx, request.(ListPlayEventsRequestObject))
+		return sh.ssi.ListPlaybackHistory(ctx, request.(ListPlaybackHistoryRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListPlayEvents")
+		handler = middleware(handler, "ListPlaybackHistory")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListPlayEventsResponseObject); ok {
-		if err := validResponse.VisitListPlayEventsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListPlaybackHistoryResponseObject); ok {
+		if err := validResponse.VisitListPlaybackHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21905,23 +21952,23 @@ func (sh *strictHandler) ListPlayEvents(w http.ResponseWriter, r *http.Request, 
 	}
 }
 
-// ListPlays operation middleware
-func (sh *strictHandler) ListPlays(w http.ResponseWriter, r *http.Request) {
-	var request ListPlaysRequestObject
+// ListActivePlays operation middleware
+func (sh *strictHandler) ListActivePlays(w http.ResponseWriter, r *http.Request) {
+	var request ListActivePlaysRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListPlays(ctx, request.(ListPlaysRequestObject))
+		return sh.ssi.ListActivePlays(ctx, request.(ListActivePlaysRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListPlays")
+		handler = middleware(handler, "ListActivePlays")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListPlaysResponseObject); ok {
-		if err := validResponse.VisitListPlaysResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListActivePlaysResponseObject); ok {
+		if err := validResponse.VisitListActivePlaysResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21960,13 +22007,13 @@ func (sh *strictHandler) StartPlay(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdatePlay operation middleware
-func (sh *strictHandler) UpdatePlay(w http.ResponseWriter, r *http.Request, id ID) {
-	var request UpdatePlayRequestObject
+// SendPlayHeartbeat operation middleware
+func (sh *strictHandler) SendPlayHeartbeat(w http.ResponseWriter, r *http.Request, id ID) {
+	var request SendPlayHeartbeatRequestObject
 
 	request.ID = id
 
-	var body UpdatePlayJSONRequestBody
+	var body SendPlayHeartbeatJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -21974,18 +22021,18 @@ func (sh *strictHandler) UpdatePlay(w http.ResponseWriter, r *http.Request, id I
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdatePlay(ctx, request.(UpdatePlayRequestObject))
+		return sh.ssi.SendPlayHeartbeat(ctx, request.(SendPlayHeartbeatRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdatePlay")
+		handler = middleware(handler, "SendPlayHeartbeat")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdatePlayResponseObject); ok {
-		if err := validResponse.VisitUpdatePlayResponse(w); err != nil {
+	} else if validResponse, ok := response.(SendPlayHeartbeatResponseObject); ok {
+		if err := validResponse.VisitSendPlayHeartbeatResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21993,13 +22040,13 @@ func (sh *strictHandler) UpdatePlay(w http.ResponseWriter, r *http.Request, id I
 	}
 }
 
-// FallbackPlay operation middleware
-func (sh *strictHandler) FallbackPlay(w http.ResponseWriter, r *http.Request, id ID) {
-	var request FallbackPlayRequestObject
+// RetryPlayWithTranscoding operation middleware
+func (sh *strictHandler) RetryPlayWithTranscoding(w http.ResponseWriter, r *http.Request, id ID) {
+	var request RetryPlayWithTranscodingRequestObject
 
 	request.ID = id
 
-	var body FallbackPlayJSONRequestBody
+	var body RetryPlayWithTranscodingJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -22007,18 +22054,18 @@ func (sh *strictHandler) FallbackPlay(w http.ResponseWriter, r *http.Request, id
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.FallbackPlay(ctx, request.(FallbackPlayRequestObject))
+		return sh.ssi.RetryPlayWithTranscoding(ctx, request.(RetryPlayWithTranscodingRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "FallbackPlay")
+		handler = middleware(handler, "RetryPlayWithTranscoding")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(FallbackPlayResponseObject); ok {
-		if err := validResponse.VisitFallbackPlayResponse(w); err != nil {
+	} else if validResponse, ok := response.(RetryPlayWithTranscodingResponseObject); ok {
+		if err := validResponse.VisitRetryPlayWithTranscodingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22059,25 +22106,25 @@ func (sh *strictHandler) StopPlay(w http.ResponseWriter, r *http.Request, id ID)
 	}
 }
 
-// SearchWorks operation middleware
-func (sh *strictHandler) SearchWorks(w http.ResponseWriter, r *http.Request, params SearchWorksParams) {
-	var request SearchWorksRequestObject
+// SearchCatalog operation middleware
+func (sh *strictHandler) SearchCatalog(w http.ResponseWriter, r *http.Request, params SearchCatalogParams) {
+	var request SearchCatalogRequestObject
 
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.SearchWorks(ctx, request.(SearchWorksRequestObject))
+		return sh.ssi.SearchCatalog(ctx, request.(SearchCatalogRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "SearchWorks")
+		handler = middleware(handler, "SearchCatalog")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(SearchWorksResponseObject); ok {
-		if err := validResponse.VisitSearchWorksResponse(w); err != nil {
+	} else if validResponse, ok := response.(SearchCatalogResponseObject); ok {
+		if err := validResponse.VisitSearchCatalogResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22277,23 +22324,23 @@ func (sh *strictHandler) UpdateSession(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
-// GetSettings operation middleware
-func (sh *strictHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
-	var request GetSettingsRequestObject
+// GetServerSettings operation middleware
+func (sh *strictHandler) GetServerSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetServerSettingsRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.GetSettings(ctx, request.(GetSettingsRequestObject))
+		return sh.ssi.GetServerSettings(ctx, request.(GetServerSettingsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetSettings")
+		handler = middleware(handler, "GetServerSettings")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetSettingsResponseObject); ok {
-		if err := validResponse.VisitGetSettingsResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetServerSettingsResponseObject); ok {
+		if err := validResponse.VisitGetServerSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22301,11 +22348,11 @@ func (sh *strictHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// UpdateSettings operation middleware
-func (sh *strictHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
-	var request UpdateSettingsRequestObject
+// UpdateServerSettings operation middleware
+func (sh *strictHandler) UpdateServerSettings(w http.ResponseWriter, r *http.Request) {
+	var request UpdateServerSettingsRequestObject
 
-	var body UpdateSettingsJSONRequestBody
+	var body UpdateServerSettingsJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -22313,18 +22360,18 @@ func (sh *strictHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) 
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateSettings(ctx, request.(UpdateSettingsRequestObject))
+		return sh.ssi.UpdateServerSettings(ctx, request.(UpdateServerSettingsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateSettings")
+		handler = middleware(handler, "UpdateServerSettings")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateSettingsResponseObject); ok {
-		if err := validResponse.VisitUpdateSettingsResponse(w); err != nil {
+	} else if validResponse, ok := response.(UpdateServerSettingsResponseObject); ok {
+		if err := validResponse.VisitUpdateServerSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22387,23 +22434,23 @@ func (sh *strictHandler) CompleteSetup(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// ListTasks operation middleware
-func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
-	var request ListTasksRequestObject
+// GetTaskOverview operation middleware
+func (sh *strictHandler) GetTaskOverview(w http.ResponseWriter, r *http.Request) {
+	var request GetTaskOverviewRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListTasks(ctx, request.(ListTasksRequestObject))
+		return sh.ssi.GetTaskOverview(ctx, request.(GetTaskOverviewRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListTasks")
+		handler = middleware(handler, "GetTaskOverview")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListTasksResponseObject); ok {
-		if err := validResponse.VisitListTasksResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetTaskOverviewResponseObject); ok {
+		if err := validResponse.VisitGetTaskOverviewResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22412,10 +22459,10 @@ func (sh *strictHandler) ListTasks(w http.ResponseWriter, r *http.Request) {
 }
 
 // ListTaskFailures operation middleware
-func (sh *strictHandler) ListTaskFailures(w http.ResponseWriter, r *http.Request, task TaskID) {
+func (sh *strictHandler) ListTaskFailures(w http.ResponseWriter, r *http.Request, id TaskPath) {
 	var request ListTaskFailuresRequestObject
 
-	request.Task = task
+	request.ID = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListTaskFailures(ctx, request.(ListTaskFailuresRequestObject))
@@ -22437,13 +22484,13 @@ func (sh *strictHandler) ListTaskFailures(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// RetryTask operation middleware
-func (sh *strictHandler) RetryTask(w http.ResponseWriter, r *http.Request, task TaskID) {
-	var request RetryTaskRequestObject
+// RetryFailedItems operation middleware
+func (sh *strictHandler) RetryFailedItems(w http.ResponseWriter, r *http.Request, id TaskPath) {
+	var request RetryFailedItemsRequestObject
 
-	request.Task = task
+	request.ID = id
 
-	var body RetryTaskJSONRequestBody
+	var body RetryFailedItemsJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		if !errors.Is(err, io.EOF) {
 			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
@@ -22454,18 +22501,18 @@ func (sh *strictHandler) RetryTask(w http.ResponseWriter, r *http.Request, task 
 	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RetryTask(ctx, request.(RetryTaskRequestObject))
+		return sh.ssi.RetryFailedItems(ctx, request.(RetryFailedItemsRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RetryTask")
+		handler = middleware(handler, "RetryFailedItems")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RetryTaskResponseObject); ok {
-		if err := validResponse.VisitRetryTaskResponse(w); err != nil {
+	} else if validResponse, ok := response.(RetryFailedItemsResponseObject); ok {
+		if err := validResponse.VisitRetryFailedItemsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22474,10 +22521,10 @@ func (sh *strictHandler) RetryTask(w http.ResponseWriter, r *http.Request, task 
 }
 
 // RunTask operation middleware
-func (sh *strictHandler) RunTask(w http.ResponseWriter, r *http.Request, task TaskID) {
+func (sh *strictHandler) RunTask(w http.ResponseWriter, r *http.Request, id TaskPath) {
 	var request RunTaskRequestObject
 
-	request.Task = task
+	request.ID = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.RunTask(ctx, request.(RunTaskRequestObject))
@@ -22500,10 +22547,10 @@ func (sh *strictHandler) RunTask(w http.ResponseWriter, r *http.Request, task Ta
 }
 
 // StopTask operation middleware
-func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, task TaskID, params StopTaskParams) {
+func (sh *strictHandler) StopTask(w http.ResponseWriter, r *http.Request, id TaskPath, params StopTaskParams) {
 	var request StopTaskRequestObject
 
-	request.Task = task
+	request.ID = id
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
@@ -22667,25 +22714,25 @@ func (sh *strictHandler) ChangeCurrentUserPassword(w http.ResponseWriter, r *htt
 	}
 }
 
-// ListCurrentUserPlayEvents operation middleware
-func (sh *strictHandler) ListCurrentUserPlayEvents(w http.ResponseWriter, r *http.Request, params ListCurrentUserPlayEventsParams) {
-	var request ListCurrentUserPlayEventsRequestObject
+// ListCurrentUserPlaybackHistory operation middleware
+func (sh *strictHandler) ListCurrentUserPlaybackHistory(w http.ResponseWriter, r *http.Request, params ListCurrentUserPlaybackHistoryParams) {
+	var request ListCurrentUserPlaybackHistoryRequestObject
 
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListCurrentUserPlayEvents(ctx, request.(ListCurrentUserPlayEventsRequestObject))
+		return sh.ssi.ListCurrentUserPlaybackHistory(ctx, request.(ListCurrentUserPlaybackHistoryRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListCurrentUserPlayEvents")
+		handler = middleware(handler, "ListCurrentUserPlaybackHistory")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListCurrentUserPlayEventsResponseObject); ok {
-		if err := validResponse.VisitListCurrentUserPlayEventsResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListCurrentUserPlaybackHistoryResponseObject); ok {
+		if err := validResponse.VisitListCurrentUserPlaybackHistoryResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22983,26 +23030,26 @@ func (sh *strictHandler) UpdateWork(w http.ResponseWriter, r *http.Request, id I
 	}
 }
 
-// ListWorkArtwork operation middleware
-func (sh *strictHandler) ListWorkArtwork(w http.ResponseWriter, r *http.Request, id ID, params ListWorkArtworkParams) {
-	var request ListWorkArtworkRequestObject
+// ListArtworkChoices operation middleware
+func (sh *strictHandler) ListArtworkChoices(w http.ResponseWriter, r *http.Request, id ID, params ListArtworkChoicesParams) {
+	var request ListArtworkChoicesRequestObject
 
 	request.ID = id
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListWorkArtwork(ctx, request.(ListWorkArtworkRequestObject))
+		return sh.ssi.ListArtworkChoices(ctx, request.(ListArtworkChoicesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWorkArtwork")
+		handler = middleware(handler, "ListArtworkChoices")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWorkArtworkResponseObject); ok {
-		if err := validResponse.VisitListWorkArtworkResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListArtworkChoicesResponseObject); ok {
+		if err := validResponse.VisitListArtworkChoicesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23161,26 +23208,59 @@ func (sh *strictHandler) MatchWork(w http.ResponseWriter, r *http.Request, id ID
 	}
 }
 
-// ListWorkMatches operation middleware
-func (sh *strictHandler) ListWorkMatches(w http.ResponseWriter, r *http.Request, id ID, params ListWorkMatchesParams) {
-	var request ListWorkMatchesRequestObject
+// ListMatchCandidates operation middleware
+func (sh *strictHandler) ListMatchCandidates(w http.ResponseWriter, r *http.Request, id ID, params ListMatchCandidatesParams) {
+	var request ListMatchCandidatesRequestObject
 
 	request.ID = id
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListWorkMatches(ctx, request.(ListWorkMatchesRequestObject))
+		return sh.ssi.ListMatchCandidates(ctx, request.(ListMatchCandidatesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListWorkMatches")
+		handler = middleware(handler, "ListMatchCandidates")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListWorkMatchesResponseObject); ok {
-		if err := validResponse.VisitListWorkMatchesResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListMatchCandidatesResponseObject); ok {
+		if err := validResponse.VisitListMatchCandidatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportOfflineProgress operation middleware
+func (sh *strictHandler) ReportOfflineProgress(w http.ResponseWriter, r *http.Request, id ID) {
+	var request ReportOfflineProgressRequestObject
+
+	request.ID = id
+
+	var body ReportOfflineProgressJSONRequestBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReportOfflineProgress(ctx, request.(ReportOfflineProgressRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportOfflineProgress")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportOfflineProgressResponseObject); ok {
+		if err := validResponse.VisitReportOfflineProgressResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23240,13 +23320,13 @@ func (sh *strictHandler) UnmatchWork(w http.ResponseWriter, r *http.Request, id 
 	}
 }
 
-// UpdateWorkUserState operation middleware
-func (sh *strictHandler) UpdateWorkUserState(w http.ResponseWriter, r *http.Request, id ID) {
-	var request UpdateWorkUserStateRequestObject
+// SetPlayed operation middleware
+func (sh *strictHandler) SetPlayed(w http.ResponseWriter, r *http.Request, id ID) {
+	var request SetPlayedRequestObject
 
 	request.ID = id
 
-	var body UpdateWorkUserStateJSONRequestBody
+	var body SetPlayedJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -23254,18 +23334,18 @@ func (sh *strictHandler) UpdateWorkUserState(w http.ResponseWriter, r *http.Requ
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateWorkUserState(ctx, request.(UpdateWorkUserStateRequestObject))
+		return sh.ssi.SetPlayed(ctx, request.(SetPlayedRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateWorkUserState")
+		handler = middleware(handler, "SetPlayed")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateWorkUserStateResponseObject); ok {
-		if err := validResponse.VisitUpdateWorkUserStateResponse(w); err != nil {
+	} else if validResponse, ok := response.(SetPlayedResponseObject); ok {
+		if err := validResponse.VisitSetPlayedResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23273,25 +23353,25 @@ func (sh *strictHandler) UpdateWorkUserState(w http.ResponseWriter, r *http.Requ
 	}
 }
 
-// RemoveFromContinue operation middleware
-func (sh *strictHandler) RemoveFromContinue(w http.ResponseWriter, r *http.Request, id ID) {
-	var request RemoveFromContinueRequestObject
+// DismissResumeItem operation middleware
+func (sh *strictHandler) DismissResumeItem(w http.ResponseWriter, r *http.Request, id ID) {
+	var request DismissResumeItemRequestObject
 
 	request.ID = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RemoveFromContinue(ctx, request.(RemoveFromContinueRequestObject))
+		return sh.ssi.DismissResumeItem(ctx, request.(DismissResumeItemRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RemoveFromContinue")
+		handler = middleware(handler, "DismissResumeItem")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RemoveFromContinueResponseObject); ok {
-		if err := validResponse.VisitRemoveFromContinueResponse(w); err != nil {
+	} else if validResponse, ok := response.(DismissResumeItemResponseObject); ok {
+		if err := validResponse.VisitDismissResumeItemResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -23299,13 +23379,13 @@ func (sh *strictHandler) RemoveFromContinue(w http.ResponseWriter, r *http.Reque
 	}
 }
 
-// UpdateWorkTracks operation middleware
-func (sh *strictHandler) UpdateWorkTracks(w http.ResponseWriter, r *http.Request, id ID) {
-	var request UpdateWorkTracksRequestObject
+// UpdateSeriesTrackPreferences operation middleware
+func (sh *strictHandler) UpdateSeriesTrackPreferences(w http.ResponseWriter, r *http.Request, id ID) {
+	var request UpdateSeriesTrackPreferencesRequestObject
 
 	request.ID = id
 
-	var body UpdateWorkTracksJSONRequestBody
+	var body UpdateSeriesTrackPreferencesJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -23313,18 +23393,18 @@ func (sh *strictHandler) UpdateWorkTracks(w http.ResponseWriter, r *http.Request
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateWorkTracks(ctx, request.(UpdateWorkTracksRequestObject))
+		return sh.ssi.UpdateSeriesTrackPreferences(ctx, request.(UpdateSeriesTrackPreferencesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateWorkTracks")
+		handler = middleware(handler, "UpdateSeriesTrackPreferences")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateWorkTracksResponseObject); ok {
-		if err := validResponse.VisitUpdateWorkTracksResponse(w); err != nil {
+	} else if validResponse, ok := response.(UpdateSeriesTrackPreferencesResponseObject); ok {
+		if err := validResponse.VisitUpdateSeriesTrackPreferencesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

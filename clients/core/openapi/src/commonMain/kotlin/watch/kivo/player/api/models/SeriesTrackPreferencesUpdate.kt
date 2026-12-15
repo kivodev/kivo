@@ -23,7 +23,6 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.WorkQuery
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -32,13 +31,18 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param query 
+ * @param audioTrackId An audio track's `id`, or `default`.
+ * @param subtitleTrackId A subtitle track's `id`, `off`, or `default`.
  */
 @Serializable
 
-data class SmartQuery (
+data class SeriesTrackPreferencesUpdate (
 
-    @SerialName(value = "query") @Required val query: WorkQuery
+    /* An audio track's `id`, or `default`. */
+    @SerialName(value = "audioTrackId") val audioTrackId: kotlin.String? = null,
+
+    /* A subtitle track's `id`, `off`, or `default`. */
+    @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null
 
 ) {
 

@@ -43,7 +43,7 @@ import watch.kivo.player.api.models.CollectionSummary
 import watch.kivo.player.api.models.ImageRef
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.MovieInfo
-import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.LinkedTrailer
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.catalog.CreditRole
@@ -149,7 +149,7 @@ private fun BoxScope.CardMark(text: String, alignment: Alignment) {
  * title is under it. [onClick] opens it there.
  */
 @Composable
-fun TrailerCard(trailer: Trailer, width: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun TrailerCard(trailer: LinkedTrailer, width: Dp, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val focus = rememberCardFocus()
     val opens = stringResource(R.string.opens_in_youtube)
     Column(Modifier.width(width).raisedOnFocus()) {

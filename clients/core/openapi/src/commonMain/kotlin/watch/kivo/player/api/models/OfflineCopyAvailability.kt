@@ -23,34 +23,30 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.ImageRef
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * A movie's or series' trailer on YouTube, which a client opens there rather than plays.
+ * 
  *
- * @param id A UUIDv7.
- * @param title 
- * @param url The trailer's page on YouTube.
- * @param image The trailer's thumbnail; absent until the server has fetched it.
+ * @param workId A UUIDv7.
+ * @param versionId A UUIDv7.
+ * @param available False means the app deletes the download.
  */
 @Serializable
 
-data class Trailer (
+data class OfflineCopyAvailability (
 
     /* A UUIDv7. */
-    @SerialName(value = "id") @Required val id: kotlin.String,
+    @SerialName(value = "workId") @Required val workId: kotlin.String,
 
-    @SerialName(value = "title") @Required val title: kotlin.String,
+    /* A UUIDv7. */
+    @SerialName(value = "versionId") @Required val versionId: kotlin.String,
 
-    /* The trailer's page on YouTube. */
-    @SerialName(value = "url") @Required val url: kotlin.String,
-
-    /* The trailer's thumbnail; absent until the server has fetched it. */
-    @SerialName(value = "image") val image: ImageRef? = null
+    /* False means the app deletes the download. */
+    @SerialName(value = "available") @Required val available: kotlin.Boolean
 
 ) {
 

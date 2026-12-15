@@ -1,6 +1,6 @@
 package watch.kivo.player.core.session
 
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.Chapter
 import watch.kivo.player.api.models.CurrentUser
@@ -66,7 +66,7 @@ private val book = WorkDetail(
     versions = emptyList(), extras = emptyList(), collections = emptyList(),
 )
 
-private val capabilities = Capabilities(
+private val capabilities = PlaybackCapabilities(
     video = emptyList(),
     audio = emptyList(),
     subtitles = emptyList(),

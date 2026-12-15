@@ -3,7 +3,7 @@ import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Button as AriaButton, Dialog, DialogTrigger, Separator } from "react-aria-components";
-import type { SettingsUpdate, Task } from "@/api/schemas";
+import type { ServerSettingsUpdate, Task } from "@/api/schemas";
 import { settingsQueries, useUpdateSettings } from "@/api/settings";
 import { taskQueries } from "@/api/tasks";
 import { Button } from "@/components/Button";
@@ -93,7 +93,7 @@ function Schedule({
   const update = useUpdateSettings();
   const hours = useHours();
   const rescans = useRescanOptions(settings.rescanEveryMinutes);
-  const save = (body: SettingsUpdate) => update.mutate({ body });
+  const save = (body: ServerSettingsUpdate) => update.mutate({ body });
   const pending = update.isPending;
   return (
     <DialogTrigger>
@@ -233,7 +233,7 @@ function TaskTable({ tasks, now }: { tasks: Task[]; now: number }) {
  */
 function TaskRow({ task, now }: { task: Task; now: number }) {
   const { taskName } = useAdminLabels();
-  const name = taskName(task);
+  const name = taskName(task.id);
   return (
     <AdminTableRow part="task">
       <AdminCell>

@@ -1,7 +1,7 @@
 package watch.kivo.player.core.downloads
 
 import watch.kivo.player.api.models.DownloadCheck
-import watch.kivo.player.api.models.DownloadRef
+import watch.kivo.player.api.models.OfflineCopyRef
 import watch.kivo.player.api.result
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import watch.kivo.player.core.quietly
@@ -61,7 +61,7 @@ internal class Availability(
         val answers = if (rows.isEmpty()) {
             emptyList()
         } else {
-            s.connection.downloads.checkDownloads(DownloadCheck(rows.map { (row, plan) -> DownloadRef(workId = row.work_id, versionId = plan.versionId) })).result().items
+            s.connection.downloads.checkOfflineCopies(DownloadCheck(rows.map { (row, plan) -> OfflineCopyRef(workId = row.work_id, versionId = plan.versionId) })).result().items
         }
         val gone = rows.filterIndexed { i, _ -> answers.getOrNull(i)?.available == false }
         var removed = 0L

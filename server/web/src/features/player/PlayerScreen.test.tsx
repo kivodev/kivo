@@ -192,7 +192,7 @@ describe("Player", () => {
     const api = serveMockApi();
     Object.assign(dunePlay(api), {
       quality: { mode: "limit", maxBitrateBps: 2_000_000 },
-      limitBps: 4_000_000,
+      bitrateLimitBps: 4_000_000,
     });
     const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
     await playing();
@@ -506,7 +506,7 @@ describe("Player", () => {
     // The new play stays on the play's version, because the track belongs to it.
     expect(plays()[1]).toMatchObject({
       audioTrackId: "audio-fr",
-      rememberTracks: ["audio"],
+      saveForSeries: ["audio"],
       versionId: dunePlay(api).versionId,
       positionMs: resumeMs,
     });
@@ -532,7 +532,9 @@ describe("Player", () => {
     await playing();
     await tracksMenu(user);
     await user.click(await screen.findByRole("menuitemradio", { name: /French/ }));
-    await waitFor(() => expect(heartbeats().at(-1)).toMatchObject({ audioTrackId: "audio-fr" }));
+    await waitFor(() =>
+      expect(heartbeats().at(-1)).toMatchObject({ audioTrackId: "audio-fr", saveForSeries: ["audio"] }),
+    );
     expect(plays()).toHaveLength(1);
     expect(within(await tracksMenu(user)).getByRole("menuitemradio", { name: /French/ })).toBeChecked();
   });
@@ -851,7 +853,7 @@ describe("Player menus", () => {
     await waitFor(() => expect(plays()).toHaveLength(2));
     expect(plays()[1]).toMatchObject({
       dialogueBoost: true,
-      rememberTracks: [],
+      saveForSeries: [],
       versionId: dunePlay(api).versionId,
       positionMs: resumeMs,
     });

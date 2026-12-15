@@ -28,7 +28,7 @@ describe("Admin Users", () => {
         admin: false,
         disabled: false,
         onlyAdmin: false,
-        libraries: { all: false, libraryIds: [mockIds.movies] },
+        libraryAccess: { all: false, libraryIds: [mockIds.movies] },
         limits: {},
         parental: { blockUnrated: false },
         createdAt: "2026-10-01T00:00:00Z",
@@ -50,7 +50,7 @@ describe("Admin Users", () => {
     expect(sent("POST", "/users")[0]?.body).toEqual({
       username: "cara",
       password: "a good password",
-      libraries: { all: false, libraryIds: [mockIds.movies] },
+      libraryAccess: { all: false, libraryIds: [mockIds.movies] },
       limits: {},
     });
   });
@@ -69,8 +69,8 @@ describe("Admin Users", () => {
     expect(link).toHaveValue(new URL("invite/invite-token", document.baseURI).href);
     expect(dialog).toHaveTextContent("Anyone with this link can create one account.");
     expect(dialog).toHaveTextContent("Uses this browser's address.");
-    const body = sent("POST", "/invites")[0]?.body as { libraries: unknown; expiresAt: string };
-    expect(body.libraries).toEqual({ all: true, libraryIds: [] });
+    const body = sent("POST", "/invites")[0]?.body as { libraryAccess: unknown; expiresAt: string };
+    expect(body.libraryAccess).toEqual({ all: true, libraryIds: [] });
     // Seven days by default.
     expect(new Date(body.expiresAt).getTime() - Date.now()).toBeGreaterThan(6.9 * 24 * 3600 * 1000);
   });
@@ -96,7 +96,7 @@ describe("Admin Users", () => {
   it("shows an invite's limits on its line when it has them", async () => {
     serveMockApi((api) => {
       const invite = api.invites[0];
-      if (invite) invite.limits = { maxStreams: 2 };
+      if (invite) invite.limits = { maxConcurrentPlays: 2 };
     });
     renderApp("/admin/users");
     await screen.findByRole("heading", { name: "Pending invites" });
@@ -182,7 +182,7 @@ describe("A user's page", () => {
     const api = serveMockApi();
     const benUser = api.users.find((u) => u.id === ben);
     if (!benUser) throw new Error("no ben");
-    benUser.limits = { maxStreams: 12 };
+    benUser.limits = { maxConcurrentPlays: 12 };
     const { user } = renderApp(`/admin/users/${ben}`);
     expect(await screen.findByRole("button", { name: /Simultaneous streams/ })).toHaveTextContent("12");
     await user.click(screen.getByRole("checkbox", { name: "Movies" }));

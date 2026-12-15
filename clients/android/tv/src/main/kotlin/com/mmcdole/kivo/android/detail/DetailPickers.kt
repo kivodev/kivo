@@ -67,7 +67,7 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
         subtitleSelected = choices.subtitleTrackId,
         searchable = SubtitleSearch.offered(version),
     )
-    val automatic = AutomaticTracks(version.audioTrackId, version.subtitleTrackId ?: SUBTITLES_OFF)
+    val automatic = AutomaticTracks(version.initialAudioTrackId, version.initialSubtitleTrackId ?: SUBTITLES_OFF)
     var open by remember { mutableStateOf<Picker?>(null) }
     val offLabel = stringResource(R.string.off)
     val missingLabel = stringResource(R.string.version_missing)

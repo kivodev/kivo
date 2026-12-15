@@ -1,10 +1,10 @@
 package watch.kivo.player.core.session
 
 import watch.kivo.player.api.models.PlayCreate
-import watch.kivo.player.api.models.PlayFallback
+import watch.kivo.player.api.models.PlayFallbackRequest
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayStop
-import watch.kivo.player.api.models.PlayUpdate
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
@@ -393,11 +393,11 @@ sealed interface PlayerExit {
 private class DownloadPlays(private val opened: CompletableDeferred<OfflinePlay>) : PlaySource {
     override suspend fun start(request: PlayCreate): PlayStarted = opened.await().plays.start(request)
 
-    override suspend fun heartbeat(id: String, heartbeat: PlayUpdate) = opened.await().plays.heartbeat(id, heartbeat)
+    override suspend fun heartbeat(id: String, heartbeat: PlayHeartbeat) = opened.await().plays.heartbeat(id, heartbeat)
 
-    override suspend fun reconnect(id: String, heartbeat: PlayUpdate) = opened.await().plays.reconnect(id, heartbeat)
+    override suspend fun reconnect(id: String, heartbeat: PlayHeartbeat) = opened.await().plays.reconnect(id, heartbeat)
 
     override suspend fun stop(id: String, stop: PlayStop) = opened.await().plays.stop(id, stop)
 
-    override suspend fun fallback(id: String, request: PlayFallback): PlayStarted = opened.await().plays.fallback(id, request)
+    override suspend fun fallback(id: String, request: PlayFallbackRequest): PlayStarted = opened.await().plays.fallback(id, request)
 }

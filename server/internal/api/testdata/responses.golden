@@ -316,27 +316,27 @@ GET /api/v1/works/<id1>
     "played": false
   },
   "year": 1995,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [],
-  "remembersTracks": false,
   "sortTitle": "Heatwave Seeded",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
-      "audioTrackId": "<id14>",
+      "automaticAudioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
-      "defaultAudioTrackId": "<id14>",
       "durationMs": 7200000,
       "id": "<id15>",
+      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -446,11 +446,13 @@ PATCH /api/v1/works/<id1>
     "played": false
   },
   "year": 1996,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "overview",
@@ -458,20 +460,18 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
-  "remembersTracks": false,
   "sortTitle": "Heat",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
-      "audioTrackId": "<id14>",
+      "automaticAudioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
-      "defaultAudioTrackId": "<id14>",
       "durationMs": 7200000,
       "id": "<id15>",
+      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -545,11 +545,13 @@ PATCH /api/v1/works/<id1>
     "played": false
   },
   "year": 1996,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "contentRating",
@@ -558,20 +560,18 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
-  "remembersTracks": false,
   "sortTitle": "Heat",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
-      "audioTrackId": "<id14>",
+      "automaticAudioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
-      "defaultAudioTrackId": "<id14>",
       "durationMs": 7200000,
       "id": "<id15>",
+      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -662,11 +662,13 @@ PATCH /api/v1/works/<id1>
     "played": false
   },
   "year": 1996,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "contentRating",
@@ -675,20 +677,18 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
-  "remembersTracks": false,
   "sortTitle": "Heat",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
-      "audioTrackId": "<id14>",
+      "automaticAudioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
-      "defaultAudioTrackId": "<id14>",
       "durationMs": 7200000,
       "id": "<id15>",
+      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -761,6 +761,7 @@ PATCH /api/v1/works/<id1>
     "played": false
   },
   "year": 1996,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [],
   "externalIds": [],
@@ -768,6 +769,7 @@ PATCH /api/v1/works/<id1>
   "genres": [
     "Crime"
   ],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "contentRating",
@@ -778,22 +780,20 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
-  "remembersTracks": false,
   "sortTitle": "Heat",
   "studios": [
     "Warner"
   ],
-  "tracksRemembered": false,
   "versions": [
     {
-      "audioTrackId": "<id14>",
+      "automaticAudioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
-      "defaultAudioTrackId": "<id14>",
       "durationMs": 7200000,
       "id": "<id15>",
+      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -996,19 +996,19 @@ PATCH /api/v1/works/<id19>
   "userState": {
     "played": false
   },
+  "canSaveSeriesTracks": true,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "episode.airDate"
   ],
-  "remembersTracks": true,
   "sortTitle": "Episode 1",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
       "available": true,
@@ -1075,6 +1075,7 @@ PATCH /api/v1/works/<id5>
     "played": false
   },
   "year": 2011,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [
     {
@@ -1097,6 +1098,7 @@ PATCH /api/v1/works/<id5>
   ],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "book.asin",
@@ -1107,12 +1109,10 @@ PATCH /api/v1/works/<id5>
     "book.series",
     "book.subtitle"
   ],
-  "remembersTracks": false,
   "sortTitle": "Leviathan Wakes",
   "studios": [
     "Orbit"
   ],
-  "tracksRemembered": false,
   "versions": [
     {
       "available": true,
@@ -1177,6 +1177,7 @@ PATCH /api/v1/works/<id5>
     "played": false
   },
   "year": 2011,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [
     {
@@ -1199,6 +1200,7 @@ PATCH /api/v1/works/<id5>
   ],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "book.asin",
@@ -1209,10 +1211,8 @@ PATCH /api/v1/works/<id5>
     "book.series",
     "book.subtitle"
   ],
-  "remembersTracks": false,
   "sortTitle": "Leviathan Wakes",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
       "available": true,
@@ -1307,7 +1307,7 @@ PATCH /api/v1/works/<id1>/user-state
 }
 
 
-PATCH /api/v1/works/<id1>/user-state
+POST /api/v1/works/<id1>/offline-progress
 400
 {
   "code": "invalidRequest",
@@ -1329,7 +1329,7 @@ PATCH /api/v1/works/<id1>/user-state
 }
 
 
-PATCH /api/v1/works/<id1>/user-state
+POST /api/v1/works/<id1>/offline-progress
 400
 {
   "code": "invalidRequest",
@@ -1417,19 +1417,19 @@ PATCH /api/v1/works/<id19>/user-state/tracks
   "userState": {
     "played": false
   },
+  "canSaveSeriesTracks": true,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": true,
   "listIds": [],
   "lockedFields": [
     "episode.airDate"
   ],
-  "remembersTracks": true,
   "sortTitle": "Episode 1",
   "studios": [],
-  "tracksRemembered": true,
   "versions": [
     {
       "available": true,
@@ -1478,19 +1478,19 @@ PATCH /api/v1/works/<id19>/user-state/tracks
   "userState": {
     "played": false
   },
+  "canSaveSeriesTracks": true,
   "collections": [],
   "credits": [],
   "externalIds": [],
   "extras": [],
   "genres": [],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "episode.airDate"
   ],
-  "remembersTracks": true,
   "sortTitle": "Episode 1",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
       "available": true,
@@ -1700,6 +1700,7 @@ POST /api/v1/works/<id5>/match
     "played": false
   },
   "year": 2011,
+  "canSaveSeriesTracks": false,
   "collections": [],
   "credits": [
     {
@@ -1724,6 +1725,7 @@ POST /api/v1/works/<id5>/match
   "genres": [
     "Science Fiction"
   ],
+  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "book.asin",
@@ -1735,10 +1737,8 @@ POST /api/v1/works/<id5>/match
     "book.subtitle",
     "genres"
   ],
-  "remembersTracks": false,
   "sortTitle": "Leviathan Wakes",
   "studios": [],
-  "tracksRemembered": false,
   "versions": [
     {
       "available": true,
@@ -2206,7 +2206,7 @@ GET /api/v1/libraries/<id2>
 }
 
 
-GET /api/v1/work-fields/genre/values?library=<id2>
+GET /api/v1/work-fields/genre/values?libraryId=<id2>
 200
 {
   "items": [
@@ -2218,7 +2218,7 @@ GET /api/v1/work-fields/genre/values?library=<id2>
 }
 
 
-GET /api/v1/work-fields/year/values?library=<id2>
+GET /api/v1/work-fields/year/values?libraryId=<id2>
 200
 {
   "items": [
@@ -2230,14 +2230,14 @@ GET /api/v1/work-fields/year/values?library=<id2>
 }
 
 
-GET /api/v1/work-fields/contentRating/values?library=<id2>
+GET /api/v1/work-fields/contentRating/values?libraryId=<id2>
 200
 {
   "items": []
 }
 
 
-GET /api/v1/work-fields/resolution/values?library=<id2>
+GET /api/v1/work-fields/resolution/values?libraryId=<id2>
 200
 {
   "items": [
@@ -2249,14 +2249,14 @@ GET /api/v1/work-fields/resolution/values?library=<id2>
 }
 
 
-GET /api/v1/work-fields/dynamicRange/values?library=<id2>
+GET /api/v1/work-fields/dynamicRange/values?libraryId=<id2>
 200
 {
   "items": []
 }
 
 
-GET /api/v1/work-fields/narrator/values?library=<id6>
+GET /api/v1/work-fields/narrator/values?libraryId=<id6>
 200
 {
   "items": [
@@ -2268,7 +2268,7 @@ GET /api/v1/work-fields/narrator/values?library=<id6>
 }
 
 
-GET /api/v1/work-fields/genre/values?library=<id2>
+GET /api/v1/work-fields/genre/values?libraryId=<id2>
 404
 {
   "code": "notFound",
@@ -2442,22 +2442,22 @@ GET /api/v1/tasks
 {
   "onDemand": [
     {
-      "count": 2,
-      "id": "refresh-metadata",
+      "itemCount": 2,
       "progress": {
         "done": 0,
         "total": 0
       },
-      "stoppable": true
+      "stoppable": true,
+      "taskId": "refresh-metadata"
     },
     {
-      "count": 1,
-      "id": "library-changes",
+      "itemCount": 1,
       "progress": {
         "done": 0,
         "total": 0
       },
-      "stoppable": false
+      "stoppable": false,
+      "taskId": "library-changes"
     }
   ],
   "scheduled": [

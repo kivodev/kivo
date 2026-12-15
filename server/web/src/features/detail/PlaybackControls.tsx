@@ -3,7 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import { subtitlesOff } from "@/api/playback";
 import type { WorkDetail } from "@/api/schemas";
-import { useChooseTracks } from "@/api/works";
+import { useUpdateSeriesTrackPreferences } from "@/api/works";
 import { Button, buttonClass } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Select } from "@/components/Select";
@@ -132,8 +132,8 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
     setSearch({ ...search, [key]: id === automaticTrack ? undefined : id });
   // An episode keeps a track chosen for its show, so the next play of any
   // episode starts with it. Otherwise the choice is for the next play only.
-  const keeps = work.remembersTracks === true && version !== undefined;
-  const choose = useChooseTracks();
+  const keeps = work.canSaveSeriesTracks === true && version !== undefined;
+  const choose = useUpdateSeriesTrackPreferences();
   const pick = (key: "audio" | "subtitle", id: string) => {
     if (!keeps) return pickTrack(key, id);
     const value = id === automaticTrack ? "default" : id;
@@ -149,7 +149,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
       },
     );
   };
-  const remembered = keeps && work.tracksRemembered === true;
+  const remembered = keeps && work.hasSavedSeriesTracks === true;
   const [searching, setSearching] = useState(false);
   const fileId = version?.parts[0]?.fileId;
   // Subtitle search's results are a web-only list for now, so the TV build
@@ -158,7 +158,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
   const audio = {
     kind: "audio",
     tracks: tracks.filter((tr) => tr.type === "audio"),
-    automatic: keeps ? version.defaultAudioTrackId : version?.audioTrackId,
+    automatic: keeps ? version.automaticAudioTrackId : version?.initialAudioTrackId,
     remembered,
     resets: keeps,
   } as const;
@@ -166,7 +166,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
     kind: "subtitle",
     tracks: tracks.filter((tr) => tr.type === "subtitle"),
     offId: subtitlesOff,
-    automatic: (keeps ? version.defaultSubtitleTrackId : version?.subtitleTrackId) ?? subtitlesOff,
+    automatic: (keeps ? version.automaticSubtitleTrackId : version?.initialSubtitleTrackId) ?? subtitlesOff,
     remembered,
     resets: keeps,
     extra: canSearch ? [{ id: searchSubtitles, label: t`Search subtitles…` }] : [],
@@ -195,7 +195,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
           <TrackPicker
             {...audio}
             chip={chips}
-            selected={selected("audio", version?.audioTrackId ?? "", audio.automatic)}
+            selected={selected("audio", version?.initialAudioTrackId ?? "", audio.automatic)}
             onChange={(id) => pick("audio", id)}
           />
         </TvFocusable>
@@ -205,7 +205,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
           <TrackPicker
             {...subtitle}
             chip={chips}
-            selected={selected("subtitle", version?.subtitleTrackId ?? subtitlesOff, subtitle.automatic)}
+            selected={selected("subtitle", version?.initialSubtitleTrackId ?? subtitlesOff, subtitle.automatic)}
             onChange={(id) => (id === searchSubtitles ? setSearching(true) : pick("subtitle", id))}
           />
         </TvFocusable>

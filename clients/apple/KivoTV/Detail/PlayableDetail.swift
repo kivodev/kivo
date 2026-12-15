@@ -137,13 +137,13 @@ private struct TrackChoices: View {
             kind: .audio,
             tracks: version?.tracks.filter { $0.type == .audio } ?? [],
             selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) }),
-            automatic: version?.audioTrackId
+            automatic: version?.initialAudioTrackId
         )
         let subtitles = TrackPicker(
             kind: .subtitles,
             tracks: version?.tracks.filter { $0.type == .subtitle } ?? [],
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
-            automatic: version?.subtitleTrackId ?? SUBTITLES_OFF,
+            automatic: version?.initialSubtitleTrackId ?? SUBTITLES_OFF,
             search: SubtitleSearch.shared.offered(version: version) ? search : nil
         )
         if work.versions.count > 1 {

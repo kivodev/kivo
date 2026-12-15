@@ -12,12 +12,12 @@ import (
 	"github.com/mmcdole/kivo/internal/tasks"
 )
 
-func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestObject) (gen.ListTasksResponseObject, error) {
+func (h *libraryHandlers) GetTaskOverview(ctx context.Context, _ gen.GetTaskOverviewRequestObject) (gen.GetTaskOverviewResponseObject, error) {
 	all, err := h.tasks.Tasks(ctx, scan.TaskScanLibraries)
 	if err != nil {
 		return nil, err
 	}
-	out := gen.TaskList{Scheduled: []gen.Task{}, OnDemand: []gen.TaskActivity{}}
+	out := gen.TaskOverview{Scheduled: []gen.Task{}, OnDemand: []gen.TaskRequestGroup{}}
 	for _, t := range all {
 		if t.Section() != tasks.SectionOnDemand {
 			out.Scheduled = append(out.Scheduled, task(t))
@@ -27,7 +27,7 @@ func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestO
 			return nil, err
 		}
 		for _, r := range t.Requests {
-			activity := gen.TaskActivity{ID: gen.TaskName(t.Name), Count: r.Count, Stoppable: !t.Unstoppable,
+			activity := gen.TaskRequestGroup{TaskID: gen.TaskID(t.Name), ItemCount: r.Count, Stoppable: !t.Unstoppable,
 				Progress: gen.TaskProgress{Step: optAs[gen.TaskStep](r.Step), Done: r.Done, Total: r.Total}}
 			if t.Name == scan.TaskScanLibraries {
 				activity.LibraryID = &r.Item
@@ -36,7 +36,7 @@ func (h *libraryHandlers) ListTasks(ctx context.Context, _ gen.ListTasksRequestO
 			out.OnDemand = append(out.OnDemand, activity)
 		}
 	}
-	return gen.ListTasks200JSONResponse(out), nil
+	return gen.GetTaskOverview200JSONResponse(out), nil
 }
 
 // Keep scan rows stable between updates and resolve all library names in one read.
@@ -55,14 +55,14 @@ func (h *libraryHandlers) scanNames(ctx context.Context, t tasks.Status) (map[id
 // task puts a task on the wire.
 func task(t tasks.Status) gen.Task {
 	out := gen.Task{
-		ID: gen.TaskName(t.Name), Section: gen.TaskSection(t.Section()), Nightly: t.Schedule.IsNightly(), PendingCount: t.PendingCount,
+		ID: gen.TaskID(t.Name), Section: gen.TaskSection(t.Section()), Nightly: t.Schedule.IsNightly(), PendingCount: t.PendingCount,
 		Running: t.Running, Stoppable: t.Running && !t.Unstoppable,
 	}
 	if items, ok := t.Work.(tasks.Items); ok && items.Failed != nil {
 		out.FailedCount = ptr(t.Failures)
 	}
 	if t.Last != nil {
-		out.LastRun = &gen.TaskRun{FinishedAt: t.Last.At.UTC(), Summary: opt(t.Last.Summary), Error: opt(t.Last.Error)}
+		out.LastRun = &gen.TaskRunSummary{FinishedAt: t.Last.At.UTC(), Summary: opt(t.Last.Summary), Error: opt(t.Last.Error)}
 	}
 	if t.Every > 0 {
 		out.EveryMinutes = ptr(int(t.Every / time.Minute))
@@ -77,24 +77,25 @@ func task(t tasks.Status) gen.Task {
 }
 
 func (h *libraryHandlers) RunTask(ctx context.Context, req gen.RunTaskRequestObject) (gen.RunTaskResponseObject, error) {
-	if err := h.tasks.Start(ctx, req.Task); err != nil {
+	if err := h.tasks.Start(ctx, string(req.ID)); err != nil {
 		return nil, err
 	}
 	return gen.RunTask204Response{}, nil
 }
 
 func (h *libraryHandlers) StopTask(ctx context.Context, req gen.StopTaskRequestObject) (gen.StopTaskResponseObject, error) {
+	taskID := string(req.ID)
 	var err error
 	switch {
 	case req.Params.LibraryID != nil:
-		if req.Task != scan.TaskScanLibraries || req.Params.Scope != gen.StopTaskParamsScopeRequests {
+		if taskID != scan.TaskScanLibraries || req.Params.Scope != gen.StopTaskParamsScopeRequests {
 			return nil, invalid("libraryId requires a requested scan", field("libraryId", "invalid"))
 		}
-		err = h.tasks.StopRequests(req.Task, *req.Params.LibraryID)
+		err = h.tasks.StopRequests(taskID, *req.Params.LibraryID)
 	case req.Params.Scope == gen.StopTaskParamsScopeRequests:
-		err = h.tasks.StopRequests(req.Task)
+		err = h.tasks.StopRequests(taskID)
 	case req.Params.Scope == gen.StopTaskParamsScopeRun:
-		err = h.tasks.StopRun(ctx, req.Task)
+		err = h.tasks.StopRun(ctx, taskID)
 	default:
 		return nil, invalid("unknown stop scope", field("scope", "invalid"))
 	}
@@ -105,7 +106,7 @@ func (h *libraryHandlers) StopTask(ctx context.Context, req gen.StopTaskRequestO
 }
 
 func (h *libraryHandlers) ListTaskFailures(ctx context.Context, req gen.ListTaskFailuresRequestObject) (gen.ListTaskFailuresResponseObject, error) {
-	failed, err := h.tasks.Failed(ctx, req.Task)
+	failed, err := h.tasks.Failed(ctx, string(req.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -124,13 +125,13 @@ func (h *libraryHandlers) ListTaskFailures(ctx context.Context, req gen.ListTask
 	return gen.ListTaskFailures200JSONResponse(out), nil
 }
 
-func (h *libraryHandlers) RetryTask(ctx context.Context, req gen.RetryTaskRequestObject) (gen.RetryTaskResponseObject, error) {
+func (h *libraryHandlers) RetryFailedItems(ctx context.Context, req gen.RetryFailedItemsRequestObject) (gen.RetryFailedItemsResponseObject, error) {
 	var items []id.ID
 	if req.Body != nil {
 		items = deref(req.Body.ItemIds)
 	}
-	if err := h.tasks.Retry(ctx, req.Task, items...); err != nil {
+	if err := h.tasks.Retry(ctx, string(req.ID), items...); err != nil {
 		return nil, err
 	}
-	return gen.RetryTask204Response{}, nil
+	return gen.RetryFailedItems204Response{}, nil
 }

@@ -81,7 +81,7 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
         )
         Picker.Audio -> PickerSheet(
             stringResource(R.string.mobile_audio),
-            listOf(Choice(null, stringResource(R.string.mobile_automatic_named, audioName(version.audioTrackId).orEmpty()))) +
+            listOf(Choice(null, stringResource(R.string.mobile_automatic_named, audioName(version.initialAudioTrackId).orEmpty()))) +
                 audio.map { Choice(it.id, it.pickerName.name, it.pickerName.note) },
             choices.audioTrackId,
             onPick = model.page::chooseAudio,
@@ -89,7 +89,7 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
         )
         Picker.Subtitles -> PickerSheet(
             stringResource(R.string.mobile_subtitles),
-            listOf(Choice(null, stringResource(R.string.mobile_automatic_named, subtitleName(version.subtitleTrackId ?: SUBTITLES_OFF).orEmpty())), Choice(SUBTITLES_OFF, off)) +
+            listOf(Choice(null, stringResource(R.string.mobile_automatic_named, subtitleName(version.initialSubtitleTrackId ?: SUBTITLES_OFF).orEmpty())), Choice(SUBTITLES_OFF, off)) +
                 subtitles.map { Choice(it.id, it.pickerName.name, it.pickerName.note) },
             choices.subtitleTrackId,
             onPick = model.page::chooseSubtitle,

@@ -54,19 +54,19 @@ func libraryRef(l query.Library) *gen.LibraryRef {
 	return &gen.LibraryRef{ID: l.ID, Name: l.Name, Kind: gen.LibraryKind(l.Kind)}
 }
 
-func (h *personalHandlers) ListHomeRows(ctx context.Context, _ gen.ListHomeRowsRequestObject) (gen.ListHomeRowsResponseObject, error) {
+func (h *personalHandlers) GetHomeLayout(ctx context.Context, _ gen.GetHomeLayoutRequestObject) (gen.GetHomeLayoutResponseObject, error) {
 	rows, err := h.homeRowInfos(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListHomeRows200JSONResponse(rows), nil
+	return gen.GetHomeLayout200JSONResponse(rows), nil
 }
 
-func (h *personalHandlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHomeRowsRequestObject) (gen.UpdateHomeRowsResponseObject, error) {
+func (h *personalHandlers) UpdateHomeLayout(ctx context.Context, req gen.UpdateHomeLayoutRequestObject) (gen.UpdateHomeLayoutResponseObject, error) {
 	v := callerOf(ctx).viewer
 	changes := make([]userstate.HomeRow, len(req.Body.Items))
 	for i, c := range req.Body.Items {
-		changes[i] = userstate.HomeRow{ID: c.ID, Shown: c.Shown}
+		changes[i] = userstate.HomeRow{ID: c.RowID, Shown: c.Shown}
 	}
 	if err := h.userstate.SetHomeRows(ctx, v, changes); err != nil {
 		return nil, err
@@ -75,10 +75,10 @@ func (h *personalHandlers) UpdateHomeRows(ctx context.Context, req gen.UpdateHom
 	if err != nil {
 		return nil, err
 	}
-	return gen.UpdateHomeRows200JSONResponse(infos), nil
+	return gen.UpdateHomeLayout200JSONResponse(infos), nil
 }
 
-func (h *personalHandlers) ResetHomeRows(ctx context.Context, _ gen.ResetHomeRowsRequestObject) (gen.ResetHomeRowsResponseObject, error) {
+func (h *personalHandlers) ResetHomeLayout(ctx context.Context, _ gen.ResetHomeLayoutRequestObject) (gen.ResetHomeLayoutResponseObject, error) {
 	v := callerOf(ctx).viewer
 	if err := h.userstate.ResetHomeRows(ctx, v); err != nil {
 		return nil, err
@@ -87,19 +87,19 @@ func (h *personalHandlers) ResetHomeRows(ctx context.Context, _ gen.ResetHomeRow
 	if err != nil {
 		return nil, err
 	}
-	return gen.ResetHomeRows200JSONResponse(infos), nil
+	return gen.ResetHomeLayout200JSONResponse(infos), nil
 }
 
 // homeRowInfos reads the caller's Home layout.
-func (h *personalHandlers) homeRowInfos(ctx context.Context) (gen.HomeRowInfoList, error) {
+func (h *personalHandlers) homeRowInfos(ctx context.Context) (gen.HomeLayout, error) {
 	rows, err := h.query.HomeRows(ctx, callerOf(ctx).viewer)
 	if err != nil {
-		return gen.HomeRowInfoList{}, err
+		return gen.HomeLayout{}, err
 	}
-	return gen.HomeRowInfoList{Items: each(rows, homeRowInfo)}, nil
+	return gen.HomeLayout{Items: each(rows, homeRowInfo)}, nil
 }
 
 // homeRowInfo converts a row of the layout.
-func homeRowInfo(r query.HomeRowInfo) gen.HomeRowInfo {
-	return gen.HomeRowInfo{ID: r.ID, Kind: gen.HomeRowKind(r.Kind), Shown: r.Shown, Library: libraryRef(r.Library), List: listRef(r.List), Broken: opt(r.Broken())}
+func homeRowInfo(r query.HomeRowInfo) gen.HomeLayoutRow {
+	return gen.HomeLayoutRow{ID: r.ID, Kind: gen.HomeRowKind(r.Kind), Shown: r.Shown, Library: libraryRef(r.Library), List: listRef(r.List), Broken: opt(r.Broken())}
 }

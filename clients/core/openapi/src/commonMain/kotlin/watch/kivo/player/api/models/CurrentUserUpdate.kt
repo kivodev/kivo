@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.LibraryChoice
+import watch.kivo.player.api.models.LibraryLayoutItem
 import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 
 import kotlinx.serialization.*
@@ -34,7 +34,7 @@ import kotlinx.serialization.encoding.*
  * 
  *
  * @param playback 
- * @param libraries The sidebar's libraries, in the order the user wants them, each pinned or not; it replaces the last order. A library left out is pinned after the listed ones, A to Z by name, as every library is until the user sets this. Home doesn't follow it. 
+ * @param libraryLayout Replaces the user's library order and pins. Omitted libraries are pinned and follow the listed libraries in alphabetical order. An empty array restores the default. Home has its own layout. 
  */
 @Serializable
 
@@ -42,8 +42,8 @@ data class CurrentUserUpdate (
 
     @SerialName(value = "playback") val playback: PlaybackPreferencesUpdate? = null,
 
-    /* The sidebar's libraries, in the order the user wants them, each pinned or not; it replaces the last order. A library left out is pinned after the listed ones, A to Z by name, as every library is until the user sets this. Home doesn't follow it.  */
-    @SerialName(value = "libraries") val libraries: kotlin.collections.List<LibraryChoice>? = null
+    /* Replaces the user's library order and pins. Omitted libraries are pinned and follow the listed libraries in alphabetical order. An empty array restores the default. Home has its own layout.  */
+    @SerialName(value = "libraryLayout") val libraryLayout: kotlin.collections.List<LibraryLayoutItem>? = null
 
 ) {
 

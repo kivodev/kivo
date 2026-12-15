@@ -18,7 +18,7 @@ struct PlaybackSettingsView: View {
                 AccountHeading()
             }
             Section {
-                Toggle(String(localized: "Remember choices per show"), isOn: save.binding(playback.rememberTracks) { remember in
+                Toggle(String(localized: "Remember choices per show"), isOn: save.binding(playback.rememberSeriesTracks) { remember in
                     try await server.session.account.setRememberTracks(remember: remember)
                 })
             } footer: {

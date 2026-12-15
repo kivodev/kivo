@@ -12,9 +12,9 @@ import com.mmcdole.kivo.android.mobile.home.shownKinds
 import com.mmcdole.kivo.android.settings.moved
 import com.mmcdole.kivo.android.settings.movedRow
 import watch.kivo.player.api.models.HomeRowChange
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 import watch.kivo.player.api.models.Library
-import watch.kivo.player.api.models.LibraryChoice
+import watch.kivo.player.api.models.LibraryLayoutItem
 import watch.kivo.player.api.models.SubtitleMode
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.Load
@@ -307,7 +307,7 @@ class ChangePasswordViewModel(private val session: KivoSession) : ViewModel() {
 
 data class HomeSettingsUiState(
     /** Every row of Home, in order, shown or not. */
-    val rows: List<HomeRowInfo> = emptyList(),
+    val rows: List<HomeLayoutRow> = emptyList(),
     /** Why the rows couldn't be read, if they couldn't. */
     val rowsFailure: String? = null,
     val failure: String? = null,
@@ -361,7 +361,7 @@ class HomeSettingsViewModel(private val session: KivoSession) : ViewModel() {
         send(again)
     }
 
-    private fun changeRows(transform: (List<HomeRowInfo>) -> List<HomeRowInfo>) {
+    private fun changeRows(transform: (List<HomeLayoutRow>) -> List<HomeLayoutRow>) {
         val after = transform(state.value.rows)
         mutableState.update { it.copy(rows = after) }
         send { session.home.setRows(after.map { HomeRowChange(it.id, it.shown) }).problemOrNull() }
@@ -432,7 +432,7 @@ class LibrariesSettingsViewModel(private val session: KivoSession) : ViewModel()
     private fun change(transform: (List<Library>) -> List<Library>) {
         val after = transform(state.value.libraries)
         mutableState.update { it.copy(libraries = after) }
-        send { session.account.setLibraries(after.map { LibraryChoice(it.id, it.pinned) }).problemOrNull() }
+        send { session.account.setLibraryLayout(after.map { LibraryLayoutItem(it.id, it.pinned) }).problemOrNull() }
     }
 
     private fun send(call: suspend () -> RequestProblem?) {

@@ -1,7 +1,7 @@
 import { queryOptions, useQueryClient } from "@tanstack/react-query";
 import { $api, apiBaseUrl, client } from "./client";
 import { apiPaths, pathKey } from "./paths";
-import type { PlayCreate, PlayFallback, PlayStarted, PlayUpdate, PreviewManifest } from "./schemas";
+import type { PlayCreate, PlayFallbackRequest, PlayHeartbeat, PlayStarted, PreviewManifest } from "./schemas";
 
 // Plays. The player drives these imperatively, from media events and timers
 // rather than from renders. So they are plain calls on the shared client
@@ -16,7 +16,7 @@ export async function startPlay(body: PlayCreate): Promise<PlayStarted> {
 }
 
 /** The heartbeat. It reports the position, which also keeps the play alive. */
-export async function updatePlay(id: string, body: PlayUpdate): Promise<void> {
+export async function sendPlayHeartbeat(id: string, body: PlayHeartbeat): Promise<void> {
   const { error } = await client.PATCH("/api/v1/plays/{id}", { params: { path: { id } }, body });
   if (error) throw error;
 }
@@ -30,7 +30,7 @@ export async function updatePlay(id: string, body: PlayUpdate): Promise<void> {
 export async function stopPlay(
   id: string,
   positionMs: number,
-  { keepalive = false, failure }: { keepalive?: boolean; failure?: Pick<PlayFallback, "code" | "detail"> } = {},
+  { keepalive = false, failure }: { keepalive?: boolean; failure?: Pick<PlayFallbackRequest, "code" | "detail"> } = {},
 ): Promise<void> {
   const { error } = await client.POST("/api/v1/plays/{id}/stop", {
     params: { path: { id } },
@@ -44,7 +44,7 @@ export async function stopPlay(
  * Report a playback failure. The server ends the play and returns a new
  * play that transcodes everything.
  */
-export async function fallbackPlay(id: string, body: PlayFallback): Promise<PlayStarted> {
+export async function retryPlayWithTranscoding(id: string, body: PlayFallbackRequest): Promise<PlayStarted> {
   const { data, error } = await client.POST("/api/v1/plays/{id}/fallback", {
     params: { path: { id } },
     body,

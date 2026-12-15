@@ -95,7 +95,7 @@ export type CastStatus = {
   /** The receiver's play's tracks, as `PlayStarted.tracks` gives them. */
   tracks: PlayTrack[];
   quality: QualityRequest | undefined;
-  limitBps: number | undefined;
+  bitrateLimitBps: number | undefined;
   dialogueBoost: DialogueBoost | undefined;
   audioTrackId: string | undefined;
   /** The subtitle showing, or `off`. Absent when there is no play. */
@@ -138,7 +138,7 @@ export function castStatus(data: unknown): CastStatus | undefined {
     versionId,
     tracks: Array.isArray(s.tracks) ? (s.tracks as PlayTrack[]) : [],
     quality: obj(s.quality) as QualityRequest | undefined,
-    limitBps: typeof s.limitBps === "number" ? s.limitBps : undefined,
+    bitrateLimitBps: typeof s.limitBps === "number" ? s.limitBps : undefined,
     dialogueBoost: obj(s.dialogueBoost) as DialogueBoost | undefined,
     audioTrackId: str(s.audioTrackId),
     subtitleTrackId: str(s.subtitleTrackId) ?? (versionId ? "off" : undefined),

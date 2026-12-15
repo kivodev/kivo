@@ -101,7 +101,7 @@ const nothing = "empty";
  */
 function Shelf({ list, autoFocus }: { list: WorkList; autoFocus: boolean }) {
   const link = { to: "/lists/$listId", params: { listId: list.id } } as const;
-  const works = list.items ?? [];
+  const works = list.previewWorks ?? [];
   const items: readonly (WorkSummary | typeof nothing)[] = works.length > 0 ? works : [nothing];
   // Only a manual list's works can be taken off it.
   const manual = list.kind === "manual" ? list : undefined;

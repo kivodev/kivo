@@ -31,15 +31,14 @@ openapi.yaml:
     - '#/components/schemas/WorkUpdate/properties/series/properties/ordering/description'
     # A track's ID, off, or default.
     - '#/components/schemas/PlayCreate/properties/subtitleTrackId/description'
-    - '#/components/schemas/PlayUpdate/properties/subtitleTrackId/description'
+    - '#/components/schemas/PlayHeartbeat/properties/subtitleTrackId/description'
     - '#/components/schemas/PlayTrack/properties/trackId/description'
     - '#/components/schemas/DownloadCreate/properties/subtitleTrackId/description'
     - '#/components/schemas/DownloadEstimateItem/properties/subtitleTrackId/description'
-    - '#/components/schemas/TracksUpdate/properties/audioTrackId/description'
-    - '#/components/schemas/TracksUpdate/properties/subtitleTrackId/description'
+    - '#/components/schemas/SeriesTrackPreferencesUpdate/properties/audioTrackId/description'
+    - '#/components/schemas/SeriesTrackPreferencesUpdate/properties/subtitleTrackId/description'
     # Not strings: the values named are other fields'.
     - '#/components/schemas/Problem/properties/retryAfterSeconds/description'
-    - '#/components/schemas/UserStateUpdate/properties/positionMs/description'
   operation-4xx-response:
     # Neither takes input or credentials, so neither refuses a request.
     - '#/paths/~1healthz/get/responses'

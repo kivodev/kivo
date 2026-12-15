@@ -15,19 +15,8 @@ import (
 	"github.com/mmcdole/kivo/internal/userstate/dbq"
 )
 
-// Change is a user's own edit of their state for a work. A nil field is
-// left as it is.
-type Change struct {
-	// Played marks the work played or unplayed by hand. For a series or
-	// season it marks every episode under it. Either way the position goes
-	// back to the start.
-	Played *bool
-	// Offline is a position played from a download, outside any play.
-	Offline *Offline
-}
-
 // Offline is a position a user reached in a download while the server
-// couldn't be reached. Update writes it to each of the version's works
+// couldn't be reached. ReportOffline writes it to each of the version's works
 // whose state is older than At, so the latest play wins whichever client it
 // was on. It is written the same way as a play's progress. It finishes a
 // work at the played threshold, which for a book means 5 minutes or less
@@ -38,39 +27,42 @@ type Offline struct {
 	At       time.Time     // when the client reached the position
 }
 
-// Update applies a change to the Viewer's user's state for a work the
-// Viewer can see. It makes one write, then notifies the user's clients of
-// the works it changed. An offline position for a version that doesn't
-// belong to the work returns catalog.ErrNotFound.
-func (s *Service) Update(ctx context.Context, v users.Viewer, work id.ID, c Change) error {
+// SetPlayed marks a work or all episodes under a series or season by hand.
+// Both marks clear the resume position.
+func (s *Service) SetPlayed(ctx context.Context, v users.Viewer, work id.ID, played bool) error {
 	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
 		return err
 	}
 	user := v.User()
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		named := []id.ID{work}
-		if o := c.Offline; o != nil {
-			off, err := s.saveOffline(ctx, tx, user, work, *o)
-			if err != nil {
-				return err
-			}
-			named = append(named, off...)
+		works, err := q.Episodes(ctx, work)
+		if err != nil {
+			return err
 		}
 		at := time.Now().UnixMilli()
-		if c.Played != nil {
-			works, err := q.Episodes(ctx, work)
-			if err != nil {
+		for _, w := range works {
+			if err := q.SetPlayed(ctx, dbq.SetPlayedParams{UserID: user, WorkID: w, Played: played, At: at}); err != nil {
 				return err
 			}
-			for _, w := range works {
-				if err := q.SetPlayed(ctx, dbq.SetPlayedParams{UserID: user, WorkID: w, Played: *c.Played, At: at}); err != nil {
-					return err
-				}
-			}
-			named = append(named, works...)
 		}
-		s.changed(tx, user, distinct(named)...)
+		s.changed(tx, user, distinct(append([]id.ID{work}, works...))...)
+		return nil
+	})
+}
+
+// ReportOffline accepts a download's position only for works covered by its version.
+func (s *Service) ReportOffline(ctx context.Context, v users.Viewer, work id.ID, o Offline) error {
+	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
+		return err
+	}
+	user := v.User()
+	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		works, err := s.saveOffline(ctx, tx, user, work, o)
+		if err != nil {
+			return err
+		}
+		s.changed(tx, user, works...)
 		return nil
 	})
 }

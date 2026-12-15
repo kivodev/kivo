@@ -23,6 +23,7 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.HomeRowChange
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -31,18 +32,14 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param workIds The works to move, in the order they are to be in.
- * @param after The work they go just after; without it they go first.
+ * @param items The rows, in the order wanted, each shown or hidden.
  */
 @Serializable
 
-data class ListMove (
+data class HomeLayoutUpdate (
 
-    /* The works to move, in the order they are to be in. */
-    @SerialName(value = "workIds") @Required val workIds: kotlin.collections.List<kotlin.String>,
-
-    /* The work they go just after; without it they go first. */
-    @SerialName(value = "after") val after: kotlin.String? = null
+    /* The rows, in the order wanted, each shown or hidden. */
+    @SerialName(value = "items") @Required val items: kotlin.collections.List<HomeRowChange>
 
 ) {
 

@@ -36,7 +36,7 @@ export function useRunNotices(tasks: Task[]) {
         continue;
       }
       started.delete(task.id);
-      const name = taskName(task);
+      const name = taskName(task.id);
       toast(
         last.error
           ? { title: t`${name} failed`, detail: last.error, tone: "danger" }

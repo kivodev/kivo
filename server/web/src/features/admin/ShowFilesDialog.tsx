@@ -73,7 +73,7 @@ function FileRow({ file }: { file: MediaFile }) {
     formatSize(file.sizeBytes),
     file.bitrateBps ? formatBitrate(file.bitrateBps) : undefined,
     file.durationMs !== undefined ? formatRuntime(file.durationMs) : undefined,
-    file.status === "gone" ? t`Missing` : undefined,
+    file.status === "missing" ? t`Missing` : undefined,
   ].filter((x) => x !== undefined);
   return (
     <li className="flex flex-col gap-1 rounded-md bg-surface px-3 py-2">

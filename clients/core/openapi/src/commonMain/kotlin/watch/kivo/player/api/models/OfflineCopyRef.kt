@@ -23,22 +23,26 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.WorkList
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * 
+ * A download an app keeps.
  *
- * @param items 
+ * @param workId A UUIDv7.
+ * @param versionId A UUIDv7.
  */
 @Serializable
 
-data class WorkListList (
+data class OfflineCopyRef (
 
-    @SerialName(value = "items") @Required val items: kotlin.collections.List<WorkList>
+    /* A UUIDv7. */
+    @SerialName(value = "workId") @Required val workId: kotlin.String,
+
+    /* A UUIDv7. */
+    @SerialName(value = "versionId") @Required val versionId: kotlin.String
 
 ) {
 

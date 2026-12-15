@@ -27,26 +27,27 @@ import watch.kivo.player.api.models.BookSeries
 import watch.kivo.player.api.models.Collection
 import watch.kivo.player.api.models.ContentRatingList
 import watch.kivo.player.api.models.Home
-import watch.kivo.player.api.models.HomeRowInfoList
-import watch.kivo.player.api.models.HomeRowsUpdate
+import watch.kivo.player.api.models.HomeLayout
+import watch.kivo.player.api.models.HomeLayoutUpdate
 import watch.kivo.player.api.models.ListCreate
-import watch.kivo.player.api.models.ListMove
+import watch.kivo.player.api.models.ListReorder
 import watch.kivo.player.api.models.ListUpdate
 import watch.kivo.player.api.models.ListWorkAdd
+import watch.kivo.player.api.models.OfflineProgress
 import watch.kivo.player.api.models.Person
+import watch.kivo.player.api.models.PlayedUpdate
 import watch.kivo.player.api.models.Problem
 import watch.kivo.player.api.models.SearchResults
-import watch.kivo.player.api.models.TracksUpdate
-import watch.kivo.player.api.models.UserState
-import watch.kivo.player.api.models.UserStateUpdate
+import watch.kivo.player.api.models.SeriesTrackPreferencesUpdate
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkFieldList
 import watch.kivo.player.api.models.WorkFieldValueList
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.WorkQueryRequest
 import watch.kivo.player.api.models.WorkSummaryList
 import watch.kivo.player.api.models.WorkSummaryPage
+import watch.kivo.player.api.models.WorkUserState
 
 import watch.kivo.player.api.infrastructure.*
 import io.ktor.client.HttpClient
@@ -84,7 +85,7 @@ open class WorksApi : ApiClient {
      * @param listWorkAdd 
      * @return void
      */
-    open suspend fun addListWork(id: kotlin.String, listWorkAdd: ListWorkAdd): HttpResponse<Unit> {
+    open suspend fun addWorkToList(id: kotlin.String, listWorkAdd: ListWorkAdd): HttpResponse<Unit> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -162,6 +163,38 @@ open class WorksApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.DELETE,
             "/api/v1/lists/{id}".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Dismiss a work from Continue Watching or Continue Listening
+     * Takes the work out of the caller&#39;s Continue Watching or Continue Listening row on Home. The position and played state are kept. An episode or season takes its series out. The work comes back the next time the caller plays it, or for a series any of its episodes. 
+     * @param id 
+     * @return void
+     */
+    open suspend fun dismissResumeItem(id: kotlin.String): HttpResponse<Unit> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/v1/works/{id}/user-state/dismiss".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,
@@ -276,6 +309,38 @@ open class WorksApi : ApiClient {
 
 
     /**
+     * Get the Home layout
+     * Every row of the user&#39;s Home, in order, shown or not, including rows with no works. For the Home &amp; Libraries editor. 
+     * @return HomeLayout
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getHomeLayout(): HttpResponse<HomeLayout> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/v1/home/rows",
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
      * Get a list
      * 
      * @param id 
@@ -343,7 +408,7 @@ open class WorksApi : ApiClient {
 
     /**
      * Get work
-     * Backs a work&#39;s detail page. Versions in libraries the user can&#39;t see are left out. 
+     * Returns the work and its versions in libraries the caller can access. 
      * @param id 
      * @return WorkDetail
      */
@@ -409,86 +474,13 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * List Home rows
-     * Every row of the user&#39;s Home, in order, shown or not, including rows with no works. For the Home &amp; Libraries editor. 
-     * @return HomeRowInfoList
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listHomeRows(): HttpResponse<HomeRowInfoList> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/home/rows",
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
-     * List a list&#39;s works
-     * A list&#39;s works the user sees: a manual list&#39;s in its &#x60;sort&#x60;, or in the &#x60;sort&#x60; asked for, a smart list&#39;s as its rules select them. With &#x60;kind&#x60;, only those kinds. A smart list whose rules no longer run is empty. A grid, paged by &#x60;offset&#x60;, with &#x60;total&#x60; on the first page (offset 0) only. 
-     * @param id 
-     * @param kind Only these kinds. (optional)
-     * @param sort Lists a manual list&#39;s works in this order, whatever its own &#x60;sort&#x60;: &#x60;custom&#x60; is what a screen that moves them shows. A smart list ignores it.  (optional)
-     * @param offset How many items to skip from the start. (optional)
-     * @param limit Page size. The default and the most a page holds depend on the listing. (optional)
-     * @return WorkSummaryPage
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun listListWorks(id: kotlin.String, kind: kotlin.collections.List<watch.kivo.player.api.models.WorkKind>? = null, sort: watch.kivo.player.api.models.ListSort? = null, offset: kotlin.Int? = null, limit: kotlin.Int? = null): HttpResponse<WorkSummaryPage> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        kind?.apply { localVariableQuery["kind"] = toMultiValue(this, "multi") }
-        sort?.apply { localVariableQuery["sort"] = listOf("$sort") }
-        offset?.apply { localVariableQuery["offset"] = listOf("$offset") }
-        limit?.apply { localVariableQuery["limit"] = listOf("$limit") }
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.GET,
-            "/api/v1/lists/{id}/works".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * List the user&#39;s lists
      * The user&#39;s lists, Watchlist first, then by name.
-     * @param previews Fill each list&#39;s &#x60;items&#x60; and count each smart list by running its rules; without it a smart list&#39;s &#x60;workCount&#x60; is omitted. (optional)
-     * @return WorkListList
+     * @param previews Fill each list&#39;s &#x60;previewWorks&#x60; and count each smart list by running its rules; without it a smart list&#39;s &#x60;workCount&#x60; is omitted. (optional)
+     * @return WorkLists
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun listLists(previews: kotlin.Boolean? = null): HttpResponse<WorkListList> {
+    open suspend fun listLists(previews: kotlin.Boolean? = null): HttpResponse<WorkLists> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -550,15 +542,15 @@ open class WorksApi : ApiClient {
 
     /**
      * List a field&#39;s values
-     * The values the caller can see for a field, for building a rule: those matching &#x60;q&#x60;, or with &#x60;ids&#x60; those values&#39; names, at most 100 of them. A malformed ID in &#x60;ids&#x60; is &#x60;400&#x60;. A field with no values to choose from returns none.  With &#x60;library&#x60;, they are every value the library&#39;s top-level items the caller can see have, which is what its grid&#39;s filters offer: &#x60;genre&#x60; by name, &#x60;year&#x60; oldest first (it has values only with &#x60;library&#x60;), &#x60;contentRating&#x60; in the order &#x60;listContentRatings&#x60; gives for the library&#39;s country and then any others youngest first, &#x60;resolution&#x60; largest first, &#x60;dynamicRange&#x60; with &#x60;hdr&#x60; first, and &#x60;narrator&#x60; by name. A library the caller can&#39;t see is &#x60;404&#x60;. &#x60;library&#x60; and &#x60;inList&#x60; have the same values with it as without. 
+     * The values the caller can see for a field, for building a rule: those matching &#x60;q&#x60;, or with &#x60;ids&#x60; those values&#39; names, at most 100 of them. A malformed ID in &#x60;ids&#x60; is &#x60;400&#x60;. A field with no values to choose from returns none.  With &#x60;libraryId&#x60;, they are every value the library&#39;s top-level items the caller can see have, which is what its grid&#39;s filters offer: &#x60;genre&#x60; by name, &#x60;year&#x60; oldest first (it has values only with &#x60;libraryId&#x60;), &#x60;contentRating&#x60; in the order &#x60;listContentRatings&#x60; gives for the library&#39;s country and then any others youngest first, &#x60;resolution&#x60; largest first, &#x60;dynamicRange&#x60; with &#x60;hdr&#x60; first, and &#x60;narrator&#x60; by name. A library the caller can&#39;t see is &#x60;404&#x60;. &#x60;library&#x60; and &#x60;inList&#x60; have the same values with it as without. 
      * @param `field` 
      * @param q  (optional)
-     * @param library Only the values of this library&#39;s top-level items. (optional)
+     * @param libraryId Only the values of this library&#39;s top-level items. (optional)
      * @param ids  (optional)
      * @return WorkFieldValueList
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun listWorkFieldValues(`field`: kotlin.String, q: kotlin.String? = null, library: kotlin.String? = null, ids: kotlin.collections.List<kotlin.String>? = null): HttpResponse<WorkFieldValueList> {
+    open suspend fun listWorkFieldValues(`field`: kotlin.String, q: kotlin.String? = null, libraryId: kotlin.String? = null, ids: kotlin.collections.List<kotlin.String>? = null): HttpResponse<WorkFieldValueList> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -567,7 +559,7 @@ open class WorksApi : ApiClient {
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
         q?.apply { localVariableQuery["q"] = listOf("$q") }
-        library?.apply { localVariableQuery["library"] = listOf("$library") }
+        libraryId?.apply { localVariableQuery["libraryId"] = listOf("$libraryId") }
         ids?.apply { localVariableQuery["ids"] = toMultiValue(this, "multi") }
         val localVariableHeaders = mutableMapOf<String, String>()
 
@@ -620,17 +612,58 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Move works in a list&#39;s custom order
-     * Puts &#x60;workIds&#x60;, in the order given, just after the work &#x60;after&#x60; in a manual list&#39;s custom order, or first without &#x60;after&#x60;, and sets the list&#39;s &#x60;sort&#x60; to &#x60;custom&#x60;. A work that isn&#39;t in the list is skipped, so repeating a move changes nothing. &#x60;after&#x60; must be in the list and not among &#x60;workIds&#x60;: &#x60;400&#x60; otherwise. A smart list&#39;s rules order it: &#x60;409&#x60; with code &#x60;conflict&#x60;. A &#x60;listsChanged&#x60; event tells the user&#39;s clients. 
+     * List works in a list
+     * A list&#39;s works the user sees: a manual list&#39;s in its &#x60;sort&#x60;, or in the &#x60;sort&#x60; asked for, a smart list&#39;s as its rules select them. With &#x60;kind&#x60;, only those kinds. A smart list whose rules no longer run is empty. A grid, paged by &#x60;offset&#x60;, with &#x60;total&#x60; on the first page (offset 0) only. 
      * @param id 
-     * @param listMove 
-     * @return void
+     * @param kind Only these kinds. (optional)
+     * @param sort Overrides the sort order for a manual list. Use &#x60;custom&#x60; for the order set by the user. Smart lists ignore this parameter.  (optional)
+     * @param offset How many items to skip from the start. (optional)
+     * @param limit Page size. The default and the most a page holds depend on the listing. (optional)
+     * @return WorkSummaryPage
      */
-    open suspend fun moveListWorks(id: kotlin.String, listMove: ListMove): HttpResponse<Unit> {
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun listWorksInList(id: kotlin.String, kind: kotlin.collections.List<watch.kivo.player.api.models.WorkKind>? = null, sort: watch.kivo.player.api.models.ListSort? = null, offset: kotlin.Int? = null, limit: kotlin.Int? = null): HttpResponse<WorkSummaryPage> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
-        val localVariableBody = listMove
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        kind?.apply { localVariableQuery["kind"] = toMultiValue(this, "multi") }
+        sort?.apply { localVariableQuery["sort"] = listOf("$sort") }
+        offset?.apply { localVariableQuery["offset"] = listOf("$offset") }
+        limit?.apply { localVariableQuery["limit"] = listOf("$limit") }
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/v1/lists/{id}/works".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Move works in a list&#39;s custom order
+     * Puts &#x60;workIds&#x60;, in the order given, just after the work &#x60;afterWorkId&#x60; in a manual list&#39;s custom order, or first without &#x60;afterWorkId&#x60;, and sets the list&#39;s &#x60;sort&#x60; to &#x60;custom&#x60;. A work that isn&#39;t in the list is skipped, so repeating a move changes nothing. &#x60;afterWorkId&#x60; must be in the list and not among &#x60;workIds&#x60;: &#x60;400&#x60; otherwise. A smart list&#39;s rules order it: &#x60;409&#x60; with code &#x60;conflict&#x60;. A &#x60;listsChanged&#x60; event tells the user&#39;s clients. 
+     * @param id 
+     * @param listReorder 
+     * @return void
+     */
+    open suspend fun moveWorksInList(id: kotlin.String, listReorder: ListReorder): HttpResponse<Unit> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = listReorder
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
         val localVariableHeaders = mutableMapOf<String, String>()
@@ -654,7 +687,7 @@ open class WorksApi : ApiClient {
 
     /**
      * Run a work query
-     * Runs a &#x60;WorkQuery&#x60; once, as the caller: their library access and parental limits apply to every query. A grid, paged by &#x60;offset&#x60;, with &#x60;total&#x60; on the first page (offset 0) only; &#x60;maxWorks&#x60; caps it. An invalid query is &#x60;400&#x60; with &#x60;invalidRequest&#x60;, and &#x60;errors&#x60; holds a JSON pointer per problem, such as &#x60;/query/where/groups/0/rules/2/op&#x60;.  With &#x60;library&#x60;, the query is read in that library alone, which is how a library&#39;s grid is read: the query&#39;s kind is the library&#39;s top-level one (&#x60;movie&#x60; in a movies library, &#x60;series&#x60; in a shows library, &#x60;video&#x60; in a videos library, &#x60;book&#x60; in an audiobooks library), its rules are the grid&#39;s filters and its sort the grid&#39;s order. The first page then also has &#x60;letters&#x60; when the query sorts by &#x60;title&#x60; first, A to Z, or has no sort. A library the caller can&#39;t see is &#x60;404&#x60;. 
+     * Runs a &#x60;WorkQuery&#x60; once, as the caller: their library access and parental limits apply to every query. A grid, paged by &#x60;offset&#x60;, with &#x60;total&#x60; on the first page (offset 0) only; &#x60;maxWorks&#x60; caps it. An invalid query is &#x60;400&#x60; with &#x60;invalidRequest&#x60;, and &#x60;errors&#x60; holds a JSON pointer per problem, such as &#x60;/query/where/groups/0/rules/2/op&#x60;.  With &#x60;libraryId&#x60;, the query is read in that library alone, which is how a library&#39;s grid is read: the query&#39;s kind is the library&#39;s top-level one (&#x60;movie&#x60; in a movies library, &#x60;series&#x60; in a shows library, &#x60;video&#x60; in a videos library, &#x60;book&#x60; in an audiobooks library), its rules are the grid&#39;s filters and its sort the grid&#39;s order. The first page then also has &#x60;letters&#x60; when the query sorts by &#x60;title&#x60; first, A to Z, or has no sort. A library the caller can&#39;t see is &#x60;404&#x60;. 
      * @param workQueryRequest 
      * @return WorkSummaryPage
      */
@@ -686,45 +719,13 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Remove from Continue Watching
-     * Takes the work out of the caller&#39;s Continue Watching or Continue Listening row on Home. The position and played state are kept. An episode or season takes its series out. The work comes back the next time the caller plays it, or for a series any of its episodes. 
-     * @param id 
-     * @return void
-     */
-    open suspend fun removeFromContinue(id: kotlin.String): HttpResponse<Unit> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = 
-            io.ktor.client.utils.EmptyContent
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.POST,
-            "/api/v1/works/{id}/user-state/remove-from-continue".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return request(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-    /**
      * Remove a work from a list
      * A smart list&#39;s works come from its rules: &#x60;409&#x60; with code &#x60;conflict&#x60;. A &#x60;listsChanged&#x60; event tells the user&#39;s clients. 
      * @param id 
      * @param workId 
      * @return void
      */
-    open suspend fun removeListWork(id: kotlin.String, workId: kotlin.String): HttpResponse<Unit> {
+    open suspend fun removeWorkFromList(id: kotlin.String, workId: kotlin.String): HttpResponse<Unit> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -751,12 +752,46 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Reset the Home layout
-     * Forgets the user&#39;s order and hidden rows, so Home returns to the default order with every built-in row shown. Lists remain, off Home, except Watchlist. A &#x60;homeChanged&#x60; event tells the user&#39;s clients. 
-     * @return HomeRowInfoList
+     * Report progress from an offline copy
+     * &#x60;positionMs&#x60;, &#x60;playedAt&#x60; and &#x60;versionId&#x60; report where a download was played to with no server contact, from the app&#39;s progress outbox. The position is applied only when &#x60;playedAt&#x60; is newer than the work&#39;s last update, so the latest play wins wherever it was; an older one is ignored. Then the usual rules apply: a video is finished at the played threshold, a book with 5 minutes or less left, and the play shows in watch history. A version that isn&#39;t the work&#39;s is &#x60;404&#x60;. 
+     * @param id 
+     * @param offlineProgress 
+     * @return WorkUserState
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun resetHomeRows(): HttpResponse<HomeRowInfoList> {
+    open suspend fun reportOfflineProgress(id: kotlin.String, offlineProgress: OfflineProgress): HttpResponse<WorkUserState> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = offlineProgress
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.POST,
+            "/api/v1/works/{id}/offline-progress".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Reset the Home layout
+     * Forgets the user&#39;s order and hidden rows, so Home returns to the default order with every built-in row shown. Lists remain, off Home, except Watchlist. A &#x60;homeChanged&#x60; event tells the user&#39;s clients. 
+     * @return HomeLayout
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun resetHomeLayout(): HttpResponse<HomeLayout> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -783,14 +818,14 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Search works
+     * Search the catalog
      * Searches works, people and collections across the libraries the user sees. Matches words: runs of letters and digits, without case or diacritics, so \&quot;spider man\&quot; finds Spider-Man. Every word must match a whole word, except the last, which matches the start of one, as the query is typed. A query with no words finds nothing. Works match by their titles, alternative titles or the people credited on them, and come best first: a title that is the query (a leading \&quot;The\&quot;, \&quot;A\&quot; or \&quot;An\&quot; ignored), then one starting with it, one holding it as a phrase, one holding its words, then alternative titles, then people only; within each, the most voted first. Clients group them by kind. People match by name, ranked the same way, then by credits, and collections by name, ranked the same way; a collection is found when the profile sees one of its root works. There&#39;s no fuzzy matching, and text without spaces between words, such as Japanese, matches only from its start. &#x60;limit&#x60; applies to works, people and collections each. 
      * @param q 
      * @param limit Page size. The default and the most a page holds depend on the listing. (optional)
      * @return SearchResults
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun searchWorks(q: kotlin.String, limit: kotlin.Int? = null): HttpResponse<SearchResults> {
+    open suspend fun searchCatalog(q: kotlin.String, limit: kotlin.Int? = null): HttpResponse<SearchResults> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -819,17 +854,51 @@ open class WorksApi : ApiClient {
 
 
     /**
-     * Change the Home layout
-     * Places the listed rows first, in the order given. A row left out keeps whether it&#39;s shown and follows the listed rows. A well-formed &#x60;id&#x60; of a row that no longer exists is ignored; a malformed or repeated &#x60;id&#x60; is &#x60;400&#x60;. A Home once changed here is arranged: a new library&#39;s Recently Added row joins the end shown, and a row of a new built-in kind joins off. A &#x60;homeChanged&#x60; event tells the user&#39;s clients. 
-     * @param homeRowsUpdate 
-     * @return HomeRowInfoList
+     * Mark a work played or unplayed
+     * Clears the resume position. Marking a series or season applies to each episode. 
+     * @param id 
+     * @param playedUpdate 
+     * @return WorkUserState
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun updateHomeRows(homeRowsUpdate: HomeRowsUpdate): HttpResponse<HomeRowInfoList> {
+    open suspend fun setPlayed(id: kotlin.String, playedUpdate: PlayedUpdate): HttpResponse<WorkUserState> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
-        val localVariableBody = homeRowsUpdate
+        val localVariableBody = playedUpdate
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.PATCH,
+            "/api/v1/works/{id}/user-state".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return jsonRequest(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+
+    /**
+     * Change the Home layout
+     * Places the listed rows first, in the order given. A row left out keeps whether it&#39;s shown and follows the listed rows. A well-formed &#x60;rowId&#x60; of a row that no longer exists is ignored; a malformed or repeated &#x60;rowId&#x60; is &#x60;400&#x60;. A Home once changed here is arranged: a new library&#39;s Recently Added row joins the end shown, and a row of a new built-in kind joins off. A &#x60;homeChanged&#x60; event tells the user&#39;s clients. 
+     * @param homeLayoutUpdate 
+     * @return HomeLayout
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun updateHomeLayout(homeLayoutUpdate: HomeLayoutUpdate): HttpResponse<HomeLayout> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = homeLayoutUpdate
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
         val localVariableHeaders = mutableMapOf<String, String>()
@@ -887,17 +956,17 @@ open class WorksApi : ApiClient {
 
     /**
      * Choose tracks for a series
-     * Sets the caller&#39;s audio and subtitle choice for an episode&#39;s series, which every episode&#39;s play then starts with when its request chooses no tracks, as choosing tracks for a play does (&#x60;remembersTracks&#x60;). The choice is kept by language and kind, so it applies to every version and file. A track must be one of the episode&#39;s versions&#39; (&#x60;400&#x60; otherwise). &#x60;default&#x60; forgets that part of the choice, so plays go back to the caller&#39;s preferences for it; forgetting both forgets the series&#39; choice. A part not sent stays as it is. A work that isn&#39;t an episode is &#x60;404&#x60;, and &#x60;409&#x60; when the caller&#39;s &#x60;rememberTracks&#x60; is off. 
+     * Sets the caller&#39;s audio and subtitle choice for an episode&#39;s series, which every episode&#39;s play then starts with when its request chooses no tracks. A play can also save an explicit choice with &#x60;saveForSeries&#x60;. The choice is kept by language and kind, so it applies to every version and file. A track must be one of the episode&#39;s versions&#39; (&#x60;400&#x60; otherwise). &#x60;default&#x60; forgets that part of the choice, so plays go back to the caller&#39;s preferences for it; forgetting both forgets the series&#39; choice. A part not sent stays as it is. A work that isn&#39;t an episode is &#x60;404&#x60;, and &#x60;409&#x60; when the caller&#39;s &#x60;rememberSeriesTracks&#x60; is off. 
      * @param id 
-     * @param tracksUpdate 
+     * @param seriesTrackPreferencesUpdate 
      * @return WorkDetail
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun updateWorkTracks(id: kotlin.String, tracksUpdate: TracksUpdate): HttpResponse<WorkDetail> {
+    open suspend fun updateSeriesTrackPreferences(id: kotlin.String, seriesTrackPreferencesUpdate: SeriesTrackPreferencesUpdate): HttpResponse<WorkDetail> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
-        val localVariableBody = tracksUpdate
+        val localVariableBody = seriesTrackPreferencesUpdate
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
         val localVariableHeaders = mutableMapOf<String, String>()
@@ -905,40 +974,6 @@ open class WorksApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.PATCH,
             "/api/v1/works/{id}/user-state/tracks".replace("{" + "id" + "}", "$id"),
-            query = localVariableQuery,
-            headers = localVariableHeaders,
-            requiresAuthentication = true,
-        )
-
-        return jsonRequest(
-            localVariableConfig,
-            localVariableBody,
-            localVariableAuthNames
-        ).wrap()
-    }
-
-
-
-    /**
-     * Update user state
-     * Marks a work played or unplayed, or reports an offline position. For the caller. Marking a series or season played or unplayed applies to each of its episodes; marking unplayed clears the resume position.  &#x60;positionMs&#x60;, &#x60;playedAt&#x60; and &#x60;versionId&#x60; report where a download was played to with no server contact, from the app&#39;s progress outbox. The position is applied only when &#x60;playedAt&#x60; is newer than the work&#39;s last update, so the latest play wins wherever it was; an older one is ignored. Then the usual rules apply: a video is finished at the played threshold, a book with 5 minutes or less left, and the play shows in watch history. A version that isn&#39;t the work&#39;s is &#x60;404&#x60;. 
-     * @param id 
-     * @param userStateUpdate 
-     * @return UserState
-     */
-    @Suppress("UNCHECKED_CAST")
-    open suspend fun updateWorkUserState(id: kotlin.String, userStateUpdate: UserStateUpdate): HttpResponse<UserState> {
-
-        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
-
-        val localVariableBody = userStateUpdate
-
-        val localVariableQuery = mutableMapOf<String, List<String>>()
-        val localVariableHeaders = mutableMapOf<String, String>()
-
-        val localVariableConfig = RequestConfig<kotlin.Any?>(
-            RequestMethod.PATCH,
-            "/api/v1/works/{id}/user-state".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

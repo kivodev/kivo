@@ -48,14 +48,13 @@ type Heartbeat struct {
 	Subtitle *id.ID
 	// Audio is an audio track the client switched to inside the file. It's
 	// nil when the client plays the play's own.
-	Audio *id.ID
+	Audio         *id.ID
+	SaveForSeries []string
 }
 
 // Heartbeat writes the play's position and keeps the play and its job
 // alive. If the position fails to write, the heartbeat fails but the play
-// keeps playing, and the next heartbeat writes it. A subtitle or an audio
-// track the client switched to is remembered for an episode's series, the
-// same as one chosen in a start request.
+// keeps playing, and the next heartbeat writes it. Only explicit picks persist.
 func (s *Service) Heartbeat(ctx context.Context, p auth.Caller, sid id.ID, h Heartbeat) error {
 	pl, dormant, err := s.owned(p, sid)
 	if err != nil {
@@ -78,14 +77,14 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		s.mu.Unlock()
 		return ErrNoPlay // the play ended after owned returned it
 	}
-	var pick mediaplan.TrackPick
-	if h.Subtitle != nil && *h.Subtitle != pl.subtitle && pl.OffersSubtitle(*h.Subtitle) {
-		pl.subtitle, pick.Subtitle = *h.Subtitle, h.Subtitle
+	// A periodic report can arrive before the explicit pick for the same track.
+	var audio, subtitle *id.ID
+	if h.Subtitle != nil && pl.OffersSubtitle(*h.Subtitle) {
+		pl.subtitle, subtitle = *h.Subtitle, h.Subtitle
 	}
-	if h.Audio != nil && *h.Audio != pl.audio && pl.OffersAudio(*h.Audio) {
-		pl.audio, pick.Audio = *h.Audio, h.Audio
+	if h.Audio != nil && pl.OffersAudio(*h.Audio) {
+		pl.audio, audio = *h.Audio, h.Audio
 	}
-	switched := pick.Audio != nil || pick.Subtitle != nil
 	switch h.State {
 	case StatePlaying, StatePaused, StateBuffering, StateEnded:
 		pl.state = h.State
@@ -104,7 +103,8 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		slog.DebugContext(ctx, "playback: seek", "work", pl.Work, "client", pl.client, "summary", pl.Decision.Summary(),
 			"first_frame", h.SeekToFirstFrame.Round(time.Millisecond))
 	}
-	if switched {
+	pick := seriesPick(h.SaveForSeries, audio, subtitle)
+	if pick.Audio != nil || pick.Subtitle != nil {
 		s.deps.Planner.RememberSwitch(ctx, pl.Plan, pl.user, pick)
 	}
 	s.notify()

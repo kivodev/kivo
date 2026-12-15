@@ -10,12 +10,12 @@ import (
 	"github.com/mmcdole/kivo/internal/metadata"
 )
 
-func (h *catalogHandlers) ListWorkArtwork(ctx context.Context, req gen.ListWorkArtworkRequestObject) (gen.ListWorkArtworkResponseObject, error) {
+func (h *catalogHandlers) ListArtworkChoices(ctx context.Context, req gen.ListArtworkChoicesRequestObject) (gen.ListArtworkChoicesResponseObject, error) {
 	all, err := h.metadata.Artwork(ctx, callerOf(ctx).viewer, req.ID, string(deref(req.Params.Type)))
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListWorkArtwork200JSONResponse{Items: each(all, artwork)}, nil
+	return gen.ListArtworkChoices200JSONResponse{Items: each(all, artwork)}, nil
 }
 
 func (h *catalogHandlers) UploadWorkArtwork(ctx context.Context, req gen.UploadWorkArtworkRequestObject) (gen.UploadWorkArtworkResponseObject, error) {

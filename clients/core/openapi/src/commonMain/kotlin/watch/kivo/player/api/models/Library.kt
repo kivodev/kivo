@@ -35,7 +35,7 @@ import kotlinx.serialization.encoding.*
  *
  * @param id A UUIDv7.
  * @param name 
- * @param pinned Pinned by the user: shown in its sidebar. Every library is until the user chooses; search finds works in every library either way. 
+ * @param pinned Pinned for quick access by default. Unpinning a library does not affect access or search results. 
  * @param kind 
  * @param workCount Top-level works the user can see.
  * @param folders 
@@ -58,7 +58,7 @@ data class Library (
 
     @SerialName(value = "name") @Required val name: kotlin.String,
 
-    /* Pinned by the user: shown in its sidebar. Every library is until the user chooses; search finds works in every library either way.  */
+    /* Pinned for quick access by default. Unpinning a library does not affect access or search results.  */
     @SerialName(value = "pinned") @Required val pinned: kotlin.Boolean,
 
     @SerialName(value = "kind") @Required val kind: watch.kivo.player.api.models.LibraryKind,

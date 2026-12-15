@@ -42,7 +42,7 @@ import kotlinx.serialization.encoding.*
  */
 @Serializable
 
-data class HomeRowInfo (
+data class HomeLayoutRow (
 
     /* As `HomeRow.id`. */
     @SerialName(value = "id") @Required val id: kotlin.String,

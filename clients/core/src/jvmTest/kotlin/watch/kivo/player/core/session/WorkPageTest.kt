@@ -5,12 +5,12 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.SeasonInfo
 import watch.kivo.player.api.models.SeriesInfo
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryList
 import watch.kivo.player.core.Load
@@ -419,7 +419,7 @@ class WorkPageTest {
         assertFalse(page.until { it.myListId == "my" }.onMyList)
 
         // A mark the server made, then the live event it sends.
-        reads.pages["m1"] = detail("m1", WorkKind.Movie, "Charade").copy(listIds = listOf("my"), userState = UserState(played = true))
+        reads.pages["m1"] = detail("m1", WorkKind.Movie, "Charade").copy(listIds = listOf("my"), userState = WorkUserState(played = true))
         reads.changed()
 
         val marked = page.until { it.onMyList }
@@ -476,7 +476,7 @@ class WorkPageTest {
         h.servers.on("home.test", "GET", "/api/v1/works/show/children") { json(WorkSummaryList.serializer(), WorkSummaryList(listOf(season1, season2))) }
         h.servers.on("home.test", "GET", "/api/v1/works/s2/children") { json(WorkSummaryList.serializer(), WorkSummaryList(listOf(episode("e3", 2, "s2")))) }
         h.servers.on("home.test", "GET", "/api/v1/lists") {
-            json(WorkListList.serializer(), WorkListList(listOf(WorkList("my", "Watchlist", ListKind.Manual, builtIn = true, workCount = 0))))
+            json(WorkLists.serializer(), WorkLists(listOf(WorkList("my", "Watchlist", ListKind.Manual, builtIn = true, workCount = 0))))
         }
         h.device.signedInTo("server-1")
         val session = h.core.restore(home)
@@ -527,7 +527,7 @@ class WorkPageTest {
             json(WorkSummaryList.serializer(), WorkSummaryList(listOf(season1)))
         }
         h.servers.on("home.test", "GET", "/api/v1/works/s1/children") {
-            val row = first.copy(userState = UserState(played = finished))
+            val row = first.copy(userState = WorkUserState(played = finished))
             json(WorkSummaryList.serializer(), WorkSummaryList(listOf(row, next)))
         }
         h.device.signedInTo("server-1")

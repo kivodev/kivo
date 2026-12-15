@@ -23,29 +23,26 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.FieldError
+import watch.kivo.player.api.models.WorkQuery
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * 
+ * A smart list's rules. A list whose rules no longer run has `errors` pointing at what's wrong, returns an empty page and is off Home. 
  *
- * @param positionMs 
- * @param code What failed.
- * @param detail The player's own error text, for the server log.
+ * @param query 
+ * @param errors 
  */
 @Serializable
 
-data class PlayFallback (
+data class SmartListRules (
 
-    @SerialName(value = "positionMs") @Required val positionMs: kotlin.Int,
+    @SerialName(value = "query") @Required val query: WorkQuery,
 
-    /* What failed. */
-    @SerialName(value = "code") @Required val code: kotlin.String,
-
-    /* The player's own error text, for the server log. */
-    @SerialName(value = "detail") val detail: kotlin.String? = null
+    @SerialName(value = "errors") val errors: kotlin.collections.List<FieldError>? = null
 
 ) {
 

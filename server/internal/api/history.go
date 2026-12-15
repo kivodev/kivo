@@ -7,7 +7,7 @@ import (
 	"github.com/mmcdole/kivo/internal/query"
 )
 
-func (h *personalHandlers) ListCurrentUserPlayEvents(ctx context.Context, req gen.ListCurrentUserPlayEventsRequestObject) (gen.ListCurrentUserPlayEventsResponseObject, error) {
+func (h *personalHandlers) ListCurrentUserPlaybackHistory(ctx context.Context, req gen.ListCurrentUserPlaybackHistoryRequestObject) (gen.ListCurrentUserPlaybackHistoryResponseObject, error) {
 	pg, err := pagingOf(req.Params.After, req.Params.Limit)
 	if err != nil {
 		return nil, err
@@ -17,10 +17,10 @@ func (h *personalHandlers) ListCurrentUserPlayEvents(ctx context.Context, req ge
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListCurrentUserPlayEvents200JSONResponse(playEventFeed(p)), nil
+	return gen.ListCurrentUserPlaybackHistory200JSONResponse(playEventFeed(p)), nil
 }
 
-func (h *personalHandlers) ListPlayEvents(ctx context.Context, req gen.ListPlayEventsRequestObject) (gen.ListPlayEventsResponseObject, error) {
+func (h *personalHandlers) ListPlaybackHistory(ctx context.Context, req gen.ListPlaybackHistoryRequestObject) (gen.ListPlaybackHistoryResponseObject, error) {
 	pg, err := pagingOf(req.Params.After, req.Params.Limit)
 	if err != nil {
 		return nil, err
@@ -29,13 +29,13 @@ func (h *personalHandlers) ListPlayEvents(ctx context.Context, req gen.ListPlayE
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListPlayEvents200JSONResponse(playEventFeed(p)), nil
+	return gen.ListPlaybackHistory200JSONResponse(playEventFeed(p)), nil
 }
 
-func playEventFeed(p query.Page[query.PlayEvent]) gen.PlayEventFeed {
-	out := gen.PlayEventFeed{Items: []gen.PlayEvent{}, Next: opt(string(p.Next))}
+func playEventFeed(p query.Page[query.PlayEvent]) gen.PlaybackHistoryFeed {
+	out := gen.PlaybackHistoryFeed{Items: []gen.PlaybackHistoryEntry{}, Next: opt(string(p.Next))}
 	for _, e := range p.Items {
-		out.Items = append(out.Items, gen.PlayEvent{
+		out.Items = append(out.Items, gen.PlaybackHistoryEntry{
 			ID: e.ID, Work: summary(e.Work), UserID: e.User, Username: e.Username,
 			StartedAt: e.Started, PositionMs: ms(e.Position), Completed: e.Completed,
 		})

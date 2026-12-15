@@ -9,7 +9,7 @@ import com.mmcdole.kivo.android.mobile.reply
 import com.mmcdole.kivo.android.settings.ScreenSettingsStore
 import com.mmcdole.kivo.android.settings.SubtitleSize
 import com.mmcdole.kivo.android.settings.movedRow
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 import watch.kivo.player.api.models.CurrentUser
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.Library
@@ -52,9 +52,9 @@ class SettingsViewModelsTest : CoreTest() {
         server.on("PATCH", "/api/v1/users/me") { request ->
             val body = request.text()
             sent += body
-            if (body.contains("\"libraries\"")) {
+            if (body.contains("\"libraryLayout\"")) {
                 val byId = libraries.associateBy { it.id }
-                val updated = Regex("""\{"id":"([^"]+)","pinned":(true|false)\}""").findAll(body).mapNotNull { match ->
+                val updated = Regex("""\{"libraryId":"([^"]+)","pinned":(true|false)\}""").findAll(body).mapNotNull { match ->
                     byId[match.groupValues[1]]?.copy(pinned = match.groupValues[2].toBoolean())
                 }.toList()
                 if (updated.isNotEmpty()) libraries = updated
@@ -139,14 +139,14 @@ class SettingsViewModelsTest : CoreTest() {
         waitFor { sent.size == 2 }
         val state = model.state.value
         assertEquals(listOf("l2", "l1"), state.libraries.map { it.id })
-        assertTrue(sent.last().contains("""[{"id":"l2","pinned":true},{"id":"l1","pinned":true}]"""), sent.last())
+        assertTrue(sent.last().contains("""[{"libraryId":"l2","pinned":true},{"libraryId":"l1","pinned":true}]"""), sent.last())
     }
 
     @Test
     fun movingAHomeRowPassesOverKindsThePhoneDoesntList() {
-        val watching = HomeRowInfo("continueWatching", HomeRowKind.ContinueWatching, true)
-        val unknown = HomeRowInfo("later", HomeRowKind.Unknown, true)
-        val recent = HomeRowInfo("recentlyAdded:a", HomeRowKind.RecentlyAdded, true)
+        val watching = HomeLayoutRow("continueWatching", HomeRowKind.ContinueWatching, true)
+        val unknown = HomeLayoutRow("later", HomeRowKind.Unknown, true)
+        val recent = HomeLayoutRow("recentlyAdded:a", HomeRowKind.RecentlyAdded, true)
         val all = listOf(watching, unknown, recent)
 
         assertEquals(listOf(recent, unknown, watching), movedRow(all, all.filter { it.kind != HomeRowKind.Unknown }, "recentlyAdded:a", -1))

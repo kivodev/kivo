@@ -45,7 +45,7 @@ func workDetail(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID]
 	}
 	out.Versions = versions(d, tracks, marks)
 	if len(out.Versions) > 0 {
-		out.RemembersTracks, out.TracksRemembered = &tracks.Remembers, &tracks.Remembered
+		out.CanSaveSeriesTracks, out.HasSavedSeriesTracks = &tracks.Remembers, &tracks.Remembered
 	}
 	if out.Series != nil {
 		out.Series.SeasonCount = &d.Children
@@ -78,9 +78,9 @@ func setTrailers(out *gen.WorkDetail, trailers []query.Trailer) {
 	if len(trailers) == 0 {
 		return
 	}
-	ts := make([]gen.Trailer, len(trailers))
+	ts := make([]gen.LinkedTrailer, len(trailers))
 	for i, t := range trailers {
-		ts[i] = gen.Trailer{ID: t.ID, Title: t.Title, URL: t.URL, Image: imageRef(t.Image)}
+		ts[i] = gen.LinkedTrailer{ID: t.ID, Title: t.Title, URL: t.URL, Image: imageRef(t.Image)}
 	}
 	if out.Series != nil {
 		out.Series.Trailers = &ts
@@ -103,10 +103,10 @@ func versions(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID][]
 			gv.Markers = ptr(markerList(marks[ver.ID]))
 		}
 		if t, ok := tracks.Versions[ver.ID]; ok {
-			gv.AudioTrackID, gv.SubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
+			gv.InitialAudioTrackID, gv.InitialSubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
 		}
 		if t, ok := tracks.Defaults[ver.ID]; ok {
-			gv.DefaultAudioTrackID, gv.DefaultSubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
+			gv.AutomaticAudioTrackID, gv.AutomaticSubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
 		}
 		out = append(out, gv)
 	}
@@ -176,8 +176,8 @@ func lockedFieldName(kind catalog.WorkKind, f string) string {
 
 // match is a "Fix match" result on the wire. A book's result also carries
 // its authors, narrators, subtitle, overview and running time.
-func match(m metadata.Match) gen.Match {
-	out := gen.Match{
+func match(m metadata.Match) gen.MatchCandidate {
+	out := gen.MatchCandidate{
 		ID: matchID(m.ID), Provider: gen.ExternalProvider(m.ID.Provider), Kind: gen.MatchKind(m.ID.Kind), Title: m.Title,
 		OriginalTitle: opt(m.OriginalTitle), Year: opt(m.Year),
 	}

@@ -24,7 +24,7 @@ type taskList struct {
 func (e *env) activity(name string) map[string]any {
 	e.t.Helper()
 	for _, a := range decode[taskList](e.t, e.do("GET", "/api/v1/tasks", e.adminToken, nil)).OnDemand {
-		if a["id"] == name {
+		if a["taskId"] == name {
 			return a
 		}
 	}
@@ -99,7 +99,7 @@ func TestTasks(t *testing.T) {
 	// Work that always finishes runs without Stop.
 	e.d.Tasks.Enqueue(downloads.TaskPrepareDownloads, id.New())
 	downloads := e.activity("prepare-downloads")
-	if p, _ := downloads["progress"].(map[string]any); downloads["count"] != 1.0 || downloads["stoppable"] != false || p["total"] != 0.0 {
+	if p, _ := downloads["progress"].(map[string]any); downloads["itemCount"] != 1.0 || downloads["stoppable"] != false || p["total"] != 0.0 {
 		t.Errorf("a download asked for %v", downloads)
 	}
 	for _, name := range []string{"prepare-downloads", "library-changes"} {
@@ -215,7 +215,7 @@ func TestTaskFailures(t *testing.T) {
 	if got := decode[list](t, e.do("GET", path+"/failures", e.adminToken, nil)); len(got.Items) != 0 {
 		t.Errorf("after retrying all: %v", got.Items)
 	}
-	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 0.0 || task["running"] != false || e.activity(metadata.TaskRefreshMetadata)["count"] != 2.0 || task["pendingCount"] != before["pendingCount"].(float64)+2 {
+	if task := e.task(metadata.TaskRefreshMetadata); task["failedCount"] != 0.0 || task["running"] != false || e.activity(metadata.TaskRefreshMetadata)["itemCount"] != 2.0 || task["pendingCount"] != before["pendingCount"].(float64)+2 {
 		t.Errorf("refreshes after retrying all %v", task)
 	}
 

@@ -23,6 +23,7 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.WorkQuery
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -31,22 +32,13 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param workId A UUIDv7.
- * @param versionId A UUIDv7.
- * @param available False means the app deletes the download.
+ * @param query 
  */
 @Serializable
 
-data class DownloadAvailability (
+data class SmartListRulesInput (
 
-    /* A UUIDv7. */
-    @SerialName(value = "workId") @Required val workId: kotlin.String,
-
-    /* A UUIDv7. */
-    @SerialName(value = "versionId") @Required val versionId: kotlin.String,
-
-    /* False means the app deletes the download. */
-    @SerialName(value = "available") @Required val available: kotlin.Boolean
+    @SerialName(value = "query") @Required val query: WorkQuery
 
 ) {
 

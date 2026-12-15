@@ -3,15 +3,15 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { type MouseEvent, type ReactNode, useRef, useState } from "react";
 import { mergeProps, useLongPress } from "react-aria";
 import { useSetInList } from "@/api/lists";
-import type { ListRef, UserStateUpdate, WorkSummary } from "@/api/schemas";
-import { useRemoveFromContinue, useUpdateUserState } from "@/api/works";
+import type { ListRef, PlayedUpdate, WorkSummary } from "@/api/schemas";
+import { useDismissResumeItem, useSetPlayed } from "@/api/works";
 import { Artwork, type ArtworkShape, cardDensity } from "@/components/Artwork";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { AnchoredMenu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Corner, cardStatus, markClass, StatusBadge } from "@/components/WorkBadges";
-import { episodeCode, labelledTitle } from "@/components/workLabels";
+import { episodeCode, labelledTitle, useMarkLabel } from "@/components/workLabels";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
 import { formatTimeLeft } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
@@ -138,9 +138,9 @@ export function WorkCard({
 }: Props) {
   const { t } = useLingui();
   const navigate = useNavigate();
-  const update = useUpdateUserState();
-  const remove = useRemoveFromContinue();
-  const setState = (body: UserStateUpdate) => update.mutate({ params: { path: { id: work.id } }, body });
+  const update = useSetPlayed();
+  const remove = useDismissResumeItem();
+  const setState = (body: PlayedUpdate) => update.mutate({ params: { path: { id: work.id } }, body });
   const libraryId = inLibrary ? undefined : work.libraryId;
   const [confirming, setConfirming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -162,6 +162,7 @@ export function WorkCard({
   const position = work.userState?.positionMs;
   const progress = position !== undefined && work.durationMs ? position / work.durationMs : undefined;
   const playable = playableKinds.has(work.kind) && work.available !== false;
+  const markLabel = useMarkLabel(work.kind, played);
   const unplayedEpisodes = work.series?.unplayedCount ?? work.season?.unplayedCount ?? 0;
 
   // A touch held on the card opens its menu, as a right-click does, and
@@ -283,7 +284,7 @@ export function WorkCard({
           {playable && <MenuItem onAction={() => play(false)}>{position ? t`Resume` : t`Play`}</MenuItem>}
           {playable && position ? <MenuItem onAction={() => play(true)}>{t`Play from beginning`}</MenuItem> : null}
           {playable && <MenuSeparator />}
-          <MenuItem onAction={markPlayed}>{played ? t`Mark as unwatched` : t`Mark as watched`}</MenuItem>
+          <MenuItem onAction={markPlayed}>{markLabel}</MenuItem>
           <MenuItem onAction={() => setChoosingLists(true)}>{t`Add to List`}</MenuItem>
           {list && <RemoveFromList list={list} workId={work.id} />}
           {continueRow && (

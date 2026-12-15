@@ -34,7 +34,7 @@ import kotlinx.serialization.encoding.*
  * @param code Six characters to show, from `A` to `Z` without `I` and `O`, and `2` to `9`.
  * @param secret What the device polls with. Shown only here; never show it.
  * @param expiresAt 
- * @param interval Seconds between polls.
+ * @param pollIntervalSeconds Seconds between polls.
  * @param linkUrl The web client's `/link` page with `code` and the server's ID (`server`) filled in, at the address the device reached the server by; for the QR code. It holds no secret. 
  */
 @Serializable
@@ -50,7 +50,7 @@ data class DeviceCode (
     @SerialName(value = "expiresAt") @Required val expiresAt: kotlin.time.Instant,
 
     /* Seconds between polls. */
-    @SerialName(value = "interval") @Required val interval: kotlin.Int,
+    @SerialName(value = "pollIntervalSeconds") @Required val pollIntervalSeconds: kotlin.Int,
 
     /* The web client's `/link` page with `code` and the server's ID (`server`) filled in, at the address the device reached the server by; for the QR code. It holds no secret.  */
     @SerialName(value = "linkUrl") @Required val linkUrl: kotlin.String

@@ -31,7 +31,7 @@ describe("a library grid's pages", () => {
       }),
     );
     const queryClient = new QueryClient();
-    const request = { query: { kinds: ["movie" as const] }, library: lib };
+    const request = { query: { kinds: ["movie" as const] }, libraryId: lib };
     const page = (i: number) => workQueries.browsePage(request, i);
 
     await queryClient.fetchQuery(page(3));
@@ -59,7 +59,7 @@ describe("applyUserState", () => {
     const qc = new QueryClient();
     const detailKey = ["get", apiPaths.work, { params: { path: { id: work } } }];
     const searchKey = ["get", apiPaths.search, { params: { query: { q: "x" } } }];
-    const pageKey = workQueries.browsePage({ query: { kinds: ["movie"] }, library: lib }, 1).queryKey;
+    const pageKey = workQueries.browsePage({ query: { kinds: ["movie"] }, libraryId: lib }, 1).queryKey;
     qc.setQueryData(detailKey, { ...card(work), genres: [] });
     qc.setQueryData(searchKey, { items: [card(work), card(other)] });
     qc.setQueryData(pageKey, { items: [card(other), card(work)] });

@@ -52,7 +52,7 @@ struct ListsView: View {
     /// The lists as shelves, in their order; a list with nothing the TV shows has none.
     static func shelves(_ lists: [WorkList]) -> [Shelf] {
         lists.filter(\.hasShelf)
-            .map { Shelf(list: $0, works: ($0.items ?? []).filter(TVContent.shows)) }
+            .map { Shelf(list: $0, works: ($0.previewWorks ?? []).filter(TVContent.shows)) }
             .filter { !$0.works.isEmpty }
     }
 }

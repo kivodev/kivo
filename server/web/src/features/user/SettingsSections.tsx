@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { homeQueries, homeRowKinds, useResetHomeRows, useSaveHomeRows } from "@/api/home";
-import { libraryQueries, useSaveLibraries } from "@/api/libraries";
+import { homeQueries, homeRowKinds, useResetHomeLayout, useSaveHomeLayout } from "@/api/home";
+import { libraryQueries, useSaveLibraryLayout } from "@/api/libraries";
 import { errorCode } from "@/api/problem";
-import type { HomeRowInfo, PlaybackPreferencesUpdate, SubtitleMode } from "@/api/schemas";
+import type { HomeLayoutRow, PlaybackPreferencesUpdate, SubtitleMode } from "@/api/schemas";
 import { serverQueries, useQualityLadder } from "@/api/server";
 import { useChangeServer } from "@/api/session";
 import { currentUserQueries, useUpdateCurrentUser } from "@/api/users";
@@ -109,7 +109,7 @@ function usePlaybackSave<K extends keyof PlaybackPreferencesUpdate>(key: K) {
 
 export function PlaybackSection() {
   const playback = useSuspenseQuery(currentUserQueries.current()).data.playback;
-  const remember = usePlaybackSave("rememberTracks");
+  const remember = usePlaybackSave("rememberSeriesTracks");
   const autoplayNext = usePlaybackSave("autoplayNext");
   return (
     <SettingsSection id="playback" title={<Trans>Playback</Trans>}>
@@ -122,7 +122,7 @@ export function PlaybackSection() {
           description={<Trans>Episodes use the audio and subtitle tracks last chosen for the show.</Trans>}
           {...remember.row}
         >
-          <Switch isSelected={remember.pending ?? playback.rememberTracks} onChange={remember.save} />
+          <Switch isSelected={remember.pending ?? playback.rememberSeriesTracks} onChange={remember.save} />
         </SettingsRow>
       </SettingsCard>
     </SettingsSection>
@@ -286,12 +286,12 @@ export function HomeSection() {
   const { t } = useLingui();
   const layout = useSuspenseQuery(homeQueries.layout()).data.items;
   const rows = layout.filter((r) => homeRowKinds.has(r.kind));
-  const saving = useSaveHomeRows();
-  const reset = useResetHomeRows();
+  const saving = useSaveHomeLayout();
+  const reset = useResetHomeLayout();
   const error = saving.error ?? reset.error;
   const problem = error ? describeProblem(errorCode(error)) : undefined;
   // Kinds this client doesn't show keep their slots; the rows it shows fill the others in their new order.
-  const save = (next: HomeRowInfo[]) => {
+  const save = (next: HomeLayoutRow[]) => {
     let shown = 0;
     saving.save(
       layout.map((row) => (homeRowKinds.has(row.kind) ? (next[shown++] ?? row) : row)),
@@ -335,7 +335,7 @@ export function HomeSection() {
 export function LibrariesSection() {
   const { t } = useLingui();
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
-  const saving = useSaveLibraries();
+  const saving = useSaveLibraryLayout();
   const problem = saving.isError ? describeProblem(errorCode(saving.error)) : undefined;
   return (
     <SettingsSection id="libraries" title={<Trans>Libraries</Trans>}>

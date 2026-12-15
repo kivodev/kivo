@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.SmartQuery
+import watch.kivo.player.api.models.SmartListRulesInput
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -42,7 +42,7 @@ data class ListCreate (
     @SerialName(value = "name") @Required val name: kotlin.String,
 
     /* Makes a smart list, which runs the rules; without it, a manual list. */
-    @SerialName(value = "smart") val smart: SmartQuery? = null
+    @SerialName(value = "smart") val smart: SmartListRulesInput? = null
 
 ) {
 

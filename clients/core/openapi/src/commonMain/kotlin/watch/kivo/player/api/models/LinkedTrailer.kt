@@ -23,36 +23,34 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.ImageRef
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * One of the user's plays, for the stream limit.
+ * A movie's or series' trailer on YouTube, which a client opens there rather than plays.
  *
  * @param id A UUIDv7.
- * @param workId A UUIDv7.
  * @param title 
- * @param startedAt 
- * @param clientName The name of the session or API key it was started by.
+ * @param url The trailer's page on YouTube.
+ * @param image The trailer's thumbnail; absent until the server has fetched it.
  */
 @Serializable
 
-data class PlaySummary (
+data class LinkedTrailer (
 
     /* A UUIDv7. */
     @SerialName(value = "id") @Required val id: kotlin.String,
 
-    /* A UUIDv7. */
-    @SerialName(value = "workId") @Required val workId: kotlin.String,
-
     @SerialName(value = "title") @Required val title: kotlin.String,
 
-    @SerialName(value = "startedAt") @Required val startedAt: kotlin.time.Instant,
+    /* The trailer's page on YouTube. */
+    @SerialName(value = "url") @Required val url: kotlin.String,
 
-    /* The name of the session or API key it was started by. */
-    @SerialName(value = "clientName") val clientName: kotlin.String? = null
+    /* The trailer's thumbnail; absent until the server has fetched it. */
+    @SerialName(value = "image") val image: ImageRef? = null
 
 ) {
 

@@ -188,7 +188,7 @@ export class Receiver {
    */
   async startPlay(choices, current = () => true) {
     const body = { workId: choices.workId, capabilities: legacy.capabilities(this.capabilities()) }; // Migration (api-naming): remove after every client has updated past this release.
-    for (const k of ['versionId', 'audioTrackId', 'subtitleTrackId', 'positionMs', 'rememberTracks']) {
+    for (const k of ['versionId', 'audioTrackId', 'subtitleTrackId', 'positionMs', 'saveForSeries']) {
       if (choices[k] !== undefined && choices[k] !== null && choices[k] !== '') body[k] = choices[k];
     }
     if (body.positionMs !== undefined) body.positionMs = Math.max(0, Math.round(body.positionMs));
@@ -346,10 +346,10 @@ export class Receiver {
     this.switching = true;
     try {
       await this.endPlay('switched', positionMs);
-      const rememberTracks = [];
-      if (changes.audioTrackId) rememberTracks.push('audio');
-      if (changes.subtitleTrackId) rememberTracks.push('subtitle');
-      const started = await this.startPlay({ ...this.choices, positionMs, rememberTracks });
+      const saveForSeries = [];
+      if (changes.audioTrackId) saveForSeries.push('audio');
+      if (changes.subtitleTrackId) saveForSeries.push('subtitle');
+      const started = await this.startPlay({ ...this.choices, positionMs, saveForSeries });
       await this.loadStarted(started);
     } catch (e) {
       this.failWith(e);
@@ -388,7 +388,7 @@ export class Receiver {
     this.started = undefined;
     try {
       const started = await this.startPlay(
-        { ...this.choices, versionId, positionMs, rememberTracks: [] },
+        { ...this.choices, versionId, positionMs, saveForSeries: [] },
         () => generation === this.generation,
       );
       if (generation !== this.generation) return server.stop(started.id, {}).catch(() => {});
@@ -484,13 +484,14 @@ export class Receiver {
   }
 
   /** Reports the position and keeps the play alive. */
-  async beat(state) {
+  async beat(state, saveForSeries) {
     const play = this.started;
     // A fallback consumes this play. A concurrent heartbeat could mistake it for an expired play.
     const recovery = this.recovery;
     if (!play || !this.server || recovery === 'fallback') return;
     const current = () => this.started === play && this.recovery === recovery;
     const body = { positionMs: Math.max(0, Math.round(this.currentMs())), state: state || this.heartbeatState() };
+    if (saveForSeries) body.saveForSeries = saveForSeries;
     if (this.shownSubtitle) body.subtitleTrackId = this.shownSubtitle;
     try {
       await this.server.heartbeat(play.id, body);
@@ -750,7 +751,7 @@ export class Receiver {
     if (this.showSubtitle(subtitleTrackId)) {
       this.shownSubtitle = subtitleTrackId;
       this.choices = { ...this.choices, subtitleTrackId };
-      this.beat();
+      this.beat(undefined, ['subtitle']);
       this.broadcast();
       return;
     }
