@@ -60,14 +60,16 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
     var downloaded by remember(read) { mutableStateOf(emptyList<Pair<String, Track>>()) }
     val work = downloaded.fold(read) { w, (versionId, track) -> w.withTrack(versionId, track) }
     val version = work.selectedVersion(choices.versionId) ?: return
+    val saved = work.savedSeriesTracks.orEmpty()
     val tracks = TrackChoices(
+        saved = saved,
         audio = version.tracks.filter { it.type == TrackType.Audio },
         subtitles = version.tracks.filter { it.type == TrackType.Subtitle },
-        audioSelected = choices.audioTrackId,
-        subtitleSelected = choices.subtitleTrackId,
+        audioSelected = choices.audioTrackId ?: version.audioTrackId.takeIf { "audio" in saved },
+        subtitleSelected = choices.subtitleTrackId ?: (version.subtitleTrackId ?: SUBTITLES_OFF).takeIf { "subtitle" in saved },
         searchable = SubtitleSearch.offered(version),
     )
-    val automatic = AutomaticTracks(version.initialAudioTrackId, version.initialSubtitleTrackId ?: SUBTITLES_OFF)
+    val automatic = AutomaticTracks(version.audioTrackId, version.subtitleTrackId ?: SUBTITLES_OFF)
     var open by remember { mutableStateOf<Picker?>(null) }
     val offLabel = stringResource(R.string.off)
     val missingLabel = stringResource(R.string.version_missing)
@@ -75,9 +77,9 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
     // What plays: the track chosen, else the one Automatic plays.
     val audio = choices.audioTrackId ?: automatic.audio
     val subtitle = choices.subtitleTrackId ?: automatic.subtitle
-    val audioValue = tracks.audio.firstOrNull { it.id == audio }?.name.takeIf { tracks.audio.size > 1 }
+    val audioValue = tracks.audio.firstOrNull { it.id == audio }?.name.takeIf { tracks.audio.size > 1 || "audio" in saved }
     val subtitleValue = (if (subtitle == SUBTITLES_OFF) offLabel else tracks.subtitles.firstOrNull { it.id == subtitle }?.name)
-        .takeIf { tracks.subtitles.isNotEmpty() || tracks.searchable }
+        .takeIf { tracks.subtitles.isNotEmpty() || tracks.searchable || "subtitle" in saved }
     if (chips) {
         if (work.versions.size > 1) PickerChip(stringResource(R.string.version), version.name, hero, "version") { open = Picker.Version }
         if (tracks.choosable) {

@@ -281,7 +281,7 @@ private fun menuPage(state: PlayerUiState, menu: PlayerMenu, sub: SubMenu?): Men
     val options = state.screen.options
     val audio = options.audioTracks
     val subtitles = options.subtitleTracks
-    val audioId = state.playback.audioTrackId ?: version?.initialAudioTrackId ?: audio.firstOrNull()?.id
+    val audioId = state.playback.audioTrackId ?: version?.audioTrackId ?: audio.firstOrNull()?.id
     val subtitleId = state.playback.subtitleTrackId
     val off = stringResource(R.string.mobile_off)
 

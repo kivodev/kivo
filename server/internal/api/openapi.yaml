@@ -1911,20 +1911,19 @@ paths:
                 externalIds: []
                 extras: []
                 genres: []
-                hasSavedSeriesTracks: false
+                savedSeriesTracks: []
                 listIds: []
                 lockedFields: []
                 sortTitle: Heatwave
                 studios: []
                 versions:
-                - automaticAudioTrackId: '019d6101-f948-7334-a6cd-000000000014'
+                - audioTrackId: '019d6101-f948-7334-a6cd-000000000014'
                   available: true
                   bitrateBps: 8000000
                   chapterCount: 0
                   container: mov,mp4,m4a,3gp,3g2,mj2
                   durationMs: 7200000
                   id: '019d6101-f948-7334-a6cd-000000000015'
-                  initialAudioTrackId: '019d6101-f948-7334-a6cd-000000000014'
                   libraryId: '019d6101-f948-7334-a6cd-000000000002'
                   name: 1080p
                   parts:
@@ -2089,16 +2088,15 @@ paths:
       operationId: updateSeriesTrackPreferences
       summary: Choose tracks for a series
       description: |
-        Sets the caller's audio and subtitle choice for an episode's
-        series, which every episode's play then starts with when its
-        request chooses no tracks. A play can also save an explicit
-        choice with `saveForSeries`. The choice is kept by language and kind, so
-        it applies to every version and file. A track must be one of the
-        episode's versions' (`400` otherwise). `default` forgets that part
-        of the choice, so plays go back to the caller's preferences for
-        it; forgetting both forgets the series' choice. A part not sent
-        stays as it is. A work that isn't an episode is `404`, and `409`
-        when the caller's `rememberSeriesTracks` is off.
+        Save audio or subtitle preferences for the episode's series. Supply
+        a track ID from one of this episode's versions. The server remembers
+        the language and subtitle kind so the choice works across episodes.
+        Use `off` to keep subtitles off or `automatic` to clear a preference.
+        Omit a field to leave it unchanged. The response includes the newly
+        resolved tracks and the preferences still saved for the series.
+
+        An invalid track returns `400`, a work other than an episode returns
+        `404`, and disabled `rememberSeriesTracks` returns `409`.
       tags: [works]
       x-kivo-access: viewer
       requestBody:
@@ -2106,6 +2104,13 @@ paths:
         content:
           application/json:
             schema: {$ref: "#/components/schemas/SeriesTrackPreferencesUpdate"}
+            examples:
+              resetAudio:
+                summary: Restore automatic audio and keep the subtitle preference
+                value: {audioTrackId: automatic}
+              keepSubtitlesOff:
+                summary: Remember subtitles off for the series
+                value: {subtitleTrackId: "off"}
       responses:
         "200":
           description: The episode's detail, with the tracks its plays now start with.
@@ -5601,11 +5606,11 @@ components:
         audioTrackId:
           type: string
           maxLength: 36
-          description: An audio track's `id`, or `default`.
+          description: An audio track's `id`, or `automatic`.
         subtitleTrackId:
           type: string
           maxLength: 36
-          description: A subtitle track's `id`, `off`, or `default`.
+          description: A subtitle track's `id`, `off`, or `automatic`.
 
     PlayedUpdate:
       type: object
@@ -6074,14 +6079,16 @@ components:
             canSaveSeriesTracks:
               type: boolean
               description: |
-                With versions: whether the viewer can save choices for this series, as for an episode when the
-                user's `rememberSeriesTracks` is on (`PlaybackPreferences`).
-            hasSavedSeriesTracks:
-              type: boolean
+                True for episodes when the viewer enables `rememberSeriesTracks`.
+                Omitted for works without playable versions.
+            savedSeriesTracks:
+              type: array
+              items: {type: string}
               description: |
-                With versions: whether the caller has a choice for this
-                work's series now (`updateSeriesTrackPreferences`), which the versions'
-                chosen tracks follow.
+                On playable works, which preferences are saved for the series
+                (`audio`, `subtitle` or both). Empty when none are saved.
+                A saved preference can match Automatic or be unavailable on
+                this episode. The version's track IDs say what will play.
             extras:
               type: array
               description: Extras, as summaries of kind `extra`.
@@ -6226,29 +6233,18 @@ components:
         tracks:
           type: array
           items: {$ref: "#/components/schemas/Track"}
-        initialAudioTrackId:
+        audioTrackId:
           $ref: "#/components/schemas/ID"
           description: |
             The audio track the caller's play of this version starts with
             when the request chooses none (`PlayCreate`); absent when the
             version has no audio.
-        initialSubtitleTrackId:
+        subtitleTrackId:
           $ref: "#/components/schemas/ID"
           description: |
             The subtitle track the caller's play of this version starts
             with when the request chooses none (`PlayCreate`); absent when
             subtitles start off.
-        automaticAudioTrackId:
-          $ref: "#/components/schemas/ID"
-          description: |
-            The audio track a play would start with without the series'
-            choice (`hasSavedSeriesTracks`): the caller's preferences and the
-            file's own flags. Absent when the version has no audio.
-        automaticSubtitleTrackId:
-          $ref: "#/components/schemas/ID"
-          description: |
-            The subtitle track a play would start with without the
-            series' choice; absent when subtitles would start off.
         workIds:
           type: array
           description: The works this version covers, in order; more than one for a multi-episode file.

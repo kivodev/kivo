@@ -534,16 +534,22 @@ export function createHandlers(api: MockApi) {
       const work = api.works[params.id];
       if (!work?.canSaveSeriesTracks) return notFound();
       const { audioTrackId: audio, subtitleTrackId: subtitle } = await request.json();
-      for (const v of work.versions) {
-        if (audio !== undefined) v.initialAudioTrackId = audio === "default" ? v.automaticAudioTrackId : audio;
-        if (subtitle !== undefined)
-          v.initialSubtitleTrackId =
-            subtitle === "default" ? v.automaticSubtitleTrackId : subtitle === "off" ? undefined : subtitle;
+      const saved = new Set(work.savedSeriesTracks);
+      for (const [kind, value] of [
+        ["audio", audio],
+        ["subtitle", subtitle],
+      ] as const) {
+        if (value === undefined) continue;
+        if (value === "automatic") saved.delete(kind);
+        else saved.add(kind);
       }
-      work.hasSavedSeriesTracks = work.versions.some(
-        (v) =>
-          v.initialAudioTrackId !== v.automaticAudioTrackId || v.initialSubtitleTrackId !== v.automaticSubtitleTrackId,
-      );
+      work.savedSeriesTracks = [...saved];
+      for (const v of work.versions) {
+        if (audio !== undefined)
+          v.audioTrackId = audio === "automatic" ? v.tracks.find((t) => t.type === "audio" && t.default)?.id : audio;
+        if (subtitle !== undefined)
+          v.subtitleTrackId = subtitle === "automatic" || subtitle === "off" ? undefined : subtitle;
+      }
       return response(200).json(work);
     }),
     http.post("/api/v1/works/{id}/user-state/dismiss", ({ params, response }) => {

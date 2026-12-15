@@ -171,8 +171,7 @@ function version(
     sizeBytes,
     parts: [{ fileId: `${id.slice(0, -5)}f${id.slice(-4)}`, name: `${name}.mkv`, durationMs, sizeBytes }],
     tracks: structuredClone(tracks),
-    initialAudioTrackId: audio?.id,
-    automaticAudioTrackId: audio?.id,
+    audioTrackId: audio?.id,
     workIds: [workId],
   };
 }
@@ -562,6 +561,7 @@ export function createMockApi(): MockApi {
         },
         versions: [version(next(), id, mockIds.shows, "1080p", durationMs, tracks1080, 2e9)],
         canSaveSeriesTracks: true,
+        savedSeriesTracks: [],
         libraryId: series.libraryId,
       });
     });

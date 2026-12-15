@@ -162,16 +162,9 @@ func (s *Planner) firstParts(ctx context.Context, work id.ID) ([]catalog.File, e
 // Preferred is how a user's plays of a work start when their requests
 // choose no tracks.
 type Preferred struct {
-	Versions map[id.ID]Tracks // keyed by version
-	// Defaults is what Versions would be without the series' choice: the
-	// user's preferences and the file's own flags.
-	Defaults map[id.ID]Tracks
-	// Remembers reports whether choosing tracks for the work remembers
-	// them for its series. That's true for an episode when the user
-	// remembers choices.
-	Remembers bool
-	// Remembered reports whether the series has a choice now.
-	Remembered bool
+	Versions            map[id.ID]Tracks
+	CanSaveSeriesTracks bool
+	SavedSeriesTracks   []string
 }
 
 // Preferred chooses the starting tracks for the versions visible on the
@@ -182,16 +175,22 @@ func (s *Planner) Preferred(ctx context.Context, v users.Viewer, detail *query.W
 		return Preferred{}, err
 	}
 	p := s.Preferences(ctx, u, detail.Summary.ID)
-	out := Preferred{Versions: map[id.ID]Tracks{}, Defaults: map[id.ID]Tracks{}, Remembers: !p.series.IsZero(), Remembered: p.choice != nil}
-	defaults := p
-	defaults.choice = nil
-	for _, version := range detail.Versions {
-		tracks := preferredTracks(version.Tracks, defaults)
-		out.Defaults[version.ID] = tracks
-		if p.choice != nil {
-			tracks = preferredTracks(version.Tracks, p)
+	out := Preferred{
+		Versions:            make(map[id.ID]Tracks, len(detail.Versions)),
+		CanSaveSeriesTracks: !p.series.IsZero(),
+		SavedSeriesTracks:   []string{},
+	}
+	// A preference survives even when an episode lacks the matching track.
+	if c := p.choice; c != nil {
+		if c.AudioLanguage != "" {
+			out.SavedSeriesTracks = append(out.SavedSeriesTracks, "audio")
 		}
-		out.Versions[version.ID] = tracks
+		if c.SubtitleKind != "" {
+			out.SavedSeriesTracks = append(out.SavedSeriesTracks, "subtitle")
+		}
+	}
+	for _, version := range detail.Versions {
+		out.Versions[version.ID] = preferredTracks(version.Tracks, p)
 	}
 	return out, nil
 }

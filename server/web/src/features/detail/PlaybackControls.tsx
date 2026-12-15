@@ -136,11 +136,10 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
   const choose = useUpdateSeriesTrackPreferences();
   const pick = (key: "audio" | "subtitle", id: string) => {
     if (!keeps) return pickTrack(key, id);
-    const value = id === automaticTrack ? "default" : id;
     choose.mutate(
       {
         params: { path: { id: work.id } },
-        body: key === "audio" ? { audioTrackId: value } : { subtitleTrackId: value },
+        body: key === "audio" ? { audioTrackId: id } : { subtitleTrackId: id },
       },
       // A choice the server won't keep still applies to the next play.
       {
@@ -149,7 +148,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
       },
     );
   };
-  const remembered = keeps && work.hasSavedSeriesTracks === true;
+  const saved = keeps ? work.savedSeriesTracks : undefined;
   const [searching, setSearching] = useState(false);
   const fileId = version?.parts[0]?.fileId;
   // Subtitle search's results are a web-only list for now, so the TV build
@@ -158,24 +157,17 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
   const audio = {
     kind: "audio",
     tracks: tracks.filter((tr) => tr.type === "audio"),
-    automatic: keeps ? version.automaticAudioTrackId : version?.initialAudioTrackId,
-    remembered,
-    resets: keeps,
+    effective: version?.audioTrackId,
+    remembered: saved?.includes("audio"),
   } as const;
   const subtitle = {
     kind: "subtitle",
     tracks: tracks.filter((tr) => tr.type === "subtitle"),
     offId: subtitlesOff,
-    automatic: (keeps ? version.automaticSubtitleTrackId : version?.initialSubtitleTrackId) ?? subtitlesOff,
-    remembered,
-    resets: keeps,
+    effective: version?.subtitleTrackId ?? subtitlesOff,
+    remembered: saved?.includes("subtitle"),
     extra: canSearch ? [{ id: searchSubtitles, label: t`Search subtitles…` }] : [],
   } as const;
-  // A kept choice shows as the track it plays, and as Default when that's
-  // the track a play would start with anyway.
-  const selected = (key: "audio" | "subtitle", plays: string, automatic: string | undefined) =>
-    search[key] ?? (keeps && plays !== automatic ? plays : automaticTrack);
-
   const pickers = (
     <div data-part="pickers" className={chips ? "contents" : "flex flex-wrap gap-x-6 gap-y-1"}>
       {work.versions.length > 1 && (
@@ -192,12 +184,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
       )}
       {trackChoices(audio) && (
         <TvFocusable focusKey="audio" face="inside">
-          <TrackPicker
-            {...audio}
-            chip={chips}
-            selected={selected("audio", version?.initialAudioTrackId ?? "", audio.automatic)}
-            onChange={(id) => pick("audio", id)}
-          />
+          <TrackPicker {...audio} chip={chips} selected={search.audio} onChange={(id) => pick("audio", id)} />
         </TvFocusable>
       )}
       {trackChoices(subtitle) && (
@@ -205,7 +192,7 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
           <TrackPicker
             {...subtitle}
             chip={chips}
-            selected={selected("subtitle", version?.initialSubtitleTrackId ?? subtitlesOff, subtitle.automatic)}
+            selected={search.subtitle}
             onChange={(id) => (id === searchSubtitles ? setSearching(true) : pick("subtitle", id))}
           />
         </TvFocusable>

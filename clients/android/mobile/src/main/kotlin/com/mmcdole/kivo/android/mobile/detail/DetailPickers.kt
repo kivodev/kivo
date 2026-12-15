@@ -62,13 +62,22 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
     val off = stringResource(R.string.mobile_off)
     fun audioName(id: String?) = audio.firstOrNull { it.id == id }?.name
     fun subtitleName(id: String?) = if (id == SUBTITLES_OFF) off else subtitles.firstOrNull { it.id == id }?.name
+    val saved = work.savedSeriesTracks.orEmpty()
+    val audioSaved = "audio" in saved
+    val subtitleSaved = "subtitle" in saved
+    val audioSelected = choices.audioTrackId ?: version.audioTrackId.takeIf { audioSaved }
+    val subtitleSelected = choices.subtitleTrackId ?: (version.subtitleTrackId ?: SUBTITLES_OFF).takeIf { subtitleSaved }
+    val reset = stringResource(R.string.mobile_reset_series_track)
+    val named = stringResource(R.string.mobile_automatic_named)
+    fun automaticChoice(saved: Boolean, name: String?) =
+        if (saved) Choice(null, automatic, reset) else Choice(null, name?.let { named.format(it) } ?: automatic)
     Column(Modifier.padding(bottom = space(2)).wideWidth()) {
         if (!downloaded && work.versions.size > 1) TrackRow(stringResource(R.string.mobile_version), version.name, "version") { open = Picker.Version }
-        if (!downloaded && audio.size > 1) {
-            TrackRow(stringResource(R.string.mobile_audio), audioName(choices.audioTrackId) ?: automatic, "audio") { open = Picker.Audio }
+        if (!downloaded && (audio.size > 1 || audioSaved)) {
+            TrackRow(stringResource(R.string.mobile_audio), audioName(choices.audioTrackId ?: version.audioTrackId) ?: automatic, "audio") { open = Picker.Audio }
         }
-        if (subtitles.isNotEmpty()) {
-            TrackRow(stringResource(R.string.mobile_subtitles), subtitleName(choices.subtitleTrackId) ?: automatic, "subtitles") { open = Picker.Subtitles }
+        if (subtitles.isNotEmpty() || subtitleSaved) {
+            TrackRow(stringResource(R.string.mobile_subtitles), subtitleName(choices.subtitleTrackId ?: version.subtitleTrackId ?: SUBTITLES_OFF) ?: automatic, "subtitles") { open = Picker.Subtitles }
         }
     }
     when (open) {
@@ -81,17 +90,17 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
         )
         Picker.Audio -> PickerSheet(
             stringResource(R.string.mobile_audio),
-            listOf(Choice(null, stringResource(R.string.mobile_automatic_named, audioName(version.initialAudioTrackId).orEmpty()))) +
+            listOf(automaticChoice(audioSaved, audioName(version.audioTrackId))) +
                 audio.map { Choice(it.id, it.pickerName.name, it.pickerName.note) },
-            choices.audioTrackId,
+            audioSelected,
             onPick = model.page::chooseAudio,
             onDismiss = { open = null },
         )
         Picker.Subtitles -> PickerSheet(
             stringResource(R.string.mobile_subtitles),
-            listOf(Choice(null, stringResource(R.string.mobile_automatic_named, subtitleName(version.initialSubtitleTrackId ?: SUBTITLES_OFF).orEmpty())), Choice(SUBTITLES_OFF, off)) +
+            listOf(automaticChoice(subtitleSaved, subtitleName(version.subtitleTrackId ?: SUBTITLES_OFF)), Choice(SUBTITLES_OFF, off)) +
                 subtitles.map { Choice(it.id, it.pickerName.name, it.pickerName.note) },
-            choices.subtitleTrackId,
+            subtitleSelected,
             onPick = model.page::chooseSubtitle,
             onDismiss = { open = null },
         )

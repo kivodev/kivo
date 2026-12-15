@@ -1389,16 +1389,15 @@ export interface paths {
         head?: never;
         /**
          * Choose tracks for a series
-         * @description Sets the caller's audio and subtitle choice for an episode's
-         *     series, which every episode's play then starts with when its
-         *     request chooses no tracks. A play can also save an explicit
-         *     choice with `saveForSeries`. The choice is kept by language and kind, so
-         *     it applies to every version and file. A track must be one of the
-         *     episode's versions' (`400` otherwise). `default` forgets that part
-         *     of the choice, so plays go back to the caller's preferences for
-         *     it; forgetting both forgets the series' choice. A part not sent
-         *     stays as it is. A work that isn't an episode is `404`, and `409`
-         *     when the caller's `rememberSeriesTracks` is off.
+         * @description Save audio or subtitle preferences for the episode's series. Supply
+         *     a track ID from one of this episode's versions. The server remembers
+         *     the language and subtitle kind so the choice works across episodes.
+         *     Use `off` to keep subtitles off or `automatic` to clear a preference.
+         *     Omit a field to leave it unchanged. The response includes the newly
+         *     resolved tracks and the preferences still saved for the series.
+         *
+         *     An invalid track returns `400`, a work other than an episode returns
+         *     `404`, and disabled `rememberSeriesTracks` returns `409`.
          */
         patch: operations["updateSeriesTrackPreferences"];
         trace?: never;
@@ -3889,9 +3888,9 @@ export interface components {
             lastPlayedAt?: string;
         };
         SeriesTrackPreferencesUpdate: {
-            /** @description An audio track's `id`, or `default`. */
+            /** @description An audio track's `id`, or `automatic`. */
             audioTrackId?: string;
-            /** @description A subtitle track's `id`, `off`, or `default`. */
+            /** @description A subtitle track's `id`, `off`, or `automatic`. */
             subtitleTrackId?: string;
         };
         PlayedUpdate: {
@@ -4174,16 +4173,17 @@ export interface components {
              */
             versions: components["schemas"]["Version"][];
             /**
-             * @description With versions: whether the viewer can save choices for this series, as for an episode when the
-             *     user's `rememberSeriesTracks` is on (`PlaybackPreferences`).
+             * @description True for episodes when the viewer enables `rememberSeriesTracks`.
+             *     Omitted for works without playable versions.
              */
             canSaveSeriesTracks?: boolean;
             /**
-             * @description With versions: whether the caller has a choice for this
-             *     work's series now (`updateSeriesTrackPreferences`), which the versions'
-             *     chosen tracks follow.
+             * @description On playable works, which preferences are saved for the series
+             *     (`audio`, `subtitle` or both). Empty when none are saved.
+             *     A saved preference can match Automatic or be unavailable on
+             *     this episode. The version's track IDs say what will play.
              */
-            hasSavedSeriesTracks?: boolean;
+            savedSeriesTracks?: string[];
             /** @description Extras, as summaries of kind `extra`. */
             extras: components["schemas"]["WorkSummary"][];
             /** @description Collections this work is in. */
@@ -4293,24 +4293,13 @@ export interface components {
              *     when the request chooses none (`PlayCreate`); absent when the
              *     version has no audio.
              */
-            initialAudioTrackId?: components["schemas"]["ID"];
+            audioTrackId?: components["schemas"]["ID"];
             /**
              * @description The subtitle track the caller's play of this version starts
              *     with when the request chooses none (`PlayCreate`); absent when
              *     subtitles start off.
              */
-            initialSubtitleTrackId?: components["schemas"]["ID"];
-            /**
-             * @description The audio track a play would start with without the series'
-             *     choice (`hasSavedSeriesTracks`): the caller's preferences and the
-             *     file's own flags. Absent when the version has no audio.
-             */
-            automaticAudioTrackId?: components["schemas"]["ID"];
-            /**
-             * @description The subtitle track a play would start with without the
-             *     series' choice; absent when subtitles would start off.
-             */
-            automaticSubtitleTrackId?: components["schemas"]["ID"];
+            subtitleTrackId?: components["schemas"]["ID"];
             /** @description The works this version covers, in order; more than one for a multi-episode file. */
             workIds: components["schemas"]["ID"][];
             /**
@@ -7810,21 +7799,20 @@ export interface operations {
                      *       "externalIds": [],
                      *       "extras": [],
                      *       "genres": [],
-                     *       "hasSavedSeriesTracks": false,
+                     *       "savedSeriesTracks": [],
                      *       "listIds": [],
                      *       "lockedFields": [],
                      *       "sortTitle": "Heatwave",
                      *       "studios": [],
                      *       "versions": [
                      *         {
-                     *           "automaticAudioTrackId": "019d6101-f948-7334-a6cd-000000000014",
+                     *           "audioTrackId": "019d6101-f948-7334-a6cd-000000000014",
                      *           "available": true,
                      *           "bitrateBps": 8000000,
                      *           "chapterCount": 0,
                      *           "container": "mov,mp4,m4a,3gp,3g2,mj2",
                      *           "durationMs": 7200000,
                      *           "id": "019d6101-f948-7334-a6cd-000000000015",
-                     *           "initialAudioTrackId": "019d6101-f948-7334-a6cd-000000000014",
                      *           "libraryId": "019d6101-f948-7334-a6cd-000000000002",
                      *           "name": "1080p",
                      *           "parts": [

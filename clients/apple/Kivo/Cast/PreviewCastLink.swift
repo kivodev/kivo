@@ -76,7 +76,7 @@ final class PreviewCastLink: KivoCore.CastLink {
     private func play(_ work: WorkDetail, custom: [String: Any], from seconds: Double?) {
         let version = work.versions.first { $0.id == custom["versionId"] as? String } ?? work.versions.first
         let durationMs: Int64 = version.map { Int64($0.durationMs) } ?? Int64(work.durationMs?.intValue ?? 0)
-        let audio = custom["audioTrackId"] as? String ?? version?.initialAudioTrackId
+        let audio = custom["audioTrackId"] as? String ?? version?.audioTrackId
         self.version = version
         status = [
             "error": NSNull(),
@@ -86,7 +86,7 @@ final class PreviewCastLink: KivoCore.CastLink {
             "local": true,
         ]
         if let audio { status["audioTrackId"] = audio }
-        if let subtitle = custom["subtitleTrackId"] as? String ?? version?.initialSubtitleTrackId, subtitle != "off" { status["subtitleTrackId"] = subtitle }
+        if let subtitle = custom["subtitleTrackId"] as? String ?? version?.subtitleTrackId, subtitle != "off" { status["subtitleTrackId"] = subtitle }
         status["tracks"] = tracks()
         if let boost = custom["dialogueBoost"] as? Bool, boost { status["dialogueBoost"] = ["enabled": true] }
         if let nextId = work.episode?.nextId { status["nextWorkId"] = nextId }

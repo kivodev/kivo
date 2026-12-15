@@ -1988,7 +1988,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 		}
 		s := f.mustStart(e.Work)
 		got := p.Versions[e.Version]
-		return p.Remembers && got.Audio == audioOf(s) && got.Subtitle == subtitleOf(s)
+		return p.CanSaveSeriesTracks && got.Audio == audioOf(s) && got.Subtitle == subtitleOf(s)
 	}
 	if !matches(e1) {
 		t.Fatal("defaults: preferred tracks differ from the play's")
@@ -2014,7 +2014,7 @@ func TestPreferredIsWhatAPlayStartsWith(t *testing.T) {
 	// A movie's choices aren't remembered.
 	m := f.Builder.Movie(f.Folder, "Akira", 1988)
 	f.Anime(m.File)
-	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, m.Work)); err != nil || p.Remembers {
+	if p, err := f.svc.deps.Planner.Preferred(ctx, f.Viewer, f.Detail(f.Viewer, m.Work)); err != nil || p.CanSaveSeriesTracks {
 		t.Fatalf("a movie: %+v, %v", p, err)
 	}
 }

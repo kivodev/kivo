@@ -4303,10 +4303,10 @@ type SeriesInfo struct {
 
 // SeriesTrackPreferencesUpdate defines model for SeriesTrackPreferencesUpdate.
 type SeriesTrackPreferencesUpdate struct {
-	// AudioTrackID An audio track's `id`, or `default`.
+	// AudioTrackID An audio track's `id`, or `automatic`.
 	AudioTrackID *string `json:"audioTrackId,omitempty"`
 
-	// SubtitleTrackID A subtitle track's `id`, `off`, or `default`.
+	// SubtitleTrackID A subtitle track's `id`, `off`, or `automatic`.
 	SubtitleTrackID *string `json:"subtitleTrackId,omitempty"`
 }
 
@@ -5015,14 +5015,10 @@ type UserUpdate struct {
 
 // Version One playable copy of a work. Its tracks are its first part's.
 type Version struct {
-	// AutomaticAudioTrackID The audio track a play would start with without the series'
-	// choice (`hasSavedSeriesTracks`): the caller's preferences and the
-	// file's own flags. Absent when the version has no audio.
-	AutomaticAudioTrackID *ID `json:"automaticAudioTrackId,omitempty"`
-
-	// AutomaticSubtitleTrackID The subtitle track a play would start with without the
-	// series' choice; absent when subtitles would start off.
-	AutomaticSubtitleTrackID *ID `json:"automaticSubtitleTrackId,omitempty"`
+	// AudioTrackID The audio track the caller's play of this version starts with
+	// when the request chooses none (`PlayCreate`); absent when the
+	// version has no audio.
+	AudioTrackID *ID `json:"audioTrackId,omitempty"`
 
 	// Available False when a part's folder is unreachable.
 	Available  bool   `json:"available"`
@@ -5051,16 +5047,6 @@ type Version struct {
 	// ID A UUIDv7.
 	ID ID `json:"id"`
 
-	// InitialAudioTrackID The audio track the caller's play of this version starts with
-	// when the request chooses none (`PlayCreate`); absent when the
-	// version has no audio.
-	InitialAudioTrackID *ID `json:"initialAudioTrackId,omitempty"`
-
-	// InitialSubtitleTrackID The subtitle track the caller's play of this version starts
-	// with when the request chooses none (`PlayCreate`); absent when
-	// subtitles start off.
-	InitialSubtitleTrackID *ID `json:"initialSubtitleTrackId,omitempty"`
-
 	// LibraryID A UUIDv7.
 	LibraryID *ID `json:"libraryId,omitempty"`
 
@@ -5077,7 +5063,12 @@ type Version struct {
 	// Resolution Its video's resolution class; absent without video.
 	Resolution *Resolution `json:"resolution,omitempty"`
 	SizeBytes  int64       `json:"sizeBytes"`
-	Tracks     []Track     `json:"tracks"`
+
+	// SubtitleTrackID The subtitle track the caller's play of this version starts
+	// with when the request chooses none (`PlayCreate`); absent when
+	// subtitles start off.
+	SubtitleTrackID *ID     `json:"subtitleTrackId,omitempty"`
+	Tracks          []Track `json:"tracks"`
 
 	// WorkIds The works this version covers, in order; more than one for a multi-episode file.
 	WorkIds []ID `json:"workIds"`
@@ -5166,8 +5157,8 @@ type WorkDetail struct {
 	// Embedded struct due to allOf(#/components/schemas/WorkSummary)
 	WorkSummary `yaml:",inline"`
 	// Embedded fields due to inline allOf schema
-	// CanSaveSeriesTracks With versions: whether the viewer can save choices for this series, as for an episode when the
-	// user's `rememberSeriesTracks` is on (`PlaybackPreferences`).
+	// CanSaveSeriesTracks True for episodes when the viewer enables `rememberSeriesTracks`.
+	// Omitted for works without playable versions.
 	CanSaveSeriesTracks *bool `json:"canSaveSeriesTracks,omitempty"`
 
 	// Collections Collections this work is in.
@@ -5179,11 +5170,6 @@ type WorkDetail struct {
 	Extras []WorkSummary `json:"extras"`
 	Genres []string      `json:"genres"`
 
-	// HasSavedSeriesTracks With versions: whether the caller has a choice for this
-	// work's series now (`updateSeriesTrackPreferences`), which the versions'
-	// chosen tracks follow.
-	HasSavedSeriesTracks *bool `json:"hasSavedSeriesTracks,omitempty"`
-
 	// ListIds The user's lists holding the work; the server always sends it.
 	ListIds *[]ID `json:"listIds,omitempty"`
 
@@ -5191,6 +5177,12 @@ type WorkDetail struct {
 	LockedFields  *[]string `json:"lockedFields,omitempty"`
 	OriginalTitle *string   `json:"originalTitle,omitempty"`
 	Overview      *string   `json:"overview,omitempty"`
+
+	// SavedSeriesTracks On playable works, which preferences are saved for the series
+	// (`audio`, `subtitle` or both). Empty when none are saved.
+	// A saved preference can match Automatic or be unavailable on
+	// this episode. The version's track IDs say what will play.
+	SavedSeriesTracks *[]string `json:"savedSeriesTracks,omitempty"`
 
 	// Similar Titles like a movie, series or book, of its own kind, best
 	// first: up to 20 the user sees and hasn't played, leaving out

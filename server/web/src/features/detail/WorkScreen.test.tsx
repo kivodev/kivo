@@ -474,6 +474,20 @@ describe("Episode page", () => {
     expect(screen.queryByRole("navigation", { name: "Seasons" })).not.toBeInTheDocument();
   });
 
+  it("can reset saved audio even when this episode only has the automatic track", async () => {
+    const api = serveMockApi();
+    const work = api.works[mockIds.expanseReload];
+    if (!work) throw new Error("missing episode");
+    work.savedSeriesTracks = ["audio"];
+    const { user } = renderApp(`/works/${work.id}`);
+    expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Automatic \(Off\)/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Audio/ }));
+    await user.click(await screen.findByRole("option", { name: "Automatic" }));
+    await waitFor(() => expect(screen.queryByText("Remembered for this show")).not.toBeInTheDocument());
+    expect(sent("PATCH", "/works/{id}/user-state/tracks")[0]?.body).toEqual({ audioTrackId: "automatic" });
+  });
+
   it("says a track chosen is remembered for the show", async () => {
     const api = serveMockApi();
     api.works[mockIds.expanseReload]?.versions[0]?.tracks.push({
@@ -487,14 +501,22 @@ describe("Episode page", () => {
       subtitle: { source: "external" },
     });
     const { router, user } = renderApp(`/works/${mockIds.expanseReload}`);
-    expect(await screen.findByRole("button", { name: /Default \(Off\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Automatic \(Off\)/ })).toBeInTheDocument();
     expect(screen.queryByText("Remembered for this show")).not.toBeInTheDocument();
     // One audio track, so there's nothing to choose.
     expect(screen.queryByRole("button", { name: /Audio/ })).not.toBeInTheDocument();
 
+    // Saving Off is meaningful even when Automatic would choose Off.
+    await user.click(screen.getByRole("button", { name: /Automatic \(Off\)/ }));
+    await user.click(await screen.findByRole("option", { name: "Off" }));
+    expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Off/ }));
+    await user.click(await screen.findByRole("option", { name: "Automatic" }));
+    await screen.findByRole("button", { name: /Automatic \(Off\)/ });
+
     // A pick is kept for the show at once, rather than held for the next
     // play, so the play asks for no track.
-    await user.click(screen.getByRole("button", { name: /Default \(Off\)/ }));
+    await user.click(screen.getByRole("button", { name: /Automatic \(Off\)/ }));
     await user.click(await screen.findByRole("option", { name: /^English/ }));
     expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /English/ })).toBeInTheDocument();
@@ -504,11 +526,11 @@ describe("Episode page", () => {
       `/watch/${mockIds.expanseReload}?version=${api.works[mockIds.expanseReload]?.versions[0]?.id}`,
     );
 
-    // Default forgets it.
+    // Automatic forgets it.
     await user.click(screen.getByRole("button", { name: /English/ }));
-    await user.click(await screen.findByRole("option", { name: "Default (Off)" }));
+    await user.click(await screen.findByRole("option", { name: "Automatic" }));
     await waitFor(() => expect(screen.queryByText("Remembered for this show")).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /Default \(Off\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Automatic \(Off\)/ })).toBeInTheDocument();
   });
 
   it("falls back to the series backdrop without a still", async () => {

@@ -164,7 +164,7 @@ func TestResponses(t *testing.T) {
 	tr.do("PATCH", works+episode+"/user-state/tracks", admin, map[string]any{"audioTrackId": "nope"})
 	tr.do("PATCH", works+episode+"/user-state/tracks", admin, map[string]any{"audioTrackId": id.New()})
 	tr.do("PATCH", works+episode+"/user-state/tracks", admin, map[string]any{"subtitleTrackId": "off"})
-	tr.do("PATCH", works+episode+"/user-state/tracks", admin, map[string]any{"subtitleTrackId": "default"})
+	tr.do("PATCH", works+episode+"/user-state/tracks", admin, map[string]any{"subtitleTrackId": "automatic"})
 	tr.do("PATCH", works+heat+"/user-state/tracks", admin, map[string]any{"subtitleTrackId": "off"})
 	tr.do("PATCH", works+episode+"/user-state/tracks", nobody, map[string]any{"subtitleTrackId": "off"})
 	tr.do("GET", works+heat+"/matches?provider=audible", admin, nil)

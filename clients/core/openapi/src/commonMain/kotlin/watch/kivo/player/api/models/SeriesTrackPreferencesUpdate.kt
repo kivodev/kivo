@@ -31,17 +31,17 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param audioTrackId An audio track's `id`, or `default`.
- * @param subtitleTrackId A subtitle track's `id`, `off`, or `default`.
+ * @param audioTrackId An audio track's `id`, or `automatic`.
+ * @param subtitleTrackId A subtitle track's `id`, `off`, or `automatic`.
  */
 @Serializable
 
 data class SeriesTrackPreferencesUpdate (
 
-    /* An audio track's `id`, or `default`. */
+    /* An audio track's `id`, or `automatic`. */
     @SerialName(value = "audioTrackId") val audioTrackId: kotlin.String? = null,
 
-    /* A subtitle track's `id`, `off`, or `default`. */
+    /* A subtitle track's `id`, `off`, or `automatic`. */
     @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null
 
 ) {

@@ -117,16 +117,16 @@ func (h *workHandlers) UpdateWorks(ctx context.Context, req gen.UpdateWorksReque
 // series and returns the episode's detail, which now starts with it.
 func (h *workHandlers) UpdateSeriesTrackPreferences(ctx context.Context, req gen.UpdateSeriesTrackPreferencesRequestObject) (gen.UpdateSeriesTrackPreferencesResponseObject, error) {
 	var pick mediaplan.TrackPick
-	if a := req.Body.AudioTrackID; a != nil && *a == "default" {
+	if a := req.Body.AudioTrackID; a != nil && *a == "automatic" {
 		pick.ForgetAudio = true
 	} else if a != nil {
 		t, err := id.Parse(*a)
 		if err != nil {
-			return nil, invalid("audioTrackId: a track ID or default", field("/audioTrackId", "invalid"))
+			return nil, invalid("audioTrackId: a track ID or automatic", field("/audioTrackId", "invalid"))
 		}
 		pick.Audio = &t
 	}
-	if s := req.Body.SubtitleTrackID; s != nil && *s == "default" {
+	if s := req.Body.SubtitleTrackID; s != nil && *s == "automatic" {
 		pick.ForgetSubtitle = true
 	} else if s != nil {
 		var err error

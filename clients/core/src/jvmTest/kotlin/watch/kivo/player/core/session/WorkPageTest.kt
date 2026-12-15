@@ -5,6 +5,7 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.SeasonInfo
 import watch.kivo.player.api.models.SeriesInfo
+import watch.kivo.player.api.models.SeriesTrackPreferencesUpdate
 import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
@@ -107,12 +108,23 @@ private class Reads {
             }
         }
 
-    val wiring = WorkPageReads(
+    val trackWrites = mutableListOf<SeriesTrackPreferencesUpdate>()
+
+    val wiring = WorkPageSource(
         work = { id -> read("work $id", id) { pages[id] } },
         children = { id -> read("children $id", id) { children[id] } },
         known = { known[it] },
         myListId = myList,
         retryNow = { retries++ },
+        saveTracks = { id, update ->
+            trackWrites += update
+            if (id in refused) throw IOException()
+            val work = pages.getValue(id)
+            val saved = work.savedSeriesTracks.orEmpty().toMutableSet()
+            update.audioTrackId?.let { if (it == "automatic") saved.remove("audio") else saved.add("audio") }
+            update.subtitleTrackId?.let { if (it == "automatic") saved.remove("subtitle") else saved.add("subtitle") }
+            work.copy(savedSeriesTracks = saved.toList()).also { pages[id] = it }
+        },
     )
 }
 
@@ -424,6 +436,28 @@ class WorkPageTest {
 
         val marked = page.until { it.onMyList }
         assertTrue(marked.played)
+    }
+
+    @Test
+    fun seriesPicksSaveIndependentlyAndResetToAutomatic() = runTest {
+        reads.pages["e3"] = reads.pages.getValue("e3").copy(canSaveSeriesTracks = true)
+        val page = page(reads, "e3")
+        page.until { it.work != null }
+        page.chooseAudio("a2")
+        page.chooseSubtitle("off")
+        assertEquals("a2", page.state.value.choice.audioTrackId)
+        runCurrent()
+        assertEquals(listOf("audio", "subtitle"), page.state.value.work?.savedSeriesTracks)
+        assertNull(page.state.value.choice.audioTrackId)
+        assertNull(page.state.value.choice.subtitleTrackId)
+        page.chooseAudio(null)
+        runCurrent()
+        assertEquals(SeriesTrackPreferencesUpdate(audioTrackId = "automatic"), reads.trackWrites.last())
+        assertEquals(listOf("subtitle"), page.state.value.work?.savedSeriesTracks)
+        reads.refused += "e3"
+        page.chooseSubtitle("s2")
+        runCurrent()
+        assertEquals("s2", page.state.value.choice.subtitleTrackId)
     }
 
     @Test

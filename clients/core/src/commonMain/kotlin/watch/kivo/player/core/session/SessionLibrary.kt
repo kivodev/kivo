@@ -155,12 +155,15 @@ class SessionLibrary internal constructor(
         id,
         card,
         openOn,
-        WorkPageReads(
+        WorkPageSource(
             work = ::work,
             children = ::children,
             known = ::known,
             myListId = myListId,
             retryNow = reachability::retryNow,
+            saveTracks = { workId, update ->
+                connection.works.updateSeriesTrackPreferences(workId, update).result().also(seen::read)
+            },
         ),
         scope,
     )

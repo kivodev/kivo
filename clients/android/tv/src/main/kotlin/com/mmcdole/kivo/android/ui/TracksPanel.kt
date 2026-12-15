@@ -47,10 +47,11 @@ data class TrackChoices(
     val audioSelected: String?,
     val subtitleSelected: String?,
     val searchable: Boolean = false,
+    val saved: List<String> = emptyList(),
 )
 
 /** Whether [TrackChoices] has anything to choose: more than one audio track, a subtitle track besides Off, or a search. */
-val TrackChoices.choosable: Boolean get() = audio.size > 1 || subtitles.isNotEmpty() || searchable
+val TrackChoices.choosable: Boolean get() = audio.size > 1 || subtitles.isNotEmpty() || searchable || saved.isNotEmpty()
 
 /** The track a play starts with when none is chosen: an audio track's ID, and a subtitle track's or [SUBTITLES_OFF]. */
 data class AutomaticTracks(val audio: String?, val subtitle: String)
@@ -111,21 +112,25 @@ fun ColumnScope.TrackColumns(
     val off = TrackName(stringResource(R.string.off))
     val automaticName = stringResource(R.string.automatic)
     val automaticTrack = stringResource(R.string.automatic_track)
-    fun automaticRow(key: String, plays: TrackName?, ticked: Boolean, choose: (String?) -> Unit) =
-        TrackRow.Choice(key, null, TrackName(plays?.let { automaticTrack.format(it.name) } ?: automaticName), ticked, choose)
+    val reset = stringResource(R.string.reset_series_track)
+    fun automaticRow(kind: String, plays: TrackName?, ticked: Boolean, choose: (String?) -> Unit): TrackRow {
+        val name = if (kind in tracks.saved) TrackName(automaticName, reset)
+        else TrackName(plays?.let { automaticTrack.format(it.name) } ?: automaticName)
+        return TrackRow.Choice("automatic-$kind", null, name, ticked, choose)
+    }
 
     val audio = buildList {
         if (dialogueBoost != null) add(TrackRow.Boost(dialogueBoost, onDialogueBoost))
-        if (tracks.audio.size > 1) {
-            if (automatic != null) add(automaticRow("automatic-audio", tracks.audio.firstOrNull { it.id == automatic.audio }?.pickerName, tracks.audioSelected == null, onAudio))
+        if (tracks.audio.size > 1 || "audio" in tracks.saved) {
+            if (automatic != null) add(automaticRow("audio", tracks.audio.firstOrNull { it.id == automatic.audio }?.pickerName, tracks.audioSelected == null, onAudio))
             tracks.audio.forEach { add(TrackRow.Choice(it.id, it.id, it.pickerName, it.id == tracks.audioSelected, onAudio)) }
         }
     }
     val subtitles = buildList {
-        if (tracks.subtitles.isNotEmpty() || tracks.searchable) {
-            if (automatic != null && tracks.subtitles.isNotEmpty()) {
+        if (tracks.subtitles.isNotEmpty() || tracks.searchable || "subtitle" in tracks.saved) {
+            if (automatic != null && (tracks.subtitles.isNotEmpty() || "subtitle" in tracks.saved)) {
                 val plays = if (automatic.subtitle == SUBTITLES_OFF) off else tracks.subtitles.firstOrNull { it.id == automatic.subtitle }?.pickerName
-                add(automaticRow("automatic-subtitle", plays, tracks.subtitleSelected == null, onSubtitle))
+                add(automaticRow("subtitle", plays, tracks.subtitleSelected == null, onSubtitle))
             }
             add(TrackRow.Choice(SUBTITLES_OFF, SUBTITLES_OFF, off, tracks.subtitleSelected == SUBTITLES_OFF, onSubtitle))
             tracks.subtitles.forEach {

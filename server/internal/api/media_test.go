@@ -498,7 +498,7 @@ func TestPlayRequestChoosesTracksByID(t *testing.T) {
 			audio = tr["id"].(string)
 		}
 	}
-	if v := detail["versions"].([]any)[0].(map[string]any); v["initialAudioTrackId"] != audio || v["initialSubtitleTrackId"] != nil {
+	if v := detail["versions"].([]any)[0].(map[string]any); v["audioTrackId"] != audio || v["subtitleTrackId"] != nil {
 		t.Fatalf("the tracks a play starts with: %v", v)
 	}
 	start := func(body map[string]any) *httptest.ResponseRecorder {

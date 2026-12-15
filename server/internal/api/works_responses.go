@@ -45,7 +45,8 @@ func workDetail(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID]
 	}
 	out.Versions = versions(d, tracks, marks)
 	if len(out.Versions) > 0 {
-		out.CanSaveSeriesTracks, out.HasSavedSeriesTracks = &tracks.Remembers, &tracks.Remembered
+		out.CanSaveSeriesTracks = &tracks.CanSaveSeriesTracks
+		out.SavedSeriesTracks = &tracks.SavedSeriesTracks
 	}
 	if out.Series != nil {
 		out.Series.SeasonCount = &d.Children
@@ -102,12 +103,8 @@ func versions(d query.WorkDetail, tracks mediaplan.Preferred, marks map[id.ID][]
 		if k := d.Summary.Kind; k == catalog.KindEpisode || k == catalog.KindMovie {
 			gv.Markers = ptr(markerList(marks[ver.ID]))
 		}
-		if t, ok := tracks.Versions[ver.ID]; ok {
-			gv.InitialAudioTrackID, gv.InitialSubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
-		}
-		if t, ok := tracks.Defaults[ver.ID]; ok {
-			gv.AutomaticAudioTrackID, gv.AutomaticSubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
-		}
+		t := tracks.Versions[ver.ID]
+		gv.AudioTrackID, gv.SubtitleTrackID = opt(t.Audio), opt(t.Subtitle)
 		out = append(out, gv)
 	}
 	return out

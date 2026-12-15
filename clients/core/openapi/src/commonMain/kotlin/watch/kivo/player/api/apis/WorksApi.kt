@@ -956,7 +956,7 @@ open class WorksApi : ApiClient {
 
     /**
      * Choose tracks for a series
-     * Sets the caller&#39;s audio and subtitle choice for an episode&#39;s series, which every episode&#39;s play then starts with when its request chooses no tracks. A play can also save an explicit choice with &#x60;saveForSeries&#x60;. The choice is kept by language and kind, so it applies to every version and file. A track must be one of the episode&#39;s versions&#39; (&#x60;400&#x60; otherwise). &#x60;default&#x60; forgets that part of the choice, so plays go back to the caller&#39;s preferences for it; forgetting both forgets the series&#39; choice. A part not sent stays as it is. A work that isn&#39;t an episode is &#x60;404&#x60;, and &#x60;409&#x60; when the caller&#39;s &#x60;rememberSeriesTracks&#x60; is off. 
+     * Save audio or subtitle preferences for the episode&#39;s series. Supply a track ID from one of this episode&#39;s versions. The server remembers the language and subtitle kind so the choice works across episodes. Use &#x60;off&#x60; to keep subtitles off or &#x60;automatic&#x60; to clear a preference. Omit a field to leave it unchanged. The response includes the newly resolved tracks and the preferences still saved for the series.  An invalid track returns &#x60;400&#x60;, a work other than an episode returns &#x60;404&#x60;, and disabled &#x60;rememberSeriesTracks&#x60; returns &#x60;409&#x60;. 
      * @param id 
      * @param seriesTrackPreferencesUpdate 
      * @return WorkDetail

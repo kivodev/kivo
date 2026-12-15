@@ -322,21 +322,20 @@ GET /api/v1/works/<id1>
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [],
+  "savedSeriesTracks": [],
   "sortTitle": "Heatwave Seeded",
   "studios": [],
   "versions": [
     {
-      "automaticAudioTrackId": "<id14>",
+      "audioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
       "durationMs": 7200000,
       "id": "<id15>",
-      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -452,7 +451,6 @@ PATCH /api/v1/works/<id1>
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "overview",
@@ -460,18 +458,18 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
+  "savedSeriesTracks": [],
   "sortTitle": "Heat",
   "studios": [],
   "versions": [
     {
-      "automaticAudioTrackId": "<id14>",
+      "audioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
       "durationMs": 7200000,
       "id": "<id15>",
-      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -551,7 +549,6 @@ PATCH /api/v1/works/<id1>
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "contentRating",
@@ -560,18 +557,18 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
+  "savedSeriesTracks": [],
   "sortTitle": "Heat",
   "studios": [],
   "versions": [
     {
-      "automaticAudioTrackId": "<id14>",
+      "audioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
       "durationMs": 7200000,
       "id": "<id15>",
-      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -668,7 +665,6 @@ PATCH /api/v1/works/<id1>
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "contentRating",
@@ -677,18 +673,18 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
+  "savedSeriesTracks": [],
   "sortTitle": "Heat",
   "studios": [],
   "versions": [
     {
-      "automaticAudioTrackId": "<id14>",
+      "audioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
       "durationMs": 7200000,
       "id": "<id15>",
-      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -769,7 +765,6 @@ PATCH /api/v1/works/<id1>
   "genres": [
     "Crime"
   ],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "contentRating",
@@ -780,20 +775,20 @@ PATCH /api/v1/works/<id1>
     "year"
   ],
   "overview": "A heist.",
+  "savedSeriesTracks": [],
   "sortTitle": "Heat",
   "studios": [
     "Warner"
   ],
   "versions": [
     {
-      "automaticAudioTrackId": "<id14>",
+      "audioTrackId": "<id14>",
       "available": true,
       "bitrateBps": 8000000,
       "chapterCount": 3,
       "container": "mov,mp4,m4a,3gp,3g2,mj2",
       "durationMs": 7200000,
       "id": "<id15>",
-      "initialAudioTrackId": "<id14>",
       "libraryId": "<id2>",
       "markers": [
         {
@@ -1002,11 +997,11 @@ PATCH /api/v1/works/<id19>
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "episode.airDate"
   ],
+  "savedSeriesTracks": [],
   "sortTitle": "Episode 1",
   "studios": [],
   "versions": [
@@ -1098,7 +1093,6 @@ PATCH /api/v1/works/<id5>
   ],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "book.asin",
@@ -1109,6 +1103,7 @@ PATCH /api/v1/works/<id5>
     "book.series",
     "book.subtitle"
   ],
+  "savedSeriesTracks": [],
   "sortTitle": "Leviathan Wakes",
   "studios": [
     "Orbit"
@@ -1200,7 +1195,6 @@ PATCH /api/v1/works/<id5>
   ],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "book.asin",
@@ -1211,6 +1205,7 @@ PATCH /api/v1/works/<id5>
     "book.series",
     "book.subtitle"
   ],
+  "savedSeriesTracks": [],
   "sortTitle": "Leviathan Wakes",
   "studios": [],
   "versions": [
@@ -1363,7 +1358,7 @@ PATCH /api/v1/works/<id19>/user-state/tracks
 400
 {
   "code": "invalidRequest",
-  "detail": "audioTrackId: a track ID or default",
+  "detail": "audioTrackId: a track ID or automatic",
   "errors": [
     {
       "code": "invalid",
@@ -1423,10 +1418,12 @@ PATCH /api/v1/works/<id19>/user-state/tracks
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": true,
   "listIds": [],
   "lockedFields": [
     "episode.airDate"
+  ],
+  "savedSeriesTracks": [
+    "subtitle"
   ],
   "sortTitle": "Episode 1",
   "studios": [],
@@ -1484,11 +1481,11 @@ PATCH /api/v1/works/<id19>/user-state/tracks
   "externalIds": [],
   "extras": [],
   "genres": [],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "episode.airDate"
   ],
+  "savedSeriesTracks": [],
   "sortTitle": "Episode 1",
   "studios": [],
   "versions": [
@@ -1725,7 +1722,6 @@ POST /api/v1/works/<id5>/match
   "genres": [
     "Science Fiction"
   ],
-  "hasSavedSeriesTracks": false,
   "listIds": [],
   "lockedFields": [
     "book.asin",
@@ -1737,6 +1733,7 @@ POST /api/v1/works/<id5>/match
     "book.subtitle",
     "genres"
   ],
+  "savedSeriesTracks": [],
   "sortTitle": "Leviathan Wakes",
   "studios": [],
   "versions": [
