@@ -44,10 +44,14 @@ end sub
 sub focus()
     if m.menu.visible
         m.menu.callFunc("focus")
+    else if m.biography.visible
+        m.bioText.SetFocus(true)
     else if m.state.visible and m.state.buttons.Count() > 0
         m.state.callFunc("focus")
     else if m.rows.visible
         m.rows.SetFocus(true)
+    else if m.top.params.kind = "person" and m.overview.isTextEllipsized
+        focusBiography(true)
     else
         m.top.SetFocus(true)
     end if
@@ -77,7 +81,7 @@ function answered(response as object) as boolean
     if response.code <> 200
         m.rows.visible = false
         KivoStates.failed(m.state, response)
-        if not m.menu.visible then m.state.callFunc("focus")
+        if not m.menu.visible and not m.biography.visible then m.state.callFunc("focus")
         return false
     end if
     return true
@@ -93,8 +97,6 @@ sub onPerson(event as object)
     m.overview.ellipsisText = "… More"
     m.overview.text = ""
     if person.overview <> invalid then m.overview.text = person.overview
-    m.bioName.text = person.name
-    m.bioText.text = m.overview.text
     if person.photo <> invalid
         m.photo.uri = Kivo.imageUrl(person.photo, 160)
         m.photo.visible = true
@@ -199,11 +201,16 @@ sub showSections(sections as object, empty as string)
     if root.GetChildCount() = 0
         m.rows.visible = false
         if empty <> "" then KivoStates.empty(m.state, empty, "")
-        return
+    else
+        KivoStates.clear(m.state)
+        KivoContent.showRows(m.rows, root, KivoContent.focusedPosition(m.rows, root))
     end if
-    KivoStates.clear(m.state)
-    KivoContent.showRows(m.rows, root, KivoContent.focusedPosition(m.rows, root))
-    if m.top.visible and not m.menu.visible then m.rows.SetFocus(true)
+    if not m.top.visible or m.menu.visible or m.biography.visible then return
+    if m.top.params.kind = "person" and m.overview.isTextEllipsized and (not m.rows.visible or m.overview.HasFocus())
+        focusBiography(true)
+    else if m.rows.visible
+        m.rows.SetFocus(true)
+    end if
 end sub
 
 sub onCard()
@@ -267,9 +274,11 @@ function onKeyEvent(key as string, press as boolean) as boolean
     if m.overview.HasFocus()
         if key = "OK"
             focusBiography(false)
+            m.bioName.text = m.heading.text
+            m.bioText.text = m.overview.text
             m.biography.visible = true
             m.bioText.SetFocus(true)
-        else if key = "down" or key = "back"
+        else if m.rows.visible and (key = "down" or key = "back")
             focusBiography(false)
             m.rows.SetFocus(true)
         else
