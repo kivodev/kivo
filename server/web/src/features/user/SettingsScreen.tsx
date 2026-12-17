@@ -40,7 +40,8 @@ export function SettingsScreen() {
           >
             {[
               ["account", t`Account`],
-              ["home", t`Home & Libraries`],
+              ["home", t`Home`],
+              ["libraries", t`Libraries`],
               ["playback", t`Playback`],
               ["audio", t`Audio`],
               ["subtitles", t`Subtitles`],
@@ -60,10 +61,8 @@ export function SettingsScreen() {
           <div className="w-full min-w-0">
             <SettingsLayout>
               <AccountSection />
-              <SettingsSection id="home" title={<Trans>Home &amp; Libraries</Trans>}>
-                <HomeSection />
-                <LibrariesSection />
-              </SettingsSection>
+              <HomeSection />
+              <LibrariesSection />
               <SettingsSection id="playback" title={<Trans>Playback</Trans>}>
                 <PlaybackSection />
                 <QualitySection {...device} />

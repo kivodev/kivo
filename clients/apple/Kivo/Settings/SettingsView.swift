@@ -18,7 +18,10 @@ struct SettingsView: View {
             }
             Section {
                 NavigationLink { HomeSettingsView() } label: {
-                    Label("Home & Libraries", systemImage: "house")
+                    Label("Home", systemImage: "house")
+                }
+                NavigationLink { LibrariesSettingsView() } label: {
+                    Label("Libraries", systemImage: "square.grid.2x2")
                 }
                 NavigationLink { PlaybackSettingsView() } label: {
                     Label("Playback", systemImage: "play")

@@ -15,11 +15,11 @@ struct PlaybackSettingsView: View {
                     try await server.session.account.setAutoplayNext(autoplay: autoplay)
                 })
 
-                Toggle(String(localized: "Remember choices per show"), isOn: save.binding(playback.rememberSeriesTracks) { remember in
+                Toggle(String(localized: "Remember audio and subtitles"), isOn: save.binding(playback.rememberSeriesTracks) { remember in
                     try await server.session.account.setRememberTracks(remember: remember)
                 })
             } footer: {
-                Text("Episodes use the tracks last chosen for the show.")
+                Text("Use the same audio and subtitle choices for the next episode of a show.")
             }
         }, device: { settings, save in
             #if os(iOS)

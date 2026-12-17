@@ -13,7 +13,7 @@ struct LibrariesSettingsView: View {
     @State private var failure: String?
 
     var body: some View {
-        Group {
+        List {
             Section {
                 ForEach(order, id: \.id) { library in
                     Toggle(isOn: Binding(
@@ -30,8 +30,6 @@ struct LibrariesSettingsView: View {
                     order.move(fromOffsets: from, toOffset: to)
                     save()
                 }
-            } header: {
-                Text("Libraries")
             } footer: {
                 Text("Libraries turned off are listed under More libraries.")
             }
@@ -42,6 +40,8 @@ struct LibrariesSettingsView: View {
             }
         }
         .environment(\.editMode, .constant(.active))
+        .navigationTitle(String(localized: "Libraries"))
+        .toolbarTitleDisplayMode(.inline)
         .onAppear {
             order = server.libraries
             pinned = Set(server.libraries.filter(\.pinned).map(\.id))

@@ -123,7 +123,7 @@ function Topic({ id, title, children }: { id: string; title: ReactNode; children
       </SettingsSection>
     );
   return (
-    <div id={id === "home" || id === "playback" ? undefined : id}>
+    <div id={id === "playback" ? undefined : id}>
       {id !== "playback" && <h3 className="mb-2 text-sm font-medium text-text-muted">{title}</h3>}
       {children}
     </div>
@@ -141,8 +141,8 @@ export function PlaybackSection() {
           <Switch isSelected={autoplayNext.pending ?? playback.autoplayNext} onChange={autoplayNext.save} />
         </SettingsRow>
         <SettingsRow
-          label={<Trans>Remember choices per show</Trans>}
-          description={<Trans>Episodes use the audio and subtitle tracks last chosen for the show.</Trans>}
+          label={<Trans>Remember audio and subtitles</Trans>}
+          description={<Trans>Use the same audio and subtitle choices for the next episode of a show.</Trans>}
           {...remember.row}
         >
           <Switch isSelected={remember.pending ?? playback.rememberSeriesTracks} onChange={remember.save} />
@@ -340,7 +340,7 @@ export function HomeSection() {
   const resetHome = () => reset.mutate({}, { onSuccess: () => saving.reset() });
   const retry = () => (reset.isError ? resetHome() : saving.retry(reset.reset));
   return (
-    <Topic id="home" title={isTv ? <Trans>Home</Trans> : <Trans>Home rows</Trans>}>
+    <SettingsSection id="home" title={<Trans>Home</Trans>}>
       <SettingsCard
         scope="account"
         footer={
@@ -367,7 +367,7 @@ export function HomeSection() {
           </TvFocusable>
         </SettingsRow>
       </SettingsCard>
-    </Topic>
+    </SettingsSection>
   );
 }
 
@@ -377,7 +377,7 @@ export function LibrariesSection() {
   const saving = useSaveLibraryLayout();
   const problem = saving.isError ? describeProblem(errorCode(saving.error)) : undefined;
   return (
-    <Topic id="libraries" title={<Trans>Libraries</Trans>}>
+    <SettingsSection id="libraries" title={<Trans>Libraries</Trans>}>
       {libraries.length > 0 ? (
         <SettingsCard
           scope="account"
@@ -409,7 +409,7 @@ export function LibrariesSection() {
           <SettingsRow label={<Trans>No libraries yet</Trans>} />
         </SettingsCard>
       )}
-    </Topic>
+    </SettingsSection>
   );
 }
 
