@@ -15,10 +15,9 @@ export function WorkRows({ work }: { work: WorkDetail }) {
   const { t } = useLingui();
   return (
     <div className="flex flex-col gap-10 px-4 pb-12 sm:px-8 tv:relative">
-      {!isTv && <CastRow credits={work.credits} />}
+      <CastRow credits={work.credits} />
       <SimilarRow similar={work.similar} />
       <TrailersRow extras={work.extras} trailers={work.movie?.trailers ?? work.series?.trailers} />
-      {isTv && <CastRow credits={work.credits} />}
       {!isTv && work.kind !== "episode" && work.genres.length > 0 && (
         <p className="text-sm text-text-muted">
           <span className="mr-3 font-semibold text-text">{t`Genres`}</span>

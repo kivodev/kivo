@@ -47,7 +47,7 @@ function PageOverview({ text, lines = 4, hold = false }: Props) {
   }, [text]);
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="relative flex flex-col items-start gap-1">
       <p
         ref={ref}
         className={`whitespace-pre-line text-text-muted ${expanded ? "" : lines === 3 ? "line-clamp-3" : "line-clamp-4"} ${hold ? "min-h-3lh" : ""}`}
@@ -57,7 +57,8 @@ function PageOverview({ text, lines = 4, hold = false }: Props) {
       {expanded || clamped ? (
         <button
           type="button"
-          className="cursor-pointer touch-target text-sm font-semibold text-accent hover:underline"
+          aria-expanded={expanded}
+          className={`cursor-pointer text-sm font-semibold text-accent hover:underline ${expanded ? "touch-target" : "after:absolute after:inset-0"}`}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <Trans>Less</Trans> : <Trans>More</Trans>}

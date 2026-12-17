@@ -35,6 +35,7 @@ import watch.kivo.player.api.models.ListUpdate
 import watch.kivo.player.api.models.ListWorkAdd
 import watch.kivo.player.api.models.OfflineProgress
 import watch.kivo.player.api.models.Person
+import watch.kivo.player.api.models.PersonBiography
 import watch.kivo.player.api.models.PlayedUpdate
 import watch.kivo.player.api.models.Problem
 import watch.kivo.player.api.models.SearchResults
@@ -393,6 +394,39 @@ open class WorksApi : ApiClient {
         val localVariableConfig = RequestConfig<kotlin.Any?>(
             RequestMethod.GET,
             "/api/v1/people/{id}".replace("{" + "id" + "}", "$id"),
+            query = localVariableQuery,
+            headers = localVariableHeaders,
+            requiresAuthentication = true,
+        )
+
+        return request(
+            localVariableConfig,
+            localVariableBody,
+            localVariableAuthNames
+        ).wrap()
+    }
+
+
+    /**
+     * Get a person&#39;s biography
+     * Looks up a visible person&#39;s biography on demand. The text is omitted when unavailable.
+     * @param id 
+     * @return PersonBiography
+     */
+    @Suppress("UNCHECKED_CAST")
+    open suspend fun getPersonBiography(id: kotlin.String): HttpResponse<PersonBiography> {
+
+        val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
+
+        val localVariableBody = 
+            io.ktor.client.utils.EmptyContent
+
+        val localVariableQuery = mutableMapOf<String, List<String>>()
+        val localVariableHeaders = mutableMapOf<String, String>()
+
+        val localVariableConfig = RequestConfig<kotlin.Any?>(
+            RequestMethod.GET,
+            "/api/v1/people/{id}/biography".replace("{" + "id" + "}", "$id"),
             query = localVariableQuery,
             headers = localVariableHeaders,
             requiresAuthentication = true,

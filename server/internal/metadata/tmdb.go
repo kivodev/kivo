@@ -65,7 +65,7 @@ func (s *Service) Biography(ctx context.Context, tmdbID string) string {
 	if err != nil || id == 0 {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	lang := s.language("")
 	bio, err := s.video.biography(ctx, tmdbID, lang)

@@ -1624,6 +1624,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people/{id}/biography": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a person's biography
+         * @description Looks up a visible person's biography on demand. The text is omitted when unavailable.
+         */
+        get: operations["getPersonBiography"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/people/{id}": {
         parameters: {
             query?: never;
@@ -4061,11 +4083,16 @@ export interface components {
             position?: string;
             primary: boolean;
         };
+        PersonBiography: {
+            overview?: string;
+        };
         Person: {
             id: components["schemas"]["ID"];
             name: string;
-            /** @description Their biography, when available. */
+            /** @description Their locally stored biography, when available. */
             overview?: string;
+            /** @description When true, request the biography separately while displaying the credits. */
+            canLoadBiography?: boolean;
             photo?: components["schemas"]["ImageRef"];
             /** @description The movies, shows and videos they're credited on, or on an episode of, newest first. */
             works: components["schemas"]["WorkSummary"][];
@@ -8297,6 +8324,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Collection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
+    getPersonBiography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The biography, when available. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonBiography"];
                 };
             };
             401: components["responses"]["Unauthorized"];

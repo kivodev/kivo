@@ -10,7 +10,7 @@ import { LoadError } from "@/components/LoadError";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Row } from "@/components/Row";
 import { Corner, cardStatus, StatusBadge } from "@/components/WorkBadges";
-import { formatRuntime, formatTimeLeft } from "@/i18n/format";
+import { formatRuntime } from "@/i18n/format";
 import { keyName } from "@/lib/keys";
 
 /** An episode's number, such as "3", or "1–2" for a multi-episode file. */
@@ -23,14 +23,6 @@ function episodeRange(w: WorkSummary): string {
 /** The fraction of an episode played, while it's in progress. */
 function progressOf(w: WorkSummary): number | undefined {
   return w.userState?.positionMs !== undefined && w.durationMs ? w.userState.positionMs / w.durationMs : undefined;
-}
-
-/** The time left in an episode in progress, else its runtime. */
-function timeOf(w: WorkSummary): string | undefined {
-  if (!w.durationMs) return undefined;
-  return w.userState?.positionMs !== undefined
-    ? formatTimeLeft(w.durationMs - w.userState.positionMs)
-    : formatRuntime(w.durationMs);
 }
 
 type Props = {
@@ -90,7 +82,7 @@ function EpisodeRowSkeleton() {
 }
 
 function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; current: boolean; preview: boolean }) {
-  const synopsis = preview && synopsisOf(w);
+  const synopsis = current ? undefined : synopsisOf(w);
   const { t } = useLingui();
   const progress = progressOf(w);
   const status = cardStatus(w);
@@ -132,6 +124,9 @@ function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; cu
           <span className="text-text-muted">E{number}</span> {title}
         </div>
         <div className="text-sm text-text-muted">{w.durationMs ? formatRuntime(w.durationMs) : ""}</div>
+        {synopsis && (
+          <p className="mt-2 hidden max-w-prose text-sm leading-relaxed text-text-muted sm:line-clamp-3">{synopsis}</p>
+        )}
       </Link>
       {w.userState?.played ? (
         <Icon name="check" className="size-5 shrink-0 text-accent" />
@@ -141,10 +136,8 @@ function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; cu
           {status === "identifying" && <Trans>Identifying</Trans>}
         </span>
       ) : null}
-      {synopsis && (
-        <p className="line-clamp-2 basis-full text-sm leading-relaxed text-text-muted sm:ml-(--layout-still-width) sm:pl-4">
-          {synopsis}
-        </p>
+      {preview && synopsis && (
+        <p className="line-clamp-2 basis-full text-sm leading-relaxed text-text-muted sm:hidden">{synopsis}</p>
       )}
     </li>
   );
@@ -163,8 +156,7 @@ type ShelfProps = {
 /**
  * A season's episodes on TV, as the Apple app shows them in a wide window:
  * a row of cards, each its still with the progress bar and a check once
- * watched, then "4. Reload", and the runtime, or the time left in the
- * accent, before two lines of its synopsis. A season with no synopses
+ * watched, then "4. Reload", and the runtime before two lines of its synopsis. A season with no synopses
  * keeps its cards a line shorter. The header heads the row, so the page
  * scrolls it into view with the cards.
  *
@@ -289,9 +281,8 @@ function synopsisOf(w: WorkSummary): string | undefined {
 function EpisodeCard({ episode: w, lines, current }: { episode: WorkSummary; lines: 1 | 2; current: boolean }) {
   const progress = progressOf(w);
   const status = cardStatus(w);
-  const time = timeOf(w);
-  const synopsis = synopsisOf(w);
-  const left = w.userState?.positionMs !== undefined;
+  const time = w.durationMs ? formatRuntime(w.durationMs) : undefined;
+  const synopsis = current ? undefined : synopsisOf(w);
 
   return (
     <div data-part="episode-card" data-current={current || undefined} className="flex min-w-0 flex-col gap-2">
@@ -335,7 +326,7 @@ function EpisodeCard({ episode: w, lines, current }: { episode: WorkSummary; lin
             {episodeRange(w)}. {w.title}
           </div>
           <p className={`text-sm text-text-muted ${lines === 2 ? "line-clamp-2 min-h-2lh" : "truncate"}`}>
-            {time && <span className={`font-medium ${left ? "text-accent" : "text-text"}`}>{time}</span>}
+            {time && <span className="font-medium text-text">{time}</span>}
             {time && synopsis ? " · " : ""}
             {synopsis}
           </p>

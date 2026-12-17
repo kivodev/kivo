@@ -52,6 +52,12 @@ function PersonPage({ person }: { person: Person }) {
   const navigate = personRoute.useNavigate();
   const rename = useRenamePerson();
   const [renaming, setRenaming] = useState(false);
+  const biography = useQuery({
+    ...bookQueries.biography(personId),
+    enabled: person.canLoadBiography === true,
+    retry: false,
+  });
+  const overview = person.overview ?? (person.canLoadBiography ? biography.data?.overview : undefined);
   const name = person.name;
   useDocumentTitle(name);
   const books = person.bookSeries.length + person.standalone.length + person.narrated.length > 0;
@@ -98,7 +104,13 @@ function PersonPage({ person }: { person: Person }) {
               </Button>
             )}
           </div>
-          {person.overview && <Overview title={name} text={person.overview} />}
+          {overview && <Overview title={name} text={overview} />}
+          {biography.isLoading && (
+            <div aria-hidden="true" className="flex flex-col gap-2 motion-safe:animate-pulse">
+              <div className="h-4 w-full rounded-sm bg-placeholder" />
+              <div className="h-4 w-2/3 rounded-sm bg-placeholder" />
+            </div>
+          )}
         </div>
       </header>
       {groups.map((group) => {

@@ -97,9 +97,9 @@ describe("Detail page on TV", () => {
     });
     expect(within(shelf).getByRole("heading", { name: "Season 3" })).toBeInTheDocument();
     expect(within(shelf).getByText("10 episodes")).toBeInTheDocument();
-    // The number and title, then the time left in one in progress, or the runtime before the synopsis.
+    // The number and title, then the runtime before the synopsis.
     const cards = [...shelf.querySelectorAll('[data-part="episode-card"]')];
-    expect(cards[2]).toHaveTextContent("3. Episode 314 min left");
+    expect(cards[2]).toHaveTextContent("3. Episode 344m");
     expect(cards[3]).toHaveTextContent("4. Reload44m · Holden races to stop an asteroid before it reaches Earth.");
     // A card's one link is the episode's page; its still's OK plays by the row's key handler.
     expect(within(cards[3] as HTMLElement).getByRole("link")).toHaveAttribute(
