@@ -7,7 +7,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 build = Path(__file__).resolve().parents[1] / 'build'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('screen', nargs='?', default='Detail', choices=[
-    'Home', 'Library', 'Lists', 'Search', 'Rows', 'Detail', 'Series', 'Settings', 'Link', 'Server', 'Player'])
+    'Home', 'Library', 'Lists', 'Search', 'Rows', 'Person', 'Detail', 'Series', 'Settings', 'Link', 'Server', 'Player'])
 parser.add_argument('--art', type=Path, help='folder with backdrop.jpg and JPEG posters')
 args = parser.parse_args()
 screen = args.screen
@@ -40,6 +40,8 @@ for n in (1, 2):
         for i, card in enumerate(cards, 1)]
 if screen == 'Series':
     screen, params = 'Detail', {'id': 'show'}
+elif screen == 'Person':
+    screen, params = 'Rows', {'id': 'actor', 'kind': 'person'}
 elif screen == 'Rows':
     params = {'id': 'set', 'kind': 'collection'}
 
@@ -47,6 +49,9 @@ responses = {
     'works/show': dict(film, id='show', kind='series', title='Northbound',
                        series=dict(seasonCount=2, nextUp=episodes['s2'][2], unplayedCount=10)),
     'works/show/children': dict(items=seasons),
+    'people/actor': dict(id='actor', name='Nico Reid', works=cards,
+                         photo=cards[0]['images'].get('poster'),
+                         overview='\n\n'.join(f'Chapter {n}. ' + film['overview'] for n in range(1, 12))),
     'collections/set': dict(name='The coastal collection', images=film['images'], items=cards),
     'search': dict(works=cards, people=[], collections=[]),
     'lists/watchlist': dict(id='watchlist', name='Watchlist', kind='manual'),

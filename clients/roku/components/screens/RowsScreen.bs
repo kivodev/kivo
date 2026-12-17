@@ -28,6 +28,15 @@ sub init()
     m.menu.ObserveField("changed", "load")
     m.menu.ObserveField("problem", "onMenuProblem")
     m.menu.ObserveField("closed", "onMenuClosed")
+    m.bioFocus = m.top.FindNode("bioFocus")
+    m.biography = m.top.FindNode("biography")
+    m.bioText = m.top.FindNode("bioText")
+    m.bioName = m.top.FindNode("bioName")
+    m.bioFocus.color = KivoTokens.Color.text
+    m.top.FindNode("bioShade").color = KivoTokens.Color.scrimSoft
+    m.top.FindNode("bioPanel").color = KivoTokens.Color.surface
+    KivoUi.style(m.bioName, KivoTokens.TextSize.lg, KivoTokens.Color.text, true)
+    KivoUi.style(m.bioText, KivoTokens.TextSize.base, KivoTokens.Color.text)
     m.tasks = {}
     m.top.ObserveField("params", "load")
 end sub
@@ -81,11 +90,16 @@ sub onPerson(event as object)
     person = KivoApi.getPersonAnswer(response)
     m.heading.text = person.name
     m.loaded = true
+    m.overview.ellipsisText = "… More"
+    m.overview.text = ""
     if person.overview <> invalid then m.overview.text = person.overview
+    m.bioName.text = person.name
+    m.bioText.text = m.overview.text
     if person.photo <> invalid
         m.photo.uri = Kivo.imageUrl(person.photo, 160)
         m.photo.visible = true
         m.heading.translation = [288, 72]
+        m.bioFocus.translation = [272, 190]
         m.overview.translation = [288, 204]
         m.overview.width = 1500
     end if
@@ -232,11 +246,45 @@ sub onMenuClosed()
     if m.rows.visible then m.rows.SetFocus(true)
 end sub
 
+sub focusBiography(active as boolean)
+    m.bioFocus.visible = active
+    m.overview.color = KivoTokens.Color.textMuted
+    if active
+        m.overview.color = KivoTokens.Color.surface
+        m.overview.SetFocus(true)
+    end if
+end sub
+
 function onKeyEvent(key as string, press as boolean) as boolean
-    if press and key = "play" and m.rows.IsInFocusChain()
+    if not press or m.menu.visible then return false
+    if m.biography.visible
+        if key = "back"
+            m.biography.visible = false
+            focusBiography(true)
+        end if
+        return true
+    end if
+    if m.overview.HasFocus()
+        if key = "OK"
+            focusBiography(false)
+            m.biography.visible = true
+            m.bioText.SetFocus(true)
+        else if key = "down" or key = "back"
+            focusBiography(false)
+            m.rows.SetFocus(true)
+        else
+            return false
+        end if
+        return true
+    end if
+    if key = "up" and m.rows.HasFocus() and m.rows.rowItemFocused[0] = 0 and m.top.params.kind = "person" and m.overview.isTextEllipsized
+        focusBiography(true)
+        return true
+    end if
+    if key = "play" and m.rows.IsInFocusChain()
         return KivoContent.playFocused(m.top, m.rows)
     end if
-    if press and key = "options" and not m.menu.visible
+    if key = "options"
         openMenu()
         return true
     end if
