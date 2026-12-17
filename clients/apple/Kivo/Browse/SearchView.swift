@@ -41,25 +41,44 @@ struct SearchView: View {
                         action: (label: String(localized: "Clear search"), run: { query = "" })
                     )
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 24)], alignment: .leading, spacing: 12) {
-                        ForEach(results.works, id: \.id) { work in
-                            WorkLink(work: work) {
-                                result(work.labelledTitle, detail: detail(for: work)) {
-                                    cover(CardStyle.listed(work).artwork(of: work), title: work.title, progress: work.progress)
+                    LazyVStack(alignment: .leading, spacing: 24) {
+                        if !results.people.isEmpty {
+                            SectionHeading(title: String(localized: "People"))
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(alignment: .top, spacing: 12) {
+                                    ForEach(results.people, id: \.id) { person in
+                                        Button { openWork(WorkRoute(id: person.id, page: .person)) } label: {
+                                            VStack(spacing: 6) {
+                                                PersonPhoto(person.photo, name: person.name, size: 64)
+                                                Text(person.name).font(.subheadline.weight(.medium)).lineLimit(2)
+                                                Text(SearchWords.detail(person)).font(.caption).foregroundStyle(palette.textMuted)
+                                            }
+                                            .frame(width: 102)
+                                            .accessibilityElement(children: .combine)
+                                        }
+                                    }
                                 }
                             }
                         }
-                        ForEach(results.collections, id: \.id) { collection in
-                            Button { openWork(WorkRoute(id: collection.id, page: .collection)) } label: {
-                                result(collection.name, detail: String(localized: "Collection")) {
-                                    cover(collection.images.poster, title: collection.name)
+                        ForEach(answer.rows, id: \.category) { group in
+                            resultsSection(SearchWords.title(group.category)) {
+                                ForEach(group.works, id: \.id) { work in
+                                    WorkLink(work: work) {
+                                        result(work.labelledTitle, detail: detail(for: work)) {
+                                            cover(CardStyle.listed(work).artwork(of: work), title: work.title, progress: work.progress)
+                                        }
+                                    }
                                 }
                             }
                         }
-                        ForEach(results.people, id: \.id) { person in
-                            Button { openWork(WorkRoute(id: person.id, page: .person)) } label: {
-                                result(person.name, detail: SearchWords.detail(person)) {
-                                    PersonPhoto(person.photo, name: person.name, size: 48)
+                        if !results.collections.isEmpty {
+                            resultsSection(String(localized: "Collections")) {
+                                ForEach(results.collections, id: \.id) { collection in
+                                    Button { openWork(WorkRoute(id: collection.id, page: .collection)) } label: {
+                                        result(collection.name, detail: String(localized: "Collection")) {
+                                            cover(collection.images.poster, title: collection.name)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -88,6 +107,15 @@ struct SearchView: View {
             search = model
             model.setQuery(text: query)
             for await next in model.states { state = next }
+        }
+    }
+
+    private func resultsSection<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: title)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 24)], alignment: .leading, spacing: 12) {
+                rows()
+            }
         }
     }
 

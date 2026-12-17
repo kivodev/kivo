@@ -133,7 +133,7 @@ struct PlayableDetail: View {
         } else {
             VStack(spacing: KivoTokens.spacing * 3) {
                 ActionRow(work: work, page: page) {
-                    PlayButton(label: resumeLabel ?? String(localized: "Play")) {
+                    PlayButton(label: resumeLabel == nil ? String(localized: "Play") : String(localized: "Resume")) {
                         play(fromStart: false)
                     }
                     if resumeLabel != nil {
@@ -256,7 +256,7 @@ private struct TrackChoices: View {
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
             search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
         )
-        if work.available, work.versions.count > 1 || audio.shows || subtitles.shows {
+        if work.available, work.versions.count > 1 || !audio.tracks.isEmpty || audio.shows || subtitles.shows {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: KivoTokens.spacing * 2) {
                     if work.versions.count > 1 {
@@ -270,14 +270,22 @@ private struct TrackChoices: View {
                     }
                     if audio.shows {
                         choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
+                    } else if let track = audio.tracks.first {
+                        Label(track.name, systemImage: Symbols.audio)
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textMuted)
+                            .lineLimit(1)
                     }
                     if subtitles.shows {
-                        choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value) { subtitles }
+                        choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value == String(localized: "Off") ? String(localized: "Subtitles off") : subtitles.value) { subtitles }
                     }
                 }
                 .padding(.horizontal, 20)
             }
             .scrollClipDisabled()
+            .padding(.vertical, 4)
+            .overlay(alignment: .top) { Divider().padding(.horizontal, 20) }
+            .overlay(alignment: .bottom) { Divider().padding(.horizontal, 20) }
             .detailRow(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
             .sheet(isPresented: $searching) {
                 if let version {
@@ -321,10 +329,10 @@ private struct TrackChoices: View {
             }
             .font(.subheadline)
             .foregroundStyle(palette.text)
-            .padding(.horizontal, KivoTokens.spacing * 3)
+            .padding(.horizontal, 6)
             .frame(minHeight: 44)
-            .frame(maxWidth: 220)
-            .background(palette.surfaceRaised, in: Capsule())
+            .frame(maxWidth: 200)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(value))

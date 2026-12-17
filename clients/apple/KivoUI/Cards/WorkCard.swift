@@ -69,7 +69,7 @@ public struct WorkCard: View {
                         .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.medium)
                         .foregroundStyle(palette.text)
                         .lineLimit(1)
-                    if showsSecondLine {
+                    if showsSecondLine && shownSecondLine != nil {
                         // Kept when there's no second line, so cards in a row are one height.
                         Text(shownSecondLine ?? "")
                             .kivoStyle(KivoTokens.TextSize.xs)
@@ -111,7 +111,7 @@ public struct WorkCard: View {
             .foregroundStyle(palette.text)
             .lineLimit(1)
         #if os(iOS)
-        return title
+        return Text(work.labelledTitle).font(.footnote.weight(.medium)).foregroundStyle(palette.text).lineLimit(2)
         #else
         return ViewThatFits(in: .horizontal) {
             if let detail = work.gridDetail {

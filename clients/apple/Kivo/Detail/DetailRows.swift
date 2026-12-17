@@ -163,6 +163,7 @@ struct CastRow: View {
                 Text(credit.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.text)
+                    .lineLimit(2, reservesSpace: true)
                 Text(credit.character ?? Words.role(credit.knownRole, credit.role))
                     .font(.caption)
                     .foregroundStyle(palette.textMuted)
@@ -208,7 +209,7 @@ struct Overview: View {
                             .tapTarget()
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.text)
+                    .foregroundStyle(palette.accent)
                     .buttonStyle(.plain)
                 }
             }

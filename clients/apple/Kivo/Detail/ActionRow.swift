@@ -19,8 +19,8 @@ struct ActionRow<Primary: View, Extra: View>: View {
     @Environment(\.wide) private var wide
 
     var body: some View {
-        VStack(alignment: wide ? .leading : .center, spacing: KivoTokens.spacing * 2) {
-            ActionRowLayout(spacing: KivoTokens.spacing * 3, leading: wide) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
+            ActionRowLayout(spacing: 8, leading: true) {
                 primary()
                 roundButtons
             }
@@ -28,11 +28,11 @@ struct ActionRow<Primary: View, Extra: View>: View {
                 Text(secondary)
                     .font(.footnote)
                     .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(wide ? .leading : .center)
-                    .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .controlSize(.large)
+        .controlSize(.regular)
         .wideWidth(KivoTokens.Container.form, wide: wide)
         .wideWidth(.infinity, wide: wide)
     }
@@ -230,7 +230,7 @@ struct UserStateButtons: View {
 
 /// A round button's symbol, at the size every one has, which grows with the text size.
 private struct RoundButtonSymbol: ViewModifier {
-    @ScaledMetric(relativeTo: .headline) private var side = 24.0
+    @ScaledMetric(relativeTo: .headline) private var side = 22.0
 
     func body(content: Content) -> some View {
         content.font(.headline).frame(width: side, height: side)
@@ -275,6 +275,6 @@ struct ActionRowSkeleton: View {
                     .skeleton(Circle())
             }
         }
-        .controlSize(.large)
+        .controlSize(.regular)
     }
 }

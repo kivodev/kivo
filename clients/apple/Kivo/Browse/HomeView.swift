@@ -17,7 +17,7 @@ struct HomeView: View {
     @State private var failure: RequestProblem?
     @State private var editingLayout = false
 
-    private static let rowSpacing = KivoTokens.spacing * 7
+    private static let rowSpacing = KivoTokens.spacing * 6
     private static let top = KivoTokens.spacing * 2
     /// The rows the skeleton shows: Continue Watching's stills and two rows of posters.
     private static let skeletonStyles: [CardStyle] = [.landscape, .poster, .poster]
@@ -81,10 +81,7 @@ struct HomeView: View {
         .toolbar {
             if !wide {
                 ToolbarItem(placement: .topBarLeading) {
-                    Text(server.serverName)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(palette.text)
-                        .fixedSize()
+                    KivoLockup()
                         .accessibilityAddTraits(.isHeader)
                 }
                 .bareToolbarItem()

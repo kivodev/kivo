@@ -14,13 +14,16 @@ struct PersonDetail: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
 
+    @Environment(\.wide) private var wide
+    @State private var width: CGFloat = 0
+
     var body: some View {
         let known = server.session.library.knownPerson(id: id)
         LoadedDetailView(
             id: id,
-            knownTitle: known?.name,
+            knownTitle: nil,
             hasPreview: known != nil,
-            title: \.name,
+            title: { _ in "" },
             load: { server.session.library.person(id: id) }
         ) { person, failure, retry in
             if let heading = person.map({ Heading(id: $0.id, name: $0.name, image: $0.photo) }) ?? known {
@@ -33,7 +36,7 @@ struct PersonDetail: View {
                         }
                         if let person {
                             Overview(text: person.overview)
-                            CardRow(title: String(localized: "Movies"), works: person.works.filter { $0.kind == .movie })
+                            filmography(person.works.filter { $0.kind == .movie })
                             CardRow(title: String(localized: "Shows"), works: person.works.filter { $0.kind == .series })
                             CardRow(title: String(localized: "Other videos"), works: person.works.filter { $0.kind == .video })
                             ForEach(person.bookSeries, id: \.id) { series in
@@ -47,16 +50,43 @@ struct PersonDetail: View {
                         Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
                     }
                 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .background(alignment: .top) {
+                    if let art = person?.works.lazy.compactMap({ $0.images.backdrop }).first {
+                        ArtworkImage(art, title: "", pointWidth: 800, blur: true)
+                            .frame(height: 300)
+                            .opacity(0.42)
+                            .mask(LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom))
+                            .ignoresSafeArea(edges: .top)
+                    }
+                }
+                .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
             }
         } skeleton: {
             skeleton
         }
     }
 
+    @ViewBuilder private func filmography(_ works: [WorkSummary]) -> some View {
+        if !works.isEmpty, width > 0 {
+            let grid = GridLayout(width: width, style: .poster, scrubber: false, wide: wide)
+            SectionHeading(title: String(localized: "Movies in Your Library"))
+                .detailRow()
+            LazyVGrid(columns: grid.columns, spacing: grid.rowSpacing) {
+                ForEach(works, id: \.id) { work in
+                    WorkLink(work: work) {
+                        WorkCard(work, width: grid.cardWidth, caption: grid.caption)
+                    }
+                }
+            }
+            .padding(grid.insets)
+        }
+    }
+
     private static let headerInsets = EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20)
     private static let headerSpacing = KivoTokens.spacing * 3
-    private static let photoSize: CGFloat = 120
-    private static let nameFont = Font.title2.weight(.bold)
+    private static let photoSize: CGFloat = 96
+    private static let nameFont = Font.title.weight(.bold)
 
     /// The page's skeleton: the photo, name and count, and a row of posters
     /// or covers. Few people have a biography, so it has none.
@@ -80,25 +110,23 @@ struct PersonDetail: View {
 
     /// The photo and name, and how many root works and books, its line held until the page is read.
     private func header(_ heading: Heading, person: Person?, failure: RequestProblem?) -> some View {
-        VStack(spacing: Self.headerSpacing) {
+        HStack(spacing: 18) {
             PersonPhoto(heading.image, name: heading.name, size: Self.photoSize)
-            Text(heading.name)
-                .font(Self.nameFont)
-                .foregroundStyle(palette.text)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            if let person {
-                let parts = counts(person)
-                if !parts.isEmpty {
-                    Text(parts.joined(separator: " · "))
-                        .font(.footnote)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(heading.name)
+                    .font(Self.nameFont)
+                    .foregroundStyle(palette.text)
+                    .accessibilityAddTraits(.isHeader)
+                if let person {
+                    Text(counts(person).joined(separator: " · "))
+                        .font(.subheadline)
                         .foregroundStyle(palette.textMuted)
+                } else if failure == nil {
+                    Text(verbatim: " ").font(.footnote).skeletonLine(width: 90)
                 }
-            } else if failure == nil {
-                Text(verbatim: " ").font(.footnote).skeletonLine(width: 90, alignment: .center)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// "12 titles · 3 books · 2 narrated".

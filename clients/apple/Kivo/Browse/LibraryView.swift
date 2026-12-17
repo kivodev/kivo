@@ -53,9 +53,11 @@ struct LibraryView: View {
                         ZStack(alignment: .top) {
                             if model.paged.total != nil || model.paged.failed != nil {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    countLine
-                                        .padding(.horizontal, KivoTokens.spacing * 4)
-                                        .padding(.bottom, KivoTokens.spacing)
+                                    if wide || model.state.tab != .titles {
+                                        countLine
+                                            .padding(.horizontal, KivoTokens.spacing * 4)
+                                            .padding(.bottom, KivoTokens.spacing)
+                                    }
                                     grid(layout)
                                 }
                                 .onAppear { SwitchSignposts.cardsShown() }
@@ -125,7 +127,30 @@ struct LibraryView: View {
                 model.choose(tab: model.sections.first { $0.id == chip.id }?.tab ?? .titles)
             }
         }
-        let filters = model.state.activeFilters
+        let unwatched = model.state.filters.played == .unplayed
+        if model.state.tab == .titles {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
+                    SortMenu(sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
+                    if model.state.offer.contains(where: { $0.kind == .watchStatus }) {
+                        Button(model.label(played: .unplayed)) {
+                            let current = model.state.filters
+                            model.choose(unwatched ? current.clearing(group: .watchStatus) : current.choosing(filter: GridFilter.Played(state: .unplayed)))
+                        }
+                        .tint(unwatched ? palette.accent : palette.text)
+                        .accessibilityAddTraits(unwatched ? .isSelected : [])
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(palette.text)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+            }
+        }
+        let filters = model.state.activeFilters.filter { !(unwatched && $0 is GridFilter.Played) }
         if !filters.isEmpty {
             ActiveFilterBar(filters: filters, label: model.chipLabel) { model.toggle($0) }
         }
@@ -133,16 +158,10 @@ struct LibraryView: View {
 
     // MARK: Count
 
-    /// "1,996 movies · A–Z", so the count and sort are always in view; the
-    /// sort opens the sort menu.
     private var countLine: some View {
         Group {
             if let total = model.paged.total {
-                if model.state.tab == .titles {
-                    CountAndSort(count: model.noun(total), sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
-                } else {
-                    Text(model.noun(total))
-                }
+                Text(model.noun(total))
             }
         }
         // As tall with the sort menu as without, before the count arrives or on a tab.
@@ -246,18 +265,10 @@ struct LibraryView: View {
 
     // MARK: Sort and filter
 
-    /// Cast, then filter, in one group; an audiobooks library has no Cast.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        let cast = server.cast.buttonShown && model.library.kind != .audiobooks
-        if cast || model.state.tab == .titles {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if cast {
-                    CastButton(cast: server.cast)
-                        .tint(palette.text)
-                }
-                if model.state.tab == .titles {
-                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
-                }
+        if server.cast.buttonShown && model.library.kind != .audiobooks {
+            ToolbarItem(placement: .topBarTrailing) {
+                CastButton(cast: server.cast).tint(palette.text)
             }
         }
     }
