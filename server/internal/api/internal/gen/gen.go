@@ -3666,7 +3666,7 @@ type Person struct {
 	// Narrated The books they narrated, by title.
 	Narrated []WorkSummary `json:"narrated"`
 
-	// Overview Their biography, from the book provider.
+	// Overview Their biography, when available.
 	Overview *string `json:"overview,omitempty"`
 
 	// Photo Fetch with `GET /api/v1/images/{id}?width=…`.

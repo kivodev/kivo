@@ -4,15 +4,16 @@ import (
 	"context"
 
 	"github.com/mmcdole/kivo/internal/api/internal/gen"
+	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
 )
 
 func (h *catalogHandlers) GetPerson(ctx context.Context, req gen.GetPersonRequestObject) (gen.GetPersonResponseObject, error) {
-	p, err := h.query.Person(ctx, callerOf(ctx).viewer, req.ID)
+	p, err := h.loadPerson(ctx, req.ID)
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetPerson200JSONResponse(h.person(ctx, p)), nil
+	return gen.GetPerson200JSONResponse(person(p)), nil
 }
 
 func (h *catalogHandlers) UpdatePerson(ctx context.Context, req gen.UpdatePersonRequestObject) (gen.UpdatePersonResponseObject, error) {
@@ -24,18 +25,26 @@ func (h *catalogHandlers) UpdatePerson(ctx context.Context, req gen.UpdatePerson
 	if err != nil {
 		return nil, err
 	}
-	p, err := h.query.Person(ctx, v, into)
+	p, err := h.loadPerson(ctx, into)
 	if err != nil {
 		return nil, err
 	}
-	return gen.UpdatePerson200JSONResponse(h.person(ctx, p)), nil
+	return gen.UpdatePerson200JSONResponse(person(p)), nil
 }
 
-// person is a person's page on the wire.
-func (h *catalogHandlers) person(ctx context.Context, p query.Person) gen.Person {
+// loadPerson checks visibility before looking up a missing biography.
+func (h *catalogHandlers) loadPerson(ctx context.Context, personID id.ID) (query.Person, error) {
+	p, err := h.query.Person(ctx, callerOf(ctx).viewer, personID)
+	if err != nil {
+		return query.Person{}, err
+	}
 	if p.Overview == "" && p.TMDbID != "" {
 		p.Overview = h.metadata.Biography(ctx, p.TMDbID)
 	}
+	return p, nil
+}
+
+func person(p query.Person) gen.Person {
 	out := gen.Person{
 		ID: p.ID, Name: p.Name, Overview: opt(p.Overview), Photo: imageRef(p.Photo), Works: summaries(p.Roots),
 		BookSeries: []gen.BookSeries{}, Standalone: summaries(p.Standalone), Narrated: summaries(p.Narrated),

@@ -12,6 +12,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -102,6 +105,8 @@ private val PersonPadding = PaddingValues(start = 24.dp, top = SafeTop, bottom =
 @Composable
 private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, onRetry: () -> Unit, navigator: Navigator) {
     val memory = rememberFocusMemory()
+    val biography = person?.overview?.takeIf { it.isNotBlank() }
+    var clamped by remember(biography) { mutableStateOf<Boolean?>(null) }
     val rows = listOf(
         R.string.results_movies to WorkKind.Movie,
         R.string.results_shows to WorkKind.Series,
@@ -119,8 +124,8 @@ private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, 
                     Artwork(heading.image, heading.name.take(1), 1f, 160.dp, Modifier.size(160.dp), corners = KivoTokens.Radius.full)
                     Column(verticalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
                         Text(heading.name, style = TvType.title, color = Kivo.colors.text)
-                        person?.overview?.takeIf { it.isNotBlank() }?.let {
-                            Overview(heading.name, it, Modifier.focusKey(memory, "biography"))
+                        biography?.let {
+                            Overview(heading.name, it, Modifier.focusKey(memory, "biography"), onClamped = { clamped = it })
                         }
                     }
                 }
@@ -144,6 +149,9 @@ private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, 
             }
         }
     }
-    if (person != null && rows.isEmpty()) FocusRail()
-    rows.firstOrNull()?.let { (_, works) -> LaunchedEffect(Unit) { memory.restore(works.first().id) } }
+    when {
+        rows.isNotEmpty() -> LaunchedEffect(Unit) { memory.restore(rows.first().second.first().id) }
+        clamped == true -> LaunchedEffect(Unit) { memory.restore("biography") }
+        person != null && (biography == null || clamped == false) -> FocusRail()
+    }
 }

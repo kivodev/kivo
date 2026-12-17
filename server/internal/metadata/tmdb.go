@@ -67,14 +67,22 @@ func (s *Service) Biography(ctx context.Context, tmdbID string) string {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
 	defer cancel()
+	lang := s.language("")
+	bio, err := s.video.biography(ctx, tmdbID, lang)
+	if err == nil && bio == "" && lang != "en" {
+		bio, _ = s.video.biography(ctx, tmdbID, "en")
+	}
+	return bio
+}
+
+func (t *tmdb) biography(ctx context.Context, id, lang string) (string, error) {
 	var person struct {
 		Biography string `json:"biography"`
 	}
-	params := url.Values{"language": {s.language("")}}
-	if err := s.video.get(ctx, "/person/"+tmdbID, params, fixed(ttlPerson), &person); err != nil {
-		return ""
+	if err := t.get(ctx, "/person/"+id, url.Values{"language": {lang}}, fixed(ttlPerson), &person); err != nil {
+		return "", err
 	}
-	return clean(person.Biography, maxOverview)
+	return clean(person.Biography, maxOverview), nil
 }
 
 // lookupID picks, from a movie's or series' IDs, the one to look it up by.

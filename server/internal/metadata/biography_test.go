@@ -1,6 +1,12 @@
 package metadata
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/mmcdole/kivo/internal/config"
+)
 
 func TestBiography(t *testing.T) {
 	e := newEnv(t)
@@ -17,5 +23,31 @@ func TestBiography(t *testing.T) {
 		if got := e.s.Biography(ctx, id); got != "" {
 			t.Errorf("unexpected biography for %q: %q", id, got)
 		}
+	}
+}
+
+func TestBiographyLanguage(t *testing.T) {
+	e := newEnv(t)
+	if err := e.cfg.Update(ctx, func(s *config.Settings) error { s.MetadataLanguage = "fr"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	r := request{provider: provTMDb, key: "/person/42?language=fr"}
+	e.s.fetcher.store(ctx, r, []byte(`{"biography":"En français."}`), ttlPerson)
+	if got := e.s.Biography(ctx, "42"); got != "En français." {
+		t.Fatalf("localized: %q", got)
+	}
+	e.s.fetcher.store(ctx, r, []byte(`{"biography":" "}`), ttlPerson)
+	if got := e.s.Biography(ctx, "42"); got != "First paragraph.\n\nSecond paragraph." {
+		t.Fatalf("fallback: %q", got)
+	}
+}
+
+func TestBiographySlowProvider(t *testing.T) {
+	e := newEnv(t)
+	ctx, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	e.fx.hook = func(string) { <-ctx.Done() }
+	if got := e.s.Biography(ctx, "42"); got != "" || ctx.Err() != context.DeadlineExceeded {
+		t.Fatalf("slow provider: %q, %v", got, ctx.Err())
 	}
 }
