@@ -179,6 +179,8 @@ struct CastRow: View {
 struct Overview: View {
     let text: String?
     @State private var expanded = false
+    @State private var collapsedHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
     @Environment(\.kivoPalette) private var palette
     @Environment(\.wide) private var wide
     @Environment(\.detailLoad) private var load
@@ -188,19 +190,27 @@ struct Overview: View {
             OverviewSkeleton()
         } else if let text, !text.isEmpty {
             VStack(alignment: .leading, spacing: KivoTokens.spacing) {
-                Text(text)
-                    .font(.subheadline)
+                let description = Text(text).font(.subheadline)
+                description
                     .foregroundStyle(palette.text.opacity(0.9))
                     .lineLimit(expanded ? nil : 3)
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
-                } label: {
-                    Text(expanded ? String(localized: "Less") : String(localized: "More"))
-                        .tapTarget()
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { collapsedHeight = $0 }
+                    .background {
+                        description.fixedSize(horizontal: false, vertical: true)
+                            .hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                    }
+                if expanded || fullHeight > collapsedHeight {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                    } label: {
+                        Text(expanded ? String(localized: "Less") : String(localized: "More"))
+                            .tapTarget()
+                    }
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(palette.text)
+                    .buttonStyle(.plain)
                 }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.text)
-                .buttonStyle(.plain)
             }
             .wideWidth(KivoTokens.Container.prose, wide: wide)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -19,7 +19,7 @@ const (
 	ttlOlder     = 30 * day // older movies, and collections
 	ttlContinues = day      // a series still airing, and its seasons
 	ttlEnded     = 30 * day
-	ttlAuthor    = 30 * day // an author's biography and photo
+	ttlPerson    = 30 * day // person details and author photos
 	ttlNotFound  = day
 	recentFor    = 365 * day
 	keepStale    = 30 * day

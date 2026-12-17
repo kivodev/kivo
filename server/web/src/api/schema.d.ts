@@ -4064,7 +4064,7 @@ export interface components {
         Person: {
             id: components["schemas"]["ID"];
             name: string;
-            /** @description Their biography, from the book provider. */
+            /** @description Their biography, when available. */
             overview?: string;
             photo?: components["schemas"]["ImageRef"];
             /** @description The movies, shows and videos they're credited on, or on an episode of, newest first. */

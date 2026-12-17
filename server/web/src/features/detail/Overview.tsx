@@ -126,7 +126,20 @@ function TvOverview({ text, tvLines = 3, hold = false, title }: Props) {
 
   useLayoutEffect(() => {
     const el = ref.current;
-    setCut(el && text ? cutOverview(el, text, more) : undefined);
+    if (!el || !text) {
+      setCut(undefined);
+      return;
+    }
+    // The final font can change the line breaks even when the box stays three lines tall.
+    const measure = () => setCut(cutOverview(el, text, more));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
   }, [text, more]);
 
   const held = hold ? (tvLines === 7 ? "min-h-7lh" : "min-h-3lh") : "";

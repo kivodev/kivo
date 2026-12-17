@@ -35,7 +35,7 @@ export function PersonScreen() {
     <LoadError error={read.error} onRetry={() => void read.refetch()} />
   ) : (
     <div className="flex flex-col gap-8 px-4 py-6 sm:px-8">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="size-32 shrink-0 animate-pulse rounded-full bg-placeholder" />
         <div className="h-9 w-64 rounded-md bg-placeholder" />
       </div>
@@ -73,11 +73,11 @@ function PersonPage({ person }: { person: Person }) {
 
   return (
     <div data-part="person-page" className="flex flex-col gap-8 px-4 py-6 sm:px-8">
-      <header className="flex flex-col gap-6 sm:flex-row sm:items-center">
+      <header className="flex flex-col gap-6 sm:flex-row sm:items-start">
         <div className="w-32 shrink-0">
           <Artwork image={person.photo} title={name} shape="square" width={128} corners="full" part="person-photo" />
         </div>
-        <div className="flex max-w-prose flex-col gap-2">
+        <div className="flex w-full max-w-prose flex-col gap-2">
           <h1 className="text-3xl font-bold text-text">{name}</h1>
           <div className="flex flex-wrap items-center gap-x-3 text-sm text-text-muted">
             {written > 0 ? (
@@ -91,7 +91,7 @@ function PersonPage({ person }: { person: Person }) {
               </Button>
             )}
           </div>
-          {person.overview && <Overview text={person.overview} />}
+          {person.overview && <Overview title={name} text={person.overview} />}
         </div>
       </header>
       {groups.map((group) => {
