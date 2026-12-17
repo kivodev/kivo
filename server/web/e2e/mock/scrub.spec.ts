@@ -168,6 +168,19 @@ test("a fling down the list and back", async ({ page }) => {
   expectBounded(passes, atRest, "fling");
 });
 
+test("the letter rail starts at the first row and stays put on scroll", async ({ page }) => {
+  await page.goto(`libraries/${mockIds.movies}?mock=long`);
+  const grid = page.locator('[data-part="grid"]');
+  const slider = page.getByRole("slider", { name: "Jump to letter" });
+  await expect(grid).toBeVisible();
+  const top = await grid.evaluate((el) => el.getBoundingClientRect().top);
+  const railTop = () => slider.evaluate((el) => el.getBoundingClientRect().top);
+  await expect.poll(railTop).toBeCloseTo(top, 0);
+  await page.evaluate(() => window.scrollBy(0, 600));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  expect(await railTop()).toBeCloseTo(top, 0);
+});
+
 test("the letter rail scrubbed to Z and back and forth through S to Z", async ({ page }) => {
   const { pass, atRest } = await open(page);
   const slider = page.getByRole("slider", { name: "Jump to letter" });
