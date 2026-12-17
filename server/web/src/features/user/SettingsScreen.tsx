@@ -1,4 +1,5 @@
 import { Trans, useLingui } from "@lingui/react/macro";
+import { Link } from "@tanstack/react-router";
 import { type ReactNode, Suspense, useState } from "react";
 import { SettingsLayout, SettingsSection } from "@/components/SettingsLayout";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
@@ -46,13 +47,14 @@ export function SettingsScreen() {
               ["appearance", t`Appearance`],
               ["about", t`About`],
             ].map(([id, label]) => (
-              <a
+              <Link
                 key={id}
-                href={`#${id}`}
+                to="/settings"
+                hash={id}
                 className="rounded-md px-3 py-2 text-sm font-medium text-text-muted hover:bg-surface hover:text-text"
               >
                 {label}
-              </a>
+              </Link>
             ))}
           </nav>
           <div className="w-full min-w-0">

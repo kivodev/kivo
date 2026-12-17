@@ -236,9 +236,11 @@ export function SubtitlesSection({ device, change }: DeviceProps) {
           <h3 className="text-sm font-medium text-text-muted">
             <Trans>Appearance</Trans>
           </h3>
-          <div className="flex min-h-28 items-center justify-center rounded-lg bg-linear-to-br from-indigo-700 to-black p-4 text-center">
+          <div className="flex min-h-28 items-center justify-center rounded-lg bg-linear-to-br from-accent to-player p-4 text-center">
             <span
-              className={`px-2 py-1 font-medium text-white ${device.subtitleSize === "large" ? "text-2xl" : device.subtitleSize === "small" ? "text-sm" : "text-lg"} ${device.subtitleBackground === "box" ? "bg-black/80" : device.subtitleBackground === "shadow" ? "text-shadow-lg/90" : ""}`}
+              data-part="subtitle-preview"
+              data-subtitle-background={device.subtitleBackground}
+              className={`px-2 py-1 font-medium text-on-player ${device.subtitleSize === "large" ? "text-2xl" : device.subtitleSize === "small" ? "text-sm" : "text-lg"}`}
             >
               <Trans>This is only the beginning.</Trans>
             </span>

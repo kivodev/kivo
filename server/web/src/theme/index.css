@@ -573,14 +573,17 @@
   }
 
   [data-subtitle-background="none"] video::cue,
+  [data-part="subtitle-preview"][data-subtitle-background="shadow"],
   [data-subtitle-background="shadow"] video::cue {
     background-color: transparent;
   }
 
+  [data-part="subtitle-preview"][data-subtitle-background="shadow"],
   [data-subtitle-background="shadow"] video::cue {
     text-shadow: var(--shadow-subtitle);
   }
 
+  [data-part="subtitle-preview"][data-subtitle-background="box"],
   [data-subtitle-background="box"] video::cue {
     background-color: var(--color-subtitle-box);
   }
