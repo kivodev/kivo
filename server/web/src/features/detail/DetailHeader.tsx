@@ -21,7 +21,7 @@ type Props = {
   heading?: ReactNode;
   /** Replaces the default meta line. */
   meta?: ReactNode;
-  /** The primary button, with a short label such as Play, Resume 5:56 or Play S1 E1. */
+  /** The primary button, with a short label such as Play or Resume. */
   primary?: ReactNode;
   /** What the primary button plays, shown under the buttons, such as "S1 · E3 · Reload · 30 min left". */
   playing?: ReactNode;

@@ -130,7 +130,7 @@ function EpisodeRow({ episode: w, current }: { episode: WorkSummary; current: bo
         <div className="truncate font-semibold">
           <span className="text-text-muted">E{number}</span> {title}
         </div>
-        <div className="text-sm text-text-muted">{timeOf(w) ?? ""}</div>
+        <div className="text-sm text-text-muted">{w.durationMs ? formatRuntime(w.durationMs) : ""}</div>
       </Link>
       {w.userState?.played ? (
         <Icon name="check" className="size-5 shrink-0 text-accent" />

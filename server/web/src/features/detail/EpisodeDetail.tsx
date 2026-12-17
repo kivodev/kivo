@@ -91,7 +91,7 @@ export function EpisodeDetail({ work }: Props) {
         meta={<p className="text-sm text-text-muted">{meta.join(" · ")}</p>}
         primary={<PlayActions work={work} />}
         onPlayFromStart={onPlayFromStart}
-        holdOverview
+        holdOverview={isTv}
         tvWide
         actions={isTv ? <PlaybackPickers work={work} chips /> : undefined}
       >

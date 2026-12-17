@@ -11,7 +11,6 @@ import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
 import { episodeCode } from "@/components/workLabels";
-import { formatTimeLeft } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { communityRating, DetailHeader } from "./DetailHeader";
@@ -135,29 +134,8 @@ export function SeriesDetail({ work }: Props) {
             {work.contentRating ? ` · ${work.contentRating}` : ""}
           </p>
         }
-        primary={
-          nextUp && (
-            <PlayButton
-              workId={nextUp.id}
-              positionMs={nextPosition}
-              label={
-                <Trans>
-                  Play S{nextUp.episode?.seasonNumber} E{nextUp.episode?.number}
-                </Trans>
-              }
-            />
-          )
-        }
-        playing={
-          nextUp &&
-          [
-            episodeCode(nextUp),
-            nextUp.title,
-            nextPosition && nextUp.durationMs ? formatTimeLeft(nextUp.durationMs - nextPosition) : undefined,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        }
+        primary={nextUp && <PlayButton workId={nextUp.id} positionMs={nextPosition} />}
+        playing={nextUp && [episodeCode(nextUp), nextUp.title].filter(Boolean).join(" · ")}
         onPlayFromStart={
           nextUp && nextPosition
             ? () => void navigate({ to: "/watch/$workId", params: { workId: nextUp.id }, search: { from: "start" } })

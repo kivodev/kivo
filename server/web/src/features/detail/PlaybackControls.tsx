@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { subtitlesOff } from "@/api/playback";
 import type { WorkDetail } from "@/api/schemas";
 import { useUpdateSeriesTrackPreferences } from "@/api/works";
@@ -74,7 +74,7 @@ export function PlayFromStartButton({ onPress }: { onPress: () => void }) {
 }
 
 /**
- * Play, or Resume with the time ("Resume 1:12:03"), and the version, audio
+ * Play or Resume, and the version, audio
  * and subtitle pickers. Choices live in the URL and carry into playback.
  */
 export function PlayActions({ work }: { work: WorkDetail }) {
@@ -96,20 +96,24 @@ type PlayButtonProps = {
   positionMs: number | undefined;
   /** The version and tracks to play. */
   search?: WatchSearch;
-  /** The words to show instead of Play when it starts from the beginning. */
-  label?: ReactNode;
 };
 
 /**
- * Play, or Resume with the time ("Resume 1:12:03"), opening the player. On
+ * Play or Resume, opening the player. On
  * TV it has focus as the page opens.
  */
-export function PlayButton({ workId, positionMs, search = {}, label = <Trans>Play</Trans> }: PlayButtonProps) {
+export function PlayButton({ workId, positionMs, search = {} }: PlayButtonProps) {
   return (
     <TvFocusable focusKey="play" autoFocus>
       <Link to="/watch/$workId" params={{ workId }} search={search} className={buttonClass("primary")} data-part="play">
         <Icon name="play" />
-        {positionMs ? <Trans>Resume {formatClock(positionMs)}</Trans> : label}
+        {positionMs ? (
+          <Trans>
+            Resume <span className="sr-only">{formatClock(positionMs)}</span>
+          </Trans>
+        ) : (
+          <Trans>Play</Trans>
+        )}
       </Link>
     </TvFocusable>
   );

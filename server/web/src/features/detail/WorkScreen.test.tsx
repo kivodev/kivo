@@ -340,7 +340,7 @@ describe("Series page", () => {
     serveMockApi();
     renderApp(`/works/${mockIds.expanse}`);
     expect(await screen.findByRole("link", { name: "Resume 30:00" })).toHaveAttribute("href", `/watch/${mockId(1303)}`);
-    expect(screen.getByText("S3 · E3 · Episode 3 · 14 min left")).toBeInTheDocument();
+    expect(screen.getByText("S3 · E3 · Episode 3")).toBeInTheDocument();
     expect(screen.getByText("2015 to 2022 · 4 seasons · ★ 8.5 · TV-14")).toBeInTheDocument();
     const strip = await screen.findByRole("navigation", { name: "Seasons" });
     expect(within(strip).getByRole("button", { name: /S3/ })).toHaveAttribute("aria-current", "true");

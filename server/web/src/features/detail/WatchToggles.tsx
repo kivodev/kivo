@@ -39,7 +39,7 @@ export function WatchToggles({ work, cascadeCount = 0 }: Props) {
           isDisabled={myList === undefined}
           onPress={() => myList && setInList.mutate({ listId: myList.id, workId: id, inList: !onMyList })}
         >
-          <Icon name={onMyList ? "listCheck" : "listPlus"} />
+          <Icon name={onMyList ? "check" : "plus"} />
         </Button>
       </TvFocusable>
       <TvFocusable focusKey="played">
