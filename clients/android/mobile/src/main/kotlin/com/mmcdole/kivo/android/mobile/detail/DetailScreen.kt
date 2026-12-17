@@ -514,11 +514,16 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
 
 /** The overview, three lines until More. */
 @Composable
-private fun Overview(text: String?) {
+internal fun Overview(text: String?) {
     if (text.isNullOrBlank()) return
-    var expanded by rememberSaveable { mutableStateOf(false) }
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
+    var truncated by remember(text) { mutableStateOf(false) }
     Column(Modifier.padding(horizontal = space(4), vertical = space(2)).wideWidth().animateContentSize()) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+        Text(
+            text, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3,
+            overflow = TextOverflow.Ellipsis, onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow },
+        )
+        if (!truncated && !expanded) return@Column
         TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
             Text(stringResource(if (expanded) R.string.mobile_less else R.string.mobile_more))
         }

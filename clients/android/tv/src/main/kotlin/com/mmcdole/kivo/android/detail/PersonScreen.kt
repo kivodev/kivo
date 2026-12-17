@@ -42,6 +42,7 @@ import com.mmcdole.kivo.android.ui.SkeletonGate
 import com.mmcdole.kivo.android.ui.SkeletonLine
 import com.mmcdole.kivo.android.ui.SkeletonRow
 import com.mmcdole.kivo.android.ui.Navigator
+import com.mmcdole.kivo.android.ui.Overview
 import com.mmcdole.kivo.android.ui.PosterWidth
 import com.mmcdole.kivo.android.ui.RowTitle
 import com.mmcdole.kivo.android.ui.SafeEdge
@@ -116,7 +117,12 @@ private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, 
             item {
                 Row(Modifier.padding(end = SafeEdge), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Kivo.space(6))) {
                     Artwork(heading.image, heading.name.take(1), 1f, 160.dp, Modifier.size(160.dp), corners = KivoTokens.Radius.full)
-                    Text(heading.name, style = TvType.title, color = Kivo.colors.text)
+                    Column(verticalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
+                        Text(heading.name, style = TvType.title, color = Kivo.colors.text)
+                        person?.overview?.takeIf { it.isNotBlank() }?.let {
+                            Overview(heading.name, it, Modifier.focusKey(memory, "biography"))
+                        }
+                    }
                 }
             }
             when {

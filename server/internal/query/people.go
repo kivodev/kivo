@@ -18,6 +18,7 @@ type Person struct {
 	ID       id.ID
 	Name     string
 	Overview string // their biography
+	TMDbID   string // for a biography when none is stored
 	Photo    *Image
 	// Roots are the movies, shows and videos the person is credited on,
 	// directly or on an episode, newest first.
@@ -34,7 +35,9 @@ type Person struct {
 // personOne reads a person credited on a work the Viewer sees, with their
 // biography and photo.
 var personOne = stmt("Person", `
-SELECT p.id, p.name, coalesce(p.overview, ''), `+photoColumns+`
+SELECT p.id, p.name, coalesce(p.overview, ''),
+  coalesce((SELECT min(ext_id) FROM person_external_id
+    WHERE person_id = p.id AND provider = 'tmdb' AND kind = 'person' HAVING count(*) = 1), ''), `+photoColumns+`
 FROM person p
 LEFT JOIN image i ON i.person_id = p.id AND i.kind = 'photo'
 WHERE p.id = @person
@@ -74,7 +77,7 @@ func (s *Service) Person(ctx context.Context, v users.Viewer, person id.ID) (Per
 	var wrote []WorkSummary
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
 		var ph photo
-		if err := rowOf(ctx, tx, personOne, args, append([]any{&p.ID, &p.Name, &p.Overview}, ph.dest()...)...); err != nil {
+		if err := rowOf(ctx, tx, personOne, args, append([]any{&p.ID, &p.Name, &p.Overview, &p.TMDbID}, ph.dest()...)...); err != nil {
 			return notFound(err)
 		}
 		p.Photo = ph.image()

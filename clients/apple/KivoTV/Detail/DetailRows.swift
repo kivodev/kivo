@@ -98,11 +98,7 @@ struct PersonView: View {
                                     .kivoStyle(KivoTokens.TextSize.sm)
                                     .foregroundStyle(palette.textMuted)
                                 if let overview = person.overview {
-                                    Text(overview)
-                                        .kivoStyle(KivoTokens.TextSize.sm)
-                                        .foregroundStyle(palette.text.opacity(0.85))
-                                        .lineLimit(4)
-                                        .frame(maxWidth: 1100, alignment: .leading)
+                                    HeroOverview(title: heading.name, text: overview)
                                 }
                             }
                         }

@@ -12,7 +12,7 @@ func (h *catalogHandlers) GetPerson(ctx context.Context, req gen.GetPersonReques
 	if err != nil {
 		return nil, err
 	}
-	return gen.GetPerson200JSONResponse(person(p)), nil
+	return gen.GetPerson200JSONResponse(h.person(ctx, p)), nil
 }
 
 func (h *catalogHandlers) UpdatePerson(ctx context.Context, req gen.UpdatePersonRequestObject) (gen.UpdatePersonResponseObject, error) {
@@ -28,11 +28,14 @@ func (h *catalogHandlers) UpdatePerson(ctx context.Context, req gen.UpdatePerson
 	if err != nil {
 		return nil, err
 	}
-	return gen.UpdatePerson200JSONResponse(person(p)), nil
+	return gen.UpdatePerson200JSONResponse(h.person(ctx, p)), nil
 }
 
 // person is a person's page on the wire.
-func person(p query.Person) gen.Person {
+func (h *catalogHandlers) person(ctx context.Context, p query.Person) gen.Person {
+	if p.Overview == "" && p.TMDbID != "" {
+		p.Overview = h.metadata.Biography(ctx, p.TMDbID)
+	}
 	out := gen.Person{
 		ID: p.ID, Name: p.Name, Overview: opt(p.Overview), Photo: imageRef(p.Photo), Works: summaries(p.Roots),
 		BookSeries: []gen.BookSeries{}, Standalone: summaries(p.Standalone), Narrated: summaries(p.Narrated),

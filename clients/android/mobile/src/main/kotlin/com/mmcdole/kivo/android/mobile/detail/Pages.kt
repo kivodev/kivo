@@ -48,7 +48,6 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
-import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import watch.kivo.player.api.models.CollectionSource
 import watch.kivo.player.api.models.ImageRef
 import watch.kivo.player.api.models.WorkKind
@@ -119,9 +118,7 @@ fun PersonScreen(session: ServerSession, id: String, nav: MobileNav) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = space(8))) {
             item(key = "heading") {
                 Heading(person?.name ?: state.name, person?.photo ?: state.image, round = true) { null }
-                person?.overview?.let {
-                    Text(it, Modifier.wideWidth().padding(horizontal = space(4), vertical = space(2)), style = MaterialTheme.typography.bodyMedium, maxLines = 6)
-                }
+                Overview(person?.overview)
             }
             if (person != null) {
                 val rows = buildList {

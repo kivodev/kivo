@@ -58,6 +58,25 @@ func newTMDb(f *fetcher, key string) *tmdb {
 // owns reports whether u is on TMDb's image server.
 func (t *tmdb) owns(u string) bool { return strings.HasPrefix(u, "https://image.tmdb.org/") }
 
+// Biography looks up a person only when their page is opened. A slow or
+// unavailable provider should never prevent browsing their library credits.
+func (s *Service) Biography(ctx context.Context, tmdbID string) string {
+	id, err := strconv.ParseUint(tmdbID, 10, 64)
+	if err != nil || id == 0 {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	var person struct {
+		Biography string `json:"biography"`
+	}
+	params := url.Values{"language": {s.language("")}}
+	if err := s.video.get(ctx, "/person/"+tmdbID, params, fixed(ttlPerson), &person); err != nil {
+		return ""
+	}
+	return clean(person.Biography, maxOverview)
+}
+
 // lookupID picks, from a movie's or series' IDs, the one to look it up by.
 // It prefers TMDb's own ID, then one TMDb can find it by.
 func lookupID(kind catalog.WorkKind, ids []catalog.ExternalID) (catalog.ExternalID, bool) {
