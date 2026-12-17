@@ -794,6 +794,16 @@ namespace KivoApi
         return response.body
     end function
 
+    ' Get a person's biography: GET /api/v1/people/{id}/biography.
+    function getPersonBiography(id as string) as KivoApi.Request
+        return { method: "GET", path: "/api/v1/people/" + KivoApi.pathEscape(id) + "/biography", query: invalid, body: invalid, contentType: invalid, auth: true }
+    end function
+
+    ' getPersonBiography's answer, as its type.
+    function getPersonBiographyAnswer(response as object) as KivoApi.PersonBiography
+        return response.body
+    end function
+
     ' Get person: GET /api/v1/people/{id}.
     function getPerson(id as string) as KivoApi.Request
         return { method: "GET", path: "/api/v1/people/" + KivoApi.pathEscape(id), query: invalid, body: invalid, contentType: invalid, auth: true }

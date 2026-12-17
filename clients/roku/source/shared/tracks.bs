@@ -67,6 +67,8 @@ namespace KivoTracks
         if work.versions = invalid then return out
         for each v in work.versions
             label = v.name
+            video = tracksOf(v, "video")
+            if video.Count() > 0 and video[0].codec <> invalid then label = label + " · " + UCase(video[0].codec)
             if v.available <> true then label = label + " (missing)"
             out.Push({ id: v.id, label: label })
         end for

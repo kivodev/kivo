@@ -209,6 +209,7 @@ const (
 // the base path and version the server is built with.
 type serving struct {
 	Options
+	TMDbKey           string
 	BasePath, Version string
 	Newer             kivoversion.Release // the newer release, if its version is set
 }
@@ -236,7 +237,7 @@ func newEnv(t *testing.T, o serving) *env {
 	e.asks = &asks{r: e.d.Tasks, by: map[string][]id.ID{}}
 	e.d.Activity = activity.New(db, events.NewBus())
 	e.d.Auth = auth.New(db, auth.Deps{Users: e.d.Users, Settings: settings, Activity: e.d.Activity, OnUserCreated: userstate.CreateMyList})
-	e.d.Metadata = metadata.New(db, metadata.Deps{Catalog: e.b.Catalog, Imager: fakeImager{}, Settings: e.d.Settings, Events: e.d.Events, Tasks: e.asks, Cache: cachedir.New(t.TempDir()), ImageDir: t.TempDir()}, metadata.Options{})
+	e.d.Metadata = metadata.New(db, metadata.Deps{Catalog: e.b.Catalog, Imager: fakeImager{}, Settings: e.d.Settings, Events: e.d.Events, Tasks: e.asks, Cache: cachedir.New(t.TempDir()), ImageDir: t.TempDir()}, metadata.Options{TMDbKey: o.TMDbKey})
 	e.d.Userstate = userstate.New(db, userstate.Deps{Catalog: e.b.Catalog, Settings: settings, Activity: e.d.Activity, Events: e.d.Events})
 	e.cache = t.TempDir()
 	cache := cachedir.New(e.cache)

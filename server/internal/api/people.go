@@ -31,10 +31,21 @@ func (h *catalogHandlers) UpdatePerson(ctx context.Context, req gen.UpdatePerson
 	return gen.UpdatePerson200JSONResponse(person(p)), nil
 }
 
-// person is a person's page on the wire.
+func (h *catalogHandlers) GetPersonBiography(ctx context.Context, req gen.GetPersonBiographyRequestObject) (gen.GetPersonBiographyResponseObject, error) {
+	overview, tmdbID, err := h.query.PersonBiography(ctx, callerOf(ctx).viewer, req.ID)
+	if err != nil {
+		return nil, err
+	}
+	if overview == "" && tmdbID != "" {
+		overview = h.metadata.Biography(ctx, tmdbID)
+	}
+	return gen.GetPersonBiography200JSONResponse{Overview: opt(overview)}, nil
+}
+
 func person(p query.Person) gen.Person {
 	out := gen.Person{
-		ID: p.ID, Name: p.Name, Overview: opt(p.Overview), Photo: imageRef(p.Photo), Works: summaries(p.Roots),
+		CanLoadBiography: opt(p.Overview == "" && p.TMDbID != ""),
+		ID:               p.ID, Name: p.Name, Overview: opt(p.Overview), Photo: imageRef(p.Photo), Works: summaries(p.Roots),
 		BookSeries: []gen.BookSeries{}, Standalone: summaries(p.Standalone), Narrated: summaries(p.Narrated),
 	}
 	for _, s := range p.Series {

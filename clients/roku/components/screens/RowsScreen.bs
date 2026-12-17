@@ -96,7 +96,12 @@ sub onPerson(event as object)
     m.loaded = true
     m.overview.ellipsisText = "… More"
     m.overview.text = ""
-    if person.overview <> invalid then m.overview.text = person.overview
+    if person.overview <> invalid
+        m.overview.text = person.overview
+    else if person.canLoadBiography = true
+        m.overview.text = "Loading…"
+        m.tasks.bio = Kivo.send(KivoApi.getPersonBiography(person.id), "onBiography")
+    end if
     if person.photo <> invalid
         m.photo.uri = Kivo.imageUrl(person.photo, 160)
         m.photo.visible = true
@@ -114,6 +119,14 @@ sub onPerson(event as object)
         sections.Push({ title: row.title, works: works })
     end for
     showSections(sections, "No titles available")
+end sub
+
+sub onBiography(event as object)
+    response = event.GetData()
+    m.overview.text = ""
+    if response.code <> 200 then return
+    bio = KivoApi.getPersonBiographyAnswer(response)
+    if bio.overview <> invalid then m.overview.text = bio.overview
 end sub
 
 ' A collection: its name and count over its backdrop, then its works as posters in a row.

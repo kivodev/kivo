@@ -176,15 +176,12 @@ sub showActions(work as KivoApi.WorkDetail)
         label = "Play"
         resume = target.positionMs <> invalid and target.positionMs > 0
         if resume
-            label = "Resume at " + KivoUi.clock(target.positionMs)
-        else if target.id <> work.id and target.episode <> invalid
-            label = "Play S" + target.episode.seasonNumber.ToStr() + " E" + target.episode.number.ToStr()
+            label = "Resume"
         end if
         choices.Push({ id: "play", label: label })
         if target.id <> work.id
-            ' What the button plays: "S3 · E4 · Reload · 30 min left".
+            ' What the button plays: "S3 · E4 · Reload".
             line = [KivoUi.episodeCode(target.episode), target.title]
-            if target.positionMs <> invalid and target.durationMs <> invalid then line.Push(KivoUi.timeLeft(target.durationMs - target.positionMs))
             m.nextLine.text = line.Join(" · ")
         end if
     end if
@@ -369,6 +366,15 @@ sub showRows()
         end for
         root.AppendChild(shelf)
     end if
+    cast = []
+    if shownWork().credits <> invalid
+        for each credit in shownWork().credits
+            caption = credit.character
+            if caption = invalid or caption = "" then caption = KivoContent.roleLabel(credit.role)
+            cast.Push({ personId: credit.personId, name: credit.name, photo: credit.photo, caption: caption })
+        end for
+    end if
+    if cast.Count() > 0 then root.AppendChild(KivoContent.people("Cast & Crew", cast))
     similar = shownWork().similar
     if similar <> invalid and similar.Count() > 0 then root.AppendChild(KivoContent.row("More like this", similar, false))
     trailers = []
@@ -383,13 +389,6 @@ sub showRows()
         end for
     end if
     if trailers.Count() > 0 then root.AppendChild(KivoContent.row("Trailers", trailers, true))
-    cast = []
-    if shownWork().credits <> invalid
-        for each credit in shownWork().credits
-            if credit.role = "actor" and cast.Count() < 20 then cast.Push({ personId: credit.personId, name: credit.name, photo: credit.photo, caption: credit.character })
-        end for
-    end if
-    if cast.Count() > 0 then root.AppendChild(KivoContent.people("Cast", cast))
     if extras.Count() > 0 then root.AppendChild(KivoContent.row("Extras", extras, true))
     if shownWork().collections <> invalid and shownWork().collections.Count() > 0 then root.AppendChild(KivoContent.collections("Collections", shownWork().collections))
     if root.GetChildCount() = 0

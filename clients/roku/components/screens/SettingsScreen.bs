@@ -11,22 +11,20 @@ sub init()
     m.status = m.top.FindNode("status")
     m.menu = m.top.FindNode("menu")
     m.paneTitle = m.top.FindNode("paneTitle")
-    m.scope = m.top.FindNode("scope")
     m.top.FindNode("sidebar").color = KivoTokens.Color.surface
     KivoUi.style(m.top.FindNode("heading"), KivoTokens.TextSize.xl, KivoTokens.Color.text, true)
     KivoUi.style(m.paneTitle, KivoTokens.TextSize.xl, KivoTokens.Color.accent, true)
-    KivoUi.style(m.scope, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
     KivoUi.style(m.status, KivoTokens.TextSize.base, KivoTokens.Color.danger)
     KivoUi.styleList(m.sections)
     KivoUi.styleList(m.list)
     m.groups = [
         { id: "account", label: "Account" },
+        { id: "home", label: "Home" },
+        { id: "libraries", label: "Libraries" },
         { id: "playback", label: "Playback" },
         { id: "audio", label: "Audio" },
         { id: "subtitles", label: "Subtitles" },
         { id: "quality", label: "Quality" },
-        { id: "home", label: "Home" },
-        { id: "libraries", label: "Libraries" },
         { id: "about", label: "About" }
     ]
     root = CreateObject("roSGNode", "ContentNode")
@@ -122,7 +120,6 @@ end sub
 ' The focused section's settings, each with what it's set to.
 sub show()
     items = []
-    scope = ""
     g = m.group
     pb = invalid
     if currentUser() <> invalid then pb = currentUser().playback
@@ -135,27 +132,22 @@ sub show()
         items.Push({ id: "linkDevice", label: "Link a device" })
         items.Push({ id: "signOut", label: "Sign out" })
     else if g = "playback" and pb <> invalid
-        scope = "All your devices"
         items.Push({ id: "autoplayNext", label: "Play next episode automatically: " + onOff(pb.autoplayNext) })
-        items.Push({ id: "rememberSeriesTracks", label: "Remember choices per show: " + onOff(pb.rememberSeriesTracks) })
+        items.Push({ id: "rememberSeriesTracks", label: "Remember audio and subtitles per show: " + onOff(pb.rememberSeriesTracks) })
     else if g = "audio" and pb <> invalid
-        scope = "All your devices, then this TV"
         items.Push({ id: "audioLanguage", label: "Audio language: " + languageLabel(pb.audioLanguage, "Original language") })
-        items.Push({ id: "dialogueBoost", label: "Dialogue boost (this TV): " + onOff(Kivo.dialogueBoost()) })
+        items.Push({ id: "dialogueBoost", label: "Dialogue boost: " + onOff(Kivo.dialogueBoost()) })
     else if g = "subtitles" and pb <> invalid
-        scope = "All your devices"
         items.Push({ id: "subtitleMode", label: "Show subtitles: " + modeLabel(pb.subtitleMode) })
         ' The language only while subtitles show.
         if pb.subtitleMode <> "none" then items.Push({ id: "subtitleLanguage", label: "Subtitle language: " + languageLabel(pb.subtitleLanguage, "Server default") })
     else if g = "quality"
-        scope = "This TV"
         qualities = Kivo.qualities()
         items.Push({ id: "localQuality", label: "Local network quality: " + KivoDisplay.quality(qualities.localQuality, ladderRungs()) })
         remote = "Remote quality: " + KivoDisplay.quality(qualities.remoteQuality, ladderRungs())
         if currentUser() <> invalid and currentUser().limits <> invalid and currentUser().limits.remoteQualityCapBps <> invalid then remote = remote + "  (Limited to " + KivoDisplay.bitrate(currentUser().limits.remoteQualityCapBps) + " by the server.)"
         items.Push({ id: "remoteQuality", label: remote })
     else if g = "home" and homeRowList() <> invalid
-        scope = "All your devices"
         for each row in tvHomeRows()
             mark = "Off"
             if row.shown then mark = "On"
@@ -163,7 +155,6 @@ sub show()
         end for
         items.Push({ id: "resetHome", label: "Reset Home" })
     else if g = "libraries" and libraryList() <> invalid
-        scope = "All your devices"
         shown = KivoContent.tvLibraries(libraryList())
         if shown.Count() = 0 then items.Push({ id: "none", label: "No libraries yet" })
         for each lib in shown
@@ -179,7 +170,6 @@ sub show()
     end if
     m.paneItems = items
     m.paneTitle.text = m.groups[sectionIndex()].label
-    m.scope.text = scope
     root = CreateObject("roSGNode", "ContentNode")
     for each item in items
         root.CreateChild("ContentNode").title = item.label

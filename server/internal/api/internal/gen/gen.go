@@ -3662,6 +3662,9 @@ type Person struct {
 	// BookSeries The series of the books they wrote, by name, each with those books in series order.
 	BookSeries []BookSeries `json:"bookSeries"`
 
+	// CanLoadBiography When true, request the biography separately while displaying the credits.
+	CanLoadBiography *bool `json:"canLoadBiography,omitempty"`
+
 	// ID A UUIDv7.
 	ID   ID     `json:"id"`
 	Name string `json:"name"`
@@ -3669,7 +3672,7 @@ type Person struct {
 	// Narrated The books they narrated, by title.
 	Narrated []WorkSummary `json:"narrated"`
 
-	// Overview Their biography, from the book provider.
+	// Overview Their locally stored biography, when available.
 	Overview *string `json:"overview,omitempty"`
 
 	// Photo Fetch with `GET /api/v1/images/{id}?width=…`.
@@ -3680,6 +3683,11 @@ type Person struct {
 
 	// Works The movies, shows and videos they're credited on, or on an episode of, newest first.
 	Works []WorkSummary `json:"works"`
+}
+
+// PersonBiography defines model for PersonBiography.
+type PersonBiography struct {
+	Overview *string `json:"overview,omitempty"`
 }
 
 // PersonRef defines model for PersonRef.
@@ -6274,6 +6282,9 @@ type ServerInterface interface {
 	// UpdatePerson Rename person
 	// (PATCH /api/v1/people/{id})
 	UpdatePerson(w http.ResponseWriter, r *http.Request, id ID)
+	// GetPersonBiography Get a person's biography
+	// (GET /api/v1/people/{id}/biography)
+	GetPersonBiography(w http.ResponseWriter, r *http.Request, id ID)
 	// ListPlaybackHistory List playback history
 	// (GET /api/v1/play-events)
 	ListPlaybackHistory(w http.ResponseWriter, r *http.Request, params ListPlaybackHistoryParams)
@@ -8203,6 +8214,32 @@ func (siw *ServerInterfaceWrapper) UpdatePerson(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// GetPersonBiography operation middleware
+func (siw *ServerInterfaceWrapper) GetPersonBiography(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id ID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPersonBiography(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPlaybackHistory operation middleware
 func (siw *ServerInterfaceWrapper) ListPlaybackHistory(w http.ResponseWriter, r *http.Request) {
 
@@ -9804,6 +9841,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork", wrapper.UploadWorkArtwork)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/works/{id}/artwork/select", wrapper.SelectWorkArtwork)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/collections/{id}", wrapper.GetCollection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/people/{id}/biography", wrapper.GetPersonBiography)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.GetPerson)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/people/{id}", wrapper.UpdatePerson)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/book-series/{id}", wrapper.GetBookSeries)
@@ -15266,6 +15304,77 @@ func (response UpdatePersondefaultApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type GetPersonBiographyRequestObject struct {
+	ID ID `json:"id"`
+}
+
+type GetPersonBiographyResponseObject interface {
+	VisitGetPersonBiographyResponse(w http.ResponseWriter) error
+}
+
+type GetPersonBiography200JSONResponse PersonBiography
+
+func (response GetPersonBiography200JSONResponse) VisitGetPersonBiographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonBiography401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPersonBiography401ApplicationProblemPlusJSONResponse) VisitGetPersonBiographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonBiography404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetPersonBiography404ApplicationProblemPlusJSONResponse) VisitGetPersonBiographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPersonBiographydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetPersonBiographydefaultApplicationProblemPlusJSONResponse) VisitGetPersonBiographyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListPlaybackHistoryRequestObject struct {
 	Params ListPlaybackHistoryParams
 }
@@ -20067,6 +20176,9 @@ type StrictServerInterface interface {
 	// UpdatePerson Rename person
 	// (PATCH /api/v1/people/{id})
 	UpdatePerson(ctx context.Context, request UpdatePersonRequestObject) (UpdatePersonResponseObject, error)
+	// GetPersonBiography Get a person's biography
+	// (GET /api/v1/people/{id}/biography)
+	GetPersonBiography(ctx context.Context, request GetPersonBiographyRequestObject) (GetPersonBiographyResponseObject, error)
 	// ListPlaybackHistory List playback history
 	// (GET /api/v1/play-events)
 	ListPlaybackHistory(ctx context.Context, request ListPlaybackHistoryRequestObject) (ListPlaybackHistoryResponseObject, error)
@@ -22064,6 +22176,32 @@ func (sh *strictHandler) UpdatePerson(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdatePersonResponseObject); ok {
 		if err := validResponse.VisitUpdatePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPersonBiography operation middleware
+func (sh *strictHandler) GetPersonBiography(w http.ResponseWriter, r *http.Request, id ID) {
+	var request GetPersonBiographyRequestObject
+
+	request.ID = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPersonBiography(ctx, request.(GetPersonBiographyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPersonBiography")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPersonBiographyResponseObject); ok {
+		if err := validResponse.VisitGetPersonBiographyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

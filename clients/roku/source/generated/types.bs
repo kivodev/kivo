@@ -1451,11 +1451,16 @@ namespace KivoApi
         id as string
         name as string
         optional overview as string
+        optional canLoadBiography as boolean
         optional photo as KivoApi.ImageRef
         works as KivoApi.WorkSummary[]
         bookSeries as KivoApi.BookSeries[]
         standalone as KivoApi.WorkSummary[]
         narrated as KivoApi.WorkSummary[]
+    end interface
+
+    interface PersonBiography
+        optional overview as string
     end interface
 
     interface PersonRef
