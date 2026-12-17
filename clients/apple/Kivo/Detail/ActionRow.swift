@@ -23,6 +23,7 @@ struct ActionRow<Primary: View, Extra: View>: View {
             ActionRowLayout(spacing: 8, leading: true) {
                 primary()
                 roundButtons
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             if let secondary {
                 Text(secondary)
@@ -32,7 +33,7 @@ struct ActionRow<Primary: View, Extra: View>: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
-        .controlSize(.regular)
+        .controlSize(.large)
         .wideWidth(KivoTokens.Container.form, wide: wide)
         .wideWidth(.infinity, wide: wide)
     }
@@ -151,10 +152,11 @@ struct PlayButton: View {
             .font(.headline)
             // A list tints its buttons' text with the accent, which is this button's fill.
             .foregroundStyle(palette.onAccent)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 36)
         }
         .accessibilityLabel(Text(label))
         .buttonStyle(.borderedProminent)
+        .controlSize(.regular)
         .buttonBorderShape(.capsule)
         .accessibilityIdentifier(identifier)
     }
@@ -175,6 +177,7 @@ struct RestartButton: View {
         .buttonBorderShape(.circle)
         .tint(palette.text)
         .accessibilityIdentifier("play-from-beginning")
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
@@ -275,6 +278,6 @@ struct ActionRowSkeleton: View {
                     .skeleton(Circle())
             }
         }
-        .controlSize(.regular)
+        .controlSize(.large)
     }
 }
