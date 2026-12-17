@@ -61,8 +61,6 @@
     <!-- A card's actions -->
     <string name="mobile_play">Play</string>
     <string name="mobile_resume">Resume</string>
-    <string name="mobile_resume_at">Resume %1$s</string>
-    <string name="mobile_play_episode">Play S%1$d E%2$d</string>
     <string name="mobile_play_from_beginning">Play from beginning</string>
     <string name="mobile_start_over">Start over</string>
     <string name="mobile_mark_watched">Mark as watched</string>
@@ -523,10 +521,7 @@
     <string name="mobile_credit_audnexus">Audiobook metadata from Audnexus</string>
     <string name="mobile_credit_jellyfin_ffmpeg">Transcoding by jellyfin-ffmpeg (GPL)</string>
     <string name="mobile_settings_playback">Playback</string>
-    <string name="mobile_your_account">Your account</string>
-    <string name="mobile_your_account_note">On every app and browser you sign in on</string>
     <string name="mobile_this_device">This device</string>
-    <string name="mobile_this_device_note">On this phone only</string>
     <string name="mobile_couldnt_save">Couldn\'t save. %1$s</string>
     <string name="mobile_account">Account</string>
     <string name="mobile_change_password">Change password</string>
@@ -546,8 +541,7 @@
     <string name="mobile_last_used">Last used %1$s</string>
     <string name="mobile_autoplay_next">Play next episode automatically</string>
     <string name="mobile_reset_series_track">Clear the saved choice for this show</string>
-    <string name="mobile_remember_tracks">Remember choices per show</string>
-    <string name="mobile_remember_tracks_note">Episodes use the tracks last chosen for the show.</string>
+    <string name="mobile_remember_tracks">Remember audio and subtitles per show</string>
     <string name="mobile_audio_language">Audio language</string>
     <string name="mobile_original_language">Original language</string>
     <string name="mobile_max_channels">Maximum audio channels</string>
@@ -581,7 +575,6 @@
     <string name="mobile_delete_all_downloads_title">Delete all downloads on this phone?</string>
     <string name="mobile_settings_home_section">Home</string>
     <string name="mobile_reset_home">Reset Home</string>
-    <string name="mobile_libraries_note">Libraries turned off are listed with the rest in Libraries.</string>
     <string name="mobile_move_up">Move up</string>
     <string name="mobile_move_down">Move down</string>
 </resources>

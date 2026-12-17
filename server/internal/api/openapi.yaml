@@ -2390,6 +2390,24 @@ paths:
         "404": {$ref: "#/components/responses/NotFound"}
         default: {$ref: "#/components/responses/Error"}
 
+  /api/v1/people/{id}/biography:
+    parameters:
+      - {$ref: "#/components/parameters/ID"}
+    get:
+      operationId: getPersonBiography
+      summary: Get a person's biography
+      description: Looks up a visible person's biography on demand. The text is omitted when unavailable.
+      tags: [works]
+      x-kivo-access: viewer
+      responses:
+        "200":
+          description: The biography, when available.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/PersonBiography"}
+        "401": {$ref: "#/components/responses/Unauthorized"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        default: {$ref: "#/components/responses/Error"}
   /api/v1/people/{id}:
     parameters:
       - {$ref: "#/components/parameters/ID"}
@@ -5886,6 +5904,10 @@ components:
           description: The book's position as written, such as `1`, `1.5` or `1-3`; absent for none.
         primary: {type: boolean}
 
+    PersonBiography:
+      type: object
+      properties:
+        overview: {type: string}
     Person:
       type: object
       required: [id, name, works, bookSeries, standalone, narrated]
@@ -5894,7 +5916,10 @@ components:
         name: {type: string}
         overview:
           type: string
-          description: Their biography, when available.
+          description: Their locally stored biography, when available.
+        canLoadBiography:
+          type: boolean
+          description: When true, request the biography separately while displaying the credits.
         photo: {$ref: "#/components/schemas/ImageRef"}
         works:
           type: array

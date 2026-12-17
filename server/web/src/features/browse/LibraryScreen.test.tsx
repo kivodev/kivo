@@ -431,11 +431,21 @@ describe("Library view", () => {
     expect(screen.getAllByText("Unmatched").length).toBeGreaterThan(0);
   });
 
+  it("toggles Unwatched through the existing play-state filter", async () => {
+    serveMockApi();
+    const { user, router } = renderApp(movies);
+    const toggle = await screen.findByRole("button", { name: "Unwatched" });
+    await user.click(toggle);
+    await waitFor(() => expect(router.state.location.search.played).toBe("unplayed"));
+    await user.click(toggle);
+    await waitFor(() => expect(router.state.location.search.played).toBeUndefined());
+  });
+
   it("hides the match filter from viewers", async () => {
     serveMockApi(scenarios.viewer);
     renderApp(`${movies}?matchState=unmatched`);
     expect(await screen.findByText("238 movies")).toBeInTheDocument();
-    expect(lastBrowse()).toEqual({ query: { kinds: ["movie"] }, libraryId: mockIds.movies, limit: 100 });
+    expect(browses()[0]).toEqual({ query: { kinds: ["movie"] }, libraryId: mockIds.movies, limit: 100 });
   });
 
   it("explains an empty filter result and clears it in one action", async () => {

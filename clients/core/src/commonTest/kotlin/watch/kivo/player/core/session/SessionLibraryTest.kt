@@ -14,6 +14,7 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.ListSort
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.Person
+import watch.kivo.player.api.models.PersonBiography
 import watch.kivo.player.api.models.PersonRef
 import watch.kivo.player.api.models.PersonSummaryPage
 import watch.kivo.player.api.models.Resolution
@@ -185,6 +186,35 @@ class SessionLibraryTest {
         invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(2, collections.size, "a played mark refetches the page")
+    }
+
+    @Test
+    fun creditsArriveBeforeTheBiographyAndSurviveItsFailure() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        val person = Person("p1", "Actor", emptyList(), emptyList(), emptyList(), emptyList(), canLoadBiography = true)
+        val ready = CompletableDeferred<Unit>()
+        server.on("GET", "/api/v1/people/p1") { json(Person.serializer(), person) }
+        server.on("GET", "/api/v1/people/p1/biography") {
+            ready.await()
+            json(PersonBiography.serializer(), PersonBiography("Biography"))
+        }
+        val lib = library(server)
+        val pages = mutableListOf<Load<Person>>()
+        val read = backgroundScope.launch { lib.person("p1").collect { pages += it } }
+        runCurrent()
+        assertEquals(person, pages.last().getOrNull())
+        ready.complete(Unit)
+        runCurrent()
+        val loaded = person.copy(overview = "Biography", canLoadBiography = null)
+        assertEquals(loaded, pages.last().getOrNull())
+        read.cancel()
+
+        server.on("GET", "/api/v1/people/p1/biography") { respond("", HttpStatusCode.ServiceUnavailable) }
+        pages.clear()
+        backgroundScope.launch { lib.person("p1").collect { pages += it } }
+        runCurrent()
+        assertEquals(loaded, pages.last().getOrNull())
+        assertEquals(listOf("Biography"), pages.map { it.getOrNull()?.overview }.distinct())
     }
 
     @Test

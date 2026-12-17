@@ -93,6 +93,7 @@ src/commonMain/kotlin/watch/kivo/player/api/models/OfflineCopyRef.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/OfflineProgress.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/PendingDevice.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/Person.kt
+src/commonMain/kotlin/watch/kivo/player/api/models/PersonBiography.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/PersonRef.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/PersonSummary.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/PersonSummaryPage.kt

@@ -15,7 +15,7 @@ class SettingsTest {
     @Test
     fun groupsAreInSettingsOrder() {
         assertEquals(
-            listOf("Account", "Playback", "Audio", "Subtitles", "Quality", "Display", "Home", "Libraries", "About"),
+            listOf("Account", "Home", "Libraries", "Playback", "Audio", "Subtitles", "Quality", "Display", "About"),
             SettingsGroup.entries.map { it.name },
         )
     }

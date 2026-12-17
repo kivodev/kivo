@@ -87,16 +87,9 @@ const DeviceRows = createContext(false);
 
 /** A rounded card of settings rows, with a line between each. */
 export function SettingsCard({ title, scope, footer, part, tone = "default", children }: CardProps) {
-  const heading =
-    title ??
-    (isTv ? undefined : scope === "account" ? (
-      <Trans>All your devices</Trans>
-    ) : scope === "device" ? (
-      <Trans>This browser</Trans>
-    ) : undefined);
   return (
     <div data-part={part} className="flex flex-col gap-2">
-      {heading && <h3 className="text-sm font-medium text-text-muted">{heading}</h3>}
+      {title && <h3 className="text-sm font-medium text-text-muted">{title}</h3>}
       <div className={`${settingsCardBase} ${tone === "danger" ? "border-danger" : "border-border"}`}>
         <DeviceRows value={scope === "device"}>{children}</DeviceRows>
       </div>

@@ -83,7 +83,10 @@ internal fun TrackRows(work: WorkDetail, choices: PlayChoice, model: DetailViewM
     when (open) {
         Picker.Version -> PickerSheet(
             stringResource(R.string.mobile_version),
-            work.versions.map { v -> Choice(v.id, v.name, Display.size(v.sizeBytes)) },
+            work.versions.map { v ->
+                val codec = v.tracks.firstOrNull { it.type == TrackType.Video }?.let { Display.codec(it.codec) }
+                Choice(v.id, v.name, listOfNotNull(codec, Display.size(v.sizeBytes)).joinToString(" · "))
+            },
             version.id,
             onPick = { it?.let(model.page::chooseVersion) },
             onDismiss = { open = null },

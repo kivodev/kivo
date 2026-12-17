@@ -68,7 +68,23 @@ export function LetterRail({ letters, onJump, onScrub, current }: Props) {
   // another screen gave it, which would hold the rail in place of the window.
   const rail = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (isTv && rail.current) releaseAround(rail.current);
+    const slider = rail.current;
+    if (!slider) return;
+    if (isTv) {
+      releaseAround(slider);
+      return;
+    }
+    // Measure the grid in document coordinates so jumps never move the letters under the pointer.
+    const column = slider.parentElement;
+    if (!column) return;
+    const align = () =>
+      slider.style.setProperty("--grid-top", `${column.getBoundingClientRect().top + window.scrollY}px`);
+    align();
+    const observer = new ResizeObserver(align);
+    const header = column.closest('[data-part="library"]')?.querySelector("header");
+    if (header) observer.observe(header);
+    observer.observe(column);
+    return () => observer.disconnect();
   }, []);
 
   // Jump at most once a frame, to the latest letter, and not at all while

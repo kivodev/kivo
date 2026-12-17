@@ -28,7 +28,7 @@ struct SearchView: View {
                     LazyVStack(alignment: .leading, spacing: TVLayout.rowGap) {
                         if !results.people.isEmpty { people(results.people) }
                         ForEach(rows, id: \.category) { group in
-                            WorkRow(title: SearchWords.title(group.category), works: group.works)
+                            WorkRow(title: SearchWords.title(group.category), works: group.works, showYear: true)
                         }
                         if !results.collections.isEmpty { collections(results.collections) }
                     }

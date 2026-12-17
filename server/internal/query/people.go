@@ -76,11 +76,9 @@ func (s *Service) Person(ctx context.Context, v users.Viewer, person id.ID) (Per
 	var p Person
 	var wrote []WorkSummary
 	err := s.db.Read(ctx, func(tx *sql.Tx) error {
-		var ph photo
-		if err := rowOf(ctx, tx, personOne, args, append([]any{&p.ID, &p.Name, &p.Overview, &p.TMDbID}, ph.dest()...)...); err != nil {
-			return notFound(err)
+		if err := readPerson(ctx, tx, args, &p); err != nil {
+			return err
 		}
-		p.Photo = ph.image()
 		var err error
 		if p.Roots, err = summaries(ctx, tx, personRoots, args); err != nil {
 			return err
@@ -147,4 +145,23 @@ func comparePositions(a, b sql.NullFloat64) int {
 		return 1
 	}
 	return 0
+}
+
+// PersonBiography applies the same visibility check without rebuilding the filmography.
+func (s *Service) PersonBiography(ctx context.Context, v users.Viewer, person id.ID) (string, string, error) {
+	args := viewerOf(v).args(sql.Named("person", person))
+	var p Person
+	err := s.db.Read(ctx, func(tx *sql.Tx) error {
+		return readPerson(ctx, tx, args, &p)
+	})
+	return p.Overview, p.TMDbID, err
+}
+
+func readPerson(ctx context.Context, tx *sql.Tx, args []any, p *Person) error {
+	var ph photo
+	if err := rowOf(ctx, tx, personOne, args, append([]any{&p.ID, &p.Name, &p.Overview, &p.TMDbID}, ph.dest()...)...); err != nil {
+		return notFound(err)
+	}
+	p.Photo = ph.image()
+	return nil
 }

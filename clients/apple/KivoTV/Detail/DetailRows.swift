@@ -2,7 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// The rows under a work's hero: more like this, trailers, cast, extras
+/// The rows under a work's hero: cast, more like this, trailers, extras
 /// and, with [collections], the collections it's in; a row with nothing in
 /// it is left out.
 struct DetailRows: View {
@@ -12,9 +12,9 @@ struct DetailRows: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        cast
         WorkRow(title: String(localized: "More like this"), works: work.similar ?? [])
         trailers
-        cast
         WorkRow(title: String(localized: "Extras"), works: work.otherExtras())
         if collections {
             ForEach(work.collections, id: \.id) { collection in
@@ -99,6 +99,8 @@ struct PersonView: View {
                                     .foregroundStyle(palette.textMuted)
                                 if let overview = person.overview {
                                     HeroOverview(title: heading.name, text: overview)
+                                } else if person.canLoadBiography?.boolValue == true {
+                                    ProgressView()
                                 }
                             }
                         }

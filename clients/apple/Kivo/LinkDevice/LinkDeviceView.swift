@@ -38,6 +38,7 @@ struct LinkDeviceView: View {
             .frame(maxWidth: .infinity)
         }
         .background(palette.bg)
+        .controlSize(.large)
         .navigationTitle(String(localized: "Link a device"))
         .toolbarTitleDisplayMode(.inline)
         .task {

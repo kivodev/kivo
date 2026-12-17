@@ -247,7 +247,7 @@ describe("Item admin menu", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(sent("PATCH", `/works/${mockIds.dunePartTwo}`)[0]?.body).toEqual({ contentRating: "R" });
-    expect(await screen.findByText(/ · R · /)).toBeInTheDocument();
+    expect(await screen.findByText(/ · R$/)).toBeInTheDocument();
   });
 
   it("refreshes metadata, saying so until the work changes", async () => {

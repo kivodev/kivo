@@ -44,6 +44,11 @@ struct SeriesDetail: View {
                     UserStateButtons(work: series, page: page)
                     MoreMenu(work: series)
                 }
+                if let nextUp = series.series?.nextUp {
+                    Text(DetailWords.secondLine(nextUp: nextUp))
+                        .kivoStyle(KivoTokens.TextSize.sm)
+                        .lineLimit(1)
+                }
             }
         } rows: {
             if seasons.count > 1 {
@@ -197,10 +202,10 @@ struct EpisodeLockup: View {
 
     /// The runtime, or the time left in the accent, then the synopsis.
     private var detail: Text {
-        let time = (episode.timeLeft ?? episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }).map {
+        let time = episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }.map {
             Text(verbatim: $0)
                 .fontWeight(KivoTokens.Weight.medium)
-                .foregroundStyle(episode.timeLeft != nil ? palette.accent : palette.text)
+                .foregroundStyle(palette.text)
         }
         switch (time, episode.synopsis) {
         case let (time?, synopsis?): return Text("\(time) · \(synopsis)")

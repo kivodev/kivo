@@ -5,6 +5,11 @@ import KivoUI
 /// A detail page's words: its details line, what Play says and what it
 /// plays, and a series' seasons.
 enum DetailWords {
+    static func versionLabel(_ version: Version) -> String {
+        let codec = version.tracks.first { $0.type == .video }?.codec.uppercased()
+        return [version.name, codec].compactMap { $0 }.joined(separator: " · ")
+    }
+
     /// "1989 · 1h 42m · ★ 6.8 · PG · Comedy, Horror"; an episode's "S1 · E4 · Jan 28, 2018 · 44m".
     static func details(_ work: WorkSummary, genres: [String]?) -> [String] {
         var parts: [String] = []
@@ -58,30 +63,24 @@ enum DetailWords {
         return Calendar.current.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
-    /// "Resume 5:56", when the user has somewhere to resume [work] from on
+    /// "Resume", when the user has somewhere to resume [work] from on
     /// the version [versionId] of its page's [read] work. A version of
     /// another edition than the one the position was saved on starts from
     /// the beginning.
     static func resume(_ work: WorkSummary, read: WorkDetail?, versionId: String?) -> String? {
         guard let resumeMs = work.resumeMs else { return nil }
         let position = read.map { $0.resumeAt(versionId: versionId)?.int64Value } ?? resumeMs
-        guard let position else { return nil }
-        return String(localized: "Resume \(Display.app.clock(ms: position))")
+        return position == nil ? nil : String(localized: "Resume")
     }
 
-    /// A series' Play: "Play S1 E1", or "Resume 12:03" for Next Up in progress.
     static func play(nextUp: WorkSummary) -> String {
-        if nextUp.progress != nil, let position = nextUp.userState?.positionMs?.int64Value {
-            return String(localized: "Resume \(Display.app.clock(ms: position))")
-        }
-        guard let episode = nextUp.episode else { return String(localized: "Play") }
-        return String(localized: "Play S\(episode.seasonNumber) E\(episode.number)")
+        nextUp.progress == nil ? String(localized: "Play") : String(localized: "Resume")
     }
 
-    /// Under a series' Play: Next Up's title and runtime, or the time left in it.
+    /// The episode the series action will play.
     static func secondLine(nextUp: WorkSummary) -> String {
-        let time = nextUp.timeLeft ?? nextUp.durationMs.map { Display.app.runtime(ms: $0.int64Value) }
-        return [nextUp.title, time].compactMap { $0 }.joined(separator: " · ")
+        guard let episode = nextUp.episode else { return nextUp.title }
+        return Display.app.episodeCode(episode: episode) + " · " + nextUp.title
     }
 
     /// "S1", or Specials for season 0, or the season's title without a number.

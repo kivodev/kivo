@@ -195,7 +195,7 @@ fun SearchScreen(session: ServerSession, navigator: Navigator) {
                                     RowTitle(stringResource(title), Modifier.padding(RowTitlePadding))
                                     CardRow {
                                         items(row.works, key = { it.id }) { work ->
-                                            WorkCard(work, shape, width, { navigator.push(Screen.Work(work.id)) }, Modifier.focusKey(memory, work.id))
+                                            WorkCard(work, shape, width, { navigator.push(Screen.Work(work.id)) }, Modifier.focusKey(memory, work.id), showYear = true)
                                         }
                                     }
                                 }

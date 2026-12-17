@@ -84,6 +84,7 @@ import com.mmcdole.kivo.android.ui.SkeletonHero
 import com.mmcdole.kivo.android.ui.SkeletonLine
 import com.mmcdole.kivo.android.ui.Navigator
 import com.mmcdole.kivo.android.ui.PersonCard
+import com.mmcdole.kivo.android.ui.roleLabel
 import com.mmcdole.kivo.android.ui.PosterWidth
 import com.mmcdole.kivo.android.ui.RowTitle
 import com.mmcdole.kivo.android.ui.SafeEdge
@@ -110,8 +111,6 @@ import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
-import watch.kivo.player.core.catalog.CreditRole
-import watch.kivo.player.core.catalog.knownRole
 import watch.kivo.player.core.catalog.localTrailers
 import watch.kivo.player.core.catalog.otherExtras
 import watch.kivo.player.core.catalog.resumeAt
@@ -417,19 +416,19 @@ private fun ActionRow(
                 Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
             }
         } else {
-            PlayButton(if (position != null) stringResource(R.string.resume_at, Display.clock(position.toLong())) else stringResource(R.string.play), hero) { play(fromStart = false) }
+            PlayButton(if (position != null) stringResource(R.string.resume) else stringResource(R.string.play), hero) { play(fromStart = false) }
             if (position != null) RestartButton(hero) { play(fromStart = true) }
         }
         chips?.invoke()
         HeroIconButton(
-            if (onMyList) KivoIcon.ListCheck else KivoIcon.ListPlus,
+            if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
             stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
             hero,
             "myList",
             onMyList,
         ) { model.setOnMyList(work.id, !onMyList) }
         HeroIconButton(
-            KivoIcon.Check,
+            KivoIcon.Watched,
             stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
             hero,
             "played",
@@ -497,12 +496,20 @@ internal fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigato
 }
 
 /**
- * More like this, trailers, cast, extras and collections under the hero, the first [firstTop] under it; rows with nothing
+ * Cast and crew, more like this, trailers, extras and collections under the hero, the first [firstTop] under it; rows with nothing
  * in them are left out. The Trailers row holds the trailer files in the work's folder, then a movie's or series' trailers on YouTube.
  */
 internal fun LazyListScope.extraRows(work: WorkDetail, memory: FocusMemory, navigator: Navigator, firstTop: Dp = RowGap) {
     var top = firstTop
     fun nextTop() = top.also { top = RowGap }
+    val cast = work.credits.distinctBy { it.personId }
+    if (cast.isNotEmpty()) {
+        extraRow(R.string.cast, nextTop()) {
+            items(cast, key = { it.personId }) { credit ->
+                PersonCard(credit.name, credit.photo, credit.character ?: roleLabel(credit.role), { navigator.push(Screen.Person(credit.personId)) }, Modifier.focusKey(memory, "cast/${credit.personId}"))
+            }
+        }
+    }
     val similar = work.similar.orEmpty()
     if (similar.isNotEmpty()) {
         extraRow(R.string.more_like_this, nextTop()) {
@@ -528,14 +535,6 @@ internal fun LazyListScope.extraRows(work: WorkDetail, memory: FocusMemory, navi
             items(online, key = { it.id }) { trailer ->
                 val context = LocalContext.current
                 TrailerCard(trailer, LandscapeWidth, { context.openTrailer(trailer.url) }, Modifier.focusKey(memory, "row/${trailer.id}"))
-            }
-        }
-    }
-    val cast = work.credits.filter { it.knownRole == CreditRole.Actor }.take(20)
-    if (cast.isNotEmpty()) {
-        extraRow(R.string.cast, nextTop()) {
-            items(cast, key = { it.personId + (it.character ?: "") }) { credit ->
-                PersonCard(credit.name, credit.photo, credit.character, { navigator.push(Screen.Person(credit.personId)) }, Modifier.focusKey(memory, "cast/${credit.personId}"))
             }
         }
     }

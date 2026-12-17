@@ -13,7 +13,7 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { Corner, cardStatus, markClass, StatusBadge } from "@/components/WorkBadges";
 import { episodeCode, labelledTitle, useMarkLabel } from "@/components/workLabels";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
-import { formatTimeLeft } from "@/i18n/format";
+
 import { isTv } from "@/tv/flag";
 
 // TV cards have no touch menu. The build-time flag keeps their hook calls fixed.
@@ -23,17 +23,12 @@ const useCardLongPress = isTv ? () => ({ longPressProps: {} }) : useLongPress;
 const playableKinds = new Set(["movie", "episode", "video", "extra"]);
 
 function Subtitle({ work }: { work: WorkSummary }) {
-  const left =
-    work.userState?.positionMs !== undefined && work.durationMs
-      ? formatTimeLeft(work.durationMs - work.userState.positionMs)
-      : undefined;
   // A Recently Added bundle, with the episodes the card stands for.
   const added = work.series?.recentlyAddedCount;
   switch (work.kind) {
     case "series": {
       if (added) return <Plural value={added} one="# episode" other="# episodes" />;
-      const last = work.series?.lastAirYear;
-      return <>{work.year && last && last !== work.year ? `${work.year}–${last}` : work.year}</>;
+      return null;
     }
     case "season":
       if (added) {
@@ -48,29 +43,12 @@ function Subtitle({ work }: { work: WorkSummary }) {
       return work.season?.episodeCount !== undefined ? (
         <Plural value={work.season.episodeCount} one="# episode" other="# episodes" />
       ) : null;
-    case "book": {
-      const author = work.book?.authors[0]?.name;
-      if (left === undefined) return <>{author}</>;
-      return <>{author ? `${author} · ${left}` : left}</>;
-    }
+    case "book":
+      return <>{work.book?.authors[0]?.name}</>;
     case "episode":
-      return (
-        <>
-          {work.title}
-          {left !== undefined && (
-            <>
-              {" · "}
-              {left}
-            </>
-          )}
-        </>
-      );
-    case "movie":
-      // For a work in progress, as in Continue Watching, the time left says
-      // where you are.
-      return <>{left ?? work.year}</>;
+      return <>{work.title}</>;
     default:
-      return <>{work.year}</>;
+      return null;
   }
 }
 
@@ -234,7 +212,7 @@ export function WorkCard({
               {overline}
             </div>
           )}
-          <div className="truncate text-sm font-semibold text-text">{title}</div>
+          <div className="line-clamp-2 text-sm font-semibold text-text tv:truncate tv:line-clamp-1">{title}</div>
           <div className="truncate text-sm text-text-muted">
             {subtitle === undefined ? <Subtitle work={work} /> : subtitle}
           </div>

@@ -2,18 +2,13 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Search, below the tab's field: the people who match in a
-/// row, then a row of results for each kind, always in the same order, a
-/// kind with no matches having no row, then the collections that match. It
-/// runs once typing pauses for about 350 ms; meanwhile the last results
-/// stay, dimmed. Coming back from a result finds them as they were, without
-/// searching again.
+/// Keep the same query and destinations as the available width changes.
 struct SearchView: View {
     @Binding var query: String
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.openWork) private var openWork
-    @Environment(\.wide) private var wide
+    @State private var recent: [String] = []
     @State private var search: LibrarySearch?
     @State private var state: SearchState?
 
@@ -21,17 +16,24 @@ struct SearchView: View {
         let failed = state?.answer?.problem
         ScrollView {
             if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                VStack(spacing: KivoTokens.spacing * 3) {
-                    Image(systemName: "magnifyingglass")
-                        .font(.system(size: 44))
-                        .accessibilityHidden(true)
-                    Text(String(localized: "Search movies, shows, books and people"))
-                        .kivoStyle(KivoTokens.TextSize.base)
+                if recent.isEmpty {
+                    ContentUnavailableView("Search", systemImage: "magnifyingglass", description: Text("Search movies, shows, books and people"))
+                } else {
+                    VStack(alignment: .leading, spacing: 18) {
+                        HStack {
+                            Text("Recent searches").font(.headline)
+                            Spacer()
+                            Button("Clear") { recent.removeAll() }
+                        }
+                        ForEach(recent, id: \.self) { term in
+                            Button { query = term } label: {
+                                Label(term, systemImage: "clock").frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding()
                 }
-                .foregroundStyle(palette.textMuted)
-                .multilineTextAlignment(.center)
-                .padding(KivoTokens.spacing * 6)
-                .containerRelativeFrame([.horizontal, .vertical])
             } else if let answer = state?.answer, let results = answer.results {
                 if results.works.isEmpty && results.people.isEmpty && results.collections.isEmpty {
                     MessageView(
@@ -39,14 +41,43 @@ struct SearchView: View {
                         action: (label: String(localized: "Clear search"), run: { query = "" })
                     )
                 } else {
-                    LazyVStack(alignment: .leading, spacing: KivoTokens.spacing * 6) {
-                        if !results.people.isEmpty { peopleRow(results.people) }
-                        ForEach(answer.rows, id: \.category) { group in
-                            row(SearchWords.title(group.category), group.works)
+                    LazyVStack(alignment: .leading, spacing: 24) {
+                        if !results.people.isEmpty {
+                            resultsSection(String(localized: "People")) {
+                                ForEach(results.people, id: \.id) { person in
+                                    Button { openWork(WorkRoute(id: person.id, page: .person)) } label: {
+                                        result(person.name, detail: SearchWords.detail(person)) {
+                                            PersonPhoto(person.photo, name: person.name, size: 54)
+                                        }
+                                    }
+                                }
+                            }
                         }
-                        if !results.collections.isEmpty { collectionsRow(results.collections) }
+                        ForEach(answer.rows, id: \.category) { group in
+                            resultsSection(SearchWords.title(group.category)) {
+                                ForEach(group.works, id: \.id) { work in
+                                    WorkLink(work: work) {
+                                        result(work.labelledTitle, detail: detail(for: work)) {
+                                            cover(CardStyle.listed(work).artwork(of: work), title: work.title, progress: work.progress)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if !results.collections.isEmpty {
+                            resultsSection(String(localized: "Collections")) {
+                                ForEach(results.collections, id: \.id) { collection in
+                                    Button { openWork(WorkRoute(id: collection.id, page: .collection)) } label: {
+                                        result(collection.name, detail: String(localized: "Collection")) {
+                                            cover(collection.images.poster, title: collection.name)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
-                    .padding(.vertical, KivoTokens.spacing * 4)
+                    .buttonStyle(.plain)
+                    .padding()
                     .opacity(state?.searching == true ? 0.5 : 1)
                 }
             } else if failed?.isUnreachable == true {
@@ -58,6 +89,11 @@ struct SearchView: View {
             }
         }
         .navigationTitle(String(localized: "Search"))
+        .onSubmit(of: .search) {
+            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !term.isEmpty else { return }
+            recent = Array(([term] + recent.filter { $0 != term }).prefix(6))
+        }
         .onChange(of: query) { _, text in search?.setQuery(text: text) }
         .task {
             let model = search ?? server.session.library.searchScreen(initial: query, limit: nil, immediate: false)
@@ -67,84 +103,45 @@ struct SearchView: View {
         }
     }
 
-    private func row(_ title: String, _ works: [WorkSummary]) -> some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
-            Text(title)
-                .kivoStyle(KivoTokens.TextSize.lg, weight: KivoTokens.Weight.semibold)
-                .foregroundStyle(palette.text)
-                .padding(.horizontal, KivoTokens.spacing * 4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: KivoTokens.spacing * 3) {
-                    ForEach(works, id: \.id) { work in
-                        let style = CardStyle.of(work)
-                        WorkLink(work: work) {
-                            WorkCard(work, style: style, width: wide ? BrowseRow.cardWidth(style, wide: true) : style == .landscape ? 220 : 110)
-                        }
-                    }
-                }
-                .padding(.horizontal, KivoTokens.spacing * 4)
+    private func resultsSection<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            SectionHeading(title: title)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 24)], alignment: .leading, spacing: 12) {
+                rows()
             }
         }
     }
 
-    /// Each collection's poster, name and how many root works, opening its page.
-    private func collectionsRow(_ collections: [CollectionSummary]) -> some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
-            Text(String(localized: "Collections"))
-                .kivoStyle(KivoTokens.TextSize.lg, weight: KivoTokens.Weight.semibold)
-                .foregroundStyle(palette.text)
-                .padding(.horizontal, KivoTokens.spacing * 4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: KivoTokens.spacing * 3) {
-                    ForEach(collections, id: \.id) { collection in
-                        Button {
-                            openWork(WorkRoute(id: collection.id, page: .collection))
-                        } label: {
-                            GroupCard(collection, width: wide ? BrowseRow.cardWidth(.poster, wide: true) : 110)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, KivoTokens.spacing * 4)
-            }
+    private func detail(for work: WorkSummary) -> String {
+        if let episode = work.episode {
+            return [episode.seriesTitle, work.gridDetail].compactMap { $0 }.joined(separator: " · ")
         }
+        return work.gridDetail ?? ""
     }
 
-    /// Each person with the role they have most and how many root works, opening their page.
-    private func peopleRow(_ people: [PersonSummary]) -> some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
-            Text(String(localized: "People"))
-                .kivoStyle(KivoTokens.TextSize.lg, weight: KivoTokens.Weight.semibold)
-                .foregroundStyle(palette.text)
-                .padding(.horizontal, KivoTokens.spacing * 4)
-            ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: KivoTokens.spacing * 3) {
-                    ForEach(people, id: \.id) { person in
-                        Button {
-                            openWork(WorkRoute(id: person.id, page: .person))
-                        } label: {
-                            VStack(spacing: KivoTokens.spacing * 1.5) {
-                                PersonPhoto(person.photo, name: person.name, size: 88)
-                                VStack(spacing: 1) {
-                                    Text(person.name)
-                                        .font(.caption.weight(.semibold))
-                                        .foregroundStyle(palette.text)
-                                    Text(SearchWords.detail(person))
-                                        .font(.caption)
-                                        .foregroundStyle(palette.textMuted)
-                                }
-                                .lineLimit(1)
-                                .multilineTextAlignment(.center)
-                            }
-                            .frame(width: 96)
-                            .accessibilityElement(children: .combine)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.horizontal, KivoTokens.spacing * 4)
+    private func cover(_ image: ImageRef?, title: String, progress: Double? = nil) -> some View {
+        ArtworkImage(image, title: title, pointWidth: 48)
+            .frame(width: 48, height: 72)
+            .overlay(alignment: .bottom) {
+                if let progress { ProgressBar(value: progress) }
             }
-        }
+            .clipShape(RoundedRectangle(cornerRadius: 6))
     }
 
+    private func result<Art: View>(_ name: String, detail: String, @ViewBuilder art: () -> Art) -> some View {
+        HStack(spacing: 14) {
+            art()
+            VStack(alignment: .leading, spacing: 4) {
+                Text(name).font(.body.weight(.medium)).lineLimit(2)
+                if !detail.isEmpty {
+                    Text(detail).font(.subheadline).foregroundStyle(palette.textMuted).lineLimit(2)
+                }
+            }
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.secondary)
+        }
+        .frame(minHeight: 72)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
 }

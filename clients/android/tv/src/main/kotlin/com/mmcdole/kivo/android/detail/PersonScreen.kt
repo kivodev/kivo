@@ -124,6 +124,9 @@ private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, 
                     Artwork(heading.image, heading.name.take(1), 1f, 160.dp, Modifier.size(160.dp), corners = KivoTokens.Radius.full)
                     Column(verticalArrangement = Arrangement.spacedBy(Kivo.space(2))) {
                         Text(heading.name, style = TvType.title, color = Kivo.colors.text)
+                        if (person?.canLoadBiography == true && biography == null) {
+                            SkeletonLine(240.dp, TvType.small)
+                        }
                         biography?.let {
                             Overview(heading.name, it, Modifier.focusKey(memory, "biography"), onClamped = { clamped = it })
                         }
@@ -152,6 +155,6 @@ private fun Person(heading: Heading, person: Person?, problem: RequestProblem?, 
     when {
         rows.isNotEmpty() -> LaunchedEffect(Unit) { memory.restore(rows.first().second.first().id) }
         clamped == true -> LaunchedEffect(Unit) { memory.restore("biography") }
-        person != null && (biography == null || clamped == false) -> FocusRail()
+        person != null && person.canLoadBiography != true && (biography == null || clamped == false) -> FocusRail()
     }
 }

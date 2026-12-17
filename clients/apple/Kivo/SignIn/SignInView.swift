@@ -226,7 +226,7 @@ private struct PasswordForm: View {
 
 /// Kivo's logo: the Facet K beside "Kivo", in the tints for the theme's
 /// background, the height of the web's sign-in logo.
-private struct KivoLockup: View {
+struct KivoLockup: View {
     private let height = KivoTokens.spacing * 7
     /// The lockup drawing's width over its height (lockup.svg's viewBox).
     private let aspect: CGFloat = 165.1 / 46
