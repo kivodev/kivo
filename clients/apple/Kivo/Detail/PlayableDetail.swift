@@ -8,9 +8,8 @@ import SwiftUI
 /// its series above its title and its season's episodes below, a shelf of
 /// cards in a regular width and a list in a compact one. Once it's in
 /// progress, a round Play from Beginning sits beside Resume. Download sits
-/// beside My List and Watched. A
-/// ready download is what Play and Resume play, with "Downloaded"
-/// under the actions and Stream Instead and Remove Download in the ⋯ menu.
+/// beside My List and Watched. Play uses the ready download by default.
+/// Stream Instead and Remove Download are in the ⋯ menu.
 struct PlayableDetail: View {
     /// What shows of the work: its page's summary once read.
     let work: WorkSummary
@@ -108,9 +107,10 @@ struct PlayableDetail: View {
         DetailWords.details(work, genres: page.work?.genres)
     }
 
-    /// "Resume 5:56", on the version selected.
-    private var resumeLabel: String? {
-        DetailWords.resume(work, read: page.work, versionId: versionId)
+    private var canResume: Bool {
+        guard work.resumeMs != nil else { return false }
+        guard let read = page.work else { return true }
+        return read.resumeAt(versionId: versionId) != nil
     }
 
     /// The download Play plays, once it's ready.
@@ -131,18 +131,15 @@ struct PlayableDetail: View {
             }
             .frame(maxWidth: .infinity)
         } else {
-            VStack(spacing: KivoTokens.spacing * 3) {
-                ActionRow(work: work, page: page) {
-                    PlayButton(label: resumeLabel == nil ? String(localized: "Play") : String(localized: "Resume")) {
-                        play(fromStart: false)
-                    }
-                    if resumeLabel != nil {
-                        RestartButton { play(fromStart: true) }
-                    }
-                } extra: {
-                    downloadButton
+            ActionRow(work: work, page: page) {
+                PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play")) {
+                    play(fromStart: false)
                 }
-                DownloadBadge(workId: work.id)
+                if canResume {
+                    RestartButton { play(fromStart: true) }
+                }
+            } extra: {
+                downloadButton
             }
         }
     }
@@ -268,6 +265,9 @@ private struct TrackChoices: View {
                             }
                         }
                     }
+                    if work.versions.count > 1 && (!audio.tracks.isEmpty || audio.shows || subtitles.shows) {
+                        Divider().frame(height: 18)
+                    }
                     if audio.shows {
                         choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
                     } else if let track = audio.tracks.first {
@@ -277,6 +277,9 @@ private struct TrackChoices: View {
                             .lineLimit(1)
                     }
                     if subtitles.shows {
+                        if audio.shows || !audio.tracks.isEmpty {
+                            Divider().frame(height: 18)
+                        }
                         choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value == String(localized: "Off") ? String(localized: "Subtitles off") : subtitles.value) { subtitles }
                     }
                 }
@@ -331,7 +334,7 @@ private struct TrackChoices: View {
             .foregroundStyle(palette.text)
             .padding(.horizontal, 6)
             .frame(minHeight: 44)
-            .frame(maxWidth: 200)
+            .fixedSize(horizontal: true, vertical: false)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))

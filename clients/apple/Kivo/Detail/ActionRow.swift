@@ -204,7 +204,7 @@ struct UserStateButtons: View {
             askedOnList = !onMyList
             server.session.workActions.setOnList(listId: myListId, workId: work.id, on: !onMyList)
         } label: {
-            Image(systemName: Symbols.myList(onMyList))
+            Image(systemName: onMyList ? "checkmark" : "plus")
                 .roundButtonSymbol()
                 .symbolReplace(animated: askedOnList == onMyList)
                 .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))

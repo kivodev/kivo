@@ -3,7 +3,7 @@ import KivoUI
 import SwiftUI
 
 /// A series: Play or Resume of Next Up, with the episode's
-/// title and runtime under the button and a round Play from Beginning
+/// number and title under the button and a round Play from Beginning
 /// beside it once it's started, then the overview, the seasons,
 /// then the season's episodes. In a regular width the seasons are a row of
 /// pills, "S1" with its unwatched count, over the season's name and a check
@@ -99,12 +99,12 @@ struct SeriesDetail: View {
             if let episodesProblem {
                 InlineFailure(title: String(localized: "Couldn't load this season."), problem: episodesProblem, retry: model.retry)
             } else if let episodes, horizontalSizeClass == .regular {
-                EpisodeShelf(episodes: episodes, focus: series.series?.nextUp?.id)
+                EpisodeShelf(episodes: episodes, current: series.series?.nextUp?.id, focus: series.series?.nextUp?.id)
                     // Each season's shelf starts at its own beginning, or its Next Up.
                     .id(page.episodes?.seasonId)
             } else if let episodes {
                 ForEach(episodes, id: \.id) { episode in
-                    EpisodeRow(episode: episode)
+                    EpisodeRow(episode: episode, current: episode.id == series.series?.nextUp?.id)
                 }
             } else if seasonsProblem == nil, !seasonsRead || !seasons.isEmpty {
                 if horizontalSizeClass == .regular {
@@ -216,7 +216,7 @@ struct SeriesDetail: View {
                 .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
         } else if let nextUp = series.series?.nextUp {
             ActionRow(work: series, page: page, secondary: DetailWords.secondLine(nextUp: nextUp)) {
-                PlayButton(label: DetailWords.play(nextUp: nextUp)) {
+                PlayButton(label: nextUp.progress == nil ? String(localized: "Play") : String(localized: "Resume")) {
                     server.player.play(PlayChoice(workId: nextUp.id))
                 }
                 if nextUp.progress != nil {

@@ -15,7 +15,6 @@ struct PersonDetail: View {
     @Environment(\.kivoPalette) private var palette
 
     @Environment(\.wide) private var wide
-    @State private var width: CGFloat = 0
 
     var body: some View {
         let known = server.session.library.knownPerson(id: id)
@@ -27,30 +26,31 @@ struct PersonDetail: View {
             load: { server.session.library.person(id: id) }
         ) { person, failure, retry in
             if let heading = person.map({ Heading(id: $0.id, name: $0.name, image: $0.photo) }) ?? known {
-                ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        header(heading, person: person, failure: failure)
-                            .detailRow(Self.headerInsets)
-                        if let failure {
-                            InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure, retry: retry)
-                        }
-                        if let person {
-                            Overview(text: person.overview)
-                            filmography(person.works.filter { $0.kind == .movie })
-                            CardRow(title: String(localized: "Shows"), works: person.works.filter { $0.kind == .series })
-                            CardRow(title: String(localized: "Other videos"), works: person.works.filter { $0.kind == .video })
-                            ForEach(person.bookSeries, id: \.id) { series in
-                                CardRow(title: series.name, works: series.items)
+                GeometryReader { geometry in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 0) {
+                            header(heading, person: person, failure: failure)
+                                .detailRow(Self.headerInsets)
+                            if let failure {
+                                InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure, retry: retry)
                             }
-                            CardRow(title: person.bookSeries.isEmpty ? String(localized: "Books") : String(localized: "Other books"), works: person.standalone)
-                            CardRow(title: String(localized: "Narrated"), works: person.narrated)
-                        } else if failure == nil {
-                            CardRowSkeleton(style: author ? .square : .poster)
+                            if let person {
+                                Overview(text: person.overview)
+                                filmography(person.works.filter { $0.kind == .movie }, width: geometry.size.width)
+                                CardRow(title: String(localized: "Shows"), works: person.works.filter { $0.kind == .series })
+                                CardRow(title: String(localized: "Other videos"), works: person.works.filter { $0.kind == .video })
+                                ForEach(person.bookSeries, id: \.id) { series in
+                                    CardRow(title: series.name, works: series.items)
+                                }
+                                CardRow(title: person.bookSeries.isEmpty ? String(localized: "Books") : String(localized: "Other books"), works: person.standalone)
+                                CardRow(title: String(localized: "Narrated"), works: person.narrated)
+                            } else if failure == nil {
+                                CardRowSkeleton(style: author ? .square : .poster)
+                            }
+                            Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
                         }
-                        Color.clear.frame(height: KivoTokens.spacing * 6).detailRow()
                     }
                 }
-                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                 .background(alignment: .top) {
                     if let art = person?.works.lazy.compactMap({ $0.images.backdrop }).first {
                         ArtworkImage(art, title: "", pointWidth: 800, blur: true)
@@ -67,8 +67,8 @@ struct PersonDetail: View {
         }
     }
 
-    @ViewBuilder private func filmography(_ works: [WorkSummary]) -> some View {
-        if !works.isEmpty, width > 0 {
+    @ViewBuilder private func filmography(_ works: [WorkSummary], width: CGFloat) -> some View {
+        if !works.isEmpty {
             let grid = GridLayout(width: width, style: .poster, scrubber: false, wide: wide)
             SectionHeading(title: String(localized: "Movies in Your Library"))
                 .detailRow()

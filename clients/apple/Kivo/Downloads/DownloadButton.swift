@@ -181,7 +181,7 @@ private struct DownloadGlyph: View {
         .contentTransition(.symbolEffect(.replace))
     }
 
-    /// The ring's fill: the same share of the whole job as the badge's percent.
+    /// The completed fraction of the download.
     private var done: Double { Double(item?.done?.intValue ?? 0) / 100 }
 }
 
@@ -204,32 +204,6 @@ struct DownloadRing: View {
             if let center {
                 Image(systemName: center).font(.system(size: 8, weight: .bold))
             }
-        }
-    }
-}
-
-/// Under a detail page's actions, once a download is asked for: a small
-/// "Downloaded" when it's ready, else where it is, "Downloading · 42%".
-struct DownloadBadge: View {
-    let workId: String
-    @Environment(ServerModel.self) private var server
-    @Environment(\.kivoPalette) private var palette
-
-    var body: some View {
-        if let item = server.download(of: workId) {
-            Label {
-                Text(DownloadWords.badge(item))
-                    .monospacedDigit()
-            } icon: {
-                Image(systemName: item.status is DownloadStatusReady ? "arrow.down.circle.fill" : "arrow.down.circle")
-            }
-            .font(.footnote.weight(.medium))
-            .foregroundStyle(item.status is DownloadStatusFailed ? palette.danger : palette.textMuted)
-            .padding(.horizontal, KivoTokens.spacing * 2.5)
-            .padding(.vertical, KivoTokens.spacing)
-            .background(palette.surfaceRaised, in: Capsule())
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("download-badge")
         }
     }
 }

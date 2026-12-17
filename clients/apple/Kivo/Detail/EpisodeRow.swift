@@ -3,7 +3,7 @@ import KivoUI
 import SwiftUI
 
 /// An episode in a season's list, as a compact width shows them: its still
-/// with the progress bar, "1. Title", the runtime or time left, and a check
+/// with the progress bar, "1. Title", the runtime, and a check
 /// once watched, then up to three lines of its synopsis.
 /// Tapping opens its page, and a long press has Play, Mark as Watched
 /// and the rest.
@@ -35,7 +35,7 @@ struct EpisodeRow: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         HStack(spacing: KivoTokens.spacing * 1.5) {
-                            if let line = episode.timeLeft ?? episode.durationMs.map({ Display.app.runtime(ms: $0.int64Value) }) {
+                            if let line = episode.durationMs.map({ Display.app.runtime(ms: $0.int64Value) }) {
                                 Text(line)
                             }
                             if let badge = episode.matchBadge { Text(badge) }
@@ -72,7 +72,7 @@ struct EpisodeRow: View {
 
 /// A season's episodes as a row of cards that scrolls sideways, as a
 /// regular width shows them: each its still with the progress bar and a
-/// check once watched, then "1. Title" and the runtime or time left before
+/// check once watched, then "1. Title" and the runtime before
 /// two lines of its synopsis. It opens with [focus] in view: Next Up on a series' page, the open episode
 /// on an episode's. Tapping opens the episode; a long press has Play, Mark
 /// as Watched and the rest.
@@ -175,17 +175,17 @@ private struct EpisodeCard: View {
     private var played: Bool { episode.userState?.played == true }
 
     private var secondLine: String? {
-        let parts = [episode.timeLeft ?? episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }, episode.matchBadge]
+        let parts = [episode.durationMs.map { Display.app.runtime(ms: $0.int64Value) }, episode.matchBadge]
         let line = parts.compactMap { $0 }.joined(separator: " · ")
         return line.isEmpty ? nil : line
     }
 
-    /// The runtime, or the time left in the accent, then the synopsis.
+    /// The runtime, then the synopsis.
     private var detail: Text {
         let lead = secondLine.map {
             Text(verbatim: $0)
                 .fontWeight(KivoTokens.Weight.medium)
-                .foregroundStyle(episode.timeLeft != nil ? palette.accent : palette.text)
+                .foregroundStyle(palette.text)
         }
         switch (lead, episode.synopsis) {
         case let (lead?, synopsis?): return Text("\(lead) · \(synopsis)")

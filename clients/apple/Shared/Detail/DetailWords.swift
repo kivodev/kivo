@@ -78,10 +78,10 @@ enum DetailWords {
         return String(localized: "Play S\(episode.seasonNumber) E\(episode.number)")
     }
 
-    /// Under a series' Play: Next Up's title and runtime, or the time left in it.
+    /// The episode the series action will play.
     static func secondLine(nextUp: WorkSummary) -> String {
-        let time = nextUp.timeLeft ?? nextUp.durationMs.map { Display.app.runtime(ms: $0.int64Value) }
-        return [nextUp.title, time].compactMap { $0 }.joined(separator: " · ")
+        guard let episode = nextUp.episode else { return nextUp.title }
+        return Display.app.episodeCode(episode: episode) + " · " + nextUp.title
     }
 
     /// "S1", or Specials for season 0, or the season's title without a number.
