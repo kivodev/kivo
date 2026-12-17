@@ -14,16 +14,17 @@ struct PlaybackSettingsView: View {
                 Toggle(String(localized: "Play next episode automatically"), isOn: save.binding(playback.autoplayNext) { autoplay in
                     try await server.session.account.setAutoplayNext(autoplay: autoplay)
                 })
-            } header: {
-                AccountHeading()
-            }
-            Section {
+
                 Toggle(String(localized: "Remember choices per show"), isOn: save.binding(playback.rememberSeriesTracks) { remember in
                     try await server.session.account.setRememberTracks(remember: remember)
                 })
             } footer: {
                 Text("Episodes use the tracks last chosen for the show.")
             }
+        }, device: { settings, save in
+            #if os(iOS)
+            QualityControls(settings: settings, save: save)
+            #endif
         })
     }
 }
@@ -53,8 +54,6 @@ struct AudioSettingsView: View {
                     Text("Original language").tag(String?.none)
                     languageOptions(selected: playback.audioLanguage)
                 }
-            } header: {
-                AccountHeading()
             }
         } device: { settings, save in
             Section {
@@ -66,7 +65,7 @@ struct AudioSettingsView: View {
                     }
                 }
             } header: {
-                DeviceHeading()
+                Text("Output")
             } footer: {
                 Text("Audio with more channels is mixed down on the server.")
             }
@@ -107,11 +106,20 @@ struct SubtitleSettingsView: View {
                     languageOptions(selected: playback.subtitleLanguage)
                 }
                 .disabled(playback.subtitleMode == SubtitleMode.none)
-            } header: {
-                AccountHeading()
             }
         } device: { _, _ in
             Section {
+                #if os(iOS)
+                Text("This is only the beginning.")
+                    .font(.system(size: app.subtitleSize == .small ? 15 : app.subtitleSize == .large ? 25 : 19, weight: .medium))
+                    .foregroundStyle(.white)
+                    .padding(5)
+                    .background(app.subtitleBackground == .box ? Color.black.opacity(0.8) : .clear)
+                    .shadow(color: app.subtitleBackground == .shadow ? .black : .clear, radius: 2, y: 2)
+                    .frame(maxWidth: .infinity, minHeight: 95)
+                    .listRowBackground(LinearGradient(colors: [.indigo, .black], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    .accessibilityLabel("Subtitle preview")
+                #endif
                 Picker(String(localized: "Size"), selection: $app.subtitleSize) {
                     Text("Small").tag(SubtitleSize.small)
                     Text("Medium").tag(SubtitleSize.medium)
@@ -123,7 +131,7 @@ struct SubtitleSettingsView: View {
                     Text("Box").tag(SubtitleBackground.box)
                 }
             } header: {
-                DeviceHeading()
+                Text("Appearance")
             } footer: {
                 Text("Styled subtitles keep their own look.")
             }
@@ -134,7 +142,19 @@ struct SubtitleSettingsView: View {
 /// Quality: the most a play uses on the server's local network and away
 /// from it, from Auto, Original and the server's ladder, kept on this
 /// device. A stored rung the ladder doesn't have shows as Auto.
+#if os(tvOS)
 struct QualitySettingsView: View {
+    var body: some View {
+        SettingsForm(title: String(localized: "Quality"), device: { settings, save in
+            QualityControls(settings: settings, save: save)
+        })
+    }
+}
+#endif
+
+private struct QualityControls: View {
+    let settings: DeviceSettings
+    let save: DeviceSave
     @Environment(ServerModel.self) private var server
     @State private var qualities: [QualityOption] = []
     /// The most the server lets this user's remote streams use, if it limits them.
@@ -142,7 +162,7 @@ struct QualitySettingsView: View {
     @State private var failure: String?
 
     var body: some View {
-        SettingsForm(title: String(localized: "Quality"), device: { settings, save in
+        Group {
             if !qualities.isEmpty {
                 Section {
                     Picker(String(localized: "Local network quality"), selection: save.binding(shown(settings.localQuality)) { quality in
@@ -156,7 +176,7 @@ struct QualitySettingsView: View {
                         options
                     }
                 } header: {
-                    DeviceHeading()
+                    Text("Streaming quality")
                 } footer: {
                     if let cap {
                         Text("Limited to \(Display.app.bitrate(bps: cap)) by the server.")
@@ -166,16 +186,16 @@ struct QualitySettingsView: View {
                 Section {
                     FailureRow(message: failure) { Task { await load() } }
                 } header: {
-                    DeviceHeading()
+                    Text("Streaming quality")
                 }
             } else {
                 Section {
                     ProgressView().frame(maxWidth: .infinity)
                 } header: {
-                    DeviceHeading()
+                    Text("Streaming quality")
                 }
             }
-        })
+        }
         .task { await load() }
     }
 

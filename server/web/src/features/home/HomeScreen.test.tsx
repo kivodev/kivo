@@ -22,7 +22,7 @@ describe("Home", () => {
     ]);
     const continueRow = document.querySelector('[data-row="continueWatching"]') as HTMLElement;
     expect(within(continueRow).getByText("S3 · E3")).toBeInTheDocument();
-    expect(within(continueRow).getByText(/14 min left/)).toBeInTheDocument();
+    expect(within(continueRow).queryByText(/14 min left/)).not.toBeInTheDocument();
     // A series' next episode has its code, then the series and the episode.
     expect(within(continueRow).getByText("S1 · E1")).toBeInTheDocument();
     expect(within(continueRow).getAllByText("Severance")).not.toHaveLength(0);
@@ -91,12 +91,12 @@ describe("Home", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/lists/${mockIds.myList}`));
   });
 
-  it("shows books in progress as square covers, with the time left", async () => {
+  it("shows books in progress as square covers, with the author", async () => {
     serveMockApi();
     renderApp("/");
     await screen.findByRole("heading", { name: "Continue Listening" });
     const listening = document.querySelector('[data-row="continueListening"]') as HTMLElement;
-    expect(within(listening).getByText("Andy Weir · 8 hr 5 min left")).toBeInTheDocument();
+    expect(within(listening).getByText("Andy Weir")).toBeInTheDocument();
     expect(listening.querySelector('[data-part="cover"], .aspect-square')).not.toBeNull();
   });
 

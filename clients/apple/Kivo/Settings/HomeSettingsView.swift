@@ -20,7 +20,7 @@ struct HomeSettingsView: View {
 
     var body: some View {
         List {
-            Section {
+            Section("Home rows") {
                 ForEach(rows.filter { $0.kind != .unknown }, id: \.id) { row in
                     Toggle(isOn: Binding(
                         get: { row.shown },
@@ -64,9 +64,10 @@ struct HomeSettingsView: View {
                     FailureRow(message: String(localized: "Couldn't save. \(failure)"), retry: { retrying?() })
                 }
             }
+            LibrariesSettingsView()
         }
         .environment(\.editMode, .constant(.active))
-        .navigationTitle(String(localized: "Home"))
+        .navigationTitle(String(localized: "Home & Libraries"))
         .toolbarTitleDisplayMode(.inline)
         .task(id: rowsAttempt) {
             for await load in server.session.home.rows() {

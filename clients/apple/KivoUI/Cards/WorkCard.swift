@@ -110,6 +110,9 @@ public struct WorkCard: View {
             .kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.medium)
             .foregroundStyle(palette.text)
             .lineLimit(1)
+        #if os(iOS)
+        return title
+        #else
         return ViewThatFits(in: .horizontal) {
             if let detail = work.gridDetail {
                 HStack(spacing: KivoTokens.spacing * 1.5) {
@@ -123,6 +126,7 @@ public struct WorkCard: View {
             }
             title
         }
+        #endif
     }
 
     private var image: ImageRef? { style.artwork(of: work) }
@@ -138,6 +142,11 @@ public struct WorkCard: View {
     }
 
     private var secondLine: String? {
+        #if os(iOS)
+        if work.episode != nil { return work.title }
+        if work.movie != nil || work.series != nil { return nil }
+        if let book = work.book { return book.authors.map(\.name).joined(separator: ", ") }
+        #endif
         guard work.episode != nil else { return work.caption }
         return [work.title, work.timeLeft].compactMap { $0 }.joined(separator: " · ")
     }

@@ -17,8 +17,6 @@ struct DownloadSettingsView: View {
                         Text(Display.app.downloadQuality(quality: quality)).tag(quality)
                     }
                 }
-            } header: {
-                DeviceHeading()
             }
             Section {
                 Toggle(String(localized: "Allow cellular downloads"), isOn: save.binding(settings.cellularDownloads) { allowed in
@@ -42,8 +40,6 @@ struct AppearanceSettingsView: View {
                     Text("Dark").tag(Theme.dark)
                     Text("Light").tag(Theme.light)
                 }
-            } header: {
-                DeviceHeading()
             }
         }
         .pickerStyle(.navigationLink)

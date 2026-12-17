@@ -48,14 +48,10 @@ struct SettingsForm<Account: View, Device: View>: View {
                 } else if let loadFailure {
                     Section {
                         FailureRow(message: loadFailure) { Task { await load() } }
-                    } header: {
-                        AccountHeading()
                     }
                 } else {
                     Section {
                         ProgressView().frame(maxWidth: .infinity)
-                    } header: {
-                        AccountHeading()
                     }
                 }
             }

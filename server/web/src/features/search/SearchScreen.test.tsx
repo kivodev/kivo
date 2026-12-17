@@ -15,11 +15,11 @@ describe("Search", () => {
     expect(sent("GET", "/search").at(-1)?.url.searchParams.get("q")).toBe("dune");
   });
 
-  it("shows nothing but the box on the web while nothing is typed", async () => {
+  it("explains what the search covers before typing", async () => {
     serveMockApi();
     renderApp("/search");
     await screen.findByRole("searchbox", { name: "Search" });
-    expect(screen.queryByText("Search your libraries by title, person or collection")).not.toBeInTheDocument();
+    expect(screen.queryByText("Search your libraries by title, person or collection")).toBeInTheDocument();
   });
 
   it("gives a movie's card watch state and Go to library", async () => {

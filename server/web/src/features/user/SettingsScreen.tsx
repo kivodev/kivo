@@ -6,7 +6,7 @@ import { useTvBack } from "@/tv/back";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup, useTvFocusable } from "@/tv/focus";
 import { currentTvFocus, focusTv, isTvFocusIn } from "@/tv/spatial";
-import { Sessions } from "./Sessions";
+
 import {
   AboutSection,
   AccountSection,
@@ -21,14 +21,6 @@ import {
   useDeviceSettings,
 } from "./SettingsSections";
 
-/**
- * Settings, from the user menu. It shows your account and where you're
- * signed in, then a section per topic, then the server's version. In each
- * section, "All your devices" holds your own settings, which every browser
- * and app you sign in on shares. "This browser" holds settings kept in this
- * browser alone. Each change saves at once and says nothing unless it
- * fails.
- */
 export function SettingsScreen() {
   const { t } = useLingui();
   useDocumentTitle(t`Settings`);
@@ -40,20 +32,47 @@ export function SettingsScreen() {
         <h1 id="settings-title" className="text-2xl font-semibold">
           <Trans>Settings</Trans>
         </h1>
-        <SettingsLayout>
-          <AccountSection />
-          <SettingsSection id="devices" title={<Trans>Signed-in devices</Trans>}>
-            <Sessions aria-labelledby="devices-title" />
-          </SettingsSection>
-          <PlaybackSection />
-          <AudioSection {...device} />
-          <SubtitlesSection {...device} />
-          <QualitySection {...device} />
-          <AppearanceSection {...device} />
-          <HomeSection />
-          <LibrariesSection />
-          <AboutSection />
-        </SettingsLayout>
+        <div className="flex flex-col gap-8 xl:flex-row xl:items-start">
+          <nav
+            aria-label={t`Settings sections`}
+            className="flex flex-wrap gap-1 xl:sticky xl:top-6 xl:w-48 xl:shrink-0 xl:flex-col"
+          >
+            {[
+              ["account", t`Account`],
+              ["home", t`Home & Libraries`],
+              ["playback", t`Playback`],
+              ["audio", t`Audio`],
+              ["subtitles", t`Subtitles`],
+              ["appearance", t`Appearance`],
+              ["about", t`About`],
+            ].map(([id, label]) => (
+              <a
+                key={id}
+                href={`#${id}`}
+                className="rounded-md px-3 py-2 text-sm font-medium text-text-muted hover:bg-surface hover:text-text"
+              >
+                {label}
+              </a>
+            ))}
+          </nav>
+          <div className="w-full min-w-0">
+            <SettingsLayout>
+              <AccountSection />
+              <SettingsSection id="home" title={<Trans>Home &amp; Libraries</Trans>}>
+                <HomeSection />
+                <LibrariesSection />
+              </SettingsSection>
+              <SettingsSection id="playback" title={<Trans>Playback</Trans>}>
+                <PlaybackSection />
+                <QualitySection {...device} />
+              </SettingsSection>
+              <AudioSection {...device} />
+              <SubtitlesSection {...device} />
+              <AppearanceSection {...device} />
+              <AboutSection />
+            </SettingsLayout>
+          </div>
+        </div>
       </section>
     </div>
   );

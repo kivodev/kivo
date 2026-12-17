@@ -2,7 +2,7 @@ import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Input, SearchField } from "react-aria-components";
+import { Button as ClearButton, Input, SearchField } from "react-aria-components";
 import { errorCode } from "@/api/problem";
 import type { CollectionSummary, PersonSummary, WorkSummary } from "@/api/schemas";
 import { searchQueries } from "@/api/search";
@@ -107,7 +107,10 @@ export function SearchScreen() {
     <SearchField
       value={text}
       onChange={setText}
-      onClear={() => setQuery("")}
+      onClear={() => {
+        setText("");
+        setQuery("");
+      }}
       aria-label={t`Search`}
       // The TV's keyboard opens when the field takes focus, so it waits
       // for OK on it.
@@ -119,6 +122,11 @@ export function SearchScreen() {
         placeholder={t`Search titles and people`}
         className="h-12 min-w-0 flex-1 bg-transparent text-lg text-text outline-none placeholder:text-text-subtle [&::-webkit-search-cancel-button]:hidden"
       />
+      {!isTv && text && (
+        <ClearButton aria-label={t`Clear search`} className="rounded-full p-2 text-text-muted hover:bg-surface-hover">
+          <Icon name="close" className="size-4" />
+        </ClearButton>
+      )}
     </SearchField>
   );
   const hasResults = works.length + people.length + collections.length > 0;
@@ -158,7 +166,12 @@ export function SearchScreen() {
           />
         </div>
       ) : (
-        field
+        <div className="flex flex-col gap-4">
+          <h1 className="text-2xl font-semibold">
+            <Trans>Search</Trans>
+          </h1>
+          {field}
+        </div>
       )}
       {/* Up and Down stay among the results. The keyboard beside them is
           nearer than the next row down can be, and would otherwise take
@@ -174,8 +187,7 @@ export function SearchScreen() {
           aria-busy={loading || undefined}
           className={`flex flex-col gap-8 transition-opacity ${loading ? "opacity-60" : ""}`}
         >
-          {/* With nothing typed the keyboard has the screen to itself, so the results' two thirds say what to do. The app keeps no list of recent searches, only the last. */}
-          {isTv && query === "" && (
+          {query === "" && (
             <div data-part="search-prompt" className="flex flex-col items-center gap-4 pt-24 text-center">
               <Icon name="search" className="size-16 text-text-subtle" />
               <p className="text-xl font-semibold text-text-muted">
@@ -196,17 +208,19 @@ export function SearchScreen() {
               <EmptyState
                 title={t`No results for “${query}”.`}
                 action={
-                  <TvFocusable focusKey="search:clear">
-                    <Button
-                      variant="primary"
-                      onPress={() => {
-                        setText("");
-                        setQuery("");
-                      }}
-                    >
-                      <Trans>Clear search</Trans>
-                    </Button>
-                  </TvFocusable>
+                  isTv && (
+                    <TvFocusable focusKey="search:clear">
+                      <Button
+                        variant="primary"
+                        onPress={() => {
+                          setText("");
+                          setQuery("");
+                        }}
+                      >
+                        <Trans>Clear search</Trans>
+                      </Button>
+                    </TvFocusable>
+                  )
                 }
               />
             )}
@@ -223,7 +237,13 @@ export function SearchScreen() {
                   shape={group.shape}
                   items={found}
                   itemKey={(w) => w.id}
-                  renderItem={(w) => <WorkCard work={w} shape={group.shape} />}
+                  renderItem={(w) => (
+                    <WorkCard
+                      work={w}
+                      shape={group.shape}
+                      subtitle={w.kind === "movie" || w.kind === "series" ? w.year : undefined}
+                    />
+                  )}
                 />
               </div>
             );

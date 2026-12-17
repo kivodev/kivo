@@ -46,31 +46,13 @@ describe("Settings", () => {
     await user.click(screen.getByRole("menuitem", { name: "Settings" }));
     await screen.findByRole("heading", { name: "Settings", level: 1 });
     expect(router.state.location.pathname).toBe("/settings");
-    const sections = [
-      "Account",
-      "Signed-in devices",
-      "Playback",
-      "Audio",
-      "Subtitles",
-      "Quality",
-      "Appearance",
-      "Home",
-      "Libraries",
-      "About",
-    ];
+    const sections = ["Account", "Home & Libraries", "Playback", "Audio", "Subtitles", "Appearance", "About"];
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(sections);
-    // A topic's account settings come first, then this browser's.
-    const headings = (section: string) =>
-      within(screen.getByRole("region", { name: section }))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent);
-    expect(headings("Playback")).toEqual(["All your devices"]);
-    expect(headings("Audio")).toEqual(["All your devices", "This browser"]);
-    expect(headings("Subtitles")).toEqual(["All your devices", "This browser"]);
-    expect(headings("Quality")).toEqual(["This browser"]);
-    expect(headings("Appearance")).toEqual(["This browser"]);
-    expect(headings("Home")).toEqual(["All your devices"]);
-    expect(headings("Libraries")).toEqual(["All your devices"]);
+    expect(screen.queryByText("All your devices")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "This browser" })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Playback" })).getByRole("heading", { name: "Streaming quality" }),
+    ).toBeInTheDocument();
     const account = screen.getByRole("region", { name: "Account" });
     expect(within(account).getByText("anna")).toBeInTheDocument();
     expect(within(account).getByText("Signed in to Living room")).toBeInTheDocument();

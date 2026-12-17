@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { homeQueries, homeRowKinds, useResetHomeLayout, useSaveHomeLayout } from "@/api/home";
 import { libraryQueries, useSaveLibraryLayout } from "@/api/libraries";
 import { errorCode } from "@/api/problem";
@@ -34,7 +34,7 @@ import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import { CreditsDialog } from "./CreditsDialog";
 import { HomeRowOrder, HomeRowsTv } from "./HomeRowOrder";
 import { LibraryOrder, LibraryPins } from "./LibraryOrder";
-import { SignOutHereButton } from "./Sessions";
+import { Sessions, SignOutHereButton } from "./Sessions";
 import { TvVersions } from "./TvVersions";
 
 // The settings page's sections, which the web and TV layouts both show.
@@ -81,6 +81,14 @@ export function AccountSection() {
           </SettingsRow>
         )}
       </SettingsCard>
+      {!isTv && (
+        <div id="devices" className="flex flex-col gap-2">
+          <h3 id="devices-title" className="text-sm font-medium text-text-muted">
+            <Trans>Signed-in devices</Trans>
+          </h3>
+          <Sessions aria-labelledby="devices-title" />
+        </div>
+      )}
       {!isTv && <ChangePasswordDialog isOpen={changingPassword} onClose={() => setChangingPassword(false)} />}
     </SettingsSection>
   );
@@ -107,12 +115,27 @@ function usePlaybackSave<K extends keyof PlaybackPreferencesUpdate>(key: K) {
   };
 }
 
+function Topic({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
+  if (isTv)
+    return (
+      <SettingsSection id={id} title={title}>
+        {children}
+      </SettingsSection>
+    );
+  return (
+    <div id={id === "home" || id === "playback" ? undefined : id}>
+      {id !== "playback" && <h3 className="mb-2 text-sm font-medium text-text-muted">{title}</h3>}
+      {children}
+    </div>
+  );
+}
+
 export function PlaybackSection() {
   const playback = useSuspenseQuery(currentUserQueries.current()).data.playback;
   const remember = usePlaybackSave("rememberSeriesTracks");
   const autoplayNext = usePlaybackSave("autoplayNext");
   return (
-    <SettingsSection id="playback" title={<Trans>Playback</Trans>}>
+    <Topic id="playback" title={<Trans>Playback</Trans>}>
       <SettingsCard scope="account">
         <SettingsRow label={<Trans>Play next episode automatically</Trans>} {...autoplayNext.row}>
           <Switch isSelected={autoplayNext.pending ?? playback.autoplayNext} onChange={autoplayNext.save} />
@@ -125,7 +148,7 @@ export function PlaybackSection() {
           <Switch isSelected={remember.pending ?? playback.rememberSeriesTracks} onChange={remember.save} />
         </SettingsRow>
       </SettingsCard>
-    </SettingsSection>
+    </Topic>
   );
 }
 
@@ -150,7 +173,7 @@ export function AudioSection({ device, change }: DeviceProps) {
           />
         </SettingsRow>
       </SettingsCard>
-      <SettingsCard scope="device">
+      <SettingsCard scope="device" title={!isTv && <Trans>Output</Trans>}>
         <SettingsRow label={<Trans>Maximum audio channels</Trans>}>
           <Select
             options={channels}
@@ -208,6 +231,20 @@ export function SubtitlesSection({ device, change }: DeviceProps) {
           />
         </SettingsRow>
       </SettingsCard>
+      {!isTv && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-text-muted">
+            <Trans>Appearance</Trans>
+          </h3>
+          <div className="flex min-h-28 items-center justify-center rounded-lg bg-linear-to-br from-indigo-700 to-black p-4 text-center">
+            <span
+              className={`px-2 py-1 font-medium text-white ${device.subtitleSize === "large" ? "text-2xl" : device.subtitleSize === "small" ? "text-sm" : "text-lg"} ${device.subtitleBackground === "box" ? "bg-black/80" : device.subtitleBackground === "shadow" ? "text-shadow-lg/90" : ""}`}
+            >
+              <Trans>This is only the beginning.</Trans>
+            </span>
+          </div>
+        </div>
+      )}
       <SettingsCard scope="device" footer={<Trans>Styled subtitles keep their own look.</Trans>}>
         <SettingsRow label={<Trans>Subtitle size</Trans>}>
           <Select
@@ -241,7 +278,7 @@ export function QualitySection({ device, change }: DeviceProps) {
     ...qualityLadder.map((rung) => ({ id: String(rung.bitrateBps), label: formatRung(rung) })),
   ];
   return (
-    <SettingsSection id="quality" title={<Trans>Quality</Trans>}>
+    <Topic id="quality" title={isTv ? <Trans>Quality</Trans> : <Trans>Streaming quality</Trans>}>
       <SettingsCard scope="device">
         <SettingsRow label={<Trans>Local network quality</Trans>}>
           <Select
@@ -261,7 +298,7 @@ export function QualitySection({ device, change }: DeviceProps) {
           />
         </SettingsRow>
       </SettingsCard>
-    </SettingsSection>
+    </Topic>
   );
 }
 
@@ -301,7 +338,7 @@ export function HomeSection() {
   const resetHome = () => reset.mutate({}, { onSuccess: () => saving.reset() });
   const retry = () => (reset.isError ? resetHome() : saving.retry(reset.reset));
   return (
-    <SettingsSection id="home" title={<Trans>Home</Trans>}>
+    <Topic id="home" title={isTv ? <Trans>Home</Trans> : <Trans>Home rows</Trans>}>
       <SettingsCard
         scope="account"
         footer={
@@ -328,7 +365,7 @@ export function HomeSection() {
           </TvFocusable>
         </SettingsRow>
       </SettingsCard>
-    </SettingsSection>
+    </Topic>
   );
 }
 
@@ -338,7 +375,7 @@ export function LibrariesSection() {
   const saving = useSaveLibraryLayout();
   const problem = saving.isError ? describeProblem(errorCode(saving.error)) : undefined;
   return (
-    <SettingsSection id="libraries" title={<Trans>Libraries</Trans>}>
+    <Topic id="libraries" title={<Trans>Libraries</Trans>}>
       {libraries.length > 0 ? (
         <SettingsCard
           scope="account"
@@ -370,7 +407,7 @@ export function LibrariesSection() {
           <SettingsRow label={<Trans>No libraries yet</Trans>} />
         </SettingsCard>
       )}
-    </SettingsSection>
+    </Topic>
   );
 }
 
