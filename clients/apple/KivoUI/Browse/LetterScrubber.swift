@@ -1,6 +1,5 @@
 import KivoCore
 import SwiftUI
-import UIKit
 
 /// The letter scrubber beside a grid sorted by title, a list's section
 /// index for a grid: a strip of small letters on the trailing edge with a
@@ -18,26 +17,18 @@ public struct LetterScrubber: View {
     public static let stripWidth: CGFloat = 20
     private static let rowHeight: CGFloat = 15
     private static let stripPadding: CGFloat = 6
-    /// A navigation bar's height with its title collapsed.
-    private static let compactBarHeight: CGFloat = 44
-
-    /// The window's own top inset: the status bar, or the Dynamic Island's.
-    @MainActor private static var windowTop: CGFloat {
-        let scene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
-        return scene?.keyWindow?.safeAreaInsets.top ?? 0
-    }
-
+    private let gridTop: CGFloat
     private let letters: [LetterStart]
     private let current: String?
     private let jump: (LetterStart) -> Void
     @Environment(\.kivoPalette) private var palette
     @State private var touched: Int?
     @State private var fingerY: CGFloat = 0
-    /// Where the scrubber was on screen as a touch began, so it stays under
-    /// the finger while the bar above it collapses or grows back.
-    @State private var held: (top: CGFloat, height: CGFloat)?
+    // The Duo toolbar collapses as the grid scrolls. Keep the strip at its expanded position.
+    @State private var expandedTop: CGFloat = 0
 
-    public init(letters: [LetterStart], current: String?, jump: @escaping (LetterStart) -> Void) {
+    public init(letters: [LetterStart], current: String?, gridTop: CGFloat, jump: @escaping (LetterStart) -> Void) {
+        self.gridTop = gridTop
         self.letters = letters
         self.current = current
         self.jump = jump
@@ -51,28 +42,22 @@ public struct LetterScrubber: View {
     public var body: some View {
         GeometryReader { geometry in
             let minY = geometry.frame(in: .global).minY
-            let height = held?.height ?? geometry.size.height
-            // Centred below where the bar ends once the title has collapsed,
-            // which a title collapsing or growing back doesn't move; kept
-            // clear of the bar while the title is large.
-            let bar = geometry.safeAreaInsets.top
-            let compact = min(height, Self.windowTop + Self.compactBarHeight)
-            let fitting = Int((height - compact - Self.stripPadding * 2) / Self.rowHeight)
+            let height = geometry.size.height
+            // Keep the first letter level with the grid, even as its header scrolls away.
+            let top = max(0, gridTop - Self.stripPadding) + max(0, expandedTop - minY)
+            let fitting = max(3, Int((height - top - Self.stripPadding * 2) / Self.rowHeight))
             let slots = Self.slots(count: letters.count, fitting: fitting)
             let stripHeight = CGFloat(slots.count) * Self.rowHeight + Self.stripPadding * 2
-            let top = held.map { $0.top - minY } ?? max(bar, compact + (height - compact - stripHeight) / 2)
             strip(slots)
                 .frame(width: Self.width, height: stripHeight, alignment: .trailing)
                 .contentShape(Rectangle())
                 .gesture(
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
-                            if held == nil { held = (minY + top, height) }
                             touch(at: value.location.y, height: stripHeight)
                         }
                         .onEnded { _ in
                             touched = nil
-                            held = nil
                         }
                 )
                 .offset(y: top)
@@ -85,6 +70,9 @@ public struct LetterScrubber: View {
                             .allowsHitTesting(false)
                             .transition(.opacity)
                     }
+                }
+                .onChange(of: minY, initial: true) {
+                    expandedTop = max(expandedTop, minY)
                 }
                 .animation(.easeOut(duration: 0.15), value: touched == nil)
         }

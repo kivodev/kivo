@@ -204,7 +204,7 @@ struct UserStateButtons: View {
             askedOnList = !onMyList
             server.session.workActions.setOnList(listId: myListId, workId: work.id, on: !onMyList)
         } label: {
-            Image(systemName: onMyList ? "checkmark" : "plus")
+            Image(systemName: Symbols.myList(onMyList))
                 .roundButtonSymbol()
                 .symbolReplace(animated: askedOnList == onMyList)
                 .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))
@@ -258,7 +258,7 @@ extension View {
 
     /// The row of a page's actions, under its hero.
     func actionRowInsets() -> some View {
-        detailRow(EdgeInsets(top: 4, leading: 20, bottom: 12, trailing: 20))
+        detailRow(EdgeInsets(top: 4, leading: 20, bottom: 14, trailing: 20))
     }
 }
 

@@ -4,12 +4,13 @@ import SwiftUI
 
 /// An episode in a season's list, as a compact width shows them: its still
 /// with the progress bar, "1. Title", the runtime, and a check
-/// once watched, then up to three lines of its synopsis.
+/// once watched, then up to two lines of its synopsis.
 /// Tapping opens its page, and a long press has Play, Mark as Watched
 /// and the rest.
 struct EpisodeRow: View {
     let episode: WorkSummary
     var current = false
+    var showsSynopsis = true
     @Environment(\.openWork) private var openWork
     @Environment(\.kivoPalette) private var palette
 
@@ -51,20 +52,23 @@ struct EpisodeRow: View {
                             .accessibilityLabel(Text("Watched"))
                     }
                 }
-                if let synopsis = episode.synopsis {
+                if showsSynopsis, let synopsis = episode.synopsis {
                     Text(verbatim: synopsis)
                         .font(.footnote)
                         .foregroundStyle(palette.textMuted)
-                        .lineLimit(3)
+                        .lineLimit(2)
+                        .lineSpacing(2)
                         .multilineTextAlignment(.leading)
                 }
             }
+            .padding(.vertical, 16)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("episode")
         .contextMenu { WorkActions(work: episode, showsSeries: false) }
-        .detailRow(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
+        .overlay(alignment: .bottom) { Divider() }
+        .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
     }
 
     private var heading: String { episode.episodeHeading }

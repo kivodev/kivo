@@ -43,18 +43,11 @@ struct SearchView: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 24) {
                         if !results.people.isEmpty {
-                            SectionHeading(title: String(localized: "People"))
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                LazyHStack(alignment: .top, spacing: 12) {
-                                    ForEach(results.people, id: \.id) { person in
-                                        Button { openWork(WorkRoute(id: person.id, page: .person)) } label: {
-                                            VStack(spacing: 6) {
-                                                PersonPhoto(person.photo, name: person.name, size: 64)
-                                                Text(person.name).font(.subheadline.weight(.medium)).lineLimit(2)
-                                                Text(SearchWords.detail(person)).font(.caption).foregroundStyle(palette.textMuted)
-                                            }
-                                            .frame(width: 102)
-                                            .accessibilityElement(children: .combine)
+                            resultsSection(String(localized: "People")) {
+                                ForEach(results.people, id: \.id) { person in
+                                    Button { openWork(WorkRoute(id: person.id, page: .person)) } label: {
+                                        result(person.name, detail: SearchWords.detail(person)) {
+                                            PersonPhoto(person.photo, name: person.name, size: 54)
                                         }
                                     }
                                 }
@@ -120,15 +113,10 @@ struct SearchView: View {
     }
 
     private func detail(for work: WorkSummary) -> String {
-        let kind: String = switch work.kind {
-        case .movie: String(localized: "Movie")
-        case .series: String(localized: "Show")
-        case .episode: work.episode?.seriesTitle ?? String(localized: "Episode")
-        case .book: String(localized: "Book")
-        case .season: String(localized: "Season")
-        default: String(localized: "Video")
+        if let episode = work.episode {
+            return [episode.seriesTitle, work.gridDetail].compactMap { $0 }.joined(separator: " · ")
         }
-        return [kind, work.gridDetail].compactMap { $0 }.joined(separator: " · ")
+        return work.gridDetail ?? ""
     }
 
     private func cover(_ image: ImageRef?, title: String, progress: Double? = nil) -> some View {

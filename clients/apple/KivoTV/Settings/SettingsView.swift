@@ -24,12 +24,12 @@ struct SettingsView: View {
                 }
             }
             Section {
+                NavigationLink(String(localized: "Home")) { HomeRowsSettingsView(order: home) }
+                NavigationLink(String(localized: "Libraries")) { LibrariesSettingsView(order: libraries) }
                 NavigationLink(String(localized: "Playback")) { PlaybackSettingsView() }
                 NavigationLink(String(localized: "Audio")) { AudioSettingsView() }
                 NavigationLink(String(localized: "Subtitles")) { SubtitleSettingsView() }
                 NavigationLink(String(localized: "Quality")) { QualitySettingsView() }
-                NavigationLink(String(localized: "Home")) { HomeRowsSettingsView(order: home) }
-                NavigationLink(String(localized: "Libraries")) { LibrariesSettingsView(order: libraries) }
             }
             Section {
                 NavigationLink(String(localized: "About")) { AboutView() }

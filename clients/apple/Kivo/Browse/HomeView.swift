@@ -17,7 +17,7 @@ struct HomeView: View {
     @State private var failure: RequestProblem?
     @State private var editingLayout = false
 
-    private static let rowSpacing = KivoTokens.spacing * 6
+    private static let rowSpacing = KivoTokens.spacing * 7
     private static let top = KivoTokens.spacing * 2
     /// The rows the skeleton shows: Continue Watching's stills and two rows of posters.
     private static let skeletonStyles: [CardStyle] = [.landscape, .poster, .poster]
@@ -87,7 +87,7 @@ struct HomeView: View {
                 .bareToolbarItem()
             }
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: KivoTokens.spacing * 4) {
+                HStack(spacing: 0) {
                     CastButton(cast: server.cast)
                         .tint(palette.text)
                     AccountButton { server.navigation.settingsShown = true }

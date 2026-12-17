@@ -41,12 +41,12 @@ fun cardTitle(work: WorkSummary): String = when (work.kind) {
     else -> labelledTitle(work.title, work.movie)
 }
 
-/** A card's second line: an episode's code and title, a book's author, else the year. */
+/** A card's second line: an episode's code and title, or a book's author. */
 fun cardCaption(work: WorkSummary): String? = when {
     work.episode != null -> "${Display.episodeCode(work.episode!!)} · ${work.title}"
     work.book != null -> work.book!!.authors.firstOrNull()?.name
     work.season != null -> work.title
-    else -> work.year?.toString()
+    else -> null
 }
 
 /** Whether the work plays: a video or book that's available. */

@@ -68,10 +68,13 @@ public struct WorkCard: View {
                     Text(heading)
                         .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.medium)
                         .foregroundStyle(palette.text)
+                        #if os(iOS)
+                        .lineLimit(shownSecondLine == nil ? 2 : 1)
+                        #else
                         .lineLimit(1)
-                    if showsSecondLine && shownSecondLine != nil {
-                        // Kept when there's no second line, so cards in a row are one height.
-                        Text(shownSecondLine ?? "")
+                        #endif
+                    if showsSecondLine, let shownSecondLine {
+                        Text(shownSecondLine)
                             .kivoStyle(KivoTokens.TextSize.xs)
                             .foregroundStyle(palette.textMuted)
                             .lineLimit(1, reservesSpace: true)
@@ -91,7 +94,7 @@ public struct WorkCard: View {
     /// What VoiceOver reads: the title and the second line, and the marks on the artwork.
     private var accessibilityText: String {
         var parts = [overline, heading].compactMap { $0 }.filter { !$0.isEmpty }
-        if let line = caption == .oneLine ? work.gridDetail : (showsSecondLine ? shownSecondLine : nil), !line.isEmpty { parts.append(line) }
+        if let line = caption != .oneLine && showsSecondLine ? shownSecondLine : nil, !line.isEmpty { parts.append(line) }
         if let episode = work.episode { parts.append(Display.app.episodeCode(episode: episode)) }
         if let mark { parts.append(mark) }
         if let badge = work.matchBadge { parts.append(badge) }
@@ -104,28 +107,15 @@ public struct WorkCard: View {
         return parts.joined(separator: ", ")
     }
 
-    /// The title and, when it fits beside it, the year.
+    /// iPhone grids give the title up to two lines. TV uses one line.
     private var oneLine: some View {
-        let title = Text(work.labelledTitle)
-            .kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.medium)
-            .foregroundStyle(palette.text)
-            .lineLimit(1)
         #if os(iOS)
         return Text(work.labelledTitle).font(.footnote.weight(.medium)).foregroundStyle(palette.text).lineLimit(2)
         #else
-        return ViewThatFits(in: .horizontal) {
-            if let detail = work.gridDetail {
-                HStack(spacing: KivoTokens.spacing * 1.5) {
-                    title.fixedSize()
-                    Text(detail)
-                        .kivoStyle(KivoTokens.TextSize.xs)
-                        .foregroundStyle(palette.textMuted)
-                        .lineLimit(1)
-                        .fixedSize()
-                }
-            }
-            title
-        }
+        return Text(work.labelledTitle)
+            .kivoStyle(KivoTokens.TextSize.xs, weight: KivoTokens.Weight.medium)
+            .foregroundStyle(palette.text)
+            .lineLimit(1)
         #endif
     }
 
@@ -138,17 +128,7 @@ public struct WorkCard: View {
 
     /// The second line as the card says it: the one it was given, else the work's own.
     private var shownSecondLine: String? {
-        secondLineText ?? secondLine
-    }
-
-    private var secondLine: String? {
-        #if os(iOS)
-        if work.episode != nil { return work.title }
-        if work.movie != nil || work.series != nil { return nil }
-        if let book = work.book { return book.authors.map(\.name).joined(separator: ", ") }
-        #endif
-        guard work.episode != nil else { return work.caption }
-        return [work.title, work.timeLeft].compactMap { $0 }.joined(separator: " · ")
+        secondLineText ?? work.caption
     }
 
     private var marks: some View {

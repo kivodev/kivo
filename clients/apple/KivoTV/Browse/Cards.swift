@@ -43,13 +43,14 @@ struct WorkLockup: View {
     let style: CardStyle
     let width: CGFloat
     var caption: CardCaption = .twoLines
+    var secondLine: String?
     @Environment(\.openWork) private var openWork
 
     var body: some View {
         Button {
             openWork(WorkRoute(work))
         } label: {
-            WorkCard(work, style: style, width: width, caption: caption)
+            WorkCard(work, style: style, width: width, caption: caption, secondLine: secondLine)
         }
         .buttonStyle(.borderless)
         .contextMenu { WorkMenu(work: work) }
@@ -84,6 +85,7 @@ struct WorkRow: View {
     let title: String
     let works: [WorkSummary]
     var style: CardStyle?
+    var showYear = false
     /// Opens all of what the row starts, as a list's See all.
     var seeAll: (() -> Void)?
 
@@ -92,7 +94,7 @@ struct WorkRow: View {
             CardRow(title: title) {
                 ForEach(works, id: \.id) { work in
                     let style = style ?? CardStyle.of(work)
-                    WorkLockup(work: work, style: style, width: TVLayout.rowWidth(style))
+                    WorkLockup(work: work, style: style, width: TVLayout.rowWidth(style), secondLine: showYear && work.episode == nil ? work.gridDetail : nil)
                 }
                 if let seeAll {
                     SeeAllCard(style: style ?? .poster, action: seeAll)

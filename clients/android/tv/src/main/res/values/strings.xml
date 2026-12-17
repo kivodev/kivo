@@ -149,7 +149,6 @@
     <!-- Detail pages -->
     <string name="play">Play</string>
     <string name="resume">Resume</string>
-    <string name="resume_at">Resume %1$s</string>
     <string name="ends_at">Ends at %1$s</string>
     <string name="play_from_beginning">Play from beginning</string>
     <string name="file_missing">This file is missing</string>
@@ -181,13 +180,12 @@
     <string name="exact_match">Exact match</string>
     <string name="no_subtitles_found">No subtitles found</string>
     <string name="subtitle_downloading">Downloading…</string>
-    <string name="cast">Cast</string>
+    <string name="cast">Cast &amp; Crew</string>
     <string name="more_like_this">More like this</string>
     <string name="trailers">Trailers</string>
     <string name="opens_in_youtube">Opens in YouTube</string>
     <string name="extras">Extras</string>
     <string name="collections">Collections</string>
-    <string name="play_episode">Play S%1$d E%2$d</string>
     <string name="years_range">%1$d to %2$d</string>
     <string name="season_n">Season %1$d</string>
     <!-- A season's pill on its series' page. -->
@@ -232,7 +230,6 @@
     <string name="settings_home_rows">Home</string>
     <string name="settings_reset_home">Reset Home</string>
     <string name="settings_about">About</string>
-    <string name="scope_all_devices">All your devices</string>
     <string name="couldnt_save">Couldn\'t save. %1$s</string>
     <string name="retry">Retry</string>
     <string name="signed_in_to">Signed in to %1$s</string>
@@ -254,12 +251,11 @@
     <string name="subtitle_language">Subtitle language</string>
     <string name="subtitle_language_default">Server default</string>
     <string name="reset_series_track">Clear the saved choice for this show</string>
-    <string name="remember_tracks">Remember choices per show</string>
+    <string name="remember_tracks">Remember audio and subtitles per show</string>
     <string name="autoplay_next">Play next episode automatically</string>
     <string name="no_libraries_yet">No libraries yet</string>
     <string name="move_up">Move up</string>
     <string name="move_down">Move down</string>
-    <string name="this_tv">This TV</string>
     <string name="sign_out">Sign out</string>
     <string name="link_a_device">Link a device</string>
     <string name="link_a_device_help">Enter the code the other device shows.</string>

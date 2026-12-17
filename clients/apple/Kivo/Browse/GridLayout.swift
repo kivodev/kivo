@@ -10,13 +10,13 @@ struct GridLayout {
     let cardWidth: CGFloat
     let insets: EdgeInsets
     let rowSpacing: CGFloat
-    /// Square cards say who wrote the book or how many books; others give the year when it fits.
+    /// Square cards say who wrote the book or how many books; posters show the title.
     let caption: CardCaption
 
     /// [stacked] leaves room above each card for a series' stack of covers.
     init(width: CGFloat, style: CardStyle, scrubber: Bool, stacked: Bool = false, wide: Bool = false) {
         caption = style == .square ? .twoLines : .oneLine
-        rowSpacing = KivoTokens.spacing * (stacked ? 6 : wide ? 5 : 4)
+        rowSpacing = KivoTokens.spacing * (stacked ? 6 : 5)
         let gap = wide ? KivoTokens.Layout.gridGap : KivoTokens.spacing * 2.5
         let leading = KivoTokens.spacing * 4
         let trailing = scrubber ? LetterScrubber.stripWidth + KivoTokens.spacing : leading

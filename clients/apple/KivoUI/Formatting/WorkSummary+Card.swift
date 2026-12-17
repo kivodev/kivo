@@ -16,16 +16,16 @@ public extension WorkSummary {
         return min(1, Double(position) / Double(duration))
     }
 
-    /// The second line of a card other than an episode's: a season's episode count, a movie's year.
+    /// The supporting line on a shelf. A movie needs only its title.
     var caption: String? {
         if let season {
             return season.episodeCount.map { String(localized: "\($0.intValue) episodes") }
         }
         if let book, !book.authors.isEmpty { return book.authors.map(\.name).joined(separator: ", ") }
-        return timeLeft ?? year.map { String($0.intValue) }
+        return episode == nil ? nil : title
     }
 
-    /// What a grid card adds after the title when it fits: the year.
+    /// Year for disambiguating search results and list entries.
     var gridDetail: String? {
         year.map { String($0.intValue) }
     }

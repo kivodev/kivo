@@ -62,6 +62,7 @@ import com.mmcdole.kivo.android.mobile.ui.shapeOf
 import watch.kivo.player.api.models.SearchResults
 import watch.kivo.player.core.session.SearchCategory
 import watch.kivo.player.core.session.SearchRow
+import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 
 /**
@@ -153,7 +154,8 @@ private fun WorksSection(title: String, works: List<WorkSummary>, nav: MobileNav
     Section(title) {
         items(works, key = { it.id }) { work ->
             val shape = shapeOf(work)
-            WorkCard(work, shape, rowCardWidth(shape), { nav.openWork(work) }, { openMenu(WorkMenu(work)) })
+            val year = if (work.kind == WorkKind.Movie || work.kind == WorkKind.Series) work.year?.toString() else null
+            WorkCard(work, shape, if (shape == CardShape.Landscape) 168.dp else 96.dp, { nav.openWork(work) }, { openMenu(WorkMenu(work)) }, detail = year)
         }
     }
 }

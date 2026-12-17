@@ -36,7 +36,7 @@ final class ListOrderModelTests: XCTestCase {
             let move = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
             let moved = move["workIds"] as? [String] ?? []
             var rest = order.filter { !moved.contains($0) }
-            let at = (move["after"] as? String).flatMap { rest.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
+            let at = (move["afterWorkId"] as? String).flatMap { rest.firstIndex(of: $0) }.map { $0 + 1 } ?? 0
             rest.insert(contentsOf: moved, at: at)
             order = rest
             return (204, "")
@@ -85,9 +85,9 @@ final class ListOrderModelTests: XCTestCase {
         let sent = moves()
         XCTAssertEqual(sent.count, 2)
         XCTAssertEqual(sent[0]["workIds"] as? [String], ["d"])
-        XCTAssertEqual(sent[0]["after"] as? String, "a")
+        XCTAssertEqual(sent[0]["afterWorkId"] as? String, "a")
         XCTAssertEqual(sent[1]["workIds"] as? [String], ["b"])
-        XCTAssertNil(sent[1]["after"])
+        XCTAssertNil(sent[1]["afterWorkId"])
         XCTAssertEqual(Self.order, ["b", "a", "d", "c"])
         XCTAssertNil(model.problem)
     }

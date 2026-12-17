@@ -26,7 +26,6 @@ struct SortMenu<Key: SortMenuKey>: View {
                 Text(selection.short)
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
             }
-            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("count-sort")
@@ -46,11 +45,11 @@ struct CountAndSort<Key: SortMenuKey>: View {
             HStack(spacing: KivoTokens.spacing * 1.5) {
                 Text(count)
                 Text("·")
-                SortMenu(sorts: sorts, selection: $selection).fixedSize()
+                SortMenu(sorts: sorts, selection: $selection).fixedSize().frame(minHeight: 32)
             }
             VStack(alignment: .leading, spacing: 0) {
                 Text(count)
-                SortMenu(sorts: sorts, selection: $selection)
+                SortMenu(sorts: sorts, selection: $selection).frame(minHeight: 32)
             }
         }
     }

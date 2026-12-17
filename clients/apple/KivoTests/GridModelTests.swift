@@ -383,7 +383,7 @@ final class GridModelTests: XCTestCase {
             ["contentRating", "anyOf", "R"],
             ["dynamicRange", "anyOf", "hdr"],
         ])
-        XCTAssertEqual(read["library"] as? String, "lib")
+        XCTAssertEqual(read["libraryId"] as? String, "lib")
     }
 
     func testSaveAsSmartListCarriesEveryFilter() {

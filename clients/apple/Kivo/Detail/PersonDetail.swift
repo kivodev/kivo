@@ -35,10 +35,20 @@ struct PersonDetail: View {
                                 InlineFailure(title: String(localized: "Couldn't load this page."), problem: failure, retry: retry)
                             }
                             if let person {
-                                Overview(text: person.overview)
-                                filmography(person.works.filter { $0.kind == .movie }, width: geometry.size.width)
-                                CardRow(title: String(localized: "Shows"), works: person.works.filter { $0.kind == .series })
-                                CardRow(title: String(localized: "Other videos"), works: person.works.filter { $0.kind == .video })
+                                if person.canLoadBiography?.boolValue == true && person.overview == nil {
+                                    VStack(alignment: .leading, spacing: 8) {
+                                        SkeletonBlock(height: 14)
+                                        SkeletonBlock(width: 175, height: 14)
+                                    }
+                                    .detailRow(Self.headerInsets)
+                                    .accessibilityHidden(true)
+                                } else {
+                                    Overview(text: person.overview)
+                                }
+                                let grid = GridLayout(width: geometry.size.width, style: .poster, scrubber: false, wide: wide)
+                                filmography(String(localized: "Movies"), works: person.works.filter { $0.kind == .movie }, grid: grid)
+                                filmography(String(localized: "Shows"), works: person.works.filter { $0.kind == .series }, grid: grid)
+                                filmography(String(localized: "Other videos"), works: person.works.filter { $0.kind == .video }, grid: grid)
                                 ForEach(person.bookSeries, id: \.id) { series in
                                     CardRow(title: series.name, works: series.items)
                                 }
@@ -67,11 +77,10 @@ struct PersonDetail: View {
         }
     }
 
-    @ViewBuilder private func filmography(_ works: [WorkSummary], width: CGFloat) -> some View {
+    @ViewBuilder private func filmography(_ title: String, works: [WorkSummary], grid: GridLayout) -> some View {
         if !works.isEmpty {
-            let grid = GridLayout(width: width, style: .poster, scrubber: false, wide: wide)
-            SectionHeading(title: String(localized: "Movies in Your Library"))
-                .detailRow()
+            SectionHeading(title: title)
+                .detailRow(EdgeInsets(top: 20, leading: 20, bottom: 16, trailing: 20))
             LazyVGrid(columns: grid.columns, spacing: grid.rowSpacing) {
                 ForEach(works, id: \.id) { work in
                     WorkLink(work: work) {
@@ -89,7 +98,7 @@ struct PersonDetail: View {
     private static let nameFont = Font.title.weight(.bold)
 
     /// The page's skeleton: the photo, name and count, and a row of posters
-    /// or covers. Few people have a biography, so it has none.
+    /// or covers.
     private var skeleton: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {

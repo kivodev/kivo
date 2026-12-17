@@ -71,7 +71,7 @@ struct PlayableDetail: View {
                     EpisodeShelf(episodes: season, current: work.id, focus: work.id)
                 } else if let season {
                     ForEach(season, id: \.id) { episode in
-                        EpisodeRow(episode: episode, current: episode.id == work.id)
+                        EpisodeRow(episode: episode, current: episode.id == work.id, showsSynopsis: false)
                     }
                 } else if let seasonProblem {
                     InlineFailure(title: String(localized: "Couldn't load this season."), problem: seasonProblem, retry: model.retry)
@@ -82,9 +82,14 @@ struct PlayableDetail: View {
                 }
             }
             if let read = page.work {
+                CastRow(credits: read.credits)
                 CardRow(title: String(localized: "More like this"), works: read.similar ?? [])
                 TrailersRow(work: read)
-                CastRow(credits: read.credits)
+                if work.episode == nil, !read.genres.isEmpty {
+                    LabeledContent("Genres", value: read.genres.joined(separator: ", "))
+                        .font(.subheadline)
+                        .detailRow()
+                }
                 CardRow(title: String(localized: "Extras"), works: read.otherExtras())
                 ForEach(read.collections, id: \.id) { collection in
                     CollectionRow(collection: collection)
@@ -104,7 +109,7 @@ struct PlayableDetail: View {
     }
 
     private var details: [String] {
-        DetailWords.details(work, genres: page.work?.genres)
+        DetailWords.details(work, genres: nil)
     }
 
     private var canResume: Bool {
@@ -254,42 +259,61 @@ private struct TrackChoices: View {
             search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
         )
         if work.available, work.versions.count > 1 || !audio.tracks.isEmpty || audio.shows || subtitles.shows {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: KivoTokens.spacing * 2) {
-                    if work.versions.count > 1 {
-                        choice(String(localized: "Version"), systemImage: Symbols.version, value: versionName) {
-                            Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
-                                ForEach(work.versions, id: \.id) { version in
-                                    Text("\(version.name) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
-                                }
+            VStack(alignment: .leading, spacing: 0) {
+                if work.versions.count > 1 {
+                    Menu {
+                        Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
+                            ForEach(work.versions, id: \.id) { version in
+                                Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
                             }
                         }
+                    } label: {
+                        HStack {
+                            Text("Version").foregroundStyle(palette.textMuted)
+                            Spacer(minLength: 12)
+                            Text(version.map(DetailWords.versionLabel) ?? "").multilineTextAlignment(.trailing)
+                            Image(systemName: "chevron.down").font(.caption2.bold())
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(palette.text)
+                        .frame(minHeight: 48)
+                        .contentShape(Rectangle())
                     }
-                    if work.versions.count > 1 && (!audio.tracks.isEmpty || audio.shows || subtitles.shows) {
-                        Divider().frame(height: 18)
-                    }
+                    if !audio.tracks.isEmpty || audio.shows || subtitles.shows { Divider() }
+                }
+                let sound = Group {
                     if audio.shows {
                         choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
                     } else if let track = audio.tracks.first {
                         Label(track.name, systemImage: Symbols.audio)
                             .font(.subheadline)
                             .foregroundStyle(palette.textMuted)
-                            .lineLimit(1)
-                    }
-                    if subtitles.shows {
-                        if audio.shows || !audio.tracks.isEmpty {
-                            Divider().frame(height: 18)
-                        }
-                        choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value == String(localized: "Off") ? String(localized: "Subtitles off") : subtitles.value) { subtitles }
+                            .frame(minHeight: 44)
                     }
                 }
-                .padding(.horizontal, 20)
+                if subtitles.shows {
+                    let value = subtitles.value == String(localized: "Off") ? String(localized: "Subtitles off") : subtitles.value
+                    let captions = choice(subtitles.title, systemImage: Symbols.subtitles, value: value) { subtitles }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 0) {
+                            sound
+                            Spacer(minLength: 16)
+                            captions
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            sound
+                            captions
+                        }
+                    }
+                } else {
+                    sound
+                }
             }
-            .scrollClipDisabled()
-            .padding(.vertical, 4)
-            .overlay(alignment: .top) { Divider().padding(.horizontal, 20) }
-            .overlay(alignment: .bottom) { Divider().padding(.horizontal, 20) }
-            .detailRow(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+            .overlay(alignment: .top) { Divider() }
+            .overlay(alignment: .bottom) { Divider() }
+            .detailRow(EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20))
             .sheet(isPresented: $searching) {
                 if let version {
                     NavigationStack {
@@ -313,10 +337,6 @@ private struct TrackChoices: View {
         }
     }
 
-    private var versionName: String {
-        version?.name ?? ""
-    }
-
     private func choice<Content: View>(_ title: String, systemImage: String, value: String, @ViewBuilder content: () -> Content) -> some View {
         Menu {
             content().pickerStyle(.inline)
@@ -332,9 +352,7 @@ private struct TrackChoices: View {
             }
             .font(.subheadline)
             .foregroundStyle(palette.text)
-            .padding(.horizontal, 6)
             .frame(minHeight: 44)
-            .fixedSize(horizontal: true, vertical: false)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))

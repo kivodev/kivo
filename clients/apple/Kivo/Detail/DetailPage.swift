@@ -45,8 +45,9 @@ struct DetailPage<Rows: View, Actions: View>: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         hero
+                            .padding(.top, eyebrow == nil ? 0 : artHeight * 0.55)
                             .frame(maxWidth: .infinity, minHeight: artHeight, alignment: .bottomLeading)
-                            .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 12, trailing: 20))
+                            .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
                         if let problem = load.problem {
                             InlineFailure(title: String(localized: "Couldn't load this page."), problem: problem, retry: load.retry)
                         }
@@ -128,7 +129,7 @@ struct DetailPage<Rows: View, Actions: View>: View {
 
     /// The hero's lines in their styles: the eyebrow when there'll be one, the title and the details.
     private var heroSkeleton: some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
             if eyebrow != nil {
                 Text(verbatim: " ").font(.subheadline.weight(.semibold)).skeletonLine(width: 120, alignment: .center)
             }
@@ -139,13 +140,17 @@ struct DetailPage<Rows: View, Actions: View>: View {
     }
 
     private func hero(_ work: WorkSummary) -> some View {
-        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
             if let eyebrow {
                 Button(action: eyebrow.open) {
-                    Text(eyebrow.label)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.text.opacity(0.85))
-                        .tapTarget()
+                    HStack(spacing: KivoTokens.spacing) {
+                        Text(eyebrow.label).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption2.bold())
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(minHeight: 44, alignment: .bottomLeading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -153,11 +158,11 @@ struct DetailPage<Rows: View, Actions: View>: View {
                 .font(.largeTitle.bold())
                 .foregroundStyle(palette.text)
                 .multilineTextAlignment(.leading)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(work.labelledTitle))
-            .accessibilityAddTraits(.isHeader)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(work.labelledTitle))
+                .accessibilityAddTraits(.isHeader)
             if !details.isEmpty || !badges.isEmpty {
-                DetailsLine(parts: details, badges: badges, after: DetailWords.badgesFollow(work))
+                DetailsLine(parts: details, badges: badges, after: details.count)
                     .font(wide ? .subheadline : .footnote)
                     .foregroundStyle(palette.textMuted)
                     .multilineTextAlignment(.leading)

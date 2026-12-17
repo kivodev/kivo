@@ -94,7 +94,9 @@ struct SeriesDetail: View {
                     // Over the episodes, as wide as they are.
                     .wideWidth(KivoTokens.Container.prose, wide: wide)
                     .wideWidth(.infinity, wide: wide)
-                    .detailRow(EdgeInsets(top: 20, leading: 20, bottom: 4, trailing: 20))
+                    .padding(.top, 12)
+                    .overlay(alignment: .top) { Divider() }
+                    .detailRow(EdgeInsets(top: 18, leading: 20, bottom: 4, trailing: 20))
             }
             if let episodesProblem {
                 InlineFailure(title: String(localized: "Couldn't load this season."), problem: episodesProblem, retry: model.retry)
@@ -279,7 +281,6 @@ struct SeriesDetail: View {
                 markSeasonButton
             }
             Spacer()
-            episodeCount
         }
     }
 

@@ -20,7 +20,7 @@ struct BrowseRow: View {
     @Environment(\.wide) private var wide
     @Environment(\.currentList) private var currentList
 
-    static let headingSpacing = KivoTokens.spacing * 2.5
+    static let headingSpacing = KivoTokens.spacing * 4
     static let inset = KivoTokens.spacing * 4
 
     /// A card's width in a row: a wide window's are the shared tokens' grid widths.

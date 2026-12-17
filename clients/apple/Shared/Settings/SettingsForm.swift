@@ -126,20 +126,6 @@ extension SettingsForm where Account == EmptyView {
     }
 }
 
-/// The heading over a page's settings of the account, which follow the user to every device.
-struct AccountHeading: View {
-    var body: some View {
-        Text("All your devices")
-    }
-}
-
-/// The heading over a page's settings of this device: "This iPhone", or "This iPad" on an iPad.
-struct DeviceHeading: View {
-    var body: some View {
-        Text(ThisDevice.name)
-    }
-}
-
 /// Sends a change to the account's settings to the server; a refusal leaves
 /// the saved value showing and says why under the page's settings, with Retry.
 struct AccountSave {

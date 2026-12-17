@@ -49,7 +49,6 @@ import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.catalog.CreditRole
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.episodeCode
-import watch.kivo.player.core.display.timeLeft
 
 /**
  * Whether [WorkCard]s show their captions and played badges yet, for a list whose rows or lines are built as it
@@ -104,6 +103,7 @@ fun WorkCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     mark: String? = null,
+    showYear: Boolean = false,
 ) {
     val menu = LocalWorkMenu.current
     val title = work?.let(::cardTitle).orEmpty()
@@ -122,7 +122,7 @@ fun WorkCard(
                 if (mark != null) CardMark(mark, Alignment.BottomEnd)
             }
         }
-        if (work != null) WorkCaption(work, title, focus)
+        if (work != null) WorkCaption(work, title, focus, showYear)
     }
 }
 
@@ -175,7 +175,7 @@ fun TrailerCard(trailer: LinkedTrailer, width: Dp, onClick: () -> Unit, modifier
 
 /** Apart from [WorkCard], so its captions arriving recomposes only them. */
 @Composable
-private fun WorkCaption(work: WorkSummary, title: String, focus: CardFocus) {
+private fun WorkCaption(work: WorkSummary, title: String, focus: CardFocus, showYear: Boolean) {
     val shown = LocalCaptionsShown.current
     val room = shown?.let {
         with(LocalDensity.current) { CaptionGap + TvType.smallStrong.lineHeight.toDp() + TvType.small.lineHeight.toDp() }
@@ -188,7 +188,7 @@ private fun WorkCaption(work: WorkSummary, title: String, focus: CardFocus) {
     Column(Modifier.cardCaption(focus).then(if (room != null) Modifier.height(room) else Modifier)) {
         Spacer(Modifier.height(CaptionGap))
         Text(title, style = TvType.smallStrong, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        cardSubtitle(work)?.let {
+        cardSubtitle(work, showYear)?.let {
             Text(it, style = TvType.small, color = colors.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -336,40 +336,17 @@ fun progressOf(work: WorkSummary): Float? {
 
 /** The line under a card's title (the web's WorkCard), or null for none. */
 @Composable
-fun cardSubtitle(work: WorkSummary): String? {
+private fun cardSubtitle(work: WorkSummary, showYear: Boolean): String? {
     val added = work.series?.recentlyAddedCount
     return when (work.kind) {
-        WorkKind.Series -> when {
-            added != null -> pluralStringResource(R.plurals.episodes, added, added)
-            else -> {
-                val last = work.series?.lastAirYear
-                if (work.year != null && last != null && last != work.year) "${work.year}–$last" else work.year?.toString()
-            }
+        WorkKind.Season -> if (added != null) {
+            work.title + " · " + pluralStringResource(R.plurals.episodes, added, added)
+        } else {
+            work.season?.episodeCount?.let { pluralStringResource(R.plurals.episodes, it, it) }
         }
-        WorkKind.Season -> when {
-            added != null -> "${work.title} · " + pluralStringResource(R.plurals.episodes, added, added)
-            else -> work.season?.episodeCount?.let { pluralStringResource(R.plurals.episodes, it, it) }
-        }
-        WorkKind.Episode -> {
-            val position = work.userState?.positionMs
-            val duration = work.durationMs
-            if (position != null && duration != null) {
-                work.title + " · " + Display.timeLeft((duration - position).toLong())
-            } else {
-                work.title
-            }
-        }
-        WorkKind.Movie -> {
-            val position = work.userState?.positionMs
-            val duration = work.durationMs
-            // In progress, as in Continue Watching, the time left says where you are.
-            if (position != null && duration != null) {
-                Display.timeLeft((duration - position).toLong())
-            } else {
-                work.year?.toString()
-            }
-        }
-        else -> work.year?.toString()
+        WorkKind.Episode -> work.title
+        WorkKind.Movie, WorkKind.Series -> if (showYear) work.year?.toString() else null
+        else -> null
     }
 }
 

@@ -42,7 +42,7 @@ import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.session.WorkPage
 
 /** The picker whose choices are open, or the subtitle search Audio & Subtitles opens. */
-private enum class Picker { Version, Tracks, SubtitleSearch }
+private enum class Picker { Version, Audio, Subtitles, SubtitleSearch }
 
 /**
  * The version picker, and Audio & Subtitles, which opens the player's
@@ -83,8 +83,8 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
     if (chips) {
         if (work.versions.size > 1) PickerChip(stringResource(R.string.version), version.name, hero, "version") { open = Picker.Version }
         if (tracks.choosable) {
-            audioValue?.let { PickerChip(stringResource(R.string.audio), it, hero, "audio") { open = Picker.Tracks } }
-            subtitleValue?.let { PickerChip(stringResource(R.string.subtitles), it, hero, "subtitles") { open = Picker.Tracks } }
+            audioValue?.let { PickerChip(stringResource(R.string.audio), it, hero, "audio") { open = Picker.Audio } }
+            subtitleValue?.let { PickerChip(stringResource(R.string.subtitles), it, hero, "subtitles") { open = Picker.Subtitles } }
         }
     } else {
         // Each picker's text lines up with the title above; its focus background reaches past it.
@@ -93,8 +93,12 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
                 ValueRow(stringResource(R.string.version), version.name, { open = Picker.Version }, Modifier.widthIn(max = 220.dp))
             }
             if (tracks.choosable) {
-                val value = listOfNotNull(audioValue, subtitleValue).joinToString(" / ")
-                ValueRow(stringResource(R.string.audio_and_subtitles), value, { open = Picker.Tracks }, Modifier.widthIn(max = 420.dp).testTag("tracks"))
+                audioValue?.let {
+                    ValueRow(stringResource(R.string.audio), it, { open = Picker.Audio }, Modifier.weight(1f, fill = false).testTag("audio"))
+                }
+                subtitleValue?.let {
+                    ValueRow(stringResource(R.string.subtitles), it, { open = Picker.Subtitles }, Modifier.weight(1f, fill = false).testTag("subtitles"))
+                }
             }
         }
     }
@@ -113,7 +117,8 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
             },
             onDismiss = { open = null },
         )
-        Picker.Tracks -> TracksPanel(
+        Picker.Audio, Picker.Subtitles -> TracksPanel(
+            focusSubtitles = open == Picker.Subtitles,
             tracks = tracks,
             automatic = automatic,
             onAudio = page::chooseAudio,
@@ -129,9 +134,9 @@ internal fun Pickers(read: WorkDetail, choices: PlayChoice, page: WorkPage, hero
                     val track = session.session.playback.addSubtitle(version, result.id)
                     downloaded = downloaded + (version.id to track)
                     page.chooseSubtitle(track.id)
-                    open = Picker.Tracks
+                    open = Picker.Subtitles
                 },
-                onDismiss = { open = Picker.Tracks },
+                onDismiss = { open = Picker.Subtitles },
             )
         }
         null -> Unit
