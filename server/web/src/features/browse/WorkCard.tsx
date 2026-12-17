@@ -212,7 +212,7 @@ export function WorkCard({
               {overline}
             </div>
           )}
-          <div className="truncate text-sm font-semibold text-text">{title}</div>
+          <div className="line-clamp-2 text-sm font-semibold text-text tv:truncate tv:line-clamp-1">{title}</div>
           <div className="truncate text-sm text-text-muted">
             {subtitle === undefined ? <Subtitle work={work} /> : subtitle}
           </div>

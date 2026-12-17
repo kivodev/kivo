@@ -57,7 +57,7 @@ export function EpisodeList({ seasonId, currentId, count = 1 }: Props) {
   return (
     <ol data-part="episode-list" className="-mx-2 flex flex-col gap-1">
       {(episodes.data?.items ?? []).map((w) => (
-        <EpisodeRow key={w.id} episode={w} current={w.id === currentId} />
+        <EpisodeRow key={w.id} episode={w} current={w.id === currentId} preview={!currentId} />
       ))}
     </ol>
   );
@@ -89,7 +89,8 @@ function EpisodeRowSkeleton() {
   );
 }
 
-function EpisodeRow({ episode: w, current }: { episode: WorkSummary; current: boolean }) {
+function EpisodeRow({ episode: w, current, preview }: { episode: WorkSummary; current: boolean; preview: boolean }) {
+  const synopsis = preview && synopsisOf(w);
   const { t } = useLingui();
   const progress = progressOf(w);
   const status = cardStatus(w);
@@ -102,7 +103,7 @@ function EpisodeRow({ episode: w, current }: { episode: WorkSummary; current: bo
   return (
     <li
       data-current={current || undefined}
-      className="group relative flex items-center gap-3 rounded-md p-2 hover:bg-surface-hover data-current:bg-surface-raised sm:gap-4"
+      className="group relative flex flex-wrap items-center gap-3 rounded-md px-2 py-4 border-b border-border hover:bg-surface-hover data-current:bg-surface-raised sm:gap-4"
     >
       <div className="relative w-28 shrink-0 sm:w-(--layout-still-width)">
         <Artwork image={w.images.still} title={title} shape="landscape" width={160} part="still">
@@ -127,7 +128,7 @@ function EpisodeRow({ episode: w, current }: { episode: WorkSummary; current: bo
         aria-current={current ? "page" : undefined}
         className="min-w-0 flex-1 rounded-sm after:absolute after:inset-0 after:rounded-md"
       >
-        <div className="truncate font-semibold">
+        <div className="line-clamp-2 font-semibold">
           <span className="text-text-muted">E{number}</span> {title}
         </div>
         <div className="text-sm text-text-muted">{w.durationMs ? formatRuntime(w.durationMs) : ""}</div>
@@ -140,6 +141,11 @@ function EpisodeRow({ episode: w, current }: { episode: WorkSummary; current: bo
           {status === "identifying" && <Trans>Identifying</Trans>}
         </span>
       ) : null}
+      {synopsis && (
+        <p className="line-clamp-2 basis-full text-sm leading-relaxed text-text-muted sm:ml-(--layout-still-width) sm:pl-4">
+          {synopsis}
+        </p>
+      )}
     </li>
   );
 }

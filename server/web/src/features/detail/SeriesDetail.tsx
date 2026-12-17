@@ -107,7 +107,7 @@ export function SeriesDetail({ work }: Props) {
         </TvFocusable>
       )}
       {open.season?.episodeCount !== undefined && (
-        <span data-part="episode-count" className="ml-auto text-sm text-text-muted">
+        <span data-part="episode-count" className="ml-auto text-sm text-text-muted max-sm:hidden">
           <Plural value={open.season.episodeCount} one="# episode" other="# episodes" />
         </span>
       )}
@@ -142,7 +142,7 @@ export function SeriesDetail({ work }: Props) {
             : undefined
         }
       />
-      <section className="flex flex-col gap-4 px-4 pb-10 sm:px-8 tv:relative">
+      <section className="flex flex-col gap-5 px-4 pb-10 sm:px-8 tv:relative tv:gap-4 max-sm:border-t max-sm:border-border max-sm:pt-4">
         {!read.data &&
           (read.isError ? (
             <LoadError error={read.error} onRetry={() => void read.refetch()} />

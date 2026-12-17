@@ -1,19 +1,21 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
+import { getRouteApi, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button as ClearButton, Input, SearchField } from "react-aria-components";
 import { errorCode } from "@/api/problem";
 import type { CollectionSummary, PersonSummary, WorkSummary } from "@/api/schemas";
 import { searchQueries } from "@/api/search";
 import { onSignedOut } from "@/api/session";
-import type { ArtworkShape } from "@/components/Artwork";
+import { Artwork, type ArtworkShape } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { PersonCard, useRoleLabel } from "@/components/PersonCard";
+import { usePhoneLayout } from "@/components/phoneLayout";
 import { Row } from "@/components/Row";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { episodeCode, labelledTitle } from "@/components/workLabels";
 import { CollectionCard } from "@/features/browse/GroupCard";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { describeProblem } from "@/i18n/problems";
@@ -71,6 +73,7 @@ function useSearchQuery() {
  * them at once.
  */
 export function SearchScreen() {
+  const phone = usePhoneLayout();
   const { t } = useLingui();
   const [q, setQuery] = useSearchQuery();
   useDocumentTitle(q ? t`Search: ${q}` : t`Search`);
@@ -230,21 +233,30 @@ export function SearchScreen() {
             if (found.length === 0) return null;
             return (
               <div key={group.kind} data-part="search-group" data-kind={group.kind}>
-                <Row
-                  title={group.title}
-                  focusKey={`search:${group.kind}`}
-                  tvAcross={searchAcross}
-                  shape={group.shape}
-                  items={found}
-                  itemKey={(w) => w.id}
-                  renderItem={(w) => (
-                    <WorkCard
-                      work={w}
-                      shape={group.shape}
-                      subtitle={w.kind === "movie" || w.kind === "series" ? w.year : undefined}
-                    />
-                  )}
-                />
+                {phone && !isTv ? (
+                  <section className="flex flex-col gap-4">
+                    <h2 className="text-lg font-semibold">{group.title}</h2>
+                    {found.map((work) => (
+                      <SearchResult key={work.id} work={work} shape={group.shape} />
+                    ))}
+                  </section>
+                ) : (
+                  <Row
+                    title={group.title}
+                    focusKey={`search:${group.kind}`}
+                    tvAcross={searchAcross}
+                    shape={group.shape}
+                    items={found}
+                    itemKey={(w) => w.id}
+                    renderItem={(w) => (
+                      <WorkCard
+                        work={w}
+                        shape={group.shape}
+                        subtitle={w.kind === "movie" || w.kind === "series" ? w.year : undefined}
+                      />
+                    )}
+                  />
+                )}
               </div>
             );
           })}
@@ -273,10 +285,66 @@ function CollectionsRow({ collections }: { collections: readonly CollectionSumma
   );
 }
 
+function SearchResult({ work, shape }: { work: WorkSummary; shape: ArtworkShape }) {
+  const image = shape === "landscape" ? (work.images.still ?? work.images.backdrop) : work.images.poster;
+  const detail = work.episode
+    ? [work.episode.seriesTitle, episodeCode(work)].filter(Boolean).join(" · ")
+    : (work.book?.authors[0]?.name ?? work.year);
+  return (
+    <Link
+      to="/works/$workId"
+      params={{ workId: work.id }}
+      state={{ work }}
+      className="flex items-center gap-4 rounded-md hover:bg-surface-hover"
+    >
+      <div className={shape === "landscape" ? "w-24 shrink-0" : "w-12 shrink-0"}>
+        <Artwork image={image} shape={shape} title={work.title} width={144} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 font-medium">{labelledTitle(work)}</p>
+        {detail && <p className="line-clamp-2 text-sm text-text-muted">{detail}</p>}
+      </div>
+      <Icon name="chevronRight" className="size-4 text-text-muted" />
+    </Link>
+  );
+}
+
 /** The people who match, each with their most frequent role and their count of root works. */
 function PeopleRow({ people }: { people: readonly PersonSummary[] }) {
   const { t } = useLingui();
   const roleLabel = useRoleLabel();
+  if (!isTv)
+    return (
+      <section data-part="search-group" data-kind="person" className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold">
+          <Trans>People</Trans>
+        </h2>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {people.map((p) => (
+            <Link
+              key={p.id}
+              to="/people/$personId"
+              params={{ personId: p.id }}
+              data-part="person"
+              className="flex min-w-0 items-center gap-4 rounded-md hover:bg-surface-hover"
+            >
+              <div className="w-14 shrink-0">
+                <Artwork image={p.photo} title={p.name} shape="square" width={112} corners="full" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div data-part="person-name" className="truncate font-medium">
+                  {p.name}
+                </div>
+                <div className="text-sm text-text-muted">
+                  {roleLabel(p.role)} · <Plural value={p.workCount} one="# title" other="# titles" />
+                </div>
+              </div>
+              <Icon name="chevronRight" className="size-4 text-text-muted" />
+            </Link>
+          ))}
+        </div>
+      </section>
+    );
   return (
     <div data-part="search-group" data-kind="person">
       <Row

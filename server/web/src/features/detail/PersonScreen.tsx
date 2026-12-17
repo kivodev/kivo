@@ -76,7 +76,11 @@ function PersonPage({ person }: { person: Person }) {
   return (
     <div data-part="person-page" className="flex flex-col gap-8 px-4 py-6 sm:px-8">
       <header className="relative isolate -mx-4 -mt-6 flex flex-col gap-6 px-4 pt-6 sm:-mx-8 sm:flex-row sm:items-start sm:px-8 lg:pt-14 tv:pt-6">
-        {backdrop && <HeroBackdrop image={backdrop} />}
+        {backdrop && (
+          <div className="absolute inset-0 -z-10 opacity-50">
+            <HeroBackdrop image={backdrop} />
+          </div>
+        )}
         <div className="w-32 shrink-0 lg:w-44 tv:w-32">
           <Artwork image={person.photo} title={name} shape="square" width={256} corners="full" part="person-photo" />
         </div>
@@ -102,9 +106,9 @@ function PersonPage({ person }: { person: Person }) {
         if (found.length === 0) return null;
         if (!isTv)
           return (
-            <section key={group.kind} className="flex flex-col gap-3">
+            <section key={group.kind} className="flex flex-col gap-4 tv:gap-3">
               <h2 className="text-lg font-semibold">{group.title}</h2>
-              <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
+              <div className="grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-(--layout-poster-grid)">
                 {found.map((work) => (
                   <WorkCard key={work.id} work={work} shape="poster" />
                 ))}
@@ -125,7 +129,7 @@ function PersonPage({ person }: { person: Person }) {
         );
       })}
       {person.bookSeries.map((s) => (
-        <section key={s.id} className="flex flex-col gap-3">
+        <section key={s.id} className="flex flex-col gap-4 tv:gap-3">
           <h2 className="text-lg font-semibold">
             <TvFocusable focusKey={`book-series:${s.id}`} className="inline-block">
               <Link to="/book-series/$seriesId" params={{ seriesId: s.id }} className="hover:text-accent">
@@ -137,7 +141,7 @@ function PersonPage({ person }: { person: Person }) {
         </section>
       ))}
       {person.standalone.length > 0 && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4 tv:gap-3">
           <h2 className="text-lg font-semibold">
             {person.bookSeries.length > 0 ? <Trans>Standalone books</Trans> : <Trans>Books</Trans>}
           </h2>
@@ -145,7 +149,7 @@ function PersonPage({ person }: { person: Person }) {
         </section>
       )}
       {person.narrated.length > 0 && (
-        <section className="flex flex-col gap-3">
+        <section className="flex flex-col gap-4 tv:gap-3">
           <h2 className="text-lg font-semibold">
             <Trans>Narrated</Trans>
           </h2>

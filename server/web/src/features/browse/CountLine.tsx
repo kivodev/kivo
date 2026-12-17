@@ -85,7 +85,7 @@ export function SortMenu<T extends string>({
   const { t } = useLingui();
   return (
     <Select
-      variant={isTv ? "compact" : "chip"}
+      variant={isTv ? "compact" : "sort"}
       part="sort"
       label={t`Sort`}
       options={options.map((s) => ({ id: s, label: labels[s] }))}

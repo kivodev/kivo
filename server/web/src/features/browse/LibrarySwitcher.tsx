@@ -19,16 +19,17 @@ type Props = {
   title: string;
   /** The open library's ID, or listsKey. */
   current: string;
+  collections?: { active: boolean; choose: (active: boolean) => void };
 };
 
 /**
  * The page's title, as a menu of where you can browse. It lists
  * Lists, then the user's pinned libraries in their order, then More
  * libraries with the rest. In the phone layout, where the Libraries tab
- * lists them, it is the title alone, after Back to that list. It is the
+ * lists them, the title switches between titles and collections. It is the
  * title alone on TV too.
  */
-export function LibrarySwitcher({ title, current }: Props) {
+export function LibrarySwitcher({ title, current, collections }: Props) {
   const { t } = useLingui();
   const phone = usePhoneLayout();
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
@@ -56,7 +57,29 @@ export function LibrarySwitcher({ title, current }: Props) {
         <Link to="/libraries" aria-label={t`Libraries`} className={`-ml-3 ${buttonClass("ghost", "icon")}`}>
           <Icon name="chevronLeft" />
         </Link>
-        <h1 className="min-w-0 truncate text-2xl font-semibold">{title}</h1>
+        <h1 className="min-w-0 truncate text-2xl font-semibold">
+          {collections ? (
+            <Menu
+              trigger={
+                <AriaButton className="flex max-w-full items-center gap-1 touch-target">
+                  <span className="truncate">{collections.active ? t`Collections` : title}</span>
+                  <Icon name="chevronDown" className="size-5 shrink-0 text-text-muted" />
+                </AriaButton>
+              }
+            >
+              <MenuItem textValue={title} onAction={() => collections.choose(false)}>
+                {title}
+                {!collections.active && <Icon name="check" className="size-4" />}
+              </MenuItem>
+              <MenuItem textValue={t`Collections`} onAction={() => collections.choose(true)}>
+                <Trans>Collections</Trans>
+                {collections.active && <Icon name="check" className="size-4" />}
+              </MenuItem>
+            </Menu>
+          ) : (
+            title
+          )}
+        </h1>
       </div>
     );
   }

@@ -8,7 +8,7 @@ import { Button, buttonClass } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Select } from "@/components/Select";
 import { automaticTrack, TrackPicker, trackChoices } from "@/components/TrackPicker";
-import { versionOption } from "@/components/trackLabels";
+import { codecName, versionOption } from "@/components/trackLabels";
 import type { WatchSearch } from "@/features/player/watchSearch";
 import { formatClock } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
@@ -167,13 +167,32 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
     remembered: saved?.includes("subtitle"),
     extra: canSearch ? [{ id: searchSubtitles, label: t`Search subtitles…` }] : [],
   } as const;
+  const video = version?.tracks.find((track) => track.type === "video");
+  const audioPicker = trackChoices(audio);
+  const subtitlePicker = trackChoices(subtitle);
+  const fixedAudio = !isTv && !audioPicker && audio.tracks[0];
+  if (work.versions.length < 2 && !audioPicker && !subtitlePicker && !fixedAudio) return null;
   const pickers = (
-    <div data-part="pickers" className={chips ? "contents" : "flex flex-wrap gap-x-6 gap-y-1"}>
+    <div
+      data-part="pickers"
+      className={
+        chips
+          ? "contents"
+          : isTv
+            ? "flex flex-wrap gap-x-6 gap-y-1"
+            : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-3 [&>*]:max-w-full [&_button]:max-w-full [&_button]:min-h-11 [&_[data-part=version-picker]]:w-full [&_[data-part=version-picker]]:justify-between"
+      }
+    >
       {work.versions.length > 1 && (
         <TvFocusable focusKey="version" face="inside">
           <Select
             variant={chips ? "chip" : "inline"}
             part="version-picker"
+            value={
+              !isTv && version && video && version.available
+                ? [version.name, codecName(video.codec)].join(" · ")
+                : undefined
+            }
             label={t`Version`}
             options={work.versions.map(versionOption)}
             selected={version?.id ?? ""}
@@ -181,12 +200,17 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
           />
         </TvFocusable>
       )}
-      {trackChoices(audio) && (
+      {fixedAudio && (
+        <span className="text-sm text-text-muted">
+          <Trans>Audio</Trans> <span className="ml-2 font-semibold text-text">{fixedAudio.name}</span>
+        </span>
+      )}
+      {audioPicker && (
         <TvFocusable focusKey="audio" face="inside">
           <TrackPicker {...audio} chip={chips} selected={search.audio} onChange={(id) => pick("audio", id)} />
         </TvFocusable>
       )}
-      {trackChoices(subtitle) && (
+      {subtitlePicker && (
         <TvFocusable focusKey="subtitle" face="inside">
           <TrackPicker
             {...subtitle}

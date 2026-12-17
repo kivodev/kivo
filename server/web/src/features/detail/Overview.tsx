@@ -57,7 +57,7 @@ function PageOverview({ text, lines = 4, hold = false }: Props) {
       {expanded || clamped ? (
         <button
           type="button"
-          className="cursor-pointer text-sm font-semibold text-text hover:text-accent"
+          className="cursor-pointer touch-target text-sm font-semibold text-accent hover:underline"
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <Trans>Less</Trans> : <Trans>More</Trans>}

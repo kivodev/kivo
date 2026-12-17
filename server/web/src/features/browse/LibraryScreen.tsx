@@ -13,6 +13,7 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
+import { usePhoneLayout } from "@/components/phoneLayout";
 import { CountSkeleton, GridSkeleton, LibrarySkeleton, NumberSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { SmartListDialog } from "@/features/lists/SmartListDialog";
@@ -134,6 +135,8 @@ function LibraryView({ library }: { library: Library }) {
   // Collections beside the works. A library with only one section shows
   // no chips.
   const hasCollections = tab === "collections" || (collectionsTab && (collectionsRead.data?.total ?? 0) > 0);
+  const phone = usePhoneLayout();
+  const menu = phone && !isTv && hasCollections && !books;
   const sections = books
     ? ([
         ["library", t`Books`],
@@ -161,7 +164,18 @@ function LibraryView({ library }: { library: Library }) {
       <TvFocusGroup focusKey="library-header">
         <header data-part="library-header" className="flex flex-col gap-3">
           <div className="flex min-h-10 items-center gap-4">
-            <LibrarySwitcher title={library.name} current={library.id} />
+            <LibrarySwitcher
+              title={library.name}
+              current={library.id}
+              collections={
+                menu
+                  ? {
+                      active: tab === "collections",
+                      choose: (active) => set({ tab: active ? "collections" : undefined }),
+                    }
+                  : undefined
+              }
+            />
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {books && isAdmin && !listing && !isTv && (
                 <SelectionBar
@@ -203,7 +217,7 @@ function LibraryView({ library }: { library: Library }) {
               )}
             </div>
           </div>
-          {sections.length > 0 && (
+          {!menu && sections.length > 0 && (
             <nav data-part="library-sections" className="flex flex-wrap gap-2" aria-label={t`Library sections`}>
               {sections.map(([section, label]) => {
                 const active = tab === section;
@@ -263,7 +277,7 @@ function LibraryView({ library }: { library: Library }) {
               <div data-part="library-count" className="flex flex-wrap items-center gap-1.5 text-sm text-text-muted">
                 {!isTv && !listing && <FilterPanel values={values} labels={labels} books={books} />}
                 {ready ? (
-                  <span className={isTv || listing ? "" : "order-last ml-auto mr-9"}>
+                  <span className={isTv || listing ? "" : "order-last ml-auto mr-9 phone:sr-only"}>
                     <CountNoun count={totalOf(first)} kind={library.kind} tab={search.tab} />
                   </span>
                 ) : (

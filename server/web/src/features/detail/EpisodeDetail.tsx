@@ -16,18 +16,7 @@ import { WorkRows } from "./WorkRows";
 
 type Props = { work: WorkDetail };
 
-/**
- * An episode's page. It shows the still, the series link, "S2 · E5 ·
- * Title", previous and next, the movie page's controls, then the rest of
- * its season.
- *
- * On TV it's one screen that never scrolls to reach its episodes. The title
- * stands alone with the code at the head of its details, as in the Apple
- * app's wide layout. The track pickers are in the row of buttons, and the overview has the room left, up to seven lines. The
- * season is a row of cards that opens on this episode, which has its
- * neighbours, so it needs no previous and next. Play has focus as the page
- * opens.
- */
+/** Episode details and the rest of its season. TV uses a shelf for adjacent episodes. */
 export function EpisodeDetail({ work }: Props) {
   const { t } = useLingui();
   const episode = work.episode;
@@ -41,10 +30,8 @@ export function EpisodeDetail({ work }: Props) {
   const episodeCount = seasons.data?.items.find((s) => s.id === episode?.seasonId)?.season?.episodeCount;
   const code = episodeCode(work);
   const seasonNumber = episode?.seasonNumber ?? 0;
-  // A TV heads the page with the episode's title and starts its details
-  // with the code, as the Apple app's wide layout does.
   const meta = [
-    isTv ? code : undefined,
+    code,
     episode?.airDate ? formatDate(episode.airDate) : undefined,
     work.durationMs ? formatRuntime(work.durationMs) : undefined,
     communityRating(work),
@@ -61,32 +48,25 @@ export function EpisodeDetail({ work }: Props) {
         backdrop={still ?? series.data?.images.backdrop ?? work.images.backdrop}
         eyebrow={
           episode && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 items-center justify-between gap-2">
               <TvFocusable focusKey="series">
                 <Link
                   to="/works/$workId"
                   params={{ workId: episode.seriesId }}
                   search={{ season: episode.seasonId }}
-                  className="font-semibold text-text hover:underline"
+                  className="truncate text-sm font-semibold text-text-muted hover:underline tv:text-base tv:text-text"
                 >
                   {episode.seriesTitle}
                 </Link>
               </TvFocusable>
               {!isTv && (
-                <span className="flex">
+                <span className="flex shrink-0">
                   <AdjacentLink id={episode.previousId} label={t`Previous episode`} icon="chevronLeft" />
                   <AdjacentLink id={episode.nextId} label={t`Next episode`} icon="chevronRight" />
                 </span>
               )}
             </div>
           )
-        }
-        heading={
-          code && !isTv ? (
-            <>
-              <span className="text-text-muted">{code} ·</span> {work.title}
-            </>
-          ) : undefined
         }
         meta={<p className="text-sm text-text-muted">{meta.join(" · ")}</p>}
         primary={<PlayActions work={work} />}
