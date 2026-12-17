@@ -83,7 +83,7 @@ function PersonPage({ person }: { person: Person }) {
     <div data-part="person-page" className="flex flex-col gap-8 px-4 py-6 sm:px-8">
       <header className="relative isolate -mx-4 -mt-6 flex flex-col gap-6 px-4 pt-6 sm:-mx-8 sm:flex-row sm:items-start sm:px-8 lg:pt-14 tv:pt-6">
         {backdrop && (
-          <div className="absolute inset-0 -z-10 opacity-50">
+          <div className="absolute inset-0 -z-10 max-h-64 opacity-40">
             <HeroBackdrop image={backdrop} />
           </div>
         )}
