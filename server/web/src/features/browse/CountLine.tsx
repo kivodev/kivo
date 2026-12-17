@@ -1,5 +1,6 @@
 import { Plural, useLingui } from "@lingui/react/macro";
 import { Select } from "@/components/Select";
+import { isTv } from "@/tv/flag";
 import type { BrowseSearch, GridSort } from "./browseSearch";
 
 type Tab = BrowseSearch["tab"];
@@ -84,7 +85,7 @@ export function SortMenu<T extends string>({
   const { t } = useLingui();
   return (
     <Select
-      variant="compact"
+      variant={isTv ? "compact" : "chip"}
       part="sort"
       label={t`Sort`}
       options={options.map((s) => ({ id: s, label: labels[s] }))}

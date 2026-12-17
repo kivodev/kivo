@@ -90,8 +90,13 @@ export function HomeScreen() {
     // stopping short with the row above it showing at the screen's top.
     <div
       data-part="home"
-      className="flex flex-col gap-10 px-4 py-6 sm:px-8 tv:*:last:min-h-(--layout-tv-home-last-row-height)"
+      className="flex flex-col gap-6 bg-linear-to-br from-surface-raised/60 to-transparent to-50% px-4 py-6 sm:px-8 tv:gap-10 tv:bg-none tv:*:last:min-h-(--layout-tv-home-last-row-height)"
     >
+      {!isTv && (
+        <h1 className="text-3xl font-bold">
+          <Trans>Home</Trans>
+        </h1>
+      )}
       {rows.length === 0 &&
         (home.data.allHidden ? (
           <EmptyState

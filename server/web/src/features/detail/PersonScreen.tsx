@@ -15,6 +15,7 @@ import { WorkCard } from "@/features/browse/WorkCard";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, useTvEmptyScreen } from "@/tv/focus";
 import { BookShelf } from "./BookShelf";
+import { HeroBackdrop } from "./DetailHeader";
 import { Overview } from "./Overview";
 import { RenameDialog } from "./RenameDialog";
 
@@ -35,7 +36,7 @@ export function PersonScreen() {
     <LoadError error={read.error} onRetry={() => void read.refetch()} />
   ) : (
     <div className="flex flex-col gap-8 px-4 py-6 sm:px-8">
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
+      <div className="relative isolate -mx-4 -mt-6 flex flex-col gap-6 px-4 pt-6 sm:-mx-8 sm:flex-row sm:items-start sm:px-8 lg:pt-14 tv:pt-6">
         <div className="size-32 shrink-0 animate-pulse rounded-full bg-placeholder" />
         <div className="h-9 w-64 rounded-md bg-placeholder" />
       </div>
@@ -71,14 +72,16 @@ function PersonPage({ person }: { person: Person }) {
       : undefined;
   useTvEmptyScreen(person.works.length === 0 && !books);
 
+  const backdrop = !isTv && person.works.find((w) => w.images.backdrop)?.images.backdrop;
   return (
     <div data-part="person-page" className="flex flex-col gap-8 px-4 py-6 sm:px-8">
-      <header className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        <div className="w-32 shrink-0">
-          <Artwork image={person.photo} title={name} shape="square" width={128} corners="full" part="person-photo" />
+      <header className="relative isolate -mx-4 -mt-6 flex flex-col gap-6 px-4 pt-6 sm:-mx-8 sm:flex-row sm:items-start sm:px-8 lg:pt-14 tv:pt-6">
+        {backdrop && <HeroBackdrop image={backdrop} />}
+        <div className="w-32 shrink-0 lg:w-44 tv:w-32">
+          <Artwork image={person.photo} title={name} shape="square" width={256} corners="full" part="person-photo" />
         </div>
         <div className="flex w-full max-w-prose flex-col gap-2">
-          <h1 className="text-3xl font-bold text-text">{name}</h1>
+          <h1 className="text-3xl font-bold lg:text-4xl tv:text-3xl text-text">{name}</h1>
           <div className="flex flex-wrap items-center gap-x-3 text-sm text-text-muted">
             {written > 0 ? (
               <Plural value={written} one="# book" other="# books" />
@@ -97,6 +100,17 @@ function PersonPage({ person }: { person: Person }) {
       {groups.map((group) => {
         const found = worksOf(group.kind);
         if (found.length === 0) return null;
+        if (!isTv)
+          return (
+            <section key={group.kind} className="flex flex-col gap-3">
+              <h2 className="text-lg font-semibold">{group.title}</h2>
+              <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]">
+                {found.map((work) => (
+                  <WorkCard key={work.id} work={work} shape="poster" />
+                ))}
+              </div>
+            </section>
+          );
         return (
           <Row
             key={group.kind}

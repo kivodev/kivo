@@ -83,7 +83,7 @@ export function HeroBackdrop({ image }: { image?: ImageRef }) {
         <div className="size-full bg-linear-to-bl from-surface-raised to-bg" />
       )}
       {/* Dark under the text on the left, clear on the right where the artwork shows. */}
-      <div className="absolute inset-0 bg-linear-to-r from-bg/90 from-0% via-bg/60 via-40% to-transparent to-85%" />
+      <div className="absolute inset-0 bg-linear-to-r from-bg from-0% via-bg/70 via-40% to-transparent to-85%" />
       <div className="absolute inset-0 bg-linear-to-t from-bg from-10% to-transparent to-60%" />
     </div>
   );
@@ -112,6 +112,11 @@ export function DetailHeader({
   holdOverview = false,
 }: Props) {
   const image = backdrop ?? work.images.backdrop;
+  const overview = (work.overview || holdOverview) && (
+    <div className={tvWide ? "tv:max-w-prose-tv" : ""}>
+      <Overview text={work.overview} lines={3} hold={holdOverview} tvLines={tvWide ? 7 : 3} title={work.title} />
+    </div>
+  );
 
   return (
     <section
@@ -133,17 +138,26 @@ export function DetailHeader({
       >
         <div
           data-part="detail-header"
-          className={`flex flex-col gap-4 px-4 pb-8 sm:px-8 ${tvWide ? "tv:gap-2 tv:pt-0 tv:pb-4" : "max-w-prose pt-16"}`}
+          className={`flex flex-col gap-4 px-4 pb-8 sm:px-8 ${tvWide ? "tv:gap-2 tv:pt-0 tv:pb-4" : "max-w-prose pt-16 lg:max-w-xl"}`}
         >
           {eyebrow}
-          <h1 className={`${tvWide ? "tv:line-clamp-1" : ""} line-clamp-2 text-3xl font-bold text-text`}>
+          <h1
+            className={`${tvWide ? "tv:line-clamp-1" : ""} line-clamp-2 text-3xl lg:text-5xl tv:text-3xl font-bold text-text`}
+          >
             {heading ?? labelledTitle(work)}
           </h1>
           {meta ?? <MetaLine work={work} />}
+          {!isTv && overview}
           <div className="flex flex-col gap-2">
             {/* Up from below returns to the button you came from, or Play. */}
             <TvFocusGroup focusKey="hero-actions" enterOn="play" returns>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={
+                  isTv
+                    ? "flex flex-wrap items-center gap-2"
+                    : "flex flex-wrap items-center gap-2 [&_button]:rounded-full [&_a]:rounded-full"
+                }
+              >
                 {primary}
                 {onPlayFromStart && <PlayFromStartButton onPress={onPlayFromStart} />}
                 {actions}
@@ -158,17 +172,7 @@ export function DetailHeader({
             )}
           </div>
           {children}
-          {(work.overview || holdOverview) && (
-            <div className={tvWide ? "tv:max-w-prose-tv" : ""}>
-              <Overview
-                text={work.overview}
-                lines={3}
-                hold={holdOverview}
-                tvLines={tvWide ? 7 : 3}
-                title={work.title}
-              />
-            </div>
-          )}
+          {isTv && overview}
         </div>
       </TvFocusGroup>
     </section>

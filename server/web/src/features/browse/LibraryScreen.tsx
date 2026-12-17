@@ -171,7 +171,7 @@ function LibraryView({ library }: { library: Library }) {
                   onCancel={() => setSelected(undefined)}
                 />
               )}
-              {!listing && (
+              {isTv && !listing && (
                 <HeaderFocusable focusKey="filter" enabled={isTv && shown}>
                   <FilterPanel values={values} labels={labels} books={books} />
                 </HeaderFocusable>
@@ -254,10 +254,16 @@ function LibraryView({ library }: { library: Library }) {
             // On TV the count and the sort are one focusable. Up from the grid
             // goes to the item nearest its column, and the sort alone, set to
             // the right of the count, would lose to the tabs above it.
-            <HeaderFocusable focusKey="sort" enabled={isTv && shown && !listing} face="inside" className="w-fit">
-              <div data-part="library-count" className="flex items-center gap-1.5 text-sm text-text-muted">
+            <HeaderFocusable
+              focusKey="sort"
+              enabled={isTv && shown && !listing}
+              face="inside"
+              className="w-full tv:w-fit"
+            >
+              <div data-part="library-count" className="flex flex-wrap items-center gap-1.5 text-sm text-text-muted">
+                {!isTv && !listing && <FilterPanel values={values} labels={labels} books={books} />}
                 {ready ? (
-                  <span>
+                  <span className={isTv || listing ? "" : "order-last ml-auto mr-9"}>
                     <CountNoun count={totalOf(first)} kind={library.kind} tab={search.tab} />
                   </span>
                 ) : (
@@ -265,7 +271,7 @@ function LibraryView({ library }: { library: Library }) {
                 )}
                 {!listing && (
                   <>
-                    <span aria-hidden="true">·</span>
+                    {isTv && <span aria-hidden="true">·</span>}
                     <SortMenu
                       options={sortOptions}
                       selected={sort}
@@ -273,6 +279,16 @@ function LibraryView({ library }: { library: Library }) {
                       words={sortWords}
                       onChange={(s) => set({ sort: s })}
                     />
+                    {!isTv && !books && (
+                      <Button
+                        size="sm"
+                        aria-pressed={search.played === "unplayed"}
+                        variant={search.played === "unplayed" ? "primary" : "secondary"}
+                        onPress={() => set({ played: search.played === "unplayed" ? undefined : "unplayed" })}
+                      >
+                        {labels.played.unplayed}
+                      </Button>
+                    )}
                   </>
                 )}
               </div>

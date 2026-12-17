@@ -33,7 +33,7 @@ describe("Home", () => {
     // Each row's place stands 1000px below the one before, so the first
     // two are within a screen of a 768px window and the rest are not.
     const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
-      const places = [...document.querySelectorAll('[data-part="home"] > *')];
+      const places = [...document.querySelectorAll('[data-part="home"] > :not(h1)')];
       const top = places.indexOf(this) * 1000;
       return {
         x: 0,
@@ -111,7 +111,7 @@ describe("Home", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Home Videos" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/libraries/${mockIds.videos}`));
     // It shows as the current place while one of its libraries is open.
-    await waitFor(() => expect(more).toHaveClass("bg-surface-raised"));
+    await waitFor(() => expect(more).toHaveAttribute("aria-current", "page"));
   });
 
   it("puts Libraries on the phone bar, opening the list, or the library this browser last opened over it", async () => {
