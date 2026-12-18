@@ -82,6 +82,9 @@ SELECT * FROM download WHERE server_id = ? AND account_id = ? ORDER BY created_a
 downloadOwners:
 SELECT id, server_id, account_id FROM download;
 
+downloadIds:
+SELECT id FROM download WHERE server_id = ? AND account_id = ?;
+
 downloadedWorkIds:
 SELECT work_id FROM download WHERE server_id = ? AND account_id = ?;
 
@@ -142,6 +145,9 @@ WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE server_id = :server_id AND account_
 
 outbox:
 SELECT * FROM outbox WHERE server_id = ? AND account_id = ? ORDER BY at;
+
+pendingProgress:
+SELECT 1 FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ?;
 
 sent:
 DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at = ?;

@@ -15,6 +15,7 @@ import watch.kivo.player.core.settings.DeviceSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,7 +26,6 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -56,9 +56,9 @@ internal class Downloads(
     private val scope: CoroutineScope,
     now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
     private val background: CoroutineContext = Dispatchers.Default,
+    private val fs: FileSystem = FileSystem.SYSTEM,
 ) {
     private val q = database.downloadsQueries
-    private val fs = FileSystem.SYSTEM
     private val lock = Mutex()
 
     private val server = MutableStateFlow<DownloadServer?>(null)
@@ -76,9 +76,9 @@ internal class Downloads(
     private val updates: DownloadSync = DownloadSync(store, server, transfers, now, background)
     private val requests = DownloadRequests(store, server, settings, room, transfers, updates, background)
 
-    /** The attached server's downloads, newest first. */
-    val items: Flow<List<DownloadItem>> = server.flatMapLatest { s ->
-        if (s == null) {
+    /** Only the calling session can observe its downloads. */
+    fun itemsFor(connection: ServerConnection): Flow<List<DownloadItem>> = server.flatMapLatest { s ->
+        if (s == null || connection !== s.connection) {
             flowOf(emptyList())
         } else {
             combine(
@@ -96,11 +96,14 @@ internal class Downloads(
         }
     }
 
-    val asking = requests.asking
+    fun askingFor(connection: ServerConnection) = requests.askingFor(connection)
 
-    val requestedWorks = server.flatMapLatest { s ->
-        if (s == null) flowOf(emptySet()) else requests.requestedWorks(s)
+    fun requestedWorks(connection: ServerConnection) = server.flatMapLatest { s ->
+        if (s == null || s.connection !== connection) flowOf(emptySet()) else requests.requestedWorks(s)
     }
+
+    fun requireAttached(connection: ServerConnection): DownloadServer =
+        checkNotNull(server.value?.takeIf { it.connection === connection && connection.signedIn.value }) { "download session ended" }
 
     suspend fun estimate(items: List<DownloadEstimateItem>) = requests.estimate(items)
 
@@ -114,6 +117,7 @@ internal class Downloads(
      * every file still to come goes on from there ([Transfers.restartAll]).
      */
     fun attach(server: DownloadServer) {
+        this.server.value?.let { detach(it.connection) }
         this.server.value = server
         scope.launch {
             quietly { transfers.followCellular() }
@@ -124,7 +128,8 @@ internal class Downloads(
 
     /** Lets go of [connection]'s server as its session closes; another attached since stays. */
     internal fun detach(connection: ServerConnection) {
-        server.update { s -> s?.takeUnless { it.connection === connection } }
+        val current = server.value ?: return
+        if (current.connection === connection && server.compareAndSet(current, null)) transfers.stopAll()
     }
 
     init {
@@ -216,6 +221,15 @@ internal class Downloads(
      */
     suspend fun delete(id: String) = remove(id, deviceWide = false)
 
+    suspend fun removeAll(connection: ServerConnection) {
+        val owner = requireAttached(connection)
+        val ids = withContext(background) { q.downloadIds(connection.serverId, owner.accountId).executeAsList() }
+        for (id in ids) {
+            check(server.value === owner) { "download session ended" }
+            delete(id)
+        }
+    }
+
     suspend fun clearDevice() {
         val ids = withContext(background) { q.downloadOwners().executeAsList().map { it.id } }
         for (id in ids) remove(id, deviceWide = true)
@@ -226,15 +240,18 @@ internal class Downloads(
             val existing = q.download(id).executeAsOneOrNull() ?: return
             if (!deviceWide && server.value?.owns(existing) != true) return
             transfers.cancel(q.files(id).executeAsList())
-            q.transaction {
-                q.deleteFiles(id)
-                q.deleteDownload(id)
+            // Until the files are gone the owner must still be able to find and retry this removal.
+            withContext(NonCancellable) {
+                withContext(background) { fs.deleteRecursively(dir(id)) }
+                q.transaction {
+                    q.deleteFiles(id)
+                    q.deleteDownload(id)
+                }
+                transfers.forget(id)
             }
-            transfers.forget(id)
             existing
         }
-        transfers.release(id)
-        withContext(background) { fs.deleteRecursively(dir(id)) }
+        withContext(NonCancellable) { transfers.release(id) }
         val remote = row.remote_id ?: return
         quietly { server.value?.takeIf { it.owns(row) }?.connection?.downloads?.deleteDownload(remote)?.check() }
     }

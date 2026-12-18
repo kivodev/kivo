@@ -399,6 +399,15 @@ internal class Transfers(
         }
     }
 
+    /** The outgoing session's credentials and notifications must not survive a switch. */
+    fun stopAll() {
+        retries.values.forEach { it.cancel() }
+        retries.clear()
+        transport.running().forEach(transport::stop)
+        mutableSlots.value = emptySet()
+        mutableLive.value = emptyMap()
+    }
+
     /** Stops a download's transfers, keeping what they fetched. */
     fun halt(id: String, keepArtwork: Boolean = false) {
         for (f in q.files(id).executeAsList()) {

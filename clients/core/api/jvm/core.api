@@ -2710,6 +2710,7 @@ public final class watch/kivo/player/core/session/SessionDownloads {
 	public final fun getAsking ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getItems ()Lkotlinx/coroutines/flow/Flow;
 	public final fun pause (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun removeAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resume (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun retry (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun startReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

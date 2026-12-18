@@ -38,7 +38,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -168,7 +167,7 @@ class PreferencesViewModel(
     fun removeDownloads(deviceWide: Boolean) {
         val downloads = session.downloads ?: return
         report {
-            val result = if (deviceWide) core.clearDeviceDownloads() else downloads.delete(downloads.items.first().map { it.id })
+            val result = if (deviceWide) core.clearDeviceDownloads() else downloads.removeAll()
             readStorage()
             result.problemOrNull()
         }

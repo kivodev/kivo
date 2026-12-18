@@ -25,12 +25,15 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 
 /** A server's downloads on the device ([KivoSession.downloads]): the list, and what the user does with them. */
-class SessionDownloads internal constructor(private val downloads: Downloads, private val session: KivoSession) {
+class SessionDownloads internal constructor(private val device: Downloads, private val session: KivoSession) {
+    private val downloads: Downloads
+        get() = device.also { it.requireAttached(session.connection) }
+
     /** This account's downloads on the device, newest first. */
-    val items: Flow<List<DownloadItem>> = downloads.items.catch { emit(emptyList()) }
+    val items: Flow<List<DownloadItem>> = device.itemsFor(session.connection).catch { emit(emptyList()) }
 
     /** The works being asked of the server now, before their downloads are listed: a download button shows it's waiting. */
-    val asking: Flow<Set<String>> = downloads.asking.catch { emit(emptySet()) }
+    val asking: Flow<Set<String>> = device.askingFor(session.connection).catch { emit(emptySet()) }
 
     /**
      * What downloading each of [choices] would be at each quality, for the
@@ -41,7 +44,7 @@ class SessionDownloads internal constructor(private val downloads: Downloads, pr
         choices.map { DownloadEstimateItem(workId = it.workId, versionId = it.versionId, audioTrackId = it.audioTrackId, subtitleTrackId = it.subtitleTrackId) },
     )
 
-    private val kept = downloads.requestedWorks
+    private val kept = device.requestedWorks(session.connection)
 
     /** Read every season before offering the batch. Only local availability changes while the sheet is open. */
     fun episodePlan(seasonIds: List<String>): Flow<Load<EpisodePlan>> = flow<Load<EpisodePlan>> {
@@ -94,6 +97,10 @@ class SessionDownloads internal constructor(private val downloads: Downloads, pr
     /** Deletes a show's or a selection's downloads, cancelling those still under way. */
     @Throws(CancellationException::class)
     suspend fun delete(ids: List<String>): Done<Unit> = done { downloads.delete(ids) }
+
+    /** Removes only the calling account's downloads, including unfinished transfers. */
+    @Throws(CancellationException::class)
+    suspend fun removeAll(): Done<Unit> = done { device.removeAll(session.connection) }
 
     /** Asks again for a failed download. */
     @Throws(CancellationException::class)

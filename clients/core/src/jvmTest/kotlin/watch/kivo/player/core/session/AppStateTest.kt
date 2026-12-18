@@ -8,6 +8,7 @@ import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.server.MIN_SERVER_VERSION
 import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.downloads.db.DownloadDatabase
+import watch.kivo.player.core.Done
 import watch.kivo.player.core.json
 import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.problem
@@ -350,7 +351,18 @@ class AppStateTest {
 
         h.device.signedInTo("server-1")
         val restored = h.core.restore(home)
-        assertEquals("d1", restored.downloads!!.items.first().single().id)
+        val copies = restored.downloads!!
+        assertEquals("d1", copies.items.first().single().id)
+        assertTrue(session.downloads.items.first().isEmpty())
+        assertIs<Done.Failed>(session.downloads.removeAll())
+        assertEquals("d1", copies.items.first().single().id)
+
+        val original = store.download("d1").executeAsOne()
+        store.insertDownload(original.copy(id = "d2", account_id = "another"))
+        store.insertDownload(original.copy(id = "d3", server_id = "another"))
+        assertIs<Done.Ok<Unit>>(copies.removeAll())
+        assertTrue(copies.items.first().isEmpty())
+        assertEquals(setOf("d2", "d3"), store.downloadOwners().executeAsList().map { it.id }.toSet())
     }
 
     @Test

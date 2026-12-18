@@ -39,9 +39,8 @@ struct DownloadSettingsView: View {
                         Button("Remove my downloads", role: .destructive) { removeMine = true }
                             .confirmationDialog("Remove my downloads?", isPresented: $removeMine, titleVisibility: .visible) {
                                 Button("Remove my downloads", role: .destructive) {
-                                    let ids = server.downloads.map(\.id)
                                     Task {
-                                        server.tell(try? await server.session.downloads?.delete(ids: ids))
+                                        server.tell(try? await server.session.downloads?.removeAll())
                                         await refresh()
                                     }
                                 }

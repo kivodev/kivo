@@ -2756,6 +2756,7 @@ final class watch.kivo.player.core.session/SessionDownloads { // watch.kivo.play
     final suspend fun downloadEpisodes(watch.kivo.player.core.session/EpisodePlan, watch.kivo.player.core.settings/DownloadQuality): watch.kivo.player.core.session/EpisodeDownloadResult // watch.kivo.player.core.session/SessionDownloads.downloadEpisodes|downloadEpisodes(watch.kivo.player.core.session.EpisodePlan;watch.kivo.player.core.settings.DownloadQuality){}[0]
     final suspend fun estimates(kotlin.collections/List<watch.kivo.player.core.player/PlayChoice>): kotlin.collections/List<watch.kivo.player.api.models/DownloadEstimate> // watch.kivo.player.core.session/SessionDownloads.estimates|estimates(kotlin.collections.List<watch.kivo.player.core.player.PlayChoice>){}[0]
     final suspend fun pause(kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.pause|pause(kotlin.String){}[0]
+    final suspend fun removeAll(): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.removeAll|removeAll(){}[0]
     final suspend fun resume(kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.resume|resume(kotlin.String){}[0]
     final suspend fun retry(kotlin/String): watch.kivo.player.core.downloads/DownloadStart // watch.kivo.player.core.session/SessionDownloads.retry|retry(kotlin.String){}[0]
     final suspend fun startReady(): kotlin/Boolean // watch.kivo.player.core.session/SessionDownloads.startReady|startReady(){}[0]

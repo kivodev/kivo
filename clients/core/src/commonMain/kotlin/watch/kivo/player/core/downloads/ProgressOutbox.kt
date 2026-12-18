@@ -41,8 +41,11 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
                     OfflineProgress(positionMs = entry.position_ms.toInt(), playedAt = Instant.fromEpochMilliseconds(entry.at), versionId = entry.version_id),
                 ).result()
             } catch (e: ProblemException) {
-                if (e.status !in PERMANENT_STATUSES) throw e
-                // Permanent refusal (gone, forbidden, invalid): drop so later entries aren't blocked.
+                if (e.status !in REFUSALS) throw e
+                // A retained copy can outlive its server version or library grant.
+                // Keep its local position authoritative without blocking other works.
+                val copy = q.downloadByWork(entry.server_id, entry.account_id, entry.work_id).executeAsOneOrNull()
+                if (copy != null && readablePlan(copy)?.versionId == entry.version_id) continue
             }
             q.sent(entry.server_id, entry.account_id, entry.work_id, entry.at)
         }
@@ -58,6 +61,7 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
                 s.reached()
                 quietly { send(s) }
                 quietly {
+                    if (q.pendingProgress(row.server_id, row.account_id, row.work_id).executeAsOneOrNull() != null) return@quietly
                     val state = s.connection.works.getWork(row.work_id).result().userState ?: return@quietly
                     val position = if (state.played) 0 else state.positionMs?.toLong() ?: return@quietly
                     q.transaction {
@@ -75,7 +79,7 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
     }
 
     private companion object {
-        val PERMANENT_STATUSES = setOf(400, 403, 404, 422)
+        val REFUSALS = setOf(400, 403, 404, 422)
     }
 }
 

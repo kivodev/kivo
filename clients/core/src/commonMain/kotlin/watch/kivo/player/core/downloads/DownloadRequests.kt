@@ -10,6 +10,7 @@ import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.DownloadEstimateRequest
 import watch.kivo.player.api.result
 import watch.kivo.player.core.quietly
+import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
 import kotlinx.coroutines.CompletableDeferred
@@ -38,20 +39,20 @@ internal class DownloadRequests(
     private val updates: DownloadSync,
     private val background: CoroutineContext,
 ) {
-    private data class WorkKey(val server: DownloadServer, val workId: String)
+    private data class WorkKey(val serverId: String, val accountId: String, val workId: String)
 
     /** Pending requests use the same identity as the stored download. */
     private val inFlight = MutableStateFlow<Map<WorkKey, Deferred<String>>>(emptyMap())
 
     /** The works being asked of the server now, before their downloads are listed. */
-    val asking: Flow<Set<String>> = combine(server, inFlight) { current, pending ->
-        pending.keys.workIds(current)
+    fun askingFor(connection: ServerConnection): Flow<Set<String>> = combine(server, inFlight) { current, pending ->
+        if (current == null || current.connection !== connection) emptySet() else pending.keys.workIds(current)
     }.distinctUntilChanged()
 
-    private fun Set<WorkKey>.workIds(server: DownloadServer?): Set<String> =
-        filter { it.server == server }.mapTo(mutableSetOf()) { it.workId }
+    private fun Set<WorkKey>.workIds(server: DownloadServer): Set<String> =
+        filter { it.serverId == server.connection.serverId && it.accountId == server.accountId }.mapTo(mutableSetOf()) { it.workId }
 
-    /** The episode picker only needs IDs. Reread when a request leaves [asking] so its new row is already visible. */
+    /** The episode picker only needs IDs. Reread when a request leaves [askingFor] so its new row is already visible. */
     fun requestedWorks(s: DownloadServer): Flow<Set<String>> =
         combine(store.q.downloadedWorkIds(s.connection.serverId, s.accountId).asFlow(), inFlight) { query, pending ->
             pending.keys.workIds(s) + query.executeAsList()
@@ -78,7 +79,7 @@ internal class DownloadRequests(
      */
     suspend fun download(request: DownloadRequest): String {
         val s = attached()
-        val work = WorkKey(s, request.workId)
+        val work = WorkKey(s.connection.serverId, s.accountId, request.workId)
         val mine = CompletableDeferred<String>()
         val pending = store.lock.withLock {
             val asked = inFlight.value[work]
