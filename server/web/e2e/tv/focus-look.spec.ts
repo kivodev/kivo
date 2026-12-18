@@ -287,7 +287,7 @@ test("a setting's whole row takes focus and lights up, and Down goes to the next
   await expectFocus(page, { name: /Play next episode automatically/ });
   await expect.poll(async () => (await styleOf(focused(page), "background-color"))["background-color"]).toBe(white);
   await press(page, "ArrowDown");
-  await expectFocus(page, { name: /Remember choices per show/ });
+  await expectFocus(page, { name: /Remember audio and subtitles/ });
   expect((await focusOf(page)).key).toMatch(/^setting:/);
 });
 

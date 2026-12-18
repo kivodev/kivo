@@ -61,7 +61,7 @@ class KnownTest {
         val known = Known()
         val photo = ImageRef("i1")
         val cover = ImageRef("i2")
-        known.read(SearchResults(emptyList(), listOf(PersonSummary("p1", "Ann Leckie", "author", 3, photo)), emptyList()))
+        known.read(SearchResults(emptyList(), emptyList(), listOf(PersonSummary("p1", "Ann Leckie", "author", 3, photo)), emptyList()))
         val book = BookInfo(
             listOf(PersonRef("p1", "Ann Leckie")),
             listOf(PersonRef("p2", "Adjoa Andoh")),
@@ -101,7 +101,7 @@ class KnownTest {
     fun searchsCollectionsAreKnownByTheirCards() {
         val known = Known()
         val dune = CollectionSummary("c1", "Dune Collection", 2, WorkImages(poster = ImageRef("i1")), CollectionSource.Provider)
-        known.read(SearchResults(emptyList(), emptyList(), listOf(dune)))
+        known.read(SearchResults(emptyList(), emptyList(), emptyList(), listOf(dune)))
         assertEquals(dune, known.collectionCard("c1"))
     }
 

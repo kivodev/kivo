@@ -5,7 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"slices"
 	"strings"
+	"sync"
 
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/store"
@@ -24,21 +26,34 @@ import (
 // matched only by their people. Within each rank the most voted come first,
 // then by title. Only the page's rows are made into summaries.
 var searchWorks = stmt("SearchWorks", `
-SELECT `+summaryColumns+`
-FROM (
-  SELECT w.id, w.community_votes AS votes, w.sort_title,
+WITH matches AS MATERIALIZED (
+  SELECT w.id, w.kind, coalesce(w.community_votes, 0) AS votes, w.sort_title,
     match_rank(work_fts, w.title, @key) AS rank
   FROM work_fts
   JOIN work w ON w.rid = work_fts.rowid
   WHERE work_fts MATCH @match
-    AND w.kind IN ('movie', 'series', 'episode', 'video', 'book')
+    AND w.kind NOT IN ('season', 'extra')
+    AND (@kind = '' OR w.kind = @kind)
     AND `+visible+`
-  ORDER BY rank, coalesce(w.community_votes, 0) DESC, w.sort_title, w.id
-  LIMIT @limit
-) m
+)
+SELECT `+summaryColumns+`, m.rank
+FROM (`+workPreviews()+`) m
 JOIN work w ON w.id = m.id
 LEFT JOIN user_state us ON us.user_id = @user AND us.work_id = w.id
-ORDER BY m.rank, coalesce(m.votes, 0) DESC, m.sort_title, w.id`)
+ORDER BY m.rank, m.votes DESC, m.sort_title, m.id`)
+
+// Each small top-N sort reads the same ranked matches. Numbering every
+// row in a window would sort the entire library on a one-letter search.
+func workPreviews() string {
+	var queries []string
+	for _, kind := range []string{"movie", "series", "episode", "video", "book"} {
+		queries = append(queries, `SELECT * FROM (
+   SELECT * FROM matches WHERE kind = '`+kind+`'
+   ORDER BY rank, votes DESC, sort_title, id LIMIT @limit OFFSET @offset
+ )`)
+	}
+	return strings.Join(queries, " UNION ALL ")
+}
 
 // creditedOn selects a person p's credits on works the Viewer sees, leaving
 // out extras.
@@ -61,7 +76,7 @@ var searchPeople = stmt("SearchPeople", `
 SELECT p.id, p.name, `+photoColumns+`,
   coalesce((SELECT c.role `+creditedOn+`
     GROUP BY c.role ORDER BY count(DISTINCT w.root_id) DESC, c.role LIMIT 1), ''),
-  (SELECT count(DISTINCT w.root_id) `+creditedOn+`)
+  (SELECT count(DISTINCT w.root_id) `+creditedOn+`), m.rank
 FROM (
   SELECT p.id, match_rank(person_fts, p.name, @key) AS rank,
     (SELECT count(*) FROM credit c WHERE c.person_id = p.id) AS credits
@@ -74,7 +89,7 @@ FROM (
 JOIN person p ON p.id = m.id
 LEFT JOIN image i ON i.person_id = p.id AND i.kind = 'photo'
 WHERE EXISTS (SELECT 1 `+creditedOn+`)
-LIMIT @limit`)
+LIMIT @limit OFFSET @offset`)
 
 // searchCollections lists the collections whose names have every word of
 // the query and that hold a work the Viewer sees, best first. They rank by
@@ -82,7 +97,7 @@ LIMIT @limit`)
 // comes with how many of its works the Viewer sees. Like SearchPeople, it
 // ranks the candidates first and filters them after.
 var searchCollections = stmt("SearchCollections", `
-SELECT `+collectionColumns+`, (`+seenInCollection+`) AS items
+SELECT `+collectionColumns+`, (`+seenInCollection+`) AS items, m.rank
 FROM (
   SELECT c.id, match_rank(collection_fts, c.name, @key) AS rank
   FROM collection_fts
@@ -93,7 +108,7 @@ FROM (
 ) m
 JOIN collection c ON c.id = m.id
 WHERE (`+seenInCollection+`) > 0
-LIMIT @limit`)
+LIMIT @limit OFFSET @offset`)
 
 // Search result limits: the default when a request asks for none, and the
 // most a request may ask for.
@@ -108,6 +123,7 @@ type Results struct {
 	Works       []WorkSummary
 	People      []PersonMatch
 	Collections []Collection
+	Sections    []SearchSection
 }
 
 // PersonMatch is a person that search found. Role is the person's most
@@ -121,74 +137,158 @@ type PersonMatch struct {
 	Roots int
 }
 
-// Search finds the movies, series, episodes, videos and books, the people
-// and the collections that have every word of q. It returns at most limit
-// of each, or 20 when limit is zero.
-//
-// Words are runs of letters and digits, compared without case or
-// diacritics. The last word is a prefix, because q is still being typed.
-//
-// Works rank by their title first. A title that is the query ranks highest,
-// then one that starts with it, then one that holds it as a phrase, then
-// one that holds its words, ignoring a leading article. Works matched by
-// alternative titles come next, then works matched by the people credited
-// on them. Ties go to the most voted. People rank by their name the same
-// way, then by credits. Collections rank by their name the same way. A
-// collection is found only when the Viewer sees one of its works.
-func (s *Service) Search(ctx context.Context, v users.Viewer, q string, limit int) (Results, error) {
-	vw := viewerOf(v)
-	switch {
-	case limit == 0:
-		limit = defaultSearchLimit
-	case limit < 0 || limit > maxSearchLimit:
-		return Results{}, invalid("limit", "outOfRange", fmt.Sprintf("limit %d", limit))
+// SearchOptions pages one kind, or previews each kind independently.
+type SearchOptions struct {
+	Kind          string
+	Offset, Limit int
+}
+
+// SearchSection describes one nonempty group in display order.
+type SearchSection struct {
+	Kind    string
+	HasMore bool
+	rank    int
+	count   int
+}
+
+// Equal match quality has a predictable order across different kinds.
+// Popularity measures are only comparable within a kind.
+var searchKinds = []string{"movie", "series", "person", "collection", "book", "video", "episode"}
+
+func (opt SearchOptions) validate() error {
+	if opt.Kind != "" && !slices.Contains(searchKinds, opt.Kind) {
+		return invalid("kind", "invalid", "unknown search kind")
 	}
+	if opt.Offset < 0 || opt.Offset != 0 && opt.Kind == "" {
+		return invalid("offset", "outOfRange", "offset requires a single kind")
+	}
+	if opt.Limit < 1 || opt.Limit > maxSearchLimit {
+		return invalid("limit", "outOfRange", fmt.Sprintf("limit %d", opt.Limit))
+	}
+	return nil
+}
+
+// Search ranks the visible matches once, keeping an extra hit in each
+// category to decide whether to offer another page.
+func (s *Service) Search(ctx context.Context, v users.Viewer, q string, opt SearchOptions) (Results, error) {
+	opt.Limit = cmp.Or(opt.Limit, defaultSearchLimit)
+	if err := opt.validate(); err != nil {
+		return Results{}, err
+	}
+	limit := opt.Limit
 	out := Results{Works: []WorkSummary{}, People: []PersonMatch{}, Collections: []Collection{}}
 	words := store.SearchWords(q)
 	if len(words) == 0 {
 		return out, nil
 	}
-	args := vw.args(sql.Named("match", matchQuery(words)), sql.Named("key", store.SearchKey(q)), sql.Named("limit", limit))
-	// Works and people are read at once, each on its own connection.
+	vw := viewerOf(v)
+	args := vw.args(sql.Named("match", matchQuery(words)), sql.Named("key", store.SearchKey(q)), sql.Named("limit", limit+1), sql.Named("offset", opt.Offset))
+	// People and works can both have many matches for a short prefix.
+	// Read them concurrently on separate connections. Each writes only
+	// its own sections, and the map itself is read-only once populated.
+	sections := make(map[string]*SearchSection, len(searchKinds))
+	for _, kind := range searchKinds {
+		sections[kind] = &SearchSection{Kind: kind}
+	}
 	var peopleErr error
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		peopleErr = s.db.Read(ctx, func(tx *sql.Tx) error {
-			people, err := rowsOf(ctx, tx, searchPeople, args, func(r scanner, p *PersonMatch) error {
-				var ph photo
-				err := r.Scan(append(append([]any{&p.ID, &p.Name}, ph.dest()...), &p.Role, &p.Roots)...)
-				p.Photo = ph.image()
-				return err
+	var peopleDone sync.WaitGroup
+	if opt.Kind == "" || opt.Kind == "person" {
+		peopleDone.Go(func() {
+			peopleErr = s.db.Read(ctx, func(tx *sql.Tx) error {
+				return each(ctx, tx, searchPeople, args, func(r scanner) error {
+					return out.readPerson(r, sections["person"], limit)
+				})
 			})
-			if people != nil {
-				out.People = people
-			}
-			return err
 		})
-	}()
-	err := s.db.Read(ctx, func(tx *sql.Tx) error {
-		var err error
-		if out.Works, err = summaries(ctx, tx, searchWorks, args); err != nil {
-			return err
+	}
+	var err error
+	if opt.Kind != "person" {
+		err = s.db.Read(ctx, func(tx *sql.Tx) error { return out.readCatalog(ctx, tx, vw, args, opt, sections) })
+	}
+	peopleDone.Wait()
+	if err := cmp.Or(err, peopleErr); err != nil {
+		return Results{}, err
+	}
+	for _, kind := range searchKinds {
+		if section := sections[kind]; section.count > 0 {
+			out.Sections = append(out.Sections, *section)
 		}
-		colls, err := rowsOf(ctx, tx, searchCollections, args, scanCollection)
+	}
+	slices.SortStableFunc(out.Sections, func(a, b SearchSection) int { return cmp.Compare(a.rank, b.rank) })
+	return out, nil
+}
+
+func (out *Results) readCatalog(ctx context.Context, tx *sql.Tx, vw viewer, args []any, opt SearchOptions, sections map[string]*SearchSection) error {
+	if opt.Kind != "collection" {
+		err := each(ctx, tx, searchWorks, append(args, sql.Named("kind", opt.Kind)), func(r scanner) error {
+			return out.readWork(r, sections, opt.Limit)
+		})
 		if err != nil {
 			return err
-		}
-		if colls != nil {
-			out.Collections = colls
 		}
 		if err := decorate(ctx, tx, vw, out.Works); err != nil {
 			return err
 		}
-		return withCollectionImages(ctx, tx, vw, out.Collections)
-	})
-	<-done
-	if err := cmp.Or(err, peopleErr); err != nil {
-		return Results{}, err
 	}
-	return out, nil
+	if opt.Kind == "" || opt.Kind == "collection" {
+		err := each(ctx, tx, searchCollections, args, func(r scanner) error {
+			return out.readCollection(r, sections["collection"], opt.Limit)
+		})
+		if err != nil {
+			return err
+		}
+		return withCollectionImages(ctx, tx, vw, out.Collections)
+	}
+	return nil
+}
+
+// The first visible hit sets the section's rank. The extra hit only
+// signals another page and never goes into the returned summaries.
+func (s *SearchSection) take(rank, limit int) bool {
+	if s.count == 0 {
+		s.rank = rank
+	}
+	s.count++
+	s.HasMore = s.count > limit
+	return !s.HasMore
+}
+
+func (out *Results) readPerson(r scanner, section *SearchSection, limit int) error {
+	var rank int
+	var p PersonMatch
+	var ph photo
+	if err := r.Scan(append(append([]any{&p.ID, &p.Name}, ph.dest()...), &p.Role, &p.Roots, &rank)...); err != nil {
+		return err
+	}
+	if section.take(rank, limit) {
+		p.Photo = ph.image()
+		out.People = append(out.People, p)
+	}
+	return nil
+}
+
+func (out *Results) readWork(r scanner, sections map[string]*SearchSection, limit int) error {
+	var rank int
+	work, err := scanSummary(r, &rank)
+	if err != nil {
+		return err
+	}
+	if sections[string(work.Kind)].take(rank, limit) {
+		out.Works = append(out.Works, work)
+	}
+	return nil
+}
+
+func (out *Results) readCollection(r scanner, section *SearchSection, limit int) error {
+	var c Collection
+	var rank int
+	if err := r.Scan(&c.ID, &c.Name, &c.Source, &c.Items, &rank); err != nil {
+		return err
+	}
+	if section.take(rank, limit) {
+		out.Collections = append(out.Collections, c)
+	}
+	return nil
 }
 
 // matchQuery makes words into an FTS5 query that requires all of them, with

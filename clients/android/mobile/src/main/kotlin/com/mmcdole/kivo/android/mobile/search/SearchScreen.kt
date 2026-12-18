@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.android.mobile.search
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -59,20 +60,21 @@ import com.mmcdole.kivo.android.mobile.ui.CardShape
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
-import watch.kivo.player.api.models.SearchResults
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.Alignment
 import watch.kivo.player.core.session.SearchCategory
 import watch.kivo.player.core.session.SearchRow
 import watch.kivo.player.api.models.WorkKind
-import watch.kivo.player.api.models.WorkSummary
 
 /**
- * Search: the field, then People, the works by kind and Collections, each
+ * Search: the field, then each matching section in server order, each
  * a row; the last results stay, dimmed, while the next search runs.
  */
 @Composable
 fun SearchScreen(session: ServerSession, nav: MobileNav) {
     val model = viewModel { SearchViewModel(session.session, session.lastSearch) }
     val state by model.state.collectAsStateWithLifecycle()
+    BackHandler(enabled = state.category != null) { model.search.showPreview() }
     LaunchedEffect(state.query) { session.lastSearch = state.query }
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
@@ -97,13 +99,24 @@ fun SearchScreen(session: ServerSession, nav: MobileNav) {
         val problem = answer?.problem
         when {
             state.query.isBlank() -> Message(stringResource(R.string.mobile_search_empty), null)
-            problem != null -> Failed(problem, stringResource(R.string.mobile_search_failed), model.serverName, model::retry)
+            problem != null && results == null -> Failed(problem, stringResource(R.string.mobile_search_failed), model.serverName, model::retry)
             results == null -> Unit
-            results.works.isEmpty() && results.people.isEmpty() && results.collections.isEmpty() -> Message(stringResource(R.string.mobile_no_results, answer.query), null) {
+            answer.rows.isEmpty() -> Message(stringResource(R.string.mobile_no_results, answer.query), null) {
                 TextButton(onClick = { model.setQuery("") }) { Text(stringResource(R.string.mobile_clear_search)) }
             }
             else -> WorkMenuHost({ action, menu -> nav.handle(action, menu, model.workActions) }) { openMenu ->
-                Results(results, answer.rows, nav, openMenu, Modifier.alpha(if (state.searching) 0.5f else 1f))
+                Results(answer.rows, nav, openMenu, Modifier.alpha(if (state.searching) 0.5f else 1f)) { row ->
+                    if (row.hasMore) {
+                        val label = when {
+                            problem != null -> R.string.mobile_retry
+                            state.category != null -> R.string.mobile_more
+                            else -> R.string.mobile_see_all
+                        }
+                        TextButton(enabled = !state.searching, onClick = {
+                            if (problem != null) model.retry() else model.search.showAll(row.category)
+                        }) { Text(stringResource(label)) }
+                    }
+                }
             }
         }
     }
@@ -111,38 +124,36 @@ fun SearchScreen(session: ServerSession, nav: MobileNav) {
 }
 
 @Composable
-private fun Results(results: SearchResults, rows: List<SearchRow>, nav: MobileNav, openMenu: (WorkMenu) -> Unit, modifier: Modifier) {
+private fun Results(rows: List<SearchRow>, nav: MobileNav, openMenu: (WorkMenu) -> Unit, modifier: Modifier, action: @Composable (SearchRow) -> Unit) {
     LazyColumn(modifier.fillMaxSize().testTag("results"), contentPadding = PaddingValues(bottom = space(8))) {
-        if (results.people.isNotEmpty()) {
-            item(key = "people") {
-                Section(stringResource(R.string.mobile_people)) {
-                    items(results.people, key = { it.id }) { person ->
-                        NamedCard(
-                            person.name,
-                            "${roleName(person.role)} · ${pluralStringResource(R.plurals.mobile_count_titles, person.workCount, person.workCount)}",
-                            person.photo,
-                            88.dp,
-                            round = true,
-                            { nav.open(PersonRoute(person.id)) },
-                        )
-                    }
-                }
-            }
-        }
         items(rows, key = { it.category }) { row ->
             val title = when (row.category) {
+                SearchCategory.People -> R.string.mobile_people
+                SearchCategory.Collections -> R.string.mobile_collections
                 SearchCategory.Movies -> R.string.mobile_movies
                 SearchCategory.Shows -> R.string.mobile_shows
                 SearchCategory.Episodes -> R.string.mobile_episodes
                 SearchCategory.Videos -> R.string.mobile_other_videos
                 SearchCategory.Books -> R.string.mobile_books
             }
-            WorksSection(stringResource(title), row.works, nav, openMenu)
-        }
-        if (results.collections.isNotEmpty()) {
-            item(key = "collections") {
-                Section(stringResource(R.string.mobile_collections)) {
-                    items(results.collections, key = { it.id }) { c -> CollectionCard(c, rowCardWidth(CardShape.Poster), { nav.open(CollectionRoute(c.id)) }) }
+            Section(stringResource(title), { action(row) }) {
+                items(row.people, key = { it.id }) { person ->
+                    NamedCard(
+                        person.name,
+                        "${roleName(person.role)} · ${pluralStringResource(R.plurals.mobile_count_titles, person.workCount, person.workCount)}",
+                        person.photo,
+                        88.dp,
+                        round = true,
+                        { nav.open(PersonRoute(person.id)) },
+                    )
+                }
+                items(row.works, key = { it.id }) { work ->
+                    val shape = shapeOf(work)
+                    val year = if (work.kind == WorkKind.Movie || work.kind == WorkKind.Series) work.year?.toString() else null
+                    WorkCard(work, shape, if (shape == CardShape.Landscape) 168.dp else 96.dp, { nav.openWork(work) }, { openMenu(WorkMenu(work)) }, detail = year)
+                }
+                items(row.collections, key = { it.id }) { c ->
+                    CollectionCard(c, rowCardWidth(CardShape.Poster), { nav.open(CollectionRoute(c.id)) })
                 }
             }
         }
@@ -150,20 +161,12 @@ private fun Results(results: SearchResults, rows: List<SearchRow>, nav: MobileNa
 }
 
 @Composable
-private fun WorksSection(title: String, works: List<WorkSummary>, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
-    Section(title) {
-        items(works, key = { it.id }) { work ->
-            val shape = shapeOf(work)
-            val year = if (work.kind == WorkKind.Movie || work.kind == WorkKind.Series) work.year?.toString() else null
-            WorkCard(work, shape, if (shape == CardShape.Landscape) 168.dp else 96.dp, { nav.openWork(work) }, { openMenu(WorkMenu(work)) }, detail = year)
-        }
-    }
-}
-
-@Composable
-private fun Section(title: String, content: LazyListScope.() -> Unit) {
+private fun Section(title: String, action: @Composable () -> Unit, content: LazyListScope.() -> Unit) {
     Column(Modifier.padding(top = space(4))) {
-        Text(title, Modifier.padding(horizontal = space(4), vertical = space(2)), style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth().padding(horizontal = space(4)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, Modifier.padding(vertical = space(2)), style = MaterialTheme.typography.titleMedium)
+            action()
+        }
         LazyRow(contentPadding = PaddingValues(horizontal = space(4)), horizontalArrangement = Arrangement.spacedBy(12.dp), content = content)
     }
 }

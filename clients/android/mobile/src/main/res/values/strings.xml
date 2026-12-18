@@ -577,4 +577,5 @@
     <string name="mobile_reset_home">Reset Home</string>
     <string name="mobile_move_up">Move up</string>
     <string name="mobile_move_down">Move down</string>
+    <string name="mobile_see_all">See all</string>
 </resources>

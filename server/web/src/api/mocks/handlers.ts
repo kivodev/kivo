@@ -12,6 +12,7 @@ import type {
   PlayTrack,
   Problem,
   Rule,
+  SearchKind,
   WorkDetail,
   WorkList,
   WorkQuery,
@@ -621,9 +622,28 @@ export function createHandlers(api: MockApi) {
       const artwork = api.artwork[0];
       return artwork ? response(201).json(artwork) : notFound();
     }),
-    http.get("/api/v1/search", ({ response }) =>
-      response(200).json({ works: api.search, people: api.searchPeople, collections: api.searchCollections }),
-    ),
+    http.get("/api/v1/search", ({ query, response }) => {
+      const requested = query.get("kind");
+      const offset = Number(query.get("offset") ?? 0);
+      const limit = Number(query.get("limit") ?? 20);
+      const sections: { kind: SearchKind; hasMore: boolean }[] = [];
+      function page<T>(kind: SearchKind, matches: T[]) {
+        if ((requested && requested !== kind) || matches.length <= offset) return [];
+        sections.push({ kind, hasMore: matches.length > offset + limit });
+        return matches.slice(offset, offset + limit);
+      }
+      const people = page("person", api.searchPeople);
+      const works = Array.from(new Set(api.search.map((w) => w.kind)))
+        .filter((k) => k !== "extra" && k !== "season")
+        .flatMap((kind) =>
+          page(
+            kind,
+            api.search.filter((w) => w.kind === kind),
+          ),
+        );
+      const collections = page("collection", api.searchCollections);
+      return response(200).json({ sections, works, people, collections });
+    }),
 
     http.get("/api/v1/works/{id}/files", ({ params, response }) =>
       response(200).json({ items: api.files[params.id] ?? [] }),

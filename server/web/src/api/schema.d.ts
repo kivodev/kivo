@@ -1727,13 +1727,13 @@ export interface paths {
          *     come best first: a title that is the query (a leading "The", "A" or
          *     "An" ignored), then one starting with it, one holding it as a
          *     phrase, one holding its words, then alternative titles, then people
-         *     only; within each, the most voted first. Clients group them by
-         *     kind. People match by name, ranked the same way, then by credits,
-         *     and collections by name, ranked the same way; a collection is found
-         *     when the profile sees one of its root works. There's no fuzzy matching,
-         *     and text without spaces between words, such as Japanese, matches
-         *     only from its start. `limit` applies to works, people and
-         *     collections each.
+         *     only. People and collections match by name. Sections are ordered by
+         *     their strongest visible match. Equal ranks prefer movie, series,
+         *     person, collection, book, video, then episode. Within a section,
+         *     ties use community votes for works, credit count for people, then name.
+         *     The limit applies independently to each section (default 20, maximum
+         *     100). To browse a full section, pass its kind and page with offset.
+         *     Text without spaces between words matches only from its start.
          */
         get: operations["searchCatalog"];
         put?: never;
@@ -4045,7 +4045,16 @@ export interface components {
             /** @description Detail only. `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. */
             releaseDate?: string;
         };
+        /** @enum {string} */
+        SearchKind: "movie" | "series" | "person" | "collection" | "book" | "video" | "episode";
+        SearchSection: {
+            kind: components["schemas"]["SearchKind"];
+            /** @description Another page is available for this kind. */
+            hasMore: boolean;
+        };
         SearchResults: {
+            /** @description Nonempty sections in relevance order. A section selects people, collections or works of its kind. */
+            sections: components["schemas"]["SearchSection"][];
             /** @description Works, best first. */
             works: components["schemas"]["WorkSummary"][];
             /** @description People credited on a work the profile sees, best first. */
@@ -8473,6 +8482,10 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                /** @description Return only this section. */
+                kind?: components["schemas"]["SearchKind"];
+                /** @description How many items to skip from the start. */
+                offset?: components["parameters"]["Offset"];
                 /** @description Page size. The default and the most a page holds depend on the listing. */
                 limit?: components["parameters"]["Limit"];
             };
@@ -8482,7 +8495,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Matching works and people. */
+            /** @description Matching works, people and collections. */
             200: {
                 headers: {
                     [name: string]: unknown;

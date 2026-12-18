@@ -70,12 +70,12 @@ func TestBudgets(t *testing.T) {
 		}},
 		budgetCase{"movie detail", browseBudget, true, func() error { _, err := q.Detail(ctx, v, id.ID([]byte("m000000000020000"))); return err }},
 		budgetCase{"series detail", browseBudget, true, func() error { _, err := q.Detail(ctx, v, id.ID([]byte("s000000000000200"))); return err }},
-		budgetCase{"search", searchBudget, true, func() error { _, err := q.Search(ctx, v, "movie 123", 0); return err }},
-		budgetCase{"search, a person", searchBudget, true, func() error { _, err := q.Search(ctx, v, "mary actor 123", 0); return err }},
+		budgetCase{"search", searchBudget, true, func() error { _, err := q.Search(ctx, v, "movie 123", query.SearchOptions{}); return err }},
+		budgetCase{"search, a person", searchBudget, true, func() error { _, err := q.Search(ctx, v, "mary actor 123", query.SearchOptions{}); return err }},
 		// Every movie and every person has "the" and a word starting with
 		// "m", so this query has the most matches a query can have.
-		budgetCase{"search, a word in every title", searchBudget, true, func() error { _, err := q.Search(ctx, v, "the", 0); return err }},
-		budgetCase{"search, one letter", searchBudget, true, func() error { _, err := q.Search(ctx, v, "m", 0); return err }},
+		budgetCase{"search, a word in every title", searchBudget, true, func() error { _, err := q.Search(ctx, v, "the", query.SearchOptions{}); return err }},
+		budgetCase{"search, one letter", searchBudget, true, func() error { _, err := q.Search(ctx, v, "m", query.SearchOptions{}); return err }},
 	)
 	timeBudgets(t, tests, false)
 	// A smart list's first page reads every work of its kinds in the

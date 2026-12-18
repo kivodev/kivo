@@ -1804,6 +1804,7 @@ msgstr "Now Playing: {0}"
 #: src/features/admin/OverviewScreen.tsx
 #: src/features/home/HomeScreen.tsx
 #: src/features/lists/ListsScreen.tsx
+#: src/features/search/SearchScreen.tsx
 msgid "See all"
 msgstr "See all"
 
@@ -2338,6 +2339,7 @@ msgstr "Certification country"
 #: src/features/auth/UpdateScreen.tsx
 #: src/features/player/cast/CastRemote.tsx
 #: src/features/player/PlayerError.tsx
+#: src/features/search/SearchScreen.tsx
 msgid "Try again"
 msgstr "Try again"
 
@@ -2583,6 +2585,10 @@ msgstr "Play from beginning"
 #: src/features/admin/TasksScreen.tsx
 msgid "Preview thumbnails at once"
 msgstr "Preview thumbnails at once"
+
+#: src/features/search/SearchScreen.tsx
+msgid "All results"
+msgstr "All results"
 
 #: src/features/admin/PlayCards.tsx
 msgid "Can't play {codec}"
@@ -4330,6 +4336,10 @@ msgstr "Mark {cascadeCount} episodes as watched?"
 #: src/features/detail/PersonScreen.tsx
 msgid "{written, plural, one {# book} other {# books}}"
 msgstr "{written, plural, one {# book} other {# books}}"
+
+#: src/features/search/SearchScreen.tsx
+msgid "Load more"
+msgstr "Load more"
 
 #: src/features/player/cast/CastButton.tsx
 #: src/features/player/cast/CastRemote.tsx

@@ -28,27 +28,32 @@
   "search Bl": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "search Toy": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "search blade": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "search weir": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "search zendaya": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "series bookSeries:The Expanse": "error: not found",
   "series library:Audiobooks": "error: not found"

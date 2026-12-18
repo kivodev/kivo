@@ -104,7 +104,7 @@ func (h *household) render(t *testing.T, v users.Viewer) []byte {
 		record("detail "+h.names[work], d, err)
 	}
 	for _, q := range []string{"blade", "Toy", "zendaya", "Bl", "weir"} {
-		r, err := h.q.Search(ctx, v, q, 0)
+		r, err := h.q.Search(ctx, v, q, query.SearchOptions{})
 		record("search "+q, r, err)
 	}
 	b, err := json.MarshalIndent(out, "", "  ")
@@ -158,7 +158,7 @@ func TestNoGrantsSeesNothing(t *testing.T) {
 				t.Errorf("Home = %+v, %v", home, err)
 			}
 			for _, q := range []string{"blade", "Bl"} {
-				if r, err := h.q.Search(ctx, v, q, 0); err != nil || len(r.Works)+len(r.People) != 0 {
+				if r, err := h.q.Search(ctx, v, q, query.SearchOptions{}); err != nil || len(r.Works)+len(r.People) != 0 {
 					t.Errorf("Search(%q) = %v, %v", q, r, err)
 				}
 			}
