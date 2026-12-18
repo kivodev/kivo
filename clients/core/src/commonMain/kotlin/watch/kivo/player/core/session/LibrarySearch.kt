@@ -27,6 +27,7 @@ class LibrarySearch internal constructor(
         val immediate: Boolean,
         val category: SearchCategory? = null,
         val previous: SearchResults? = null,
+        val offset: Int = 0,
     )
     private val requests = MutableStateFlow(Request(initial, immediate))
     private var preview: SearchAnswer? = null
@@ -39,7 +40,7 @@ class LibrarySearch internal constructor(
 
     fun retry() {
         val r = requests.value
-        requests.value = Request(r.text, true, r.category, r.previous)
+        requests.value = Request(r.text, true, r.category, r.previous, r.offset)
     }
 
     /** Keep the first cards in place. Only fetch the remainder of this kind. */
@@ -48,7 +49,8 @@ class LibrarySearch internal constructor(
         val current = requests.value
         if (completed !== current || current.text.trim() != answer.query) return
         val row = answer.rows.firstOrNull { it.category == category && it.hasMore } ?: return
-        requests.value = Request(current.text, true, category, row.items)
+        val offset = if (current.category == null) row.items.size else answer.nextOffset
+        requests.value = Request(current.text, true, category, row.items, offset)
     }
 
     fun showPreview() {
@@ -79,8 +81,8 @@ class LibrarySearch internal constructor(
         val shown = previous?.let { SearchAnswer(query, it) } ?: last
         emit(SearchState(text, shown, searching = true, category = category))
         val answer = try {
-            val page = lookup(query, category?.kind, previous?.size ?: 0)
-            SearchAnswer(query, previous?.append(page) ?: page)
+            val page = lookup(query, category?.kind, request.offset)
+            SearchAnswer(query, previous?.append(page) ?: page, nextOffset = request.offset + page.size)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -102,7 +104,13 @@ data class SearchState(
 )
 
 /** The trimmed query belongs to the displayed results, even while the field changes. */
-class SearchAnswer internal constructor(val query: String, val results: SearchResults? = null, val problem: RequestProblem? = null) {
+class SearchAnswer internal constructor(
+    val query: String,
+    val results: SearchResults? = null,
+    val problem: RequestProblem? = null,
+    // A scan can move a match across a page boundary. Count server rows before deduplication.
+    internal val nextOffset: Int = 0,
+) {
     val rows: List<SearchRow> = results?.rows().orEmpty()
 }
 
