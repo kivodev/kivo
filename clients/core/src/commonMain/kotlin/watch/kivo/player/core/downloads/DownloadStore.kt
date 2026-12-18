@@ -3,6 +3,7 @@ package watch.kivo.player.core.downloads
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.server.imagePath
 import watch.kivo.player.core.kivoJson
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
@@ -13,10 +14,15 @@ import watch.kivo.player.core.downloads.db.Download_file as FileRow
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 
 /** The row and file writes shared by incoming plans and new requests.
- * Transfers and availability checks use the same lock for their writes.
+ * Transfers use the same lock for their writes.
  */
-internal class DownloadStore(val q: DownloadsQueries, val lock: Mutex, private val now: () -> Long) {
-    fun row(id: String): Row? = q.download(id).executeAsOneOrNull()
+internal class DownloadStore(
+    val q: DownloadsQueries,
+    val lock: Mutex,
+    private val now: () -> Long,
+    private val server: StateFlow<DownloadServer?>,
+) {
+    fun row(id: String): Row? = q.download(id).executeAsOneOrNull()?.takeIf { server.value?.owns(it) == true }
 
     /** Keep a download that appeared while the server was preparing its answer. */
     suspend fun insert(
@@ -27,7 +33,7 @@ internal class DownloadStore(val q: DownloadsQueries, val lock: Mutex, private v
         work: WorkDetail,
         created: ServerDownload,
     ): Row? = lock.withLock {
-        val existing = q.downloadByWork(serverId, work.id).executeAsOneOrNull()
+        val existing = q.downloadByWork(serverId, user, work.id).executeAsOneOrNull()
         if (existing != null) return@withLock existing
         val episode = work.episode
         q.transaction {

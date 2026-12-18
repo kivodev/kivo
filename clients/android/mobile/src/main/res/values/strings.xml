@@ -454,10 +454,6 @@
         <item quantity="one">%1$,d episode · %2$s</item>
         <item quantity="other">%1$,d episodes · %2$s</item>
     </plurals>
-    <plurals name="mobile_downloads_removed">
-        <item quantity="one">%1$,d download removed: no longer available.</item>
-        <item quantity="other">%1$,d downloads removed: no longer available.</item>
-    </plurals>
     <plurals name="mobile_delete_episodes">
         <item quantity="one">Delete %1$,d episode (%2$s)?</item>
         <item quantity="other">Delete %1$,d episodes (%2$s)?</item>
@@ -511,6 +507,7 @@
     <string name="mobile_settings">Settings</string>
     <string name="mobile_change_server">Change server</string>
     <string name="mobile_sign_out">Sign out</string>
+    <string name="mobile_sign_out_downloads">Downloads stay on this device. Sign back in with this account to use them.</string>
     <string name="mobile_sign_out_title">Sign out of this device?</string>
     <string name="mobile_cancel">Cancel</string>
     <string name="mobile_about">About</string>
@@ -573,9 +570,17 @@
     <string name="mobile_download_quality">Quality</string>
     <string name="mobile_cellular_downloads">Allow mobile data downloads</string>
     <string name="mobile_cellular_downloads_note">Otherwise downloads wait for Wi-Fi.</string>
-    <string name="mobile_storage_used">Storage used</string>
-    <string name="mobile_delete_all_downloads">Delete all downloads</string>
-    <string name="mobile_delete_all_downloads_title">Delete all downloads on this phone?</string>
+    <string name="mobile_download_storage">Storage</string>
+    <string name="mobile_your_downloads">Your downloads</string>
+    <string name="mobile_other_accounts">Other accounts</string>
+    <string name="mobile_available_space">Available space</string>
+    <string name="mobile_remove_mine">Remove my downloads</string>
+    <string name="mobile_remove_mine_title">Remove my downloads?</string>
+    <string name="mobile_remove_mine_detail">This removes only your downloads from this device and frees %1$s.</string>
+    <string name="mobile_clear_device">Clear all downloads on this device</string>
+    <string name="mobile_clear_all">Clear all downloads</string>
+    <string name="mobile_clear_all_title">Clear all downloads?</string>
+    <string name="mobile_clear_all_detail">This removes downloads for every account on this device and frees %1$s.</string>
     <string name="mobile_settings_home_section">Home</string>
     <string name="mobile_reset_home">Reset Home</string>
     <string name="mobile_move_up">Move up</string>

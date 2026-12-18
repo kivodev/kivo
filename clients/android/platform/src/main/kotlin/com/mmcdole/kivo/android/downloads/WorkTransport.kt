@@ -58,7 +58,7 @@ class WorkTransport(context: Context, private val folder: File) : DownloadTransp
     override fun start(request: TransferRequest) {
         val last = requests.put(request.id, request)
         // Under way with the same rule and from the same URL, it's left alone; else it goes on under this request.
-        val same = last != null && last.url == request.url && last.cellular == request.cellular
+        val same = last != null && last.url == request.url && last.authorization == request.authorization && last.cellular == request.cellular
         work.enqueueUniqueWork(
             name(request.id),
             if (same) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE,

@@ -38,8 +38,6 @@ data class DownloadsUiState(
     /** A show's page: its episodes by season and number. */
     val seasons: List<SeasonDownloads> = emptyList(),
     val storage: DownloadStorage? = null,
-    /** How many downloads the checks deleted as no longer available, until the list goes. */
-    val deleted: Int = 0,
     /** Why the last action failed, until it's seen. */
     val problem: String? = null,
 ) {
@@ -64,7 +62,7 @@ class DownloadsViewModel(private val downloads: SessionDownloads, private val se
         .mapLatest { quietly { downloads.storage() } }
         .onStart { emit(null) }
 
-    val state: StateFlow<DownloadsUiState> = combine(items, storage, downloads.deleted, problem) { items, storage, deleted, problem ->
+    val state: StateFlow<DownloadsUiState> = combine(items, storage, problem) { items, storage, problem ->
         val episodes = items.filter { it.seriesId != null }
         DownloadsUiState(
             read = true,
@@ -85,7 +83,6 @@ class DownloadsViewModel(private val downloads: SessionDownloads, private val se
                     .map { (season, list) -> SeasonDownloads(season, list) }
             },
             storage = storage,
-            deleted = deleted,
             problem = problem,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DownloadsUiState())
@@ -100,11 +97,6 @@ class DownloadsViewModel(private val downloads: SessionDownloads, private val se
 
     fun problemSeen() {
         problem.value = null
-    }
-
-    /** The list has said how many downloads the checks deleted. */
-    fun deletionsSeen() {
-        if (state.value.deleted > 0) downloads.deletionsSeen()
     }
 
     /** Runs [call], showing the problem it words, when there's one. */

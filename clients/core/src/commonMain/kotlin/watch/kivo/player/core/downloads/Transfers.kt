@@ -42,8 +42,7 @@ import kotlin.time.Duration.Companion.seconds
  *
  * What it can't settle itself it leaves to the downloads: [reread] reads
  * again from the server a download whose file may have changed there,
- * [reask] asks again for one the server forgot, [checkNow] runs the
- * availability check after a refusal, and [completed] follows a download
+ * [reask] asks again for one the server forgot, and [completed] follows a download
  * becoming whole.
  */
 internal class Transfers(
@@ -58,7 +57,6 @@ internal class Transfers(
     private val background: CoroutineContext,
     private val reread: suspend (id: String) -> Unit,
     private val reask: suspend (Row) -> Unit,
-    private val checkNow: suspend () -> Unit,
     private val completed: suspend () -> Unit,
 ) {
     private val fs = FileSystem.SYSTEM
@@ -115,7 +113,7 @@ internal class Transfers(
      */
     suspend fun restartAll() {
         val s = server.value ?: return
-        for (row in q.downloads(s.connection.serverId).executeAsList()) {
+        for (row in q.downloads(s.connection.serverId, s.accountId).executeAsList()) {
             if (row.state != DOWNLOADING && row.state != QUEUED && row.state != CONVERTING) continue
             for (f in q.files(row.id).executeAsList()) {
                 // The transport puts a file at its destination only once it's whole: one there is being checked.
@@ -136,7 +134,7 @@ internal class Transfers(
         val s = server.value ?: return
         if (s.connection.transferBase() != null) return
         val running = transport.running().toSet()
-        for (row in q.downloads(s.connection.serverId).executeAsList()) {
+        for (row in q.downloads(s.connection.serverId, s.accountId).executeAsList()) {
             for (f in q.files(row.id).executeAsList()) {
                 val id = f.transferId
                 if (id in running) transport.stop(id)
@@ -178,7 +176,7 @@ internal class Transfers(
     suspend fun pickUp() {
         val s = server.value ?: return
         val running = transport.running().toSet()
-        for (row in q.downloads(s.connection.serverId).executeAsList()) {
+        for (row in q.downloads(s.connection.serverId, s.accountId).executeAsList()) {
             if (row.state == READY || row.state == FAILED || row.state == PAUSED) continue
             for (f in q.files(row.id).executeAsList()) {
                 if (f.state == DONE || f.transferId in running || row.state != DOWNLOADING && f.role != ARTWORK) continue
@@ -190,7 +188,7 @@ internal class Transfers(
             holdUntrusted()
             return
         }
-        val rows = q.downloads(s.connection.serverId).executeAsList().filter { it.state == DOWNLOADING }
+        val rows = q.downloads(s.connection.serverId, s.accountId).executeAsList().filter { it.state == DOWNLOADING }
         val under = inOrder(rows).filter { row -> q.files(row.id).executeAsList().any { it.role != ARTWORK && it.state != DONE && it.transferId in running } }
         val held = admitting.withLock {
             val ids = rows.map { it.id }.toSet()
@@ -235,7 +233,7 @@ internal class Transfers(
     private suspend fun admit() {
         val s = server.value ?: return
         val next = admitting.withLock {
-            val rows = q.downloads(s.connection.serverId).executeAsList().filter { it.state == DOWNLOADING }
+            val rows = q.downloads(s.connection.serverId, s.accountId).executeAsList().filter { it.state == DOWNLOADING }
             val held = mutableSlots.value intersect rows.map { it.id }.toSet()
             val next = inOrder(rows).filter { it.id !in held }.take((MAX_TRANSFERS - held.size).coerceAtLeast(0))
             mutableSlots.value = held + next.map { it.id }
@@ -274,9 +272,9 @@ internal class Transfers(
     private suspend fun start(row: Row, f: FileRow) {
         val cellular = settings().cellularDownloads
         lock.withLock {
-            val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return@withLock
+            val s = server.value?.takeIf { it.owns(row) } ?: return@withLock
             val latest = row(row.id) ?: return@withLock
-            if (latest.server_id != s.connection.serverId || latest.state == PAUSED) return@withLock
+            if (!s.owns(latest) || latest.state == PAUSED) return@withLock
             if (latest.state != DOWNLOADING && (f.role != ARTWORK || (latest.state != QUEUED && latest.state != CONVERTING))) return@withLock
             val file = q.files(row.id).executeAsList().firstOrNull { it.name == f.name } ?: return@withLock
             if (file.state == DONE) return@withLock
@@ -342,9 +340,7 @@ internal class Transfers(
     /**
      * A transfer stopped. The server forgot the download (`404`): it's
      * asked for again. A range it can't satisfy: the file starts over.
-     * Refused (`401`, `403`): the availability check asks whether the user
-     * may still have it, which deletes it if not, and signs the app out if
-     * its session is gone; otherwise it starts again after a wait. With too
+     * Refused requests fail until the user retries. With too
      * little room left for the rest, the download fails for want of space,
      * keeping what arrived. Anything else, such as a dropped network or a
      * server that can't be reached, starts again after a wait, resuming
@@ -352,7 +348,7 @@ internal class Transfers(
      */
     private suspend fun failed(id: String, name: String, status: Int) {
         val row = row(id) ?: return
-        if (server.value?.connection?.serverId != row.server_id) return
+        if (server.value?.owns(row) != true) return
         if (row.state != DOWNLOADING && row.state != QUEUED && row.state != CONVERTING) return
         val f = q.files(id).executeAsList().firstOrNull { it.name == name } ?: return
         val key = f.transferId
@@ -380,8 +376,9 @@ internal class Transfers(
                 }
             }
             401, 403 -> {
-                quietly { checkNow() }
-                if (row(id) != null) later(id, name)
+                lock.withLock { q.setState(FAILED, DownloadStatus.NOT_PLAYABLE, id) }
+                halt(id)
+                release(id)
             }
             else -> later(id, name)
         }
@@ -400,6 +397,15 @@ internal class Transfers(
             retries.remove(key)
             quietly { row(id)?.let { r -> q.files(id).executeAsList().firstOrNull { it.name == name }?.let { start(r, it) } } }
         }
+    }
+
+    /** The outgoing session's credentials and notifications must not survive a switch. */
+    fun stopAll() {
+        retries.values.forEach { it.cancel() }
+        retries.clear()
+        transport.running().forEach(transport::stop)
+        mutableSlots.value = emptySet()
+        mutableLive.value = emptyMap()
     }
 
     /** Stops a download's transfers, keeping what they fetched. */

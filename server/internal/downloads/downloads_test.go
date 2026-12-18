@@ -891,24 +891,22 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 func TestAvailability(t *testing.T) {
 	f := newFixture(t, 0)
 	heat, ronin := f.Movie("Heat", "mp4", 1), f.Movie("Ronin", "mp4", 1)
-	check := func(v users.Viewer, want ...bool) {
+	check := func(v users.Viewer, work, version id.ID, want bool) {
 		t.Helper()
-		got, err := f.dl.Available(ctx, v, []KeptVersion{
-			{heat.Work, heat.Version},
-			{heat.Work, ronin.Version}, // a version of another work
-			{ronin.Work, id.New()},     // a deleted version
-		})
-		if err != nil || !slices.Equal(got, want) {
+		got, err := f.dl.available(ctx, v, work, version)
+		if err != nil || got != want {
 			t.Fatalf("available %v %v, want %v", got, err, want)
 		}
 	}
-	check(f.Viewer, true, false, false)
+	check(f.Viewer, heat.Work, heat.Version, true)
+	check(f.Viewer, heat.Work, ronin.Version, false)
+	check(f.Viewer, ronin.Work, id.New(), false)
 
 	other, _ := f.Builder.Library(catalog.Movies)
 	if err := f.Users.Update(ctx, id.ID{}, f.Caller.User, users.Change{Grants: &users.Grants{Libraries: []id.ID{other}}}); err != nil {
 		t.Fatal(err)
 	}
-	check(f.currentViewer(), false, false, false)
+	check(f.currentViewer(), heat.Work, heat.Version, false)
 	if err := f.Users.Update(ctx, id.ID{}, f.Caller.User, users.Change{Grants: &users.Grants{All: true}}); err != nil {
 		t.Fatal(err)
 	}

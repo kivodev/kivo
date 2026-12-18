@@ -3349,12 +3349,10 @@ paths:
     post:
       operationId: checkOfflineCopies
       summary: Check offline copies
-      description: |
-        For each download an app keeps, whether the user may still
-        have it: it has downloads allowed, the work is visible to it, and
-        the version still exists as one of the work's. A download that's
-        gone and one the user can't see are both unavailable, alike.
-        Answers in the order asked.
+      description: |-
+        Older clients use this to decide whether to keep local copies.
+        Every copy may be kept. Answers follow the request order and
+        confer no permission to fetch files from the server.
       tags: [downloads]
       x-kivo-access: viewer
       requestBody:

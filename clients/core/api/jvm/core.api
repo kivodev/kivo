@@ -1398,13 +1398,21 @@ public final class watch/kivo/player/core/downloads/DownloadStatus$Waiting : wat
 }
 
 public final class watch/kivo/player/core/downloads/DownloadStorage {
-	public fun <init> (JJ)V
+	public fun <init> (JJJZZ)V
+	public synthetic fun <init> (JJJZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()J
-	public final fun copy (JJ)Lwatch/kivo/player/core/downloads/DownloadStorage;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/downloads/DownloadStorage;JJILjava/lang/Object;)Lwatch/kivo/player/core/downloads/DownloadStorage;
+	public final fun component3 ()J
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun copy (JJJZZ)Lwatch/kivo/player/core/downloads/DownloadStorage;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/downloads/DownloadStorage;JJJZZILjava/lang/Object;)Lwatch/kivo/player/core/downloads/DownloadStorage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFreeBytes ()J
+	public final fun getHasDownloads ()Z
+	public final fun getHasOtherDownloads ()Z
+	public final fun getOtherBytes ()J
+	public final fun getTotalBytes ()J
 	public final fun getUsedBytes ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -2348,8 +2356,10 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public fun <init> (Lwatch/kivo/player/core/session/Device;Lio/ktor/client/engine/HttpClientEngine;)V
 	public fun <init> (Lwatch/kivo/player/core/session/Device;Lio/ktor/client/engine/HttpClientEngine;Lkotlin/coroutines/CoroutineContext;)V
 	public final fun changeServer ()V
+	public final fun clearDeviceDownloads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun compatibility (Lwatch/kivo/player/api/models/ServerInfo;)Lwatch/kivo/player/core/server/Compatibility;
 	public final fun confirmDiscovered (Ljava/lang/String;Ljava/util/List;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun downloadStorage (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getServers ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getSettings ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
@@ -2692,16 +2702,15 @@ public final class watch/kivo/player/core/session/SessionCast {
 public final class watch/kivo/player/core/session/SessionDownloads {
 	public final fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun delete (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun deletionsSeen ()V
 	public final fun download (Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun download$default (Lwatch/kivo/player/core/session/SessionDownloads;Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun downloadEpisodes (Lwatch/kivo/player/core/session/EpisodePlan;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun episodePlan (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun estimates (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAsking ()Lkotlinx/coroutines/flow/Flow;
-	public final fun getDeleted ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getItems ()Lkotlinx/coroutines/flow/Flow;
 	public final fun pause (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun removeAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resume (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun retry (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun startReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
