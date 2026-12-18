@@ -2,12 +2,12 @@ package watch.kivo.player.core.downloads
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
-import app.cash.sqldelight.coroutines.mapToOneOrNull
 import watch.kivo.player.api.check
 import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.server.ServerConnection
+import watch.kivo.player.core.downloads.db.Download as Row
 import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.quietly
@@ -40,9 +40,9 @@ import watch.kivo.player.core.downloads.db.Download_file as FileRow
 /**
  * Coordinates device downloads for the attached server.
  *
- * [DownloadRequests] deduplicates requests by server and work. [DownloadSync]
+ * [DownloadRequests] deduplicates requests by account and work. [DownloadSync]
  * reconciles remote plans with [DownloadStore] before [Transfers] schedules
- * files. [Availability] checks access when the device reconnects.
+ * files. Only explicit deletion removes a local copy.
  *
  * Pauses survive a restart. [DownloadItem] derives waiting from current
  * network conditions, settings and available transfer slots.
@@ -63,19 +63,17 @@ internal class Downloads(
 
     private val server = MutableStateFlow<DownloadServer?>(null)
 
-    private val store = DownloadStore(q, lock, now)
+    private val store = DownloadStore(q, lock, now, server)
     private val transfers = Transfers(
         q, lock, disk, transport, server, settings, scope, now, background,
         reread = { updates.reread(it) },
         reask = { updates.reask(it) },
-        checkNow = { availability.checkNow() },
         completed = { updates.forgetFetched() },
     )
-    private val outbox = ProgressOutbox(q, now)
-    private val availability = Availability(q, lock, server, outbox, scope, now, ::deleteRow)
+    private val outbox = ProgressOutbox(q, now, scope)
     private val room = Storage(q, disk, server, transfers::received)
 
-    private val updates: DownloadSync = DownloadSync(store, server, transfers, availability, now, background)
+    private val updates: DownloadSync = DownloadSync(store, server, transfers, now, background)
     private val requests = DownloadRequests(store, server, settings, room, transfers, updates, background)
 
     /** The attached server's downloads, newest first. */
@@ -85,7 +83,7 @@ internal class Downloads(
         } else {
             combine(
                 // Each row's stored JSON is read as the rows change, not on every progress tick.
-                q.downloads(s.connection.serverId).asFlow().mapToList(background)
+                q.downloads(s.connection.serverId, s.accountId).asFlow().mapToList(background)
                     .map { rows -> rows.map(::StoredDownload) }.flowOn(background),
                 q.everyFile().asFlow().mapToList(background),
                 transfers.live,
@@ -100,18 +98,15 @@ internal class Downloads(
 
     val asking = requests.asking
 
-    fun requestedWorks(serverId: String) = requests.requestedWorks(serverId)
+    val requestedWorks = server.flatMapLatest { s ->
+        if (s == null) flowOf(emptySet()) else requests.requestedWorks(s)
+    }
 
     suspend fun estimate(items: List<DownloadEstimateItem>) = requests.estimate(items)
 
     suspend fun download(request: DownloadRequest) = requests.download(request)
 
     suspend fun retry(id: String) = requests.retry(id)
-
-    /** How many downloads the last checks deleted because the user may no longer have them, until [deletionsSeen]. */
-    val deleted: Flow<Int> = server.flatMapLatest { s ->
-        if (s == null) flowOf(0) else q.serverCheck(s.connection.serverId).asFlow().mapToOneOrNull(background).map { it?.removed?.toInt() ?: 0 }
-    }
 
     /**
      * Looks after [server]'s downloads: picks up where each is, and syncs
@@ -203,8 +198,7 @@ internal class Downloads(
     /**
      * Everything that needs the server, once it's reached: where the
      * downloads it's preparing are, the transfers waiting to start again
-     * after a failure, the progress outbox, the availability check (at
-     * most hourly), and forgetting the copies of downloads the device has.
+     * after a failure, the progress outbox and remote cleanup.
      * While the app's reads get no answer from the server, it waits until
      * they do. Failures wait for the next sync.
      */
@@ -213,7 +207,6 @@ internal class Downloads(
         quietly { updates.refresh() }
         quietly { pickUp() }
         quietly { sendOutbox() }
-        quietly { availability.checkIfDue() }
         quietly { updates.forgetFetched() }
     }
 
@@ -222,10 +215,6 @@ internal class Downloads(
      * and the server forgets its copy.
      */
     suspend fun delete(id: String) {
-        deleteRow(id)
-    }
-
-    private suspend fun deleteRow(id: String): Boolean {
         val row = lock.withLock {
             val existing = store.row(id) ?: return@withLock null
             transfers.cancel(q.files(id).executeAsList())
@@ -235,12 +224,11 @@ internal class Downloads(
             }
             transfers.forget(id)
             existing
-        } ?: return false
+        } ?: return
         transfers.release(id)
         withContext(background) { fs.deleteRecursively(dir(id)) }
-        val remote = row.remote_id ?: return true
-        quietly { server.value?.takeIf { it.connection.serverId == row.server_id }?.connection?.downloads?.deleteDownload(remote)?.check() }
-        return true
+        val remote = row.remote_id ?: return
+        quietly { server.value?.takeIf { it.owns(row) }?.connection?.downloads?.deleteDownload(remote)?.check() }
     }
 
     /**
@@ -252,25 +240,13 @@ internal class Downloads(
         for (id in ids) delete(id)
     }
 
-    /** Whether the device keeps downloads of the server [serverId]. */
-    suspend fun has(serverId: String): Boolean = withContext(background) { q.hasDownloads(serverId).executeAsOneOrNull() != null }
-
-    /** Deletes every download of a server the app signed out of, with its outbox. */
-    suspend fun forget(serverId: String) {
-        delete(q.downloads(serverId).executeAsList().map { it.id })
-        lock.withLock {
-            q.clearOutbox(serverId)
-            q.forgetServer(serverId)
-        }
+    suspend fun has(connection: ServerConnection): Boolean {
+        val accountId = connection.user.value?.id ?: return false
+        return withContext(background) { q.hasDownloads(connection.serverId, accountId).executeAsOneOrNull() != null }
     }
 
     /** The space downloads take, and what's free beside them, read off the main thread. */
     suspend fun storage(): DownloadStorage = room.storage()
-
-    /** The list has said how many downloads the checks deleted. */
-    fun deletionsSeen() {
-        server.value?.let { q.deletionsSeen(it.connection.serverId) }
-    }
 
     /** From the platform's transport: how a transfer is going. Any thread. */
     fun transferred(event: TransferEvent) = transfers.transferred(event)
@@ -298,8 +274,7 @@ internal class Downloads(
      * the work, as stored here.
      *
      * Catching up with the server goes on beside it: the outbox is sent,
-     * the server's position is read and kept on the download, and the
-     * availability check runs when it's due. While the server is answering
+     * the server's position is read. While the server is answering
      * the app's reads, play waits up to [CATCH_UP_WAIT] for that, so a work
      * continued on another device resumes from there; past it, or while the
      * server doesn't answer, play starts at once and the position the server
@@ -308,11 +283,10 @@ internal class Downloads(
     suspend fun offline(id: String): OfflinePlay {
         var row = store.row(id) ?: throw NoSuchElementException("no download $id")
         check(row.state == READY) { "download $id isn't ready" }
-        val s = server.value?.takeIf { it.connection.serverId == row.server_id }
+        val s = server.value?.takeIf { it.owns(row) }
         if (s != null) {
-            val catchUp = availability.catchUp(s, row)
+            val catchUp = outbox.catchUp(s, row)
             if (!s.unreachable.value) withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
-            // The availability check catching up may have deleted it.
             row = store.row(id) ?: throw NoSuchElementException("download $id is no longer available")
         }
         val work = kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
@@ -324,19 +298,15 @@ internal class Downloads(
     /** [workId] as it was downloaded, when the attached server's download of it is ready; null otherwise. */
     suspend fun storedWork(workId: String): WorkDetail? {
         val s = server.value ?: return null
-        val row = withContext(background) { q.downloadByWork(s.connection.serverId, workId).executeAsOneOrNull() }
+        val row = withContext(background) { q.downloadByWork(s.connection.serverId, s.accountId, workId).executeAsOneOrNull() }
             ?.takeIf { it.state == READY } ?: return null
         return readableWork(row)
     }
 
-    /**
-     * A work's download, to play rather than stream, when one of the
-     * attached server's is ready; null otherwise, as for one the
-     * availability check deleted as play began.
-     */
+    /** Prefer a readable local copy when ready. */
     suspend fun playable(workId: String): OfflinePlay? {
         val s = server.value ?: return null
-        val row = q.downloadByWork(s.connection.serverId, workId).executeAsOneOrNull()
+        val row = q.downloadByWork(s.connection.serverId, s.accountId, workId).executeAsOneOrNull()
             ?.takeIf { it.state == READY && readablePlan(it) != null && readableWork(it) != null } ?: return null
         return try {
             offline(row.id)
@@ -369,10 +339,14 @@ internal class Downloads(
  */
 internal class DownloadServer(
     val connection: ServerConnection,
+    val accountId: String,
     val capabilities: suspend () -> PlaybackCapabilities,
     val unreachable: StateFlow<Boolean> = MutableStateFlow(false),
     val awaitReachable: suspend () -> Unit = {},
 ) {
+    fun owns(row: Row): Boolean =
+        connection.serverId == row.server_id && accountId == row.account_id
+
     /** Returns once it answers: at once unless the app's reads are getting no answer from it. */
     suspend fun reached() {
         if (unreachable.value) quietly { awaitReachable() }

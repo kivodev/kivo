@@ -26,7 +26,6 @@ internal class DownloadSync(
     private val store: DownloadStore,
     private val server: StateFlow<DownloadServer?>,
     private val transfers: Transfers,
-    private val availability: Availability,
     private val now: () -> Long,
     private val background: CoroutineContext,
 ) {
@@ -58,7 +57,7 @@ internal class DownloadSync(
     /** Whether the attached server has a download in line or being prepared. */
     private fun preparing(): Boolean {
         val s = server.value ?: return false
-        return store.q.downloads(s.connection.serverId).executeAsList().any { it.state == QUEUED || it.state == CONVERTING }
+        return store.q.downloads(s.connection.serverId, s.accountId).executeAsList().any { it.state == QUEUED || it.state == CONVERTING }
     }
 
     /**
@@ -80,7 +79,7 @@ internal class DownloadSync(
      */
     suspend fun refresh() = refreshing.withLock {
         val s = server.value ?: return@withLock
-        val rows = store.q.downloads(s.connection.serverId).executeAsList().filter { (it.state == QUEUED || it.state == CONVERTING) && readablePlan(it) != null }
+        val rows = store.q.downloads(s.connection.serverId, s.accountId).executeAsList().filter { (it.state == QUEUED || it.state == CONVERTING) && readablePlan(it) != null }
         if (rows.isEmpty()) return@withLock
         val listed = s.connection.downloads.listDownloads().result().items.associateBy { it.id }
         refreshedAt = now()
@@ -95,7 +94,7 @@ internal class DownloadSync(
     /** Reads a download again from the server and takes in where it is, as when an original may have changed there. */
     suspend fun reread(id: String) {
         val row = store.row(id) ?: return
-        val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return
+        val s = server.value?.takeIf { it.owns(row) } ?: return
         row.remote_id?.let { apply(id, s.connection.downloads.getDownload(it).result()) }
     }
 
@@ -126,9 +125,7 @@ internal class DownloadSync(
 
     /**
      * Asks the server again for a download it forgot, as it was asked the
-     * first time. One whose work or version is gone (`404`) goes through the
-     * availability check, which deletes it and says so; one still there
-     * after it fails with the server's reason.
+     * first time. A missing work or version leaves a failed request.
      */
     suspend fun reask(row: Row) {
         val mine = CompletableDeferred<Unit>()
@@ -153,7 +150,7 @@ internal class DownloadSync(
     }
 
     private suspend fun reaskOnce(row: Row) {
-        val s = server.value?.takeIf { it.connection.serverId == row.server_id } ?: return
+        val s = server.value?.takeIf { it.owns(row) } ?: return
         val d = try {
             s.create(DownloadRequest(row.work_id, row.asked_version, row.asked_audio, row.asked_subtitle), row.quality)
         } catch (e: DownloadRefusedException) {
@@ -163,7 +160,6 @@ internal class DownloadSync(
             return
         } catch (e: ProblemException) {
             if (e.status != 404) throw e
-            quietly { availability.checkNow() }
             store.lock.withLock { if (store.row(row.id) != null) store.q.setState(FAILED, e.problem?.reason ?: e.code, row.id) }
             transfers.halt(row.id)
             transfers.release(row.id)
@@ -190,7 +186,7 @@ internal class DownloadSync(
     /** Tells the server to forget its copies of the downloads every file of which is here. */
     suspend fun forgetFetched() {
         val s = server.value ?: return
-        for (row in store.q.downloads(s.connection.serverId).executeAsList()) {
+        for (row in store.q.downloads(s.connection.serverId, s.accountId).executeAsList()) {
             val remote = row.remote_id ?: continue
             if (row.state != READY) continue
             try {

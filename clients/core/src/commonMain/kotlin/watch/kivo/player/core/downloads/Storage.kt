@@ -32,7 +32,7 @@ internal class Storage(
     /** Throws [NotEnoughSpaceException] unless [bytes] fit beside the downloads under way, with headroom. */
     fun ensureRoom(bytes: Long, excluding: String? = null) {
         val s = server.value ?: return
-        val pending = q.downloads(s.connection.serverId).executeAsList()
+        val pending = q.downloads(s.connection.serverId, s.accountId).executeAsList()
             .filter { it.id != excluding && (it.state == QUEUED || it.state == CONVERTING || it.state == DOWNLOADING || it.state == PAUSED) }
             .sumOf { (it.size_bytes - received(it.id)).coerceAtLeast(0) }
         val short = bytes + pending + HEADROOM_BYTES - disk.freeBytes()

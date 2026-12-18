@@ -26,14 +26,11 @@ import kotlinx.coroutines.flow.map
 
 /** A server's downloads on the device ([KivoSession.downloads]): the list, and what the user does with them. */
 class SessionDownloads internal constructor(private val downloads: Downloads, private val session: KivoSession) {
-    /** This server's downloads on the device, newest first. */
+    /** This account's downloads on the device, newest first. */
     val items: Flow<List<DownloadItem>> = downloads.items.catch { emit(emptyList()) }
 
     /** The works being asked of the server now, before their downloads are listed: a download button shows it's waiting. */
     val asking: Flow<Set<String>> = downloads.asking.catch { emit(emptySet()) }
-
-    /** How many downloads the availability checks deleted, until [deletionsSeen]. */
-    val deleted: Flow<Int> = downloads.deleted.catch { emit(0) }
 
     /**
      * What downloading each of [choices] would be at each quality, for the
@@ -44,7 +41,7 @@ class SessionDownloads internal constructor(private val downloads: Downloads, pr
         choices.map { DownloadEstimateItem(workId = it.workId, versionId = it.versionId, audioTrackId = it.audioTrackId, subtitleTrackId = it.subtitleTrackId) },
     )
 
-    private val kept = downloads.requestedWorks(session.connection.serverId)
+    private val kept = downloads.requestedWorks
 
     /** Read every season before offering the batch. Only local availability changes while the sheet is open. */
     fun episodePlan(seasonIds: List<String>): Flow<Load<EpisodePlan>> = flow<Load<EpisodePlan>> {
@@ -125,9 +122,6 @@ class SessionDownloads internal constructor(private val downloads: Downloads, pr
     /** The space downloads take, and what's free beside them. */
     @Throws(Exception::class)
     suspend fun storage(): DownloadStorage = downloads.storage()
-
-    /** The Downloads list has said how many downloads the checks deleted. */
-    fun deletionsSeen() = downloads.deletionsSeen()
 }
 
 // Maximum items in the server's DownloadEstimateRequest.

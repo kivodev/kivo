@@ -73,28 +73,20 @@ CREATE TABLE outbox (
   PRIMARY KEY (server_id, account_id, work_id)
 );
 
--- Each server's last availability check, and how many downloads it deleted
--- that the list hasn't said yet.
-CREATE TABLE server_check (
-  server_id TEXT NOT NULL PRIMARY KEY,
-  checked_at INTEGER NOT NULL,
-  removed INTEGER NOT NULL DEFAULT 0
-);
-
 insertDownload:
 INSERT INTO download VALUES ?;
 
 downloads:
-SELECT * FROM download WHERE server_id = ? ORDER BY created_at DESC;
+SELECT * FROM download WHERE server_id = ? AND account_id = ? ORDER BY created_at DESC;
 
 downloadedWorkIds:
-SELECT work_id FROM download WHERE server_id = ?;
+SELECT work_id FROM download WHERE server_id = ? AND account_id = ?;
 
 hasDownloads:
-SELECT 1 FROM download WHERE server_id = ? LIMIT 1;
+SELECT 1 FROM download WHERE server_id = ? AND account_id = ? LIMIT 1;
 
 downloadByWork:
-SELECT * FROM download WHERE server_id = ? AND work_id = ? LIMIT 1;
+SELECT * FROM download WHERE server_id = ? AND account_id = ? AND work_id = ? LIMIT 1;
 
 download:
 SELECT * FROM download WHERE id = ?;
@@ -146,23 +138,7 @@ SELECT :server_id, :account_id, :work_id, :version_id, :position_ms, :at
 WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE server_id = :server_id AND account_id = :account_id AND work_id = :work_id AND at > :at);
 
 outbox:
-SELECT * FROM outbox WHERE server_id = ? ORDER BY at;
+SELECT * FROM outbox WHERE server_id = ? AND account_id = ? ORDER BY at;
 
 sent:
 DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at = ?;
-
-clearOutbox:
-DELETE FROM outbox WHERE server_id = ?;
-
-serverCheck:
-SELECT * FROM server_check WHERE server_id = ?;
-
-checked:
-INSERT OR REPLACE INTO server_check (server_id, checked_at, removed)
-VALUES (:server_id, :checked_at, :removed + coalesce((SELECT removed FROM server_check WHERE server_id = :server_id), 0));
-
-deletionsSeen:
-UPDATE server_check SET removed = 0 WHERE server_id = ?;
-
-forgetServer:
-DELETE FROM server_check WHERE server_id = ?;

@@ -6,6 +6,13 @@ import watch.kivo.player.api.result
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import watch.kivo.player.core.quietly
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import watch.kivo.player.core.downloads.db.Download as Row
 
@@ -14,7 +21,7 @@ import watch.kivo.player.core.downloads.db.Download as Row
  * the server has it, each work's latest only, which the server applies when
  * it's newer than what it has.
  */
-internal class ProgressOutbox(private val q: DownloadsQueries, private val now: () -> Long) {
+internal class ProgressOutbox(private val q: DownloadsQueries, private val now: () -> Long, private val scope: CoroutineScope) {
     private val sending = Mutex()
 
     /** Records where offline play of [row] on [versionId] is, in the outbox and on the download. */
@@ -27,7 +34,7 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
 
     /** Sends [s] the outbox: each work's latest offline position. */
     suspend fun send(s: DownloadServer) = sending.withLock {
-        for (entry in q.outbox(s.connection.serverId).executeAsList()) {
+        for (entry in q.outbox(s.connection.serverId, s.accountId).executeAsList()) {
             try {
                 s.connection.works.reportOfflineProgress(
                     entry.work_id,
@@ -41,7 +48,35 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
         }
     }
 
+    private val catchingUp = mutableMapOf<String, Job>()
+
+    /** Sync progress once per download. Offline playback can start before the server answers. */
+    fun catchUp(s: DownloadServer, row: Row): Job {
+        catchingUp[row.id]?.takeIf { it.isActive }?.let { return it }
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            try {
+                s.reached()
+                quietly { send(s) }
+                quietly {
+                    val state = s.connection.works.getWork(row.work_id).result().userState ?: return@quietly
+                    val position = if (state.played) 0 else state.positionMs?.toLong() ?: return@quietly
+                    q.transaction {
+                        val now = q.download(row.id).executeAsOneOrNull() ?: return@transaction
+                        if (now.position_ms == row.position_ms) q.setPosition(position, row.id)
+                    }
+                }
+            } finally {
+                if (catchingUp[row.id] === currentCoroutineContext()[Job]) catchingUp.remove(row.id)
+            }
+        }
+        catchingUp[row.id] = job
+        job.start()
+        return job
+    }
+
     private companion object {
         val PERMANENT_STATUSES = setOf(400, 403, 404, 422)
     }
 }
+
+internal val CATCH_UP_WAIT = 1.seconds

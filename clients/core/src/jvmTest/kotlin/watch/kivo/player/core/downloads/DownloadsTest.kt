@@ -6,8 +6,6 @@ import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.SubtitleEntry
 import watch.kivo.player.api.models.CurrentUser
-import watch.kivo.player.api.models.OfflineCopyAvailability
-import watch.kivo.player.api.models.DownloadCheckResult
 import watch.kivo.player.api.models.DownloadEstimate
 import watch.kivo.player.api.models.DownloadEstimateList
 import watch.kivo.player.api.models.DownloadList
@@ -95,8 +93,7 @@ import watch.kivo.player.core.SERVER_KEY
 // The download store and its state machine against Ktor's mock engine, a
 // transport the tests drive, and a real SQLite store and folder: transfers
 // resume, the server's restarts and forgetting are recovered from, the
-// outbox's latest position wins, and a download the user may no longer have
-// goes, while one they may plays however long the server has been away.
+// outbox's latest position wins, and local copies stay until explicitly removed.
 
 private val caps = PlaybackCapabilities(
     video = emptyList(),
@@ -240,9 +237,9 @@ private class Harness(
     val unreachable = MutableStateFlow(false)
     var awaitReachable: suspend () -> Unit = {}
 
-    suspend fun connect(token: String = "token") {
+    suspend fun connect(token: String = "token", accountId: String = "u1") {
         connection.signIn(token, SERVER_KEY.encoded)
-        downloads.attach(DownloadServer(connection, { caps }, unreachable, { awaitReachable() }))
+        downloads.attach(DownloadServer(connection, accountId, { caps }, unreachable, { awaitReachable() }))
         scope.advanceUntilIdle()
     }
 
@@ -395,7 +392,7 @@ class DownloadsTest {
         assertEquals(setOf("w1"), h.downloads.asking.first())
         assertEquals(1, h.server.to("POST", "/api/v1/downloads").size)
 
-        h.downloads.attach(DownloadServer(other, { caps }))
+        h.downloads.attach(DownloadServer(other, "u1", { caps }))
         runCurrent()
         assertEquals(emptySet(), h.downloads.asking.first())
         val current = async { h.downloads.download(DownloadRequest("w1")) }
@@ -1020,23 +1017,21 @@ class DownloadsTest {
     }
 
     @Test
-    fun aDownloadTheUserMayNoLongerHaveGoes() = runTest {
+    fun aMissingWorkDoesNotInvalidateTheLocalCopy() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
         h.arriveAll()
-        h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
-        }
+        h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.NotFound, "notFound") }
         h.clock += 2 * 60 * 60 * 1000
         h.downloads.sync()
-        advanceUntilIdle()
+        assertNotNull(h.downloads.playable("w1"))
+        assertTrue(h.server.to("POST", "/api/v1/downloads/check").isEmpty())
+        assertTrue(File(h.disk.folder, id).exists())
+        h.downloads.delete(id)
         assertNull(h.item())
         assertFalse(File(h.disk.folder, id).exists())
-        assertEquals(1, h.downloads.deleted.first(), "the list says so once")
-        h.downloads.deletionsSeen()
-        assertEquals(0, h.downloads.deleted.first())
     }
 
     @Test
@@ -1048,7 +1043,6 @@ class DownloadsTest {
         h.arriveAll()
 
         h.clock += 365.days.inWholeMilliseconds
-        h.server.on("POST", "/api/v1/downloads/check") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         h.server.on("GET", "/api/v1/works/w1") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         assertEquals("download-$id", h.downloads.offline(id).plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).id)
         assertNotNull(h.downloads.playable("w1"))
@@ -1083,16 +1077,33 @@ class DownloadsTest {
     }
 
     @Test
-    fun signingOutDeletesTheServersDownloads() = runTest {
+    fun localCopiesAndProgressBelongToTheDownloadingAccount() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
-        h.downloads.forget("server-1")
-        advanceUntilIdle()
+        h.arriveAll()
+        h.downloads.record(id, 1234)
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
         assertNull(h.item())
-        assertTrue(h.transport.cancelled.contains("$id/part-0.mp4"))
-        assertFalse(File(h.disk.folder, id).exists())
+
+        h.connect("other", "u2")
+        assertNull(h.item())
+        assertNull(h.downloads.playable("w1"))
+        h.downloads.delete(id)
+        val other = h.downloads.download(DownloadRequest("w1"))
+        assertTrue(other != id)
+        advanceUntilIdle()
+        val path = "/api/v1/works/w1/offline-progress"
+        assertTrue(h.server.to("POST", path).isEmpty())
+
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
+        h.connect()
+        assertEquals(id, h.item()?.id)
+        assertNotNull(h.downloads.playable("w1"))
+        assertTrue(h.server.to("POST", path).isNotEmpty())
     }
 
     @Test
@@ -1318,35 +1329,28 @@ class DownloadsTest {
     }
 
     @Test
-    fun aDownloadWhoseWorkWasDeletedOnTheServerGoes() = runTest {
+    fun aMissingWorkLeavesAnIncompleteDownloadFailed() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
-        // The server forgot it as the work went: asking again finds no work, and the check says so.
+        // The server forgot it as the work went: asking again finds no work, so the request fails.
         h.server.on("POST", "/api/v1/downloads") { problem(HttpStatusCode.NotFound, "notFound") }
-        h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
-        }
         h.downloads.transferred(TransferEvent.Failed(h.transfer("part-0.mp4").id, 404, "Not Found"))
         advanceUntilIdle()
-        assertNull(h.item())
-        assertFalse(File(h.disk.folder, id).exists())
-        assertEquals(1, h.downloads.deleted.first(), "the list says so once")
+        assertEquals(id, h.item()?.id)
+        assertIs<DownloadStatus.Failed>(h.item()?.status)
     }
 
     @Test
-    fun aRefusedTransferAsksWhetherTheUserMayStillHaveIt() = runTest {
+    fun aRefusedTransferFailsWithoutDeletingTheDownload() = runTest {
         val h = Harness(this)
         h.connect()
         h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
-        h.server.on("POST", "/api/v1/downloads/check") {
-            json(DownloadCheckResult.serializer(), DownloadCheckResult(listOf(OfflineCopyAvailability("w1", "v1", available = false))))
-        }
         h.downloads.transferred(TransferEvent.Failed(h.transfer("part-0.mp4").id, 403, "Forbidden"))
         advanceUntilIdle()
-        assertNull(h.item(), "downloads are no longer allowed: it goes")
+        assertIs<DownloadStatus.Failed>(h.item()?.status)
     }
 
     @Test

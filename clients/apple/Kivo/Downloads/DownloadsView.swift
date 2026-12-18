@@ -33,16 +33,9 @@ struct DownloadsView: View {
                     Label(String(localized: "Downloads"), systemImage: "arrow.down.circle")
                 } description: {
                     Text("Downloaded books and videos appear here for offline playback.")
-                } actions: {
-                    if server.deletedDownloads > 0 { DeletedNotice(count: server.deletedDownloads) }
                 }
             } else {
                 List(selection: editMode.isEditing ? $selection : nil) {
-                    if server.deletedDownloads > 0 {
-                        DeletedNotice(count: server.deletedDownloads)
-                            .listRowBackground(Color.clear)
-                            .selectionDisabled()
-                    }
                     if coming {
                         Section {
                             Toggle(String(localized: "Keep screen on"), isOn: $app.keepScreenOn)
@@ -80,7 +73,6 @@ struct DownloadsView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
-            if server.deletedDownloads > 0 { server.session.downloads?.deletionsSeen() }
         }
     }
 
@@ -290,20 +282,6 @@ private struct DownloadDeletionDialog: ViewModifier {
             }
             .accessibilityIdentifier("download-delete-confirm")
         }
-    }
-}
-
-/// "2 downloads were removed because they're no longer available to you."
-private struct DeletedNotice: View {
-    let count: Int32
-    @Environment(\.kivoPalette) private var palette
-
-    var body: some View {
-        Text(count == 1
-            ? String(localized: "1 download removed: no longer available.")
-            : String(localized: "\(count) downloads removed: no longer available."))
-            .font(.footnote)
-            .foregroundStyle(palette.textMuted)
     }
 }
 

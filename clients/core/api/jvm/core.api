@@ -2692,14 +2692,12 @@ public final class watch/kivo/player/core/session/SessionCast {
 public final class watch/kivo/player/core/session/SessionDownloads {
 	public final fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun delete (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun deletionsSeen ()V
 	public final fun download (Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun download$default (Lwatch/kivo/player/core/session/SessionDownloads;Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun downloadEpisodes (Lwatch/kivo/player/core/session/EpisodePlan;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun episodePlan (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun estimates (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAsking ()Lkotlinx/coroutines/flow/Flow;
-	public final fun getDeleted ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getItems ()Lkotlinx/coroutines/flow/Flow;
 	public final fun pause (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resume (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

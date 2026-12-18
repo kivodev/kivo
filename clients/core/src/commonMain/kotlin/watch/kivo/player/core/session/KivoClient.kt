@@ -254,12 +254,7 @@ class KivoClient internal constructor(
      * reads ask until it answers.
      */
     private suspend fun enter(server: SavedServer) {
-        // Whether the device keeps downloads of it: then it opens whether it answers or not.
-        var kept = false
-        val session = quietly {
-            kept = downloads?.has(server.id) == true
-            restore(server, retries = if (kept) 0 else REACH_RETRIES)
-        } ?: run {
+        val session = quietly { restore(server, retries = REACH_RETRIES) } ?: run {
             mutableState.value = AppState.SignedOut(server)
             return
         }
@@ -268,7 +263,7 @@ class KivoClient internal constructor(
                 session.close()
                 mutableState.value = AppState.SignedOut(server)
             }
-            session.unreachable.value && !kept -> {
+            session.unreachable.value && downloads?.has(session.connection) != true -> {
                 session.close()
                 mutableState.value = AppState.Unreachable(server)
             }
@@ -336,7 +331,7 @@ class KivoClient internal constructor(
             connection.restore()
             var found = connection.reach()?.let { (at, info) -> FoundServer(at, info) }
             // The network may still be waking as the app starts, so retry before declaring it unreachable.
-            if (connection.signedIn.value) {
+            if (found == null && retries > 0 && connection.signedIn.value && downloads?.has(connection) != true) {
                 repeat(retries) {
                     if (found == null) {
                         delay(REACH_RETRY)

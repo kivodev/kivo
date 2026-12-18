@@ -2733,12 +2733,9 @@ final class watch.kivo.player.core.session/SessionCast { // watch.kivo.player.co
 final class watch.kivo.player.core.session/SessionDownloads { // watch.kivo.player.core.session/SessionDownloads|null[0]
     final val asking // watch.kivo.player.core.session/SessionDownloads.asking|{}asking[0]
         final fun <get-asking>(): kotlinx.coroutines.flow/Flow<kotlin.collections/Set<kotlin/String>> // watch.kivo.player.core.session/SessionDownloads.asking.<get-asking>|<get-asking>(){}[0]
-    final val deleted // watch.kivo.player.core.session/SessionDownloads.deleted|{}deleted[0]
-        final fun <get-deleted>(): kotlinx.coroutines.flow/Flow<kotlin/Int> // watch.kivo.player.core.session/SessionDownloads.deleted.<get-deleted>|<get-deleted>(){}[0]
     final val items // watch.kivo.player.core.session/SessionDownloads.items|{}items[0]
         final fun <get-items>(): kotlinx.coroutines.flow/Flow<kotlin.collections/List<watch.kivo.player.core.downloads/DownloadItem>> // watch.kivo.player.core.session/SessionDownloads.items.<get-items>|<get-items>(){}[0]
 
-    final fun deletionsSeen() // watch.kivo.player.core.session/SessionDownloads.deletionsSeen|deletionsSeen(){}[0]
     final fun episodePlan(kotlin.collections/List<kotlin/String>): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<watch.kivo.player.core.session/EpisodePlan>> // watch.kivo.player.core.session/SessionDownloads.episodePlan|episodePlan(kotlin.collections.List<kotlin.String>){}[0]
     final suspend fun delete(kotlin.collections/List<kotlin/String>): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.delete|delete(kotlin.collections.List<kotlin.String>){}[0]
     final suspend fun delete(kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionDownloads.delete|delete(kotlin.String){}[0]

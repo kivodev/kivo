@@ -338,6 +338,22 @@ class AppStateTest {
     }
 
     @Test
+    fun signingOutHidesLocalCopiesUntilTheSameAccountReturns() = appTest(withDownloads = true) { h ->
+        val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
+        store.insertDownload(
+            Row("d1", "server-1", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
+        )
+        val session = h.core.restore(home)
+        assertEquals("d1", session.downloads!!.items.first().single().id)
+        session.signOut()
+        session.close()
+
+        h.device.signedInTo("server-1")
+        val restored = h.core.restore(home)
+        assertEquals("d1", restored.downloads!!.items.first().single().id)
+    }
+
+    @Test
     fun anUnreachableServerWithDownloadsOfAnotherServerOnlyIsUnreachable() = appTest(withDownloads = true) { h ->
         DownloadDatabase(h.device.downloads!!.driver).downloadsQueries.insertDownload(
             Row("d1", "server-2", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
