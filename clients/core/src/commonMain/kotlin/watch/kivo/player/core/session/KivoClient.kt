@@ -5,6 +5,9 @@ import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.result
 import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.Done
+import watch.kivo.player.core.done
+import watch.kivo.player.core.downloads.DownloadStorage
 import watch.kivo.player.core.server.compatibility
 import watch.kivo.player.core.server.ClientId
 import watch.kivo.player.core.server.LinkState
@@ -113,6 +116,14 @@ class KivoClient internal constructor(
     internal val downloads: Downloads? = device.downloads?.let {
         Downloads(DownloadDatabase(it.driver), it.disk, it.transport, ::settingsNow, scope)
     }
+
+    /** Aggregate storage only, available even when no account can sign in. */
+    @Throws(Exception::class)
+    suspend fun downloadStorage(): DownloadStorage? = downloads?.storage()
+
+    /** Explicit device-wide cleanup. Keep pending progress for each account. */
+    @Throws(CancellationException::class)
+    suspend fun clearDeviceDownloads(): Done<Unit> = done { checkNotNull(downloads).clearDevice() }
 
     /** The servers this app has signed in to, the last signed in to last. */
     val servers: Flow<List<SavedServer>> = serverList.servers.catch { emit(emptyList()) }

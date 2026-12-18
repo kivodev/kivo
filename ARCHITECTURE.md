@@ -238,7 +238,9 @@ The iPhone, iPad and Android phone apps download books, movies and episodes to p
 - **High.** A 1080p conversion aimed at a quality suitable for any screen, keeping surround audio.
 - **Standard.** A smaller 1080p conversion aimed at phone viewing, with stereo audio.
 
-Users decide when to delete their local downloads. Signing out hides them until the same account signs back into the same server. Core scopes offline playback and pending progress to that account. New file requests require a visible work and a version that still belongs to it. Cleanup selects and removes expired rows in one transaction so a concurrent retry cannot lose a requeued download.
+Users decide when to delete their local downloads. Signing out hides them until the same account signs back into the same server. Core scopes offline playback and pending progress to that account. Storage settings show only aggregate usage for other accounts. Clearing every account’s local copies requires explicit confirmation and works even when signed out. Pending progress survives cleanup.
+
+New file requests require a visible work and a version that still belongs to it. Cleanup selects and removes expired rows in one transaction so a concurrent retry cannot lose a requeued download.
 
 Core requests the estimated version and quality. An unavailable video quality is refused to avoid unexpectedly large transfers. In Core, `Downloads` coordinates the device lifecycle. `DownloadRequests` shares one pending request per account and work across callers. `DownloadSync` reconciles the server queue and recovers missing copies. `DownloadStore` writes each file manifest in a transaction under the same lock used by transfers.
 

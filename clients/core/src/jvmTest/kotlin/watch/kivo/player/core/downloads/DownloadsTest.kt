@@ -1107,6 +1107,43 @@ class DownloadsTest {
     }
 
     @Test
+    fun storageSeparatesAccountsAndDeviceCleanupWorksSignedOut() = runTest {
+        val h = Harness(this)
+        h.connect()
+        val first = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        h.arriveAll()
+        val bytes = h.downloads.storage().usedBytes
+        assertTrue(bytes > 0)
+        h.downloads.record(first, 1234)
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
+
+        h.connect("other", "u2")
+        val second = h.downloads.download(DownloadRequest("w1"))
+        advanceUntilIdle()
+        val queued = h.downloads.storage()
+        assertTrue(queued.hasDownloads)
+        assertEquals(bytes, queued.otherBytes)
+        h.arriveAll()
+        assertEquals(2 * bytes, h.downloads.storage().totalBytes)
+        h.downloads.delete(listOf(second))
+        assertFalse(h.downloads.storage().hasDownloads)
+        assertEquals(bytes, h.downloads.storage().otherBytes)
+        assertTrue(File(h.disk.folder, first).exists())
+
+        h.downloads.detach(h.connection)
+        h.connection.signOut()
+        assertEquals(bytes, h.downloads.storage().totalBytes)
+        h.downloads.clearDevice()
+        assertFalse(File(h.disk.folder, first).exists())
+        assertFalse(h.downloads.storage().hasOtherDownloads)
+        h.connect()
+        assertNull(h.item())
+        assertTrue(h.server.to("POST", "/api/v1/works/w1/offline-progress").isNotEmpty())
+    }
+
+    @Test
     fun allowingCellularStartsWhatWaitedForWifiAtOnce() = runTest {
         val h = Harness(this)
         h.connect()

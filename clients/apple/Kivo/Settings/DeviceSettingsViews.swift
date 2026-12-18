@@ -2,10 +2,13 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Downloads: the quality videos download at, and whether they may use
-/// cellular data.
+/// Download preferences and the space used by local copies.
 struct DownloadSettingsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(ServerModel.self) private var server
+    @State private var storage: DownloadStorage?
+    @State private var removeMine = false
+    @State private var clearDevice = false
 
     var body: some View {
         SettingsForm(title: String(localized: "Downloads"), device: { settings, save in
@@ -17,13 +20,73 @@ struct DownloadSettingsView: View {
                         Text(Display.app.downloadQuality(quality: quality)).tag(quality)
                     }
                 }
-            }
-            Section {
                 Toggle(String(localized: "Allow cellular downloads"), isOn: save.binding(settings.cellularDownloads) { allowed in
                     try await app.core.setCellularDownloads(allowed: allowed)
                 })
+            } header: {
+                Text(ThisDevice.name)
+            }
+            if let storage {
+                Section("Storage") {
+                    LabeledContent("Your downloads", value: Display.app.size(bytes: storage.usedBytes))
+                    if storage.hasOtherDownloads {
+                        LabeledContent("Other accounts", value: Display.app.size(bytes: storage.otherBytes))
+                    }
+                    LabeledContent("Available space", value: Display.app.size(bytes: storage.freeBytes))
+                }
+                Section {
+                    if storage.hasDownloads {
+                        Button("Remove my downloads", role: .destructive) { removeMine = true }
+                            .confirmationDialog("Remove my downloads?", isPresented: $removeMine, titleVisibility: .visible) {
+                                Button("Remove my downloads", role: .destructive) {
+                                    let ids = server.downloads.map(\.id)
+                                    Task {
+                                        server.tell(try? await server.session.downloads?.delete(ids: ids))
+                                        await refresh()
+                                    }
+                                }
+                            } message: {
+                                Text("This removes only your downloads from this device and frees \(Display.app.size(bytes: storage.usedBytes)).")
+                            }
+                    }
+                    if storage.hasOtherDownloads {
+                        Button("Clear all downloads on this device", role: .destructive) { clearDevice = true }
+                            .modifier(ClearDownloadsDialog(presented: $clearDevice, storage: storage, refresh: refresh))
+                    }
+                }
             }
         })
+        .task(id: server.downloads.map(\.id)) { await refresh() }
+    }
+
+    private func refresh() async {
+        storage = try? await app.core.downloadStorage()
+    }
+}
+
+struct ClearDownloadsDialog: ViewModifier {
+    @Binding var presented: Bool
+    let storage: DownloadStorage
+    let refresh: () async -> Void
+    @Environment(AppModel.self) private var app
+    @State private var failed = false
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog("Clear all downloads?", isPresented: $presented, titleVisibility: .visible) {
+                Button("Clear all downloads", role: .destructive) {
+                    Task {
+                        let result = try? await app.core.clearDeviceDownloads()
+                        failed = result?.problemOrNull() != nil
+                        await refresh()
+                    }
+                }
+            } message: {
+                Text("This removes downloads for every account on this device and frees \(Display.app.size(bytes: storage.totalBytes)).")
+            }
+            .alert("Couldn’t clear all downloads", isPresented: $failed) {
+                Button("OK", role: .cancel) {}
+            }
     }
 }
 

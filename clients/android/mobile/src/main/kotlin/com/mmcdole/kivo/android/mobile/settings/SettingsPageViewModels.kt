@@ -165,11 +165,12 @@ class PreferencesViewModel(
 
     fun setSubtitleBackground(background: SubtitleBackground) = save { screen.setSubtitleBackground(background) }
 
-    /** Deletes every download of this server, those under way cancelled. */
-    fun deleteAllDownloads() {
+    fun removeDownloads(deviceWide: Boolean) {
         val downloads = session.downloads ?: return
         report {
-            downloads.delete(downloads.items.first().map { it.id }).also { if (it is Done.Ok) readStorage() }.problemOrNull()
+            val result = if (deviceWide) core.clearDeviceDownloads() else downloads.delete(downloads.items.first().map { it.id })
+            readStorage()
+            result.problemOrNull()
         }
     }
 

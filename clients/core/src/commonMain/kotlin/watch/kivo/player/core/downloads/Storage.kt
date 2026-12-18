@@ -6,7 +6,6 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import okio.FileSystem
-import okio.Path.Companion.toPath
 import okio.SYSTEM
 
 /**
@@ -24,9 +23,23 @@ internal class Storage(
 
     /** The space downloads take, and what's free beside them, read off the main thread. */
     suspend fun storage(): DownloadStorage = withContext(Dispatchers.IO) {
-        val folder = disk.folder.toPath()
-        val used = if (fs.exists(folder)) fs.listRecursively(folder).sumOf { fs.metadataOrNull(it)?.size ?: 0 } else 0
-        DownloadStorage(used, disk.freeBytes())
+        val current = server.value
+        val (mine, others) = q.downloadOwners().executeAsList().partition {
+            current != null && it.server_id == current.connection.serverId && it.account_id == current.accountId
+        }
+        DownloadStorage(
+            usedBytes = mine.sumOf { size(it.id) },
+            freeBytes = disk.freeBytes(),
+            otherBytes = others.sumOf { size(it.id) },
+            hasDownloads = mine.isNotEmpty(),
+            hasOtherDownloads = others.isNotEmpty(),
+        )
+    }
+
+    private fun size(id: String): Long {
+        val dir = disk.dir(id)
+        if (!fs.exists(dir)) return 0
+        return fs.listRecursively(dir).sumOf { fs.metadataOrNull(it)?.size ?: 0 }
     }
 
     /** Throws [NotEnoughSpaceException] unless [bytes] fit beside the downloads under way, with headroom. */
@@ -40,8 +53,16 @@ internal class Storage(
     }
 }
 
-/** The space downloads take on the device, and the space free beside them. */
-data class DownloadStorage(val usedBytes: Long, val freeBytes: Long)
+/** Local storage for this account and everyone else. Queued downloads may have no files yet. */
+data class DownloadStorage(
+    val usedBytes: Long,
+    val freeBytes: Long,
+    val otherBytes: Long = 0,
+    val hasDownloads: Boolean = usedBytes > 0,
+    val hasOtherDownloads: Boolean = otherBytes > 0,
+) {
+    val totalBytes: Long get() = usedBytes + otherBytes
+}
 
 /** The device hasn't room for a download: [shortBytes] more must be freed. */
 internal class NotEnoughSpaceException(val shortBytes: Long) : Exception("not enough space: $shortBytes bytes short")

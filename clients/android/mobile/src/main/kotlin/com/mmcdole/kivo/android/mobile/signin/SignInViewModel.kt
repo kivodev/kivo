@@ -2,8 +2,10 @@ package com.mmcdole.kivo.android.mobile.signin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.mmcdole.kivo.android.quietly
 import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.downloads.DownloadStorage
 import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.server.FoundServer
 import watch.kivo.player.core.session.KivoClient
@@ -63,6 +65,7 @@ data class SignInUiState(
     val busy: Boolean = false,
     val error: SignInError? = null,
     val link: LinkUi = LinkUi(),
+    val storage: DownloadStorage? = null,
 )
 
 /**
@@ -96,6 +99,19 @@ class SignInViewModel(
     val state: StateFlow<SignInUiState> = combine(form, found, link) { form, found, link ->
         form.copy(found = found, link = link)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), form.value)
+
+    init {
+        viewModelScope.launch {
+            val storage = quietly { client.downloadStorage() }
+            form.update { it.copy(storage = storage) }
+        }
+    }
+
+    fun clearDownloads() = busy {
+        val problem = client.clearDeviceDownloads().problemOrNull()
+        if (problem != null) fail(SignInError.Problem(problem))
+        else form.update { it.copy(storage = null, busy = false) }
+    }
 
     /** Looks for servers on the network, as it may now be searched. */
     fun search() {

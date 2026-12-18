@@ -214,9 +214,17 @@ internal class Downloads(
      * Deletes a download from the device: its transfers stop, its files go,
      * and the server forgets its copy.
      */
-    suspend fun delete(id: String) {
+    suspend fun delete(id: String) = remove(id, deviceWide = false)
+
+    suspend fun clearDevice() {
+        val ids = withContext(background) { q.downloadOwners().executeAsList().map { it.id } }
+        for (id in ids) remove(id, deviceWide = true)
+    }
+
+    private suspend fun remove(id: String, deviceWide: Boolean) {
         val row = lock.withLock {
-            val existing = store.row(id) ?: return@withLock null
+            val existing = q.download(id).executeAsOneOrNull() ?: return
+            if (!deviceWide && server.value?.owns(existing) != true) return
             transfers.cancel(q.files(id).executeAsList())
             q.transaction {
                 q.deleteFiles(id)
@@ -224,7 +232,7 @@ internal class Downloads(
             }
             transfers.forget(id)
             existing
-        } ?: return
+        }
         transfers.release(id)
         withContext(background) { fs.deleteRecursively(dir(id)) }
         val remote = row.remote_id ?: return
