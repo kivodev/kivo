@@ -36,9 +36,9 @@ internal fun valueName(filter: GridFilter, books: Boolean): String = when (filte
 }
 
 @Composable
-internal fun groupName(group: FilterGroupKind): String = stringResource(
+internal fun groupName(group: FilterGroupKind, books: Boolean): String = stringResource(
     when (group) {
-        FilterGroupKind.WatchStatus -> R.string.mobile_watch_status
+        FilterGroupKind.WatchStatus -> if (books) R.string.mobile_listening_status else R.string.mobile_watch_status
         FilterGroupKind.Decade -> R.string.mobile_decade
         FilterGroupKind.Genre -> R.string.mobile_genre
         FilterGroupKind.ContentRating -> R.string.mobile_content_rating

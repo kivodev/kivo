@@ -286,7 +286,7 @@ final class GridModelTests: XCTestCase {
         try await until("the filters arrive") { grid.state.offer.count > 1 }
         let offer = grid.state.offer
         XCTAssertEqual(offer.map(\.kind), [.watchStatus, .decade, .genre, .contentRating, .quality], "narrators are a books library's")
-        XCTAssertEqual(offer.map { GridModel.title($0.kind) }, ["Watch status", "Decade", "Genre", "Content rating", "Quality"])
+        XCTAssertEqual(offer.map { grid.title($0.kind) }, ["Watch status", "Decade", "Genre", "Content rating", "Quality"])
         XCTAssertEqual(offer[0].values.map { grid.label($0) }, ["Unwatched", "In progress", "Watched"])
         XCTAssertEqual(offer[1].values.map { grid.label($0) }, ["2020s", "2000s", "1990s", "1980s", "1890s"])
         XCTAssertEqual(offer[2].values.map { grid.label($0) }, ["Action, Adventure", "Comedy", "Drama"])

@@ -293,16 +293,6 @@ function LibraryView({ library }: { library: Library }) {
                       words={sortWords}
                       onChange={(s) => set({ sort: s })}
                     />
-                    {!isTv && !books && (
-                      <Button
-                        size="sm"
-                        aria-pressed={search.played === "unplayed"}
-                        variant={search.played === "unplayed" ? "primary" : "secondary"}
-                        onPress={() => set({ played: search.played === "unplayed" ? undefined : "unplayed" })}
-                      >
-                        {labels.played.unplayed}
-                      </Button>
-                    )}
                   </>
                 )}
               </div>

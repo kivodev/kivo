@@ -277,7 +277,7 @@ private struct LibraryFilterMenu: View {
                     Text(model.label(played: status)).tag(status.map { GridFilter.Played(state: $0).key })
                 }
             } label: {
-                Text("Watch status")
+                Text(model.title(.watchStatus))
             }
             .pickerStyle(.inline)
             Section {

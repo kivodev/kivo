@@ -178,17 +178,12 @@ struct ListGrid: View {
         }
     }
 
-    /// "12 titles · Custom order", the sort opening the sort menu.
     private func countLine(_ total: Int, sort: SortOption<ListSort>) -> some View {
         CountAndSort(
             count: total == 1 ? String(localized: "1 title") : String(localized: "\(total.formatted()) titles"),
             sorts: Self.sorts,
             selection: Binding(get: { sort }, set: choose)
         )
-        .frame(minHeight: 32)
-        .font(.footnote)
-        .foregroundStyle(palette.textMuted)
-        .tint(palette.textMuted)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, KivoTokens.spacing * 4)
     }

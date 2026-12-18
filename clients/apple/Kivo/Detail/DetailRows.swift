@@ -195,27 +195,19 @@ struct Overview: View {
                 let body = description
                     .foregroundStyle(palette.text.opacity(0.9))
                     .lineLimit(expanded ? nil : 3)
-                if !expanded && collapsedHeight > 0 && fullHeight > collapsedHeight {
+                if collapsedHeight > 0 && fullHeight > collapsedHeight {
                     Button {
-                        withAnimation(.easeInOut(duration: 0.2)) { expanded = true }
+                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
                     } label: {
                         VStack(alignment: .leading, spacing: KivoTokens.spacing) {
                             body
-                            Text("More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).tapTarget()
+                            Text(expanded ? "Less" : "More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).tapTarget()
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 } else {
                     body
-                    if expanded {
-                        Button {
-                            withAnimation(.easeInOut(duration: 0.2)) { expanded = false }
-                        } label: {
-                            Text("Less").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).tapTarget()
-                        }
-                        .buttonStyle(.plain)
-                    }
                 }
             }
             .background {

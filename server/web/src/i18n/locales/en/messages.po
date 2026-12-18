@@ -3832,6 +3832,10 @@ msgstr "Show server address"
 msgid "Local network"
 msgstr "Local network"
 
+#: src/features/browse/FilterPanel.tsx
+msgid "Listening status"
+msgstr "Listening status"
+
 #: src/features/detail/WorkRows.tsx
 msgid "Trailers"
 msgstr "Trailers"

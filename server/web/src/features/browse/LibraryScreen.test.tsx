@@ -431,13 +431,14 @@ describe("Library view", () => {
     expect(screen.getAllByText("Unmatched").length).toBeGreaterThan(0);
   });
 
-  it("toggles Unwatched through the existing play-state filter", async () => {
+  it("selects Unwatched in Filters and removes it from the grid", async () => {
     serveMockApi();
     const { user, router } = renderApp(movies);
-    const toggle = await screen.findByRole("button", { name: "Unwatched" });
-    await user.click(toggle);
+    await user.click(await screen.findByRole("button", { name: "Filter" }));
+    await user.click(await screen.findByRole("radio", { name: "Unwatched" }));
     await waitFor(() => expect(router.state.location.search.played).toBe("unplayed"));
-    await user.click(toggle);
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Remove filter Unwatched" }));
     await waitFor(() => expect(router.state.location.search.played).toBeUndefined());
   });
 

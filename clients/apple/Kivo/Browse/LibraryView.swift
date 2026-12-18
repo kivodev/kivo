@@ -169,30 +169,17 @@ struct LibraryView: View {
                 model.choose(tab: model.sections.first { $0.id == chip.id }?.tab ?? .titles)
             }
         }
-        let unwatched = model.state.filters.played == .unplayed
         if model.state.tab == .titles {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
                     SortMenu(sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
-                    if model.state.offer.contains(where: { $0.kind == .watchStatus }) {
-                        Button(model.label(played: .unplayed)) {
-                            let current = model.state.filters
-                            model.choose(unwatched ? current.clearing(group: .watchStatus) : current.choosing(filter: GridFilter.Played(state: .unplayed)))
-                        }
-                        .tint(unwatched ? palette.accent : palette.text)
-                        .accessibilityAddTraits(unwatched ? .isSelected : [])
-                    }
                 }
-                .font(.subheadline.weight(.medium))
-                .buttonStyle(.bordered)
-                .buttonBorderShape(.capsule)
-                .tint(palette.text)
+                .browseControls(tint: palette.text)
                 .padding(.horizontal, 16)
-                .frame(minHeight: 44)
             }
         }
-        let filters = model.state.activeFilters.filter { !(unwatched && $0 is GridFilter.Played) }
+        let filters = model.state.activeFilters
         if !filters.isEmpty {
             ActiveFilterBar(filters: filters, label: model.chipLabel) { model.toggle($0) }
         }
