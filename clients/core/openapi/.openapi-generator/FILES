@@ -119,6 +119,7 @@ src/commonMain/kotlin/watch/kivo/player/api/models/Rule.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/RuleGroup.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/ScanProgress.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/SearchResults.kt
+src/commonMain/kotlin/watch/kivo/player/api/models/SearchSection.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/SeasonInfo.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/SeriesInfo.kt
 src/commonMain/kotlin/watch/kivo/player/api/models/SeriesTrackPreferencesUpdate.kt

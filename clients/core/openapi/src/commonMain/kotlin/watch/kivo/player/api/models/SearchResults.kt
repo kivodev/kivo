@@ -25,6 +25,7 @@ package watch.kivo.player.api.models
 
 import watch.kivo.player.api.models.CollectionSummary
 import watch.kivo.player.api.models.PersonSummary
+import watch.kivo.player.api.models.SearchSection
 import watch.kivo.player.api.models.WorkSummary
 
 import kotlinx.serialization.*
@@ -34,6 +35,7 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
+ * @param sections Nonempty sections in relevance order. A section selects people, collections or works of its kind.
  * @param works Works, best first.
  * @param people People credited on a work the profile sees, best first.
  * @param collections Collections holding a root work the profile sees, best first.
@@ -41,6 +43,9 @@ import kotlinx.serialization.encoding.*
 @Serializable
 
 data class SearchResults (
+
+    /* Nonempty sections in relevance order. A section selects people, collections or works of its kind. */
+    @SerialName(value = "sections") @Required val sections: kotlin.collections.List<SearchSection>,
 
     /* Works, best first. */
     @SerialName(value = "works") @Required val works: kotlin.collections.List<WorkSummary>,

@@ -4,6 +4,36 @@ import { renderApp, screen } from "@/test/render";
 import { http, mockIds, sent, serveMockApi, server } from "@/test/server";
 
 describe("Search", () => {
+  it("keeps server order and opens the complete category from its first result", async () => {
+    const api = serveMockApi();
+    server.use(
+      http.get("/api/v1/search", ({ query, response }) => {
+        const scoped = query.get("kind") === "movie";
+        return response(200).json({
+          sections: scoped
+            ? [{ kind: "movie", hasMore: false }]
+            : [
+                { kind: "movie", hasMore: true },
+                { kind: "person", hasMore: false },
+              ],
+          works: scoped ? api.search : api.search.slice(0, 1),
+          people: scoped ? [] : api.searchPeople,
+          collections: [],
+        });
+      }),
+    );
+    const { user, router } = renderApp("/search?q=dune");
+    const movies = await screen.findByRole("heading", { name: "Movies" });
+    const people = screen.getByRole("heading", { name: "People" });
+    expect(movies.compareDocumentPosition(people) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "See all" }));
+    expect(await screen.findByRole("link", { name: /^Dune: Part Two/ })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ q: "dune", kind: "movie" });
+    expect(screen.queryByRole("heading", { name: "People" })).toBeNull();
+    await user.click(screen.getByRole("link", { name: "All results" }));
+    expect(await screen.findByRole("heading", { name: "People" })).toBeInTheDocument();
+  });
+
   it("keeps the query in the URL and groups results by kind", async () => {
     serveMockApi();
     const { router, user } = renderApp("/search");
@@ -70,6 +100,7 @@ describe("Search", () => {
         if (query.get("q") !== "dune: part") return;
         await held;
         return response(200).json({
+          sections: [{ kind: "movie", hasMore: false }],
           works: api.search.filter((w) => w.id === mockIds.dunePartTwo),
           people: [],
           collections: [],

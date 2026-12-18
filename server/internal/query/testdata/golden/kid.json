@@ -2383,7 +2383,13 @@
       }
     ],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "series",
+        "HasMore": false
+      }
+    ]
   },
   "search Toy": {
     "Works": [
@@ -2490,12 +2496,23 @@
           "Logo": null
         }
       }
+    ],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      },
+      {
+        "Kind": "collection",
+        "HasMore": false
+      }
     ]
   },
   "search blade": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "search weir": {
     "Works": [
@@ -2564,12 +2581,23 @@
         "Roots": 1
       }
     ],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "person",
+        "HasMore": false
+      },
+      {
+        "Kind": "book",
+        "HasMore": false
+      }
+    ]
   },
   "search zendaya": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "series bookSeries:The Expanse": {
     "ID": "bookSeries:The Expanse",

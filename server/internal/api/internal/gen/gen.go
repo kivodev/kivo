@@ -1266,6 +1266,39 @@ func (e ScanStep) Valid() bool {
 	}
 }
 
+// Defines values for SearchKind.
+const (
+	SearchKindBook       SearchKind = "book"
+	SearchKindCollection SearchKind = "collection"
+	SearchKindEpisode    SearchKind = "episode"
+	SearchKindMovie      SearchKind = "movie"
+	SearchKindPerson     SearchKind = "person"
+	SearchKindSeries     SearchKind = "series"
+	SearchKindVideo      SearchKind = "video"
+)
+
+// Valid indicates whether the value is a known member of the SearchKind enum.
+func (e SearchKind) Valid() bool {
+	switch e {
+	case SearchKindBook:
+		return true
+	case SearchKindCollection:
+		return true
+	case SearchKindEpisode:
+		return true
+	case SearchKindMovie:
+		return true
+	case SearchKindPerson:
+		return true
+	case SearchKindSeries:
+		return true
+	case SearchKindVideo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ServerSettingsOpenSubtitlesRefused.
 const (
 	ServerSettingsOpenSubtitlesRefusedAccount ServerSettingsOpenSubtitlesRefused = "account"
@@ -4259,6 +4292,9 @@ type ScanRequest struct {
 // the folders of the files it read. Skip steps you don't know.
 type ScanStep string
 
+// SearchKind defines model for SearchKind.
+type SearchKind string
+
 // SearchResults defines model for SearchResults.
 type SearchResults struct {
 	// Collections Collections holding a root work the profile sees, best first.
@@ -4267,8 +4303,18 @@ type SearchResults struct {
 	// People People credited on a work the profile sees, best first.
 	People []PersonSummary `json:"people"`
 
+	// Sections Nonempty sections in relevance order. A section selects people, collections or works of its kind.
+	Sections []SearchSection `json:"sections"`
+
 	// Works Works, best first.
 	Works []WorkSummary `json:"works"`
+}
+
+// SearchSection defines model for SearchSection.
+type SearchSection struct {
+	// HasMore Another page is available for this kind.
+	HasMore bool       `json:"hasMore"`
+	Kind    SearchKind `json:"kind"`
 }
 
 // SeasonInfo defines model for SeasonInfo.
@@ -5702,6 +5748,12 @@ type ListPlaybackHistoryParams struct {
 // SearchCatalogParams defines parameters for SearchCatalog.
 type SearchCatalogParams struct {
 	Q string `form:"q" json:"q"`
+
+	// Kind Return only this section.
+	Kind *SearchKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Offset How many items to skip from the start.
+	Offset *Offset `form:"offset,omitempty" json:"offset,omitempty"`
 
 	// Limit Page size. The default and the most a page holds depend on the listing.
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8391,6 +8443,32 @@ func (siw *ServerInterfaceWrapper) SearchCatalog(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
 		}
 		return
 	}

@@ -2,6 +2,7 @@ package com.mmcdole.kivo.android.search
 
 import android.content.Intent
 import android.speech.RecognizerIntent
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +53,7 @@ import com.mmcdole.kivo.android.ui.RowsHoldPlace
 import com.mmcdole.kivo.android.ui.EmptyState
 import com.mmcdole.kivo.android.ui.FocusMemory
 import com.mmcdole.kivo.android.ui.KivoButton
+import com.mmcdole.kivo.android.ui.SeeAllCard
 import com.mmcdole.kivo.android.ui.KivoIcon
 import com.mmcdole.kivo.android.ui.KivoIconView
 import com.mmcdole.kivo.android.ui.Navigator
@@ -107,7 +109,7 @@ private fun lastLineKeyWidth(keys: Int) = (KeyboardWidth - KeyGap * (keys - 1)) 
 
 /** Restore the last query immediately when the TV keyboard opens. */
 class SearchViewModel(private val session: ServerSession) : ViewModel() {
-    private val search = session.session.library.searchScreen(session.lastSearch, limit = 50, immediate = true)
+    val search = session.session.library.searchScreen(session.lastSearch, limit = 6, immediate = true)
     val state = search.states.stateIn(viewModelScope, SharingStarted.Eagerly, SearchState(session.lastSearch))
 
     fun retry() = search.retry()
@@ -120,13 +122,13 @@ class SearchViewModel(private val session: ServerSession) : ViewModel() {
 
 /**
  * Search: the platform keyboard in the field, or the
- * on-screen grid keyboard beside the results, with voice input; the people who match in a
- * row, then a row of results per kind, then the collections that match.
+ * on-screen grid keyboard beside the results, with voice input; one shelf per visible category in server order.
  */
 @Composable
 fun SearchScreen(session: ServerSession, navigator: Navigator) {
     val model = viewModel { SearchViewModel(session) }
     val state by model.state.collectAsStateWithLifecycle()
+    BackHandler(enabled = state.category != null) { model.search.showPreview() }
     val memory = rememberFocusMemory()
     Row(Modifier.fillMaxSize().padding(start = 24.dp, top = SafeTop, bottom = SafeTop)) {
         Column(Modifier.width(KeyboardWidth), verticalArrangement = Arrangement.spacedBy(21.dp)) {
@@ -144,14 +146,14 @@ fun SearchScreen(session: ServerSession, navigator: Navigator) {
         // Its rows run on to the screen's edge, scrolling inside themselves.
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val answer = state.answer
-            val results = answer?.results
+            val rows = answer?.rows?.filterNot { it.category == SearchCategory.Books }.orEmpty()
             val failed = answer?.problem
             when {
-                failed != null -> EmptyState(stringResource(R.string.couldnt_load), Display.problem(failed), InsideMargin) {
+                failed != null && rows.isEmpty() -> EmptyState(stringResource(R.string.couldnt_load), Display.problem(failed), InsideMargin) {
                     KivoButton(stringResource(R.string.try_again), model::retry, Modifier.testTag("tryAgain"), primary = true)
                 }
-                results == null -> EmptyState(stringResource(R.string.search_prompt), null, InsideMargin)
-                results.works.isEmpty() && results.people.isEmpty() && results.collections.isEmpty() && !state.searching -> EmptyState(stringResource(R.string.no_results_for, answer.query), null, InsideMargin) {
+                answer?.results == null -> EmptyState(stringResource(R.string.search_prompt), null, InsideMargin)
+                rows.isEmpty() && !state.searching -> EmptyState(stringResource(R.string.no_results_for, answer.query), null, InsideMargin) {
                     KivoButton(stringResource(R.string.clear_search), { model.type("") })
                 }
                 else -> RowsHoldPlace(RowCardsBelow) {
@@ -160,27 +162,10 @@ fun SearchScreen(session: ServerSession, navigator: Navigator) {
                         contentPadding = PaddingValues(start = ResultsStart),
                         verticalArrangement = Arrangement.spacedBy(ResultRowGap),
                     ) {
-                        if (results.people.isNotEmpty()) {
-                            item(key = "people") {
-                                Column(Modifier.raisedOnFocus()) {
-                                    RowTitle(stringResource(R.string.results_people), Modifier.padding(RowTitlePadding))
-                                    CardRow {
-                                        items(results.people, key = { it.id }) { person ->
-                                            val titles = pluralStringResource(R.plurals.titles, person.workCount, person.workCount)
-                                            PersonCard(
-                                                person.name,
-                                                person.photo,
-                                                stringResource(R.string.person_titles, roleLabel(person.role), titles),
-                                                { navigator.push(Screen.Person(person.id)) },
-                                                Modifier.focusKey(memory, "person/${person.id}"),
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        for (row in answer.rows) {
+                        for (row in rows) {
                             val title = when (row.category) {
+                                SearchCategory.People -> R.string.results_people
+                                SearchCategory.Collections -> R.string.collections
                                 SearchCategory.Movies -> R.string.results_movies
                                 SearchCategory.Shows -> R.string.results_shows
                                 SearchCategory.Episodes -> R.string.results_episodes
@@ -194,20 +179,29 @@ fun SearchScreen(session: ServerSession, navigator: Navigator) {
                                 Column(Modifier.raisedOnFocus()) {
                                     RowTitle(stringResource(title), Modifier.padding(RowTitlePadding))
                                     CardRow {
+                                        items(row.people, key = { it.id }) { person ->
+                                            val titles = pluralStringResource(R.plurals.titles, person.workCount, person.workCount)
+                                            PersonCard(
+                                                person.name,
+                                                person.photo,
+                                                stringResource(R.string.person_titles, roleLabel(person.role), titles),
+                                                { navigator.push(Screen.Person(person.id)) },
+                                                Modifier.focusKey(memory, "person/${person.id}"),
+                                            )
+                                        }
                                         items(row.works, key = { it.id }) { work ->
                                             WorkCard(work, shape, width, { navigator.push(Screen.Work(work.id)) }, Modifier.focusKey(memory, work.id), showYear = true)
                                         }
-                                    }
-                                }
-                            }
-                        }
-                        if (results.collections.isNotEmpty()) {
-                            item(key = "collections") {
-                                Column(Modifier.raisedOnFocus()) {
-                                    RowTitle(stringResource(R.string.collections), Modifier.padding(RowTitlePadding))
-                                    CardRow {
-                                        items(results.collections, key = { it.id }) { c ->
+                                        items(row.collections, key = { it.id }) { c ->
                                             CollectionCard(c, ResultPosterWidth, { navigator.push(Screen.Collection(c.id)) }, Modifier.focusKey(memory, "collection/${c.id}"))
+                                        }
+                                        if (row.hasMore) item(key = "more") {
+                                            val modifier = Modifier.focusKey(memory, "more/${row.category}")
+                                            when {
+                                                failed != null -> KivoButton(stringResource(R.string.try_again), model::retry, modifier)
+                                                state.category != null -> KivoButton(stringResource(R.string.more), { model.search.showAll(row.category) }, modifier)
+                                                else -> SeeAllCard(null, shape, width, { model.search.showAll(row.category) }, modifier)
+                                            }
                                         }
                                     }
                                 }

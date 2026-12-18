@@ -1,10 +1,10 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button as ClearButton, Input, SearchField } from "react-aria-components";
 import { errorCode } from "@/api/problem";
-import type { CollectionSummary, PersonSummary, WorkSummary } from "@/api/schemas";
+import type { PersonSummary, WorkSummary } from "@/api/schemas";
 import { searchQueries } from "@/api/search";
 import { onSignedOut } from "@/api/session";
 import { Artwork, type ArtworkShape } from "@/components/Artwork";
@@ -67,8 +67,7 @@ function useSearchQuery() {
 }
 
 /**
- * The search page. It has one box, then the people who match in a row,
- * then results in a row per kind, then the collections. While the next
+ * The server orders the shelves. A scoped search pages one kind. While the next
  * query loads, the last results stay, dimmed, and the new ones replace
  * them at once.
  */
@@ -85,7 +84,12 @@ export function SearchScreen() {
     setText(q);
   }
   const query = q.trim();
-  const results = useQuery({ ...searchQueries.results(query), enabled: query !== "", placeholderData: (p) => p });
+  const { kind } = searchRoute.useSearch();
+  const results = useInfiniteQuery({
+    ...searchQueries.results(query, kind, kind ? 40 : phone && !isTv ? 3 : 6),
+    enabled: query !== "",
+    placeholderData: (p) => p,
+  });
 
   useEffect(() => {
     if (text === q) return;
@@ -100,9 +104,11 @@ export function SearchScreen() {
     { kind: "video", title: t`Other videos`, shape: "landscape" },
     { kind: "book", title: t`Books`, shape: "square" },
   ];
-  const works = query === "" ? [] : (results.data?.works ?? []);
-  const people = query === "" ? [] : (results.data?.people ?? []);
-  const collections = query === "" ? [] : (results.data?.collections ?? []);
+  const pages = query === "" ? [] : (results.data?.pages ?? []);
+  const first = pages[0];
+  const works = pages.flatMap((p) => p.works);
+  const people = pages.flatMap((p) => p.people);
+  const collections = pages.flatMap((p) => p.collections);
   const loading = query !== "" && results.isPlaceholderData;
   const byKind = (kind: string): WorkSummary[] => works.filter((w) => w.kind === kind);
 
@@ -198,7 +204,12 @@ export function SearchScreen() {
               </p>
             </div>
           )}
-          {query !== "" && results.isError && (
+          {first?.kind && !isTv && (
+            <Link to="/search" search={{ q: first.q }} className="text-accent">
+              <Trans>All results</Trans>
+            </Link>
+          )}
+          {query !== "" && results.isError && !first && (
             <EmptyState tone="error" title={t`Search failed.`}>
               {describeProblem(errorCode(results.error))}
             </EmptyState>
@@ -227,60 +238,117 @@ export function SearchScreen() {
                 }
               />
             )}
-          {people.length > 0 && <PeopleRow people={people} />}
-          {groups.map((group) => {
-            const found = byKind(group.kind);
-            if (found.length === 0) return null;
+          {first?.sections.map((section) => {
+            const action = first.kind
+              ? results.hasNextPage && (
+                  <Button isDisabled={results.isFetchingNextPage} onPress={() => void results.fetchNextPage()}>
+                    {results.isFetchNextPageError ? t`Try again` : t`Load more`}
+                  </Button>
+                )
+              : section.hasMore && (
+                  <Link to="/search" search={{ q: first.q, kind: section.kind }} className="text-accent tv:text-text">
+                    <Trans>See all</Trans>
+                  </Link>
+                );
+            const expanded = first.kind !== undefined;
+            if (section.kind === "person")
+              return <PeopleRow key="person" people={people} action={action} expanded={expanded} />;
+            if (section.kind === "collection")
+              return (
+                <SearchCards
+                  key="collection"
+                  kind="collection"
+                  title={t`Collections`}
+                  shape="poster"
+                  action={action}
+                  items={collections}
+                  expanded={expanded}
+                  renderItem={(c) => <CollectionCard collection={c} shape="poster" />}
+                />
+              );
+            const group = groups.find((g) => g.kind === section.kind);
+            if (!group) return null;
+            const compact = phone && !isTv;
             return (
-              <div key={group.kind} data-part="search-group" data-kind={group.kind}>
-                {phone && !isTv ? (
-                  <section className="flex flex-col gap-4">
-                    <h2 className="text-lg font-semibold">{group.title}</h2>
-                    {found.map((work) => (
-                      <SearchResult key={work.id} work={work} shape={group.shape} />
-                    ))}
-                  </section>
-                ) : (
-                  <Row
-                    title={group.title}
-                    focusKey={`search:${group.kind}`}
-                    tvAcross={searchAcross}
-                    shape={group.shape}
-                    items={found}
-                    itemKey={(w) => w.id}
-                    renderItem={(w) => (
-                      <WorkCard
-                        work={w}
-                        shape={group.shape}
-                        subtitle={w.kind === "movie" || w.kind === "series" ? w.year : undefined}
-                      />
-                    )}
-                  />
-                )}
-              </div>
+              <SearchCards
+                key={group.kind}
+                {...group}
+                items={byKind(group.kind)}
+                expanded={expanded}
+                action={action}
+                compact={compact}
+                renderItem={(work) =>
+                  compact ? (
+                    <SearchResult work={work} shape={group.shape} />
+                  ) : (
+                    <WorkCard
+                      work={work}
+                      shape={group.shape}
+                      subtitle={work.kind === "movie" || work.kind === "series" ? work.year : undefined}
+                    />
+                  )
+                }
+              />
             );
           })}
-          {collections.length > 0 && <CollectionsRow collections={collections} />}
         </div>
       </TvFocusGroup>
     </div>
   );
 }
 
-/** The collections that match, each with its poster and its count of root works. */
-function CollectionsRow({ collections }: { collections: readonly CollectionSummary[] }) {
-  const { t } = useLingui();
+/** The full category uses the available width. A remote keeps its horizontal shelf. */
+function SearchCards<T extends { id: string }>({
+  title,
+  kind,
+  shape,
+  items,
+  action,
+  expanded,
+  compact,
+  renderItem,
+}: Group & {
+  items: readonly T[];
+  action: ReactNode;
+  expanded: boolean;
+  compact?: boolean;
+  renderItem: (item: T) => ReactNode;
+}) {
+  const columns = compact
+    ? "grid-cols-1"
+    : shape === "landscape"
+      ? "grid-cols-2 xl:grid-cols-3"
+      : "grid-cols-3 md:grid-cols-4 xl:grid-cols-6";
   return (
-    <div data-part="search-group" data-kind="collection">
-      <Row
-        title={t`Collections`}
-        focusKey="search:collection"
-        tvAcross={searchAcross}
-        shape="poster"
-        items={collections}
-        itemKey={(c) => c.id}
-        renderItem={(c) => <CollectionCard collection={c} shape="poster" />}
-      />
+    <div data-part="search-group" data-kind={kind}>
+      {compact || (expanded && !isTv) ? (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {!expanded && action}
+          </div>
+          <div className={`grid gap-4 ${columns}`}>
+            {items.map((item) => (
+              <div className="min-w-0" key={item.id}>
+                {renderItem(item)}
+              </div>
+            ))}
+          </div>
+          {expanded && action}
+        </section>
+      ) : (
+        <Row
+          title={title}
+          action={action}
+          endsInAction
+          focusKey={`search:${kind}`}
+          tvAcross={searchAcross}
+          shape={shape}
+          items={items}
+          itemKey={(item) => item.id}
+          renderItem={renderItem}
+        />
+      )}
     </div>
   );
 }
@@ -310,15 +378,26 @@ function SearchResult({ work, shape }: { work: WorkSummary; shape: ArtworkShape 
 }
 
 /** The people who match, each with their most frequent role and their count of root works. */
-function PeopleRow({ people }: { people: readonly PersonSummary[] }) {
+function PeopleRow({
+  people,
+  action,
+  expanded,
+}: {
+  people: readonly PersonSummary[];
+  action: ReactNode;
+  expanded: boolean;
+}) {
   const { t } = useLingui();
   const roleLabel = useRoleLabel();
   if (!isTv)
     return (
       <section data-part="search-group" data-kind="person" className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold">
-          <Trans>People</Trans>
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">
+            <Trans>People</Trans>
+          </h2>
+          {!expanded && action}
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {people.map((p) => (
             <Link
@@ -343,12 +422,15 @@ function PeopleRow({ people }: { people: readonly PersonSummary[] }) {
             </Link>
           ))}
         </div>
+        {expanded && action}
       </section>
     );
   return (
     <div data-part="search-group" data-kind="person">
       <Row
         title={t`People`}
+        action={action}
+        endsInAction
         focusKey="search:person"
         tvAcross={searchAcross}
         shape="poster"

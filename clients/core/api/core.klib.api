@@ -261,8 +261,10 @@ final enum class watch.kivo.player.core.session/OfferRead : kotlin/Enum<watch.ki
 
 final enum class watch.kivo.player.core.session/SearchCategory : kotlin/Enum<watch.kivo.player.core.session/SearchCategory> { // watch.kivo.player.core.session/SearchCategory|null[0]
     enum entry Books // watch.kivo.player.core.session/SearchCategory.Books|null[0]
+    enum entry Collections // watch.kivo.player.core.session/SearchCategory.Collections|null[0]
     enum entry Episodes // watch.kivo.player.core.session/SearchCategory.Episodes|null[0]
     enum entry Movies // watch.kivo.player.core.session/SearchCategory.Movies|null[0]
+    enum entry People // watch.kivo.player.core.session/SearchCategory.People|null[0]
     enum entry Shows // watch.kivo.player.core.session/SearchCategory.Shows|null[0]
     enum entry Videos // watch.kivo.player.core.session/SearchCategory.Videos|null[0]
 
@@ -2548,6 +2550,8 @@ final class watch.kivo.player.core.session/LibrarySearch { // watch.kivo.player.
 
     final fun retry() // watch.kivo.player.core.session/LibrarySearch.retry|retry(){}[0]
     final fun setQuery(kotlin/String) // watch.kivo.player.core.session/LibrarySearch.setQuery|setQuery(kotlin.String){}[0]
+    final fun showAll(watch.kivo.player.core.session/SearchCategory) // watch.kivo.player.core.session/LibrarySearch.showAll|showAll(watch.kivo.player.core.session.SearchCategory){}[0]
+    final fun showPreview() // watch.kivo.player.core.session/LibrarySearch.showPreview|showPreview(){}[0]
 }
 
 final class watch.kivo.player.core.session/PlaybackOptions { // watch.kivo.player.core.session/PlaybackOptions|null[0]
@@ -2654,15 +2658,23 @@ final class watch.kivo.player.core.session/SearchAnswer { // watch.kivo.player.c
 final class watch.kivo.player.core.session/SearchRow { // watch.kivo.player.core.session/SearchRow|null[0]
     final val category // watch.kivo.player.core.session/SearchRow.category|{}category[0]
         final fun <get-category>(): watch.kivo.player.core.session/SearchCategory // watch.kivo.player.core.session/SearchRow.category.<get-category>|<get-category>(){}[0]
+    final val collections // watch.kivo.player.core.session/SearchRow.collections|{}collections[0]
+        final fun <get-collections>(): kotlin.collections/List<watch.kivo.player.api.models/CollectionSummary> // watch.kivo.player.core.session/SearchRow.collections.<get-collections>|<get-collections>(){}[0]
+    final val hasMore // watch.kivo.player.core.session/SearchRow.hasMore|{}hasMore[0]
+        final fun <get-hasMore>(): kotlin/Boolean // watch.kivo.player.core.session/SearchRow.hasMore.<get-hasMore>|<get-hasMore>(){}[0]
+    final val people // watch.kivo.player.core.session/SearchRow.people|{}people[0]
+        final fun <get-people>(): kotlin.collections/List<watch.kivo.player.api.models/PersonSummary> // watch.kivo.player.core.session/SearchRow.people.<get-people>|<get-people>(){}[0]
     final val works // watch.kivo.player.core.session/SearchRow.works|{}works[0]
         final fun <get-works>(): kotlin.collections/List<watch.kivo.player.api.models/WorkSummary> // watch.kivo.player.core.session/SearchRow.works.<get-works>|<get-works>(){}[0]
 }
 
 final class watch.kivo.player.core.session/SearchState { // watch.kivo.player.core.session/SearchState|null[0]
-    constructor <init>(kotlin/String, watch.kivo.player.core.session/SearchAnswer? = ..., kotlin/Boolean = ...) // watch.kivo.player.core.session/SearchState.<init>|<init>(kotlin.String;watch.kivo.player.core.session.SearchAnswer?;kotlin.Boolean){}[0]
+    constructor <init>(kotlin/String, watch.kivo.player.core.session/SearchAnswer? = ..., kotlin/Boolean = ..., watch.kivo.player.core.session/SearchCategory? = ...) // watch.kivo.player.core.session/SearchState.<init>|<init>(kotlin.String;watch.kivo.player.core.session.SearchAnswer?;kotlin.Boolean;watch.kivo.player.core.session.SearchCategory?){}[0]
 
     final val answer // watch.kivo.player.core.session/SearchState.answer|{}answer[0]
         final fun <get-answer>(): watch.kivo.player.core.session/SearchAnswer? // watch.kivo.player.core.session/SearchState.answer.<get-answer>|<get-answer>(){}[0]
+    final val category // watch.kivo.player.core.session/SearchState.category|{}category[0]
+        final fun <get-category>(): watch.kivo.player.core.session/SearchCategory? // watch.kivo.player.core.session/SearchState.category.<get-category>|<get-category>(){}[0]
     final val query // watch.kivo.player.core.session/SearchState.query|{}query[0]
         final fun <get-query>(): kotlin/String // watch.kivo.player.core.session/SearchState.query.<get-query>|<get-query>(){}[0]
     final val searching // watch.kivo.player.core.session/SearchState.searching|{}searching[0]
@@ -2671,7 +2683,8 @@ final class watch.kivo.player.core.session/SearchState { // watch.kivo.player.co
     final fun component1(): kotlin/String // watch.kivo.player.core.session/SearchState.component1|component1(){}[0]
     final fun component2(): watch.kivo.player.core.session/SearchAnswer? // watch.kivo.player.core.session/SearchState.component2|component2(){}[0]
     final fun component3(): kotlin/Boolean // watch.kivo.player.core.session/SearchState.component3|component3(){}[0]
-    final fun copy(kotlin/String = ..., watch.kivo.player.core.session/SearchAnswer? = ..., kotlin/Boolean = ...): watch.kivo.player.core.session/SearchState // watch.kivo.player.core.session/SearchState.copy|copy(kotlin.String;watch.kivo.player.core.session.SearchAnswer?;kotlin.Boolean){}[0]
+    final fun component4(): watch.kivo.player.core.session/SearchCategory? // watch.kivo.player.core.session/SearchState.component4|component4(){}[0]
+    final fun copy(kotlin/String = ..., watch.kivo.player.core.session/SearchAnswer? = ..., kotlin/Boolean = ..., watch.kivo.player.core.session/SearchCategory? = ...): watch.kivo.player.core.session/SearchState // watch.kivo.player.core.session/SearchState.copy|copy(kotlin.String;watch.kivo.player.core.session.SearchAnswer?;kotlin.Boolean;watch.kivo.player.core.session.SearchCategory?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/SearchState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/SearchState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.session/SearchState.toString|toString(){}[0]

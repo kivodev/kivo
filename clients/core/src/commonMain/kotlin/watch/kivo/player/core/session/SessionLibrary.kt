@@ -263,8 +263,8 @@ class SessionLibrary internal constructor(
 
     /** Search results populate the same cache as the grids and detail pages. */
     fun searchScreen(initial: String, limit: Int?, immediate: Boolean): LibrarySearch =
-        LibrarySearch(initial, immediate) { query ->
-            connection.works.searchCatalog(query, limit).result().also(seen::read)
+        LibrarySearch(initial, immediate) { query, kind, offset ->
+            connection.works.searchCatalog(query, kind, offset, if (kind == null) limit else 40).result().also(seen::read)
         }
 
     private suspend fun fieldValues(field: String, libraryId: String): List<String> =
