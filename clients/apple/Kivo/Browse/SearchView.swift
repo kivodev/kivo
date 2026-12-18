@@ -5,7 +5,6 @@ import SwiftUI
 /// Keep the same query and destinations as the available width changes.
 struct SearchView: View {
     @Binding var query: String
-    var openingResult: () -> Void = {}
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.openWork) private var openWork
@@ -47,7 +46,7 @@ struct SearchView: View {
                             resultsSection(group, query: answer.query) {
                                 ForEach(group.people, id: \.id) { person in
                                     Button {
-                                        selected(answer.query)
+                                        remember(answer.query)
                                         openWork(WorkRoute(id: person.id, page: .person))
                                     } label: {
                                         result(person.name, detail: SearchWords.detail(person)) {
@@ -56,7 +55,7 @@ struct SearchView: View {
                                     }
                                 }
                                 ForEach(group.works, id: \.id) { work in
-                                    WorkLink(work: work, onOpen: { selected(answer.query) }) {
+                                    WorkLink(work: work, onOpen: { remember(answer.query) }) {
                                         result(work.labelledTitle, detail: detail(for: work)) {
                                             cover(CardStyle.listed(work).artwork(of: work), title: work.title, progress: work.progress)
                                         }
@@ -64,7 +63,7 @@ struct SearchView: View {
                                 }
                                 ForEach(group.collections, id: \.id) { collection in
                                     Button {
-                                        selected(answer.query)
+                                        remember(answer.query)
                                         openWork(WorkRoute(id: collection.id, page: .collection))
                                     } label: {
                                         result(collection.name, detail: String(localized: "Collection")) {
@@ -96,11 +95,6 @@ struct SearchView: View {
             model.setQuery(text: query)
             for await next in model.states { state = next }
         }
-    }
-
-    private func selected(_ text: String) {
-        openingResult()
-        remember(text)
     }
 
     private func remember(_ text: String) {

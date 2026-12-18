@@ -3,8 +3,7 @@ import KivoUI
 import SwiftUI
 
 /// The signed-in app: the system's tab bar with Home,
-/// Libraries, Lists and Downloads, and Search as its own button, which on iOS 26
-/// becomes the search field. In a regular-width iPad window the tab bar can
+/// Libraries, Lists, Downloads and Search. In a regular-width iPad window the tab bar can
 /// open into a sidebar, where each library is a tab of its
 /// own, the pinned libraries under Libraries and the others under More
 /// libraries, and the account at its foot, opening Settings as Home's
@@ -21,7 +20,7 @@ import SwiftUI
 struct SignedInView: View {
     @Environment(AppModel.self) private var app
     @Environment(ServerModel.self) private var server
-    @State private var restoringResults = false
+    @State private var focusSearch = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -70,12 +69,11 @@ struct SignedInView: View {
                     .modifier(MiniPlayerBar(book: book))
             }
             Tab(String(localized: "Search"), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchTab(query: $navigation.searchQuery, chosen: navigation.tab == .search, restoringResults: $restoringResults)
+                SearchTab(query: $navigation.searchQuery, chosen: navigation.tab == .search, focusSearch: $focusSearch)
                     .modifier(MiniPlayerBar(book: book))
                     .modifier(CompatibilityGate())
             }
         }
-        .modifier(SearchTabActivation())
         .tabViewStyle(.sidebarAdaptable)
         .tabViewSidebarBottomBar { SidebarAccount() }
         .onChange(of: sidebar, initial: true) { _, sidebar in navigation.useSidebar(sidebar) }
@@ -151,17 +149,25 @@ struct SignedInView: View {
         Binding(get: { server.navigation.addingToList != nil }, set: { if !$0 { server.navigation.addingToList = nil } })
     }
 
-    /// The selected tab, chosen as ``Navigation/choose(_:)`` says.
     /// Whether Link a device shows for a `kivo://link` link opened from the system Camera.
     private var linkShown: Binding<Bool> {
         Binding(get: { app.pendingLink != nil }, set: { if !$0 { app.pendingLink = nil } })
     }
 
+    /// A second tap on Search asks to edit the query. Wait until the
+    /// detail page has finished popping before focusing the field.
     private var selection: Binding<AppTab> {
         Binding(get: { server.navigation.tab }, set: { tab in
             let navigation = server.navigation
-            restoringResults = tab == .search && navigation.tab != .search && !navigation.searchQuery.isEmpty
-            navigation.choose(tab)
+            if tab == .search && navigation.tab == .search {
+                withAnimation(completionCriteria: .removed) {
+                    navigation.choose(tab)
+                } completion: {
+                    focusSearch = navigation.tab == .search
+                }
+            } else {
+                navigation.choose(tab)
+            }
         })
     }
 }
@@ -184,31 +190,32 @@ private struct CompatibilityGate: ViewModifier {
 /// The search field's prompt.
 private let searchPrompt = Text("Movies, shows, episodes, people")
 
-/// The Search tab: its results under the search field, which on iOS 26
-/// is the tab bar's. Arriving with nothing typed puts the cursor in it.
+/// Open the keyboard for an empty search or an explicit reselect.
+/// Returning to existing results leaves the keyboard closed.
 private struct SearchTab: View {
     @Binding var query: String
     /// Search is the chosen tab.
     let chosen: Bool
     @FocusState private var focused: Bool
-    @Binding var restoringResults: Bool
+    @Binding var focusSearch: Bool
     @State private var presented = false
 
     var body: some View {
         if #available(iOS 26, *) {
             BrowseStack(tab: .search) {
-                SearchView(query: $query) { restoringResults = true }
+                SearchView(query: $query)
+                    .searchable(text: $query, isPresented: $presented, prompt: searchPrompt)
+                    .searchFocused($focused)
+                    .onChange(of: focusSearch, initial: true) { _, requested in
+                        if requested {
+                            focusSearch = false
+                            presented = true
+                            focused = true
+                        }
+                    }
             }
-            .searchable(text: $query, isPresented: $presented, prompt: searchPrompt)
-            .searchFocused($focused)
             .onChange(of: chosen, initial: true) { _, chosen in
                 if chosen, query.isEmpty { presented = true }
-            }
-            .onChange(of: focused) { _, active in
-                if active, restoringResults {
-                    restoringResults = false
-                    focused = false
-                }
             }
         } else {
             BrowseStack(tab: .search) {
@@ -216,18 +223,6 @@ private struct SearchTab: View {
                     .onAppear { if query.isEmpty { presented = true } }
             }
             .searchable(text: $query, isPresented: $presented, prompt: searchPrompt)
-        }
-    }
-}
-
-/// On iOS 26, choosing Search activates its field, which also sets Search
-/// apart from the other tabs as its own circle on iOS 27.
-private struct SearchTabActivation: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26, *) {
-            content.tabViewSearchActivation(.searchTabSelection)
-        } else {
-            content
         }
     }
 }
