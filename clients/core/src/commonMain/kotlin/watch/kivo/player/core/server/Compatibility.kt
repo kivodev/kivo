@@ -6,7 +6,7 @@ package watch.kivo.player.core.server
  * than call it. Raise it in the change that first needs a newer server, to
  * the release that server ships in.
  */
-const val MIN_SERVER_VERSION = "0.5.2"
+const val MIN_SERVER_VERSION = "0.6.0"
 
 /**
  * Whether an app and a server work together, from what each says of
