@@ -54,12 +54,7 @@ private fun decadeName(decade: Int) = stringResource(R.string.mobile_decade_labe
 @Composable
 internal fun tabName(tab: LibraryTab, kind: LibraryKind?): String = stringResource(
     when (tab) {
-        LibraryTab.Titles -> when (kind) {
-            LibraryKind.Movies -> R.string.mobile_tab_movies
-            LibraryKind.Shows -> R.string.mobile_tab_shows
-            LibraryKind.Audiobooks -> R.string.mobile_tab_books
-            else -> R.string.mobile_tab_videos
-        }
+        LibraryTab.Titles -> if (kind == LibraryKind.Audiobooks) R.string.mobile_tab_books else R.string.mobile_tab_titles
         LibraryTab.Collections -> R.string.mobile_collections
         LibraryTab.Authors -> R.string.mobile_authors
         LibraryTab.BookSeries -> R.string.mobile_series

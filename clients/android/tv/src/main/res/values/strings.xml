@@ -104,7 +104,7 @@
     <string name="sort_short_rating">Top rated</string>
     <string name="sort_short_runtime">Shortest</string>
     <string name="sort_short_last_played">Recently played</string>
-    <string name="section_videos">Videos</string>
+    <string name="section_titles">Titles</string>
     <plurals name="count_movies">
         <item quantity="one">%1$s movie</item>
         <item quantity="other">%1$s movies</item>

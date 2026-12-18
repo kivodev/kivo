@@ -70,12 +70,7 @@ final class GridModel: ObservableObject {
         state.tabs.map { tab in
             let label = switch tab {
             case .titles:
-                switch library.kind {
-                case .movies: String(localized: "Movies")
-                case .shows: String(localized: "Shows")
-                case .audiobooks: String(localized: "Books")
-                case .videos, .unknown: String(localized: "Videos")
-                }
+                isBooks ? String(localized: "Books") : String(localized: "Titles")
             case .collections: String(localized: "Collections")
             case .authors: String(localized: "Authors")
             case .bookSeries: String(localized: "Series")

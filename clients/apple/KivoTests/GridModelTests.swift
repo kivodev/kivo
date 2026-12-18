@@ -295,7 +295,7 @@ final class GridModelTests: XCTestCase {
         XCTAssertEqual(grid.label(played: nil), "All")
         XCTAssertEqual([WorkPlayState.unplayed, .inProgress, .played].map { GridModel.emptyName(played: $0, books: false) }, ["unwatched", "in-progress", "watched"])
         XCTAssertEqual([WorkPlayState.unplayed, .inProgress, .played].map { GridModel.emptyName(played: $0, books: true) }, ["unstarted", "in-progress", "finished"])
-        XCTAssertEqual(grid.sections.map(\.label), ["Movies"])
+        XCTAssertEqual(grid.sections.map(\.label), ["Titles"])
         XCTAssertEqual(grid.sorts.map(\.label), ["Title", "Date added", "Release date", "Rating", "Runtime", "Last played"])
         XCTAssertEqual(grid.noun(41), "41 movies")
     }

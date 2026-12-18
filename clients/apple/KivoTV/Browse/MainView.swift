@@ -26,7 +26,7 @@ struct MainView: View {
             // In the sidebar's own order: a section would list after the tabs, Settings too.
             ForEach(server.pinnedLibraries, id: \.id) { library in
                 Tab(library.name, systemImage: library.symbol, value: AppTab.library(library.id)) {
-                    BrowseStack(tab: .library(library.id)) { LibraryView(library: library, titled: false) }
+                    BrowseStack(tab: .library(library.id)) { LibraryView(library: library) }
                 }
             }
             if !server.otherLibraries.isEmpty {

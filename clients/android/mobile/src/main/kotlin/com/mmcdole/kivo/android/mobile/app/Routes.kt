@@ -241,9 +241,14 @@ class MobileNav(
         }
     }
 
-    /** A library's grid, from the Libraries tab. */
-    fun openLibrary(libraryId: String) {
+    fun allLibraries() {
         if (tab != Tab.Libraries) select(Tab.Libraries)
+        nav.popBackStack(LibrariesRoute, inclusive = false)
+    }
+
+    /** Replace the previous grid so Back always returns to the library list. */
+    fun openLibrary(libraryId: String) {
+        allLibraries()
         open(LibraryRoute(libraryId))
     }
 }

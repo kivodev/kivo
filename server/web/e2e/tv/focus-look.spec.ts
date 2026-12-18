@@ -247,7 +247,7 @@ test("the focused tab looks different from the selected one", async ({ page }) =
   await expectFocus(page, { key: /^card:grid:/ });
   await press(page, "ArrowUp", "ArrowUp");
   await expectFocus(page, { key: "section:library" });
-  const selected = page.getByRole("button", { name: "Movies", exact: true });
+  const selected = page.getByRole("button", { name: "Titles", exact: true });
   const whenFocused = (await styleOf(selected, "background-color"))["background-color"];
   await press(page, "ArrowRight");
   await expectFocus(page, { key: "section:collections" });

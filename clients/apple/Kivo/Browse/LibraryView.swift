@@ -49,25 +49,25 @@ struct LibraryView: View {
     }
 
     @ViewBuilder private var libraryMenu: some View {
+        let choices = server.libraries.filter { $0.pinned || $0.id == model.library.id }
         let label = Text(model.library.name).font(.title2.bold()).lineLimit(1)
-        if server.navigation.sidebar {
+        if server.navigation.sidebar || choices.isEmpty {
             label
         } else {
             Menu {
                 Picker("Libraries", selection: Binding(get: { model.library.id }, set: { id in
-                    if let library = server.pinnedLibraries.first(where: { $0.id == id }) {
+                    if id != model.library.id, let library = choices.first(where: { $0.id == id }) {
                         server.navigation.show(library)
                     }
                 })) {
-                    ForEach(server.pinnedLibraries, id: \.id) { library in
+                    ForEach(choices, id: \.id) { library in
                         Text(library.name).tag(library.id)
                     }
                 }
                 .pickerStyle(.inline)
                 Divider()
                 Button("All Libraries", systemImage: "square.grid.2x2") {
-                    server.navigation.paths[.libraries] = []
-                    server.navigation.choose(.libraries)
+                    server.navigation.showAllLibraries()
                 }
             } label: {
                 HStack(spacing: KivoTokens.spacing) {
@@ -161,7 +161,7 @@ struct LibraryView: View {
 
     // MARK: Header
 
-    /// The section chips and the filters that are on, under the title. They
+    /// The sections and the filters that are on, under the title. They
     /// come from what the device knows of the library, so they're there
     /// from the first frame, before the grid.
     @ViewBuilder private var header: some View {
@@ -173,7 +173,7 @@ struct LibraryView: View {
                         Button {
                             model.choose(tab: section.tab)
                         } label: {
-                            Text(section.tab == .titles && !model.isBooks ? String(localized: "Titles") : section.label)
+                            Text(section.label)
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(selected ? palette.text : palette.textMuted)
                                 .frame(minHeight: 44)
@@ -259,22 +259,17 @@ struct LibraryView: View {
         }
     }
 
-    /// The grid's skeleton, in its layout: the chips while it isn't known
-    /// whether the library has collections, the count line, and a screenful
-    /// of cards in the grid's columns.
     private func skeleton(_ layout: GridLayout, height: CGFloat) -> some View {
         let rows = Int((height / (layout.cardWidth / model.style.aspect + layout.rowSpacing)).rounded(.up))
         return VStack(alignment: .leading, spacing: 0) {
-            if model.library.kind == .audiobooks, !model.state.tabsKnown {
-                SkeletonChipBar(labels: model.sections.map(\.label) + [String(localized: "Collections")])
-                    .padding(.bottom, KivoTokens.spacing * 2.5)
-            }
-            ZStack(alignment: .leading) {
-                countLine
-                Text(verbatim: " ").font(.footnote).skeletonLine(width: 110)
-            }
-            .padding(.horizontal, KivoTokens.spacing * 4)
+            if wide || model.state.tab != .titles {
+                ZStack(alignment: .leading) {
+                    countLine
+                    Text(verbatim: " ").font(.footnote).skeletonLine(width: 110)
+                }
+                .padding(.horizontal, KivoTokens.spacing * 4)
                 .padding(.bottom, KivoTokens.spacing)
+            }
             LazyVGrid(columns: layout.columns, alignment: .leading, spacing: layout.rowSpacing) {
                 ForEach(0..<(layout.columns.count * max(rows, 1)), id: \.self) { _ in
                     SkeletonCard(style: model.style, width: layout.cardWidth, caption: layout.caption, person: model.state.tab == .authors)

@@ -2,8 +2,8 @@ package com.mmcdole.kivo.android.mobile.library
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,16 +23,21 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -59,6 +65,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -71,28 +78,29 @@ import com.mmcdole.kivo.android.mobile.app.CollectionRoute
 import com.mmcdole.kivo.android.mobile.app.MobileNav
 import com.mmcdole.kivo.android.mobile.app.PersonRoute
 import com.mmcdole.kivo.android.mobile.app.handle
+import com.mmcdole.kivo.android.mobile.cast.CastButton
 import com.mmcdole.kivo.android.mobile.lists.smartListBuilderRoute
 import com.mmcdole.kivo.android.mobile.theme.space
-import com.mmcdole.kivo.android.mobile.ui.LocalWide
 import com.mmcdole.kivo.android.mobile.ui.CardShape
 import com.mmcdole.kivo.android.mobile.ui.CollectionCard
 import com.mmcdole.kivo.android.mobile.ui.Failed
+import com.mmcdole.kivo.android.mobile.ui.LocalWide
 import com.mmcdole.kivo.android.mobile.ui.Message
 import com.mmcdole.kivo.android.mobile.ui.NamedCard
 import com.mmcdole.kivo.android.mobile.ui.PageTopBar
 import com.mmcdole.kivo.android.mobile.ui.WorkCard
 import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
-import com.mmcdole.kivo.android.mobile.cast.CastButton
+import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
+import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
-import watch.kivo.player.core.session.GridItem
-import watch.kivo.player.core.session.GridPager
 import watch.kivo.player.core.catalog.GridSort
 import watch.kivo.player.core.catalog.LibraryTab
 import watch.kivo.player.core.session.GridEmptyCase
+import watch.kivo.player.core.session.GridItem
+import watch.kivo.player.core.session.GridPager
 import watch.kivo.player.core.session.LibraryGridState
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /**
  * A library: its tabs, the filters on as chips, the count line that opens
@@ -109,7 +117,7 @@ fun LibraryScreen(session: ServerSession, libraryId: String, oneOffSort: GridSor
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            PageTopBar(state.library?.name.orEmpty(), nav::back, scroll, large = true) {
+            PageTopBar({ LibraryTitle(session, state.library, nav) }, nav::back, scroll) {
                 if (state.library?.kind != LibraryKind.Audiobooks) CastButton()
                 if (state.tab == LibraryTab.Titles) FilterButton(!state.filters.isEmpty) { sheet = "filter" }
             }
@@ -179,27 +187,70 @@ private class QuickReturn : NestedScrollConnection {
     }
 }
 
-/** The tabs and the filters on, as chips, then the count line. */
+@Composable
+private fun LibraryTitle(session: ServerSession, library: Library?, nav: MobileNav) {
+    if (library == null) return
+    if (LocalWide.current) {
+        Text(library.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        return
+    }
+    val libraries by session.libraryList.collectAsStateWithLifecycle()
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier.clickable { expanded = true }.heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(library.name, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Icon(Icons.Default.ArrowDropDown, null)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            for (choice in libraries.orEmpty()) {
+                val current = choice.id == library.id
+                if (!choice.pinned && !current) continue
+                DropdownMenuItem(
+                    text = { Text(choice.name) },
+                    trailingIcon = { if (current) Icon(Icons.Default.Check, null) },
+                    onClick = {
+                        expanded = false
+                        if (!current) nav.openLibrary(choice.id)
+                    },
+                )
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.mobile_all_libraries)) },
+                onClick = {
+                    expanded = false
+                    nav.allLibraries()
+                },
+            )
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Header(state: LibraryGridState, model: LibraryViewModel, modifier: Modifier, onSort: () -> Unit) = Column(modifier.fillMaxWidth()) {
     val books = state.library?.kind == LibraryKind.Audiobooks
     val chips = state.activeFilters
-    if (state.tabs.size > 1 || chips.isNotEmpty()) {
+    if (state.tabs.size > 1) {
+        PrimaryScrollableTabRow(selectedTabIndex = state.tabs.indexOf(state.tab), edgePadding = 0.dp) {
+            for (tab in state.tabs) {
+                Tab(
+                    selected = tab == state.tab,
+                    onClick = { model.grid.choose(tab) },
+                    text = { Text(tabName(tab, state.library?.kind)) },
+                    modifier = Modifier.testTag("tab:${tab.name}"),
+                )
+            }
+        }
+    }
+    if (chips.isNotEmpty()) {
         Row(
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = space(4)),
             horizontalArrangement = Arrangement.spacedBy(space(2)),
         ) {
-            if (state.tabs.size > 1) {
-                for (tab in state.tabs) {
-                    FilterChip(
-                        selected = tab == state.tab,
-                        onClick = { model.grid.choose(tab) },
-                        label = { Text(tabName(tab, state.library?.kind)) },
-                        modifier = Modifier.testTag("tab:${tab.name}"),
-                    )
-                }
-            }
             for (chip in chips) {
                 InputChip(
                     selected = true,

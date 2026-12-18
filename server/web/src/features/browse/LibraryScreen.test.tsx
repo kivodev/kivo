@@ -478,12 +478,12 @@ describe("Library view", () => {
     expect(await screen.findByRole("heading", { name: "Nothing in this library yet." })).toBeInTheDocument();
   });
 
-  it("shows the sections as chips: Collections beside Movies, and none for a library of one", async () => {
+  it("shows Collections beside Titles, and none for a library of one", async () => {
     serveMockApi();
     const { router, user } = renderApp(movies);
     const sections = await screen.findByRole("navigation", { name: "Library sections" });
     const collections = await within(sections).findByRole("button", { name: "Collections" });
-    expect(within(sections).getByRole("button", { name: "Movies" })).toHaveAttribute("aria-current", "page");
+    expect(within(sections).getByRole("button", { name: "Titles" })).toHaveAttribute("aria-current", "page");
     // The Collections tab lists the library's collections, each opening its page.
     await user.click(collections);
     expect(await screen.findByText("1 collection")).toBeInTheDocument();

@@ -76,6 +76,8 @@
     <string name="mobile_more_libraries">More libraries</string>
     <string name="mobile_no_libraries">No libraries</string>
     <string name="mobile_no_libraries_sentence">Libraries you can see appear here.</string>
+    <string name="mobile_tab_titles">Titles</string>
+    <string name="mobile_all_libraries">All Libraries</string>
     <string name="mobile_tab_movies">Movies</string>
     <string name="mobile_tab_shows">Shows</string>
     <string name="mobile_tab_videos">Videos</string>

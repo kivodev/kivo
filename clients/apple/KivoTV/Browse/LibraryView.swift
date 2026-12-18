@@ -2,7 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A library's grid under one row: its name, unless its tab names it, its
+/// A library's grid under one row: its name, its
 /// sections when it has collections, the count, "237 movies · A–Z", which
 /// opens Sort, and Filter at the right, which gets a dot while any filter
 /// is on. The grid remembers the last focused position across tab changes.
@@ -10,19 +10,16 @@ import SwiftUI
 /// right jump through the title sort.
 struct LibraryView: View {
     let library: Library
-    /// Whether it heads itself with its name: not in its own tab, which the sidebar names.
-    var titled = true
     @Environment(ServerModel.self) private var server
 
     var body: some View {
-        LibraryGrid(library: library, titled: titled, server: server)
+        LibraryGrid(library: library, server: server)
             .id(library.id)
     }
 }
 
 /// A library's grid as this device last left it.
 private struct LibraryGrid: View {
-    let titled: Bool
     @StateObject private var model: GridModel
     @Environment(\.kivoPalette) private var palette
     @Environment(\.artworkSource) private var artworkSource
@@ -30,8 +27,7 @@ private struct LibraryGrid: View {
     private let navigation: Navigation
     @FocusState private var focusedCard: Int?
 
-    init(library: Library, titled: Bool, server: ServerModel) {
-        self.titled = titled
+    init(library: Library, server: ServerModel) {
         navigation = server.navigation
         _model = StateObject(wrappedValue: GridModel(library: library, session: server.session))
     }
@@ -90,12 +86,11 @@ private struct LibraryGrid: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: KivoTokens.spacing * 6) {
-            if titled {
-                Text(model.library.name)
-                    .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
-                    .foregroundStyle(palette.text)
-                    .lineLimit(1)
-            }
+            Text(model.library.name)
+                .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
+                .foregroundStyle(palette.text)
+                .lineLimit(1)
+                .layoutPriority(-1)
             if model.state.tabsKnown, model.sections.count > 1 {
                 HStack(spacing: KivoTokens.spacing * 2) {
                     ForEach(model.sections) { section in

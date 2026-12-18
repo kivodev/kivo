@@ -13,7 +13,6 @@ import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
-import { usePhoneLayout } from "@/components/phoneLayout";
 import { CountSkeleton, GridSkeleton, LibrarySkeleton, NumberSkeleton } from "@/components/Skeleton";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
 import { SmartListDialog } from "@/features/lists/SmartListDialog";
@@ -130,13 +129,11 @@ function LibraryView({ library }: { library: Library }) {
   // The count and the grid wait for the first page and for whether the
   // sections above show.
   const ready = first !== undefined && sectionsSettled;
-  // The library's sections, as chips. An audiobooks library has Books,
+  // The library's sections. An audiobooks library has Books,
   // Authors and Series. A movies or shows library that has collections has
   // Collections beside the works. A library with only one section shows
-  // no chips.
+  // no tabs.
   const hasCollections = tab === "collections" || (collectionsTab && (collectionsRead.data?.total ?? 0) > 0);
-  const phone = usePhoneLayout();
-  const menu = phone && !isTv && hasCollections && !books;
   const sections = books
     ? ([
         ["library", t`Books`],
@@ -145,7 +142,7 @@ function LibraryView({ library }: { library: Library }) {
       ] as const)
     : hasCollections
       ? ([
-          ["library", library.kind === "shows" ? t`Shows` : t`Movies`],
+          ["library", t`Titles`],
           ["collections", t`Collections`],
         ] as const)
       : [];
@@ -164,18 +161,7 @@ function LibraryView({ library }: { library: Library }) {
       <TvFocusGroup focusKey="library-header">
         <header data-part="library-header" className="flex flex-col gap-3">
           <div className="flex min-h-10 items-center gap-4">
-            <LibrarySwitcher
-              title={library.name}
-              current={library.id}
-              collections={
-                menu
-                  ? {
-                      active: tab === "collections",
-                      choose: (active) => set({ tab: active ? "collections" : undefined }),
-                    }
-                  : undefined
-              }
-            />
+            <LibrarySwitcher title={library.name} current={library.id} />
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {books && isAdmin && !listing && !isTv && (
                 <SelectionBar
@@ -217,7 +203,7 @@ function LibraryView({ library }: { library: Library }) {
               )}
             </div>
           </div>
-          {!menu && sections.length > 0 && (
+          {sections.length > 0 && (
             <nav data-part="library-sections" className="flex flex-wrap gap-2" aria-label={t`Library sections`}>
               {sections.map(([section, label]) => {
                 const active = tab === section;
@@ -230,7 +216,11 @@ function LibraryView({ library }: { library: Library }) {
                         setSelected(undefined);
                         set({ tab: section === "library" ? undefined : section });
                       }}
-                      className="inline-flex h-8 cursor-pointer items-center rounded-full bg-surface-raised px-4 touch-target text-sm font-semibold text-text-muted transition-colors hover:bg-surface-hover hover:text-text data-current:bg-accent data-current:text-on-accent"
+                      className={
+                        isTv
+                          ? "inline-flex h-8 items-center rounded-full bg-surface-raised px-4 text-sm font-semibold text-text-muted data-current:bg-accent data-current:text-on-accent"
+                          : "mr-3 inline-flex min-h-11 cursor-pointer items-center border-b-2 border-transparent text-sm font-semibold text-text-muted hover:text-text data-current:border-accent data-current:text-text"
+                      }
                     >
                       {label}
                     </AriaButton>
