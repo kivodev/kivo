@@ -1,0 +1,76 @@
+namespace tests
+    @suite("Roku playback capabilities")
+    class CapabilitiesTests extends rooibos.BaseTestSuite
+        @describe("video")
+
+        @it("keeps AVC at 1080p on a 4K display and reports level 4.2 when available")
+        sub _()
+            device = {
+                GetVideoMode: function()
+                    return "2160p60"
+                end function,
+                GetDisplayProperties: function()
+                    return { Hdr10: true }
+                end function,
+                CanDecodeVideo: function(query)
+                    if query.codec = "hevc" then return { result: true }
+                    return { result: query.codec = "mpeg4 avc" and query.level = "4.2" }
+                end function
+            }
+            video = KivoPlayer.videoEntries(device, ["mp4", "mov", "mkv"])
+            m.assertEqual(video[0].maxWidth, 1920)
+            m.assertEqual(video[0].maxHeight, 1080)
+            m.assertEqual(video[0].maxLevel, 4.2)
+            m.assertEqual(video[1].maxHeight, 2160)
+            m.assertEqual(video[1].hdr, ["hdr10"])
+            m.assertEqual(video[1].maxLevel, 5.1)
+        end sub
+
+        @describe("audio")
+
+        @it("probes file containers independently and keeps streamed AAC stereo")
+        sub _()
+            device = {
+                CanDecodeAudio: function(query)
+                    return { result: query.container = "mkv" and query.chCnt = 6 }
+                end function
+            }
+            entries = KivoPlayer.audioEntries(device)
+            m.assertEqual(m.channels(entries, "aac", "stream"), 2)
+            m.assertEqual(m.channels(entries, "aac", "mp4"), 2)
+            m.assertEqual(m.channels(entries, "aac", "mkv"), 6)
+            m.assertEqual(m.channels(entries, "flac", "mkv"), 6)
+            m.assertEqual(m.channels(entries, "flac", "mp4"), 0)
+        end sub
+
+        @it("limits DTS to MKV and checks Dolby passthrough without inferring support from surround mode")
+        sub _()
+            device = {
+                CanDecodeAudio: function(query)
+                    allowed = query.passthru = 1 and query.codec <> "ac3" and query.chCnt <= 6
+                    return { result: allowed }
+                end function
+            }
+            entries = KivoPlayer.audioEntries(device)
+            m.assertEqual(m.channels(entries, "dts", "mkv"), 6)
+            m.assertEqual(m.channels(entries, "dts", "mp4"), 0)
+            m.assertEqual(m.channels(entries, "ac3", "mkv"), 0)
+            m.assertEqual(m.channels(entries, "eac3", "stream"), 6)
+        end sub
+
+        function channels(entries as object, codec as string, format as string) as integer
+            for each entry in entries
+                if entry.codec = codec
+                    if entry.delivery[0] = "stream"
+                        if format = "stream" then return entry.maxChannels
+                    else
+                        for each container in entry.containers
+                            if container = format then return entry.maxChannels
+                        end for
+                    end if
+                end if
+            end for
+            return 0
+        end function
+    end class
+end namespace

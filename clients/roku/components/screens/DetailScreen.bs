@@ -1,0 +1,734 @@
+import "pkg:/source/generated/api.bs"
+import "pkg:/source/generated/tokens.bs"
+import "pkg:/source/shared/content.bs"
+import "pkg:/source/shared/display.bs"
+import "pkg:/source/shared/session.bs"
+import "pkg:/source/shared/states.bs"
+import "pkg:/source/shared/tracks.bs"
+import "pkg:/source/shared/ui.bs"
+
+' A work's page: a movie or video, a
+' series (a season opens its series on it) or an episode.
+
+sub init()
+    m.backdrop = m.top.FindNode("backdrop")
+    m.eyebrow = m.top.FindNode("eyebrow")
+    m.title = m.top.FindNode("title")
+    m.details = m.top.FindNode("details")
+    m.nextLine = m.top.FindNode("nextLine")
+    m.overview = m.top.FindNode("overview")
+    m.actions = m.top.FindNode("actions")
+    KivoUi.styleList(m.actions)
+    m.panel = m.top.FindNode("panel")
+    m.panel.color = KivoTokens.Color.scrim
+    m.hint = m.top.FindNode("hint")
+    m.inRows = false
+    m.missing = m.top.FindNode("missing")
+    m.state = m.top.FindNode("state")
+    m.problem = m.top.FindNode("problem")
+    m.rows = m.top.FindNode("rows")
+    KivoUi.style(m.hint, KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
+    KivoUi.style(m.eyebrow, KivoTokens.TextSize.sm, KivoTokens.Color.accentHover, true)
+    KivoUi.style(m.title, KivoTokens.TextSize.title, KivoTokens.Color.text, true)
+    KivoUi.style(m.details, KivoTokens.TextSize.base, KivoTokens.Color.text)
+    KivoUi.style(m.nextLine, KivoTokens.TextSize.base, KivoTokens.Color.textMuted)
+    KivoUi.style(m.overview, KivoTokens.TextSize.base, KivoTokens.Color.text)
+    KivoUi.style(m.missing, KivoTokens.TextSize.base, KivoTokens.Color.warning, true)
+    KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
+    KivoUi.styleRows(m.rows)
+    m.actions.ObserveField("itemSelected", "onAction")
+    m.problem.ObserveField("text", "updateHint")
+    m.rows.ObserveField("rowItemSelected", "onCard")
+    m.state.ObserveField("action", "onState")
+    m.seasons = []
+    m.episodes = []
+    m.menu = m.top.FindNode("menu")
+    m.menu.ObserveField("chosen", "onMenuChosen")
+    m.menu.ObserveField("closed", "onMenuClosed")
+    m.cardMenu = m.top.FindNode("cardMenu")
+    m.cardMenu.ObserveField("navigate", "onCardMenuNavigate")
+    m.cardMenu.ObserveField("changed", "load")
+    m.cardMenu.ObserveField("problem", "onCardMenuProblem")
+    m.cardMenu.ObserveField("closed", "onCardMenuClosed")
+    ' Keep the exact track for this play. A series remembers only language and kind.
+    m.choice = {}
+    m.tasks = {}
+    ' The built-in Watchlist supplies the title menu action.
+    m.myListId = invalid
+    m.tasks.lists = Kivo.send(KivoApi.listLists(), "onLists")
+    m.top.ObserveField("params", "load")
+end sub
+
+sub focus()
+    takeFocus()
+    ' Progress may have moved on while the player showed.
+    if shownWork() <> invalid then load()
+end sub
+
+sub takeFocus()
+    if not m.top.visible then return
+    if m.menu.visible
+        m.menu.callFunc("focus")
+    else if m.cardMenu.visible
+        m.cardMenu.callFunc("focus")
+    else if m.state.visible and m.state.buttons.Count() > 0
+        m.state.callFunc("focus")
+    else if m.inRows and m.rows.visible
+        m.rows.SetFocus(true)
+    else if shownWork() <> invalid
+        m.actions.SetFocus(true)
+    else
+        m.top.SetFocus(true)
+    end if
+end sub
+
+sub load()
+    m.problem.text = ""
+    m.tasks.work = Kivo.send(KivoApi.getWork(m.top.params.id), "onWork")
+end sub
+
+sub onLists(event as object)
+    m.tasks.lists = invalid
+    response = event.GetData()
+    answer = KivoApi.listListsAnswer(response)
+    if response.code <> 200 then return
+    for each list in answer.items
+        if list.builtIn = true then m.myListId = list.id
+    end for
+end sub
+
+sub onWork(event as object)
+    if m.tasks.work = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.work) then return
+    response = event.GetData()
+    answer = KivoApi.getWorkAnswer(response)
+    m.tasks.work = invalid
+    if response.code = 401
+        m.top.navigate = { signedOut: true }
+        return
+    end if
+    if response.code <> 200
+        if shownWork() = invalid
+            KivoStates.failed(m.state, response)
+            m.state.callFunc("focus")
+        else
+            m.problem.text = KivoDisplay.problem(response)
+        end if
+        return
+    end if
+    ' A season opens its series on it.
+    if answer.kind = KivoApi.WorkKind.season and answer.season <> invalid and answer.season.seriesId <> invalid
+        m.openSeason = answer.id
+        m.top.params = { id: answer.season.seriesId }
+        return
+    end if
+    KivoStates.clear(m.state)
+    first = shownWork() = invalid
+    m.work = answer
+    show(shownWork())
+    if shownWork().kind = KivoApi.WorkKind.series
+        ' Episodes' progress moves on too, so they're read again each time.
+        m.tasks.children = Kivo.send(KivoApi.listWorkChildren(shownWork().id), "onChildren")
+    else if shownWork().kind = KivoApi.WorkKind.episode and shownWork().episode.seasonId <> invalid
+        ' An episode's page has its season's row of cards, opening on it.
+        loadSeason(shownWork().episode.seasonId)
+    end if
+    showRows()
+    if first then takeFocus()
+end sub
+
+' Only episodes need a second title above the main one.
+sub show(work as KivoApi.WorkDetail)
+    top = 68
+    m.eyebrow.text = ""
+    if work.episode <> invalid and work.episode.seriesTitle <> invalid
+        m.eyebrow.text = work.episode.seriesTitle
+        top = 96
+    end if
+    m.title.translation = [96, top]
+    title = work.title
+    if work.movie <> invalid and work.movie.edition <> invalid and work.movie.edition <> "" then title = title + " · " + work.movie.edition
+    m.title.text = title
+    y = top + m.title.BoundingRect().height + 16
+    m.details.translation = [96, y]
+    m.overview.translation = [96, y + 56]
+    m.details.text = details(work).Join(" · ")
+    m.overview.text = ""
+    if work.overview <> invalid then m.overview.text = work.overview
+    image = work.images.backdrop
+    if work.kind = KivoApi.WorkKind.episode and work.images.still <> invalid then image = work.images.still
+    m.backdrop.uri = Kivo.imageUrl(image, 1920)
+    showActions(work)
+end sub
+
+sub updateHint()
+    m.hint.visible = shownWork() <> invalid and m.problem.text = ""
+    m.hint.text = "* Options"
+    if m.rows.visible then m.hint.text = "Down to browse     * Options"
+    if m.inRows then m.hint.text = "Play to watch     * Options"
+end sub
+
+sub showActions(work as KivoApi.WorkDetail)
+    choices = []
+    m.nextLine.text = ""
+    target = playTarget(work)
+    m.missing.visible = target = invalid and work.kind <> KivoApi.WorkKind.series
+    if target <> invalid
+        label = "Play"
+        resume = target.positionMs <> invalid and target.positionMs > 0
+        if resume
+            label = "Resume"
+        end if
+        choices.Push({ id: "play", label: label })
+        if target.id <> work.id
+            ' What the button plays: "S3 · E4 · Reload".
+            line = [KivoUi.episodeCode(target.episode), target.title]
+            m.nextLine.text = line.Join(" · ")
+        end if
+    end if
+    if target <> invalid and target.id = work.id and picksTracks(work)
+        choices.Push({ id: "tracks", label: "Audio & Subtitles" })
+    end if
+    if m.seasons.Count() > 0
+        choices.Push({ id: "season", label: "Choose season" })
+    end if
+    if choices.Count() = 0 then choices.Push({ id: "more", label: "Options" })
+    KivoUi.actions(m.actions, choices)
+    m.panel.height = 16 + choices.Count() * 82
+    m.panel.visible = true
+    updateHint()
+end sub
+
+function played(work as KivoApi.WorkDetail) as boolean
+    return work.userState <> invalid and work.userState.played = true
+end function
+
+function onMyList(work as KivoApi.WorkDetail) as boolean
+    if m.myListId = invalid or work.listIds = invalid then return false
+    for each id in work.listIds
+        if id = m.myListId then return true
+    end for
+    return false
+end function
+
+' What Play plays: the work itself when its version can play, or a
+' series' Next Up; invalid when nothing plays.
+function playTarget(work as KivoApi.WorkDetail) as dynamic
+    playable = [KivoApi.WorkKind.movie, KivoApi.WorkKind.episode, KivoApi.WorkKind.video, KivoApi.WorkKind.extra]
+    for each kind in playable
+        if work.kind = kind
+            v = KivoTracks.version(work, chosenVersion())
+            if work.available = true and (v = invalid or v.available <> false) then return { id: work.id, positionMs: positionOf(work), episode: work.episode, title: work.title, durationMs: work.durationMs }
+            return invalid
+        end if
+    end for
+    if work.series <> invalid and work.series.nextUp <> invalid
+        n = work.series.nextUp
+        return { id: n.id, positionMs: positionOf(n), episode: n.episode, title: n.title, durationMs: n.durationMs }
+    end if
+    return invalid
+end function
+
+function positionOf(work as KivoApi.WorkSummary) as dynamic
+    if work.userState = invalid then return invalid
+    return work.userState.positionMs
+end function
+
+' The details line: a movie's "2019 · 2h 12m ·
+' ★ 8.1 · PG-13 · Drama, Thriller"; a series' years, seasons, rating and
+' content rating; an episode's "S3 · E4 · Feb 4, 2017 · 44m · ★ 8.5 · TV-14".
+function details(work as KivoApi.WorkDetail) as object
+    parts = []
+    if work.kind = KivoApi.WorkKind.series
+        last = invalid
+        count = invalid
+        if work.series <> invalid
+            last = work.series.lastAirYear
+            count = work.series.seasonCount
+        end if
+        if work.year <> invalid
+            if last <> invalid and last <> work.year
+                parts.Push(work.year.ToStr() + " to " + last.ToStr())
+            else
+                parts.Push(work.year.ToStr())
+            end if
+        end if
+        if count <> invalid then parts.Push(KivoUi.plural(count, "season", "seasons"))
+    else if work.kind = KivoApi.WorkKind.episode
+        if work.episode <> invalid
+            parts.Push(KivoUi.episodeCode(work.episode))
+            if work.episode.airDate <> invalid then parts.Push(KivoUi.date(work.episode.airDate))
+        end if
+        runtime = KivoUi.duration(work.durationMs)
+        if runtime <> "" then parts.Push(runtime)
+    else
+        if work.year <> invalid then parts.Push(work.year.ToStr())
+        runtime = KivoUi.duration(work.durationMs)
+        if runtime <> "" then parts.Push(runtime)
+    end if
+    if work.communityRating <> invalid then parts.Push(KivoUi.rating(work.communityRating))
+    if work.contentRating <> invalid then parts.Push(work.contentRating)
+    if work.kind <> KivoApi.WorkKind.series and work.kind <> KivoApi.WorkKind.episode and work.genres <> invalid and work.genres.Count() > 0
+        genres = []
+        for each genre in work.genres
+            if genres.Count() < 2 then genres.Push(genre)
+        end for
+        parts.Push(genres.Join(", "))
+    end if
+    return parts
+end function
+
+' Only the selected season needs episode cards. An explicit choice wins over Next Up.
+sub onChildren(event as object)
+    if m.tasks.children = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.children) then return
+    m.tasks.children = invalid
+    response = event.GetData()
+    if response.code <> 200
+        m.problem.text = KivoDisplay.problem(response)
+        return
+    end if
+    answer = KivoApi.listWorkChildrenAnswer(response)
+    m.seasons = []
+    preferred = m.openSeason
+    nextUp = invalid
+    if shownWork().series <> invalid then nextUp = shownWork().series.nextUp
+    if preferred = invalid and nextUp <> invalid and nextUp.episode <> invalid then preferred = nextUp.episode.seasonId
+    selected = ""
+    for each child in answer.items
+        label = child.title
+        if child.season <> invalid and child.season.number <> invalid then label = seasonTitle(child.season.number)
+        m.seasons.Push({ id: child.id, label: label })
+        if selected = "" or child.id = preferred then selected = child.id
+    end for
+    showActions(shownWork())
+    if selected <> ""
+        loadSeason(selected)
+    else
+        m.episodes = []
+        showRows()
+    end if
+end sub
+
+function seasonTitle(number as integer) as string
+    if number = 0 then return "Specials"
+    return "Season " + number.ToStr()
+end function
+
+sub loadSeason(id as string)
+    m.problem.text = ""
+    m.tasks.season = Kivo.send(KivoApi.listWorkChildren(id), "onSeason")
+    m.tasks.season.AddFields({ seasonId: id })
+end sub
+
+sub onSeason(event as object)
+    task = event.GetRoSGNode()
+    if m.tasks.season = invalid or not task.IsSameNode(m.tasks.season) then return
+    m.tasks.season = invalid
+    response = event.GetData()
+    if response.code <> 200
+        m.problem.text = KivoDisplay.problem(response)
+        return
+    end if
+    answer = KivoApi.listWorkChildrenAnswer(response)
+    m.episodes = answer.items
+    m.seasonId = task.seasonId
+    if m.episodes.Count() = 0 then m.problem.text = "No episodes in this season."
+    showRows()
+end sub
+
+' The rows under the hero: a series' seasons' episodes (an episode's
+' own season's), then More like this, Trailers (the trailer files in the
+' work's folder), Cast, Extras and Collections; rows
+' with nothing in them are left out. The row of episodes opens on Next
+' Up, or on the page's own episode. A reload keeps the focus where it was.
+sub showRows()
+    root = CreateObject("roSGNode", "ContentNode")
+    entry = invalid
+    if m.episodes.Count() > 0
+        entry = [0, 0]
+        entryId = shownWork().id
+        if shownWork().series <> invalid and shownWork().series.nextUp <> invalid then entryId = shownWork().series.nextUp.id
+        for i = 0 to m.episodes.Count() - 1
+            if m.episodes[i].id = entryId then entry = [0, i]
+        end for
+        label = "Episodes"
+        if shownWork().episode <> invalid then label = seasonTitle(shownWork().episode.seasonNumber)
+        for each season in m.seasons
+            if season.id = m.seasonId then label = season.label
+        end for
+        label = label + "  ·  " + KivoUi.plural(m.episodes.Count(), "episode", "episodes")
+        shelf = KivoContent.row(label, m.episodes, true)
+        ' The series is already named above the shelf. Lead with the episode instead.
+        for i = 0 to m.episodes.Count() - 1
+            item = shelf.GetChild(i)
+            episode = m.episodes[i]
+            item.title = episode.title
+            item.caption = ""
+        end for
+        root.AppendChild(shelf)
+    end if
+    cast = []
+    if shownWork().credits <> invalid
+        for each credit in shownWork().credits
+            caption = credit.character
+            if caption = invalid or caption = "" then caption = KivoContent.roleLabel(credit.role)
+            cast.Push({ personId: credit.personId, name: credit.name, photo: credit.photo, caption: caption })
+        end for
+    end if
+    if cast.Count() > 0 then root.AppendChild(KivoContent.people("Cast & Crew", cast))
+    similar = shownWork().similar
+    if similar <> invalid and similar.Count() > 0 then root.AppendChild(KivoContent.row("More like this", similar, false))
+    trailers = []
+    extras = []
+    if shownWork().extras <> invalid
+        for each extra in shownWork().extras
+            if extra.extra <> invalid and extra.extra.type = KivoApi.ExtraType.trailer
+                trailers.Push(extra)
+            else
+                extras.Push(extra)
+            end if
+        end for
+    end if
+    if trailers.Count() > 0 then root.AppendChild(KivoContent.row("Trailers", trailers, true))
+    if extras.Count() > 0 then root.AppendChild(KivoContent.row("Extras", extras, true))
+    if shownWork().collections <> invalid and shownWork().collections.Count() > 0 then root.AppendChild(KivoContent.collections("Collections", shownWork().collections))
+    if root.GetChildCount() = 0
+        m.rows.visible = false
+        updateHint()
+        if m.inRows
+            m.inRows = false
+            takeFocus()
+        end if
+        return
+    end if
+    if m.inRows then entry = KivoContent.focusedPosition(m.rows, root)
+    KivoContent.showRows(m.rows, root, entry)
+    updateHint()
+end sub
+
+sub onAction()
+    action = m.actions.content.GetChild(m.actions.itemSelected).id
+    if action = "season"
+        checked = ""
+        if m.seasonId <> invalid then checked = m.seasonId
+        showMenu("season", "Choose season", m.seasons, checked)
+        return
+    end if
+    if action = "tracks"
+        openMenu()
+        return
+    end if
+    if action = "more" then openMore()
+    if action = "play" then playWork(false)
+end sub
+
+sub playWork(fromStart as boolean)
+    target = playTarget(shownWork())
+    if target = invalid then return
+    params = { id: target.id, fromStart: fromStart }
+    if target.id = shownWork().id
+        params.Append(m.choice)
+        m.choice = {}
+    end if
+    m.top.navigate = { screen: "PlayerScreen", params: params }
+end sub
+
+sub setPlayed(value as boolean)
+    m.tasks.mark = Kivo.send(KivoApi.setPlayed(shownWork().id, { played: value }), "onMarked")
+end sub
+
+sub onMarked(event as object)
+    m.tasks.mark = invalid
+    response = event.GetData()
+    if response.code >= 300
+        m.problem.text = KivoDisplay.problem(response)
+        return
+    end if
+    load()
+end sub
+
+function picksTracks(work as KivoApi.WorkDetail) as boolean
+    v = KivoTracks.version(work, chosenVersion())
+    if v = invalid then return false
+    return savedTrack("audio") or savedTrack("subtitle") or KivoTracks.tracksOf(v, "audio").Count() > 1 or KivoTracks.tracksOf(v, "subtitle").Count() > 0 or work.versions.Count() > 1
+end function
+
+' Whether a pick here is remembered for the series rather than for the next play.
+function remembers() as boolean
+    return shownWork().rememberSeriesTracks = true
+end function
+
+function chosenVersion() as string
+    if m.choice.versionId <> invalid then return m.choice.versionId
+    return ""
+end function
+
+' The menu's first page: each choice with the track a play starts with now.
+sub openMenu()
+    v = KivoTracks.version(shownWork(), chosenVersion())
+    items = []
+    if KivoTracks.tracksOf(v, "audio").Count() > 0 or savedTrack("audio")
+        items.Push({ id: "audio", label: "Audio: " + KivoTracks.name(v, startsWith(v, "audio")) })
+    end if
+    subtitle = KivoTracks.name(v, startsWith(v, "subtitle"))
+    if subtitle = "" then subtitle = "Off"
+    items.Push({ id: "subtitle", label: "Subtitles: " + subtitle })
+    if shownWork().versions.Count() > 1 then items.Push({ id: "version", label: "Version: " + v.name })
+    showMenu("menu", "Audio & Subtitles", items, "")
+end sub
+
+' The track of [kind] a play of version [v] starts with: the pick made
+' here, else the server's (which follows the series' choice).
+function startsWith(v as object, kind as string) as dynamic
+    key = kind + "TrackId"
+    if m.choice[key] <> invalid then return m.choice[key]
+    return v[key]
+end function
+
+sub showMenu(page as string, title as string, items as object, checked as string)
+    m.menuPage = page
+    m.menu.title = title
+    m.menu.note = ""
+    if (page = "audio" or page = "subtitle") and remembers()
+        if savedTrack(page)
+            m.menu.note = "Remembered for this show"
+        else
+            m.menu.note = "A pick here is kept for the whole show."
+        end if
+    end if
+    m.menu.checkedId = checked
+    m.menu.items = items
+    m.menu.visible = true
+    m.menu.callFunc("focus")
+end sub
+
+sub onMenuChosen()
+    id = m.menu.chosen
+    page = m.menuPage
+    if page = "season"
+        closeMenu()
+        m.openSeason = id
+        loadSeason(id)
+        return
+    end if
+    if page = "more" or page = "confirm"
+        onMoreChosen(id)
+        return
+    end if
+    v = KivoTracks.version(shownWork(), chosenVersion())
+    if page = "menu"
+        if id = "version"
+            showMenu("version", "Version", KivoTracks.versionItems(shownWork()), v.id)
+        else
+            showMenu(id, menuTitle(id), KivoTracks.items(v, id, savedTrack(id)), checkedOf(v, id))
+        end if
+        return
+    end if
+    if page = "version"
+        ' A version change resets the picks: tracks belong to one version.
+        m.choice = { versionId: id }
+        showActions(shownWork())
+        openMenu()
+        return
+    end if
+    key = page + "TrackId"
+    if m.tasks.tracks <> invalid then return
+    if id = KivoTracks.automatic
+        m.choice.Delete(key)
+    else
+        m.choice[key] = id
+    end if
+    if remembers()
+        body = {}
+        body[key] = id
+        m.tasks.tracks = Kivo.send(KivoApi.updateSeriesTrackPreferences(shownWork().id, body), "onTracks")
+        m.tasks.tracks.AddFields({ page: page })
+        return
+    end if
+    openMenu()
+end sub
+
+function menuTitle(kind as string) as string
+    if kind = "audio" then return "Audio"
+    return "Subtitles"
+end function
+
+function savedTrack(kind as string) as boolean
+    saved = shownWork().savedSeriesTracks
+    if saved = invalid then return false
+    for each entry in saved
+        if entry = kind then return true
+    end for
+    return false
+end function
+
+function checkedOf(v as object, kind as string) as string
+    key = kind + "TrackId"
+    if m.choice[key] <> invalid then return m.choice[key]
+    if savedTrack(kind)
+        if v[key] <> invalid then return v[key]
+        if kind = "subtitle" then return KivoTracks.off
+    end if
+    return KivoTracks.automatic
+end function
+
+' The series' choice changed; the page shows the tracks plays start with now.
+sub onTracks(event as object)
+    if m.tasks.tracks = invalid or not event.GetRoSGNode().IsSameNode(m.tasks.tracks) then return
+    response = event.GetData()
+    answer = KivoApi.updateSeriesTrackPreferencesAnswer(response)
+    m.tasks.tracks = invalid
+    if response.code = 200
+        m.work = answer
+        show(shownWork())
+    else if response.code = 409
+        ' Remembering was turned off meanwhile: the pick is for the next play.
+        m.work.rememberSeriesTracks = false
+        m.work.savedSeriesTracks = []
+    else
+        m.problem.text = KivoDisplay.problem(response)
+    end if
+    if m.top.visible and m.menu.visible and m.menuPage = event.GetRoSGNode().page then openMenu()
+end sub
+
+sub onMenuClosed()
+    if m.menuPage = "version" or m.menuPage = "audio" or m.menuPage = "subtitle"
+        openMenu()
+        return
+    end if
+    closeMenu()
+end sub
+
+sub closeMenu()
+    m.menu.visible = false
+    m.menuPage = invalid
+    takeFocus()
+end sub
+
+' Star acts on the title or the focused shelf card.
+sub openMore()
+    if m.rows.IsInFocusChain() and m.rows.content <> invalid
+        at = m.rows.rowItemFocused
+        card = m.rows.content.GetChild(at[0]).GetChild(at[1])
+        if card = invalid or card.workId = "" then return
+        where = {}
+        if shownWork().kind = KivoApi.WorkKind.series then where.seriesId = shownWork().id
+        m.cardMenu.callFunc("open", card, where)
+        return
+    end if
+    items = []
+    work = shownWork()
+    target = playTarget(work)
+    if target <> invalid and target.positionMs <> invalid and target.positionMs > 0 then items.Push({ id: "restart", label: "Play from beginning" })
+    if m.myListId <> invalid
+        label = "Add to Watchlist"
+        if onMyList(work) then label = "Remove from Watchlist"
+        items.Push({ id: "watchlist", label: label })
+    end if
+    label = "Mark as watched"
+    if played(work) then label = "Mark as unwatched"
+    items.Push({ id: "watched", label: label })
+    if work.episode <> invalid and work.episode.seriesId <> invalid then items.Push({ id: "series", label: "Go to series" })
+    if work.libraryId <> invalid then items.Push({ id: "library", label: "Go to library" })
+    m.menuPage = "more"
+    m.menu.title = work.title
+    m.menu.note = ""
+    m.menu.checkedId = ""
+    m.menu.items = items
+    m.menu.visible = true
+    m.menu.callFunc("focus")
+end sub
+
+sub onMoreChosen(id as string)
+    page = m.menuPage
+    closeMenu()
+    if id = "watchlist"
+        if onMyList(shownWork())
+            m.tasks.mark = Kivo.send(KivoApi.removeWorkFromList(m.myListId, shownWork().id), "onMarked")
+        else
+            m.tasks.mark = Kivo.send(KivoApi.addWorkToList(m.myListId, { workId: shownWork().id }), "onMarked")
+        end if
+        return
+    end if
+    if id = "watched"
+        ' A series asks before marking its unplayed episodes watched.
+        count = 0
+        if shownWork().series <> invalid and shownWork().series.unplayedCount <> invalid then count = shownWork().series.unplayedCount
+        if not played(shownWork()) and shownWork().kind = KivoApi.WorkKind.series and count > 1
+            m.menuPage = "confirm"
+            m.menu.title = "Mark " + count.ToStr() + " episodes as watched?"
+            m.menu.note = ""
+            m.menu.checkedId = ""
+            m.menu.items = [{ id: "no", label: "Cancel" }, { id: "yes", label: "Mark as watched" }]
+            m.menu.visible = true
+            m.menu.callFunc("focus")
+            return
+        end if
+        setPlayed(not played(shownWork()))
+        return
+    end if
+    if id = "restart"
+        playWork(true)
+    else if page = "confirm"
+        if id = "yes" then setPlayed(true)
+    else if id = "series"
+        m.top.navigate = { screen: "DetailScreen", params: { id: shownWork().episode.seriesId } }
+    else if id = "library"
+        m.top.navigate = { screen: "LibraryScreen", params: { id: shownWork().libraryId } }
+    end if
+end sub
+
+sub onCard()
+    at = m.rows.rowItemSelected
+    m.top.navigate = KivoContent.target(m.rows.content.GetChild(at[0]).GetChild(at[1]))
+end sub
+
+sub onState()
+    if m.state.action = "retry"
+        load()
+    else if m.state.action = "changeServer"
+        m.top.navigate = { changeServer: true }
+    end if
+end sub
+
+sub onCardMenuNavigate()
+    m.top.navigate = m.cardMenu.navigate
+end sub
+
+sub onCardMenuProblem()
+    m.problem.text = m.cardMenu.problem
+end sub
+
+sub onCardMenuClosed()
+    if m.rows.visible then m.rows.SetFocus(true)
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if not press then return false
+    if key = "options" and shownWork() <> invalid and not m.menu.visible and not m.cardMenu.visible
+        openMore()
+        return true
+    end if
+    if key = "play" and m.rows.IsInFocusChain() then return KivoContent.playFocused(m.top, m.rows)
+    if key = "play" and m.actions.IsInFocusChain()
+        playWork(false)
+        return true
+    end if
+    if key = "down" and m.actions.IsInFocusChain() and m.rows.visible
+        m.inRows = true
+        updateHint()
+        m.rows.SetFocus(true)
+        return true
+    end if
+    if key = "up" and m.rows.IsInFocusChain()
+        m.inRows = false
+        updateHint()
+        m.actions.SetFocus(true)
+        return true
+    end if
+    return false
+end function
+
+' The title this page shows, as its type.
+function shownWork() as KivoApi.WorkDetail
+    return m.work
+end function

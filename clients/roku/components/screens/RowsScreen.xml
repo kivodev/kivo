@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="RowsScreen" extends="KivoScreen">
+  <children>
+    <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" />
+    <Poster uri="pkg:/images/scrim.png" width="1920" height="1080" loadDisplayMode="scaleToFit" />
+    <Poster id="photo" translation="[96, 72]" width="160" height="240" loadDisplayMode="scaleToZoom" visible="false" />
+    <Label id="heading" translation="[96, 72]" width="1500" wrap="true" maxLines="2" />
+    <Rectangle id="bioFocus" visible="false" translation="[80, 190]" width="1532" height="138" />
+    <Label id="overview" translation="[96, 204]" width="1500" wrap="true" maxLines="3" />
+    <StateView id="state" translation="[96, 360]" visible="false" />
+    <Label id="problem" translation="[96, 1000]" width="1700" />
+    <RowList id="rows" translation="[96, 364]" itemComponentName="PosterItem"
+      itemSize="[1728, 500]" numRows="1" rowItemSpacing="[[56, 0]]" itemSpacing="[0, 24]"
+      showRowLabel="[true]" rowLabelOffset="[[0, 22]]" rowFocusAnimationStyle="floatingFocus" />
+    <Group id="biography" visible="false">
+      <Rectangle id="bioShade" width="1920" height="1080" />
+      <Rectangle id="bioPanel" translation="[1060, 0]" width="860" height="1080" />
+      <Label id="bioName" translation="[1124, 72]" width="732" />
+      <ScrollableText id="bioText" translation="[1124, 152]" width="732" height="850" />
+    </Group>
+    <WorkMenu id="menu" />
+  </children>
+</component>

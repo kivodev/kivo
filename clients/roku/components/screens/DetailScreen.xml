@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="DetailScreen" extends="KivoScreen">
+  <children>
+    <Poster id="backdrop" width="1920" height="1080" loadDisplayMode="scaleToZoom" />
+    <Poster uri="pkg:/images/scrim.png" width="1920" height="1080" loadDisplayMode="scaleToFit" />
+    <Label id="eyebrow" translation="[96, 56]" width="1040" />
+    <Label id="title" translation="[96, 96]" width="1040" wrap="true" maxLines="2" />
+    <Label id="details" translation="[96, 226]" width="1040" />
+    <Label id="overview" translation="[96, 280]" width="1040" wrap="true" maxLines="3" />
+    <Label id="missing" translation="[96, 412]" text="This file is missing" visible="false" />
+    <Label id="nextLine" translation="[96, 412]" width="1040" />
+    <Rectangle id="panel" translation="[1264, 56]" width="560" height="180" visible="false" />
+    <LabelList id="actions" translation="[1304, 69]" itemSize="[480, 72]" itemSpacing="[0, 10]"
+      numRows="2" vertFocusAnimationStyle="floatingFocus" />
+    <Label id="hint" translation="[96, 466]" width="1040" visible="false" />
+    <StateView id="state" translation="[96, 228]" visible="false" />
+    <Label id="problem" translation="[96, 466]" width="1040" />
+    <RowList id="rows" translation="[96, 524]" itemComponentName="PosterItem"
+      itemSize="[1728, 500]" numRows="1" rowItemSpacing="[[56, 0]]" itemSpacing="[0, 24]"
+      showRowLabel="[true]" rowLabelOffset="[[0, 22]]" vertFocusAnimationStyle="fixedFocus"
+      rowFocusAnimationStyle="floatingFocus" visible="false" />
+    <MenuPanel id="menu" visible="false" />
+    <WorkMenu id="cardMenu" />
+  </children>
+</component>

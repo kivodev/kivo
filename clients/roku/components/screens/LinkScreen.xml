@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="LinkScreen" extends="KivoScreen">
+  <children>
+    <Label id="title" translation="[160, 120]" text="Sign in to Kivo" />
+    <Label id="hint" translation="[160, 200]" width="1040" wrap="true"
+      text="Scan the QR code with your phone, or open Link a device in Kivo and enter the code below." />
+    <Label id="link" translation="[160, 310]" width="1040" wrap="true" maxLines="2" visible="false" />
+    <Label id="code" translation="[160, 420]" />
+    <Label id="server" translation="[160, 580]" width="1040" />
+    <Label id="status" translation="[160, 638]" width="1040" wrap="true" maxLines="2" />
+    <Rectangle id="qrGround" translation="[1288, 176]" width="496" height="496" />
+    <Poster id="qr" translation="[1312, 200]" width="448" height="448" loadDisplayMode="scaleToFit" />
+    <LabelList id="actions" translation="[160, 754]" itemSize="[560, 76]" numRows="2" vertFocusAnimationStyle="floatingFocus" />
+    <Label id="options" translation="[160, 948]" width="1600"
+      text="Press * to use another server." />
+    <Timer id="poll" repeat="true" />
+  </children>
+</component>

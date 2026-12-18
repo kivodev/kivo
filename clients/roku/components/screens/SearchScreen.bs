@@ -1,0 +1,239 @@
+import "pkg:/source/generated/api.bs"
+import "pkg:/source/generated/tokens.bs"
+import "pkg:/source/shared/content.bs"
+import "pkg:/source/shared/display.bs"
+import "pkg:/source/shared/session.bs"
+import "pkg:/source/shared/states.bs"
+import "pkg:/source/shared/ui.bs"
+
+sub init()
+    KivoUi.style(m.top.FindNode("hint"), KivoTokens.TextSize.sm, KivoTokens.Color.textMuted)
+    m.keyboard = m.top.FindNode("keyboard")
+    m.rows = m.top.FindNode("rows")
+    m.state = m.top.FindNode("state")
+    m.typing = m.top.FindNode("typing")
+    m.problem = m.top.FindNode("problem")
+    KivoUi.style(m.top.FindNode("heading"), KivoTokens.TextSize.xl, KivoTokens.Color.text, true)
+    KivoUi.style(m.problem, KivoTokens.TextSize.sm, KivoTokens.Color.danger)
+    KivoUi.styleRows(m.rows)
+    m.keyboard.ObserveField("text", "onText")
+    m.typing.ObserveField("fire", "search")
+    m.rows.ObserveField("rowItemSelected", "onCard")
+    m.state.ObserveField("action", "onState")
+    m.menu = m.top.FindNode("menu")
+    m.menu.ObserveField("navigate", "onMenuNavigate")
+    m.menu.ObserveField("changed", "search")
+    m.menu.ObserveField("problem", "onMenuProblem")
+    m.menu.ObserveField("closed", "onMenuClosed")
+    m.generation = 0
+    ' It opens on the last search typed while this server is open, searched again at once.
+    m.keyboard.text = Kivo.lastSearch()
+    search()
+end sub
+
+sub focus()
+    if m.menu.visible
+        m.menu.callFunc("focus")
+    else if m.rows.visible and m.wasInRows = true
+        m.rows.SetFocus(true)
+    else
+        m.keyboard.SetFocus(true)
+    end if
+end sub
+
+' Searches once typing pauses for about 350 ms, keeping the last results meanwhile.
+sub onText()
+    m.generation = m.generation + 1
+    m.global.lastSearch = m.keyboard.text
+    m.typing.control = "stop"
+    m.typing.control = "start"
+end sub
+
+sub search()
+    m.preview = invalid
+    m.problem.text = ""
+    words = m.keyboard.text.Trim()
+    m.generation = m.generation + 1
+    if words = ""
+        m.rows.visible = false
+        KivoStates.empty(m.state, "Type to search every library.", "")
+        return
+    end if
+    requestResults({ q: words, limit: 6 })
+end sub
+
+sub requestResults(query as object)
+    task = Kivo.send(KivoApi.searchCatalog(query), "onResults")
+    task.AddFields({ generation: m.generation, query: query, position: m.rows.rowItemSelected })
+    m.task = task
+end sub
+
+sub onResults(event as object)
+    task = event.GetRoSGNode()
+    if task.generation <> m.generation then return
+    m.task = invalid
+    response = event.GetData()
+    answer = KivoApi.searchCatalogAnswer(response)
+    if response.code = 401
+        m.top.navigate = { signedOut: true }
+        return
+    end if
+    if response.code <> 200
+        if task.query.kind <> invalid
+            m.problem.text = "Could not load more. Select the card to retry."
+            return
+        end if
+        m.rows.visible = false
+        KivoStates.failed(m.state, response)
+        return
+    end if
+    m.problem.text = ""
+    if task.query.kind <> invalid
+        appendResults(answer, task.position)
+        return
+    end if
+    root = CreateObject("roSGNode", "ContentNode")
+    for each section in answer.sections
+        if section.kind <> KivoApi.SearchKind.book
+            shelf = resultShelf(section.kind, answer)
+            if shelf.GetChildCount() > 0
+                shelf.AddFields({ searchKind: section.kind, nextOffset: shelf.GetChildCount() })
+                if section.hasMore then shelf.AppendChild(KivoContent.seeAll(""))
+                root.AppendChild(shelf)
+            end if
+        end if
+    end for
+    if root.GetChildCount() = 0
+        m.rows.visible = false
+        KivoStates.empty(m.state, "No results for “" + task.query.q + "”.", "", [{ id: "clear", label: "Clear search" }])
+        return
+    end if
+    m.words = task.query.q
+    KivoStates.clear(m.state)
+    KivoContent.showRows(m.rows, root)
+end sub
+
+function resultShelf(kind as string, results as KivoApi.SearchResults) as object
+    if kind = KivoApi.SearchKind.person
+        credits = []
+        for each person in results.people
+            caption = KivoUi.plural(person.workCount, "title", "titles")
+            role = KivoContent.roleLabel(person.role)
+            if role <> "" then caption = role + " · " + caption
+            credits.Push({ personId: person.id, name: person.name, photo: person.photo, caption: caption })
+        end for
+        return KivoContent.people("People", credits)
+    end if
+    if kind = KivoApi.SearchKind.collection then return KivoContent.collections("Collections", results.collections)
+    titles = { movie: "Movies", series: "Shows", episode: "Episodes", video: "Other videos" }
+    works = []
+    for each work in results.works
+        if work.kind = kind then works.Push(work)
+    end for
+    return KivoContent.row(titles[kind], works, kind = KivoApi.SearchKind.episode or kind = KivoApi.SearchKind.video, true)
+end function
+
+' Keep the preview for Back. The next card replaces the paging action.
+sub appendResults(answer as KivoApi.SearchResults, at as object)
+    shelf = m.rows.content.GetChild(at[0])
+    if m.preview = invalid
+        m.preview = m.rows.content
+        m.previewAt = at
+        shelf = shelf.Clone(true)
+    end if
+    shelf.RemoveChildIndex(shelf.GetChildCount() - 1)
+    page = resultShelf(shelf.searchKind, answer)
+    KivoContent.appendSearchPage(shelf, page)
+    if answer.sections.Count() > 0 and answer.sections[0].hasMore
+        more = KivoContent.seeAll("")
+        more.title = "More"
+        shelf.AppendChild(more)
+    end if
+    root = CreateObject("roSGNode", "ContentNode")
+    root.AppendChild(shelf)
+    index = at[1]
+    if index >= shelf.GetChildCount() then index = shelf.GetChildCount() - 1
+    KivoContent.showRows(m.rows, root, [0, index])
+end sub
+
+sub onState()
+    action = m.state.action
+    if action = "clear"
+        m.keyboard.text = ""
+        m.keyboard.SetFocus(true)
+    else if action = "retry"
+        search()
+    else if action = "changeServer"
+        m.top.navigate = { changeServer: true }
+    end if
+end sub
+
+sub onCard()
+    at = m.rows.rowItemSelected
+    shelf = m.rows.content.GetChild(at[0])
+    card = shelf.GetChild(at[1])
+    if card.dashed = true
+        if m.task = invalid and m.words = m.keyboard.text.Trim()
+            requestResults({ q: m.words, kind: shelf.searchKind, offset: shelf.nextOffset, limit: 40 })
+        end if
+        return
+    end if
+    m.wasInRows = true
+    m.top.navigate = KivoContent.target(card)
+end sub
+
+sub onMenuNavigate()
+    m.wasInRows = true
+    m.top.navigate = m.menu.navigate
+end sub
+
+sub onMenuProblem()
+    m.problem.text = m.menu.problem
+end sub
+
+sub onMenuClosed()
+    if m.rows.visible then m.rows.SetFocus(true)
+end sub
+
+function onKeyEvent(key as string, press as boolean) as boolean
+    if press and key = "play" and m.rows.IsInFocusChain()
+        m.wasInRows = true
+        return KivoContent.playFocused(m.top, m.rows)
+    end if
+    if not press then return false
+    if key = "back" and not m.menu.visible
+        ' While See all loads the first page, the preview is still on screen.
+        paging = m.task <> invalid and m.task.generation = m.generation and m.task.query.kind <> invalid
+        if m.preview = invalid and not paging then return false
+        m.generation = m.generation + 1
+        m.task = invalid
+        m.problem.text = ""
+        if m.preview <> invalid
+            KivoContent.showRows(m.rows, m.preview, m.previewAt)
+            m.preview = invalid
+        end if
+        return true
+    end if
+    if key = "options" and m.rows.IsInFocusChain() and not m.menu.visible
+        at = m.rows.rowItemFocused
+        card = m.rows.content.GetChild(at[0]).GetChild(at[1])
+        if card <> invalid and card.workId <> "" then m.menu.callFunc("open", card, {})
+        return true
+    end if
+    if key = "right" and m.keyboard.IsInFocusChain()
+        if m.rows.visible
+            m.rows.SetFocus(true)
+            return true
+        end if
+        if m.state.visible and m.state.buttons.Count() > 0
+            m.state.callFunc("focus")
+            return true
+        end if
+    end if
+    if key = "left" and (m.rows.IsInFocusChain() or m.state.IsInFocusChain())
+        m.wasInRows = false
+        m.keyboard.SetFocus(true)
+        return true
+    end if
+    return false
+end function
