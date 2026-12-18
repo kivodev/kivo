@@ -186,7 +186,7 @@ func TestUnreachableFolderKeepsTheBook(t *testing.T) {
 	s.holds(phm01, v.Works[0], phm01, phm02)
 }
 
-func TestBookPositionFollowsSurvivingPart(t *testing.T) {
+func TestBookKeepsElapsedPositionWhenPartsChange(t *testing.T) {
 	s := newShelf(t, phm01, phm02)
 	v, _ := s.book(phm02)
 	book := v.Works[0]
@@ -194,27 +194,14 @@ func TestBookPositionFollowsSurvivingPart(t *testing.T) {
 	s.fsys.remove(phm01, time.Now())
 	s.scan()
 	s.holds(phm02, book, phm02)
-	if got := s.position(user, book); got != 30*time.Minute {
-		t.Fatalf("after removal: %v, want 30m", got)
+	if got := s.position(user, book); got != 90*time.Minute {
+		t.Fatalf("after removal: %v, want 90m", got)
 	}
 	s.fsys.write(phm01, phm01, old)
 	s.scan()
 	s.holds(phm02, book, phm01, phm02)
 	if got := s.position(user, book); got != 90*time.Minute {
 		t.Fatalf("after restoration: %v, want 90m", got)
-	}
-}
-
-func TestMissingCurrentPartResumesAtNextPart(t *testing.T) {
-	const third = "Andy Weir/Project Hail Mary/03.mp3"
-	s := newShelf(t, phm01, phm02, third)
-	v, _ := s.book(phm02)
-	user := s.listen(phm02, 90*time.Minute)
-	s.fsys.remove(phm02, time.Now())
-	s.scan()
-	s.holds(phm01, v.Works[0], phm01, third)
-	if got := s.position(user, v.Works[0]); got != time.Hour {
-		t.Fatalf("after removal: %v, want start of third part", got)
 	}
 }
 

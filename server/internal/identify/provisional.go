@@ -117,11 +117,8 @@ func (i *Identifier) placeEntry(ctx context.Context, tx *store.Tx, b *catalog.Ba
 	if pl != nil && !pl.foreign(root) {
 		return relabel(ctx, b, e, pl)
 	}
-	prev := ps.previous(e, root)
-	var works []id.ID
-	if prev != nil {
-		works = prev.workIDs()
-	} else {
+	works := regrouped(e, ps, root)
+	if works == nil {
 		var err error
 		if works, err = i.provisionalWorks(ctx, tx, s.unit, e, root); err != nil {
 			return err
@@ -133,17 +130,8 @@ func (i *Identifier) placeEntry(ctx context.Context, tx *store.Tx, b *catalog.Ba
 		}
 		return relabel(ctx, b, e, pl)
 	}
-	parts := e.ids()
-	version, err := b.PutVersion(ctx, catalog.VersionInput{Parts: parts, Works: works, Edition: e.edition})
-	if err != nil {
+	if _, err := b.PutVersion(ctx, catalog.VersionInput{Parts: e.ids(), Works: works, Edition: e.edition}); err != nil {
 		return err
-	}
-	if s.unit.kind == catalog.KindBook && prev != nil {
-		old := catalog.Version{ID: prev.version, Parts: prev.parts}
-		next := catalog.Version{ID: version, Parts: parts}
-		if err := i.deps.Userstate.FollowBook(ctx, tx, root, old, next); err != nil {
-			return err
-		}
 	}
 	news.add(e, works)
 	if s.unit.kind == catalog.KindVideo {
@@ -161,11 +149,12 @@ func relabel(ctx context.Context, b *catalog.Batch, e *entry, pl *placedVersion)
 	return b.SetVersionEdition(ctx, pl.version, e.edition)
 }
 
-// previous finds the version under this root that shares a file with e.
-func (ps placements) previous(e *entry, root id.ID) *placedVersion {
+// regrouped returns the works that a part of a new version already covered,
+// if those works are under the root work. Otherwise it returns nil.
+func regrouped(e *entry, ps placements, root id.ID) []id.ID {
 	for _, f := range e.parts {
 		if p := ps.byFile[f.ID]; p != nil && !p.foreign(root) {
-			return p
+			return p.workIDs()
 		}
 	}
 	return nil

@@ -194,15 +194,3 @@ DELETE FROM user_home_row WHERE user_id = @user_id AND row_id = @row_id;
 
 -- name: InsertHomeRow :exec
 INSERT INTO user_home_row (user_id, row_id, position, shown) VALUES (@user_id, @row_id, @position, @shown);
-
--- name: BookPositions :many
-SELECT user_id, position_ms FROM user_state
-WHERE work_id = @work_id AND version_id = @version_id AND position_ms > 0;
-
--- name: PartDurations :many
-SELECT id, duration_ms FROM media_file
-WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@files AS TEXT) AS files), json_each(files));
-
--- name: SetBookPosition :exec
-UPDATE user_state SET version_id = @version_id, position_ms = @position_ms, resumable = @resumable
-WHERE user_id = @user_id AND work_id = @work_id;
