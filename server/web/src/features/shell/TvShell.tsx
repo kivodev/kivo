@@ -1,5 +1,12 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
-import { Outlet, type ParsedLocation, useMatchRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import {
+  Outlet,
+  type ParsedLocation,
+  useLocation,
+  useMatchRoute,
+  useNavigate,
+  useRouter,
+} from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { libraryQueries } from "@/api/libraries";
 import { useLiveEvents } from "@/api/live";
@@ -33,8 +40,10 @@ function libraryKey(libraries: readonly { id: string; pinned?: boolean }[], libr
 function useDestination(): RailKey | undefined {
   const matchRoute = useMatchRoute();
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
+  const scopedSearch = useLocation({ select: (location) => Boolean(location.search.kind) });
   if (matchRoute({ to: "/" })) return railKeys.home;
-  if (matchRoute({ to: "/search" })) return railKeys.search;
+  // A full category is a child of Search. Back restores the preview.
+  if (matchRoute({ to: "/search" })) return scopedSearch ? undefined : railKeys.search;
   if (matchRoute({ to: "/lists" })) return railKeys.lists;
   if (matchRoute({ to: "/settings" })) return railKeys.settings;
   const library = matchRoute({ to: "/libraries/$libraryId" });

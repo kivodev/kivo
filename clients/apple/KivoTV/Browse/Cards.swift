@@ -43,13 +43,14 @@ struct WorkLockup: View {
     let style: CardStyle
     let width: CGFloat
     var caption: CardCaption = .twoLines
+    var secondLine: String?
     @Environment(\.openWork) private var openWork
 
     var body: some View {
         Button {
             openWork(WorkRoute(work))
         } label: {
-            WorkCard(work, style: style, width: width, caption: caption)
+            WorkCard(work, style: style, width: width, caption: caption, secondLine: secondLine)
         }
         .buttonStyle(.borderless)
         .contextMenu { WorkMenu(work: work) }
@@ -84,18 +85,20 @@ struct WorkRow: View {
     let title: String
     let works: [WorkSummary]
     var style: CardStyle?
+    var showYear = false
     /// Opens all of what the row starts, as a list's See all.
     var seeAll: (() -> Void)?
+    var actionTitle: LocalizedStringKey = "See all"
 
     var body: some View {
         if !works.isEmpty {
             CardRow(title: title) {
                 ForEach(works, id: \.id) { work in
                     let style = style ?? CardStyle.of(work)
-                    WorkLockup(work: work, style: style, width: TVLayout.rowWidth(style))
+                    WorkLockup(work: work, style: style, width: TVLayout.rowWidth(style), secondLine: showYear && work.episode == nil ? work.gridDetail : nil)
                 }
                 if let seeAll {
-                    SeeAllCard(style: style ?? .poster, action: seeAll)
+                    SeeAllCard(style: style ?? .poster, title: actionTitle, action: seeAll)
                 }
             }
         }
@@ -105,6 +108,7 @@ struct WorkRow: View {
 /// See all, at a row's end: a card of the row's shape that opens what the row starts.
 struct SeeAllCard: View {
     let style: CardStyle
+    var title: LocalizedStringKey = "See all"
     let action: () -> Void
     @Environment(\.kivoPalette) private var palette
 
@@ -114,7 +118,7 @@ struct SeeAllCard: View {
             VStack(spacing: KivoTokens.spacing * 2) {
                 Image(systemName: "chevron.right")
                     .font(.title3.weight(.semibold))
-                Text("See all")
+                Text(title)
                     .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.medium)
             }
             .foregroundStyle(palette.textMuted)

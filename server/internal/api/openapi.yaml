@@ -2537,7 +2537,7 @@ paths:
     get:
       operationId: searchCatalog
       summary: Search the catalog
-      description: |
+      description: |-
         Searches works, people and collections across the libraries the user
         sees.
         Matches words: runs of letters and digits, without case or
@@ -2548,13 +2548,13 @@ paths:
         come best first: a title that is the query (a leading "The", "A" or
         "An" ignored), then one starting with it, one holding it as a
         phrase, one holding its words, then alternative titles, then people
-        only; within each, the most voted first. Clients group them by
-        kind. People match by name, ranked the same way, then by credits,
-        and collections by name, ranked the same way; a collection is found
-        when the profile sees one of its root works. There's no fuzzy matching,
-        and text without spaces between words, such as Japanese, matches
-        only from its start. `limit` applies to works, people and
-        collections each.
+        only. People and collections match by name. Sections are ordered by
+        their strongest visible match. Equal ranks prefer movie, series,
+        person, collection, book, video, then episode. Within a section,
+        ties use community votes for works, credit count for people, then name.
+        The limit applies independently to each section (default 20, maximum
+        100). To browse a full section, pass its kind and page with offset.
+        Text without spaces between words matches only from its start.
       tags: [works]
       x-kivo-access: viewer
       parameters:
@@ -2562,10 +2562,15 @@ paths:
           in: query
           required: true
           schema: {type: string, minLength: 1, maxLength: 200}
+        - name: kind
+          in: query
+          description: Return only this section.
+          schema: {$ref: "#/components/schemas/SearchKind"}
+        - {$ref: "#/components/parameters/Offset"}
         - {$ref: "#/components/parameters/Limit"}
       responses:
         "200":
-          description: Matching works and people.
+          description: Matching works, people and collections.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/SearchResults"}
@@ -5873,10 +5878,27 @@ components:
           type: string
           description: Detail only. `YYYY`, `YYYY-MM` or `YYYY-MM-DD`.
 
+    SearchKind:
+      type: string
+      enum: [movie, series, person, collection, book, video, episode]
+
+    SearchSection:
+      type: object
+      required: [kind, hasMore]
+      properties:
+        kind: {$ref: "#/components/schemas/SearchKind"}
+        hasMore:
+          type: boolean
+          description: Another page is available for this kind.
+
     SearchResults:
       type: object
-      required: [works, people, collections]
+      required: [works, people, collections, sections]
       properties:
+        sections:
+          type: array
+          description: Nonempty sections in relevance order. A section selects people, collections or works of its kind.
+          items: {$ref: "#/components/schemas/SearchSection"}
         works:
           type: array
           description: Works, best first.

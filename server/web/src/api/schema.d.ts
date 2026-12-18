@@ -1651,6 +1651,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/people/{id}/biography": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a person's biography
+         * @description Looks up a visible person's biography on demand. The text is omitted when unavailable.
+         */
+        get: operations["getPersonBiography"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/people/{id}": {
         parameters: {
             query?: never;
@@ -1732,13 +1754,13 @@ export interface paths {
          *     come best first: a title that is the query (a leading "The", "A" or
          *     "An" ignored), then one starting with it, one holding it as a
          *     phrase, one holding its words, then alternative titles, then people
-         *     only; within each, the most voted first. Clients group them by
-         *     kind. People match by name, ranked the same way, then by credits,
-         *     and collections by name, ranked the same way; a collection is found
-         *     when the profile sees one of its root works. There's no fuzzy matching,
-         *     and text without spaces between words, such as Japanese, matches
-         *     only from its start. `limit` applies to works, people and
-         *     collections each.
+         *     only. People and collections match by name. Sections are ordered by
+         *     their strongest visible match. Equal ranks prefer movie, series,
+         *     person, collection, book, video, then episode. Within a section,
+         *     ties use community votes for works, credit count for people, then name.
+         *     The limit applies independently to each section (default 20, maximum
+         *     100). To browse a full section, pass its kind and page with offset.
+         *     Text without spaces between words matches only from its start.
          */
         get: operations["searchCatalog"];
         put?: never;
@@ -4053,7 +4075,16 @@ export interface components {
             /** @description Detail only. `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. */
             releaseDate?: string;
         };
+        /** @enum {string} */
+        SearchKind: "movie" | "series" | "person" | "collection" | "book" | "video" | "episode";
+        SearchSection: {
+            kind: components["schemas"]["SearchKind"];
+            /** @description Another page is available for this kind. */
+            hasMore: boolean;
+        };
         SearchResults: {
+            /** @description Nonempty sections in relevance order. A section selects people, collections or works of its kind. */
+            sections: components["schemas"]["SearchSection"][];
             /** @description Works, best first. */
             works: components["schemas"]["WorkSummary"][];
             /** @description People credited on a work the profile sees, best first. */
@@ -4091,11 +4122,16 @@ export interface components {
             position?: string;
             primary: boolean;
         };
+        PersonBiography: {
+            overview?: string;
+        };
         Person: {
             id: components["schemas"]["ID"];
             name: string;
-            /** @description Their biography, from the book provider. */
+            /** @description Their locally stored biography, when available. */
             overview?: string;
+            /** @description When true, request the biography separately while displaying the credits. */
+            canLoadBiography?: boolean;
             photo?: components["schemas"]["ImageRef"];
             /** @description The movies, shows and videos they're credited on, or on an episode of, newest first. */
             works: components["schemas"]["WorkSummary"][];
@@ -8361,6 +8397,31 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    getPersonBiography: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["ID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The biography, when available. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonBiography"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["Error"];
+        };
+    };
     getPerson: {
         parameters: {
             query?: never;
@@ -8478,6 +8539,10 @@ export interface operations {
         parameters: {
             query: {
                 q: string;
+                /** @description Return only this section. */
+                kind?: components["schemas"]["SearchKind"];
+                /** @description How many items to skip from the start. */
+                offset?: components["parameters"]["Offset"];
                 /** @description Page size. The default and the most a page holds depend on the listing. */
                 limit?: components["parameters"]["Limit"];
             };
@@ -8487,7 +8552,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Matching works and people. */
+            /** @description Matching works, people and collections. */
             200: {
                 headers: {
                     [name: string]: unknown;

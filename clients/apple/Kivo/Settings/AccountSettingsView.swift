@@ -22,6 +22,9 @@ struct AccountSettingsView: View {
                 NavigationLink { SessionsView() } label: {
                     Text(String(localized: "Signed-in devices"))
                 }
+                NavigationLink { LinkDeviceView() } label: {
+                    Text(String(localized: "Link a device"))
+                }
             }
             Section {
                 Button(String(localized: "Change server")) { app.core.changeServer() }

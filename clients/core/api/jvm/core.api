@@ -2448,6 +2448,8 @@ public final class watch/kivo/player/core/session/LibrarySearch {
 	public final fun getStates ()Lkotlinx/coroutines/flow/Flow;
 	public final fun retry ()V
 	public final fun setQuery (Ljava/lang/String;)V
+	public final fun showAll (Lwatch/kivo/player/core/session/SearchCategory;)V
+	public final fun showPreview ()V
 }
 
 public abstract interface class watch/kivo/player/core/session/LinkProgress {
@@ -2614,8 +2616,10 @@ public final class watch/kivo/player/core/session/SearchAnswer {
 
 public final class watch/kivo/player/core/session/SearchCategory : java/lang/Enum {
 	public static final field Books Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field Collections Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Episodes Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Movies Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field People Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Shows Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Videos Lwatch/kivo/player/core/session/SearchCategory;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -2625,19 +2629,24 @@ public final class watch/kivo/player/core/session/SearchCategory : java/lang/Enu
 
 public final class watch/kivo/player/core/session/SearchRow {
 	public final fun getCategory ()Lwatch/kivo/player/core/session/SearchCategory;
+	public final fun getCollections ()Ljava/util/List;
+	public final fun getHasMore ()Z
+	public final fun getPeople ()Ljava/util/List;
 	public final fun getWorks ()Ljava/util/List;
 }
 
 public final class watch/kivo/player/core/session/SearchState {
-	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;)V
+	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lwatch/kivo/player/core/session/SearchAnswer;
 	public final fun component3 ()Z
-	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;Z)Lwatch/kivo/player/core/session/SearchState;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SearchState;Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZILjava/lang/Object;)Lwatch/kivo/player/core/session/SearchState;
+	public final fun component4 ()Lwatch/kivo/player/core/session/SearchCategory;
+	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;)Lwatch/kivo/player/core/session/SearchState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SearchState;Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;ILjava/lang/Object;)Lwatch/kivo/player/core/session/SearchState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAnswer ()Lwatch/kivo/player/core/session/SearchAnswer;
+	public final fun getCategory ()Lwatch/kivo/player/core/session/SearchCategory;
 	public final fun getQuery ()Ljava/lang/String;
 	public final fun getSearching ()Z
 	public fun hashCode ()I

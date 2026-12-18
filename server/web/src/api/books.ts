@@ -5,6 +5,7 @@ import { invalidatePaths, workViewPaths } from "./paths";
 export const bookQueries = {
   /** An author's or narrator's page: the books they wrote, grouped by series, and the books they narrated. */
   person: (id: string) => $api.queryOptions("get", "/api/v1/people/{id}", { params: { path: { id } } }),
+  biography: (id: string) => $api.queryOptions("get", "/api/v1/people/{id}/biography", { params: { path: { id } } }),
   /** A book series' page: its books in series order. */
   series: (id: string) => $api.queryOptions("get", "/api/v1/book-series/{id}", { params: { path: { id } } }),
 };

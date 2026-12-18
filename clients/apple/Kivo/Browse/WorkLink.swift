@@ -10,12 +10,14 @@ import SwiftUI
 /// pointer over it highlights it.
 struct WorkLink<Label: View>: View {
     let work: WorkSummary
+    var onOpen: (() -> Void)? = nil
     @ViewBuilder let label: () -> Label
     @Environment(\.openWork) private var openWork
 
     var body: some View {
         // A button that pushes, rather than a NavigationLink, which a list would mark with a chevron.
         Button {
+            onOpen?()
             openWork(WorkRoute(work))
         } label: {
             label()

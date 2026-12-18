@@ -37,6 +37,7 @@ type Props<T> = {
   endsInAction?: boolean;
   /** Landscape rows hold fewer, wider cards. Square cards are as wide as posters. */
   shape: ArtworkShape;
+  portraits?: boolean;
   items: readonly T[];
   itemKey: (item: T) => string;
   renderItem: (item: T) => ReactNode;
@@ -91,12 +92,17 @@ export function Row<T>({
   header,
   enterOn,
   cardFocus,
+  portraits = false,
   endsInAction = false,
 }: Props<T>) {
   const { t } = useLingui();
   const generatedKey = useId();
   const focusKey = givenKey ?? id ?? generatedKey;
-  const width = shape === "landscape" ? "w-(--layout-landscape-min-width)" : "w-(--layout-poster-min-width)";
+  const width = portraits
+    ? "w-24 sm:w-32"
+    : shape === "landscape"
+      ? "w-(--layout-landscape-min-width)"
+      : "w-(--layout-poster-min-width) phone:w-28";
   const across = shape === "landscape" ? "tv:tv-across-landscape" : "tv:tv-across-poster";
   const narrowAcross =
     tvAcross === undefined ? undefined : shape === "landscape" ? Math.max(1, Math.round(tvAcross / 2)) : tvAcross;
@@ -184,7 +190,7 @@ export function Row<T>({
       focusKey={`row:${focusKey}`}
       enterOn={enterOn && `card:${focusKey}:${enterOn}`}
       line
-      className="flex min-w-0 flex-col gap-3"
+      className="flex min-w-0 flex-col gap-4 tv:gap-3"
     >
       {header === undefined && (
         // The buttons keep their place while hidden, so showing them never moves the title, its link or the row.
@@ -293,7 +299,7 @@ export function Row<T>({
       {header === undefined ? (
         cardsGroup
       ) : (
-        <div className="flex min-w-0 flex-col gap-3">
+        <div className="flex min-w-0 flex-col gap-4 tv:gap-3">
           {header}
           {cardsGroup}
         </div>

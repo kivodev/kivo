@@ -267,6 +267,21 @@ test("Up and Down in Search's results go to the card above or below in its colum
   await expectFocus(page, { key: "card:search:series:", name: "Severance" });
 });
 
+test("Search opens See all with the remote and Back restores the preview", async ({ page }) => {
+  await page.goto("/search?q=dune&mock=manyResults");
+  await expectFocus(page, { part: "tv-key", name: "a" });
+  await pressUntil(page, "ArrowRight", (f) => f.key?.startsWith("card:search:person:") === true);
+  await press(page, "ArrowDown");
+  await pressUntil(page, "ArrowRight", (f) => f.key === "card:search:movie:see-all");
+  await press(page, "Enter");
+  await expect(page).toHaveURL(/kind=movie/);
+  await expect(page.locator('[data-part="search-group"]')).toHaveCount(1);
+  await expectFocus(page, { key: "card:search:movie:" });
+  await back(page);
+  await expect(page.locator('[data-kind="person"]')).toBeVisible();
+  await expectFocus(page, { key: "card:search:movie:see-all" });
+});
+
 test("Back from a search result returns focus to the same card", async ({ page }) => {
   const result = await searchForDune(page);
   await press(page, "Enter");

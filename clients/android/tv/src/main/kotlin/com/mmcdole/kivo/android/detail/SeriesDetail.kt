@@ -62,7 +62,6 @@ import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.rating
-import watch.kivo.player.core.display.timeLeft
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
 private val SeriesRoomBelow = 300.dp
@@ -131,28 +130,22 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Row(Modifier.heroButtons(hero), horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
                         // Until the series is read, the button holds Next Up's place, and focus, as Play.
                         if (nextUp != null || work == null) {
-                            val e = nextUp?.episode
                             val position = nextUp?.userState?.positionMs
                             PlayButton(
-                                when {
-                                    nextUp == null -> stringResource(R.string.play)
-                                    position != null -> stringResource(R.string.resume_at, Display.clock(position.toLong()))
-                                    else -> stringResource(R.string.play_episode, e?.seasonNumber ?: 0, e?.number ?: 0)
-                                },
+                                stringResource(if (position != null) R.string.resume else R.string.play),
                                 hero,
                             ) { nextUp?.let { navigator.push(Screen.Player(it.id)) } }
                             nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
                         }
-                        HeroIconButton(if (onMyList) KivoIcon.ListCheck else KivoIcon.ListPlus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
-                        HeroIconButton(KivoIcon.Check, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
+                        HeroIconButton(if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
+                        HeroIconButton(KivoIcon.Watched, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
                             if (played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
                         }
                         MoreButton(head, hero, navigator)
                     }
                     Spacer(Modifier.height(HeroGapTight))
                     // What the button plays: "S3 · E4 · Reload · 30 min left".
-                    val left = nextUp?.userState?.positionMs?.let { p -> nextUp.durationMs?.let { d -> Display.timeLeft((d - p).toLong()) } }
-                    HeroLine(if (nextUp == null) "" else listOfNotNull(nextUp.episode?.let(Display::episodeCode), nextUp.title, left).joinToString(" · "))
+                    HeroLine(if (nextUp == null) "" else listOfNotNull(nextUp.episode?.let(Display::episodeCode), nextUp.title).joinToString(" · "))
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                     // Room for its focus outline, and enough that it's wholly off the screen with the episodes at the top.
@@ -274,7 +267,7 @@ private fun SeasonHeading(season: WorkSummary?, strip: Boolean, memory: FocusMem
             val played = season.userState?.played == true
             Spacer(Modifier.width(HeroGapTight))
             IconButton(
-                KivoIcon.Check,
+                KivoIcon.Watched,
                 stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
                 { onPlayed(season) },
                 Modifier

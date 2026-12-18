@@ -148,7 +148,7 @@ private struct TrackChoices: View {
             Menu {
                 Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
                     ForEach(work.versions, id: \.id) { version in
-                        Text("\(version.name) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
+                        Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
                     }
                 }
                 .pickerStyle(.inline)

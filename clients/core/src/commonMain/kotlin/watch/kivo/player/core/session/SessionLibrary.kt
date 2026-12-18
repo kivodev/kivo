@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transform
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import watch.kivo.player.api.models.BookSeries
@@ -35,6 +36,7 @@ import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryPage
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Load
+import watch.kivo.player.core.done
 import watch.kivo.player.core.catalog.DynamicRange
 import watch.kivo.player.core.catalog.GridQuery
 import watch.kivo.player.core.catalog.GridSort
@@ -118,6 +120,16 @@ class SessionLibrary internal constructor(
     fun person(id: String): Flow<Load<Person>> = flow {
         val stream = refreshing(invalidations, { affectsCatalog() }) {
             connection.works.getPerson(id).result()
+        }.transform { person ->
+            if (person.canLoadBiography == true) {
+                // Keep the credits visible even when the provider is slow or unavailable.
+                val previous = seen.person(id)?.overview
+                emit(person.copy(overview = previous))
+                val bio = done { connection.works.getPersonBiography(id).result() }
+                emit(person.copy(overview = bio.getOrNull()?.overview ?: previous, canLoadBiography = null))
+            } else {
+                emit(person)
+            }
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.person(id)))
     }
@@ -251,8 +263,8 @@ class SessionLibrary internal constructor(
 
     /** Search results populate the same cache as the grids and detail pages. */
     fun searchScreen(initial: String, limit: Int?, immediate: Boolean): LibrarySearch =
-        LibrarySearch(initial, immediate) { query ->
-            connection.works.searchCatalog(query, limit).result().also(seen::read)
+        LibrarySearch(initial, immediate) { query, kind, offset ->
+            connection.works.searchCatalog(query, kind, offset, if (kind == null) limit else 40).result().also(seen::read)
         }
 
     private suspend fun fieldValues(field: String, libraryId: String): List<String> =

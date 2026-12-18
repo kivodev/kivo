@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -446,7 +447,7 @@ func TestPinnedLibraries(t *testing.T) {
 	if ra := recentlyAdded(home); len(ra) != 2 || ra[0].Library.ID != h.movies || ra[1].Library.ID != h.shows {
 		t.Errorf("Recently Added rows = %+v, want Movies then Shows: the server's order, whatever the user's order and pins", ra)
 	}
-	if got, _ := h.q.Search(ctx, h.friend, "blade runner", 0); !slices.Equal(ids(got.Works), []id.ID{h.bladeRunner.Work}) {
+	if got, _ := h.q.Search(ctx, h.friend, "blade runner", query.SearchOptions{}); !slices.Equal(ids(got.Works), []id.ID{h.bladeRunner.Work}) {
 		t.Errorf("Search finds %v in a library that isn't pinned", ids(got.Works))
 	}
 
@@ -765,7 +766,7 @@ func TestLabelledRootIsItsOwn(t *testing.T) {
 	h.b.Version([]id.ID{h.b.File(h.moviesFolder, "Blade Runner (1982) {edition-Final Cut}/Blade Runner (1982).mkv")}, labelled)
 	h.metadata(labelled, catalog.WorkMetadata{Year: 1982, ContentRating: certs[rankR], ContentRatingAge: ptr(rankR)})
 
-	got, err := h.q.Search(ctx, h.friend, "blade runner", 0)
+	got, err := h.q.Search(ctx, h.friend, "blade runner", query.SearchOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -889,10 +890,48 @@ func TestAdjacentEpisodes(t *testing.T) {
 // checks what matches: whole words without case or diacritics, with the
 // last word a prefix, in titles, alternative titles and people, and only
 // what the Viewer sees.
+func TestSearchSections(t *testing.T) {
+	h := newHousehold(t)
+	for i := 0; i < 24; i++ {
+		title := fmt.Sprintf("Expanse movie %02d", i)
+		w := h.movie(h.moviesFolder, title, 2000, rankG).Work
+		h.metadata(w, catalog.WorkMetadata{Title: title, Community: &catalog.CommunityRating{Rating: 8, Votes: 500}})
+	}
+	page, err := h.q.Search(ctx, h.admin, "expanse", query.SearchOptions{Limit: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Sections) < 2 || page.Sections[0].Kind != "series" || page.Sections[0].HasMore || page.Sections[1].Kind != "movie" || !page.Sections[1].HasMore || page.Works[0].ID != h.expanse {
+		t.Fatalf("unexpected sections: %+v", page.Sections)
+	}
+	first, err := h.q.Search(ctx, h.admin, "expanse", query.SearchOptions{Kind: "movie", Limit: 3})
+	if err != nil || len(first.Works) != 3 || !slices.Equal(ids(page.Works[1:4]), ids(first.Works)) {
+		t.Fatalf("first page: %v, %v", ids(first.Works), err)
+	}
+	rest, err := h.q.Search(ctx, h.admin, "expanse", query.SearchOptions{Kind: "movie", Offset: 3, Limit: 21})
+	if err != nil || len(rest.Works) != 21 || len(rest.Sections) != 1 || rest.Sections[0].HasMore {
+		t.Fatalf("last page: %v, %v", rest.Sections, err)
+	}
+	for _, work := range first.Works {
+		if slices.Contains(ids(rest.Works), work.ID) {
+			t.Fatal("repeated hit")
+		}
+	}
+	actor, err := h.q.Search(ctx, h.admin, "timothee", query.SearchOptions{Limit: 1})
+	if err != nil || len(actor.Sections) < 2 || actor.Sections[0].Kind != "person" || actor.Sections[1].Kind != "movie" {
+		t.Fatalf("actor before credit: %v, %v", actor.Sections, err)
+	}
+	for _, opt := range []query.SearchOptions{{Kind: "season"}, {Offset: 1}, {Kind: "movie", Offset: -1}} {
+		if _, err := h.q.Search(ctx, h.admin, "expanse", opt); !errors.Is(err, query.ErrInvalid) {
+			t.Errorf("invalid options %+v: %v", opt, err)
+		}
+	}
+}
+
 func TestSearch(t *testing.T) {
 	h := newHousehold(t)
 	for _, q := range []string{`"`, `blade"`, `NEAR(blade runner)`, `blade OR dune`, `title:dune`, `*`, `^dune`, `du-ne`, `a b`, `AND`, `{title}`} {
-		if _, err := h.q.Search(ctx, h.admin, q, 0); err != nil {
+		if _, err := h.q.Search(ctx, h.admin, q, query.SearchOptions{}); err != nil {
 			t.Errorf("Search(%q): %v", q, err)
 		}
 	}
@@ -919,7 +958,7 @@ func TestSearch(t *testing.T) {
 	}
 	for _, tt := range tests {
 		v := map[string]users.Viewer{"admin": h.admin, "friend": h.friend, "kid": h.kid}[tt.v]
-		got, err := h.q.Search(ctx, v, tt.q, 0)
+		got, err := h.q.Search(ctx, v, tt.q, query.SearchOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -927,10 +966,10 @@ func TestSearch(t *testing.T) {
 			t.Errorf("Search(%s, %q) = %v, want %v", tt.v, tt.q, ids(got.Works), tt.want)
 		}
 	}
-	if got, _ := h.q.Search(ctx, h.admin, "toy", 1); len(got.Works) != 1 {
+	if got, _ := h.q.Search(ctx, h.admin, "toy", query.SearchOptions{Limit: 1}); len(got.Works) != 1 {
 		t.Errorf("limit 1 gave %d", len(got.Works))
 	}
-	if _, err := h.q.Search(ctx, h.admin, "toy", 1000); !errors.Is(err, query.ErrInvalid) {
+	if _, err := h.q.Search(ctx, h.admin, "toy", query.SearchOptions{Limit: 1000}); !errors.Is(err, query.ErrInvalid) {
 		t.Errorf("limit 1000: %v", err)
 	}
 }
@@ -976,7 +1015,7 @@ func TestSearchRanks(t *testing.T) {
 		{"spiderman", []id.ID{spider}},
 		{"spider-m", []id.ID{spider}},
 	} {
-		got, err := h.q.Search(ctx, h.admin, tt.q, 0)
+		got, err := h.q.Search(ctx, h.admin, tt.q, query.SearchOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1009,7 +1048,7 @@ func TestSearchPeople(t *testing.T) {
 		{"chani", "admin", nil}, // a character isn't a person
 	} {
 		v := map[string]users.Viewer{"admin": h.admin, "kid": h.kid}[tt.v]
-		got, err := h.q.Search(ctx, v, tt.q, 0)
+		got, err := h.q.Search(ctx, v, tt.q, query.SearchOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1044,7 +1083,7 @@ func TestSearchCollections(t *testing.T) {
 		{"collection", "kid", []string{"Toy Story Collection"}}, // Blade Runner is above the kid's ceiling
 	} {
 		v := map[string]users.Viewer{"admin": h.admin, "friend": h.friend, "kid": h.kid}[tt.v]
-		got, err := h.q.Search(ctx, v, tt.q, 0)
+		got, err := h.q.Search(ctx, v, tt.q, query.SearchOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1056,7 +1095,7 @@ func TestSearchCollections(t *testing.T) {
 			t.Errorf("Search(%s, %q) collections = %v, want %v", tt.v, tt.q, names, tt.want)
 		}
 	}
-	if got, _ := h.q.Search(ctx, h.admin, "collection", 1); len(got.Collections) != 1 {
+	if got, _ := h.q.Search(ctx, h.admin, "collection", query.SearchOptions{Limit: 1}); len(got.Collections) != 1 {
 		t.Errorf("limit 1 gave %d", len(got.Collections))
 	}
 }

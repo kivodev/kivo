@@ -1,19 +1,21 @@
 import { Plural, Trans, useLingui } from "@lingui/react/macro";
-import { useQuery } from "@tanstack/react-query";
-import { getRouteApi } from "@tanstack/react-router";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Input, SearchField } from "react-aria-components";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { getRouteApi, Link } from "@tanstack/react-router";
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Button as ClearButton, Input, SearchField } from "react-aria-components";
 import { errorCode } from "@/api/problem";
-import type { CollectionSummary, PersonSummary, WorkSummary } from "@/api/schemas";
+import type { PersonSummary, WorkSummary } from "@/api/schemas";
 import { searchQueries } from "@/api/search";
 import { onSignedOut } from "@/api/session";
-import type { ArtworkShape } from "@/components/Artwork";
+import { Artwork, type ArtworkShape } from "@/components/Artwork";
 import { Button } from "@/components/Button";
 import { EmptyState } from "@/components/EmptyState";
 import { Icon } from "@/components/Icon";
 import { PersonCard, useRoleLabel } from "@/components/PersonCard";
+import { usePhoneLayout } from "@/components/phoneLayout";
 import { Row } from "@/components/Row";
 import { useDocumentTitle } from "@/components/useDocumentTitle";
+import { episodeCode, labelledTitle } from "@/components/workLabels";
 import { CollectionCard } from "@/features/browse/GroupCard";
 import { WorkCard } from "@/features/browse/WorkCard";
 import { describeProblem } from "@/i18n/problems";
@@ -65,12 +67,12 @@ function useSearchQuery() {
 }
 
 /**
- * The search page. It has one box, then the people who match in a row,
- * then results in a row per kind, then the collections. While the next
+ * The server orders the shelves. A scoped search pages one kind. While the next
  * query loads, the last results stay, dimmed, and the new ones replace
  * them at once.
  */
 export function SearchScreen() {
+  const phone = usePhoneLayout();
   const { t } = useLingui();
   const [q, setQuery] = useSearchQuery();
   useDocumentTitle(q ? t`Search: ${q}` : t`Search`);
@@ -82,7 +84,12 @@ export function SearchScreen() {
     setText(q);
   }
   const query = q.trim();
-  const results = useQuery({ ...searchQueries.results(query), enabled: query !== "", placeholderData: (p) => p });
+  const { kind } = searchRoute.useSearch();
+  const results = useInfiniteQuery({
+    ...searchQueries.results(query, kind, kind ? 40 : phone && !isTv ? 3 : 6),
+    enabled: query !== "",
+    placeholderData: (p) => p,
+  });
 
   useEffect(() => {
     if (text === q) return;
@@ -97,9 +104,11 @@ export function SearchScreen() {
     { kind: "video", title: t`Other videos`, shape: "landscape" },
     { kind: "book", title: t`Books`, shape: "square" },
   ];
-  const works = query === "" ? [] : (results.data?.works ?? []);
-  const people = query === "" ? [] : (results.data?.people ?? []);
-  const collections = query === "" ? [] : (results.data?.collections ?? []);
+  const pages = query === "" ? [] : (results.data?.pages ?? []);
+  const first = pages[0];
+  const works = pages.flatMap((p) => p.works);
+  const people = pages.flatMap((p) => p.people);
+  const collections = pages.flatMap((p) => p.collections);
   const loading = query !== "" && results.isPlaceholderData;
   const byKind = (kind: string): WorkSummary[] => works.filter((w) => w.kind === kind);
 
@@ -107,7 +116,10 @@ export function SearchScreen() {
     <SearchField
       value={text}
       onChange={setText}
-      onClear={() => setQuery("")}
+      onClear={() => {
+        setText("");
+        setQuery("");
+      }}
       aria-label={t`Search`}
       // The TV's keyboard opens when the field takes focus, so it waits
       // for OK on it.
@@ -119,6 +131,11 @@ export function SearchScreen() {
         placeholder={t`Search titles and people`}
         className="h-12 min-w-0 flex-1 bg-transparent text-lg text-text outline-none placeholder:text-text-subtle [&::-webkit-search-cancel-button]:hidden"
       />
+      {!isTv && text && (
+        <ClearButton aria-label={t`Clear search`} className="rounded-full p-2 text-text-muted hover:bg-surface-hover">
+          <Icon name="close" className="size-4" />
+        </ClearButton>
+      )}
     </SearchField>
   );
   const hasResults = works.length + people.length + collections.length > 0;
@@ -158,7 +175,12 @@ export function SearchScreen() {
           />
         </div>
       ) : (
-        field
+        <div className="flex flex-col gap-4">
+          <h1 className="text-2xl font-semibold">
+            <Trans>Search</Trans>
+          </h1>
+          {field}
+        </div>
       )}
       {/* Up and Down stay among the results. The keyboard beside them is
           nearer than the next row down can be, and would otherwise take
@@ -174,8 +196,7 @@ export function SearchScreen() {
           aria-busy={loading || undefined}
           className={`flex flex-col gap-8 transition-opacity ${loading ? "opacity-60" : ""}`}
         >
-          {/* With nothing typed the keyboard has the screen to itself, so the results' two thirds say what to do. The app keeps no list of recent searches, only the last. */}
-          {isTv && query === "" && (
+          {query === "" && (
             <div data-part="search-prompt" className="flex flex-col items-center gap-4 pt-24 text-center">
               <Icon name="search" className="size-16 text-text-subtle" />
               <p className="text-xl font-semibold text-text-muted">
@@ -183,7 +204,12 @@ export function SearchScreen() {
               </p>
             </div>
           )}
-          {query !== "" && results.isError && (
+          {first?.kind && !isTv && (
+            <Link to="/search" search={{ q: first.q }} className="text-accent">
+              <Trans>All results</Trans>
+            </Link>
+          )}
+          {query !== "" && results.isError && !first && (
             <EmptyState tone="error" title={t`Search failed.`}>
               {describeProblem(errorCode(results.error))}
             </EmptyState>
@@ -196,71 +222,215 @@ export function SearchScreen() {
               <EmptyState
                 title={t`No results for “${query}”.`}
                 action={
-                  <TvFocusable focusKey="search:clear">
-                    <Button
-                      variant="primary"
-                      onPress={() => {
-                        setText("");
-                        setQuery("");
-                      }}
-                    >
-                      <Trans>Clear search</Trans>
-                    </Button>
-                  </TvFocusable>
+                  isTv && (
+                    <TvFocusable focusKey="search:clear">
+                      <Button
+                        variant="primary"
+                        onPress={() => {
+                          setText("");
+                          setQuery("");
+                        }}
+                      >
+                        <Trans>Clear search</Trans>
+                      </Button>
+                    </TvFocusable>
+                  )
                 }
               />
             )}
-          {people.length > 0 && <PeopleRow people={people} />}
-          {groups.map((group) => {
-            const found = byKind(group.kind);
-            if (found.length === 0) return null;
-            return (
-              <div key={group.kind} data-part="search-group" data-kind={group.kind}>
-                <Row
-                  title={group.title}
-                  focusKey={`search:${group.kind}`}
-                  tvAcross={searchAcross}
-                  shape={group.shape}
-                  items={found}
-                  itemKey={(w) => w.id}
-                  renderItem={(w) => <WorkCard work={w} shape={group.shape} />}
+          {first?.sections.map((section) => {
+            const action = first.kind
+              ? results.hasNextPage && (
+                  <Button isDisabled={results.isFetchingNextPage} onPress={() => void results.fetchNextPage()}>
+                    {results.isFetchNextPageError ? t`Try again` : t`Load more`}
+                  </Button>
+                )
+              : section.hasMore && (
+                  <Link to="/search" search={{ q: first.q, kind: section.kind }} className="text-accent tv:text-text">
+                    <Trans>See all</Trans>
+                  </Link>
+                );
+            const expanded = first.kind !== undefined;
+            if (section.kind === "person")
+              return <PeopleRow key="person" people={people} action={action} expanded={expanded} />;
+            if (section.kind === "collection")
+              return (
+                <SearchCards
+                  key="collection"
+                  kind="collection"
+                  title={t`Collections`}
+                  shape="poster"
+                  action={action}
+                  items={collections}
+                  expanded={expanded}
+                  renderItem={(c) => <CollectionCard collection={c} shape="poster" />}
                 />
-              </div>
+              );
+            const group = groups.find((g) => g.kind === section.kind);
+            if (!group) return null;
+            const compact = phone && !isTv;
+            return (
+              <SearchCards
+                key={group.kind}
+                {...group}
+                items={byKind(group.kind)}
+                expanded={expanded}
+                action={action}
+                compact={compact}
+                renderItem={(work) =>
+                  compact ? (
+                    <SearchResult work={work} shape={group.shape} />
+                  ) : (
+                    <WorkCard
+                      work={work}
+                      shape={group.shape}
+                      subtitle={work.kind === "movie" || work.kind === "series" ? work.year : undefined}
+                    />
+                  )
+                }
+              />
             );
           })}
-          {collections.length > 0 && <CollectionsRow collections={collections} />}
         </div>
       </TvFocusGroup>
     </div>
   );
 }
 
-/** The collections that match, each with its poster and its count of root works. */
-function CollectionsRow({ collections }: { collections: readonly CollectionSummary[] }) {
-  const { t } = useLingui();
+/** The full category uses the available width. A remote keeps its horizontal shelf. */
+function SearchCards<T extends { id: string }>({
+  title,
+  kind,
+  shape,
+  items,
+  action,
+  expanded,
+  compact,
+  renderItem,
+}: Group & {
+  items: readonly T[];
+  action: ReactNode;
+  expanded: boolean;
+  compact?: boolean;
+  renderItem: (item: T) => ReactNode;
+}) {
+  const columns = compact
+    ? "grid-cols-1"
+    : shape === "landscape"
+      ? "grid-cols-2 xl:grid-cols-3"
+      : "grid-cols-3 md:grid-cols-4 xl:grid-cols-6";
   return (
-    <div data-part="search-group" data-kind="collection">
-      <Row
-        title={t`Collections`}
-        focusKey="search:collection"
-        tvAcross={searchAcross}
-        shape="poster"
-        items={collections}
-        itemKey={(c) => c.id}
-        renderItem={(c) => <CollectionCard collection={c} shape="poster" />}
-      />
+    <div data-part="search-group" data-kind={kind}>
+      {compact || (expanded && !isTv) ? (
+        <section className="flex flex-col gap-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-semibold">{title}</h2>
+            {!expanded && action}
+          </div>
+          <div className={`grid gap-4 ${columns}`}>
+            {items.map((item) => (
+              <div className="min-w-0" key={item.id}>
+                {renderItem(item)}
+              </div>
+            ))}
+          </div>
+          {expanded && action}
+        </section>
+      ) : (
+        <Row
+          title={title}
+          action={action}
+          endsInAction
+          focusKey={`search:${kind}`}
+          tvAcross={searchAcross}
+          shape={shape}
+          items={items}
+          itemKey={(item) => item.id}
+          renderItem={renderItem}
+        />
+      )}
     </div>
   );
 }
 
+function SearchResult({ work, shape }: { work: WorkSummary; shape: ArtworkShape }) {
+  const image = shape === "landscape" ? (work.images.still ?? work.images.backdrop) : work.images.poster;
+  const detail = work.episode
+    ? [work.episode.seriesTitle, episodeCode(work)].filter(Boolean).join(" · ")
+    : (work.book?.authors[0]?.name ?? work.year);
+  return (
+    <Link
+      to="/works/$workId"
+      params={{ workId: work.id }}
+      state={{ work }}
+      className="flex items-center gap-4 rounded-md hover:bg-surface-hover"
+    >
+      <div className={shape === "landscape" ? "w-24 shrink-0" : "w-12 shrink-0"}>
+        <Artwork image={image} shape={shape} title={work.title} width={144} />
+      </div>
+      <div className="min-w-0 flex-1">
+        <p className="line-clamp-2 font-medium">{labelledTitle(work)}</p>
+        {detail && <p className="line-clamp-2 text-sm text-text-muted">{detail}</p>}
+      </div>
+      <Icon name="chevronRight" className="size-4 text-text-muted" />
+    </Link>
+  );
+}
+
 /** The people who match, each with their most frequent role and their count of root works. */
-function PeopleRow({ people }: { people: readonly PersonSummary[] }) {
+function PeopleRow({
+  people,
+  action,
+  expanded,
+}: {
+  people: readonly PersonSummary[];
+  action: ReactNode;
+  expanded: boolean;
+}) {
   const { t } = useLingui();
   const roleLabel = useRoleLabel();
+  if (!isTv)
+    return (
+      <section data-part="search-group" data-kind="person" className="flex flex-col gap-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold">
+            <Trans>People</Trans>
+          </h2>
+          {!expanded && action}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {people.map((p) => (
+            <Link
+              key={p.id}
+              to="/people/$personId"
+              params={{ personId: p.id }}
+              data-part="person"
+              className="flex min-w-0 items-center gap-4 rounded-md hover:bg-surface-hover"
+            >
+              <div className="w-14 shrink-0">
+                <Artwork image={p.photo} title={p.name} shape="square" width={112} corners="full" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div data-part="person-name" className="truncate font-medium">
+                  {p.name}
+                </div>
+                <div className="text-sm text-text-muted">
+                  {roleLabel(p.role)} · <Plural value={p.workCount} one="# title" other="# titles" />
+                </div>
+              </div>
+              <Icon name="chevronRight" className="size-4 text-text-muted" />
+            </Link>
+          ))}
+        </div>
+        {expanded && action}
+      </section>
+    );
   return (
     <div data-part="search-group" data-kind="person">
       <Row
         title={t`People`}
+        action={action}
+        endsInAction
         focusKey="search:person"
         tvAcross={searchAcross}
         shape="poster"

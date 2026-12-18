@@ -1,6 +1,6 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { subtitlesOff } from "@/api/playback";
 import type { WorkDetail } from "@/api/schemas";
 import { useUpdateSeriesTrackPreferences } from "@/api/works";
@@ -8,7 +8,7 @@ import { Button, buttonClass } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Select } from "@/components/Select";
 import { automaticTrack, TrackPicker, trackChoices } from "@/components/TrackPicker";
-import { versionOption } from "@/components/trackLabels";
+import { codecName, versionOption } from "@/components/trackLabels";
 import type { WatchSearch } from "@/features/player/watchSearch";
 import { formatClock } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
@@ -74,7 +74,7 @@ export function PlayFromStartButton({ onPress }: { onPress: () => void }) {
 }
 
 /**
- * Play, or Resume with the time ("Resume 1:12:03"), and the version, audio
+ * Play or Resume, and the version, audio
  * and subtitle pickers. Choices live in the URL and carry into playback.
  */
 export function PlayActions({ work }: { work: WorkDetail }) {
@@ -96,20 +96,24 @@ type PlayButtonProps = {
   positionMs: number | undefined;
   /** The version and tracks to play. */
   search?: WatchSearch;
-  /** The words to show instead of Play when it starts from the beginning. */
-  label?: ReactNode;
 };
 
 /**
- * Play, or Resume with the time ("Resume 1:12:03"), opening the player. On
+ * Play or Resume, opening the player. On
  * TV it has focus as the page opens.
  */
-export function PlayButton({ workId, positionMs, search = {}, label = <Trans>Play</Trans> }: PlayButtonProps) {
+export function PlayButton({ workId, positionMs, search = {} }: PlayButtonProps) {
   return (
     <TvFocusable focusKey="play" autoFocus>
       <Link to="/watch/$workId" params={{ workId }} search={search} className={buttonClass("primary")} data-part="play">
         <Icon name="play" />
-        {positionMs ? <Trans>Resume {formatClock(positionMs)}</Trans> : label}
+        {positionMs ? (
+          <Trans>
+            Resume <span className="sr-only">{formatClock(positionMs)}</span>
+          </Trans>
+        ) : (
+          <Trans>Play</Trans>
+        )}
       </Link>
     </TvFocusable>
   );
@@ -163,13 +167,32 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
     remembered: saved?.includes("subtitle"),
     extra: canSearch ? [{ id: searchSubtitles, label: t`Search subtitles…` }] : [],
   } as const;
+  const video = version?.tracks.find((track) => track.type === "video");
+  const audioPicker = trackChoices(audio);
+  const subtitlePicker = trackChoices(subtitle);
+  const fixedAudio = !isTv && !audioPicker && audio.tracks[0];
+  if (work.versions.length < 2 && !audioPicker && !subtitlePicker && !fixedAudio) return null;
   const pickers = (
-    <div data-part="pickers" className={chips ? "contents" : "flex flex-wrap gap-x-6 gap-y-1"}>
+    <div
+      data-part="pickers"
+      className={
+        chips
+          ? "contents"
+          : isTv
+            ? "flex flex-wrap gap-x-6 gap-y-1"
+            : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-3 [&>*]:max-w-full [&_button]:max-w-full [&_button]:min-h-11 [&_[data-part=version-picker]]:w-full [&_[data-part=version-picker]]:justify-between"
+      }
+    >
       {work.versions.length > 1 && (
         <TvFocusable focusKey="version" face="inside">
           <Select
             variant={chips ? "chip" : "inline"}
             part="version-picker"
+            value={
+              !isTv && version && video && version.available
+                ? [version.name, codecName(video.codec)].join(" · ")
+                : undefined
+            }
             label={t`Version`}
             options={work.versions.map(versionOption)}
             selected={version?.id ?? ""}
@@ -177,12 +200,17 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
           />
         </TvFocusable>
       )}
-      {trackChoices(audio) && (
+      {fixedAudio && (
+        <span className="text-sm text-text-muted">
+          <Trans>Audio</Trans> <span className="ml-2 font-semibold text-text">{fixedAudio.name}</span>
+        </span>
+      )}
+      {audioPicker && (
         <TvFocusable focusKey="audio" face="inside">
           <TrackPicker {...audio} chip={chips} selected={search.audio} onChange={(id) => pick("audio", id)} />
         </TvFocusable>
       )}
-      {trackChoices(subtitle) && (
+      {subtitlePicker && (
         <TvFocusable focusKey="subtitle" face="inside">
           <TrackPicker
             {...subtitle}

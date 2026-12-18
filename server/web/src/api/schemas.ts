@@ -4,6 +4,7 @@
 import type { components } from "./schema";
 
 type Schemas = components["schemas"];
+export type SearchKind = Schemas["SearchKind"];
 
 export type Session = Schemas["Session"];
 export type ApiKey = Schemas["ApiKey"];

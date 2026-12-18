@@ -164,7 +164,6 @@ internal fun AudioPage(session: ServerSession) {
             }
         }
         val current = settings ?: return@SettingsPage
-        item { ThisTvHeading() }
         item {
             val title = stringResource(R.string.passthrough)
             val choices = listOf(
@@ -255,7 +254,6 @@ internal fun SubtitlesPage(session: ServerSession) {
             }
         }
         val current = settings ?: return@SettingsPage
-        item { ThisTvHeading() }
         item {
             val title = stringResource(R.string.subtitle_size)
             val choices = listOf(
@@ -293,7 +291,6 @@ private fun LazyListScope.accountPart(
     onRetry: () -> Unit,
     rows: LazyListScope.(PlaybackPreferences) -> Unit,
 ) {
-    item { AllDevicesHeading() }
     when (user) {
         Load.Loading -> Unit
         is Load.Failed -> item {
@@ -459,7 +456,6 @@ internal fun HomePage(session: ServerSession) {
         else -> null
     }
     SettingsPage(SettingsGroup.Home, memory, initial = initial) {
-        item { AllDevicesHeading() }
         if (rowState is Load.Failed) {
             item {
                 InlineFailed(
@@ -511,7 +507,6 @@ internal fun LibrariesPage(session: ServerSession) {
         else -> libraries?.firstOrNull()?.let { "pin/${it.id}" }
     }
     SettingsPage(SettingsGroup.Libraries, memory, initial = initial, empty = libraries != null && libraries.isEmpty()) {
-        item { AllDevicesHeading() }
         if (state is Load.Failed) {
             item {
                 InlineFailed(

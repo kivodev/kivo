@@ -25,7 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.PlaylistAddCheck
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -102,7 +102,6 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.labelledTitle
 import com.mmcdole.kivo.android.mobile.ui.markPlayedLabel
 import com.mmcdole.kivo.android.mobile.ui.progressOf
-import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.catalog.SeasonRef
@@ -162,29 +161,34 @@ private fun DetailPage(head: WorkSummary, state: DetailUiState, model: DetailVie
         val artHeight = if (wide) minOf(maxWidth * 9f / 16f, maxHeight * 0.55f) else null
         LazyColumn(Modifier.fillMaxSize().testTag("detail"), state = list) {
             item(key = "art") { Backdrop(head, artHeight) }
-            item(key = "hero") { Hero(head, state.page.work, nav) }
+            item(key = "hero") { Hero(head, state, nav) }
             state.refusal?.let { problem -> item(key = "refusal") { InlineFailure(problem, model.page::retry) } }
             item(key = "actions") {
                 if (head.kind == WorkKind.Series) SeriesActions(head, state, model, nav) else PlayActions(head, state, model, nav)
             }
+            item(key = "overview") { Overview(head.episode?.overview ?: state.page.work?.overview) }
             if (head.kind != WorkKind.Series) {
                 item(key = "tracks") {
                     state.page.work?.let { TrackRows(it, state.page.choice, model, downloaded = state.download?.item?.status == DownloadStatus.Ready) }
                 }
             }
-            item(key = "overview") { Overview(head.episode?.overview ?: state.page.work?.overview) }
             when (head.kind) {
                 WorkKind.Series -> seasonItems(state, model, nav, openMenu)
                 WorkKind.Episode -> episodeItems(seasonHeading, state, head.id, nav, openMenu, model.page::retry)
                 else -> {}
             }
+            val credits = state.page.work?.credits.orEmpty()
+            if (credits.isNotEmpty()) item(key = "credits") { CreditsRow(credits, nav) }
             val similar = state.page.work?.similar.orEmpty()
             if (similar.isNotEmpty()) item(key = "similar") { WorksRow(stringResource(R.string.mobile_more_like_this), similar, nav, openMenu) }
             val local = state.page.work?.localTrailers().orEmpty()
             val online = state.page.work?.youTubeTrailers().orEmpty()
             if (local.isNotEmpty() || online.isNotEmpty()) item(key = "trailers") { TrailersRow(local, online, nav, openMenu) }
-            val credits = state.page.work?.credits.orEmpty()
-            if (credits.isNotEmpty()) item(key = "credits") { CreditsRow(credits, nav) }
+            state.page.work?.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
+                item(key = "genres") {
+                    Text(genres.joinToString(" · "), Modifier.padding(space(4)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
             item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars).padding(bottom = space(6))) }
         }
         TopBar(if (titleShown) head.title else null, nav, cast = head.kind != WorkKind.Book)
@@ -247,7 +251,9 @@ private fun Backdrop(head: WorkSummary, height: Dp?) {
 
 /** The title, an episode's series or a book's series and place in it over it, and the details line. */
 @Composable
-private fun Hero(head: WorkSummary, work: WorkDetail?, nav: MobileNav) {
+private fun Hero(head: WorkSummary, state: DetailUiState, nav: MobileNav) {
+    val work = state.page.work
+    val version = work?.selectedVersion(state.page.choice.versionId)
     val wide = LocalWide.current
     val align = if (wide) TextAlign.Start else TextAlign.Center
     Column(
@@ -256,7 +262,7 @@ private fun Hero(head: WorkSummary, work: WorkDetail?, nav: MobileNav) {
         verticalArrangement = Arrangement.spacedBy(space(1)),
     ) {
         head.episode?.let { episode ->
-            TextButton(onClick = { nav.openSeries(episode) }) { Text(episode.seriesTitle) }
+            TextButton(onClick = { nav.openSeries(episode) }) { Text(episode.seriesTitle, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         (head.book ?: work?.book)?.primarySeries()?.let { series ->
             TextButton(onClick = { nav.open(BookSeriesRoute(series.id)) }) {
@@ -269,14 +275,22 @@ private fun Hero(head: WorkSummary, work: WorkDetail?, nav: MobileNav) {
             textAlign = align,
             modifier = Modifier.testTag("title").semantics { heading() },
         )
-        val meta = metaLine(head, work)
+        val meta = metaLine(head)
         if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
+        val badges = Display.qualityBadges(version)
+        if (badges.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(space(2))) {
+                badges.forEach { badge ->
+                    Text(badge, Modifier.background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.extraSmall).padding(horizontal = space(2), vertical = space(1)), style = MaterialTheme.typography.labelSmall)
+                }
+            }
+        }
     }
 }
 
-/** The details line: an episode's code, the years, seasons, runtime, rating, content rating and genres. */
+/** The details line: an episode's code, the years, seasons, runtime, rating, and content rating. */
 @Composable
-private fun metaLine(head: WorkSummary, work: WorkDetail?): String {
+private fun metaLine(head: WorkSummary): String {
     val series = head.series
     val years = series?.lastAirYear?.takeIf { it != head.year }?.let { last -> head.year?.let { stringResource(R.string.mobile_years_range, it, last) } }
     return listOfNotNull(
@@ -286,12 +300,11 @@ private fun metaLine(head: WorkSummary, work: WorkDetail?): String {
         head.durationMs?.takeIf { head.kind != WorkKind.Series }?.let { Display.runtime(it.toLong()) },
         head.communityRating?.takeIf { (head.communityVotes ?: 0) > 0 }?.let { stringResource(R.string.mobile_rating, Display.rating(it)) },
         head.contentRating,
-        work?.genres?.take(2)?.joinToString(", ")?.ifEmpty { null },
     ).joinToString(" · ")
 }
 
 /**
- * Play, or Resume with the time, as a pill across the page, and how far in
+ * Play or Resume, as a pill across the page, and how far in
  * a started book is; then Play from beginning, Download, My List and
  * Watched. "This file is missing" in Play's place when nothing can play.
  */
@@ -313,7 +326,7 @@ private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailVi
     Column(Modifier.padding(horizontal = space(4), vertical = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
         if (available) {
             PlayButton(
-                if (position != null && !book) stringResource(R.string.mobile_resume_at, Display.clock(position.toLong())) else stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
+                stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
             ) { play(fromStart = false) }
             val duration = head.durationMs
             if (book && duration != null && position != null) {
@@ -344,13 +357,9 @@ private fun SeriesActions(head: WorkSummary, state: DetailUiState, model: Detail
             val position = next.userState?.positionMs
             val episode = next.episode
             PlayButton(
-                when {
-                    position != null -> stringResource(R.string.mobile_resume_at, Display.clock(position.toLong()))
-                    episode != null -> stringResource(R.string.mobile_play_episode, episode.seasonNumber, episode.number)
-                    else -> stringResource(R.string.mobile_play)
-                },
+                stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
             ) { nav.play(PlayChoice(next.id)) }
-            Text(next.title, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(listOfNotNull(episode?.let(Display::episodeCode), next.title).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         ActionRow(head, state, model, startOver = next?.takeIf { it.userState?.positionMs != null }?.let { { nav.play(PlayChoice(it.id), fromStart = true) } }, addToList = { nav.addToList(head) })
     }
@@ -399,7 +408,7 @@ private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailView
             SeriesDownload(state, downloads, cell)
         }
         RoundAction(
-            if (onMyList) Icons.AutoMirrored.Filled.PlaylistAddCheck else Icons.AutoMirrored.Filled.PlaylistAdd,
+            if (onMyList) Icons.Default.Bookmark else Icons.Default.Add,
             stringResource(R.string.mobile_my_list),
             "myList",
             cell,
@@ -514,13 +523,23 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
 
 /** The overview, three lines until More. */
 @Composable
-private fun Overview(text: String?) {
+internal fun Overview(text: String?) {
     if (text.isNullOrBlank()) return
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = space(4), vertical = space(2)).wideWidth().animateContentSize()) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
-        TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
-            Text(stringResource(if (expanded) R.string.mobile_less else R.string.mobile_more))
+    var expanded by rememberSaveable(text) { mutableStateOf(false) }
+    var truncated by remember(text) { mutableStateOf(false) }
+    val more = stringResource(R.string.mobile_more)
+    val expand = if (truncated && !expanded) Modifier.clickable(onClickLabel = more) { expanded = true } else Modifier
+    Column(Modifier.padding(horizontal = space(4), vertical = space(2)).wideWidth().animateContentSize().then(expand)) {
+        Text(
+            text, style = MaterialTheme.typography.bodyMedium, maxLines = if (expanded) Int.MAX_VALUE else 3,
+            overflow = TextOverflow.Ellipsis, onTextLayout = { if (!expanded) truncated = it.hasVisualOverflow },
+        )
+        if (expanded) {
+            TextButton(onClick = { expanded = false }, contentPadding = PaddingValues(0.dp)) {
+                Text(stringResource(R.string.mobile_less))
+            }
+        } else if (truncated) {
+            Text(more, Modifier.padding(vertical = space(3)), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
         }
     }
 }

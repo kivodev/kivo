@@ -8,6 +8,8 @@ enum SearchWords {
         case .shows: String(localized: "Shows")
         case .episodes: String(localized: "Episodes")
         case .videos: String(localized: "Other videos")
+        case .people: String(localized: "People")
+        case .collections: String(localized: "Collections")
         case .books: String(localized: "Books")
         }
     }

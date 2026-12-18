@@ -26,6 +26,7 @@ const paths = {
   captions: "M4 4h16v12H10l-5 4v-4H4zM8 9h8M8 12h5",
   arrowLeft: "M19 12H5M11 6l-6 6 6 6",
   spinner: "M12 3a9 9 0 1 0 9 9",
+  bookmark: "M6 3h12v18l-6-4-6 4z",
   check: "M5 12.5 10 17.5 19 7",
   checkCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM8 12.5l3 3 5-6",
   more: "M5 12h.01M12 12h.01M19 12h.01",

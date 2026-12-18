@@ -2,10 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Search: the system's search field and keyboard, then the people who
-/// match in a row, a row of results for each kind the TV shows, always in
-/// the same order, and the collections that match. While a
-/// search runs the last results stay, dimmed.
+/// Keep the system keyboard while the server orders the visible shelves.
 struct SearchView: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.openWork) private var openWork
@@ -13,24 +10,35 @@ struct SearchView: View {
     @State private var search: LibrarySearch?
     @State private var state: SearchState?
 
+    private var actionTitle: LocalizedStringKey {
+        if state?.answer?.problem != nil { return "Try again" }
+        return state?.category == nil ? "See all" : "Load more"
+    }
+
     var body: some View {
         ScrollView {
             let failed = state?.answer?.problem
             if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 MessageView(String(localized: "Type to search every library."))
                     .frame(maxWidth: .infinity)
-            } else if let answer = state?.answer, let results = answer.results {
+            } else if let answer = state?.answer, answer.results != nil {
                 let rows = answer.rows.filter { TVContent.showsSearchCategory($0.category) }
-                if rows.isEmpty && results.people.isEmpty && results.collections.isEmpty {
+                if rows.isEmpty {
                     MessageView(String(localized: "No results for “\(answer.query)”."))
                         .frame(maxWidth: .infinity)
                 } else {
                     LazyVStack(alignment: .leading, spacing: TVLayout.rowGap) {
-                        if !results.people.isEmpty { people(results.people) }
                         ForEach(rows, id: \.category) { group in
-                            WorkRow(title: SearchWords.title(group.category), works: group.works)
+                            let more: (() -> Void)? = group.hasMore ? {
+                                if failed != nil { search?.retry() } else { search?.showAll(category: group.category) }
+                            } : nil
+                            switch group.category {
+                            case .people: people(group.people, more: more)
+                            case .collections: collections(group.collections, more: more)
+                            default:
+                                WorkRow(title: SearchWords.title(group.category), works: group.works, style: group.works.first.map { CardStyle.of($0) }, showYear: true, seeAll: more, actionTitle: actionTitle)
+                            }
                         }
-                        if !results.collections.isEmpty { collections(results.collections) }
                     }
                     .opacity(state?.searching == true ? 0.5 : 1)
                 }
@@ -41,10 +49,11 @@ struct SearchView: View {
                 .frame(maxWidth: .infinity)
             }
         }
+        .onExitCommand(perform: state?.category == nil ? nil : { search?.showPreview() })
         .searchable(text: $query, prompt: String(localized: "Movies, shows and people"))
         .onChange(of: query) { _, text in search?.setQuery(text: text) }
         .task {
-            let model = search ?? server.session.library.searchScreen(initial: query, limit: nil, immediate: false)
+            let model = search ?? server.session.library.searchScreen(initial: query, limit: 6, immediate: false)
             search = model
             model.setQuery(text: query)
             for await next in model.states { state = next }
@@ -52,7 +61,7 @@ struct SearchView: View {
     }
 
     /// Each person, round, with the role they have most and how many titles, opening their page.
-    private func people(_ people: [PersonSummary]) -> some View {
+    private func people(_ people: [PersonSummary], more: (() -> Void)?) -> some View {
         CardRow(title: String(localized: "People")) {
             ForEach(people, id: \.id) { person in
                 Button {
@@ -62,11 +71,12 @@ struct SearchView: View {
                 }
                 .buttonStyle(PersonLockup.Style())
             }
+            if let more { SeeAllCard(style: .poster, title: actionTitle, action: more) }
         }
     }
 
     /// Each collection's poster, name and how many works, opening its page.
-    private func collections(_ collections: [CollectionSummary]) -> some View {
+    private func collections(_ collections: [CollectionSummary], more: (() -> Void)?) -> some View {
         CardRow(title: String(localized: "Collections")) {
             ForEach(collections, id: \.id) { collection in
                 Button {
@@ -76,6 +86,7 @@ struct SearchView: View {
                 }
                 .buttonStyle(.borderless)
             }
+            if let more { SeeAllCard(style: .poster, title: actionTitle, action: more) }
         }
     }
 }

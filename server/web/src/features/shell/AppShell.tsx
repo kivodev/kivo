@@ -30,7 +30,7 @@ import { TvShell } from "./TvShell";
 const navItem =
   "flex h-10 shrink-0 items-center gap-3 rounded-md px-3 text-sm font-medium text-text-muted hover:bg-surface-hover hover:text-text max-lg:justify-center max-lg:px-0 phone:h-12 phone:min-w-14 phone:max-w-20 phone:flex-col phone:gap-0.5 phone:px-1";
 const navLabel = "truncate max-lg:sr-only phone:not-sr-only phone:max-w-full phone:text-xs";
-const activeNav = { className: "bg-surface-raised text-text", "aria-current": "page" as const };
+const activeNav = { className: "bg-accent/15 text-accent", "aria-current": "page" as const };
 
 type NavLinkProps = {
   to: "/" | "/search" | "/lists";
@@ -109,7 +109,7 @@ function WebShell() {
         aria-label={t`Main`}
         className="fixed z-40 flex gap-1 border-border bg-surface phone:inset-x-0 phone:bottom-0 phone:h-(--layout-bottom-bar-inset) phone:items-center phone:overflow-x-auto phone:border-t phone:pr-(--layout-bottom-bar-padding-right) phone:pb-(--layout-safe-area-bottom) phone:pl-(--layout-bottom-bar-padding-left) wide:inset-y-0 wide:left-0 wide:max-lg:w-(--layout-sidebar-collapsed-width) wide:flex-col wide:overflow-y-auto wide:border-r wide:p-3 lg:w-(--layout-sidebar-width)"
       >
-        <Link to="/" className="mb-4 flex px-3 pt-2 max-lg:justify-center max-lg:px-0 phone:hidden">
+        <Link to="/" className="mb-4 flex px-3 pt-3 lg:-order-2 max-lg:justify-center max-lg:px-0 phone:hidden">
           <Logo className="h-6 max-lg:hidden" />
           <Logo mark className="h-8 lg:hidden" />
         </Link>
@@ -117,13 +117,17 @@ function WebShell() {
           <Trans>Home</Trans>
         </NavLink>
         <LibrariesTab libraries={libraries} />
-        <NavLink to="/search" icon="search">
+        <NavLink to="/search" icon="search" className="lg:-order-1 lg:mb-3 lg:bg-surface-raised">
           <Trans>Search</Trans>
         </NavLink>
         <NavLink to="/lists" icon="list" under className="phone:hidden">
           <Trans>Lists</Trans>
         </NavLink>
-        <hr className="my-2 border-border phone:hidden" />
+        {libraries.length > 0 && (
+          <span className="mt-5 mb-1 px-3 text-xs font-semibold text-text-muted max-lg:hidden">
+            <Trans>Libraries</Trans>
+          </span>
+        )}
         {libraries
           .filter((l) => l.pinned)
           .map((library) => (
@@ -156,7 +160,10 @@ function WebShell() {
                   <span className="-mx-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-accent text-xs font-bold text-on-accent phone:size-5">
                     {name.charAt(0).toUpperCase()}
                   </span>
-                  <span className={navLabel}>{name}</span>
+                  <span className={`${navLabel} text-left`}>
+                    {name}
+                    {server && <span className="block truncate text-xs text-text-muted max-lg:hidden">{server}</span>}
+                  </span>
                 </AriaButton>
               </RailTooltip>
             }
@@ -274,6 +281,7 @@ function MoreLibraries({ libraries }: { libraries: Library[] }) {
             className={`${navItem} cursor-pointer outline-none phone:hidden ${open ? activeNav.className : ""}`}
             aria-label={t`More libraries`}
             data-part="more-libraries"
+            aria-current={open ? "page" : undefined}
           >
             <Icon name="more" className="size-5 shrink-0" />
             <span className={navLabel}>

@@ -15,7 +15,7 @@ struct FilterSheetButton: View {
         Button {
             open = true
         } label: {
-            FilterLabel(on: !model.state.filters.isEmpty)
+            Label("Filters", systemImage: "slider.horizontal.3")
         }
         .tint(palette.text)
         .accessibilityIdentifier("filter")

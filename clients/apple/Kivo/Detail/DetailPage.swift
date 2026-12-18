@@ -36,7 +36,7 @@ struct DetailPage<Rows: View, Actions: View>: View {
             // The art shows at 16:9 below the top bar, and runs up under it.
             let artHeight = wide
                 ? min(geometry.size.width * 9 / 16, geometry.size.height * 0.55)
-                : min(geometry.size.width * 9 / 16 + 56, geometry.size.height * 0.62)
+                : min(max(175, geometry.size.width * 9 / 16 - 16), geometry.size.height * 0.52)
             ZStack(alignment: .top) {
                 backdrop(height: artHeight + top, overscroll: max(0, -scroll))
                     .offset(y: -max(0, scroll))
@@ -45,8 +45,9 @@ struct DetailPage<Rows: View, Actions: View>: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         hero
-                            .frame(maxWidth: .infinity, minHeight: artHeight, alignment: wide ? .bottomLeading : .bottom)
-                            .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 12, trailing: 20))
+                            .padding(.top, eyebrow == nil ? 0 : artHeight * 0.55)
+                            .frame(maxWidth: .infinity, minHeight: artHeight, alignment: .bottomLeading)
+                            .detailRow(EdgeInsets(top: 0, leading: 20, bottom: 16, trailing: 20))
                         if let problem = load.problem {
                             InlineFailure(title: String(localized: "Couldn't load this page."), problem: problem, retry: load.retry)
                         }
@@ -118,13 +119,6 @@ struct DetailPage<Rows: View, Actions: View>: View {
             .clipped()
     }
 
-    /// The work's logo. An episode is headed by its own title, as its logo
-    /// is its series', and a movie its folder labels by its labelled title,
-    /// as its logo names the film alone.
-    private var logo: ImageRef? {
-        work?.episode == nil && work?.movie?.edition == nil ? work?.images.logo : nil
-    }
-
     @ViewBuilder private var hero: some View {
         if let work {
             hero(work)
@@ -135,45 +129,46 @@ struct DetailPage<Rows: View, Actions: View>: View {
 
     /// The hero's lines in their styles: the eyebrow when there'll be one, the title and the details.
     private var heroSkeleton: some View {
-        VStack(alignment: wide ? .leading : .center, spacing: KivoTokens.spacing * 2) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
             if eyebrow != nil {
                 Text(verbatim: " ").font(.subheadline.weight(.semibold)).skeletonLine(width: 120, alignment: .center)
             }
             Text(verbatim: " ").font(.system(.title, design: .default, weight: .bold)).skeletonLine(width: 220, alignment: .center)
             Text(verbatim: " ").font(.footnote).skeletonLine(width: 200, alignment: .center)
         }
-        .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func hero(_ work: WorkSummary) -> some View {
-        VStack(alignment: wide ? .leading : .center, spacing: KivoTokens.spacing * 2) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
             if let eyebrow {
                 Button(action: eyebrow.open) {
-                    Text(eyebrow.label)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(palette.text.opacity(0.85))
-                        .tapTarget()
+                    HStack(spacing: KivoTokens.spacing) {
+                        Text(eyebrow.label).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption2.bold())
+                    }
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(palette.textMuted)
+                    .frame(minHeight: 44, alignment: .bottomLeading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
-            LogoImage(logo, pointWidth: 260) {
-                Text(work.labelledTitle)
-                    .font(.system(wide ? .largeTitle : .title, design: .default, weight: .bold))
-                    .foregroundStyle(palette.text)
-                    .multilineTextAlignment(wide ? .leading : .center)
-            }
-            .frame(maxWidth: logo == nil ? nil : 260, maxHeight: logo == nil ? nil : 84, alignment: wide ? .leading : .center)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(work.labelledTitle))
-            .accessibilityAddTraits(.isHeader)
+            Text(work.labelledTitle)
+                .font(.largeTitle.bold())
+                .foregroundStyle(palette.text)
+                .multilineTextAlignment(.leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(work.labelledTitle))
+                .accessibilityAddTraits(.isHeader)
             if !details.isEmpty || !badges.isEmpty {
-                DetailsLine(parts: details, badges: badges, after: DetailWords.badgesFollow(work))
+                DetailsLine(parts: details, badges: badges, after: details.count)
                     .font(wide ? .subheadline : .footnote)
                     .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(wide ? .leading : .center)
+                    .multilineTextAlignment(.leading)
             }
         }
-        .frame(maxWidth: wide ? KivoTokens.Container.prose : .infinity, alignment: wide ? .leading : .center)
+        .frame(maxWidth: wide ? KivoTokens.Container.prose : .infinity, alignment: .leading)
     }
 }
 

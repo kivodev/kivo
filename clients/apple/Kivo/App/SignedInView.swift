@@ -21,6 +21,7 @@ import SwiftUI
 struct SignedInView: View {
     @Environment(AppModel.self) private var app
     @Environment(ServerModel.self) private var server
+    @State private var restoringResults = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.verticalSizeClass) private var verticalSizeClass
@@ -69,7 +70,7 @@ struct SignedInView: View {
                     .modifier(MiniPlayerBar(book: book))
             }
             Tab(String(localized: "Search"), systemImage: "magnifyingglass", value: AppTab.search, role: .search) {
-                SearchTab(query: $navigation.searchQuery, chosen: navigation.tab == .search)
+                SearchTab(query: $navigation.searchQuery, chosen: navigation.tab == .search, restoringResults: $restoringResults)
                     .modifier(MiniPlayerBar(book: book))
                     .modifier(CompatibilityGate())
             }
@@ -157,7 +158,11 @@ struct SignedInView: View {
     }
 
     private var selection: Binding<AppTab> {
-        Binding(get: { server.navigation.tab }, set: { server.navigation.choose($0) })
+        Binding(get: { server.navigation.tab }, set: { tab in
+            let navigation = server.navigation
+            restoringResults = tab == .search && navigation.tab != .search && !navigation.searchQuery.isEmpty
+            navigation.choose(tab)
+        })
     }
 }
 
@@ -185,15 +190,26 @@ private struct SearchTab: View {
     @Binding var query: String
     /// Search is the chosen tab.
     let chosen: Bool
+    @FocusState private var focused: Bool
+    @Binding var restoringResults: Bool
     @State private var presented = false
 
     var body: some View {
         if #available(iOS 26, *) {
-            BrowseStack(tab: .search) { SearchView(query: $query) }
-                .searchable(text: $query, isPresented: $presented, prompt: searchPrompt)
-                .onChange(of: chosen, initial: true) { _, chosen in
-                    if chosen, query.isEmpty { presented = true }
+            BrowseStack(tab: .search) {
+                SearchView(query: $query) { restoringResults = true }
+            }
+            .searchable(text: $query, isPresented: $presented, prompt: searchPrompt)
+            .searchFocused($focused)
+            .onChange(of: chosen, initial: true) { _, chosen in
+                if chosen, query.isEmpty { presented = true }
+            }
+            .onChange(of: focused) { _, active in
+                if active, restoringResults {
+                    restoringResults = false
+                    focused = false
                 }
+            }
         } else {
             BrowseStack(tab: .search) {
                 SearchView(query: $query)

@@ -5,8 +5,8 @@ export type ButtonSize = "md" | "sm" | "icon";
 
 const variants: Record<ButtonVariant, string> = {
   primary: "bg-accent text-on-accent hover:bg-accent-hover",
-  secondary: "bg-surface-raised text-text hover:bg-surface-hover border border-border",
-  ghost: "text-text hover:bg-surface-hover",
+  secondary: "bg-surface-raised text-text hover:bg-surface-hover aria-pressed:text-accent border border-border",
+  ghost: "text-text hover:bg-surface-hover aria-pressed:text-accent",
   // On TV it isn't filled until it has focus (index.css), so it can't look
   // focused beside the safe choice that has.
   danger: "bg-danger text-on-accent hover:bg-danger/90 tv:border tv:border-border tv:bg-surface-raised tv:text-danger",
@@ -25,9 +25,6 @@ export function buttonClass(variant: ButtonVariant = "secondary", size: ButtonSi
     "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md transition-colors select-none touch-target",
     "disabled:opacity-50 data-disabled:opacity-50 data-disabled:cursor-default",
     variants[variant],
-    // A toggle that's on, such as My List. The attribute selector outranks
-    // the variant's text colour wherever either lands in the stylesheet.
-    "aria-pressed:text-accent",
     sizes[size],
   ].join(" ");
 }

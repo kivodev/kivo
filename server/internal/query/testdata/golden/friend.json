@@ -2342,7 +2342,17 @@
       }
     ],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      },
+      {
+        "Kind": "series",
+        "HasMore": false
+      }
+    ]
   },
   "search Toy": {
     "Works": [
@@ -2449,6 +2459,16 @@
           "Logo": null
         }
       }
+    ],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      },
+      {
+        "Kind": "collection",
+        "HasMore": false
+      }
     ]
   },
   "search blade": {
@@ -2499,12 +2519,19 @@
       }
     ],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      }
+    ]
   },
   "search weir": {
     "Works": [],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": null
   },
   "search zendaya": {
     "Works": [
@@ -2562,7 +2589,17 @@
         "Roots": 1
       }
     ],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "person",
+        "HasMore": false
+      },
+      {
+        "Kind": "movie",
+        "HasMore": false
+      }
+    ]
   },
   "series bookSeries:The Expanse": "error: not found",
   "series library:Audiobooks": "error: not found"

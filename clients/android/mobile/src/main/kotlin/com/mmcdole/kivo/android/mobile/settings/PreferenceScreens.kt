@@ -87,13 +87,8 @@ private fun PreferencesPage(
     device: LazyListScope.(DeviceSettings, PreferencesUiState, PreferencesViewModel) -> Unit = { _, _, _ -> },
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    val accountHeading = stringResource(R.string.mobile_your_account)
-    val accountNote = stringResource(R.string.mobile_your_account_note)
-    val deviceHeading = stringResource(R.string.mobile_this_device)
-    val deviceNote = stringResource(R.string.mobile_this_device_note)
     SettingsList(title, nav, tag) {
         if (account != null) {
-            item { Label(accountHeading, accountNote) }
             when (val user = state.user) {
                 is Load.Loaded -> account(user.value.playback, model)
                 is Load.Failed -> item { FailureRow(sentence(user.problem), model::load) }
@@ -101,7 +96,6 @@ private fun PreferencesPage(
             }
         }
         state.device?.let { settings ->
-            item { Label(deviceHeading, deviceNote) }
             device(settings, state, model)
         }
         state.failure?.let { failure -> item { FailureRow(stringResource(R.string.mobile_couldnt_save, failure), model::retry) } }
@@ -119,10 +113,9 @@ fun PlaybackSettingsScreen(session: ServerSession, nav: MobileNav) {
     val model = preferences(session, loadAccount = true)
     val autoplay = stringResource(R.string.mobile_autoplay_next)
     val remember = stringResource(R.string.mobile_remember_tracks)
-    val rememberNote = stringResource(R.string.mobile_remember_tracks_note)
     PreferencesPage(stringResource(R.string.mobile_settings_playback), "playbackSettings", nav, model, account = { playback, vm ->
         item { Toggle(autoplay, playback.autoplayNext, "autoplayNext") { vm.setAutoplayNext(it) } }
-        item { Toggle(remember, playback.rememberSeriesTracks, "rememberSeriesTracks", detail = rememberNote) { vm.setRememberTracks(it) } }
+        item { Toggle(remember, playback.rememberSeriesTracks, "rememberSeriesTracks") { vm.setRememberTracks(it) } }
     })
 }
 
@@ -320,9 +313,7 @@ private fun HomeRowIcon(row: HomeLayoutRow) {
 fun LibrariesSettingsScreen(session: ServerSession, nav: MobileNav) {
     val model = viewModel { LibrariesSettingsViewModel(session.session) }
     val state by model.state.collectAsStateWithLifecycle()
-    val note = stringResource(R.string.mobile_libraries_note)
     SettingsList(stringResource(R.string.mobile_tab_libraries), nav, "librariesSettings") {
-        item { Label(note) }
         state.librariesFailure?.let { item { FailureRow(it, model::load) } }
         itemsIndexed(state.libraries, key = { _, library -> library.id }) { index, library ->
             OrderedSwitch(

@@ -73,7 +73,6 @@ import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.runtime
 import watch.kivo.player.core.display.size
-import watch.kivo.player.core.display.timeLeft
 
 /** A series' season picker, "Season 1 ▾", then the open season's episodes. */
 internal fun LazyListScope.seasonItems(state: DetailUiState, model: DetailViewModel, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
@@ -196,13 +195,7 @@ private fun EpisodeLines(episode: WorkSummary, current: Boolean, modifier: Modif
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
-        val position = episode.userState?.positionMs
-        val duration = episode.durationMs
-        val time = when {
-            duration != null && position != null -> Display.timeLeft((duration - position).toLong())
-            duration != null -> Display.runtime(duration.toLong())
-            else -> null
-        }
+        val time = episode.durationMs?.let { Display.runtime(it.toLong()) }
         time?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
@@ -227,7 +220,7 @@ private fun EpisodeRow(episode: WorkSummary, current: Boolean, onClick: () -> Un
             if (episode.userState?.played == true) Icon(Icons.Default.CheckCircle, stringResource(R.string.mobile_watched), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         episode.episode?.overview?.let {
-            Text(it, Modifier.padding(top = space(2)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, Modifier.padding(top = space(2)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

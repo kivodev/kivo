@@ -67,10 +67,11 @@ fun TracksPanel(
     onSubtitle: (String?) -> Unit,
     onDismiss: () -> Unit,
     automatic: AutomaticTracks? = null,
+    focusSubtitles: Boolean = false,
     onSearch: () -> Unit = {},
 ) {
     SidePanel(stringResource(R.string.audio_and_subtitles), onDismiss, width = PanelWidth) {
-        TrackColumns(tracks, onAudio, onSubtitle, automatic = automatic, onSearch = onSearch)
+        TrackColumns(tracks, onAudio, onSubtitle, automatic = automatic, focusSubtitles = focusSubtitles, onSearch = onSearch)
     }
 }
 
@@ -105,6 +106,7 @@ fun ColumnScope.TrackColumns(
     onSubtitle: (String?) -> Unit,
     menu: Boolean = false,
     automatic: AutomaticTracks? = null,
+    focusSubtitles: Boolean = false,
     dialogueBoost: Boolean? = null,
     onDialogueBoost: (Boolean) -> Unit = {},
     onSearch: () -> Unit = {},
@@ -142,10 +144,11 @@ fun ColumnScope.TrackColumns(
     val audioTitle = stringResource(R.string.audio)
     val subtitlesTitle = stringResource(R.string.subtitles)
     val start = remember { FocusRequester() }
+    val startOnSubtitles = audio.isEmpty() || (focusSubtitles && subtitles.isNotEmpty())
     Row(Modifier.weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(if (menu) MenuColumnGap else Kivo.space(6))) {
-        if (audio.isNotEmpty()) TrackColumn(audioTitle, audio, start, menu, Modifier.weight(1f).testTag("audio-column"))
+        if (audio.isNotEmpty()) TrackColumn(audioTitle, audio, if (startOnSubtitles) null else start, menu, Modifier.weight(1f).testTag("audio-column"))
         if (subtitles.isNotEmpty()) {
-            TrackColumn(subtitlesTitle, subtitles, if (audio.isEmpty()) start else null, menu, Modifier.weight(1f).testTag("subtitle-column"))
+            TrackColumn(subtitlesTitle, subtitles, if (startOnSubtitles) start else null, menu, Modifier.weight(1f).testTag("subtitle-column"))
         }
     }
     LaunchedEffect(Unit) { focusWhenPlaced(start) }

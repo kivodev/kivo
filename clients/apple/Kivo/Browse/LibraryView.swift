@@ -2,12 +2,8 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A library: its name as a large title (``libraryTitle(_:)``), chips for its sections, the filters that are on as chips that
-/// turn them off, the count with the sort, and the grid, with the letter
-/// scrubber on the title sort and on the sections listed by name. Sort and
-/// Filter are in the top bar. The title and chips show from the first
-/// frame, with the grid's first page when it was seen lately, else the
-/// grid's skeleton until it arrives.
+/// Video libraries switch to Collections from the title. Books keep their
+/// section bar for browsing by title, author or series.
 struct LibraryView: View {
     @StateObject private var model: GridModel
     @Environment(ServerModel.self) private var server
@@ -20,6 +16,7 @@ struct LibraryView: View {
     /// The letter last scrubbed to, marked until the grid is scrolled by hand:
     /// the row above it can still show under the top bar.
     @State private var jumped: String?
+    @State private var gridTop: CGFloat = 0
     @State private var prefetcher = CardPrefetcher()
     @State private var savingAsSmartList = false
 
@@ -42,6 +39,48 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        if model.library.kind == .audiobooks {
+            content.libraryTitle(model.library.name)
+        } else {
+            content
+                .navigationTitle(title)
+                .toolbarTitleDisplayMode(.inline)
+                .toolbar(removing: .title)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { libraryMenu }
+                        .bareToolbarItem()
+                }
+                .onAppear { SwitchSignposts.titleShown() }
+        }
+    }
+
+    private var title: String {
+        model.state.tab == .collections ? String(localized: "Collections") : model.library.name
+    }
+
+    @ViewBuilder private var libraryMenu: some View {
+        let label = Text(title).font(.title2.bold()).lineLimit(1)
+        if model.state.tabsKnown, model.state.tabs.contains(.collections) {
+            Menu {
+                Picker(model.library.name, selection: Binding(get: { model.state.tab }, set: { model.choose(tab: $0) })) {
+                    ForEach(model.sections) { section in
+                        Text(section.label).tag(section.tab)
+                    }
+                }
+            } label: {
+                HStack(spacing: KivoTokens.spacing) {
+                    label
+                    Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(palette.textMuted)
+                }
+                .foregroundStyle(palette.text)
+                .tapTarget()
+            }
+        } else {
+            label
+        }
+    }
+
+    private var content: some View {
         GeometryReader { geometry in
             let stacked = model.state.tab == .bookSeries
             let layout = GridLayout(width: geometry.size.width, style: model.style, scrubber: showsScrubber, stacked: stacked, wide: wide)
@@ -53,10 +92,15 @@ struct LibraryView: View {
                         ZStack(alignment: .top) {
                             if model.paged.total != nil || model.paged.failed != nil {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    countLine
-                                        .padding(.horizontal, KivoTokens.spacing * 4)
-                                        .padding(.bottom, KivoTokens.spacing)
+                                    if wide || model.state.tab != .titles {
+                                        countLine
+                                            .padding(.horizontal, KivoTokens.spacing * 4)
+                                            .padding(.bottom, KivoTokens.spacing)
+                                    }
                                     grid(layout)
+                                        .onGeometryChange(for: CGFloat.self) { proxy in
+                                            proxy.frame(in: .named("libraryContent")).minY + layout.insets.top
+                                        } action: { gridTop = $0 }
                                 }
                                 .onAppear { SwitchSignposts.cardsShown() }
                             } else {
@@ -71,6 +115,7 @@ struct LibraryView: View {
                     .id("top")
                     .padding(.top, KivoTokens.spacing)
                     .padding(.bottom, KivoTokens.spacing * 4)
+                    .coordinateSpace(name: "libraryContent")
                 }
                 .refreshable { await model.paged.refresh() }
                 // A new tab, sort or filter's grid starts from the top.
@@ -88,7 +133,7 @@ struct LibraryView: View {
                 .overlay(alignment: .trailing) {
                     ZStack {
                         if showsScrubber {
-                            LetterScrubber(letters: model.paged.letters, current: jumped ?? topLetter) { start in
+                            LetterScrubber(letters: model.paged.letters, current: jumped ?? topLetter, gridTop: gridTop) { start in
                                 jumped = start.letter
                                 withAnimation(nil) {
                                     if start.offset == 0 {
@@ -101,11 +146,10 @@ struct LibraryView: View {
                         }
                     }
                     .fades(with: showsScrubber)
-                    .ignoresSafeArea(.container, edges: .top)
+                    .id(geometry.size.width)
                 }
             }
         }
-        .libraryTitle(model.library.name)
         .toolbar { toolbar }
         .task { await model.run() }
         .environment(\.currentLibraryId, model.library.id)
@@ -120,12 +164,35 @@ struct LibraryView: View {
     /// come from what the device knows of the library, so they're there
     /// from the first frame, before the grid.
     @ViewBuilder private var header: some View {
-        if model.state.tabsKnown, model.sections.count > 1 {
+        if model.library.kind == .audiobooks, model.state.tabsKnown, model.sections.count > 1 {
             ChipBar(model.sections.map { Chip(id: $0.id, label: $0.label, selected: $0.tab == model.state.tab) }) { chip in
                 model.choose(tab: model.sections.first { $0.id == chip.id }?.tab ?? .titles)
             }
         }
-        let filters = model.state.activeFilters
+        let unwatched = model.state.filters.played == .unplayed
+        if model.state.tab == .titles {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
+                    SortMenu(sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
+                    if model.state.offer.contains(where: { $0.kind == .watchStatus }) {
+                        Button(model.label(played: .unplayed)) {
+                            let current = model.state.filters
+                            model.choose(unwatched ? current.clearing(group: .watchStatus) : current.choosing(filter: GridFilter.Played(state: .unplayed)))
+                        }
+                        .tint(unwatched ? palette.accent : palette.text)
+                        .accessibilityAddTraits(unwatched ? .isSelected : [])
+                    }
+                }
+                .font(.subheadline.weight(.medium))
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(palette.text)
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+            }
+        }
+        let filters = model.state.activeFilters.filter { !(unwatched && $0 is GridFilter.Played) }
         if !filters.isEmpty {
             ActiveFilterBar(filters: filters, label: model.chipLabel) { model.toggle($0) }
         }
@@ -133,16 +200,10 @@ struct LibraryView: View {
 
     // MARK: Count
 
-    /// "1,996 movies · A–Z", so the count and sort are always in view; the
-    /// sort opens the sort menu.
     private var countLine: some View {
         Group {
             if let total = model.paged.total {
-                if model.state.tab == .titles {
-                    CountAndSort(count: model.noun(total), sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
-                } else {
-                    Text(model.noun(total))
-                }
+                Text(model.noun(total))
             }
         }
         // As tall with the sort menu as without, before the count arrives or on a tab.
@@ -197,7 +258,7 @@ struct LibraryView: View {
     private func skeleton(_ layout: GridLayout, height: CGFloat) -> some View {
         let rows = Int((height / (layout.cardWidth / model.style.aspect + layout.rowSpacing)).rounded(.up))
         return VStack(alignment: .leading, spacing: 0) {
-            if !model.state.tabsKnown {
+            if model.library.kind == .audiobooks, !model.state.tabsKnown {
                 SkeletonChipBar(labels: model.sections.map(\.label) + [String(localized: "Collections")])
                     .padding(.bottom, KivoTokens.spacing * 2.5)
             }
@@ -246,18 +307,10 @@ struct LibraryView: View {
 
     // MARK: Sort and filter
 
-    /// Cast, then filter, in one group; an audiobooks library has no Cast.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        let cast = server.cast.buttonShown && model.library.kind != .audiobooks
-        if cast || model.state.tab == .titles {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if cast {
-                    CastButton(cast: server.cast)
-                        .tint(palette.text)
-                }
-                if model.state.tab == .titles {
-                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
-                }
+        if server.cast.buttonShown && model.library.kind != .audiobooks {
+            ToolbarItem(placement: .topBarTrailing) {
+                CastButton(cast: server.cast).tint(palette.text)
             }
         }
     }

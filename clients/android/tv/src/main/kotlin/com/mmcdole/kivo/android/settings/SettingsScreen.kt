@@ -72,13 +72,13 @@ import watch.kivo.player.core.display.problem
 /** Settings' groups, in the order Settings lists them. */
 enum class SettingsGroup(@param:StringRes val title: Int) {
     Account(R.string.settings_account),
+    Home(R.string.settings_home_rows),
+    Libraries(R.string.settings_libraries),
     Playback(R.string.settings_playback),
     Audio(R.string.audio),
     Subtitles(R.string.subtitles),
     Quality(R.string.quality),
     Display(R.string.display),
-    Home(R.string.settings_home_rows),
-    Libraries(R.string.settings_libraries),
     About(R.string.settings_about),
 }
 
@@ -276,8 +276,7 @@ private fun SectionEntry(label: String, shown: Boolean, onClick: () -> Unit, mod
 }
 
 /**
- * A group's pane: its title, then its rows; a pane heads its rows with whose
- * they are ([AllDevicesHeading], [ThisTvHeading]). While focus belongs in the
+ * A group’s title and settings. While focus belongs in the
  * pane it goes to [initial] once the pane has it, or returns to the row
  * focused last.
  */
@@ -335,14 +334,6 @@ internal fun SettingsList(
 private fun PageTitle(title: String) {
     Text(title, style = TvType.title, color = Kivo.colors.text, modifier = Modifier.padding(start = Kivo.space(4), bottom = Kivo.space(4)))
 }
-
-/** The heading over a page's settings of the account, which follow the user to every device. */
-@Composable
-internal fun AllDevicesHeading() = SubTitle(stringResource(R.string.scope_all_devices))
-
-/** The heading over a page's settings of this TV, kept on it. */
-@Composable
-internal fun ThisTvHeading() = SubTitle(stringResource(R.string.this_tv))
 
 /** A headed part of a page. */
 @Composable

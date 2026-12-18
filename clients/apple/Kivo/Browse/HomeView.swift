@@ -81,16 +81,13 @@ struct HomeView: View {
         .toolbar {
             if !wide {
                 ToolbarItem(placement: .topBarLeading) {
-                    Text(server.serverName)
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(palette.text)
-                        .fixedSize()
+                    KivoLockup()
                         .accessibilityAddTraits(.isHeader)
                 }
                 .bareToolbarItem()
             }
             ToolbarItem(placement: .topBarTrailing) {
-                HStack(spacing: KivoTokens.spacing * 4) {
+                HStack(spacing: 0) {
                     CastButton(cast: server.cast)
                         .tint(palette.text)
                     AccountButton { server.navigation.settingsShown = true }

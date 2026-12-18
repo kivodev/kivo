@@ -47,7 +47,7 @@ function PageOverview({ text, lines = 4, hold = false }: Props) {
   }, [text]);
 
   return (
-    <div className="flex flex-col items-start gap-1">
+    <div className="relative flex flex-col items-start gap-1">
       <p
         ref={ref}
         className={`whitespace-pre-line text-text-muted ${expanded ? "" : lines === 3 ? "line-clamp-3" : "line-clamp-4"} ${hold ? "min-h-3lh" : ""}`}
@@ -57,7 +57,8 @@ function PageOverview({ text, lines = 4, hold = false }: Props) {
       {expanded || clamped ? (
         <button
           type="button"
-          className="cursor-pointer text-sm font-semibold text-text hover:text-accent"
+          aria-expanded={expanded}
+          className={`cursor-pointer text-sm font-semibold text-accent hover:underline ${expanded ? "touch-target" : "after:absolute after:inset-0"}`}
           onClick={() => setExpanded(!expanded)}
         >
           {expanded ? <Trans>Less</Trans> : <Trans>More</Trans>}
@@ -126,7 +127,20 @@ function TvOverview({ text, tvLines = 3, hold = false, title }: Props) {
 
   useLayoutEffect(() => {
     const el = ref.current;
-    setCut(el && text ? cutOverview(el, text, more) : undefined);
+    if (!el || !text) {
+      setCut(undefined);
+      return;
+    }
+    // The final font can change the line breaks even when the box stays three lines tall.
+    const measure = () => setCut(cutOverview(el, text, more));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    document.fonts?.addEventListener("loadingdone", measure);
+    return () => {
+      observer.disconnect();
+      document.fonts?.removeEventListener("loadingdone", measure);
+    };
   }, [text, more]);
 
   const held = hold ? (tvLines === 7 ? "min-h-7lh" : "min-h-3lh") : "";
