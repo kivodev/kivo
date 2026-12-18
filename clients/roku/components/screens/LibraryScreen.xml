@@ -2,7 +2,9 @@
 <component name="LibraryScreen" extends="KivoScreen">
   <children>
     <Label id="heading" translation="[96, 48]" width="720" />
-    <Label id="status" translation="[828, 60]" width="600" horizAlign="right" />
+    <LabelList id="titles" translation="[560, 48]" itemSize="[150, 64]" numRows="1" visible="false" />
+    <LabelList id="collections" translation="[722, 48]" itemSize="[240, 64]" numRows="1" visible="false" />
+    <Label id="status" translation="[980, 60]" width="500" horizAlign="right" />
     <LabelList id="options" translation="[1504, 48]" itemSize="[320, 64]" numRows="1" vertFocusAnimationStyle="floatingFocus" />
     <MarkupGrid id="grid" translation="[96, 136]" itemComponentName="PosterItem"
       numColumns="6" numRows="2" itemSize="[232, 394]" itemSpacing="[66, 28]"

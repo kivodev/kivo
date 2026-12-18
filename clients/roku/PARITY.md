@@ -68,7 +68,7 @@ Books aren't on the TV: Android TV leaves out audiobook libraries, book rows on 
 
 | Android TV | Roku | Status | Note |
 | --- | --- | --- | --- |
-| Sections named by what they list ("Movies", "Shows", "Videos"), then Collections when it has any | Switch sections in View options | b | |
+| Titles and Collections when a library has collections | Up from the grid reaches the section buttons | a | |
 | The count line, "237 movies · A–Z", which opens Sort | Summary text above the grid. Up opens access to View options | b | |
 | Sorts as the core's `sortsOf` lists them, Runtime for shows too, "Last episode added" | The same | a | |
 | Filter with a dot while any is on; the watch status, decade, genre, content rating, resolutions and dynamic ranges the library has; each applies as chosen; Clear filters turns them all off and closes the panel | View options opens filters. The summary shows Filtered | b | Roku's menu panel has one list at a time. |
