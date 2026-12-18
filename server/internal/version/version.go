@@ -111,4 +111,4 @@ func number(s string) (int, bool) {
 // call a server that no longer answers as it expects. Raise it in the
 // change that ends support for older apps, to the oldest release that
 // still works.
-const MinApp = "0.5.2"
+const MinApp = "0.6.0"

@@ -26,12 +26,10 @@ The check compares versions by major, minor and patch alone. A leading `v` and a
 
 ## Pre-1.0 API cutover
 
-The vocabulary change requires a coordinated update. The first compatible
-development builds target 0.5.2, the patch after 0.5.1. Both sides reject
-older numbered builds using the existing update screen. This is a pre-1.0
-exception to the support windows above. Confirm both minimums against the
-first release containing the change before publishing. Deploy the Cast
-receiver alongside the server. Its status messages still use Cast protocol 3.
+Kivo 0.6.0 requires a coordinated server and app update. Both sides require
+0.6.0 or later because the API names and search response changed. This is
+a pre-1.0 exception to the support windows above. Update the server and
+Cast receiver before the apps. Cast status messages still use protocol 3.
 
 The HTTP API stays under `/api/v1`. Rebuild generated clients from
 `server/internal/api/openapi.yaml`. Update third-party integrations before
