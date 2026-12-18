@@ -285,6 +285,39 @@ func (q *Queries) RootsOutsideTheirFoldersLibrary(ctx context.Context) ([]id.ID,
 	return items, nil
 }
 
+const settledVersionsWithGoneParts = `-- name: SettledVersionsWithGoneParts :many
+SELECT DISTINCT g.version_id FROM media_file g
+WHERE g.status = 'gone' AND g.version_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM media_file p WHERE p.version_id = g.version_id AND p.status = 'present')
+  AND NOT EXISTS (SELECT 1 FROM media_file p WHERE p.version_id = g.version_id AND p.status = 'present'
+    AND p.identified IS NOT p.generation)
+`
+
+// A version is grouped from the files present, so once its present parts
+// are identified at their generation it has no gone part.
+func (q *Queries) SettledVersionsWithGoneParts(ctx context.Context) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, settledVersionsWithGoneParts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []id.ID
+	for rows.Next() {
+		var version_id id.ID
+		if err := rows.Scan(&version_id); err != nil {
+			return nil, err
+		}
+		items = append(items, version_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const versionsAcrossLibraries = `-- name: VersionsAcrossLibraries :many
 SELECT f.version_id FROM media_file f JOIN library_folder r ON r.id = f.folder_id
 WHERE f.version_id IS NOT NULL

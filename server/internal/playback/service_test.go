@@ -189,6 +189,22 @@ func TestMuxedAudioStream(t *testing.T) {
 	}
 }
 
+func TestStartSkipsResumePastEnd(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 8_000_000)
+	s := f.mustStart(m.Work)
+	if err := f.svc.Stop(ctx, f.Caller, f.Viewer, s.ID, StopRequest{Position: ptr(90 * time.Minute)}); err != nil {
+		t.Fatal(err)
+	}
+	f.Probe(m.File, "mp4", time.Hour, 8_000_000)
+	if got := f.mustStart(m.Work).Start; got != 0 {
+		t.Fatalf("started at %v, want beginning", got)
+	}
+	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 90*time.Minute {
+		t.Fatalf("saved position %v (%v), want 90m", pos, err)
+	}
+}
+
 func TestStartResumesAndStopSaves(t *testing.T) {
 	f := newFixture(t, 0)
 	m := f.Movie("Heat", "mp4", 8_000_000)

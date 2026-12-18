@@ -67,11 +67,25 @@ type FileRef struct {
 	Present bool
 }
 
+// SetIdentified records a completed identification unless the file changed.
+func (c *Catalog) SetIdentified(ctx context.Context, tx *store.Tx, file id.ID, generation int64) error {
+	return dbq.New(tx).SetIdentified(ctx, dbq.SetIdentifiedParams{ID: file, Generation: generation})
+}
+
+// Reidentify marks files for the next identification pass.
+func (c *Catalog) Reidentify(ctx context.Context, tx *store.Tx, files []id.ID) error {
+	if len(files) == 0 {
+		return nil
+	}
+	return dbq.New(tx).Reidentify(ctx, id.Set(files...))
+}
+
 // UpsertFiles records what a scan saw under a folder. A new file, or a file
 // whose size or modification time changed, gets a new generation and comes
 // back Changed so it is probed. A gone file seen again at its path becomes
-// present again. UpsertFiles returns ErrNotFound for a folder that is being
-// removed or whose library is being deleted.
+// present again and needs identification if it has lost its version.
+// UpsertFiles returns ErrNotFound for a folder that is being removed or
+// whose library is being deleted.
 func (c *Catalog) UpsertFiles(ctx context.Context, tx *store.Tx, folder id.ID, obs []FileObservation) ([]FileState, error) {
 	q := dbq.New(tx)
 	if active, err := q.FolderActive(ctx, folder); err != nil || active == 0 {
@@ -117,7 +131,8 @@ func (c *Catalog) UpsertFiles(ctx context.Context, tx *store.Tx, folder id.ID, o
 // stay until deleted, so a file that moved or comes back keeps everything
 // attached to it. A file is marked only while it's still present at the
 // path it was missing from. A file that a probe has meanwhile moved to its
-// new path stays present.
+// new path stays present. The present parts of a gone file's version are
+// identified again, so the version is grouped anew from them.
 func (c *Catalog) MarkGone(ctx context.Context, tx *store.Tx, folder id.ID, files []FileRef) error {
 	q := dbq.New(tx)
 	now := sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}
@@ -131,10 +146,14 @@ func (c *Catalog) MarkGone(ctx context.Context, tx *store.Tx, folder id.ID, file
 			gone = append(gone, f.ID)
 		}
 	}
+	if err := q.ReidentifyRemainingParts(ctx, id.Set(gone...)); err != nil {
+		return err
+	}
 	return c.refreshFiles(ctx, tx, gone)
 }
 
 // DeleteFiles deletes files for good, with every version they're part of.
+// Those versions' present files are identified again, to be grouped anew.
 // The works stay until DeleteEmptyWorks finds them with nothing left.
 func (c *Catalog) DeleteFiles(ctx context.Context, tx *store.Tx, files []id.ID) error {
 	if len(files) == 0 {
@@ -145,7 +164,7 @@ func (c *Catalog) DeleteFiles(ctx context.Context, tx *store.Tx, files []id.ID) 
 	if err != nil {
 		return err
 	}
-	if err := deleteVersions(ctx, q, versions); err != nil {
+	if err := deleteVersions(ctx, q, versions, nil); err != nil {
 		return err
 	}
 	if err := q.DeleteFiles(ctx, id.Set(files...)); err != nil {
@@ -181,23 +200,22 @@ func (c *Catalog) DeleteMissing(ctx context.Context, file id.ID) error {
 func (c *Catalog) DeleteAllMissing(ctx context.Context, lib id.ID) error {
 	now := time.Now()
 	_, err := c.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {
-		return c.pruneGone(ctx, tx, lib, now)
+		return c.pruneGone(ctx, tx, lib, now, true)
 	})
 	return err
 }
 
-// PruneGone deletes one batch of the files gone at or before t, as
-// DeleteFiles does, and returns how many it deleted. It is a store.Drain
-// step.
+// PruneGone deletes a batch of files gone at or before t. It skips versions
+// with surviving parts until identification has rebuilt them.
 func (c *Catalog) PruneGone(ctx context.Context, tx *store.Tx, t time.Time) (int64, error) {
-	return c.pruneGone(ctx, tx, id.ID{}, t)
+	return c.pruneGone(ctx, tx, id.ID{}, t, false)
 }
 
 // pruneGone is PruneGone for one library, or for every library when lib is
 // the zero ID.
-func (c *Catalog) pruneGone(ctx context.Context, tx *store.Tx, lib id.ID, t time.Time) (int64, error) {
+func (c *Catalog) pruneGone(ctx context.Context, tx *store.Tx, lib id.ID, t time.Time, manual bool) (int64, error) {
 	files, err := dbq.New(tx).GoneBatch(ctx, dbq.GoneBatchParams{
-		Before: t.UnixMilli(), AnyLibrary: lib.IsZero(), Library: lib, Limit: store.BatchSize,
+		Before: t.UnixMilli(), Manual: manual, AnyLibrary: lib.IsZero(), Library: lib, Limit: store.BatchSize,
 	})
 	if err != nil {
 		return 0, err

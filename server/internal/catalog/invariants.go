@@ -26,6 +26,7 @@ func (c *Catalog) CheckInvariants(ctx context.Context) error {
 		{"root work of another kind than its library holds", c.q.RootsOfAnotherKindThanTheirLibrary},
 		{"work with a parent that has a library", c.q.LibrariesOfNonRoots},
 		{"version with parts not numbered 1 to n", c.q.VersionsWithGappedParts},
+		{"identified version with present and gone parts", c.q.SettledVersionsWithGoneParts},
 		{"folder linked to a work that isn't a root", c.q.FoldersOfNonRoots},
 		{"work whose root isn't its top ancestor", c.q.WorksWithWrongRoot},
 		{"work under the wrong kind of parent", c.q.WorksWithWrongParent},

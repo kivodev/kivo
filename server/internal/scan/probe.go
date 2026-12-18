@@ -138,7 +138,7 @@ func (s *Scanner) storeProbe(ctx context.Context, tx *store.Tx, lib catalog.Libr
 			return err
 		}
 		if err == nil {
-			if err := s.deps.Identifier.Reidentify(ctx, tx, []id.ID{moved.ID}); err != nil {
+			if err := s.deps.Catalog.Reidentify(ctx, tx, []id.ID{moved.ID}); err != nil {
 				return err
 			}
 			target, gen = moved.ID, moved.Generation

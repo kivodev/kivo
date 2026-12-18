@@ -241,7 +241,7 @@ func (r *run) list(ctx context.Context, dir string, mtime time.Time) ([]string, 
 				return err
 			}
 		}
-		if err := r.s.deps.Identifier.Reidentify(ctx, tx, reidentify); err != nil {
+		if err := r.s.deps.Catalog.Reidentify(ctx, tx, reidentify); err != nil {
 			return err
 		}
 		if metadataChanged && len(states) == 0 && dir != "." {
@@ -304,7 +304,7 @@ func (r *run) identifyOneUnder(ctx context.Context, tx *store.Tx, dir string) er
 	if err != nil {
 		return err
 	}
-	return r.s.deps.Identifier.Reidentify(ctx, tx, []id.ID{f.ID})
+	return r.s.deps.Catalog.Reidentify(ctx, tx, []id.ID{f.ID})
 }
 
 // within reports whether dir is top or is below it.

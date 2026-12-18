@@ -153,6 +153,9 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		pl.start = *r.Position
 	} else if pl.start, err = s.deps.Userstate.Resume(ctx, p.User, r.Work, c.Version.ID); err != nil {
 		return Started{}, err
+	} else if duration := mediaplan.Duration(c.Files); duration > 0 && pl.start >= duration {
+		// The version may have shortened since the last play.
+		pl.start = 0
 	}
 	pl.position = pl.start
 	if pl.TranscodesVideo() {

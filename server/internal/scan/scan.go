@@ -51,12 +51,9 @@ type Options struct {
 }
 
 // Identifier identifies the folders of files that are probed but not yet
-// identified. Scanned asks for a library's to be identified now. Reidentify
-// marks files' folders, in the caller's transaction, to be identified
-// again. identify.Identifier implements it.
+// identified. Scanned asks for a library's to be identified now.
 type Identifier interface {
 	Scanned(ctx context.Context, lib catalog.Library) error
-	Reidentify(ctx context.Context, tx *store.Tx, files []id.ID) error
 }
 
 // Prober probes media files.
@@ -84,9 +81,7 @@ type Deps struct {
 	// Settings turns file watching on and off. The watcher runs while the
 	// setting is on.
 	Settings *config.Store
-	// Identifier identifies what each scan probed, once the scan ends. It
-	// also has moved files, and folders whose NFO or artwork changed,
-	// identified again.
+	// Identifier identifies what each scan probed, once the scan ends.
 	Identifier Identifier
 	// Previews and Subtitles ask for the work that follows a file's probe.
 	Previews  Previews
@@ -307,9 +302,7 @@ func (s *Scanner) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
 const pruneAfter = 30 * 24 * time.Hour
 
 // pruneGone deletes files gone for 30 days, with their versions. Then it
-// deletes the works left with nothing: no version, no watch state and no
-// play history. It works a batch at a time. If interrupted, it carries on
-// from what's left when it next runs.
+// removes empty works, retaining those with user data for when files return.
 func (s *Scanner) pruneGone(ctx context.Context) error {
 	before := time.Now().Add(-pruneAfter)
 	files, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {

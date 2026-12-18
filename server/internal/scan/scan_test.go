@@ -703,13 +703,12 @@ func TestPruneAfterThirtyDays(t *testing.T) {
 	if _, err := h.b.Catalog.Work(ctx, kept.work); err != nil {
 		t.Fatal("a work with a file was deleted")
 	}
-	// A root work whose files are all gone is pruned like any other work,
-	// along with its watch state.
+	// The file is gone, but the watched movie and its state survive.
 	var states int
-	if err := h.b.DB.Reader().QueryRow(`SELECT count(*) FROM user_state WHERE work_id = ?`, watched.work).Scan(&states); err != nil || states != 0 {
-		t.Fatalf("%d watch states of the purged movie left (%v)", states, err)
+	if err := h.b.DB.Reader().QueryRow(`SELECT count(*) FROM user_state WHERE work_id = ?`, watched.work).Scan(&states); err != nil || states != 1 {
+		t.Fatalf("retained %d watch states, want one (%v)", states, err)
 	}
-	for name, w := range map[string]id.ID{"watched movie": watched.work, "unwatched movie": unwatched.work, "episode": ep.Work, "season": season, "series": series} {
+	for name, w := range map[string]id.ID{"unwatched movie": unwatched.work, "episode": ep.Work, "season": season, "series": series} {
 		if _, err := h.b.Catalog.Work(ctx, w); !errors.Is(err, catalog.ErrNotFound) {
 			t.Errorf("the %s left with nothing wasn't deleted: %v", name, err)
 		}
