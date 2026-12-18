@@ -33,17 +33,13 @@ WHERE folder_id = @folder_id AND status = 'present'
 ORDER BY rel_path
 LIMIT 1;
 
--- name: UnsettledFiles :many
--- The folder's present files that may be grouped or matched otherwise: those
--- whose version is on a provisional work or has a gone part, and those
--- probed but in no version.
-SELECT f.id, f.rel_path
+-- name: UnmatchedFiles :many
+-- The folder's present files whose version is on a provisional work.
+SELECT DISTINCT f.id, f.rel_path
 FROM media_file f
-WHERE f.folder_id = @folder_id AND f.status = 'present' AND (
-  EXISTS (SELECT 1 FROM media_version_work vw JOIN work w ON w.id = vw.work_id
-    WHERE vw.version_id = f.version_id AND w.provisional)
-  OR EXISTS (SELECT 1 FROM media_file g WHERE g.version_id = f.version_id AND g.status = 'gone')
-  OR (f.version_id IS NULL AND f.probed = f.generation AND f.probe_error IS NULL))
+JOIN media_version_work vw ON vw.version_id = f.version_id
+JOIN work w ON w.id = vw.work_id
+WHERE f.folder_id = @folder_id AND f.status = 'present' AND w.provisional
 ORDER BY f.rel_path;
 
 -- name: Unprobed :many

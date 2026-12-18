@@ -108,8 +108,8 @@ var impure = []string{"database/sql", "io/fs", "net", "os", "os/exec", "syscall"
 
 // owns lists what each component may write, following the architecture's
 // component table. An entry is a whole table, or a column of another
-// component's table, such as "work.refreshed_at", which only its owners
-// update. query owns nothing and may only read. Its statements are in its
+// component's table, such as "work.refreshed_at", which only its owner
+// updates. query owns nothing and may only read. Its statements are in its
 // Go code, so its own TestReadOnly checks them.
 var owns = map[string][]string{
 	"tasks":    {"task"},
@@ -117,17 +117,15 @@ var owns = map[string][]string{
 	"config":   {"setting"},
 	"users":    {"user", "library_grant", "user_library"},
 	"auth":     {"credential", "session", "api_key", "cast_token", "invite", "invite_library"},
-	// catalog clears media_file.identified when a file's version changes
-	// under it, and identify sets it.
 	"catalog": {"library", "library_folder", "media_file", "media_track", "media_chapter", "media_attachment", "work", "work_library",
 		"work_external_id", "media_version", "media_version_work", "person", "person_external_id", "credit", "genre", "work_genre",
 		"tag", "work_tag", "company", "work_company", "collection", "collection_work", "collection_fts", "work_fts", "person_fts",
-		"book", "book_series", "book_series_book", "trailer", "work_recommendation", "media_file.identified"},
+		"book", "book_series", "book_series_book", "trailer", "work_recommendation"},
 	"metadata":  {"provider_cache", "image", "work.refreshed_at", "work.refresh_error"},
 	"userstate": {"user_state", "play_event", "track_choice", "list", "list_work", "user_home_row"},
 	"scan": {"scan_dir", "scan_folder", "media_file.probed", "media_file.probe_error",
 		"library_folder.reachable", "library_folder.last_scan_at"},
-	"identify":  {"match", "work_folder", "media_file.identified"},
+	"identify":  {"match", "work_folder"},
 	"markers":   {"media_marker", "marker_file"},
 	"previews":  {"preview_file"},
 	"subtitles": {"subtitle_file"},
@@ -454,11 +452,11 @@ var (
 // component's table, and nothing else there. A component that owns nothing
 // may only read.
 func checkWrites(internalDir string, owns map[string][]string) ([]violation, error) {
-	columnOwners := map[string][]string{}
+	columnOwner := map[string]string{}
 	for comp, owned := range owns {
 		for _, o := range owned {
 			if strings.Contains(o, ".") {
-				columnOwners[o] = append(columnOwners[o], comp)
+				columnOwner[o] = comp
 			}
 		}
 	}
@@ -489,7 +487,7 @@ func checkWrites(internalDir string, owns map[string][]string) ([]violation, err
 				continue
 			}
 			for _, w := range writes(stmt) {
-				if msg := checkWrite(comp, owned, columnOwners, w); msg != "" {
+				if msg := checkWrite(comp, owned, columnOwner, w); msg != "" {
 					out = append(out, violation{rel, msg})
 				}
 			}
@@ -507,11 +505,11 @@ type tableWrite struct {
 }
 
 // checkWrite returns why comp may not make write w, or "" if it may.
-func checkWrite(comp string, owned []string, columnOwners map[string][]string, w tableWrite) string {
+func checkWrite(comp string, owned []string, columnOwner map[string]string, w tableWrite) string {
 	if slices.Contains(owned, w.table) {
 		for _, c := range w.columns {
-			if o, ok := columnOwners[w.table+"."+c]; ok && !slices.Contains(o, comp) {
-				return fmt.Sprintf("%s may not write %s.%s, which %s owns", comp, w.table, c, strings.Join(o, " and "))
+			if o, ok := columnOwner[w.table+"."+c]; ok && o != comp {
+				return fmt.Sprintf("%s may not write %s.%s, which %s owns", comp, w.table, c, o)
 			}
 		}
 		return ""

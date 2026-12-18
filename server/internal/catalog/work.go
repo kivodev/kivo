@@ -489,11 +489,8 @@ func (b *Batch) MoveEpisode(ctx context.Context, episode, season id.ID, number i
 	return nil
 }
 
-// DeleteEmptyWorks deletes one batch of works that have no version or
-// child left, and returns how many it deleted. It is a store.Drain
-// step. A parent emptied by one batch is deleted by a later one, so the
-// caller drains until a pass deletes nothing. The works' artwork, folder
-// links, watch state, plays and track choices are deleted with them.
+// DeleteEmptyWorks deletes a batch of works without versions, children or
+// user data. Drain again after deleting children to collect empty parents.
 func (c *Catalog) DeleteEmptyWorks(ctx context.Context, tx *store.Tx) (int64, error) {
 	q := dbq.New(tx)
 	works, err := q.EmptyWorks(ctx, store.BatchSize)

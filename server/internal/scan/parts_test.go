@@ -186,46 +186,86 @@ func TestUnreachableFolderKeepsTheBook(t *testing.T) {
 	s.holds(phm01, v.Works[0], phm01, phm02)
 }
 
-// Deleting a missing part, by the nightly prune or an admin, leaves the
-// parts still there to be grouped again, even in a book that was hidden
-// whole with the part. The next scan brings the book back: on its own work
-// after deleting missing files, and on a new one after the prune, which
-// deletes the work it left with no version.
+func TestBookPositionFollowsSurvivingPart(t *testing.T) {
+	s := newShelf(t, phm01, phm02)
+	v, _ := s.book(phm02)
+	book := v.Works[0]
+	user := s.listen(phm02, 90*time.Minute)
+	s.fsys.remove(phm01, time.Now())
+	s.scan()
+	s.holds(phm02, book, phm02)
+	if got := s.position(user, book); got != 30*time.Minute {
+		t.Fatalf("after removal: %v, want 30m", got)
+	}
+	s.fsys.write(phm01, phm01, old)
+	s.scan()
+	s.holds(phm02, book, phm01, phm02)
+	if got := s.position(user, book); got != 90*time.Minute {
+		t.Fatalf("after restoration: %v, want 90m", got)
+	}
+}
+
+func TestMissingCurrentPartResumesAtNextPart(t *testing.T) {
+	const third = "Andy Weir/Project Hail Mary/03.mp3"
+	s := newShelf(t, phm01, phm02, third)
+	v, _ := s.book(phm02)
+	user := s.listen(phm02, 90*time.Minute)
+	s.fsys.remove(phm02, time.Now())
+	s.scan()
+	s.holds(phm01, v.Works[0], phm01, third)
+	if got := s.position(user, v.Works[0]); got != time.Hour {
+		t.Fatalf("after removal: %v, want start of third part", got)
+	}
+}
+
+func TestBookReturnsAfterPrune(t *testing.T) {
+	s := newShelf(t, phm01, martian1)
+	v, _ := s.book(phm01)
+	book := v.Works[0]
+	user := s.listen(phm01, 30*time.Minute)
+	s.fsys.remove(phm01, time.Now())
+	s.scan()
+	s.prune()
+	var n int
+	if err := s.b.DB.Reader().QueryRow("SELECT count(*) FROM work_library WHERE work_id = ?", book).Scan(&n); err != nil || n != 0 {
+		t.Fatalf("unavailable book listed %d times (%v)", n, err)
+	}
+	s.fsys.write(phm01, phm01, old)
+	s.scan()
+	s.holds(phm01, book, phm01)
+	if got := s.position(user, book); got != 30*time.Minute {
+		t.Fatalf("after restoration: %v, want 30m", got)
+	}
+}
+
+func (s shelf) prune() {
+	s.t.Helper()
+	s.b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := tx.ExecContext(ctx, `UPDATE media_file SET gone_at = 1 WHERE status = 'gone'`)
+		return err
+	})
+	if err := s.s.pruneGone(ctx); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// Simulate an interruption after finding a missing file but before
+// identification has rebuilt the book.
 func TestDeletingAMissingPartKeepsTheRest(t *testing.T) {
-	for name, c := range map[string]struct {
-		del      func(s shelf, gone id.ID)
-		sameWork bool
-	}{
-		"prune": {func(s shelf, _ id.ID) {
-			if err := s.s.pruneGone(ctx); err != nil {
-				s.t.Fatal(err)
-			}
-		}, false},
-		"delete missing": {func(s shelf, gone id.ID) {
-			if err := s.b.Catalog.DeleteMissing(ctx, gone); err != nil {
-				s.t.Fatal(err)
-			}
-		}, true},
-	} {
+	for _, name := range []string{"prune", "delete missing"} {
 		t.Run(name, func(t *testing.T) {
 			s := newShelf(t, phm01, phm02)
 			v, _ := s.book(phm01)
-			was := v.Works[0]
 			gone := s.file(phm02)
-			// The part went missing long ago and the book was never
-			// grouped again.
 			s.fsys.remove(phm02, time.Now())
-			s.b.Write(func(ctx context.Context, tx *store.Tx) error {
-				_, err := tx.ExecContext(ctx, `UPDATE media_file SET status = 'gone', gone_at = 1 WHERE id = ?`, gone)
-				return err
-			})
-			c.del(s, gone)
-			s.scan()
-			v, _ = s.book(phm01)
-			s.holds(phm01, v.Works[0], phm01)
-			if (v.Works[0] == was) != c.sameWork {
-				t.Errorf("the book came back on %v, it was %v", v.Works[0], was)
+			s.b.Write(func(ctx context.Context, tx *store.Tx) error { return s.b.MarkGone(ctx, tx, gone) })
+			if name == "prune" {
+				s.prune()
+			} else if err := s.b.Catalog.DeleteMissing(ctx, gone); err != nil {
+				t.Fatal(err)
 			}
+			s.scan()
+			s.holds(phm01, v.Works[0], phm01)
 			s.settled()
 		})
 	}

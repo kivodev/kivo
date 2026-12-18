@@ -9,6 +9,7 @@ VALUES (@id, @folder_id, @rel_path, @size, @mtime, 'present');
 -- name: UpdateFileStat :one
 -- A file seen again: present, and a new generation when its content changed.
 UPDATE media_file SET size = @size, mtime = @mtime, status = 'present', gone_at = NULL,
+  identified = CASE WHEN status = 'gone' AND version_id IS NULL THEN NULL ELSE identified END,
   generation = generation + CAST(@bump AS BOOLEAN)
 WHERE id = @id
 RETURNING generation;
@@ -19,16 +20,8 @@ RETURNING generation;
 UPDATE media_file SET status = 'gone', gone_at = @now
 WHERE id = @id AND folder_id = @folder_id AND rel_path = @rel_path AND status = 'present';
 
--- name: ReleaseFiles :exec
--- Present files left in no version are identified again, which groups them
--- anew.
-UPDATE media_file SET identified = NULL
-WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids))
-  AND status = 'present' AND version_id IS NULL;
-
--- name: ReleasePartsBeside :exec
--- The present parts of the versions of files gone are identified again, so
--- their versions are grouped anew from the files still there.
+-- name: ReidentifyRemainingParts :exec
+-- Rebuild affected versions from the files still present.
 UPDATE media_file SET identified = NULL
 WHERE status = 'present' AND version_id IN (SELECT g.version_id FROM media_file g
   WHERE g.id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids)));
@@ -130,6 +123,9 @@ ORDER BY rel_path;
 -- file.
 SELECT f.id FROM media_file f
 WHERE f.status = 'gone' AND f.gone_at <= CAST(@before AS INTEGER)
+  -- Nightly cleanup waits for identification to regroup surviving parts.
+  AND (CAST(@manual AS BOOLEAN) OR NOT EXISTS (
+    SELECT 1 FROM media_file p WHERE p.version_id = f.version_id AND p.status = 'present'))
   AND (CAST(@any_library AS BOOLEAN)
     OR f.folder_id IN (SELECT r.id FROM library_folder r WHERE r.library_id = @library))
 LIMIT @limit;
@@ -174,3 +170,9 @@ UNION ALL
 SELECT l.id, '', '', l.name, NULL, NULL, ''
 FROM library l
 WHERE l.id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));
+
+-- name: SetIdentified :exec
+UPDATE media_file SET identified = generation WHERE id = @id AND generation = @generation;
+
+-- name: Reidentify :exec
+UPDATE media_file SET identified = NULL WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));

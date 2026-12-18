@@ -46,33 +46,22 @@ func (q *Queries) Ancestors(ctx context.Context, ids string) ([]id.ID, error) {
 	return items, nil
 }
 
-const clearParts = `-- name: ClearParts :many
-UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
-RETURNING id
+const clearParts = `-- name: ClearParts :exec
+UPDATE media_file SET version_id = NULL, part = NULL,
+  identified = CASE WHEN id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+    THEN identified ELSE NULL END
+WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(?2 AS TEXT) AS ids), json_each(ids))
 `
 
-// Files leave their versions before the versions are deleted.
-func (q *Queries) ClearParts(ctx context.Context, ids string) ([]id.ID, error) {
-	rows, err := q.db.QueryContext(ctx, clearParts, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []id.ID
-	for rows.Next() {
-		var id id.ID
-		if err := rows.Scan(&id); err != nil {
-			return nil, err
-		}
-		items = append(items, id)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+type ClearPartsParams struct {
+	Retained string
+	Versions string
+}
+
+// Only files going directly into the replacement version stay identified.
+func (q *Queries) ClearParts(ctx context.Context, arg ClearPartsParams) error {
+	_, err := q.db.ExecContext(ctx, clearParts, arg.Retained, arg.Versions)
+	return err
 }
 
 const clearWorkLibrary = `-- name: ClearWorkLibrary :one

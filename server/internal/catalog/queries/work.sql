@@ -191,9 +191,13 @@ DELETE FROM media_version_work WHERE work_id = @work_id;
 DELETE FROM work WHERE id = @id;
 
 -- name: EmptyWorks :many
--- Works with nothing left: no version and no child. A parent
--- becomes empty once its last child is deleted.
+-- Keep unavailable works that carry user data. Keeping a child also
+-- keeps its season and series.
 SELECT w.id, w.rid FROM work w
 WHERE NOT EXISTS (SELECT 1 FROM media_version_work vw WHERE vw.work_id = w.id)
   AND NOT EXISTS (SELECT 1 FROM work c WHERE c.parent_id = w.id)
+  AND NOT EXISTS (SELECT 1 FROM user_state s WHERE s.work_id = w.id)
+  AND NOT EXISTS (SELECT 1 FROM play_event e WHERE e.work_id = w.id)
+  AND NOT EXISTS (SELECT 1 FROM list_work l WHERE l.work_id = w.id)
+  AND NOT EXISTS (SELECT 1 FROM track_choice t WHERE t.series_id = w.id)
 LIMIT @limit;

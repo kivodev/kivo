@@ -1,7 +1,4 @@
--- Reads of catalog's tables, and writes of media_file.identified. identify
--- sets it once a file's folder is identified. Catalog clears it when a
--- file's version changes under it: a file left in no version, a part of a
--- version that lost a file, or a gone file back in no version.
+-- Reads of catalog tables.
 
 -- name: FolderFiles :many
 -- The present files under a directory of a library folder, as a range of paths: '0'
@@ -108,9 +105,3 @@ WHERE r.library_id = @library_id AND r.removing_at IS NULL AND f.status = 'prese
   AND f.probed = f.generation AND f.probe_error IS NULL AND f.identified IS NOT f.generation
   AND f.rel_path >= CAST(@from AS TEXT) AND f.rel_path < CAST(@before AS TEXT)
 ORDER BY r.path, f.rel_path;
-
--- name: SetIdentified :exec
-UPDATE media_file SET identified = generation WHERE id = @id AND generation = @generation;
-
--- name: Reidentify :exec
-UPDATE media_file SET identified = NULL WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));

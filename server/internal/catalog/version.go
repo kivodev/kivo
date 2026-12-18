@@ -123,8 +123,7 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 			return id.ID{}, err
 		}
 	} else {
-		detached, err := deleteVersions(ctx, q, old)
-		if err != nil {
+		if err := deleteVersions(ctx, q, old, in.Parts); err != nil {
 			return id.ID{}, err
 		}
 		v = id.New()
@@ -136,9 +135,6 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 			if err != nil {
 				return id.ID{}, err
 			}
-		}
-		if err := q.ReleaseFiles(ctx, id.Set(detached...)); err != nil {
-			return id.ID{}, err
 		}
 	}
 	if err := setWorks(ctx, q, v, in.Works); err != nil {
@@ -196,18 +192,17 @@ func readd(ctx context.Context, q *dbq.Queries, works []id.ID) error {
 	return q.SetAddedAt(ctx, dbq.SetAddedAtParams{AddedAt: time.Now().UnixMilli(), Ids: id.Set(none...)})
 }
 
-// deleteVersions detaches the versions' files and then deletes the
-// versions. It returns the files it detached, for the caller to release
-// those left in no version once it is done (ReleaseFiles).
-func deleteVersions(ctx context.Context, q *dbq.Queries, versions []id.ID) ([]id.ID, error) {
+// deleteVersions detaches the files, marking those outside the replacement
+// version for identification, then deletes the old versions.
+func deleteVersions(ctx context.Context, q *dbq.Queries, versions, retained []id.ID) error {
 	if len(versions) == 0 {
-		return nil, nil
+		return nil
 	}
-	detached, err := q.ClearParts(ctx, id.Set(versions...))
-	if err != nil {
-		return nil, err
+	ids := id.Set(versions...)
+	if err := q.ClearParts(ctx, dbq.ClearPartsParams{Versions: ids, Retained: id.Set(retained...)}); err != nil {
+		return err
 	}
-	return detached, q.DeleteVersions(ctx, id.Set(versions...))
+	return q.DeleteVersions(ctx, ids)
 }
 
 func setWorks(ctx context.Context, q *dbq.Queries, v id.ID, works []id.ID) error {

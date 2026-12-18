@@ -414,13 +414,17 @@ func (q *Queries) GetFile(ctx context.Context, argID id.ID) (GetFileRow, error) 
 const goneBatch = `-- name: GoneBatch :many
 SELECT f.id FROM media_file f
 WHERE f.status = 'gone' AND f.gone_at <= CAST(?1 AS INTEGER)
-  AND (CAST(?2 AS BOOLEAN)
-    OR f.folder_id IN (SELECT r.id FROM library_folder r WHERE r.library_id = ?3))
-LIMIT ?4
+  -- Nightly cleanup waits for identification to regroup surviving parts.
+  AND (CAST(?2 AS BOOLEAN) OR NOT EXISTS (
+    SELECT 1 FROM media_file p WHERE p.version_id = f.version_id AND p.status = 'present'))
+  AND (CAST(?3 AS BOOLEAN)
+    OR f.folder_id IN (SELECT r.id FROM library_folder r WHERE r.library_id = ?4))
+LIMIT ?5
 `
 
 type GoneBatchParams struct {
 	Before     int64
+	Manual     bool
 	AnyLibrary bool
 	Library    id.ID
 	Limit      int64
@@ -432,6 +436,7 @@ type GoneBatchParams struct {
 func (q *Queries) GoneBatch(ctx context.Context, arg GoneBatchParams) ([]id.ID, error) {
 	rows, err := q.db.QueryContext(ctx, goneBatch,
 		arg.Before,
+		arg.Manual,
 		arg.AnyLibrary,
 		arg.Library,
 		arg.Limit,
@@ -774,29 +779,38 @@ func (q *Queries) PutSubtitleFile(ctx context.Context, arg PutSubtitleFileParams
 	return id, err
 }
 
-const releaseFiles = `-- name: ReleaseFiles :exec
-UPDATE media_file SET identified = NULL
-WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
-  AND status = 'present' AND version_id IS NULL
+const reidentify = `-- name: Reidentify :exec
+UPDATE media_file SET identified = NULL WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
 `
 
-// Present files left in no version are identified again, which groups them
-// anew.
-func (q *Queries) ReleaseFiles(ctx context.Context, ids string) error {
-	_, err := q.db.ExecContext(ctx, releaseFiles, ids)
+func (q *Queries) Reidentify(ctx context.Context, ids string) error {
+	_, err := q.db.ExecContext(ctx, reidentify, ids)
 	return err
 }
 
-const releasePartsBeside = `-- name: ReleasePartsBeside :exec
+const reidentifyRemainingParts = `-- name: ReidentifyRemainingParts :exec
 UPDATE media_file SET identified = NULL
 WHERE status = 'present' AND version_id IN (SELECT g.version_id FROM media_file g
   WHERE g.id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids)))
 `
 
-// The present parts of the versions of files gone are identified again, so
-// their versions are grouped anew from the files still there.
-func (q *Queries) ReleasePartsBeside(ctx context.Context, ids string) error {
-	_, err := q.db.ExecContext(ctx, releasePartsBeside, ids)
+// Rebuild affected versions from the files still present.
+func (q *Queries) ReidentifyRemainingParts(ctx context.Context, ids string) error {
+	_, err := q.db.ExecContext(ctx, reidentifyRemainingParts, ids)
+	return err
+}
+
+const setIdentified = `-- name: SetIdentified :exec
+UPDATE media_file SET identified = generation WHERE id = ?1 AND generation = ?2
+`
+
+type SetIdentifiedParams struct {
+	ID         id.ID
+	Generation int64
+}
+
+func (q *Queries) SetIdentified(ctx context.Context, arg SetIdentifiedParams) error {
+	_, err := q.db.ExecContext(ctx, setIdentified, arg.ID, arg.Generation)
 	return err
 }
 
@@ -935,6 +949,7 @@ func (q *Queries) UpdateEmbeddedTrack(ctx context.Context, arg UpdateEmbeddedTra
 
 const updateFileStat = `-- name: UpdateFileStat :one
 UPDATE media_file SET size = ?1, mtime = ?2, status = 'present', gone_at = NULL,
+  identified = CASE WHEN status = 'gone' AND version_id IS NULL THEN NULL ELSE identified END,
   generation = generation + CAST(?3 AS BOOLEAN)
 WHERE id = ?4
 RETURNING generation

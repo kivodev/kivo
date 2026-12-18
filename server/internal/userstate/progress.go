@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/mmcdole/kivo/internal/activity"
@@ -147,6 +148,56 @@ func (s *Service) position(ctx context.Context, tx *store.Tx, r Progress) (*posi
 	p := &position{Progress: r, works: l.Works}
 	p.finished, p.resumable = classify(r.Position, l.Duration, l.Book, s.deps.Settings.Get().PlayedThreshold)
 	return p, nil
+}
+
+// FollowBook keeps listeners in the same file when the book's parts change.
+// Play events describe what was played and stay on the original timeline.
+func (s *Service) FollowBook(ctx context.Context, tx *store.Tx, work id.ID, old, next catalog.Version) error {
+	q := dbq.New(tx)
+	positions, err := q.BookPositions(ctx, dbq.BookPositionsParams{WorkID: work, VersionID: old.ID})
+	if err != nil || len(positions) == 0 {
+		return err
+	}
+	rows, err := q.PartDurations(ctx, id.Set(slices.Concat(old.Parts, next.Parts)...))
+	if err != nil {
+		return err
+	}
+	lengths := make(map[id.ID]int64, len(rows))
+	for _, r := range rows {
+		if r.DurationMs.Int64 <= 0 {
+			return nil // No reliable timeline until probing succeeds.
+		}
+		lengths[r.ID] = r.DurationMs.Int64
+	}
+	starts := make(map[id.ID]int64, len(next.Parts))
+	var total int64
+	for _, part := range next.Parts {
+		starts[part] = total
+		total += lengths[part]
+	}
+	for _, p := range positions {
+		pos := bookPosition(p.PositionMs, old.Parts, lengths, starts, total)
+		_, resume := classify(time.Duration(pos)*time.Millisecond, time.Duration(total)*time.Millisecond, true, 0)
+		if err := q.SetBookPosition(ctx, dbq.SetBookPositionParams{UserID: p.UserID, WorkID: work, VersionID: next.ID, PositionMs: pos, Resumable: resume}); err != nil {
+			return err
+		}
+		s.changed(tx, p.UserID, work)
+	}
+	return nil
+}
+
+// If the listener's file disappeared, resume at the next surviving part,
+// or the end if there is none.
+func bookPosition(pos int64, parts []id.ID, lengths, starts map[id.ID]int64, total int64) int64 {
+	for _, part := range parts {
+		if pos < lengths[part] {
+			if start, ok := starts[part]; ok {
+				return start + pos
+			}
+		}
+		pos = max(0, pos-lengths[part])
+	}
+	return total
 }
 
 // changed tells the user's clients that the user's state for works

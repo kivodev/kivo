@@ -189,8 +189,7 @@ type FolderFilesRow struct {
 	Tags       sql.NullString
 }
 
-// Reads of catalog's tables, and writes of media_file.identified, which
-// identify owns.
+// Reads of catalog tables.
 // The present files under a directory of a library folder, as a range of paths: '0'
 // follows '/'.
 func (q *Queries) FolderFiles(ctx context.Context, arg FolderFilesParams) ([]FolderFilesRow, error) {
@@ -404,29 +403,6 @@ func (q *Queries) PresentElsewhere(ctx context.Context, arg PresentElsewherePara
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
-}
-
-const reidentify = `-- name: Reidentify :exec
-UPDATE media_file SET identified = NULL WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
-`
-
-func (q *Queries) Reidentify(ctx context.Context, ids string) error {
-	_, err := q.db.ExecContext(ctx, reidentify, ids)
-	return err
-}
-
-const setIdentified = `-- name: SetIdentified :exec
-UPDATE media_file SET identified = generation WHERE id = ?1 AND generation = ?2
-`
-
-type SetIdentifiedParams struct {
-	ID         id.ID
-	Generation int64
-}
-
-func (q *Queries) SetIdentified(ctx context.Context, arg SetIdentifiedParams) error {
-	_, err := q.db.ExecContext(ctx, setIdentified, arg.ID, arg.Generation)
-	return err
 }
 
 const unidentified = `-- name: Unidentified :many

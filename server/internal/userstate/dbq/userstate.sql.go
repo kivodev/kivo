@@ -31,6 +31,44 @@ func (q *Queries) AddToList(ctx context.Context, arg AddToListParams) error {
 	return err
 }
 
+const bookPositions = `-- name: BookPositions :many
+SELECT user_id, position_ms FROM user_state
+WHERE work_id = ?1 AND version_id = ?2 AND position_ms > 0
+`
+
+type BookPositionsParams struct {
+	WorkID    id.ID
+	VersionID id.ID
+}
+
+type BookPositionsRow struct {
+	UserID     id.ID
+	PositionMs int64
+}
+
+func (q *Queries) BookPositions(ctx context.Context, arg BookPositionsParams) ([]BookPositionsRow, error) {
+	rows, err := q.db.QueryContext(ctx, bookPositions, arg.WorkID, arg.VersionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []BookPositionsRow
+	for rows.Next() {
+		var i BookPositionsRow
+		if err := rows.Scan(&i.UserID, &i.PositionMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const collidingVersionEvents = `-- name: CollidingVersionEvents :many
 SELECT f.user_id, f.completed AS from_completed, t.completed AS into_completed
 FROM play_event f
@@ -567,6 +605,39 @@ func (q *Queries) MoveVersionEvents(ctx context.Context, arg MoveVersionEventsPa
 	return items, nil
 }
 
+const partDurations = `-- name: PartDurations :many
+SELECT id, duration_ms FROM media_file
+WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS files), json_each(files))
+`
+
+type PartDurationsRow struct {
+	ID         id.ID
+	DurationMs sql.NullInt64
+}
+
+func (q *Queries) PartDurations(ctx context.Context, files string) ([]PartDurationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, partDurations, files)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []PartDurationsRow
+	for rows.Next() {
+		var i PartDurationsRow
+		if err := rows.Scan(&i.ID, &i.DurationMs); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const playEvent = `-- name: PlayEvent :one
 SELECT ended_at, completed FROM play_event WHERE play_id = ?1 AND work_id = ?2
 `
@@ -709,6 +780,30 @@ func (q *Queries) SaveProgress(ctx context.Context, arg SaveProgressParams) erro
 		arg.Resumable,
 		arg.VersionID,
 		arg.At,
+	)
+	return err
+}
+
+const setBookPosition = `-- name: SetBookPosition :exec
+UPDATE user_state SET version_id = ?1, position_ms = ?2, resumable = ?3
+WHERE user_id = ?4 AND work_id = ?5
+`
+
+type SetBookPositionParams struct {
+	VersionID  id.ID
+	PositionMs int64
+	Resumable  bool
+	UserID     id.ID
+	WorkID     id.ID
+}
+
+func (q *Queries) SetBookPosition(ctx context.Context, arg SetBookPositionParams) error {
+	_, err := q.db.ExecContext(ctx, setBookPosition,
+		arg.VersionID,
+		arg.PositionMs,
+		arg.Resumable,
+		arg.UserID,
+		arg.WorkID,
 	)
 	return err
 }
