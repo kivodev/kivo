@@ -13,6 +13,19 @@ namespace tests
             m.assertEqual(result.progress, 0.25)
         end sub
 
+        @describe("search paging")
+        @it("counts overlapping results without repeating cards")
+        sub _()
+            actor = { personId: "a", name: "A" }
+            shelf = KivoContent.people("People", [actor])
+            shelf.AddFields({ nextOffset: 1 })
+            page = KivoContent.people("People", [actor, { personId: "b", name: "B" }])
+            KivoContent.appendSearchPage(shelf, page)
+            m.assertEqual(shelf.nextOffset, 3)
+            m.assertEqual(shelf.GetChildCount(), 2)
+            m.assertEqual(shelf.GetChild(1).personId, "b")
+        end sub
+
         @describe("card destinations")
         @it("OK opens the work, person, collection or full list represented by a card")
         sub _()

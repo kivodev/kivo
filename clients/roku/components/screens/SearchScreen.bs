@@ -97,8 +97,8 @@ sub onResults(event as object)
         if section.kind <> KivoApi.SearchKind.book
             shelf = resultShelf(section.kind, answer)
             if shelf.GetChildCount() > 0
+                shelf.AddFields({ searchKind: section.kind, nextOffset: shelf.GetChildCount() })
                 if section.hasMore then shelf.AppendChild(KivoContent.seeAll(""))
-                shelf.AddFields({ searchKind: section.kind })
                 root.AppendChild(shelf)
             end if
         end if
@@ -143,9 +143,7 @@ sub appendResults(answer as KivoApi.SearchResults, at as object)
     end if
     shelf.RemoveChildIndex(shelf.GetChildCount() - 1)
     page = resultShelf(shelf.searchKind, answer)
-    for i = 0 to page.GetChildCount() - 1
-        shelf.AppendChild(page.GetChild(i).Clone(true))
-    end for
+    KivoContent.appendSearchPage(shelf, page)
     if answer.sections.Count() > 0 and answer.sections[0].hasMore
         more = KivoContent.seeAll("")
         more.title = "More"
@@ -176,7 +174,7 @@ sub onCard()
     card = shelf.GetChild(at[1])
     if card.dashed = true
         if m.task = invalid and m.words = m.keyboard.text.Trim()
-            requestResults({ q: m.words, kind: shelf.searchKind, offset: at[1], limit: 40 })
+            requestResults({ q: m.words, kind: shelf.searchKind, offset: shelf.nextOffset, limit: 40 })
         end if
         return
     end if
@@ -203,12 +201,17 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return KivoContent.playFocused(m.top, m.rows)
     end if
     if not press then return false
-    if key = "back" and m.preview <> invalid and not m.menu.visible
+    if key = "back" and not m.menu.visible
+        ' While See all loads the first page, the preview is still on screen.
+        paging = m.task <> invalid and m.task.generation = m.generation and m.task.query.kind <> invalid
+        if m.preview = invalid and not paging then return false
         m.generation = m.generation + 1
         m.task = invalid
         m.problem.text = ""
-        KivoContent.showRows(m.rows, m.preview, m.previewAt)
-        m.preview = invalid
+        if m.preview <> invalid
+            KivoContent.showRows(m.rows, m.preview, m.previewAt)
+            m.preview = invalid
+        end if
         return true
     end if
     if key = "options" and m.rows.IsInFocusChain() and not m.menu.visible

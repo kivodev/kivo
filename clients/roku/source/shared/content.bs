@@ -140,6 +140,22 @@ namespace KivoContent
         return node
     end function
 
+    ' A scan can move a result onto the next page. Count all returned
+    ' rows for the offset, but keep just the first card for each ID.
+    sub appendSearchPage(shelf as object, page as object)
+        shelf.nextOffset = shelf.nextOffset + page.GetChildCount()
+        seen = {}
+        seen.SetModeCaseSensitive()
+        for each card in shelf.GetChildren(-1, 0)
+            seen[card.workId + card.personId + card.collectionId] = true
+        end for
+        for each card in page.GetChildren(-1, 0)
+            id = card.workId + card.personId + card.collectionId
+            if seen[id] = invalid then shelf.AppendChild(card.Clone(true))
+            seen[id] = true
+        end for
+    end sub
+
     ' A row of collections (CollectionSummary), each by its poster and name,
     ' with how many works it has under it.
     function collections(title as string, items as object) as object
