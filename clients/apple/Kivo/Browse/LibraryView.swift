@@ -2,8 +2,6 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Video libraries switch to Collections from the title. Books keep their
-/// section bar for browsing by title, author or series.
 struct LibraryView: View {
     @StateObject private var model: GridModel
     @Environment(ServerModel.self) private var server
@@ -39,33 +37,37 @@ struct LibraryView: View {
     }
 
     var body: some View {
-        if model.library.kind == .audiobooks {
-            content.libraryTitle(model.library.name)
-        } else {
-            content
-                .navigationTitle(title)
-                .toolbarTitleDisplayMode(.inline)
-                .toolbar(removing: .title)
-                .toolbar {
-                    ToolbarItem(placement: .topBarLeading) { libraryMenu }
-                        .bareToolbarItem()
-                }
-                .onAppear { SwitchSignposts.titleShown() }
-        }
-    }
-
-    private var title: String {
-        model.state.tab == .collections ? String(localized: "Collections") : model.library.name
+        content
+            .navigationTitle(model.library.name)
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { libraryMenu }
+                    .bareToolbarItem()
+            }
+            .onAppear { SwitchSignposts.titleShown() }
     }
 
     @ViewBuilder private var libraryMenu: some View {
-        let label = Text(title).font(.title2.bold()).lineLimit(1)
-        if model.state.tabsKnown, model.state.tabs.contains(.collections) {
+        let label = Text(model.library.name).font(.title2.bold()).lineLimit(1)
+        if server.navigation.sidebar {
+            label
+        } else {
             Menu {
-                Picker(model.library.name, selection: Binding(get: { model.state.tab }, set: { model.choose(tab: $0) })) {
-                    ForEach(model.sections) { section in
-                        Text(section.label).tag(section.tab)
+                Picker("Libraries", selection: Binding(get: { model.library.id }, set: { id in
+                    if let library = server.pinnedLibraries.first(where: { $0.id == id }) {
+                        server.navigation.show(library)
                     }
+                })) {
+                    ForEach(server.pinnedLibraries, id: \.id) { library in
+                        Text(library.name).tag(library.id)
+                    }
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Button("All Libraries", systemImage: "square.grid.2x2") {
+                    server.navigation.paths[.libraries] = []
+                    server.navigation.choose(.libraries)
                 }
             } label: {
                 HStack(spacing: KivoTokens.spacing) {
@@ -75,8 +77,7 @@ struct LibraryView: View {
                 .foregroundStyle(palette.text)
                 .tapTarget()
             }
-        } else {
-            label
+            .accessibilityIdentifier("library-switch")
         }
     }
 
@@ -164,9 +165,28 @@ struct LibraryView: View {
     /// come from what the device knows of the library, so they're there
     /// from the first frame, before the grid.
     @ViewBuilder private var header: some View {
-        if model.library.kind == .audiobooks, model.state.tabsKnown, model.sections.count > 1 {
-            ChipBar(model.sections.map { Chip(id: $0.id, label: $0.label, selected: $0.tab == model.state.tab) }) { chip in
-                model.choose(tab: model.sections.first { $0.id == chip.id }?.tab ?? .titles)
+        if model.state.tabsKnown, model.sections.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 22) {
+                    ForEach(model.sections) { section in
+                        let selected = section.tab == model.state.tab
+                        Button {
+                            model.choose(tab: section.tab)
+                        } label: {
+                            Text(section.tab == .titles && !model.isBooks ? String(localized: "Titles") : section.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(selected ? palette.text : palette.textMuted)
+                                .frame(minHeight: 44)
+                                .overlay(alignment: .bottom) {
+                                    if selected { Capsule().fill(palette.accent).frame(height: 3) }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 16)
             }
         }
         if model.state.tab == .titles {
