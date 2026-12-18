@@ -88,6 +88,7 @@ struct WorkRow: View {
     var showYear = false
     /// Opens all of what the row starts, as a list's See all.
     var seeAll: (() -> Void)?
+    var actionTitle: LocalizedStringKey = "See all"
 
     var body: some View {
         if !works.isEmpty {
@@ -97,7 +98,7 @@ struct WorkRow: View {
                     WorkLockup(work: work, style: style, width: TVLayout.rowWidth(style), secondLine: showYear && work.episode == nil ? work.gridDetail : nil)
                 }
                 if let seeAll {
-                    SeeAllCard(style: style ?? .poster, action: seeAll)
+                    SeeAllCard(style: style ?? .poster, title: actionTitle, action: seeAll)
                 }
             }
         }
@@ -107,6 +108,7 @@ struct WorkRow: View {
 /// See all, at a row's end: a card of the row's shape that opens what the row starts.
 struct SeeAllCard: View {
     let style: CardStyle
+    var title: LocalizedStringKey = "See all"
     let action: () -> Void
     @Environment(\.kivoPalette) private var palette
 
@@ -116,7 +118,7 @@ struct SeeAllCard: View {
             VStack(spacing: KivoTokens.spacing * 2) {
                 Image(systemName: "chevron.right")
                     .font(.title3.weight(.semibold))
-                Text("See all")
+                Text(title)
                     .kivoStyle(KivoTokens.TextSize.sm, weight: KivoTokens.Weight.medium)
             }
             .foregroundStyle(palette.textMuted)

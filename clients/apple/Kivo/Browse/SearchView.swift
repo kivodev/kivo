@@ -5,6 +5,7 @@ import SwiftUI
 /// Keep the same query and destinations as the available width changes.
 struct SearchView: View {
     @Binding var query: String
+    var openingResult: () -> Void = {}
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.openWork) private var openWork
@@ -34,40 +35,38 @@ struct SearchView: View {
                     }
                     .padding()
                 }
-            } else if let answer = state?.answer, let results = answer.results {
-                if results.works.isEmpty && results.people.isEmpty && results.collections.isEmpty {
+            } else if let answer = state?.answer, answer.results != nil {
+                if answer.rows.isEmpty {
                     MessageView(
                         String(localized: "No results for “\(answer.query)”."),
                         action: (label: String(localized: "Clear search"), run: { query = "" })
                     )
                 } else {
                     LazyVStack(alignment: .leading, spacing: 24) {
-                        if !results.people.isEmpty {
-                            resultsSection(String(localized: "People")) {
-                                ForEach(results.people, id: \.id) { person in
-                                    Button { openWork(WorkRoute(id: person.id, page: .person)) } label: {
+                        ForEach(answer.rows, id: \.category) { group in
+                            resultsSection(group, query: answer.query) {
+                                ForEach(group.people, id: \.id) { person in
+                                    Button {
+                                        selected(answer.query)
+                                        openWork(WorkRoute(id: person.id, page: .person))
+                                    } label: {
                                         result(person.name, detail: SearchWords.detail(person)) {
                                             PersonPhoto(person.photo, name: person.name, size: 54)
                                         }
                                     }
                                 }
-                            }
-                        }
-                        ForEach(answer.rows, id: \.category) { group in
-                            resultsSection(SearchWords.title(group.category)) {
                                 ForEach(group.works, id: \.id) { work in
-                                    WorkLink(work: work) {
+                                    WorkLink(work: work, onOpen: { selected(answer.query) }) {
                                         result(work.labelledTitle, detail: detail(for: work)) {
                                             cover(CardStyle.listed(work).artwork(of: work), title: work.title, progress: work.progress)
                                         }
                                     }
                                 }
-                            }
-                        }
-                        if !results.collections.isEmpty {
-                            resultsSection(String(localized: "Collections")) {
-                                ForEach(results.collections, id: \.id) { collection in
-                                    Button { openWork(WorkRoute(id: collection.id, page: .collection)) } label: {
+                                ForEach(group.collections, id: \.id) { collection in
+                                    Button {
+                                        selected(answer.query)
+                                        openWork(WorkRoute(id: collection.id, page: .collection))
+                                    } label: {
                                         result(collection.name, detail: String(localized: "Collection")) {
                                             cover(collection.images.poster, title: collection.name)
                                         }
@@ -89,25 +88,57 @@ struct SearchView: View {
             }
         }
         .navigationTitle(String(localized: "Search"))
-        .onSubmit(of: .search) {
-            let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !term.isEmpty else { return }
-            recent = Array(([term] + recent.filter { $0 != term }).prefix(6))
-        }
+        .onSubmit(of: .search) { remember(query) }
         .onChange(of: query) { _, text in search?.setQuery(text: text) }
         .task {
-            let model = search ?? server.session.library.searchScreen(initial: query, limit: nil, immediate: false)
+            let model = search ?? server.session.library.searchScreen(initial: query, limit: 3, immediate: false)
             search = model
             model.setQuery(text: query)
             for await next in model.states { state = next }
         }
     }
 
-    private func resultsSection<Rows: View>(_ title: String, @ViewBuilder rows: () -> Rows) -> some View {
+    private func selected(_ text: String) {
+        openingResult()
+        remember(text)
+    }
+
+    private func remember(_ text: String) {
+        let term = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !term.isEmpty else { return }
+        recent = Array(([term] + recent.filter { $0 != term }).prefix(6))
+    }
+
+    private func resultsSection<Rows: View>(_ group: SearchRow, query: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            SectionHeading(title: title)
+            HStack {
+                SectionHeading(title: SearchWords.title(group.category))
+                Spacer()
+                if state?.category != nil {
+                    Button("All results") { search?.showPreview() }
+                        .frame(minHeight: 44)
+                } else if group.hasMore {
+                    Button("See all") {
+                        remember(query)
+                        search?.showAll(category: group.category)
+                    }
+                    .frame(minHeight: 44)
+                    .disabled(state?.searching == true)
+                }
+            }
+            .foregroundStyle(palette.accent)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 24)], alignment: .leading, spacing: 12) {
                 rows()
+            }
+            if group.hasMore && state?.category != nil {
+                if state?.answer?.problem != nil {
+                    Button("Try again") { search?.retry() }
+                } else if state?.searching == true {
+                    ProgressView()
+                } else {
+                    Button("Load more") { search?.showAll(category: group.category) }
+                        .frame(minHeight: 44)
+                }
             }
         }
     }
