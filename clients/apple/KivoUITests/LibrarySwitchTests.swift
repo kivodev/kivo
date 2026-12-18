@@ -59,6 +59,19 @@ final class LibrarySwitchTests: XCTestCase {
         XCTAssert(list.waitForExistence(timeout: 10), "\(library) didn't go back to the list")
     }
 
+    func testTitleSwitchesLibrariesWithoutStackingGrids() throws {
+        try signIn(app)
+        librariesTab.tap()
+        choose(libraries[0])
+        app.buttons["library-switch"].tap()
+        let next = app.buttons[libraries[1]].firstMatch
+        try XCTSkipUnless(next.waitForExistence(timeout: 3), "The second library must be pinned.")
+        next.tap()
+        expectPage(libraries[1])
+        app.navigationBars.buttons["Libraries"].firstMatch.tap()
+        XCTAssert(app.descendants(matching: .any)["library-list"].waitForExistence(timeout: 5))
+    }
+
     /// How quickly opening a library from the list shows it.
     func testSwitchingLibraries() throws {
         try signIn(app)

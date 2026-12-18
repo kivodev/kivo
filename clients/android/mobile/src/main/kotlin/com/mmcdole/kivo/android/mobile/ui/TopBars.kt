@@ -60,26 +60,20 @@ fun TabTopBar(title: String, scroll: TopAppBarScrollBehavior, initial: String? =
 /** A pushed page's top bar: back, its title, and its actions. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PageTopBar(title: String, onBack: () -> Unit, scroll: TopAppBarScrollBehavior? = null, large: Boolean = false, actions: @Composable () -> Unit = {}) {
-    val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background)
-    val navigation = @Composable {
-        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.mobile_back)) }
-    }
-    if (large) {
-        LargeTopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = navigation,
-            actions = { actions() },
-            scrollBehavior = scroll,
-            colors = colors,
-        )
-    } else {
-        TopAppBar(
-            title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = navigation,
-            actions = { actions() },
-            scrollBehavior = scroll,
-            colors = colors,
-        )
-    }
+fun PageTopBar(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}) {
+    PageTopBar({ Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) }, onBack, actions = actions)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PageTopBar(title: @Composable () -> Unit, onBack: () -> Unit, scroll: TopAppBarScrollBehavior? = null, actions: @Composable () -> Unit = {}) {
+    TopAppBar(
+        title = title,
+        navigationIcon = {
+            IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.mobile_back)) }
+        },
+        actions = { actions() },
+        scrollBehavior = scroll,
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background),
+    )
 }

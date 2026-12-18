@@ -431,13 +431,14 @@ describe("Library view", () => {
     expect(screen.getAllByText("Unmatched").length).toBeGreaterThan(0);
   });
 
-  it("toggles Unwatched through the existing play-state filter", async () => {
+  it("selects Unwatched in Filters and removes it from the grid", async () => {
     serveMockApi();
     const { user, router } = renderApp(movies);
-    const toggle = await screen.findByRole("button", { name: "Unwatched" });
-    await user.click(toggle);
+    await user.click(await screen.findByRole("button", { name: "Filter" }));
+    await user.click(await screen.findByRole("radio", { name: "Unwatched" }));
     await waitFor(() => expect(router.state.location.search.played).toBe("unplayed"));
-    await user.click(toggle);
+    await user.keyboard("{Escape}");
+    await user.click(await screen.findByRole("button", { name: "Remove filter Unwatched" }));
     await waitFor(() => expect(router.state.location.search.played).toBeUndefined());
   });
 
@@ -477,12 +478,12 @@ describe("Library view", () => {
     expect(await screen.findByRole("heading", { name: "Nothing in this library yet." })).toBeInTheDocument();
   });
 
-  it("shows the sections as chips: Collections beside Movies, and none for a library of one", async () => {
+  it("shows Collections beside Titles, and none for a library of one", async () => {
     serveMockApi();
     const { router, user } = renderApp(movies);
     const sections = await screen.findByRole("navigation", { name: "Library sections" });
     const collections = await within(sections).findByRole("button", { name: "Collections" });
-    expect(within(sections).getByRole("button", { name: "Movies" })).toHaveAttribute("aria-current", "page");
+    expect(within(sections).getByRole("button", { name: "Titles" })).toHaveAttribute("aria-current", "page");
     // The Collections tab lists the library's collections, each opening its page.
     await user.click(collections);
     expect(await screen.findByText("1 collection")).toBeInTheDocument();

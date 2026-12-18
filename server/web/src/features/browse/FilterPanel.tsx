@@ -236,7 +236,7 @@ export function FilterPanel({ values, labels, books }: Props) {
           <TvFocusGroup focusKey="filters" trap className="flex flex-col gap-5">
             {isTv && <FocusFirst />}
             <SingleChoice
-              label={t`Watch status`}
+              label={books ? t`Listening status` : t`Watch status`}
               value={search.played ?? any}
               options={[anyOption, ...playedValues.map((p) => ({ id: p, label: labels.played[p] }))]}
               onChange={(v) =>

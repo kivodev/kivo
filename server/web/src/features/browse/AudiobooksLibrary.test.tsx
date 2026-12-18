@@ -63,6 +63,7 @@ describe("Audiobooks library", () => {
     expect(await screen.findByRole("heading", { name: "No finished books" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove filter Finished" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Filter/ }));
+    expect(await screen.findByText("Listening status")).toBeInTheDocument();
     for (const name of ["Not started", "In progress", "Finished"]) {
       expect(await screen.findByRole("radio", { name })).toBeInTheDocument();
     }

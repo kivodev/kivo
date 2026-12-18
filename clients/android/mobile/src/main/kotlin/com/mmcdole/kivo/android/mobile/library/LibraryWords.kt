@@ -36,9 +36,9 @@ internal fun valueName(filter: GridFilter, books: Boolean): String = when (filte
 }
 
 @Composable
-internal fun groupName(group: FilterGroupKind): String = stringResource(
+internal fun groupName(group: FilterGroupKind, books: Boolean): String = stringResource(
     when (group) {
-        FilterGroupKind.WatchStatus -> R.string.mobile_watch_status
+        FilterGroupKind.WatchStatus -> if (books) R.string.mobile_listening_status else R.string.mobile_watch_status
         FilterGroupKind.Decade -> R.string.mobile_decade
         FilterGroupKind.Genre -> R.string.mobile_genre
         FilterGroupKind.ContentRating -> R.string.mobile_content_rating
@@ -54,12 +54,7 @@ private fun decadeName(decade: Int) = stringResource(R.string.mobile_decade_labe
 @Composable
 internal fun tabName(tab: LibraryTab, kind: LibraryKind?): String = stringResource(
     when (tab) {
-        LibraryTab.Titles -> when (kind) {
-            LibraryKind.Movies -> R.string.mobile_tab_movies
-            LibraryKind.Shows -> R.string.mobile_tab_shows
-            LibraryKind.Audiobooks -> R.string.mobile_tab_books
-            else -> R.string.mobile_tab_videos
-        }
+        LibraryTab.Titles -> if (kind == LibraryKind.Audiobooks) R.string.mobile_tab_books else R.string.mobile_tab_titles
         LibraryTab.Collections -> R.string.mobile_collections
         LibraryTab.Authors -> R.string.mobile_authors
         LibraryTab.BookSeries -> R.string.mobile_series

@@ -3,8 +3,6 @@ import UIKit
 import XCTest
 @testable import Kivo
 
-/// The count line's sort menu gets its whole width, beside the count at the
-/// default text size and under it at the largest.
 @MainActor
 final class CountAndSortTests: XCTestCase {
     private enum Key: SortMenuKey {
@@ -19,11 +17,8 @@ final class CountAndSortTests: XCTestCase {
 
     func testTheSortShowsWhole() throws {
         for size in [DynamicTypeSize.large, .accessibility5] {
-            // As the library lays it out, above its grid.
             let line = VStack(alignment: .leading) {
                 CountAndSort(count: "5 movies", sorts: Self.sorts, selection: .constant(Self.sorts[1]))
-                    .frame(minHeight: 32)
-                    .font(.footnote)
                     .padding(.horizontal, 16)
                 Spacer()
             }

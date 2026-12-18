@@ -136,12 +136,12 @@ function CountLine({ count, list }: { count: number; list: WorkList | undefined 
   const update = useUpdateList();
   const line = (
     <div data-part="library-count" className="flex items-center gap-1.5 text-sm text-text-muted">
-      <span>
+      <span className={isTv || !list ? "" : "order-last ml-auto mr-9 phone:sr-only"}>
         <Plural value={count} one="# title" other="# titles" />
       </span>
       {list && (
         <>
-          <span aria-hidden="true">·</span>
+          {isTv && <span aria-hidden="true">·</span>}
           <SortMenu
             options={listSorts}
             // The sort just chosen shows while it is being saved.

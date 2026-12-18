@@ -1284,7 +1284,6 @@ msgid "Automatic"
 msgstr "Automatic"
 
 #: src/features/browse/LibraryScreen.tsx
-#: src/features/browse/LibrarySwitcher.tsx
 #: src/features/search/SearchScreen.tsx
 msgid "Collections"
 msgstr "Collections"
@@ -2014,7 +2013,6 @@ msgstr "Home"
 msgid "Message to the viewer (optional)"
 msgstr "Message to the viewer (optional)"
 
-#: src/features/browse/LibraryScreen.tsx
 #: src/features/detail/PersonScreen.tsx
 #: src/features/libraries/AddLibraryForm.tsx
 #: src/features/lists/smartLabels.ts
@@ -2046,7 +2044,6 @@ msgstr "That code didn't work. Check the other device for a new one."
 msgid "Optimizing"
 msgstr "Optimizing"
 
-#: src/features/browse/LibraryScreen.tsx
 #: src/features/detail/PersonScreen.tsx
 #: src/features/libraries/AddLibraryForm.tsx
 #: src/features/lists/smartLabels.ts
@@ -2585,6 +2582,10 @@ msgstr "Play from beginning"
 #: src/features/admin/TasksScreen.tsx
 msgid "Preview thumbnails at once"
 msgstr "Preview thumbnails at once"
+
+#: src/features/browse/LibrarySwitcher.tsx
+msgid "All Libraries"
+msgstr "All Libraries"
 
 #: src/features/search/SearchScreen.tsx
 msgid "All results"
@@ -3832,6 +3833,10 @@ msgstr "Show server address"
 msgid "Local network"
 msgstr "Local network"
 
+#: src/features/browse/FilterPanel.tsx
+msgid "Listening status"
+msgstr "Listening status"
+
 #: src/features/detail/WorkRows.tsx
 msgid "Trailers"
 msgstr "Trailers"
@@ -4205,6 +4210,10 @@ msgstr "Continue"
 #: src/features/admin/TranscodingScreen.tsx
 msgid "Update the driver, then restart the server."
 msgstr "Update the driver, then restart the server."
+
+#: src/features/browse/LibraryScreen.tsx
+msgid "Titles"
+msgstr "Titles"
 
 #: src/features/admin/ActivityScreen.tsx
 #: src/features/admin/AdminLayout.tsx
