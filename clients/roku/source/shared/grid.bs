@@ -8,17 +8,6 @@ namespace KivoGrid
     ' Works a grid asks for at a time.
     const pageSize = 60
 
-    ' The sections a library of [kind] has: its titles, named by what they
-    ' are (Movies, Shows, Videos), then Collections when it has any.
-    function tabs(kind as string, hasCollections as boolean) as object
-        names = { movies: "Movies", shows: "Shows" }
-        name = names[kind]
-        if name = invalid then name = "Videos"
-        out = [{ id: "titles", label: name }]
-        if hasCollections then out.Push({ id: "collections", label: "Collections" })
-        return out
-    end function
-
     ' The sorts a library of [kind] offers, each a work query's sort field,
     ' as the core's sortsOf lists them.
     function sorts(kind as string) as object

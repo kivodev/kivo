@@ -9,6 +9,14 @@ import "pkg:/source/shared/ui.bs"
 
 sub init()
     m.heading = m.top.FindNode("heading")
+    m.titles = m.top.FindNode("titles")
+    m.collections = m.top.FindNode("collections")
+    KivoUi.styleList(m.titles)
+    KivoUi.styleList(m.collections)
+    KivoUi.actions(m.titles, [{ id: "titles", label: "Titles" }])
+    KivoUi.actions(m.collections, [{ id: "collections", label: "Collections" }])
+    m.titles.ObserveField("itemSelected", "onSection")
+    m.collections.ObserveField("itemSelected", "onSection")
     m.options = m.top.FindNode("options")
     m.status = m.top.FindNode("status")
     m.problem = m.top.FindNode("problem")
@@ -40,7 +48,6 @@ sub init()
     m.sort = "title"
     m.filters = KivoGrid.emptyFilters()
     m.values = {}
-    m.hasCollections = false
     m.top.ObserveField("params", "start")
 end sub
 
@@ -60,7 +67,7 @@ sub focus()
         ' What's played may have changed while another screen showed.
         if m.loaded = true then reload()
     else
-        m.options.SetFocus(true)
+        focusHeader()
     end if
 end sub
 
@@ -85,8 +92,12 @@ sub start()
         end if
     end if
     shape()
-    ' Whether it has collections, for the tab, and what its filters offer.
-    m.tasks.hasCollections = Kivo.send(KivoApi.listLibraryCollections(m.top.params.id, { limit: 1 }), "onHasCollections")
+    ' A restored Collections page already reads its own first page.
+    if m.tab = "collections"
+        showSections()
+    else if m.kind <> KivoApi.LibraryKind.videos
+        m.tasks.hasCollections = Kivo.send(KivoApi.listLibraryCollections(m.top.params.id, { limit: 1 }), "onHasCollections")
+    end if
     for each field in ["genre", "year", "contentRating", "resolution", "dynamicRange"]
         task = Kivo.send(KivoApi.listWorkFieldValues(field, { libraryId: m.top.params.id }), "onValues")
         task.AddFields({ fieldName: field })
@@ -128,10 +139,45 @@ sub onHasCollections(event as object)
     m.tasks.hasCollections = invalid
     response = event.GetData()
     answer = KivoApi.listLibraryCollectionsAnswer(response)
-    if response.code = 200 and answer.items.Count() > 0
-        m.hasCollections = true
-        showSummary()
+    if response.code <> 200 then return
+    if answer.items.Count() > 0 then showSections()
+end sub
+
+sub showSections()
+    m.heading.width = 448
+    m.titles.visible = true
+    m.collections.visible = true
+    m.titles.color = KivoTokens.Color.textMuted
+    m.collections.color = KivoTokens.Color.textMuted
+    current = activeSection()
+    current.color = KivoTokens.Color.accent
+    m.options.visible = (m.tab = "titles")
+end sub
+
+function activeSection() as object
+    if m.tab = "collections" then return m.collections
+    return m.titles
+end function
+
+sub onSection(event as object)
+    chooseSection(event.GetRoSGNode().id)
+end sub
+
+sub chooseSection(id as string)
+    if id = m.tab
+        if m.grid.visible and m.loaded then m.grid.SetFocus(true)
+        return
     end if
+    m.tab = id
+    m.total = invalid
+    remember()
+    shape()
+    showSections()
+    showSummary()
+    KivoStates.clear(m.state)
+    m.grid.content = invalid
+    m.grid.visible = false
+    reload()
 end sub
 
 sub onValues(event as object)
@@ -156,16 +202,12 @@ sub showSummary()
 end sub
 
 sub openOptions()
-    if m.kind = invalid then return
-    items = []
-    for each section in KivoGrid.tabs(m.kind, m.hasCollections)
-        if section.id <> m.tab then items.Push(section)
-    end for
-    if m.tab = "titles"
-        items.Push({ id: "sort", label: "Sort by  ·  " + KivoGrid.sortShort(m.sort) })
-        items.Push({ id: "filter", label: "Filters" })
-        if letterStarts() <> invalid and letterStarts().Count() > 0 then items.Push({ id: "letters", label: "Jump to letter" })
-    end if
+    if m.kind = invalid or m.tab <> "titles" then return
+    items = [
+        { id: "sort", label: "Sort by  ·  " + KivoGrid.sortShort(m.sort) }
+        { id: "filter", label: "Filters" }
+    ]
+    if letterStarts() <> invalid and letterStarts().Count() > 0 then items.Push({ id: "letters", label: "Jump to letter" })
     showMenu("options", "View options", items, "")
 end sub
 
@@ -230,6 +272,13 @@ end sub
 sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
     total = page.items.Count()
     if page.total <> invalid then total = page.total
+    if total = 0 and m.tab = "collections"
+        chooseSection("titles")
+        m.titles.visible = false
+        m.collections.visible = false
+        m.heading.width = 720
+        return
+    end if
     m.letters = page.letters
     if m.sort <> "title" then m.letters = invalid
     m.total = total
@@ -248,7 +297,7 @@ sub lay(page as KivoApi.WorkSummaryPage or KivoApi.CollectionSummaryPage)
             if canFocusGrid() then m.state.callFunc("focus")
         else
             KivoStates.empty(m.state, "Nothing in this library yet.", "")
-            if canFocusGrid() then m.options.SetFocus(true)
+            if canFocusGrid() then focusHeader()
         end if
         return
     end if
@@ -328,17 +377,7 @@ sub onCardMenuClosed()
 end sub
 
 sub chooseOption(id as string)
-    if id = "titles" or id = "collections"
-        closeMenu()
-        m.tab = id
-        m.total = invalid
-        remember()
-        shape()
-        showSummary()
-        m.grid.content = invalid
-        m.grid.visible = false
-        reload()
-    else if id = "sort"
+    if id = "sort"
         showMenu("sort", "Sort by", KivoGrid.sorts(m.kind), m.sort)
     else if id = "filter"
         openFilters()
@@ -518,9 +557,30 @@ sub closeMenu()
     m.options.SetFocus(true)
 end sub
 
+sub focusHeader()
+    if m.titles.visible
+        activeSection().SetFocus(true)
+    else
+        m.options.SetFocus(true)
+    end if
+end sub
+
 function onKeyEvent(key as string, press as boolean) as boolean
     if not press then return false
-    if key = "down" and m.options.IsInFocusChain()
+    if key = "left" and m.options.IsInFocusChain() and m.collections.visible
+        m.collections.SetFocus(true)
+        return true
+    else if key = "left" and m.collections.IsInFocusChain()
+        m.titles.SetFocus(true)
+        return true
+    else if key = "right" and m.titles.IsInFocusChain()
+        m.collections.SetFocus(true)
+        return true
+    else if key = "right" and m.collections.IsInFocusChain() and m.options.visible
+        m.options.SetFocus(true)
+        return true
+    end if
+    if key = "down" and (m.options.IsInFocusChain() or m.titles.IsInFocusChain() or m.collections.IsInFocusChain())
         if m.grid.visible and m.grid.content <> invalid and m.grid.content.GetChildCount() > 0
             m.grid.SetFocus(true)
         else if m.state.visible
@@ -535,7 +595,7 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return true
     end if
     if key = "up" and (m.grid.IsInFocusChain() or m.state.IsInFocusChain())
-        m.options.SetFocus(true)
+        focusHeader()
         return true
     end if
     if key = "options" and not m.menu.visible and not m.cardMenu.visible
