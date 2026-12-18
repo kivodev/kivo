@@ -43,12 +43,15 @@ end sub
 
 ' Searches once typing pauses for about 350 ms, keeping the last results meanwhile.
 sub onText()
+    m.generation = m.generation + 1
     m.global.lastSearch = m.keyboard.text
     m.typing.control = "stop"
     m.typing.control = "start"
 end sub
 
 sub search()
+    m.preview = invalid
+    m.problem.text = ""
     words = m.keyboard.text.Trim()
     m.generation = m.generation + 1
     if words = ""
@@ -56,13 +59,15 @@ sub search()
         KivoStates.empty(m.state, "Type to search every library.", "")
         return
     end if
-    task = Kivo.send(KivoApi.searchCatalog({ q: words, limit: 50 }), "onResults")
-    task.AddFields({ generation: m.generation })
+    requestResults({ q: words, limit: 6 })
+end sub
+
+sub requestResults(query as object)
+    task = Kivo.send(KivoApi.searchCatalog(query), "onResults")
+    task.AddFields({ generation: m.generation, query: query, position: m.rows.rowItemSelected })
     m.task = task
 end sub
 
-' The people who match in a row, then a row of results per kind, then
-' the collections that match; the TV shows no books.
 sub onResults(event as object)
     task = event.GetRoSGNode()
     if task.generation <> m.generation then return
@@ -74,13 +79,42 @@ sub onResults(event as object)
         return
     end if
     if response.code <> 200
+        if task.query.kind <> invalid
+            m.problem.text = "Could not load more. Select the card to retry."
+            return
+        end if
         m.rows.visible = false
         KivoStates.failed(m.state, response)
         return
     end if
-    results = answer
+    m.problem.text = ""
+    if task.query.kind <> invalid
+        appendResults(answer, task.position)
+        return
+    end if
     root = CreateObject("roSGNode", "ContentNode")
-    if results.people.Count() > 0
+    for each section in answer.sections
+        if section.kind <> KivoApi.SearchKind.book
+            shelf = resultShelf(section.kind, answer)
+            if shelf.GetChildCount() > 0
+                if section.hasMore then shelf.AppendChild(KivoContent.seeAll(""))
+                shelf.AddFields({ searchKind: section.kind })
+                root.AppendChild(shelf)
+            end if
+        end if
+    end for
+    if root.GetChildCount() = 0
+        m.rows.visible = false
+        KivoStates.empty(m.state, "No results for “" + task.query.q + "”.", "", [{ id: "clear", label: "Clear search" }])
+        return
+    end if
+    m.words = task.query.q
+    KivoStates.clear(m.state)
+    KivoContent.showRows(m.rows, root)
+end sub
+
+function resultShelf(kind as string, results as KivoApi.SearchResults) as object
+    if kind = KivoApi.SearchKind.person
         credits = []
         for each person in results.people
             caption = KivoUi.plural(person.workCount, "title", "titles")
@@ -88,35 +122,40 @@ sub onResults(event as object)
             if role <> "" then caption = role + " · " + caption
             credits.Push({ personId: person.id, name: person.name, photo: person.photo, caption: caption })
         end for
-        root.AppendChild(KivoContent.people("People", credits))
+        return KivoContent.people("People", credits)
     end if
-    groups = [
-        { kinds: ["movie"], title: "Movies", landscape: false },
-        { kinds: ["series"], title: "Shows", landscape: false },
-        { kinds: ["episode"], title: "Episodes", landscape: true },
-        { kinds: ["video", "extra"], title: "Other videos", landscape: true }
-    ]
-    for each group in groups
-        works = []
-        for each work in results.works
-            for each kind in group.kinds
-                if work.kind = kind then works.Push(work)
-            end for
-        end for
-        if works.Count() > 0
-            root.AppendChild(KivoContent.row(group.title, works, group.landscape, true))
-        end if
+    if kind = KivoApi.SearchKind.collection then return KivoContent.collections("Collections", results.collections)
+    titles = { movie: "Movies", series: "Shows", episode: "Episodes", video: "Other videos" }
+    works = []
+    for each work in results.works
+        if work.kind = kind then works.Push(work)
     end for
-    if results.collections.Count() > 0
-        root.AppendChild(KivoContent.collections("Collections", results.collections))
+    return KivoContent.row(titles[kind], works, kind = KivoApi.SearchKind.episode or kind = KivoApi.SearchKind.video, true)
+end function
+
+' Keep the preview for Back. The next card replaces the paging action.
+sub appendResults(answer as KivoApi.SearchResults, at as object)
+    shelf = m.rows.content.GetChild(at[0])
+    if m.preview = invalid
+        m.preview = m.rows.content
+        m.previewAt = at
+        shelf = shelf.Clone(true)
     end if
-    if root.GetChildCount() = 0
-        m.rows.visible = false
-        KivoStates.empty(m.state, "No results for “" + m.keyboard.text.Trim() + "”.", "", [{ id: "clear", label: "Clear search" }])
-        return
+    shelf.RemoveChildIndex(shelf.GetChildCount() - 1)
+    page = resultShelf(shelf.searchKind, answer)
+    for i = 0 to page.GetChildCount() - 1
+        shelf.AppendChild(page.GetChild(i).Clone(true))
+    end for
+    if answer.sections.Count() > 0 and answer.sections[0].hasMore
+        more = KivoContent.seeAll("")
+        more.title = "More"
+        shelf.AppendChild(more)
     end if
-    KivoStates.clear(m.state)
-    KivoContent.showRows(m.rows, root)
+    root = CreateObject("roSGNode", "ContentNode")
+    root.AppendChild(shelf)
+    index = at[1]
+    if index >= shelf.GetChildCount() then index = shelf.GetChildCount() - 1
+    KivoContent.showRows(m.rows, root, [0, index])
 end sub
 
 sub onState()
@@ -133,8 +172,16 @@ end sub
 
 sub onCard()
     at = m.rows.rowItemSelected
+    shelf = m.rows.content.GetChild(at[0])
+    card = shelf.GetChild(at[1])
+    if card.dashed = true
+        if m.task = invalid and m.words = m.keyboard.text.Trim()
+            requestResults({ q: m.words, kind: shelf.searchKind, offset: at[1], limit: 40 })
+        end if
+        return
+    end if
     m.wasInRows = true
-    m.top.navigate = KivoContent.target(m.rows.content.GetChild(at[0]).GetChild(at[1]))
+    m.top.navigate = KivoContent.target(card)
 end sub
 
 sub onMenuNavigate()
@@ -156,6 +203,14 @@ function onKeyEvent(key as string, press as boolean) as boolean
         return KivoContent.playFocused(m.top, m.rows)
     end if
     if not press then return false
+    if key = "back" and m.preview <> invalid and not m.menu.visible
+        m.generation = m.generation + 1
+        m.task = invalid
+        m.problem.text = ""
+        KivoContent.showRows(m.rows, m.preview, m.previewAt)
+        m.preview = invalid
+        return true
+    end if
     if key = "options" and m.rows.IsInFocusChain() and not m.menu.visible
         at = m.rows.rowItemFocused
         card = m.rows.content.GetChild(at[0]).GetChild(at[1])

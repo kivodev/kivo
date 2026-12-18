@@ -845,7 +845,7 @@ namespace KivoApi
     end function
 
     ' Search the catalog: GET /api/v1/search.
-    ' Query: q, limit.
+    ' Query: q, kind, offset, limit.
     function searchCatalog(query = invalid as KivoApi.SearchCatalogQuery) as KivoApi.Request
         return { method: "GET", path: "/api/v1/search", query: query, body: invalid, contentType: invalid, auth: true }
     end function

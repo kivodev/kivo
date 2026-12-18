@@ -225,6 +225,16 @@ namespace KivoApi
         folder = "folder"
     end enum
 
+    enum SearchKind
+        movie = "movie"
+        series = "series"
+        person = "person"
+        collection = "collection"
+        book = "book"
+        video = "video"
+        episode = "episode"
+    end enum
+
     enum ExternalProvider
         tmdb = "tmdb"
         tvdb = "tvdb"
@@ -1681,6 +1691,8 @@ namespace KivoApi
 
     interface SearchCatalogQuery
         q as string
+        optional kind as KivoApi.SearchKind
+        optional offset as integer
         optional limit as integer
     end interface
 
@@ -1689,9 +1701,15 @@ namespace KivoApi
     end interface
 
     interface SearchResults
+        sections as KivoApi.SearchSection[]
         works as KivoApi.WorkSummary[]
         people as KivoApi.PersonSummary[]
         collections as KivoApi.CollectionSummary[]
+    end interface
+
+    interface SearchSection
+        kind as KivoApi.SearchKind
+        hasMore as boolean
     end interface
 
     interface SeasonInfo

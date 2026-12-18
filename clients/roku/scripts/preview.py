@@ -53,7 +53,9 @@ responses = {
                          photo=cards[0]['images'].get('poster'),
                          overview='\n\n'.join(f'Chapter {n}. ' + film['overview'] for n in range(1, 12))),
     'collections/set': dict(name='The coastal collection', images=film['images'], items=cards),
-    'search': dict(works=cards, people=[], collections=[]),
+    'search': dict(works=cards[:6], people=[dict(id='actor', name='Nico Reid', role='actor', workCount=12)],
+                   collections=[], sections=[dict(kind='person', hasMore=False), dict(kind='movie', hasMore=True)]),
+    'search-more': dict(works=cards[6:], people=[], collections=[], sections=[dict(kind='movie', hasMore=False)]),
     'lists/watchlist': dict(id='watchlist', name='Watchlist', kind='manual'),
     'lists/watchlist/works': dict(items=cards, total=len(cards)),
     'device-codes': dict(code='ABC123', secret='sample', pollIntervalSeconds=300, linkUrl='https://example.invalid/link'),
@@ -105,6 +107,7 @@ end sub
 
 sub work()
     path = m.top.request.path.Mid(8)
+    if path = "search" and m.top.request.query.kind = "movie" then path = "search-more"
     body = ParseJson(ReadAsciiFile("pkg:/preview.json"))[path]
     if body = invalid then body = { items: [] }
     code = 200
