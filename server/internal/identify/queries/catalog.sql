@@ -1,5 +1,7 @@
--- Reads of catalog's tables, and writes of media_file.identified, which
--- identify owns.
+-- Reads of catalog's tables, and writes of media_file.identified. identify
+-- sets it once a file's folder is identified. Catalog clears it when a
+-- file's version changes under it: a file left in no version, a part of a
+-- version that lost a file, or a gone file back in no version.
 
 -- name: FolderFiles :many
 -- The present files under a directory of a library folder, as a range of paths: '0'

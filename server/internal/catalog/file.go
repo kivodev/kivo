@@ -70,8 +70,9 @@ type FileRef struct {
 // UpsertFiles records what a scan saw under a folder. A new file, or a file
 // whose size or modification time changed, gets a new generation and comes
 // back Changed so it is probed. A gone file seen again at its path becomes
-// present again. UpsertFiles returns ErrNotFound for a folder that is being
-// removed or whose library is being deleted.
+// present again, and is identified again if it is in no version, so it
+// rejoins its folder's. UpsertFiles returns ErrNotFound for a folder that is
+// being removed or whose library is being deleted.
 func (c *Catalog) UpsertFiles(ctx context.Context, tx *store.Tx, folder id.ID, obs []FileObservation) ([]FileState, error) {
 	q := dbq.New(tx)
 	if active, err := q.FolderActive(ctx, folder); err != nil || active == 0 {
@@ -107,6 +108,9 @@ func (c *Catalog) UpsertFiles(ctx context.Context, tx *store.Tx, folder id.ID, o
 		}
 		out = append(out, FileState{ID: cur.ID, RelPath: o.RelPath, Generation: gen, Changed: changed})
 	}
+	if err := q.ReleaseFiles(ctx, id.Set(returned...)); err != nil {
+		return nil, err
+	}
 	if err := c.refreshFiles(ctx, tx, returned); err != nil {
 		return nil, err
 	}
@@ -117,7 +121,8 @@ func (c *Catalog) UpsertFiles(ctx context.Context, tx *store.Tx, folder id.ID, o
 // stay until deleted, so a file that moved or comes back keeps everything
 // attached to it. A file is marked only while it's still present at the
 // path it was missing from. A file that a probe has meanwhile moved to its
-// new path stays present.
+// new path stays present. The present parts of a gone file's version are
+// identified again, so the version is grouped anew from them.
 func (c *Catalog) MarkGone(ctx context.Context, tx *store.Tx, folder id.ID, files []FileRef) error {
 	q := dbq.New(tx)
 	now := sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}
@@ -131,10 +136,14 @@ func (c *Catalog) MarkGone(ctx context.Context, tx *store.Tx, folder id.ID, file
 			gone = append(gone, f.ID)
 		}
 	}
+	if err := q.ReleasePartsBeside(ctx, id.Set(gone...)); err != nil {
+		return err
+	}
 	return c.refreshFiles(ctx, tx, gone)
 }
 
 // DeleteFiles deletes files for good, with every version they're part of.
+// Those versions' present files are identified again, to be grouped anew.
 // The works stay until DeleteEmptyWorks finds them with nothing left.
 func (c *Catalog) DeleteFiles(ctx context.Context, tx *store.Tx, files []id.ID) error {
 	if len(files) == 0 {
@@ -145,10 +154,14 @@ func (c *Catalog) DeleteFiles(ctx context.Context, tx *store.Tx, files []id.ID) 
 	if err != nil {
 		return err
 	}
-	if err := deleteVersions(ctx, q, versions); err != nil {
+	detached, err := deleteVersions(ctx, q, versions)
+	if err != nil {
 		return err
 	}
 	if err := q.DeleteFiles(ctx, id.Set(files...)); err != nil {
+		return err
+	}
+	if err := q.ReleaseFiles(ctx, id.Set(detached...)); err != nil {
 		return err
 	}
 	return c.refreshLibraries(ctx, tx, works)

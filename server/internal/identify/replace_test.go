@@ -46,8 +46,8 @@ func (b books) put(asin string, rels ...string) []id.ID {
 	return files
 }
 
-// remove takes files off disk. With gone set, it also marks them gone, as
-// a scan does at the end of its run.
+// remove takes files off disk. With gone set, it also marks them gone and
+// identifies what that sends back, as a scan does at the end of its run.
 func (b books) remove(gone bool, files ...id.ID) {
 	b.t.Helper()
 	for _, f := range files {
@@ -59,6 +59,9 @@ func (b books) remove(gone bool, files ...id.ID) {
 	}
 	if gone {
 		b.b.Write(func(ctx context.Context, tx *store.Tx) error { return b.b.MarkGone(ctx, tx, files...) })
+		if err := b.identify(ctx); err != nil {
+			b.t.Fatal(err)
+		}
 	}
 }
 
@@ -76,13 +79,16 @@ func (b books) edited(file id.ID, asin string) (work, user id.ID) {
 	return work, user
 }
 
-// kept checks that file is a version of work, and that work kept its
-// edits, its ASIN and the user's position.
+// kept checks that file is a version of work that shows in its library,
+// and that work kept its edits, its ASIN and the user's position.
 func (b books) kept(file, work, user id.ID, asin string) {
 	b.t.Helper()
 	got := b.workOf(file)
 	if len(got) != 1 || got[0].ID != work {
 		b.t.Fatalf("the new files are on %v, want the book they replace, %v\n%s", got, work, b.dump())
+	}
+	if shown, err := b.b.Catalog.VersionsOf(ctx, work); err != nil || len(shown) != 1 {
+		b.t.Errorf("the book shows versions %v (%v), want one\n%s", shown, err, b.dump())
 	}
 	w := got[0]
 	if w.Title != "Project Hail Mary (edited)" || !slices.Contains(w.LockedFields, catalog.FieldTitle) {

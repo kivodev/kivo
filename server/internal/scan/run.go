@@ -215,7 +215,7 @@ func (r *run) finish(ctx context.Context) error {
 		return err
 	}
 	if r.full {
-		if err := r.reidentifyUnmatched(ctx); err != nil {
+		if err := r.reidentifyUnsettled(ctx); err != nil {
 			return err
 		}
 	}
@@ -233,16 +233,17 @@ func (r *run) finish(ctx context.Context) error {
 	})
 }
 
-// reidentifyUnmatched sends the folder's unmatched videos back to be
-// identified. That way a later full walk finds a movie or series the provider
-// didn't list at first.
-func (r *run) reidentifyUnmatched(ctx context.Context) error {
-	unmatched, err := r.s.q.UnmatchedFiles(ctx, r.folder.ID)
+// reidentifyUnsettled sends back to be identified the folder's files that
+// identifying again may place otherwise: unmatched videos, so a later full
+// walk finds a movie or series the provider didn't list at first, parts of
+// a version with a part gone, and files in no version.
+func (r *run) reidentifyUnsettled(ctx context.Context) error {
+	unsettled, err := r.s.q.UnsettledFiles(ctx, r.folder.ID)
 	if err != nil {
 		return err
 	}
-	files := make([]id.ID, len(unmatched))
-	for i, f := range unmatched {
+	files := make([]id.ID, len(unsettled))
+	for i, f := range unsettled {
 		files[i] = f.ID
 	}
 	return store.Batches(ctx, r.s.db, files, func(ctx context.Context, tx *store.Tx, batch []id.ID) error {

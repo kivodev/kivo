@@ -69,6 +69,15 @@ SELECT id FROM work WHERE (kind = 'season' AND number IS NULL) OR (kind = 'episo
 SELECT e.id FROM work e JOIN work s ON s.id = e.parent_id
 WHERE e.kind = 'episode' AND e.parent_number IS NOT s.number;
 
+-- name: SettledVersionsWithGoneParts :many
+-- A version is grouped from the files present, so once its present parts
+-- are identified at their generation it has no gone part.
+SELECT DISTINCT g.version_id FROM media_file g
+WHERE g.status = 'gone' AND g.version_id IS NOT NULL
+  AND EXISTS (SELECT 1 FROM media_file p WHERE p.version_id = g.version_id AND p.status = 'present')
+  AND NOT EXISTS (SELECT 1 FROM media_file p WHERE p.version_id = g.version_id AND p.status = 'present'
+    AND p.identified IS NOT p.generation);
+
 -- name: ExpectedWorkLibraries :many
 WITH RECURSIVE avail (work_id, added_at) AS (
   SELECT vw.work_id, d.added_at FROM media_version_work vw

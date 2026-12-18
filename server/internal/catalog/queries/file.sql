@@ -19,6 +19,20 @@ RETURNING generation;
 UPDATE media_file SET status = 'gone', gone_at = @now
 WHERE id = @id AND folder_id = @folder_id AND rel_path = @rel_path AND status = 'present';
 
+-- name: ReleaseFiles :exec
+-- Present files left in no version are identified again, which groups them
+-- anew.
+UPDATE media_file SET identified = NULL
+WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids))
+  AND status = 'present' AND version_id IS NULL;
+
+-- name: ReleasePartsBeside :exec
+-- The present parts of the versions of files gone are identified again, so
+-- their versions are grouped anew from the files still there.
+UPDATE media_file SET identified = NULL
+WHERE status = 'present' AND version_id IN (SELECT g.version_id FROM media_file g
+  WHERE g.id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids)));
+
 -- name: FileGeneration :one
 SELECT generation FROM media_file WHERE id = @id;
 

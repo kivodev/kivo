@@ -46,14 +46,33 @@ func (q *Queries) Ancestors(ctx context.Context, ids string) ([]id.ID, error) {
 	return items, nil
 }
 
-const clearParts = `-- name: ClearParts :exec
+const clearParts = `-- name: ClearParts :many
 UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+RETURNING id
 `
 
 // Files leave their versions before the versions are deleted.
-func (q *Queries) ClearParts(ctx context.Context, ids string) error {
-	_, err := q.db.ExecContext(ctx, clearParts, ids)
-	return err
+func (q *Queries) ClearParts(ctx context.Context, ids string) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, clearParts, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []id.ID
+	for rows.Next() {
+		var id id.ID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const clearWorkLibrary = `-- name: ClearWorkLibrary :one

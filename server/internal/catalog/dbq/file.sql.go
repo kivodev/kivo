@@ -774,6 +774,32 @@ func (q *Queries) PutSubtitleFile(ctx context.Context, arg PutSubtitleFileParams
 	return id, err
 }
 
+const releaseFiles = `-- name: ReleaseFiles :exec
+UPDATE media_file SET identified = NULL
+WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+  AND status = 'present' AND version_id IS NULL
+`
+
+// Present files left in no version are identified again, which groups them
+// anew.
+func (q *Queries) ReleaseFiles(ctx context.Context, ids string) error {
+	_, err := q.db.ExecContext(ctx, releaseFiles, ids)
+	return err
+}
+
+const releasePartsBeside = `-- name: ReleasePartsBeside :exec
+UPDATE media_file SET identified = NULL
+WHERE status = 'present' AND version_id IN (SELECT g.version_id FROM media_file g
+  WHERE g.id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids)))
+`
+
+// The present parts of the versions of files gone are identified again, so
+// their versions are grouped anew from the files still there.
+func (q *Queries) ReleasePartsBeside(ctx context.Context, ids string) error {
+	_, err := q.db.ExecContext(ctx, releasePartsBeside, ids)
+	return err
+}
+
 const setProbe = `-- name: SetProbe :execrows
 UPDATE media_file SET container = ?1, duration_ms = ?2, bitrate = ?3,
   start_ms = ?4, edge_hash = ?5, os_hash = ?6, tags = ?7

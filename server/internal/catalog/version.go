@@ -76,9 +76,10 @@ type Move struct {
 
 // PutVersion makes files into one version covering works. If the parts
 // already form exactly one version, that version's works are replaced.
-// Otherwise any version they belonged to is dissolved, leaving its other
-// files to be grouped again, and a new version is made. A work that had no
-// version gets a new added time, so it counts as recently added again.
+// Otherwise any version they belonged to is dissolved, and a new version is
+// made. Its other present files are identified again, to be grouped anew. A
+// work that had no version gets a new added time, so it counts as recently
+// added again.
 func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) {
 	if len(in.Parts) == 0 || len(in.Works) == 0 || hasDuplicates(in.Parts) || hasDuplicates(in.Works) {
 		return id.ID{}, fmt.Errorf("%w: a version needs distinct parts and works", ErrInvalid)
@@ -122,7 +123,8 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 			return id.ID{}, err
 		}
 	} else {
-		if err := deleteVersions(ctx, q, old); err != nil {
+		detached, err := deleteVersions(ctx, q, old)
+		if err != nil {
 			return id.ID{}, err
 		}
 		v = id.New()
@@ -134,6 +136,9 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 			if err != nil {
 				return id.ID{}, err
 			}
+		}
+		if err := q.ReleaseFiles(ctx, id.Set(detached...)); err != nil {
+			return id.ID{}, err
 		}
 	}
 	if err := setWorks(ctx, q, v, in.Works); err != nil {
@@ -191,15 +196,18 @@ func readd(ctx context.Context, q *dbq.Queries, works []id.ID) error {
 	return q.SetAddedAt(ctx, dbq.SetAddedAtParams{AddedAt: time.Now().UnixMilli(), Ids: id.Set(none...)})
 }
 
-// deleteVersions detaches the versions' files and then deletes the versions.
-func deleteVersions(ctx context.Context, q *dbq.Queries, versions []id.ID) error {
+// deleteVersions detaches the versions' files and then deletes the
+// versions. It returns the files it detached, for the caller to release
+// those left in no version once it is done (ReleaseFiles).
+func deleteVersions(ctx context.Context, q *dbq.Queries, versions []id.ID) ([]id.ID, error) {
 	if len(versions) == 0 {
-		return nil
+		return nil, nil
 	}
-	if err := q.ClearParts(ctx, id.Set(versions...)); err != nil {
-		return err
+	detached, err := q.ClearParts(ctx, id.Set(versions...))
+	if err != nil {
+		return nil, err
 	}
-	return q.DeleteVersions(ctx, id.Set(versions...))
+	return detached, q.DeleteVersions(ctx, id.Set(versions...))
 }
 
 func setWorks(ctx context.Context, q *dbq.Queries, v id.ID, works []id.ID) error {

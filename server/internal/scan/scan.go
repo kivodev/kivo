@@ -307,9 +307,10 @@ func (s *Scanner) retry(ctx context.Context, files ...id.ID) ([]id.ID, error) {
 const pruneAfter = 30 * 24 * time.Hour
 
 // pruneGone deletes files gone for 30 days, with their versions. Then it
-// deletes the works left with nothing: no version, no watch state and no
-// play history. It works a batch at a time. If interrupted, it carries on
-// from what's left when it next runs.
+// deletes the works left with no version and no child, and their watch
+// state and play history with them (issue #390 is to keep that history).
+// It works a batch at a time. If interrupted, it carries on from what's
+// left when it next runs.
 func (s *Scanner) pruneGone(ctx context.Context) error {
 	before := time.Now().Add(-pruneAfter)
 	files, err := s.db.Drain(ctx, func(ctx context.Context, tx *store.Tx) (int64, error) {

@@ -10,9 +10,10 @@ SELECT edition FROM media_version WHERE id = @id;
 -- name: SetPart :exec
 UPDATE media_file SET version_id = @version_id, part = @part WHERE id = @file_id;
 
--- name: ClearParts :exec
+-- name: ClearParts :many
 -- Files leave their versions before the versions are deleted.
-UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));
+UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids))
+RETURNING id;
 
 -- name: InsertVersionWork :exec
 INSERT INTO media_version_work (version_id, work_id, ord) VALUES (@version_id, @work_id, @ord);

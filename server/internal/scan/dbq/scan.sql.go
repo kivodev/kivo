@@ -358,44 +358,6 @@ func (q *Queries) SetProbed(ctx context.Context, arg SetProbedParams) error {
 	return err
 }
 
-const unmatchedFiles = `-- name: UnmatchedFiles :many
-SELECT DISTINCT f.id, f.rel_path
-FROM media_file f
-JOIN media_version_work vw ON vw.version_id = f.version_id
-JOIN work w ON w.id = vw.work_id
-WHERE f.folder_id = ?1 AND f.status = 'present' AND w.provisional
-ORDER BY f.rel_path
-`
-
-type UnmatchedFilesRow struct {
-	ID      id.ID
-	RelPath string
-}
-
-// The folder's present files whose version is on a provisional work.
-func (q *Queries) UnmatchedFiles(ctx context.Context, folderID id.ID) ([]UnmatchedFilesRow, error) {
-	rows, err := q.db.QueryContext(ctx, unmatchedFiles, folderID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []UnmatchedFilesRow
-	for rows.Next() {
-		var i UnmatchedFilesRow
-		if err := rows.Scan(&i.ID, &i.RelPath); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const unprobed = `-- name: Unprobed :many
 SELECT f.id FROM media_file f JOIN library_folder r ON r.id = f.folder_id
 WHERE r.library_id = ?1 AND r.removing_at IS NULL AND f.status = 'present' AND f.probed IS NOT f.generation
@@ -416,6 +378,48 @@ func (q *Queries) Unprobed(ctx context.Context, libraryID id.ID) ([]id.ID, error
 			return nil, err
 		}
 		items = append(items, id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const unsettledFiles = `-- name: UnsettledFiles :many
+SELECT f.id, f.rel_path
+FROM media_file f
+WHERE f.folder_id = ?1 AND f.status = 'present' AND (
+  EXISTS (SELECT 1 FROM media_version_work vw JOIN work w ON w.id = vw.work_id
+    WHERE vw.version_id = f.version_id AND w.provisional)
+  OR EXISTS (SELECT 1 FROM media_file g WHERE g.version_id = f.version_id AND g.status = 'gone')
+  OR (f.version_id IS NULL AND f.probed = f.generation AND f.probe_error IS NULL))
+ORDER BY f.rel_path
+`
+
+type UnsettledFilesRow struct {
+	ID      id.ID
+	RelPath string
+}
+
+// The folder's present files that may be grouped or matched otherwise: those
+// whose version is on a provisional work or has a gone part, and those
+// probed but in no version.
+func (q *Queries) UnsettledFiles(ctx context.Context, folderID id.ID) ([]UnsettledFilesRow, error) {
+	rows, err := q.db.QueryContext(ctx, unsettledFiles, folderID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnsettledFilesRow
+	for rows.Next() {
+		var i UnsettledFilesRow
+		if err := rows.Scan(&i.ID, &i.RelPath); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
