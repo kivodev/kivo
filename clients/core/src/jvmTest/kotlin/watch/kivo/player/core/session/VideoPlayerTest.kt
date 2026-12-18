@@ -151,6 +151,27 @@ private suspend fun VideoPlayer.end(engine: FakeEngine): PlayerExit? {
 
 class VideoPlayerTest {
     @Test
+    fun audioTestsPinOriginalQualityAndOnlyDisableDirectPlayForTheStreamControl() = runTest {
+        val p = Players(this, works = listOf(movie))
+        val engine = FakeEngine()
+        val player = p.session().playback.videoPlayer(engine, PlayChoice("m1"), hideControlsAfterMs = 3_000).playing(engine)
+        for (direct in listOf(true, false)) {
+            val request = player.request(PlayChoice("m1", "v1", "a1", testDirectPlay = direct))
+            assertEquals("v1", request.versionId)
+            assertEquals("a1", request.audioTrackId)
+            assertEquals("off", request.subtitleTrackId)
+            assertEquals(0L, request.positionMs)
+            assertFalse(request.dialogueBoost)
+            val settings = checkNotNull(request.settings())
+            assertEquals(direct, settings.directPlay)
+            assertEquals("original", settings.localQuality?.mode)
+            assertEquals("original", settings.remoteQuality?.mode)
+        }
+        assertNull(player.request(PlayChoice("m1")).settings()?.directPlay)
+        player.dispose()
+    }
+
+    @Test
     fun aChoiceWithoutADownloadPlaysTheServersStream() = runTest {
         val p = Players(this, works = listOf(movie))
         val engine = FakeEngine()

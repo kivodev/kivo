@@ -130,7 +130,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
         controller.player = playback.engine.player
         controller.allowsPictureInPicturePlayback = false
         // The subtitles are the transport bar's Subtitles menu's, which the core's player shows.
-        controller.allowedSubtitleOptionLanguages = []
+        if playback.engine.test?.mode != .native { controller.allowedSubtitleOptionLanguages = [] }
         controller.delegate = context.coordinator
         context.coordinator.attach(to: controller, playback: playback)
         return UIViewController()
@@ -234,6 +234,7 @@ private struct SystemPlayer: UIViewControllerRepresentable {
             controller.customInfoViewControllers = [info]
             following = Task { [weak self] in await self?.follow() }
             ending = Task { [weak self] in await self?.followEnd() }
+            guard engine.test?.mode != .native else { return }
             // The system's own Audio menu lists a file's audio tracks too: one chosen there plays through the core's player.
             selection = NotificationCenter.default.addObserver(forName: AVPlayerItem.mediaSelectionDidChangeNotification, object: nil, queue: .main) { [weak self] note in
                 MainActor.assumeIsolated {
@@ -346,6 +347,12 @@ private struct SystemPlayer: UIViewControllerRepresentable {
                 }
             }
             var items: [UIMenuElement] = []
+            if let run = playback.engine.test {
+                items.append(UIAction(title: "Mark silence", image: UIImage(systemName: "flag.fill")) { _ in
+                    run.sample("MARK-silence")
+                })
+                return items
+            }
             if !menus.audio.isEmpty || menus.boost != nil {
                 var audio = choices(menus.audio) { playback.chooseAudio($0) }
                 if let boost = menus.boost {
@@ -408,6 +415,13 @@ private struct PlayerOverlay: View {
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
             Color.clear
+            if let run = playback.engine.test, let play = playback.play {
+                Text("\(run.mode.rawValue.prefix(1))   \(AudioTest.delivery(play))   \(playback.positionMs / 1000)s")
+                    .font(.caption.monospacedDigit()).foregroundStyle(.white)
+                    .padding(12).background(.black.opacity(0.8), in: Capsule())
+                    .padding(60).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .allowsHitTesting(false)
+            }
             if playback.play == nil, playback.state?.failure == nil {
                 ProgressView()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

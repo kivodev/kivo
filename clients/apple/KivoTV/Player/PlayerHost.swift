@@ -19,7 +19,7 @@ final class PlayerHost {
 
     /// Opens the player on [choice], replacing anything playing, from its
     /// resume position, or from the start with [fromStart].
-    func play(_ choice: PlayChoice, fromStart: Bool = false) {
+    func play(_ choice: PlayChoice, fromStart: Bool = false, test: AudioTest? = nil) {
         playback?.close()
         let app = server.app
         let playback = VideoPlayback(
@@ -37,6 +37,7 @@ final class PlayerHost {
                 self.server.navigation.push(.work(WorkRoute(id: seriesId, kind: .series)))
             }
         }
+        playback.engine.configureTest(test)
         playback.start(choice, at: fromStart ? 0 : nil, downloadId: nil)
         self.playback = playback
         shown = true

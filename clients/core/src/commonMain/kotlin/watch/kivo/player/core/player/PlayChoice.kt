@@ -16,4 +16,6 @@ constructor(
     val audioTrackId: String? = null,
     /** A subtitle track's ID, or `off`. */
     val subtitleTrackId: String? = null,
+    /** #374 only. A diagnostic run pins quality to Original and requests file or stream. */
+    val testDirectPlay: Boolean? = null,
 )

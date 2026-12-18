@@ -104,7 +104,11 @@ final class VideoPlayback {
         // Playback audio, so the video plays with the silent switch on and
         // Picture in Picture and AirPlay are allowed. Set on every play, as
         // the system can reset it.
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.playback, mode: engine.test?.mode == .session ? .default : .moviePlayback)
+        } catch {
+            engine.test?.log("audioSessionError=\((error as NSError).code)")
+        }
         let player = session.playback.videoPlayer(
             engine: engine,
             choice: choice,

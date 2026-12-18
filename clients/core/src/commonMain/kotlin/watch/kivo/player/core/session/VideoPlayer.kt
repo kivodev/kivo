@@ -260,6 +260,18 @@ class VideoPlayer internal constructor(
 
     /** The play [start] starts. A null [positionMs] starts at the resume position, 0 at the start. */
     internal suspend fun request(choice: PlayChoice, positionMs: Long? = null): PlayRequest {
+        if (online && choice.testDirectPlay != null) {
+            return PlayRequest(
+                workId = choice.workId,
+                versionId = choice.versionId,
+                audioTrackId = choice.audioTrackId,
+                subtitleTrackId = SUBTITLES_OFF,
+                positionMs = 0,
+                localQuality = Quality.Original.request(),
+                remoteQuality = Quality.Original.request(),
+                directPlay = choice.testDirectPlay,
+            )
+        }
         val settings = if (online) session.playback.playSettings() else core.settingsNow()
         val auto = settings.localQuality == Quality.Auto || settings.remoteQuality == Quality.Auto
         val bandwidthBps = if (online && auto) core.bandwidth.forAuto(session.connection) else null

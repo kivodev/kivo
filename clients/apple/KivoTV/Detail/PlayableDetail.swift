@@ -96,6 +96,21 @@ struct PlayableDetail: View {
                     Label(resume ?? String(localized: "Play"), systemImage: Symbols.play)
                 }
                 .focused($playFocused)
+                #if DEBUG
+                Menu("Audio test") {
+                    ForEach(AudioTest.allCases, id: \.self) { mode in
+                        Button(mode.rawValue) {
+                            let choice = PlayChoice(
+                                workId: work.id, versionId: version?.id, audioTrackId: page.choice.audioTrackId,
+                                subtitleTrackId: SUBTITLES_OFF, testDirectPlay: KotlinBoolean(value: mode != .stream)
+                            )
+                            server.player.play(choice, fromStart: true, test: mode)
+                        }
+                    }
+                }
+                .accessibilityLabel("Audio test")
+                .accessibilityIdentifier("audio-test")
+                #endif
                 if resume != nil {
                     Button {
                         play(fromStart: true)

@@ -10,12 +10,18 @@ import KivoCore
 /// URLs are its files here. It reports on the main thread, the controller's.
 final class AVPlayerEngine: NSObject, PlayerEngine {
     let player = AVPlayer()
+    private(set) var test: AudioTestRun?
+
+    func configureTest(_ mode: AudioTest?) {
+        test = mode.map { AudioTestRun($0, player: player) }
+        player.appliesMediaSelectionCriteriaAutomatically = mode == .native
+    }
     var subtitleStyle: SubtitleStyle {
         didSet { player.currentItem?.textStyleRules = textStyleRules }
     }
     /// The title Now Playing shows, on every item the engine loads.
     var metadata: [AVMetadataItem] = [] {
-        didSet { player.currentItem?.externalMetadata = metadata }
+        didSet { if test?.mode != .native { player.currentItem?.externalMetadata = metadata } }
     }
     /// How a speed other than 1 keeps the pitch, on every item the engine loads; the book player's is for speech at up to 3×.
     var pitchAlgorithm: AVAudioTimePitchAlgorithm = .timeDomain
@@ -96,7 +102,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     func load(play: PlayStarted, events: any PlayerEngineEvents) {
         reset()
         self.events = events
-        let start = Int64(play.startMs)
+        test?.load(play)
+        let start = test?.mode == .offset ? 60_000 : Int64(play.startMs)
         if play.delivery == .stream {
             parts = [mediaURL(play.url)]
             open(part: 0, offsetMs: start, play: false)
@@ -110,6 +117,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     func unload() {
+        test?.sample("end")
+        test = nil
         reset()
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -132,6 +141,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
             pendingStart?.resume = true
             return
         }
+        test?.sample("play")
         player.play()
     }
 
@@ -186,10 +196,13 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         // Replace the item at rest so it cannot play from zero before the initial seek.
         player.pause()
         let item = AVPlayerItem(url: parts[index])
-        item.preferredForwardBufferDuration = Self.forwardBufferSeconds
-        item.textStyleRules = textStyleRules
-        item.externalMetadata = metadata
-        item.audioTimePitchAlgorithm = pitchAlgorithm
+        if test?.mode != .native {
+            item.preferredForwardBufferDuration = Self.forwardBufferSeconds
+            item.textStyleRules = textStyleRules
+            item.externalMetadata = metadata
+            item.audioTimePitchAlgorithm = pitchAlgorithm
+        }
+        test?.watch(item)
         itemObservation = item.observe(\.status, options: [.new]) { [weak self] item, _ in
             DispatchQueue.main.async { self?.statusChanged(item) }
         }
@@ -218,8 +231,18 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         switch item.status {
         case .readyToPlay:
             itemObservation = nil
-            selectSubtitle(in: item)
-            selectAudio(in: item)
+            if test?.mode == .prepare {
+                selectSubtitle(in: item)
+                selectAudio(in: item) { [weak self, weak item] in
+                    guard let self, let item, item === self.player.currentItem, self.pendingStart != nil else { return }
+                    self.finishPositioning()
+                }
+                return
+            }
+            if test?.mode != .native {
+                selectSubtitle(in: item)
+                selectAudio(in: item)
+            }
             if pendingStart.offsetMs > 0 {
                 seek(item, to: pendingStart.offsetMs)
             } else {
@@ -267,6 +290,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     private func timeControlChanged(_ status: AVPlayer.TimeControlStatus) {
+        test?.sample("timeControl=\(status.rawValue)")
         guard reportedReady, pendingStart == nil, let events else { return }
         switch status {
         case .playing:
@@ -343,6 +367,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     /// playlist lists them in the same order, since AVPlayer doesn't say a
     /// rendition's ID; a text track of the file by its stream index; or none.
     private func selectSubtitle(in item: AVPlayerItem) {
+        guard test?.mode != .native else { return }
         Task { @MainActor [weak self] in
             let wanted = self?.subtitle
             guard let group = try? await item.asset.loadMediaSelectionGroup(for: .legible) else { return }
@@ -368,8 +393,10 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     /// index: that option of the file's audio alternatives, or where its
     /// audio tracks aren't alternatives, which AVPlayer would play together,
     /// that track alone.
-    private func selectAudio(in item: AVPlayerItem) {
+    private func selectAudio(in item: AVPlayerItem, completion: (() -> Void)? = nil) {
+        guard test?.mode != .native else { return }
         Task { @MainActor [weak self] in
+            defer { completion?() }
             guard let index = self?.audioIndex else { return }
             let group = try? await item.asset.loadMediaSelectionGroup(for: .audible)
             var option: AVMediaSelectionOption?
@@ -377,11 +404,24 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
             let tracks = (try? await item.asset.load(.tracks)) ?? []
             guard let self, item === self.player.currentItem, self.audioIndex == index else { return }
             if let group, let option {
+                if let test = self.test {
+                    let same = item.currentMediaSelection.selectedMediaOption(in: group) == option
+                    let skip = same && test.mode == .skip
+                    test.sample("selectAudio same=\(same) skip=\(skip)")
+                    if skip { return }
+                }
                 item.select(option, in: group)
             } else if tracks.indices.contains(index) {
                 let chosen = tracks[index].trackID
                 for track in item.tracks where track.assetTrack?.mediaType == .audio {
-                    track.isEnabled = track.assetTrack?.trackID == chosen
+                    let enable = track.assetTrack?.trackID == chosen
+                    if let test = self.test {
+                        let same = track.isEnabled == enable
+                        let skip = same && test.mode == .skip
+                        test.sample("enableAudio same=\(same) skip=\(skip)")
+                        if skip { continue }
+                    }
+                    track.isEnabled = enable
                 }
             }
         }

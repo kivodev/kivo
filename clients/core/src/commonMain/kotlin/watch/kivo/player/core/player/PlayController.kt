@@ -563,10 +563,12 @@ internal data class PlayRequest(
     val positionMs: Long? = null,
     /** Whether to boost dialogue: this device's setting, or the switch in the player. */
     val dialogueBoost: Boolean = false,
+    val directPlay: Boolean? = null,
 ) {
     /** The settings the play request carries: the qualities, when there are any. */
     fun settings(): PlaybackSettings? =
-        if (localQuality == null && remoteQuality == null) null else PlaybackSettings(localQuality = localQuality, remoteQuality = remoteQuality)
+        if (localQuality == null && remoteQuality == null && directPlay == null) null
+        else PlaybackSettings(localQuality = localQuality, remoteQuality = remoteQuality, directPlay = directPlay)
 }
 
 private fun isGone(error: Exception) = error is ProblemException && error.status == 404
