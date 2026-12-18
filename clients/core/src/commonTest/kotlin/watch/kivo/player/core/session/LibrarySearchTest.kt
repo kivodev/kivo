@@ -89,7 +89,7 @@ class LibrarySearchTest {
             when (requests.size) {
                 1 -> preview
                 2 -> error("offline")
-                3 -> empty.copy(sections = listOf(SearchSection("movie", true)), works = listOf(movie("3")))
+                3 -> empty.copy(sections = listOf(SearchSection("movie", true)), works = listOf(movie("2"), movie("3")))
                 else -> empty
             }
         }
@@ -111,6 +111,6 @@ class LibrarySearchTest {
         runCurrent()
         assertEquals(preview, states.last().answer?.results)
         assertNull(states.last().category)
-        assertEquals(listOf(null to 0, "movie" to 2, "movie" to 2, "movie" to 3), requests)
+        assertEquals(listOf(null to 0, "movie" to 2, "movie" to 2, "movie" to 4), requests)
     }
 }

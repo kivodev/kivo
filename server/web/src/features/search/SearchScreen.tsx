@@ -32,6 +32,16 @@ const debounceMs = 350;
 
 type Group = { kind: string; title: string; shape: ArtworkShape };
 
+// A scan can move an item across a page boundary. Keep its first position.
+function uniqueResults<T extends { id: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter(({ id }) => {
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
 const searchRoute = getRouteApi("/authed/search");
 
 // The last search typed on TV, which Search opens on while the app runs.
@@ -106,9 +116,9 @@ export function SearchScreen() {
   ];
   const pages = query === "" ? [] : (results.data?.pages ?? []);
   const first = pages[0];
-  const works = pages.flatMap((p) => p.works);
-  const people = pages.flatMap((p) => p.people);
-  const collections = pages.flatMap((p) => p.collections);
+  const works = uniqueResults(pages.flatMap((p) => p.works));
+  const people = uniqueResults(pages.flatMap((p) => p.people));
+  const collections = uniqueResults(pages.flatMap((p) => p.collections));
   const loading = query !== "" && results.isPlaceholderData;
   const byKind = (kind: string): WorkSummary[] => works.filter((w) => w.kind === kind);
 

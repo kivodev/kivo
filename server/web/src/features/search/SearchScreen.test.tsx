@@ -34,6 +34,26 @@ describe("Search", () => {
     expect(await screen.findByRole("heading", { name: "People" })).toBeInTheDocument();
   });
 
+  it("shows a title only once when a scan moves it across a page boundary", async () => {
+    const api = serveMockApi();
+    server.use(
+      http.get("/api/v1/search", ({ query, response }) => {
+        const first = query.get("offset") === "0";
+        return response(200).json({
+          sections: [{ kind: "movie", hasMore: first }],
+          works: first ? api.search.slice(0, 1) : api.search,
+          people: [],
+          collections: [],
+        });
+      }),
+    );
+    const { user } = renderApp("/search?q=dune&kind=movie");
+    await user.click(await screen.findByRole("button", { name: "Load more" }));
+    expect(await screen.findByRole("link", { name: /^Dune: Part Two/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "More actions for Dune" })).toHaveLength(1);
+    expect(sent("GET", "/search").at(-1)?.url.searchParams.get("offset")).toBe("40");
+  });
+
   it("keeps the query in the URL and groups results by kind", async () => {
     serveMockApi();
     const { router, user } = renderApp("/search");
