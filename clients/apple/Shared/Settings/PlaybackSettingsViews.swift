@@ -2,9 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Playback: whether up next plays the next episode by itself, and whether
-/// a show remembers the tracks last chosen, kept on the server, so they
-/// follow the user to every device.
+/// Playback preferences for the account, followed by this device’s streaming settings.
 struct PlaybackSettingsView: View {
     @Environment(ServerModel.self) private var server
 
@@ -24,6 +22,14 @@ struct PlaybackSettingsView: View {
         }, device: { settings, save in
             #if os(iOS)
             QualityControls(settings: settings, save: save)
+            #elseif os(tvOS)
+            Section {
+                Toggle(String(localized: "Allow Direct Play"), isOn: save.binding(settings.allowDirectPlay) { allowed in
+                    try await server.app.core.setAllowDirectPlay(allowed: allowed)
+                })
+            } footer: {
+                Text("Play compatible files directly. If audio cuts out, turn this off to have the server repackage the video for streaming.")
+            }
             #endif
         })
     }

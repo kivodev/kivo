@@ -465,6 +465,9 @@ class KivoClient internal constructor(
     @Throws(Exception::class)
     suspend fun setRemoteQuality(quality: Quality) = updateDeviceSettings { it.copy(remoteQuality = quality) }
 
+    @Throws(Exception::class)
+    suspend fun setAllowDirectPlay(allowed: Boolean) = updateDeviceSettings { it.copy(allowDirectPlay = allowed) }
+
     /** Maximum audio channels: 2, 6 or 8, or 0 for Auto. */
     @Throws(Exception::class)
     suspend fun setMaxAudioChannels(channels: Int) =

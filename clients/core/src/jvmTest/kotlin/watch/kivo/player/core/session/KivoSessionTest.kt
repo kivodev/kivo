@@ -747,6 +747,22 @@ class KivoSessionTest {
     }
 
     @Test
+    fun onlyTurningOffDirectPlayAsksTheServerToSkipTheOriginalFile() = runTest {
+        val h = Harness(this)
+        h.device.signedInTo("server-1")
+        val session = h.core.restore(home)
+        val choice = PlayChoice("w1")
+        val player = session.playback.videoPlayer(FakeEngine(), choice, hideControlsAfterMs = 3_000)
+
+        assertNull(player.request(choice).settings()?.directPlay)
+        h.core.setAllowDirectPlay(false)
+        assertEquals(false, player.request(choice).settings()?.directPlay)
+        h.core.setAllowDirectPlay(true)
+        assertNull(player.request(choice).settings()?.directPlay)
+        player.dispose()
+    }
+
+    @Test
     fun aPlayWithoutTheLadderGoesBySettingsAsTheyAre() = runTest {
         val h = Harness(this)
         h.device.signedInTo("server-1")

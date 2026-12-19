@@ -2369,6 +2369,7 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public final fun retry ()V
 	public final fun savedServers (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun serverAt (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setAllowDirectPlay (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setCellularDownloads (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setDialogueBoost (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setDownloadQuality (Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2909,17 +2910,19 @@ public final class watch/kivo/player/core/session/WorkPageState {
 
 public final class watch/kivo/player/core/settings/DeviceSettings {
 	public fun <init> ()V
-	public fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;Z)V
-	public synthetic fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZ)V
+	public synthetic fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lwatch/kivo/player/core/settings/Quality;
 	public final fun component2 ()Lwatch/kivo/player/core/settings/Quality;
 	public final fun component3 ()Lwatch/kivo/player/core/caps/AudioSettings;
 	public final fun component4 ()Z
 	public final fun component5 ()Lwatch/kivo/player/core/settings/DownloadQuality;
 	public final fun component6 ()Z
-	public final fun copy (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;Z)Lwatch/kivo/player/core/settings/DeviceSettings;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/settings/DeviceSettings;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZILjava/lang/Object;)Lwatch/kivo/player/core/settings/DeviceSettings;
+	public final fun component7 ()Z
+	public final fun copy (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZ)Lwatch/kivo/player/core/settings/DeviceSettings;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/settings/DeviceSettings;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZILjava/lang/Object;)Lwatch/kivo/player/core/settings/DeviceSettings;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowDirectPlay ()Z
 	public final fun getAudio ()Lwatch/kivo/player/core/caps/AudioSettings;
 	public final fun getCellularDownloads ()Z
 	public final fun getDialogueBoost ()Z

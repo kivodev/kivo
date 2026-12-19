@@ -270,6 +270,7 @@ class VideoPlayer internal constructor(
             subtitleTrackId = choice.subtitleTrackId,
             localQuality = settings.localQuality.request(bandwidthBps),
             remoteQuality = settings.remoteQuality.request(bandwidthBps),
+            directPlay = if (settings.allowDirectPlay) null else false,
             positionMs = positionMs,
             dialogueBoost = settings.dialogueBoost,
         )

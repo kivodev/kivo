@@ -24,6 +24,7 @@ class DeviceSettingsStoreTest {
             remoteQuality = Quality.Limit(4_000_000),
             audio = AudioSettings(PassthroughMode.Off, maxChannels = 6),
             dialogueBoost = true,
+            allowDirectPlay = false,
             downloadQuality = DownloadQuality.Standard,
         )
         settings.update { changed }
