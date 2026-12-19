@@ -1,0 +1,30 @@
+name: PlaybackLab
+options:
+  deploymentTarget:
+    tvOS: '18.0'
+targets:
+  PlaybackLab:
+    type: application
+    platform: tvOS
+    sources: [App]
+    settings:
+      PRODUCT_BUNDLE_IDENTIFIER: dev.local.PlaybackLab${LAB_SUFFIX}
+      CODE_SIGN_STYLE: Automatic
+      SWIFT_VERSION: '5.0'
+    info:
+      path: App/Info.plist
+      properties:
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Play the test clip from your Mac.
+schemes:
+  PlaybackLab:
+    build:
+      targets:
+        PlaybackLab: all
+    run:
+      environmentVariables:
+        STATIC_CLIP: "${STATIC_CLIP}"
+        SERVER_CLIP: "${SERVER_CLIP}"

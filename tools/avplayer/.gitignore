@@ -1,0 +1,8 @@
+*.xcodeproj/
+*.mp4
+*.m4v
+build/
+__pycache__/
+App/Info.plist
+ranges-*.log
+.bundle-suffix
