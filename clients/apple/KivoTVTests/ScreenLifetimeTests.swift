@@ -32,7 +32,7 @@ final class ScreenLifetimeTests: XCTestCase {
         let library = try XCTUnwrap(server.libraries.first)
         func screens(_ revision: Int, item: Int = 1) -> some View {
             VStack {
-                LibraryView(library: library, titled: revision.isMultiple(of: 2))
+                LibraryView(library: library)
                 ListWorksView(list: ListRef(id: "l\(item)", name: "List \(revision)", kind: .manual))
                 DetailView(route: WorkRoute(id: "w\(item)"))
             }

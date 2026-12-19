@@ -2442,6 +2442,7 @@ final class watch.kivo.player.core.session/KivoClient { // watch.kivo.player.cor
     final suspend fun restore(watch.kivo.player.core.server/SavedServer): watch.kivo.player.core.session/KivoSession // watch.kivo.player.core.session/KivoClient.restore|restore(watch.kivo.player.core.server.SavedServer){}[0]
     final suspend fun savedServers(): kotlin.collections/List<watch.kivo.player.core.server/SavedServer> // watch.kivo.player.core.session/KivoClient.savedServers|savedServers(){}[0]
     final suspend fun serverAt(kotlin/String): watch.kivo.player.core.server/FoundServer // watch.kivo.player.core.session/KivoClient.serverAt|serverAt(kotlin.String){}[0]
+    final suspend fun setAllowDirectPlay(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setAllowDirectPlay|setAllowDirectPlay(kotlin.Boolean){}[0]
     final suspend fun setCellularDownloads(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setCellularDownloads|setCellularDownloads(kotlin.Boolean){}[0]
     final suspend fun setDialogueBoost(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setDialogueBoost|setDialogueBoost(kotlin.Boolean){}[0]
     final suspend fun setDownloadQuality(watch.kivo.player.core.settings/DownloadQuality) // watch.kivo.player.core.session/KivoClient.setDownloadQuality|setDownloadQuality(watch.kivo.player.core.settings.DownloadQuality){}[0]
@@ -2985,8 +2986,10 @@ final class watch.kivo.player.core.session/WorkPageState { // watch.kivo.player.
 }
 
 final class watch.kivo.player.core.settings/DeviceSettings { // watch.kivo.player.core.settings/DeviceSettings|null[0]
-    constructor <init>(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ...) // watch.kivo.player.core.settings/DeviceSettings.<init>|<init>(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean){}[0]
+    constructor <init>(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // watch.kivo.player.core.settings/DeviceSettings.<init>|<init>(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean;kotlin.Boolean){}[0]
 
+    final val allowDirectPlay // watch.kivo.player.core.settings/DeviceSettings.allowDirectPlay|{}allowDirectPlay[0]
+        final fun <get-allowDirectPlay>(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.allowDirectPlay.<get-allowDirectPlay>|<get-allowDirectPlay>(){}[0]
     final val audio // watch.kivo.player.core.settings/DeviceSettings.audio|{}audio[0]
         final fun <get-audio>(): watch.kivo.player.core.caps/AudioSettings // watch.kivo.player.core.settings/DeviceSettings.audio.<get-audio>|<get-audio>(){}[0]
     final val cellularDownloads // watch.kivo.player.core.settings/DeviceSettings.cellularDownloads|{}cellularDownloads[0]
@@ -3006,7 +3009,8 @@ final class watch.kivo.player.core.settings/DeviceSettings { // watch.kivo.playe
     final fun component4(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component4|component4(){}[0]
     final fun component5(): watch.kivo.player.core.settings/DownloadQuality // watch.kivo.player.core.settings/DeviceSettings.component5|component5(){}[0]
     final fun component6(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component6|component6(){}[0]
-    final fun copy(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ...): watch.kivo.player.core.settings/DeviceSettings // watch.kivo.player.core.settings/DeviceSettings.copy|copy(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean){}[0]
+    final fun component7(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component7|component7(){}[0]
+    final fun copy(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): watch.kivo.player.core.settings/DeviceSettings // watch.kivo.player.core.settings/DeviceSettings.copy|copy(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.settings/DeviceSettings.hashCode|hashCode(){}[0]
     final fun onLadder(kotlin.collections/List<watch.kivo.player.api.models/QualityRung>): watch.kivo.player.core.settings/DeviceSettings // watch.kivo.player.core.settings/DeviceSettings.onLadder|onLadder(kotlin.collections.List<watch.kivo.player.api.models.QualityRung>){}[0]

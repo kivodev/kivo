@@ -33,6 +33,8 @@ data class DeviceSettings(
     val downloadQuality: DownloadQuality = DownloadQuality.High,
     /** Whether downloads may use mobile data; otherwise they wait for Wi-Fi. */
     val cellularDownloads: Boolean = false,
+    /** Whether the server may send the original video file to this device. */
+    val allowDirectPlay: Boolean = true,
 ) {
     /** These settings with both qualities as the server offers them ([Quality.onLadder]). */
     fun onLadder(rungs: List<QualityRung>): DeviceSettings =
@@ -86,6 +88,7 @@ internal class DeviceSettingsStore(
         dialogueBoost = this[Keys.dialogueBoost] ?: false,
         downloadQuality = DownloadQuality.parseOrNull(this[Keys.downloadQuality]) ?: downloadDefault,
         cellularDownloads = this[Keys.cellularDownloads] ?: false,
+        allowDirectPlay = this[Keys.allowDirectPlay] ?: true,
     )
 
     private fun MutablePreferences.write(values: DeviceSettings) {
@@ -96,6 +99,7 @@ internal class DeviceSettingsStore(
         set(Keys.dialogueBoost, values.dialogueBoost)
         set(Keys.downloadQuality, values.downloadQuality.value)
         set(Keys.cellularDownloads, values.cellularDownloads)
+        set(Keys.allowDirectPlay, values.allowDirectPlay)
     }
 
     private object Keys {
@@ -106,6 +110,7 @@ internal class DeviceSettingsStore(
         val dialogueBoost = booleanPreferencesKey("kivo.audio.dialogueBoost")
         val downloadQuality = stringPreferencesKey("kivo.download.quality")
         val cellularDownloads = booleanPreferencesKey("kivo.download.cellular")
+        val allowDirectPlay = booleanPreferencesKey("kivo.playback.allowDirectPlay")
     }
 }
 
