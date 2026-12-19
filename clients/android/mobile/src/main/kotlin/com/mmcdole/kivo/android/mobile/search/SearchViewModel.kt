@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 
 class SearchViewModel(session: KivoSession, initial: String = "") : ViewModel() {
-    private val search = session.library.searchScreen(initial, limit = null, immediate = false)
+    val search = session.library.searchScreen(initial, limit = 4, immediate = false)
     val state = search.states.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SearchState(initial))
     val workActions = session.workActions
     val serverName = session.savedServer.value.name

@@ -93,6 +93,21 @@ class NavigationTest {
     }
 
     @Test
+    fun switchingLibrariesReplacesThePreviousGrid() {
+        show()
+        onMain { nav.openLibrary("movies") }
+        onMain { nav.openLibrary("books") }
+        rule.onNodeWithText("library books").assertExists()
+        onMain { nav.back() }
+        rule.onNodeWithText("libraries").assertExists()
+
+        onMain { nav.openLibrary("movies") }
+        onMain { nav.select(Tab.Home) }
+        onMain { nav.allLibraries() }
+        rule.onNodeWithText("libraries").assertExists()
+    }
+
+    @Test
     fun aPinnedLibraryOpensOnTheLibrariesTab() {
         show()
         onMain { nav.openLibrary("books") }

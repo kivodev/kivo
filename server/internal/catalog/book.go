@@ -235,88 +235,48 @@ func positionNum(label string) sql.NullFloat64 {
 // series' key, so the folder it came from still finds it.
 //
 // Either way, each of its books counts as edited, so their series field is
-// locked. Books are written a batch at a time, as RenamePerson does.
+// locked. The name, memberships and locks commit together.
 func (c *Catalog) RenameSeries(ctx context.Context, series id.ID, name string) (id.ID, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return id.ID{}, invalidField("/name", "required", "a name is required")
 	}
-	s, err := c.q.GetSeries(ctx, series)
-	if err != nil {
-		return id.ID{}, notFound(err)
-	}
-	if s.Name == name {
-		return series, nil
-	}
-	into, err := c.q.SeriesByName(ctx, dbq.SeriesByNameParams{Name: name, Other: series})
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		into = series
-	case err != nil:
-		return id.ID{}, err
-	}
-	books, err := c.q.SeriesMemberships(ctx, series)
-	if err != nil {
-		return id.ID{}, err
-	}
-	rename := func(ctx context.Context, q *dbq.Queries) error {
-		if into != series {
+	result := series
+	err := c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		q := dbq.New(tx)
+		s, err := q.GetSeries(ctx, series)
+		if err != nil {
+			return notFound(err)
+		}
+		if s.Name == name {
 			return nil
 		}
-		return q.RenameSeries(ctx, dbq.RenameSeriesParams{ID: series, Name: name, SortName: SortTitle(name)})
-	}
-	err = store.Batches(ctx, c.db, books, func(ctx context.Context, tx *store.Tx, batch []dbq.SeriesMembershipsRow) error {
-		q := dbq.New(tx)
-		if err := rename(ctx, q); err != nil {
-			return err
-		}
-		for _, b := range batch {
-			if into != series {
-				if err := moveMembership(ctx, q, b, series, into); err != nil {
-					return err
-				}
-			}
-			if err := lockField(ctx, q, b.WorkID, FieldSeries); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		return id.ID{}, err
-	}
-	err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
-		if err := rename(ctx, q); err != nil { // renames a series that has no books
-			return err
-		}
-		if into == series {
-			return nil
-		}
-		return q.DeleteEmptySeries(ctx, id.Set(series))
-	})
-	if err != nil {
-		return id.ID{}, err
-	}
-	return into, nil
-}
-
-// moveMembership moves a book from one series to another. If the book is in
-// the other series already, it keeps its place there.
-func moveMembership(ctx context.Context, q *dbq.Queries, m dbq.SeriesMembershipsRow, from, into id.ID) error {
-	has, err := q.InSeries(ctx, dbq.InSeriesParams{SeriesID: into, WorkID: m.WorkID})
-	if err != nil {
-		return err
-	}
-	if has == 0 {
-		err := q.JoinSeries(ctx, dbq.JoinSeriesParams{
-			SeriesID: into, WorkID: m.WorkID, PositionLabel: m.PositionLabel, PositionNum: m.PositionNum, IsPrimary: m.IsPrimary,
-		})
+		books, err := q.SeriesBooks(ctx, series)
 		if err != nil {
 			return err
 		}
+		for _, book := range books {
+			if err := lockField(ctx, q, book, FieldSeries); err != nil {
+				return err
+			}
+		}
+		into, err := q.SeriesByName(ctx, dbq.SeriesByNameParams{Name: name, Other: series})
+		if errors.Is(err, sql.ErrNoRows) {
+			return q.RenameSeries(ctx, dbq.RenameSeriesParams{ID: series, Name: name, SortName: SortTitle(name)})
+		}
+		if err != nil {
+			return err
+		}
+		result = into
+		if err := q.MoveSeriesBooks(ctx, dbq.MoveSeriesBooksParams{Source: series, Into: into}); err != nil {
+			return err
+		}
+		return q.DeleteSeries(ctx, series)
+	})
+	if err != nil {
+		return id.ID{}, err
 	}
-	return q.LeaveOneSeries(ctx, dbq.LeaveOneSeriesParams{SeriesID: from, WorkID: m.WorkID})
+	return result, nil
 }
 
 // BookEdit is a batch edit of books. Each part that is set is written to

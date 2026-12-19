@@ -247,7 +247,7 @@ test("the focused tab looks different from the selected one", async ({ page }) =
   await expectFocus(page, { key: /^card:grid:/ });
   await press(page, "ArrowUp", "ArrowUp");
   await expectFocus(page, { key: "section:library" });
-  const selected = page.getByRole("button", { name: "Movies", exact: true });
+  const selected = page.getByRole("button", { name: "Titles", exact: true });
   const whenFocused = (await styleOf(selected, "background-color"))["background-color"];
   await press(page, "ArrowRight");
   await expectFocus(page, { key: "section:collections" });
@@ -287,7 +287,7 @@ test("a setting's whole row takes focus and lights up, and Down goes to the next
   await expectFocus(page, { name: /Play next episode automatically/ });
   await expect.poll(async () => (await styleOf(focused(page), "background-color"))["background-color"]).toBe(white);
   await press(page, "ArrowDown");
-  await expectFocus(page, { name: /Remember choices per show/ });
+  await expectFocus(page, { name: /Remember audio and subtitles/ });
   expect((await focusOf(page)).key).toMatch(/^setting:/);
 });
 

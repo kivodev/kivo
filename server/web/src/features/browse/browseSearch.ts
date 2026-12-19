@@ -147,7 +147,7 @@ export function listQueryFromGrid(library: Library, search: BrowseSearch): WorkQ
 export function gridRequest(library: Library, search: BrowseSearch, isAdmin: boolean): GridRequest {
   return {
     query: queryFromGrid(library, search),
-    library: library.id,
+    libraryId: library.id,
     ...(isAdmin && search.matchState === "unmatched" ? { unmatched: true } : {}),
   };
 }

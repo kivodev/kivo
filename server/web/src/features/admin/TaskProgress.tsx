@@ -1,5 +1,5 @@
 import { Trans } from "@lingui/react/macro";
-import type { Task, TaskActivity } from "@/api/schemas";
+import type { Task, TaskRequestGroup } from "@/api/schemas";
 import { ProgressBar } from "@/components/ProgressBar";
 import { formatCount } from "@/i18n/format";
 import { useAdminLabels } from "./useAdminLabels";
@@ -9,7 +9,7 @@ import { useAdminLabels } from "./useAdminLabels";
  * "37 of 120" over a thin bar when there's a count. Otherwise it shows a muted
  * "18,489 left", or nothing when nothing is left.
  */
-export function TaskProgress({ task }: { task: Task | TaskActivity }) {
+export function TaskProgress({ task }: { task: Task | TaskRequestGroup }) {
   const p = task.progress;
   const { doing } = useAdminLabels();
   if (!p) {
@@ -21,7 +21,7 @@ export function TaskProgress({ task }: { task: Task | TaskActivity }) {
       </span>
     );
   }
-  const left = "count" in task && task.count > 1 ? formatCount(task.count) : null;
+  const left = "itemCount" in task && task.itemCount > 1 ? formatCount(task.itemCount) : null;
   const done = formatCount(p.done);
   const total = formatCount(p.total);
   return (

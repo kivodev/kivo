@@ -215,7 +215,10 @@ const SearchScreen = lazyRouteComponent(() => import("@/features/search/SearchSc
 export const searchRoute = createRoute({
   getParentRoute: () => authedRoute,
   path: "/search",
-  validateSearch: z.object({ q: z.string().max(200).optional().catch(undefined) }),
+  validateSearch: z.object({
+    q: z.string().max(200).optional().catch(undefined),
+    kind: z.enum(["movie", "series", "episode", "book", "video", "person", "collection"]).optional().catch(undefined),
+  }),
   component: SearchScreen,
 });
 

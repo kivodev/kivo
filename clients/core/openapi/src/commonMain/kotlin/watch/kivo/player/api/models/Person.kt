@@ -40,7 +40,8 @@ import kotlinx.serialization.encoding.*
  * @param bookSeries The series of the books they wrote, by name, each with those books in series order.
  * @param standalone The books they wrote in no series, by title.
  * @param narrated The books they narrated, by title.
- * @param overview Their biography, from the book provider.
+ * @param overview Their locally stored biography, when available.
+ * @param canLoadBiography When true, request the biography separately while displaying the credits.
  * @param photo 
  */
 @Serializable
@@ -64,8 +65,11 @@ data class Person (
     /* The books they narrated, by title. */
     @SerialName(value = "narrated") @Required val narrated: kotlin.collections.List<WorkSummary>,
 
-    /* Their biography, from the book provider. */
+    /* Their locally stored biography, when available. */
     @SerialName(value = "overview") val overview: kotlin.String? = null,
+
+    /* When true, request the biography separately while displaying the credits. */
+    @SerialName(value = "canLoadBiography") val canLoadBiography: kotlin.Boolean? = null,
 
     @SerialName(value = "photo") val photo: ImageRef? = null
 

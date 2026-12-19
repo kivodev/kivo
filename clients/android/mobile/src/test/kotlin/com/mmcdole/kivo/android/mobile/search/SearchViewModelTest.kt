@@ -10,7 +10,7 @@ import kotlin.test.assertNull
 
 class SearchViewModelTest : CoreTest() {
     init {
-        server.get("/api/v1/search", SearchResults.serializer()) { SearchResults(listOf(work("m1", "Charade")), emptyList(), emptyList()) }
+        server.get("/api/v1/search", SearchResults.serializer()) { SearchResults(listOf(watch.kivo.player.api.models.SearchSection("movie", false)), listOf(work("m1", "Charade")), emptyList(), emptyList()) }
     }
 
     @Test

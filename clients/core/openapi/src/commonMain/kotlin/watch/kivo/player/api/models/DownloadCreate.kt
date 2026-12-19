@@ -23,8 +23,8 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.Capabilities
-import watch.kivo.player.api.models.PlaybackSettings
+import watch.kivo.player.api.models.PlaySettings
+import watch.kivo.player.api.models.PlaybackCapabilities
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -49,7 +49,7 @@ data class DownloadCreate (
     @SerialName(value = "workId") @Required val workId: kotlin.String,
 
     /* What the client plays offline. */
-    @SerialName(value = "capabilities") @Required val capabilities: Capabilities,
+    @SerialName(value = "capabilities") @Required val capabilities: PlaybackCapabilities,
 
     /* Download this version. Default as for playback (`PlayCreate`). */
     @SerialName(value = "versionId") val versionId: kotlin.String? = null,
@@ -61,7 +61,7 @@ data class DownloadCreate (
     @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null,
 
     /* The settings a download applies, `directPlay` and `burnSubtitles`. */
-    @SerialName(value = "settings") val settings: PlaybackSettings? = null,
+    @SerialName(value = "settings") val settings: PlaySettings? = null,
 
     /* A video's quality, default `high`. The original goes as it is wherever the app plays it and it's no larger than the quality's estimate. A book is always its original.  */
     @SerialName(value = "quality") val quality: kotlin.String? = null

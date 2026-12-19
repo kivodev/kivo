@@ -1,6 +1,7 @@
 // The mock server's state, and the work shapes every fixture builds on.
 import type {
   AcceleratorList,
+  ActivePlay,
   ActivityEvent,
   ApiKey,
   Artwork,
@@ -11,29 +12,28 @@ import type {
   CurrentUser,
   Directory,
   Home,
-  HomeRowInfo,
+  HomeLayoutRow,
   Invite,
   InviteLink,
   Library,
   LogLine,
-  Match,
+  MatchCandidate,
   MediaFile,
   PendingDevice,
   Person,
   PersonSummary,
-  Play,
-  PlayEvent,
+  PlaybackHistoryEntry,
   PlayStarted,
   PlayTrack,
   ServerInfo,
+  ServerSettings,
   Session,
-  Settings,
   SetupState,
   SnapshotMessage,
   SubtitleResult,
   Task,
-  TaskActivity,
   TaskFailure,
+  TaskRequestGroup,
   Track,
   User,
   Version,
@@ -81,7 +81,7 @@ export type MockApi = {
   waitingDevice?: PendingDevice;
   /** How this browser's own link code is answered when it polls. Approved signs it in. */
   deviceCodePoll: "waiting" | "approved" | "denied";
-  settings: Settings;
+  settings: ServerSettings;
   server: ServerInfo;
   contentRatings: { name: string; age: number }[];
   directories: Record<string, Directory[]>;
@@ -99,7 +99,7 @@ export type MockApi = {
   children: Record<string, WorkSummary[]>;
   home: Home;
   /** Home's layout once it's been changed. */
-  homeLayout?: HomeRowInfo[];
+  homeLayout?: HomeLayoutRow[];
   /** The user's lists, each with its works' IDs. */
   lists: MockList[];
   /** What rules and sorts can name. */
@@ -117,14 +117,14 @@ export type MockApi = {
   /** The Unmatched list, each card with its library and path. */
   unmatched: WorkSummary[];
   missingFiles: MediaFile[];
-  matches: Match[];
+  matches: MatchCandidate[];
   /** A book's matches, from Audible. */
-  bookMatches: Match[];
+  bookMatches: MatchCandidate[];
   /** The choices in Choose artwork, listed by their type. */
   artwork: Artwork[];
   /** The Tasks page's rows. */
   tasks: Task[];
-  onDemand: TaskActivity[];
+  onDemand: TaskRequestGroup[];
   /** The failed items of each task that keeps failures. */
   taskFailures: Record<string, TaskFailure[]>;
   logs: LogLine[];
@@ -140,8 +140,8 @@ export type MockApi = {
   /** What a fallback answers. */
   fallback: PlayStarted;
   /** The plays the admin's Now playing lists. */
-  plays: Play[];
-  history: PlayEvent[];
+  plays: ActivePlay[];
+  history: PlaybackHistoryEntry[];
   /** The Activity page's events, newest first. */
   activity: ActivityEvent[];
   subtitleResults: SubtitleResult[];

@@ -9,7 +9,7 @@ struct HomeSettingsView: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     /// Every row of Home, in order.
-    @State private var rows: [HomeRowInfo] = []
+    @State private var rows: [HomeLayoutRow] = []
     @State private var failure: String?
     @State private var retrying: (() -> Void)?
     /// Why the rows couldn't be read, when the server refused it.
@@ -25,7 +25,7 @@ struct HomeSettingsView: View {
                     Toggle(isOn: Binding(
                         get: { row.shown },
                         set: { shown in
-                            rows = rows.map { $0.id == row.id ? HomeRowInfo(id: $0.id, kind: $0.kind, shown: shown, library: $0.library, list: $0.list, broken: $0.broken) : $0 }
+                            rows = rows.map { $0.id == row.id ? HomeLayoutRow(id: $0.id, kind: $0.kind, shown: shown, library: $0.library, list: $0.list, broken: $0.broken) : $0 }
                             save()
                         }
                     )) {
@@ -70,7 +70,7 @@ struct HomeSettingsView: View {
         .toolbarTitleDisplayMode(.inline)
         .task(id: rowsAttempt) {
             for await load in server.session.home.rows() {
-                if let read = load.getOrNull() as? [HomeRowInfo] {
+                if let read = load.getOrNull() as? [HomeLayoutRow] {
                     rows = read
                     rowsFailure = nil
                 } else if let problem = load.problemOrNull(), !problem.isUnreachable {
@@ -81,7 +81,7 @@ struct HomeSettingsView: View {
     }
 
     /// A row's icon: what kind of row it is, a smart list's in the accent.
-    @ViewBuilder private func icon(of row: HomeRowInfo) -> some View {
+    @ViewBuilder private func icon(of row: HomeLayoutRow) -> some View {
         if row.list?.kind == .smart {
             Image(systemName: "sparkles").foregroundStyle(palette.accent)
         } else {
@@ -90,14 +90,14 @@ struct HomeSettingsView: View {
     }
 
     private func save() {
-        let changes = rows.map { HomeRowChange(id: $0.id, shown: $0.shown) }
+        let changes = rows.map { HomeRowChange(rowId: $0.id, shown: $0.shown) }
         run(retry: save) { try await server.session.home.setRows(rows: changes) }
     }
 
     private func reset() {
         run(retry: reset) {
             let done = try await server.session.home.resetRows()
-            if let reset = done.getOrNull() as? [HomeRowInfo] { rows = reset }
+            if let reset = done.getOrNull() as? [HomeLayoutRow] { rows = reset }
             return done
         }
     }

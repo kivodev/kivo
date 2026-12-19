@@ -426,10 +426,10 @@ test.describe("Settings", () => {
     await press(page, "ArrowRight");
     await expectFocus(page, { key: "setting:", name: "Play next episode" });
     await press(page, "ArrowDown");
-    await expectFocus(page, { key: "setting:", name: "Remember choices" });
+    await expectFocus(page, { key: "setting:", name: "Remember audio and subtitles" });
     await press(page, "ArrowDown", "ArrowDown");
     await page.waitForTimeout(200);
-    await expectFocus(page, { key: "setting:", name: "Remember choices" });
+    await expectFocus(page, { key: "setting:", name: "Remember audio and subtitles" });
     await press(page, "ArrowUp", "ArrowUp");
     await page.waitForTimeout(200);
     await expectFocus(page, { key: "setting:", name: "Play next episode" });

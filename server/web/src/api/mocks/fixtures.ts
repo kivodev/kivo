@@ -13,7 +13,7 @@ import type {
   MediaFile,
   PlayStarted,
   SubtitleTrackInfo,
-  TaskRun,
+  TaskRunSummary,
   Track,
   Version,
   WorkDetail,
@@ -172,7 +172,6 @@ function version(
     parts: [{ fileId: `${id.slice(0, -5)}f${id.slice(-4)}`, name: `${name}.mkv`, durationMs, sizeBytes }],
     tracks: structuredClone(tracks),
     audioTrackId: audio?.id,
-    defaultAudioTrackId: audio?.id,
     workIds: [workId],
   };
 }
@@ -333,12 +332,12 @@ function sampleActivity(now: number): ActivityEvent[] {
     {
       occurredAt: today(500),
       kind: "taskEnded",
-      task: { task: "make-previews", summary: "214 done", failedCount: 2 },
+      task: { taskId: "make-previews", summary: "214 done", failedCount: 2 },
     },
     {
       occurredAt: today(540),
       kind: "taskEnded",
-      task: { task: "make-backup", summary: "Backed up to kivo-backup.db", failedCount: 0 },
+      task: { taskId: "make-backup", summary: "Backed up to kivo-backup.db", failedCount: 0 },
     },
     { occurredAt: before(1, 21), kind: "userJoined", joined: { userId: mockId(7103), username: "dana" } },
     {
@@ -375,7 +374,7 @@ function sampleActivity(now: number): ActivityEvent[] {
     {
       occurredAt: before(2, 3),
       kind: "taskEnded",
-      task: { task: "make-backup", error: "The backup folder is full.", failedCount: 0 },
+      task: { taskId: "make-backup", error: "The backup folder is full.", failedCount: 0 },
     },
   ];
   return events.map((e, i) => ({ id: mockId(8000 + i), ...e }));
@@ -561,7 +560,8 @@ export function createMockApi(): MockApi {
           positionMs: id === mockId(1303) ? 30 * minute : undefined,
         },
         versions: [version(next(), id, mockIds.shows, "1080p", durationMs, tracks1080, 2e9)],
-        remembersTracks: true,
+        rememberSeriesTracks: true,
+        savedSeriesTracks: [],
         libraryId: series.libraryId,
       });
     });
@@ -730,7 +730,7 @@ export function createMockApi(): MockApi {
   if (opens.getTime() <= now) opens.setDate(opens.getDate() + 1);
   const nightly = opens.toISOString();
   /** How a task's last run ended. */
-  const taskRun = (summary: string | undefined, extra: Partial<TaskRun> = {}): TaskRun => ({
+  const taskRun = (summary: string | undefined, extra: Partial<TaskRunSummary> = {}): TaskRunSummary => ({
     finishedAt: ago(8 / 24),
     summary,
     ...extra,
@@ -780,7 +780,7 @@ export function createMockApi(): MockApi {
     username: "anna",
     admin: true,
     limits: {},
-    playback: { subtitleMode: "forced", rememberTracks: true, autoplayNext: true, bookSpeed: 1 },
+    playback: { subtitleMode: "forced", rememberSeriesTracks: true, autoplayNext: true, bookSpeed: 1 },
   };
 
   const api: MockApi = {
@@ -802,7 +802,7 @@ export function createMockApi(): MockApi {
         admin: true,
         disabled: false,
         onlyAdmin: true,
-        libraries: { all: true, libraryIds: [] },
+        libraryAccess: { all: true, libraryIds: [] },
         limits: {},
         parental: { blockUnrated: false },
         createdAt: ago(400),
@@ -813,8 +813,8 @@ export function createMockApi(): MockApi {
         admin: false,
         disabled: false,
         onlyAdmin: false,
-        libraries: { all: false, libraryIds: [mockIds.movies] },
-        limits: { maxStreams: 2 },
+        libraryAccess: { all: false, libraryIds: [mockIds.movies] },
+        limits: { maxConcurrentPlays: 2 },
         parental: { maxAge: 13, blockUnrated: true },
         createdAt: ago(30),
       },
@@ -822,7 +822,7 @@ export function createMockApi(): MockApi {
     invites: [
       {
         id: mockId(7201),
-        libraries: { all: true, libraryIds: [] },
+        libraryAccess: { all: true, libraryIds: [] },
         limits: {},
         createdAt: ago(1),
         expiresAt: new Date(now + 6 * day).toISOString(),
@@ -830,7 +830,7 @@ export function createMockApi(): MockApi {
     ],
     createdInvite: {
       id: mockId(7202),
-      libraries: { all: true, libraryIds: [] },
+      libraryAccess: { all: true, libraryIds: [] },
       limits: {},
       createdAt: new Date(now).toISOString(),
       expiresAt: new Date(now + 7 * day).toISOString(),
@@ -1062,8 +1062,8 @@ export function createMockApi(): MockApi {
         ...hdFile,
         id: next(),
         path: "/mnt/user/Movies/Missing Reel (1999)/Missing Reel.mkv",
-        status: "gone",
-        goneAt: ago(2),
+        status: "missing",
+        missingSince: ago(2),
         title: "Missing Reel",
       },
     ],
@@ -1211,7 +1211,7 @@ export function createMockApi(): MockApi {
         stoppable: false,
       },
     ],
-    onDemand: [{ id: "prepare-downloads", count: 1, progress: { done: 0, total: 0 }, stoppable: false }],
+    onDemand: [{ taskId: "prepare-downloads", itemCount: 1, progress: { done: 0, total: 0 }, stoppable: false }],
     logs: [
       logLine(1, "info", "kivo: starting", { version: "1.0.0" }),
       logLine(2, "info", "scan: finished", { root: "/mnt/user/Movies", seen: "236", took: "4.2s" }),
@@ -1401,16 +1401,16 @@ export const scenarios = {
       if (!library) continue;
       const progress = { step, done, total };
       api.onDemand.push({
-        id: "scan-libraries",
+        taskId: "scan-libraries",
         libraryId: id,
         libraryName: library.name,
-        count: 1,
+        itemCount: 1,
         progress,
         stoppable: true,
       });
       library.scan = { libraryId: id, state: "scanning", progress: { ...progress, remainingMs: 4 * minute } };
     }
-    api.onDemand.push({ id: "make-previews", count: 22, progress: { done: 0, total: 0 }, stoppable: true });
+    api.onDemand.push({ taskId: "make-previews", itemCount: 22, progress: { done: 0, total: 0 }, stoppable: true });
   },
   /** The Movies library's scan has read its files and is matching them. */
   matching(api: MockApi) {
@@ -1649,6 +1649,6 @@ export const scenarios = {
     const shows = api.libraries.find((l) => l.id === mockIds.shows);
     if (!shows) return;
     shows.folders = (shows.folders ?? []).map((f) => ({ ...f, reachable: false }));
-    shows.scan = { libraryId: mockIds.shows, state: "unreachable" };
+    shows.scan = { libraryId: mockIds.shows, state: "idle" };
   },
 };

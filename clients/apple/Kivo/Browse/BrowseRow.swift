@@ -20,21 +20,21 @@ struct BrowseRow: View {
     @Environment(\.wide) private var wide
     @Environment(\.currentList) private var currentList
 
-    static let headingSpacing = KivoTokens.spacing * 2.5
+    static let headingSpacing = KivoTokens.spacing * 4
     static let inset = KivoTokens.spacing * 4
 
     /// A card's width in a row: a wide window's are the shared tokens' grid widths.
     static func cardWidth(_ style: CardStyle, wide: Bool = false) -> CGFloat {
         switch (style, wide) {
         case (.landscape, false): 260
-        case (_, false): 116
+        case (_, false): 120
         case (.landscape, true): KivoTokens.Layout.landscapeMinWidth * 1.25
         case (_, true): KivoTokens.Layout.posterMinWidth
         }
     }
 
     static func heading(_ title: String) -> some View {
-        Text(title).kivoStyle(KivoTokens.TextSize.lg, weight: KivoTokens.Weight.semibold)
+        Text(title).font(.title3.weight(.bold))
     }
 
     /// A row's skeleton in [style]'s cards, laid out as the row is.
@@ -68,6 +68,18 @@ struct BrowseRow: View {
                     let style = style ?? (currentList == nil ? CardStyle.of(work) : CardStyle.listed(work))
                     WorkLink(work: work) {
                         WorkCard(work, style: style, width: Self.cardWidth(style, wide: wide))
+                            .overlay(alignment: .topLeading) {
+                                if style == .landscape && work.progress != nil {
+                                    Image(systemName: "play.fill")
+                                        .font(.caption)
+                                        .foregroundStyle(.white)
+                                        .frame(width: 30, height: 30)
+                                        .background(.black.opacity(0.68), in: Circle())
+                                        .offset(x: 10, y: Self.cardWidth(style, wide: wide) / style.aspect - 46)
+                                        .allowsHitTesting(false)
+                                        .accessibilityHidden(true)
+                                }
+                            }
                     }
                 }
             }
@@ -101,9 +113,15 @@ struct BrowseRow: View {
                 HStack(spacing: KivoTokens.spacing * 1.5) {
                     Self.heading(title)
                         .lineLimit(1)
+                    if !smart && detail == nil {
+                        Spacer()
+                        Text("See all")
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(palette.accent)
+                    }
                     Image(systemName: "chevron.right")
-                        .font(.subheadline.weight(.bold))
-                        .foregroundStyle(palette.textMuted)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(palette.accent)
                     if smart {
                         HStack(spacing: KivoTokens.spacing) {
                             Image(systemName: "sparkles")

@@ -4,10 +4,10 @@
 # Functions nothing reachable from cmd/kivo calls (deadcode).
 DEADCODE_MAX     := 0
 # Groups of Go clones of 50 tokens or more (dupl -t 50).
-DUPL_MAX         := 21
+DUPL_MAX         := 20
 # Count functions scoring over 20, regardless of how far above 20 they are.
 # Review crossings for readability before splitting a function.
-GOCOGNIT_MAX     := 43
+GOCOGNIT_MAX     := 33
 # Count methods on *...Handlers and (*Server).serve... scoring over 15.
 # Keep request parsing here and move domain decisions into services.
 API_HANDLERS_MAX := 0

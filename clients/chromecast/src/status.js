@@ -22,7 +22,7 @@ export function receiverStatus(s) {
     out.versionId = p.versionId;
     out.tracks = tracks.map((t) => statusTrack(t, subtitle));
     if (p.quality) out.quality = p.quality;
-    if (p.limitBps) out.limitBps = p.limitBps;
+    if (p.bitrateLimitBps) out.limitBps = p.bitrateLimitBps;
     if (p.dialogueBoost) out.dialogueBoost = p.dialogueBoost;
     const audio = selected(tracks, 'audio');
     if (audio) out.audioTrackId = audio;

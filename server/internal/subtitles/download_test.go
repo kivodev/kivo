@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/mmcdole/kivo/internal/activity"
@@ -163,7 +164,7 @@ func TestSearchSubtitlesForTheUser(t *testing.T) {
 		}
 	}
 	search("an episode with no choice", episode, notSDH)
-	if err := d.userstate.SetTrackChoice(ctx, v.User(), series, userstate.TrackChoice{SubtitleLanguage: "en", SubtitleKind: "sdh"}); err != nil {
+	if err := d.userstate.SetTrackChoice(ctx, v.User(), series, userstate.TrackChoiceChange{SubtitleLanguage: "en", SubtitleKind: new("sdh")}); err != nil {
 		t.Fatal(err)
 	}
 	search("an episode of a series last watched with SDH", episode, sdh)
@@ -220,5 +221,27 @@ func TestDownloadSubtitleReplacesTheSameLanguage(t *testing.T) {
 	// Downloading the same result again replaces only itself.
 	if again := download(ids["7002.en.hi"]); again.Track.ID != second.Track.ID || len(again.Replaced) != 0 {
 		t.Fatalf("again %+v", again)
+	}
+}
+
+func TestConcurrentSubtitleReplacements(t *testing.T) {
+	d := newDownloads(t)
+	var wg sync.WaitGroup
+	for i := range 16 {
+		wg.Go(func() {
+			name := []string{"en.7001.srt", "en.7002.srt"}[i%2]
+			track := catalog.SubtitleFile{RelPath: d.file.String() + "/" + name, Format: "srt", Language: "en", Title: name}
+			if _, err := d.s.storeSubtitle(ctx, d.file, track, []byte(name)); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	tracks := d.catalogFile().SubtitleFiles
+	if len(tracks) != 1 {
+		t.Fatalf("got %d subtitles, want one", len(tracks))
+	}
+	if data, err := os.ReadFile(d.s.DownloadedPath(tracks[0])); err != nil || string(data) != tracks[0].Title {
+		t.Fatalf("kept %q but read %q: %v", tracks[0].Title, data, err)
 	}
 }

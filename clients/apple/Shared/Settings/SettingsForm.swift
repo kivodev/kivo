@@ -48,14 +48,10 @@ struct SettingsForm<Account: View, Device: View>: View {
                 } else if let loadFailure {
                     Section {
                         FailureRow(message: loadFailure) { Task { await load() } }
-                    } header: {
-                        AccountHeading()
                     }
                 } else {
                     Section {
                         ProgressView().frame(maxWidth: .infinity)
-                    } header: {
-                        AccountHeading()
                     }
                 }
             }
@@ -127,20 +123,6 @@ extension SettingsForm where Account == EmptyView {
     /// A page of this device's settings only.
     init(title: String, @ViewBuilder device: @escaping (DeviceSettings, DeviceSave) -> Device) {
         self.init(title: title, readsAccount: false, account: { _, _ in EmptyView() }, device: device)
-    }
-}
-
-/// The heading over a page's settings of the account, which follow the user to every device.
-struct AccountHeading: View {
-    var body: some View {
-        Text("All your devices")
-    }
-}
-
-/// The heading over a page's settings of this device: "This iPhone", or "This iPad" on an iPad.
-struct DeviceHeading: View {
-    var body: some View {
-        Text(ThisDevice.name)
     }
 }
 

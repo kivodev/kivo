@@ -1,5 +1,4 @@
--- Reads of catalog's tables, and writes of media_file.identified, which
--- identify owns.
+-- Reads of catalog tables.
 
 -- name: FolderFiles :many
 -- The present files under a directory of a library folder, as a range of paths: '0'
@@ -35,7 +34,7 @@ WHERE parent_id = @parent_id AND kind = 'extra' AND title = @title AND extra_typ
 ORDER BY rid LIMIT 1;
 
 -- name: WorkState :one
-SELECT kind, root_id, edition, provisional, locked, library_id FROM work WHERE id = @id;
+SELECT kind, root_id, edition, provisional, locked, library_id, ordering FROM work WHERE id = @id;
 
 -- name: ExternalIDsOf :many
 SELECT provider, kind, ext_id FROM work_external_id WHERE work_id = @work_id ORDER BY provider, kind, ext_id;
@@ -61,9 +60,6 @@ WHERE w.root_id = @root_id
 
 -- name: EpisodePlace :one
 SELECT parent_id, parent_number, number FROM work WHERE id = @id;
-
--- name: Ordering :one
-SELECT ordering FROM work WHERE id = @id;
 
 -- name: FilesOfWork :many
 -- The present files of the versions on a work and the works under it,
@@ -109,9 +105,3 @@ WHERE r.library_id = @library_id AND r.removing_at IS NULL AND f.status = 'prese
   AND f.probed = f.generation AND f.probe_error IS NULL AND f.identified IS NOT f.generation
   AND f.rel_path >= CAST(@from AS TEXT) AND f.rel_path < CAST(@before AS TEXT)
 ORDER BY r.path, f.rel_path;
-
--- name: SetIdentified :exec
-UPDATE media_file SET identified = generation WHERE id = @id AND generation = @generation;
-
--- name: Reidentify :exec
-UPDATE media_file SET identified = NULL WHERE id IN (SELECT unhex(value) FROM (SELECT CAST(@ids AS TEXT) AS ids), json_each(ids));

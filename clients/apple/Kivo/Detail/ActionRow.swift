@@ -19,17 +19,18 @@ struct ActionRow<Primary: View, Extra: View>: View {
     @Environment(\.wide) private var wide
 
     var body: some View {
-        VStack(alignment: wide ? .leading : .center, spacing: KivoTokens.spacing * 2) {
-            ActionRowLayout(spacing: KivoTokens.spacing * 3, leading: wide) {
+        VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
+            ActionRowLayout(spacing: 8, leading: true) {
                 primary()
                 roundButtons
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             }
             if let secondary {
                 Text(secondary)
                     .font(.footnote)
                     .foregroundStyle(palette.textMuted)
-                    .multilineTextAlignment(wide ? .leading : .center)
-                    .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
+                    .multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .controlSize(.large)
@@ -135,6 +136,7 @@ extension ActionRow where Extra == EmptyView {
 /// The primary button: ▶ and a short label, never truncated.
 struct PlayButton: View {
     let label: String
+    var symbol = "play.fill"
     var identifier = "play"
     let action: () -> Void
     @Environment(\.kivoPalette) private var palette
@@ -142,7 +144,7 @@ struct PlayButton: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: KivoTokens.spacing * 2) {
-                Image(systemName: "play.fill")
+                Image(systemName: symbol)
                 Text(label)
                     .lineLimit(1)
                     .fixedSize()
@@ -150,10 +152,11 @@ struct PlayButton: View {
             .font(.headline)
             // A list tints its buttons' text with the accent, which is this button's fill.
             .foregroundStyle(palette.onAccent)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, minHeight: 36)
         }
         .accessibilityLabel(Text(label))
         .buttonStyle(.borderedProminent)
+        .controlSize(.regular)
         .buttonBorderShape(.capsule)
         .accessibilityIdentifier(identifier)
     }
@@ -174,6 +177,7 @@ struct RestartButton: View {
         .buttonBorderShape(.circle)
         .tint(palette.text)
         .accessibilityIdentifier("play-from-beginning")
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     }
 }
 
@@ -229,7 +233,7 @@ struct UserStateButtons: View {
 
 /// A round button's symbol, at the size every one has, which grows with the text size.
 private struct RoundButtonSymbol: ViewModifier {
-    @ScaledMetric(relativeTo: .headline) private var side = 24.0
+    @ScaledMetric(relativeTo: .headline) private var side = 22.0
 
     func body(content: Content) -> some View {
         content.font(.headline).frame(width: side, height: side)
@@ -254,7 +258,7 @@ extension View {
 
     /// The row of a page's actions, under its hero.
     func actionRowInsets() -> some View {
-        detailRow(EdgeInsets(top: 4, leading: 20, bottom: 12, trailing: 20))
+        detailRow(EdgeInsets(top: 4, leading: 20, bottom: 14, trailing: 20))
     }
 }
 

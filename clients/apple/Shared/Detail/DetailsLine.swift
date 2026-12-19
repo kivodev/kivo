@@ -44,7 +44,12 @@ struct DetailsLine: View {
                 }
                 VStack(alignment: stacked, spacing: KivoTokens.spacing) {
                     wrapping(lead)
-                    ForEach(badges, id: \.self, content: badge)
+                    ViewThatFits(in: .horizontal) {
+                        heading("")
+                        VStack(alignment: stacked, spacing: KivoTokens.spacing) {
+                            ForEach(badges, id: \.self, content: badge)
+                        }
+                    }
                     wrapping(rest)
                 }
             }

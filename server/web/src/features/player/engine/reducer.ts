@@ -1,5 +1,5 @@
 import { subtitlesOff } from "@/api/playback";
-import type { CapabilityMismatch, PlayStarted, PlaySummary } from "@/api/schemas";
+import type { ActivePlaySummary, CapabilityMismatch, PlayStarted } from "@/api/schemas";
 import { playTrack } from "./playTrack";
 
 // The player's state is a small reducer over idle, loading, playing,
@@ -12,7 +12,13 @@ export type PlayerStatus = "idle" | "loading" | "playing" | "buffering" | "seeki
 /** Why the player stopped. */
 export type PlayerFailure =
   /** The server refused. It gives a problem code, and for a playback refusal a reason code and the capability that failed. */
-  | { kind: "problem"; code: string; reason?: string; mismatch?: CapabilityMismatch; plays?: readonly PlaySummary[] }
+  | {
+      kind: "problem";
+      code: string;
+      reason?: string;
+      mismatch?: CapabilityMismatch;
+      plays?: readonly ActivePlaySummary[];
+    }
   /** Stopped elsewhere: by an admin (with their message, if any), from another client, or by expiry. */
   | { kind: "ended"; message?: string };
 

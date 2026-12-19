@@ -121,7 +121,7 @@ var errorProblems = []struct {
 
 	{"transcode.ErrStorageFull", transcode.ErrStorageFull, 500, "internal"},
 	{"transcode.ErrUnsupported", transcode.ErrUnsupported, 500, "internal"},
-	{"transcode.ErrAcceleratorFailed", transcode.ErrAcceleratorFailed, 500, "internal"},
+	{"transcode.ErrAcceleratedStart", transcode.ErrAcceleratedStart, 500, "internal"},
 	{"transcode.ErrJobFailed", transcode.ErrJobFailed, 500, "internal"},
 	{"transcode.ErrNotFound", transcode.ErrNotFound, 404, "notFound"},
 	{"transcode.ErrClosed", transcode.ErrClosed, 500, "internal"},
@@ -129,6 +129,7 @@ var errorProblems = []struct {
 	{"media.ErrSourceCorrupt", media.ErrSourceCorrupt, 500, "internal"},
 	{"media.ErrUnsupported", media.ErrUnsupported, 500, "internal"},
 	{"media.ErrEncoderBusy", media.ErrEncoderBusy, 500, "internal"},
+	{"media.ErrProcessFailed", media.ErrProcessFailed, 500, "internal"},
 	{"media.ErrEncoderFailed", media.ErrEncoderFailed, 500, "internal"},
 	{"media.ErrTimeout", media.ErrTimeout, 500, "internal"},
 	{"media.ErrCancelled", media.ErrCancelled, 500, "internal"},
@@ -235,7 +236,7 @@ func TestEndpointProblems(t *testing.T) {
 		{"upload of no such type", func() *httptest.ResponseRecorder { return e.upload(e.heat.Work, "disc", pngOf(10, 15)) }, 400, "invalidRequest", "/type"},
 		{"upload of no image", func() *httptest.ResponseRecorder { return e.upload(e.heat.Work, "poster", []byte("not an image")) }, 400, "invalidRequest", "/file"},
 		{"delete a present file", func() *httptest.ResponseRecorder {
-			return e.do("DELETE", "/api/v1/files/"+e.heat.File.String(), e.adminToken, nil)
+			return e.do("DELETE", "/api/v1/missing-files/"+e.heat.File.String(), e.adminToken, nil)
 		}, 409, "fileStillPresent", ""},
 		{"run an Activity task", func() *httptest.ResponseRecorder {
 			return e.do("POST", "/api/v1/tasks/library-changes/run", e.adminToken, nil)

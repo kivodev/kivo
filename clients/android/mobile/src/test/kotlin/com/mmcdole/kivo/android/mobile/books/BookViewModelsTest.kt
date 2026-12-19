@@ -10,7 +10,7 @@ import watch.kivo.player.api.models.PersonRef
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayPart
 import watch.kivo.player.api.models.PlayStarted
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.VersionPart
 import watch.kivo.player.api.models.WorkDetail
@@ -46,7 +46,7 @@ class BookViewModelsTest : CoreTest() {
                 ),
                 extras = emptyList(), collections = emptyList(),
                 book = BookInfo(authors = listOf(PersonRef("p1", "Andy Weir")), narrators = listOf(PersonRef("p2", "Ray Porter")), series = emptyList()),
-                userState = UserState(played = false, positionMs = 90_000),
+                userState = WorkUserState(played = false, positionMs = 90_000),
             )
         }
         server.on("POST", "/api/v1/plays") {

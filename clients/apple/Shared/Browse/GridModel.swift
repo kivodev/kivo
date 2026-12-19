@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import KivoCore
 import KivoUI
@@ -8,12 +9,15 @@ import Observation
 /// they choose, with the paged grid (``PagedGrid``) of the tab showing and
 /// the words for each. A new tab, sort or filter shows at once, its
 /// placeholders until its first page arrives; a change the live events
-/// report, a pull or coming back reads the pages again in place, keeping
+/// report or a pull reads the pages again in place, keeping
 /// the place. The first page waits to show until it's known whether the
 /// library has collections, so it comes with the chips it brings.
+///
+/// Like PagedGrid and WorkPageModel, this starts Core reads in init.
+/// StateObject creates it once per screen. Observation tracks field changes.
 @MainActor
 @Observable
-final class GridModel {
+final class GridModel: ObservableObject {
     /// A section of the library, one of its chips.
     struct Section: Identifiable {
         let tab: LibraryTab
@@ -29,10 +33,6 @@ final class GridModel {
     /// Counts the grids shown, a new one with each tab, sort or filter.
     private(set) var generation = 0
 
-    /// Following [paged] while the grid runs.
-    @ObservationIgnored private var following: Task<Void, Never>?
-    @ObservationIgnored private var running = false
-    @ObservationIgnored private var hasRun = false
     @ObservationIgnored private let grid: LibraryGrid
 
     /// Opens [library] with the tab, sort and filters this device last used
@@ -44,12 +44,11 @@ final class GridModel {
         let state = grid.state.value
         self.grid = grid
         self.state = state
-        paged = Self.paged(state)
+        paged = PagedGrid(state.pager)
         holdFirstPage()
     }
 
     deinit {
-        following?.cancel()
         grid.close()
     }
 
@@ -71,12 +70,7 @@ final class GridModel {
         state.tabs.map { tab in
             let label = switch tab {
             case .titles:
-                switch library.kind {
-                case .movies: String(localized: "Movies")
-                case .shows: String(localized: "Shows")
-                case .audiobooks: String(localized: "Books")
-                case .videos, .unknown: String(localized: "Videos")
-                }
+                isBooks ? String(localized: "Books") : String(localized: "Titles")
             case .collections: String(localized: "Collections")
             case .authors: String(localized: "Authors")
             case .bookSeries: String(localized: "Series")
@@ -123,34 +117,19 @@ final class GridModel {
 
     // MARK: Following
 
-    /// Follows the grid while it shows, until the view's task is cancelled:
-    /// its first page, then what's chosen and offered as the core has it.
-    /// The pages keep up with changes for as long as the grid exists, so
-    /// coming back to it reads nothing again.
+    /// Follow the current pager for the lifetime of the view task. A change
+    /// to filters, sort or tab replaces the pager, even during the first read.
     func run() async {
-        running = true
-        follow()
-        defer {
-            running = false
+        var current: PagedGrid?
+        var following: Task<Void, Never>?
+        defer { following?.cancel() }
+        for await _ in grid.state {
+            take(grid.state.value)
+            guard current !== paged else { continue }
             following?.cancel()
+            current = paged
+            following = Task { [paged] in await paged.run() }
         }
-        if !hasRun {
-            hasRun = true
-            await ready()
-        }
-        for await _ in grid.state {
-            take(grid.state.value)
-        }
-    }
-
-    /// Returns once the grid has something to show: its first page, from
-    /// the cache or the server, or why it couldn't be read.
-    func ready() async {
-        for await _ in grid.state {
-            take(grid.state.value)
-            if state.tabsKnown { break }
-        }
-        await paged.ready()
     }
 
     /// Shows [next], the core's state now, never one before it, whose grid
@@ -162,32 +141,18 @@ final class GridModel {
         state = next
         if next.pager !== before.pager {
             let old = paged
-            paged = Self.paged(next)
+            paged = PagedGrid(next.pager)
             holdFirstPage()
             old.close()
             generation += 1
-            follow()
         } else if next.tabsKnown, !before.tabsKnown {
             paged.catchUp()
         }
     }
 
-    /// Follows [paged] while the grid runs, showing each change.
-    private func follow() {
-        following?.cancel()
-        guard running else { return }
-        let paged = paged
-        following = Task { await paged.run() }
-    }
-
     /// The first page shows with whether the library has collections.
     private func holdFirstPage() {
         paged.holdsFirstPage = { [weak self] in self?.state.tabsKnown == false }
-    }
-
-    /// [state]'s grid as the screen draws it.
-    private static func paged(_ state: LibraryGridState) -> PagedGrid {
-        PagedGrid(state.pager)
     }
 
     // MARK: Words
@@ -246,9 +211,9 @@ final class GridModel {
     }
 
     /// A group of filters as its heading names it.
-    static func title(_ group: FilterGroupKind) -> String {
+    func title(_ group: FilterGroupKind) -> String {
         switch group {
-        case .watchStatus: String(localized: "Watch status")
+        case .watchStatus: isBooks ? String(localized: "Listening status") : String(localized: "Watch status")
         case .decade: String(localized: "Decade")
         case .genre: String(localized: "Genre")
         case .contentRating: String(localized: "Content rating")

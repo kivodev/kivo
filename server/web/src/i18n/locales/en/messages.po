@@ -66,6 +66,7 @@ msgstr "Release notes"
 
 #: src/components/TrackPicker.tsx
 #: src/features/admin/PlayCards.tsx
+#: src/features/detail/PlaybackControls.tsx
 #: src/features/player/AudioSubtitlesMenu.tsx
 #: src/features/player/StreamInfo.tsx
 #: src/features/user/SettingsScreen.tsx
@@ -86,7 +87,6 @@ msgstr "Open source licenses"
 msgid "{clock} ahead, waiting for the player"
 msgstr "{clock} ahead, waiting for the player"
 
-#: src/components/SettingsLayout.tsx
 #: src/features/user/Sessions.tsx
 msgid "This browser"
 msgstr "This browser"
@@ -132,6 +132,10 @@ msgstr "Items from {removed} are removed from the library. Files on disk aren't 
 #: src/components/TrackPicker.tsx
 msgid "Automatic ({plays})"
 msgstr "Automatic ({plays})"
+
+#: src/features/user/SettingsSections.tsx
+msgid "This is only the beginning."
+msgstr "This is only the beginning."
 
 #: src/components/deviceCode.ts
 msgid "iPad"
@@ -190,10 +194,6 @@ msgstr "Featurettes"
 msgid "Encodes {0}"
 msgstr "Encodes {0}"
 
-#: src/components/SettingsLayout.tsx
-msgid "All your devices"
-msgstr "All your devices"
-
 #: src/features/user/SettingsSections.tsx
 msgid "Always"
 msgstr "Always"
@@ -245,12 +245,6 @@ msgstr "Sign {name} out everywhere?"
 #: src/features/player/book/NowPlaying.tsx
 msgid "Close Now Playing"
 msgstr "Close Now Playing"
-
-#. placeholder {0}: nextUp.episode?.seasonNumber
-#. placeholder {1}: nextUp.episode?.number
-#: src/features/detail/SeriesDetail.tsx
-msgid "Play S{0} E{1}"
-msgstr "Play S{0} E{1}"
 
 #: src/features/lists/SmartSummary.tsx
 msgid "{label} {first} to {second}"
@@ -642,6 +636,10 @@ msgstr "Show or movie"
 msgid "Warnings"
 msgstr "Warnings"
 
+#: src/features/admin/userFields.tsx
+msgid "{maxConcurrentPlays, plural, one {Up to # stream} other {Up to # streams}}"
+msgstr "{maxConcurrentPlays, plural, one {Up to # stream} other {Up to # streams}}"
+
 #: src/features/admin/TaskScreen.tsx
 #: src/features/admin/TranscodeDiagnostics.tsx
 msgid "Failed"
@@ -668,10 +666,8 @@ msgstr "Metadata and artwork are downloaded again for every item. Fields edited 
 msgid "User"
 msgstr "User"
 
-#. placeholder {0}: formatClock(positionMs)
 #. placeholder {0}: work.title
 #: src/features/browse/WorkCard.tsx
-#: src/features/detail/PlaybackControls.tsx
 msgid "Resume {0}"
 msgstr "Resume {0}"
 
@@ -856,6 +852,7 @@ msgstr "Search"
 msgid "Add to List"
 msgstr "Add to List"
 
+#: src/features/user/SettingsScreen.tsx
 #: src/features/user/SettingsSections.tsx
 msgid "Appearance"
 msgstr "Appearance"
@@ -926,10 +923,6 @@ msgstr "Episodes"
 #: src/features/detail/BookDetail.tsx
 msgid "Released"
 msgstr "Released"
-
-#: src/features/user/SettingsSections.tsx
-msgid "Episodes use the audio and subtitle tracks last chosen for the show."
-msgstr "Episodes use the audio and subtitle tracks last chosen for the show."
 
 #: src/features/lists/SmartListRules.tsx
 msgid "Unit"
@@ -1039,6 +1032,10 @@ msgstr "Every 90 days"
 #: src/features/player/PlayerOverlays.tsx
 msgid "Skip Intro"
 msgstr "Skip Intro"
+
+#: src/features/player/PlayerVideo.tsx
+msgid "Couldn’t display subtitles."
+msgstr "Couldn’t display subtitles."
 
 #: src/features/auth/LinkScreen.tsx
 #: src/features/shell/AppShell.tsx
@@ -1486,10 +1483,6 @@ msgstr "{0} needs Kivo {1} or newer. You have {2}."
 msgid "Server's limit"
 msgstr "Server's limit"
 
-#: src/features/user/SettingsSections.tsx
-msgid "Remember choices per show"
-msgstr "Remember choices per show"
-
 #: src/features/admin/PlayCards.tsx
 msgid "Can't play this profile"
 msgstr "Can't play this profile"
@@ -1503,6 +1496,10 @@ msgstr "{count, plural, one {# book} other {# books}}"
 #: src/features/browse/LibraryScreen.tsx
 msgid "{0} can't be reached. Nothing has been removed."
 msgstr "{0} can't be reached. Nothing has been removed."
+
+#: src/features/user/SettingsSections.tsx
+msgid "Streaming quality"
+msgstr "Streaming quality"
 
 #: src/features/detail/EpisodeList.tsx
 msgid "Loading episodes…"
@@ -1654,6 +1651,10 @@ msgstr "Leave empty to use private address ranges. Other addresses are remote."
 msgid "This stops the whole run. On-demand requests will continue."
 msgstr "This stops the whole run. On-demand requests will continue."
 
+#: src/features/user/SettingsSections.tsx
+msgid "Remember audio and subtitles"
+msgstr "Remember audio and subtitles"
+
 #. placeholder {0}: clauses.join(", ")
 #: src/features/lists/SmartSummary.tsx
 msgid "{noun}. {0}"
@@ -1712,6 +1713,10 @@ msgstr "{user} signed in"
 #: src/features/browse/CountLine.tsx
 msgid "No {state} {noun}"
 msgstr "No {state} {noun}"
+
+#: src/features/user/SettingsSections.tsx
+msgid "Output"
+msgstr "Output"
 
 #: src/features/admin/userFields.tsx
 msgid "Simultaneous streams"
@@ -1798,6 +1803,7 @@ msgstr "Now Playing: {0}"
 #: src/features/admin/OverviewScreen.tsx
 #: src/features/home/HomeScreen.tsx
 #: src/features/lists/ListsScreen.tsx
+#: src/features/search/SearchScreen.tsx
 msgid "See all"
 msgstr "See all"
 
@@ -2007,7 +2013,6 @@ msgstr "Home"
 msgid "Message to the viewer (optional)"
 msgstr "Message to the viewer (optional)"
 
-#: src/features/browse/LibraryScreen.tsx
 #: src/features/detail/PersonScreen.tsx
 #: src/features/libraries/AddLibraryForm.tsx
 #: src/features/lists/smartLabels.ts
@@ -2039,7 +2044,6 @@ msgstr "That code didn't work. Check the other device for a new one."
 msgid "Optimizing"
 msgstr "Optimizing"
 
-#: src/features/browse/LibraryScreen.tsx
 #: src/features/detail/PersonScreen.tsx
 #: src/features/libraries/AddLibraryForm.tsx
 #: src/features/lists/smartLabels.ts
@@ -2126,6 +2130,7 @@ msgstr "Playing in {seconds} s"
 #: src/features/admin/EditBookForm.tsx
 #: src/features/admin/EditFieldsDialog.tsx
 #: src/features/browse/BatchEditDialog.tsx
+#: src/features/detail/WorkRows.tsx
 msgid "Genres"
 msgstr "Genres"
 
@@ -2210,6 +2215,10 @@ msgstr "Edit {name}"
 #: src/features/lists/smartLabels.ts
 msgid "not in the last"
 msgstr "not in the last"
+
+#: src/components/workLabels.ts
+msgid "Mark as unfinished"
+msgstr "Mark as unfinished"
 
 #: src/features/admin/ChooseArtworkDialog.tsx
 msgid "Choose a JPEG, PNG or WebP image."
@@ -2327,6 +2336,7 @@ msgstr "Certification country"
 #: src/features/auth/UpdateScreen.tsx
 #: src/features/player/cast/CastRemote.tsx
 #: src/features/player/PlayerError.tsx
+#: src/features/search/SearchScreen.tsx
 msgid "Try again"
 msgstr "Try again"
 
@@ -2494,7 +2504,7 @@ msgstr "Let scripts and integrations such as Home Assistant access the server."
 msgid "Add to Watchlist"
 msgstr "Add to Watchlist"
 
-#: src/features/user/SettingsScreen.tsx
+#: src/features/user/SettingsSections.tsx
 msgid "Signed-in devices"
 msgstr "Signed-in devices"
 
@@ -2517,6 +2527,11 @@ msgstr "App"
 #: src/features/admin/TaskButtons.tsx
 msgid "Run {name} now"
 msgstr "Run {name} now"
+
+#. placeholder {0}: formatClock(positionMs)
+#: src/features/detail/PlaybackControls.tsx
+msgid "Resume <0>{0}</0>"
+msgstr "Resume <0>{0}</0>"
 
 #: src/features/admin/UserScreen.tsx
 msgid "{name} is signed out everywhere and can't sign in until enabled again."
@@ -2567,6 +2582,14 @@ msgstr "Play from beginning"
 #: src/features/admin/TasksScreen.tsx
 msgid "Preview thumbnails at once"
 msgstr "Preview thumbnails at once"
+
+#: src/features/browse/LibrarySwitcher.tsx
+msgid "All Libraries"
+msgstr "All Libraries"
+
+#: src/features/search/SearchScreen.tsx
+msgid "All results"
+msgstr "All results"
 
 #: src/features/admin/PlayCards.tsx
 msgid "Can't play {codec}"
@@ -2632,10 +2655,6 @@ msgstr "Retry all"
 #: src/features/lists/smartLabels.ts
 msgid "{count, plural, one {# show} other {# shows}}"
 msgstr "{count, plural, one {# show} other {# shows}}"
-
-#: src/components/TrackPicker.tsx
-msgid "Default ({plays})"
-msgstr "Default ({plays})"
 
 #. placeholder {0}: open.season?.unplayedCount ?? 0
 #: src/features/detail/SeriesDetail.tsx
@@ -2937,10 +2956,6 @@ msgstr "Debug"
 msgid "Hardware acceleration"
 msgstr "Hardware acceleration"
 
-#: src/components/TrackPicker.tsx
-msgid "Default"
-msgstr "Default"
-
 #: src/features/admin/AdminLayout.tsx
 #: src/features/admin/UserScreen.tsx
 #: src/features/history/HistoryScreen.tsx
@@ -2955,6 +2970,10 @@ msgstr "Full screen"
 #: src/features/admin/MissingFilesScreen.tsx
 msgid "Files that reappear are treated as new. Watch state is kept. Nothing on disk is deleted."
 msgstr "Files that reappear are treated as new. Watch state is kept. Nothing on disk is deleted."
+
+#: src/components/workLabels.ts
+msgid "Mark as finished"
+msgstr "Mark as finished"
 
 #: src/features/libraries/FoldersField.tsx
 msgid "Choose where this library's files are."
@@ -2971,10 +2990,6 @@ msgstr "30 days"
 #: src/features/admin/UserScreen.tsx
 msgid "Enable"
 msgstr "Enable"
-
-#: src/features/admin/userFields.tsx
-msgid "{maxStreams, plural, one {Up to # stream} other {Up to # streams}}"
-msgstr "{maxStreams, plural, one {Up to # stream} other {Up to # streams}}"
 
 #: src/features/browse/CountLine.tsx
 msgid "finished"
@@ -3227,6 +3242,7 @@ msgstr "Based on this device's audio output"
 msgid "Driver not found."
 msgstr "Driver not found."
 
+#: src/components/workLabels.ts
 #: src/features/browse/WorkCard.tsx
 #: src/features/detail/SeriesDetail.tsx
 #: src/features/detail/WatchToggles.tsx
@@ -3374,8 +3390,7 @@ msgstr " and "
 msgid "Testing accelerators…"
 msgstr "Testing accelerators…"
 
-#: src/features/browse/WorkCard.tsx
-#: src/features/detail/WatchToggles.tsx
+#: src/components/workLabels.ts
 msgid "Mark as unwatched"
 msgstr "Mark as unwatched"
 
@@ -3818,6 +3833,10 @@ msgstr "Show server address"
 msgid "Local network"
 msgstr "Local network"
 
+#: src/features/browse/FilterPanel.tsx
+msgid "Listening status"
+msgstr "Listening status"
+
 #: src/features/detail/WorkRows.tsx
 msgid "Trailers"
 msgstr "Trailers"
@@ -3930,10 +3949,6 @@ msgstr "Couldn't sign out. {signOutProblem}"
 #: src/features/browse/CountLine.tsx
 msgid "Shortest"
 msgstr "Shortest"
-
-#: src/features/admin/ManageLibrariesScreen.tsx
-msgid "A folder can't be reached"
-msgstr "A folder can't be reached"
 
 #: src/features/player/UpNextCard.tsx
 msgid "Hide"
@@ -4196,6 +4211,10 @@ msgstr "Continue"
 msgid "Update the driver, then restart the server."
 msgstr "Update the driver, then restart the server."
 
+#: src/features/browse/LibraryScreen.tsx
+msgid "Titles"
+msgstr "Titles"
+
 #: src/features/admin/ActivityScreen.tsx
 #: src/features/admin/AdminLayout.tsx
 #: src/features/admin/OverviewScreen.tsx
@@ -4256,6 +4275,10 @@ msgstr "Yesterday"
 #: src/features/user/SettingsScreen.tsx
 msgid "Settings sections"
 msgstr "Settings sections"
+
+#: src/features/user/SettingsSections.tsx
+msgid "Use the same audio and subtitle choices for the next episode of a show."
+msgstr "Use the same audio and subtitle choices for the next episode of a show."
 
 #: src/features/admin/ApiKeysScreen.tsx
 msgid "Created {created}"
@@ -4322,6 +4345,10 @@ msgstr "Mark {cascadeCount} episodes as watched?"
 #: src/features/detail/PersonScreen.tsx
 msgid "{written, plural, one {# book} other {# books}}"
 msgstr "{written, plural, one {# book} other {# books}}"
+
+#: src/features/search/SearchScreen.tsx
+msgid "Load more"
+msgstr "Load more"
 
 #: src/features/player/cast/CastButton.tsx
 #: src/features/player/cast/CastRemote.tsx

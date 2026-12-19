@@ -23,26 +23,26 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.FieldError
+import watch.kivo.player.api.models.WorkQuery
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * 
+ * A smart list's rules. A list whose rules no longer run has `errors` pointing at what's wrong, returns an empty page and is off Home. 
  *
- * @param workIds The works to move, in the order they are to be in.
- * @param after The work they go just after; without it they go first.
+ * @param query 
+ * @param errors 
  */
 @Serializable
 
-data class ListMove (
+data class SmartListRules (
 
-    /* The works to move, in the order they are to be in. */
-    @SerialName(value = "workIds") @Required val workIds: kotlin.collections.List<kotlin.String>,
+    @SerialName(value = "query") @Required val query: WorkQuery,
 
-    /* The work they go just after; without it they go first. */
-    @SerialName(value = "after") val after: kotlin.String? = null
+    @SerialName(value = "errors") val errors: kotlin.collections.List<FieldError>? = null
 
 ) {
 

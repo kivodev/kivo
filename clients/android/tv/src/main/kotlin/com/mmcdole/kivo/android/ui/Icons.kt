@@ -33,10 +33,11 @@ enum class KivoIcon(val path: String, val stroke: Float = 2f) {
     Previous("M6 5v14M18 5 9 12l9 7z"),
     Next("M18 5v14M6 5l9 7-9 7z"),
     SpeechBubble("M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"),
+    Watched("M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12M8 12l3 3 5-6"),
     Check("M5 12.5 10 17.5 19 7"),
     List("M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"),
-    ListPlus("M4 6h11M4 12h11M4 18h7M18 13v8M14 17h8"),
-    ListCheck("M4 6h16M4 12h16M4 18h7M14 18l2.5 2.5L21 15"),
+    Plus("M12 4v16M4 12h16"),
+    Bookmark("M6 3h12v18l-6-4-6 4z"),
     Clock("M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2"),
     Headphones("M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v7H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v7h1a2 2 0 0 0 2-2z"),
     Sparkle("M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"),
@@ -54,7 +55,7 @@ enum class KivoIcon(val path: String, val stroke: Float = 2f) {
         ImageVector.Builder(name.lowercase(), 24.dp, 24.dp, 24f, 24f)
             .addPath(
                 pathData = addPathNodes(path),
-                fill = null,
+                fill = if (this == Bookmark) SolidColor(Color.White) else null,
                 stroke = SolidColor(Color.White),
                 strokeLineWidth = stroke,
                 strokeLineCap = StrokeCap.Round,

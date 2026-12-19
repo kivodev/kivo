@@ -1,7 +1,6 @@
 package identify
 
 import (
-	"bytes"
 	"context"
 	"slices"
 
@@ -46,13 +45,17 @@ func (p *placedVersion) finalUnder(root id.ID) bool {
 	return !slices.ContainsFunc(p.works, func(w placedWork) bool { return w.provisional || w.root != root })
 }
 
-// placements records where a unit's files are placed, keyed by file.
-type placements map[id.ID]*placedVersion
+// Each part points to its version. Keep the query's version ID order so
+// multipart versions count once and anchor breaks ties consistently.
+type placements struct {
+	byFile   map[id.ID]*placedVersion
+	versions []*placedVersion
+}
 
 // of returns the version an entry's files make up exactly, or nil.
 func (ps placements) of(e *entry) *placedVersion {
-	p := ps[e.parts[0].ID]
-	if p == nil || !slices.Equal(p.parts, e.ids()) {
+	p := ps.byFile[e.parts[0].ID]
+	if p == nil || !slices.EqualFunc(p.parts, e.parts, func(part id.ID, f file) bool { return part == f.ID }) {
 		return nil
 	}
 	return p
@@ -64,7 +67,7 @@ func (ps placements) of(e *entry) *placedVersion {
 func (ps placements) anchor() (id.ID, bool) {
 	counts := map[id.ID]int{}
 	var best id.ID
-	for _, p := range ps.versions() {
+	for _, p := range ps.versions {
 		for _, w := range p.works {
 			a := w.root
 			if counts[a]++; counts[a] > counts[best] {
@@ -75,36 +78,25 @@ func (ps placements) anchor() (id.ID, bool) {
 	return best, !best.IsZero()
 }
 
-// versions returns each placed version once, in a stable order.
-func (ps placements) versions() []*placedVersion {
-	var out []*placedVersion
-	for _, p := range ps {
-		if !slices.Contains(out, p) {
-			out = append(out, p)
-		}
-	}
-	slices.SortFunc(out, func(a, b *placedVersion) int { return bytes.Compare(a.version[:], b.version[:]) })
-	return out
-}
-
 // readPlacements reads where files are placed, through q. q may be in or
 // out of a transaction.
 func readPlacements(ctx context.Context, q *dbq.Queries, files []id.ID) (placements, error) {
 	rows, err := q.Placements(ctx, id.Set(files...))
 	if err != nil {
-		return nil, err
+		return placements{}, err
 	}
 	byVersion := map[id.ID]*placedVersion{}
-	ps := placements{}
+	ps := placements{byFile: make(map[id.ID]*placedVersion, len(files))}
 	var versions []id.ID
 	for _, r := range rows {
 		p := byVersion[r.VersionID]
 		if p == nil {
 			p = &placedVersion{version: r.VersionID, edition: r.Edition.String}
 			byVersion[r.VersionID] = p
+			ps.versions = append(ps.versions, p)
 			versions = append(versions, r.VersionID)
 		}
-		ps[r.FileID] = p
+		ps.byFile[r.FileID] = p
 		if slices.ContainsFunc(p.works, func(w placedWork) bool { return w.id == r.WorkID }) {
 			continue // there is one row per part
 		}
@@ -117,7 +109,7 @@ func readPlacements(ctx context.Context, q *dbq.Queries, files []id.ID) (placeme
 	}
 	parts, err := q.VersionParts(ctx, id.Set(versions...))
 	if err != nil {
-		return nil, err
+		return placements{}, err
 	}
 	for _, r := range parts {
 		p := byVersion[r.VersionID]
@@ -130,18 +122,18 @@ func readPlacements(ctx context.Context, q *dbq.Queries, files []id.ID) (placeme
 // changed match, since ps was read. A decision made from the old state must
 // not be written over the new one.
 func check(ctx context.Context, q *dbq.Queries, u *unit, ps placements) error {
-	files := u.files()
-	ids := u.fileIDs()
+	ids := make([]id.ID, 0, len(u.versions)+len(u.extras))
+	want := make(map[id.ID]int64)
+	for f := range u.files {
+		ids = append(ids, f.ID)
+		want[f.ID] = f.Gen
+	}
 	gens, err := q.FileGenerations(ctx, id.Set(ids...))
 	if err != nil {
 		return err
 	}
-	if len(gens) != len(files) {
+	if len(gens) != len(ids) {
 		return errStale // gone, or merged into another file by a move
-	}
-	want := map[id.ID]int64{}
-	for _, f := range files {
-		want[f.ID] = f.Gen
 	}
 	for _, g := range gens {
 		if want[g.ID] != g.Generation {
@@ -149,7 +141,7 @@ func check(ctx context.Context, q *dbq.Queries, u *unit, ps placements) error {
 		}
 	}
 	revs := map[id.ID]int64{}
-	for _, p := range ps.versions() {
+	for _, p := range ps.versions {
 		for _, w := range p.works {
 			revs[w.id] = w.matchRev
 		}

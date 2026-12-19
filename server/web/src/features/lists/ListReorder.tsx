@@ -1,7 +1,7 @@
 import { useLingui } from "@lingui/react/macro";
 import { useQuery } from "@tanstack/react-query";
 import { useRef, useState } from "react";
-import { useMoveListWorks } from "@/api/lists";
+import { useMoveWorksInList } from "@/api/lists";
 import type { WorkList, WorkSummary } from "@/api/schemas";
 import { workQueries } from "@/api/works";
 import { Artwork } from "@/components/Artwork";
@@ -21,7 +21,7 @@ import { labelledTitle } from "@/components/workLabels";
 export function ListReorder({ list }: { list: WorkList }) {
   const { t } = useLingui();
   const read = useQuery(workQueries.listOrder(list.id));
-  const move = useMoveListWorks();
+  const move = useMoveWorksInList();
   // The order after the moves being saved, until the list is read again.
   const [moved, setMoved] = useState<WorkSummary[]>();
   const saving = useRef(0);
@@ -45,7 +45,7 @@ export function ListReorder({ list }: { list: WorkList }) {
           setMoved(next);
           saving.current++;
           move.mutate(
-            { params: { path: { id: list.id } }, body: { workIds: moving.map((w) => w.id), after: afterId } },
+            { params: { path: { id: list.id } }, body: { workIds: moving.map((w) => w.id), afterWorkId: afterId } },
             {
               onSettled: (_, error) => {
                 if (--saving.current === 0 || error) setMoved(undefined);

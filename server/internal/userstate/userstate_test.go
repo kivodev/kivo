@@ -191,7 +191,7 @@ func TestResumeKeepsToItsEdition(t *testing.T) {
 	})
 
 	f.play(id.New(), m.Version, 30*time.Minute)
-	if last, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
+	if last, _, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
 		t.Fatalf("last version %v, %v; want the one played", last, err)
 	}
 	for _, c := range []struct {
@@ -202,6 +202,21 @@ func TestResumeKeepsToItsEdition(t *testing.T) {
 		if pos, err := f.s.Resume(ctx, f.user, m.Work, c.version); err != nil || pos != c.want {
 			t.Errorf("%s resumes at %v, %v; want %v", c.name, pos, err, c.want)
 		}
+	}
+}
+
+func TestFinishAfterRewindClearsResumeWithoutCountingTwice(t *testing.T) {
+	f := newFixture(t)
+	m := f.movie("Heat", 100*time.Minute)
+	play, at := id.New(), time.Now()
+	f.report(play, m.Version, 95*time.Minute, at, false)
+	f.report(play, m.Version, 30*time.Minute, at.Add(time.Second), false)
+	if st := f.state(f.user, m.Work); !st.Resumable || st.PlayCount != 1 {
+		t.Fatalf("after rewind: %+v", st)
+	}
+	f.report(play, m.Version, 97*time.Minute, at.Add(2*time.Second), true)
+	if st := f.state(f.user, m.Work); st.Resumable || st.PositionMs != 0 || st.PlayCount != 1 {
+		t.Fatalf("after second finish: %+v", st)
 	}
 }
 
@@ -333,6 +348,36 @@ func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 	}
 }
 
+func TestLateFinishAfterRemovalKeepsLastVersion(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		m := f.movie("Heat", 100*time.Minute)
+		earlier := time.Now()
+		time.Sleep(time.Second)
+		if err := f.s.RemoveFromContinue(ctx, f.viewer(), m.Work); err != nil {
+			t.Fatal(err)
+		}
+		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
+		if last, _, err := f.s.LastVersion(ctx, f.user, m.Work); err != nil || last != m.Version {
+			t.Fatalf("last version = %v, %v, want %v", last, err, m.Version)
+		}
+	})
+}
+
+func TestLateFinishCountsWithoutClearingNewerProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t)
+		m := f.movie("Heat", 100*time.Minute)
+		earlier := time.Now()
+		time.Sleep(time.Second)
+		f.report(id.New(), m.Version, 30*time.Minute, time.Now(), false)
+		f.report(id.New(), m.Version, 95*time.Minute, earlier, true)
+		if st := f.state(f.user, m.Work); st.PlayCount != 1 || !st.Resumable || st.PositionMs != (30*time.Minute).Milliseconds() {
+			t.Fatalf("late finish should count once and keep the 30m resume point: %+v", st)
+		}
+	})
+}
+
 func TestTwoClientsLatestWinsAndNoPlayIsLost(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		f := newFixture(t)
@@ -420,15 +465,15 @@ func locate(parts []time.Duration, pos time.Duration) (part int, offset time.Dur
 func TestUpdateTellsChanged(t *testing.T) {
 	f := newFixture(t)
 	m := f.movie("Heat", 2*time.Hour)
-	if err := f.s.Update(ctx, f.viewer(), m.Work, userstate.Change{Played: new(true)}); err != nil {
+	if err := f.s.SetPlayed(ctx, f.viewer(), m.Work, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.told(); len(got) != 1 || got[0].user != f.user || !slices.Equal(got[0].works, []id.ID{m.Work}) {
 		t.Fatalf("told %+v; want the user and Heat", got)
 	}
 	other := f.movie("Ronin", 2*time.Hour)
-	off := &userstate.Offline{Version: other.Version, Position: time.Minute, At: time.Now()}
-	if err := f.s.Update(ctx, f.viewer(), m.Work, userstate.Change{Offline: off}); err == nil {
+	off := userstate.Offline{Version: other.Version, Position: time.Minute, At: time.Now()}
+	if err := f.s.ReportOffline(ctx, f.viewer(), m.Work, off); err == nil {
 		t.Fatal("an offline position of another work's version was written")
 	}
 	if got := f.told(); len(got) != 0 {
@@ -438,7 +483,7 @@ func TestUpdateTellsChanged(t *testing.T) {
 	_, folder := f.b.Library(catalog.Shows)
 	series := f.b.Series("The Wire")
 	e1, e2 := f.b.Episode(folder, series, 1, 1), f.b.Episode(folder, series, 2, 1)
-	if err := f.s.Update(ctx, f.viewer(), series, userstate.Change{Played: new(true)}); err != nil {
+	if err := f.s.SetPlayed(ctx, f.viewer(), series, true); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.told(); len(got) != 1 || !slices.Equal(got[0].works, []id.ID{series, e1.Work, e2.Work}) {
@@ -468,7 +513,7 @@ func TestSetPlayedCascades(t *testing.T) {
 	_, folder := f.b.Library(catalog.Shows)
 	series := f.b.Series("The Wire")
 	e1, e2 := f.b.Episode(folder, series, 1, 1), f.b.Episode(folder, series, 2, 1)
-	if err := f.s.Update(ctx, f.viewer(), series, userstate.Change{Played: new(true)}); err != nil {
+	if err := f.s.SetPlayed(ctx, f.viewer(), series, true); err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range []id.ID{e1.Work, e2.Work} {
@@ -479,7 +524,7 @@ func TestSetPlayedCascades(t *testing.T) {
 	if st := f.state(f.user, series); st.Played {
 		t.Error("the series itself got a row")
 	}
-	if err := f.s.Update(ctx, f.viewer(), e1.Work, userstate.Change{Played: new(false)}); err != nil {
+	if err := f.s.SetPlayed(ctx, f.viewer(), e1.Work, false); err != nil {
 		t.Fatal(err)
 	}
 	if st := f.state(f.user, e1.Work); st.Played || st.PlayCount != 1 {
@@ -544,7 +589,7 @@ func TestMergeEpisodeUnionsState(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.Update(ctx, ben, a.Work, userstate.Change{Played: new(true)}); err != nil { // by hand: no event
+	if err := f.s.SetPlayed(ctx, ben, a.Work, true); err != nil { // by hand: no event
 		t.Fatal(err)
 	}
 
@@ -599,7 +644,7 @@ func TestFollowVersionKeepsOtherVersionsResumeAndSkipsUntouchedUsers(t *testing.
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.s.Update(ctx, ben, a.Work, userstate.Change{Played: new(true)}); err != nil {
+	if err := f.s.SetPlayed(ctx, ben, a.Work, true); err != nil {
 		t.Fatal(err)
 	}
 
@@ -742,30 +787,26 @@ func (f *fixture) checkMerged(play, work id.ID, want mergedEvent) {
 	}
 }
 
-// A work purged with nothing left takes its watch state, plays and track
-// choices with it.
-func TestPurgedWorkTakesItsState(t *testing.T) {
+// Removing the last version keeps the work and its user data.
+func TestUnavailableWorkKeepsItsState(t *testing.T) {
 	f := newFixture(t)
 	a, _ := f.episodes(100 * time.Minute)
 	f.play(id.New(), a.Version, 99*time.Minute)
-	if err := f.s.SetTrackChoice(ctx, f.user, a.Work, userstate.TrackChoice{AudioLanguage: "de"}); err != nil {
+	if err := f.s.SetTrackChoice(ctx, f.user, a.Work, userstate.TrackChoiceChange{AudioLanguage: new("de")}); err != nil {
 		t.Fatal(err)
 	}
 	f.b.Write(func(ctx context.Context, tx *store.Tx) error {
-		_, err := tx.ExecContext(ctx, `UPDATE media_file SET version_id = NULL, part = NULL WHERE version_id = ?`, a.Version)
-		if err == nil {
-			_, err = tx.ExecContext(ctx, `DELETE FROM media_version WHERE id = ?`, a.Version)
+		if err := f.b.Catalog.DeleteFiles(ctx, tx, []id.ID{a.File}); err != nil {
+			return err
 		}
-		if err == nil {
-			_, err = f.b.Catalog.DeleteEmptyWorks(ctx, tx)
-		}
+		_, err := f.b.Catalog.DeleteEmptyWorks(ctx, tx)
 		return err
 	})
 	var n int
 	err := f.b.DB.Reader().QueryRow(`SELECT (SELECT count(*) FROM user_state WHERE work_id = ?1) + (SELECT count(*) FROM play_event WHERE work_id = ?1)
 		+ (SELECT count(*) FROM track_choice WHERE series_id = ?1)`, a.Work).Scan(&n)
-	if err != nil || n != 0 {
-		t.Fatalf("%d rows of the purged work's state left (%v)", n, err)
+	if err != nil || n != 3 {
+		t.Fatalf("retained %d rows of user data, want 3 (%v)", n, err)
 	}
 }
 
@@ -776,7 +817,7 @@ func TestSeriesChoice(t *testing.T) {
 	ep, other := f.b.Episode(shows, dark, 1, 1), f.b.Episode(shows, lost, 1, 1)
 	movie := f.movie("Heat", time.Hour)
 	sdh := userstate.TrackChoice{AudioLanguage: "de", SubtitleLanguage: "en", SubtitleKind: "sdh"}
-	if err := f.s.SetTrackChoice(ctx, f.user, dark, sdh); err != nil {
+	if err := f.s.SetTrackChoice(ctx, f.user, dark, userstate.TrackChoiceChange{AudioLanguage: &sdh.AudioLanguage, SubtitleLanguage: sdh.SubtitleLanguage, SubtitleKind: &sdh.SubtitleKind}); err != nil {
 		t.Fatal(err)
 	}
 	remembers := users.User{ID: f.user, Playback: users.Playback{RememberTracks: true}}
@@ -804,7 +845,7 @@ func TestSeriesChoice(t *testing.T) {
 		})
 	}
 	full := userstate.TrackChoice{AudioLanguage: "ja", SubtitleLanguage: "en", SubtitleKind: "full"}
-	if err := f.s.SetTrackChoice(ctx, f.user, dark, full); err != nil {
+	if err := f.s.SetTrackChoice(ctx, f.user, dark, userstate.TrackChoiceChange{AudioLanguage: &full.AudioLanguage, SubtitleLanguage: full.SubtitleLanguage, SubtitleKind: &full.SubtitleKind}); err != nil {
 		t.Fatal(err)
 	}
 	if _, got, ok, err := f.s.SeriesChoice(ctx, remembers, ep.Work); !ok || err != nil || got != full {
@@ -820,7 +861,7 @@ func TestOfflineProgressAppliesOnlyWhenNewer(t *testing.T) {
 	f.setDuration(file, 20*time.Hour)
 	version := f.b.Version([]id.ID{file}, work)
 	offline := func(pos time.Duration, at time.Time) error {
-		return f.s.Update(ctx, f.viewer(), work, userstate.Change{Offline: &userstate.Offline{Version: version, Position: pos, At: at}})
+		return f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: version, Position: pos, At: at})
 	}
 	plays := func() (n, completed int) {
 		t.Helper()
@@ -867,7 +908,7 @@ func TestOfflineProgressAppliesOnlyWhenNewer(t *testing.T) {
 	}
 
 	other := f.movie("Heat", 2*time.Hour)
-	err := f.s.Update(ctx, f.viewer(), work, userstate.Change{Offline: &userstate.Offline{Version: other.Version, Position: time.Hour, At: time.Now()}})
+	err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: other.Version, Position: time.Hour, At: time.Now()})
 	if !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("another work's version: %v", err)
 	}

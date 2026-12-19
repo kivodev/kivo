@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 // biome-ignore lint/style/noRestrictedImports: the settings pages' form, with its save bar.
 import { Form } from "react-aria-components";
 import { isProblem } from "@/api/problem";
-import type { SettingsUpdate } from "@/api/schemas";
+import type { ServerSettingsUpdate } from "@/api/schemas";
 import { settingsQueries, useUpdateSettings } from "@/api/settings";
 import { changes } from "@/lib/draft";
 import { SaveBar } from "./SaveBar";
@@ -29,7 +29,7 @@ export function useSettingsSave() {
 type Props = {
   save: ReturnType<typeof useSettingsSave>;
   /** The settings this page changes, as the form has them. */
-  body: SettingsUpdate;
+  body: ServerSettingsUpdate;
   /** Puts the form back to the saved settings. */
   onDiscard: () => void;
   children: ReactNode;

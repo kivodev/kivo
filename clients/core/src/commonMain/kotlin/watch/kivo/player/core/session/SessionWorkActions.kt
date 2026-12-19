@@ -6,12 +6,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import watch.kivo.player.api.check
-import watch.kivo.player.api.models.UserState
-import watch.kivo.player.api.models.UserStateUpdate
+import watch.kivo.player.api.models.WorkUserState
+import watch.kivo.player.api.models.PlayedUpdate
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Done
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.done
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.server.ServerConnection
 
 /** Card actions run in the session scope so they survive navigation.
@@ -34,14 +35,14 @@ class SessionWorkActions internal constructor(
         if (on) lists.add(listId, workId) else lists.remove(listId, workId)
     }
 
-    fun removeFromContinue(workId: String) = launchChange { dismissFromContinue(workId) }
+    fun dismissResumeItem(workId: String) = launchChange { dismissFromContinue(workId) }
 
-    internal suspend fun updatePlayed(workId: String, played: Boolean): Done<UserState> =
-        done { connection.works.updateWorkUserState(workId, UserStateUpdate(played = played)).result().also { seen.forgetWork(workId) } }
+    internal suspend fun updatePlayed(workId: String, played: Boolean): Done<WorkUserState> =
+        done { connection.works.setPlayed(workId, PlayedUpdate(played = played)).result().also { seen.forget(Invalidation.UserStateChanged(setOf(workId))) } }
 
     /** Takes a work out of Continue Watching or Continue Listening until it's played again; an episode takes its series. */
     internal suspend fun dismissFromContinue(workId: String): Done<Unit> =
-        done { connection.works.removeFromContinue(workId).check().also { seen.forgetWork(workId) } }
+        done { connection.works.dismissResumeItem(workId).check().also { seen.forget(Invalidation.UserStateChanged(setOf(workId))) } }
 
     private fun launchChange(change: suspend () -> Done<*>) {
         scope.launch { change().problemOrNull()?.let(failures::tryEmit) }

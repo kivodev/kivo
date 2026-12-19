@@ -162,7 +162,7 @@ func TestHomeRowsPublishHomeChanged(t *testing.T) {
 	if m := read(t, actx, admin); m["kind"] != "homeChanged" {
 		t.Errorf("admin got %v; want homeChanged", m)
 	}
-	if w := e.do("PATCH", "/api/v1/home/rows", e.adminToken, map[string]any{"items": []map[string]any{{"id": "continueWatching", "shown": false}}}); w.Code != http.StatusOK {
+	if w := e.do("PATCH", "/api/v1/home/rows", e.adminToken, map[string]any{"items": []map[string]any{{"rowId": "continueWatching", "shown": false}}}); w.Code != http.StatusOK {
 		t.Fatalf("update: %d %s", w.Code, w.Body.String())
 	}
 	if m := read(t, actx, admin); m["kind"] != "homeChanged" {

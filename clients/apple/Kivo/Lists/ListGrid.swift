@@ -13,7 +13,7 @@ import SwiftUI
 /// query.
 struct ListGrid: View {
     private let list: ListRef
-    @State private var model: PagedGrid
+    @StateObject private var model: PagedGrid
     @State private var prefetcher = CardPrefetcher()
     @State private var namePrompt = ListNamePrompt()
     @State private var confirmingDelete = false
@@ -34,14 +34,13 @@ struct ListGrid: View {
 
     init(list: ListRef, session: KivoSession) {
         self.list = list
-        let grid = session.lists.grid(listId: list.id, kinds: nil, settleMs: PagedGrid.settleMs)
-        _model = State(initialValue: PagedGrid(grid))
+        _model = StateObject(wrappedValue: PagedGrid(session.lists.grid(listId: list.id, kinds: nil, settleMs: PagedGrid.settleMs)))
     }
 
     /// The list as last read: its name changes, and a heading on Home only knows its first.
     private var current: WorkList? { server.lists.first { $0.id == list.id } }
     private var title: String { current?.name ?? list.name }
-    private var smart: WorkListSmart? { current?.smart }
+    private var smart: SmartListRules? { current?.smart }
     /// Why the first page couldn't be read, when the server refused it.
     private var failure: RequestProblem? { model.failed.flatMap { $0.isUnreachable ? nil : $0 } }
 
@@ -179,17 +178,12 @@ struct ListGrid: View {
         }
     }
 
-    /// "12 titles · Custom order", the sort opening the sort menu.
     private func countLine(_ total: Int, sort: SortOption<ListSort>) -> some View {
         CountAndSort(
             count: total == 1 ? String(localized: "1 title") : String(localized: "\(total.formatted()) titles"),
             sorts: Self.sorts,
             selection: Binding(get: { sort }, set: choose)
         )
-        .frame(minHeight: 32)
-        .font(.footnote)
-        .foregroundStyle(palette.textMuted)
-        .tint(palette.textMuted)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, KivoTokens.spacing * 4)
     }

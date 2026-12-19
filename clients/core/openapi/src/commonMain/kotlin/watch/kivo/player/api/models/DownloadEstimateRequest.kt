@@ -23,9 +23,9 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.Capabilities
 import watch.kivo.player.api.models.DownloadEstimateItem
-import watch.kivo.player.api.models.PlaybackSettings
+import watch.kivo.player.api.models.PlaySettings
+import watch.kivo.player.api.models.PlaybackCapabilities
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -45,9 +45,9 @@ data class DownloadEstimateRequest (
     @SerialName(value = "items") @Required val items: kotlin.collections.List<DownloadEstimateItem>,
 
     /* As for a download (`DownloadCreate`). */
-    @SerialName(value = "capabilities") @Required val capabilities: Capabilities,
+    @SerialName(value = "capabilities") @Required val capabilities: PlaybackCapabilities,
 
-    @SerialName(value = "settings") val settings: PlaybackSettings? = null
+    @SerialName(value = "settings") val settings: PlaySettings? = null
 
 ) {
 

@@ -5,12 +5,13 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.SeasonInfo
 import watch.kivo.player.api.models.SeriesInfo
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.SeriesTrackPreferencesUpdate
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryList
 import watch.kivo.player.core.Load
@@ -107,12 +108,23 @@ private class Reads {
             }
         }
 
-    val wiring = WorkPageReads(
+    val trackWrites = mutableListOf<SeriesTrackPreferencesUpdate>()
+
+    val wiring = WorkPageSource(
         work = { id -> read("work $id", id) { pages[id] } },
         children = { id -> read("children $id", id) { children[id] } },
         known = { known[it] },
         myListId = myList,
         retryNow = { retries++ },
+        saveTracks = { id, update ->
+            trackWrites += update
+            if (id in refused) throw IOException()
+            val work = pages.getValue(id)
+            val saved = work.savedSeriesTracks.orEmpty().toMutableSet()
+            update.audioTrackId?.let { if (it == "automatic") saved.remove("audio") else saved.add("audio") }
+            update.subtitleTrackId?.let { if (it == "automatic") saved.remove("subtitle") else saved.add("subtitle") }
+            work.copy(savedSeriesTracks = saved.toList()).also { pages[id] = it }
+        },
     )
 }
 
@@ -419,11 +431,34 @@ class WorkPageTest {
         assertFalse(page.until { it.myListId == "my" }.onMyList)
 
         // A mark the server made, then the live event it sends.
-        reads.pages["m1"] = detail("m1", WorkKind.Movie, "Charade").copy(listIds = listOf("my"), userState = UserState(played = true))
+        reads.pages["m1"] = detail("m1", WorkKind.Movie, "Charade").copy(listIds = listOf("my"), userState = WorkUserState(played = true))
         reads.changed()
 
         val marked = page.until { it.onMyList }
         assertTrue(marked.played)
+    }
+
+    @Test
+    fun seriesPicksSaveIndependentlyAndResetToAutomatic() = runTest {
+        reads.pages["e3"] = reads.pages.getValue("e3").copy(rememberSeriesTracks = true)
+        val page = page(reads, "e3")
+        page.until { it.work != null }
+        page.chooseAudio("a2")
+        page.chooseSubtitle("off")
+        assertEquals("a2", page.state.value.choice.audioTrackId)
+        runCurrent()
+        assertEquals(listOf("audio", "subtitle"), page.state.value.work?.savedSeriesTracks)
+        assertEquals("a2", page.state.value.choice.audioTrackId)
+        assertEquals("off", page.state.value.choice.subtitleTrackId)
+        page.chooseAudio(null)
+        assertNull(page.state.value.choice.audioTrackId)
+        runCurrent()
+        assertEquals(SeriesTrackPreferencesUpdate(audioTrackId = "automatic"), reads.trackWrites.last())
+        assertEquals(listOf("subtitle"), page.state.value.work?.savedSeriesTracks)
+        reads.refused += "e3"
+        page.chooseSubtitle("s2")
+        runCurrent()
+        assertEquals("s2", page.state.value.choice.subtitleTrackId)
     }
 
     @Test
@@ -476,7 +511,7 @@ class WorkPageTest {
         h.servers.on("home.test", "GET", "/api/v1/works/show/children") { json(WorkSummaryList.serializer(), WorkSummaryList(listOf(season1, season2))) }
         h.servers.on("home.test", "GET", "/api/v1/works/s2/children") { json(WorkSummaryList.serializer(), WorkSummaryList(listOf(episode("e3", 2, "s2")))) }
         h.servers.on("home.test", "GET", "/api/v1/lists") {
-            json(WorkListList.serializer(), WorkListList(listOf(WorkList("my", "Watchlist", ListKind.Manual, builtIn = true, workCount = 0))))
+            json(WorkLists.serializer(), WorkLists(listOf(WorkList("my", "Watchlist", ListKind.Manual, builtIn = true, workCount = 0))))
         }
         h.device.signedInTo("server-1")
         val session = h.core.restore(home)
@@ -493,6 +528,27 @@ class WorkPageTest {
     }
 
     @Test
+    fun finishingAnEpisodeDropsStaleCardsAndGridsButKeepsOtherMovies() {
+        val known = Known()
+        val series = show(episode("e1", 1, "s1"))
+        val movie = detail("m", WorkKind.Movie)
+        known.read(series)
+        known.read(movie)
+        known.read(listOf(season1))
+        known.readGridStart("works", GridPage(listOf(GridItem.Work(series.summary())), 1, null))
+
+        known.forget(Invalidation.UserStateChanged(setOf("e1")))
+
+        assertNull(known.work("show"))
+        assertNull(known.summary("show"))
+        assertNull(known.summary("s1"))
+        assertNull(known.summary("e1"))
+        assertNull(known.gridStart("works"))
+        assertEquals(movie, known.work("m"))
+        assertEquals(movie.summary(), known.summary("m"))
+    }
+
+    @Test
     fun finishingAnEpisodeUpdatesNextUpOnTheOpenSeriesPage() = runTest {
         val h = Harness(this)
         val first = episode("e1", 1, "s1")
@@ -506,7 +562,7 @@ class WorkPageTest {
             json(WorkSummaryList.serializer(), WorkSummaryList(listOf(season1)))
         }
         h.servers.on("home.test", "GET", "/api/v1/works/s1/children") {
-            val row = first.copy(userState = UserState(played = finished))
+            val row = first.copy(userState = WorkUserState(played = finished))
             json(WorkSummaryList.serializer(), WorkSummaryList(listOf(row, next)))
         }
         h.device.signedInTo("server-1")
@@ -520,7 +576,7 @@ class WorkPageTest {
         assertEquals("e1", initial.head?.series?.nextUp?.id)
 
         finished = true
-        events.emit(Invalidation.UserStateChanged(listOf("e1")))
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
         val updated = page.until {
             it.episodes?.items?.firstOrNull()?.userState?.played == true && it.head?.series?.nextUp?.id == "e2"
         }

@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
 import type { ImageRef, WorkDetail, WorkSummary } from "@/api/schemas";
 import { Artwork } from "@/components/Artwork";
+import { hdrName, resolutionName } from "@/components/trackLabels";
 import { labelledTitle } from "@/components/workLabels";
 import { formatCommunityRating, formatRuntime } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusGroup } from "@/tv/focus";
 import { tvMotion } from "@/tv/motion";
 import { DetailMenu } from "./DetailMenu";
+import { useDetailSearch } from "./detailSearch";
 import { Overview } from "./Overview";
 import { PlayFromStartButton } from "./PlaybackControls";
+import { selectedVersion } from "./versions";
 import { WatchToggles } from "./WatchToggles";
 
 type Props = {
@@ -17,11 +20,9 @@ type Props = {
   backdrop?: ImageRef;
   /** Lines above the title, such as the series link on an episode. */
   eyebrow?: ReactNode;
-  /** Replaces the title in the heading, such as "S2 · E5 · Title" on an episode. */
-  heading?: ReactNode;
   /** Replaces the default meta line. */
   meta?: ReactNode;
-  /** The primary button, with a short label such as Play, Resume 5:56 or Play S1 E1. */
+  /** The primary button, with a short label such as Play or Resume. */
   primary?: ReactNode;
   /** What the primary button plays, shown under the buttons, such as "S1 · E3 · Reload · 30 min left". */
   playing?: ReactNode;
@@ -59,8 +60,25 @@ function MetaLine({ work }: { work: WorkDetail }) {
   const rating = communityRating(work);
   if (rating) parts.push(rating);
   if (work.contentRating) parts.push(work.contentRating);
-  if (work.genres.length > 0) parts.push(work.genres.slice(0, 2).join(", "));
+  if (isTv && work.genres.length > 0) parts.push(work.genres.slice(0, 2).join(", "));
   return <p className="text-sm text-text-muted">{parts.join(" · ")}</p>;
+}
+
+function Quality({ work }: { work: WorkDetail }) {
+  const [search] = useDetailSearch();
+  const version = selectedVersion(work, search.version);
+  const labels = [version?.resolution && resolutionName(version.resolution), version?.hdr && hdrName(version.hdr)];
+  return labels.map(
+    (label) =>
+      label && (
+        <span
+          key={label}
+          className="whitespace-nowrap rounded-sm border border-current px-1 text-xs font-semibold uppercase text-text-muted"
+        >
+          {label}
+        </span>
+      ),
+  );
 }
 
 /**
@@ -75,7 +93,7 @@ export function HeroBackdrop({ image }: { image?: ImageRef }) {
   return (
     <div
       data-part="hero-backdrop"
-      className="absolute inset-0 -z-10 tv:-top-(--layout-tv-overscan-y) tv:-right-(--layout-tv-overscan-x) tv:bottom-auto tv:-left-(--layout-tv-content-left) tv:h-dvh"
+      className="absolute inset-0 -z-10 phone:bottom-auto phone:aspect-landscape phone:max-h-full tv:-top-(--layout-tv-overscan-y) tv:-right-(--layout-tv-overscan-x) tv:bottom-auto tv:-left-(--layout-tv-content-left) tv:h-dvh"
     >
       {image ? (
         <Artwork image={image} title="" shape="landscape" width={1920} corners="none" className="size-full" blur />
@@ -83,8 +101,8 @@ export function HeroBackdrop({ image }: { image?: ImageRef }) {
         <div className="size-full bg-linear-to-bl from-surface-raised to-bg" />
       )}
       {/* Dark under the text on the left, clear on the right where the artwork shows. */}
-      <div className="absolute inset-0 bg-linear-to-r from-bg/90 from-0% via-bg/60 via-40% to-transparent to-85%" />
-      <div className="absolute inset-0 bg-linear-to-t from-bg from-10% to-transparent to-60%" />
+      <div className="absolute inset-0 bg-linear-to-r from-bg from-0% via-bg/70 via-40% to-transparent to-85% phone:hidden" />
+      <div className="absolute inset-0 bg-linear-to-t from-bg from-10% to-transparent to-60% phone:from-0% phone:to-55%" />
     </div>
   );
 }
@@ -100,7 +118,6 @@ export function DetailHeader({
   work,
   backdrop,
   eyebrow,
-  heading,
   meta,
   primary,
   playing,
@@ -112,11 +129,16 @@ export function DetailHeader({
   holdOverview = false,
 }: Props) {
   const image = backdrop ?? work.images.backdrop;
+  const overview = (work.overview || holdOverview) && (
+    <div className={tvWide ? "tv:max-w-prose-tv" : ""}>
+      <Overview text={work.overview} lines={3} hold={holdOverview} tvLines={tvWide ? 7 : 3} title={work.title} />
+    </div>
+  );
 
   return (
     <section
       data-part="hero"
-      className={`relative isolate flex flex-col justify-end overflow-hidden tv:min-h-(--layout-tv-hero-min-height) tv:overflow-visible ${image ? "min-h-(--layout-hero-min-height)" : ""}`}
+      className={`relative isolate flex flex-col justify-end overflow-hidden tv:min-h-(--layout-tv-hero-min-height) tv:overflow-visible ${image ? "min-h-(--layout-hero-min-height) phone:pt-28" : ""}`}
     >
       {(image || isTv) && <HeroBackdrop image={image} />}
       {/* Without a backdrop a TV's hero shows the poster, or its titled tile, on the right, so the screen isn't left empty. */}
@@ -133,17 +155,28 @@ export function DetailHeader({
       >
         <div
           data-part="detail-header"
-          className={`flex flex-col gap-4 px-4 pb-8 sm:px-8 ${tvWide ? "tv:gap-2 tv:pt-0 tv:pb-4" : "max-w-prose pt-16"}`}
+          className={`flex flex-col gap-5 px-4 pb-8 sm:px-8 pt-16 max-w-prose lg:max-w-xl ${tvWide ? "tv:gap-2 tv:pt-0 tv:pb-4 tv:max-w-none" : "tv:gap-4"}`}
         >
           {eyebrow}
-          <h1 className={`${tvWide ? "tv:line-clamp-1" : ""} line-clamp-2 text-3xl font-bold text-text`}>
-            {heading ?? labelledTitle(work)}
+          <h1
+            className={`${tvWide ? "tv:line-clamp-1" : ""} -mb-2 line-clamp-2 text-3xl tv:mb-0 lg:text-5xl tv:text-3xl font-bold text-text`}
+          >
+            {labelledTitle(work)}
           </h1>
-          {meta ?? <MetaLine work={work} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {meta ?? <MetaLine work={work} />}
+            {!isTv && <Quality work={work} />}
+          </div>
           <div className="flex flex-col gap-2">
             {/* Up from below returns to the button you came from, or Play. */}
             <TvFocusGroup focusKey="hero-actions" enterOn="play" returns>
-              <div className="flex flex-wrap items-center gap-2">
+              <div
+                className={
+                  isTv
+                    ? "flex flex-wrap items-center gap-2"
+                    : "flex flex-wrap items-center gap-3 [&_button]:rounded-full [&_a]:rounded-full [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:min-w-36 phone:[&_[data-part=play]]:grow"
+                }
+              >
                 {primary}
                 {onPlayFromStart && <PlayFromStartButton onPress={onPlayFromStart} />}
                 {actions}
@@ -157,18 +190,9 @@ export function DetailHeader({
               </p>
             )}
           </div>
-          {children}
-          {(work.overview || holdOverview) && (
-            <div className={tvWide ? "tv:max-w-prose-tv" : ""}>
-              <Overview
-                text={work.overview}
-                lines={3}
-                hold={holdOverview}
-                tvLines={tvWide ? 7 : 3}
-                title={work.title}
-              />
-            </div>
-          )}
+          {isTv && children}
+          {overview}
+          {!isTv && children}
         </div>
       </TvFocusGroup>
     </section>

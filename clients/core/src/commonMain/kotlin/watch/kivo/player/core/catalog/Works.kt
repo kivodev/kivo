@@ -1,7 +1,7 @@
 package watch.kivo.player.core.catalog
 
 import watch.kivo.player.api.models.EpisodeInfo
-import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.LinkedTrailer
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkSummary
@@ -47,7 +47,7 @@ private const val TRAILER = "trailer"
 fun WorkDetail.localTrailers(): List<WorkSummary> = extras.filter { it.extra?.type == TRAILER }
 
 /** A movie's or series' trailers on YouTube, best first, which open there. */
-fun WorkDetail.youTubeTrailers(): List<Trailer> = movie?.trailers ?: series?.trailers ?: emptyList()
+fun WorkDetail.youTubeTrailers(): List<LinkedTrailer> = movie?.trailers ?: series?.trailers ?: emptyList()
 
 /** The work's extras apart from its trailer files, which its Trailers row shows. */
 fun WorkDetail.otherExtras(): List<WorkSummary> = extras.filterNot { it.extra?.type == TRAILER }

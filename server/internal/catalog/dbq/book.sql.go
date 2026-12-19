@@ -12,23 +12,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 )
 
-const creditedAs = `-- name: CreditedAs :one
-SELECT EXISTS (SELECT 1 FROM credit WHERE work_id = ?1 AND role = ?2 AND person_id = ?3)
-`
-
-type CreditedAsParams struct {
-	WorkID   id.ID
-	Role     string
-	PersonID id.ID
-}
-
-func (q *Queries) CreditedAs(ctx context.Context, arg CreditedAsParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, creditedAs, arg.WorkID, arg.Role, arg.PersonID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const deleteBookExternalIDs = `-- name: DeleteBookExternalIDs :exec
 DELETE FROM work_external_id WHERE work_id = ?1 AND provider = ?2 AND kind = ?3
 `
@@ -41,21 +24,6 @@ type DeleteBookExternalIDsParams struct {
 
 func (q *Queries) DeleteBookExternalIDs(ctx context.Context, arg DeleteBookExternalIDsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteBookExternalIDs, arg.WorkID, arg.Provider, arg.Kind)
-	return err
-}
-
-const deleteCredit = `-- name: DeleteCredit :exec
-DELETE FROM credit WHERE work_id = ?1 AND role = ?2 AND ord = ?3
-`
-
-type DeleteCreditParams struct {
-	WorkID id.ID
-	Role   string
-	Ord    int64
-}
-
-func (q *Queries) DeleteCredit(ctx context.Context, arg DeleteCreditParams) error {
-	_, err := q.db.ExecContext(ctx, deleteCredit, arg.WorkID, arg.Role, arg.Ord)
 	return err
 }
 
@@ -90,6 +58,34 @@ type DeleteRoleCreditsParams struct {
 
 func (q *Queries) DeleteRoleCredits(ctx context.Context, arg DeleteRoleCreditsParams) error {
 	_, err := q.db.ExecContext(ctx, deleteRoleCredits, arg.WorkID, arg.Role)
+	return err
+}
+
+const deleteSeries = `-- name: DeleteSeries :exec
+DELETE FROM book_series WHERE id = ?1
+`
+
+// Deleting the source also removes any overlapping memberships left there.
+func (q *Queries) DeleteSeries(ctx context.Context, argID id.ID) error {
+	_, err := q.db.ExecContext(ctx, deleteSeries, argID)
+	return err
+}
+
+const dropDuplicateCredits = `-- name: DropDuplicateCredits :exec
+DELETE FROM credit WHERE credit.person_id = ?1 AND EXISTS (
+  SELECT 1 FROM credit other WHERE other.work_id = credit.work_id AND other.role = credit.role
+    AND (other.person_id = ?2 OR (other.person_id = ?1 AND other.ord < credit.ord))
+)
+`
+
+type DropDuplicateCreditsParams struct {
+	From id.ID
+	Into id.ID
+}
+
+// Keep the destination's credit for each role, or the first source credit.
+func (q *Queries) DropDuplicateCredits(ctx context.Context, arg DropDuplicateCreditsParams) error {
+	_, err := q.db.ExecContext(ctx, dropDuplicateCredits, arg.From, arg.Into)
 	return err
 }
 
@@ -154,22 +150,6 @@ func (q *Queries) GetSeries(ctx context.Context, argID id.ID) (BookSeries, error
 	return i, err
 }
 
-const inSeries = `-- name: InSeries :one
-SELECT EXISTS (SELECT 1 FROM book_series_book WHERE series_id = ?1 AND work_id = ?2)
-`
-
-type InSeriesParams struct {
-	SeriesID id.ID
-	WorkID   id.ID
-}
-
-func (q *Queries) InSeries(ctx context.Context, arg InSeriesParams) (int64, error) {
-	row := q.db.QueryRowContext(ctx, inSeries, arg.SeriesID, arg.WorkID)
-	var column_1 int64
-	err := row.Scan(&column_1)
-	return column_1, err
-}
-
 const joinSeries = `-- name: JoinSeries :exec
 INSERT INTO book_series_book (series_id, work_id, position_label, position_num, is_primary)
 VALUES (?1, ?2, ?3, ?4, ?5)
@@ -195,20 +175,6 @@ func (q *Queries) JoinSeries(ctx context.Context, arg JoinSeriesParams) error {
 	return err
 }
 
-const leaveOneSeries = `-- name: LeaveOneSeries :exec
-DELETE FROM book_series_book WHERE series_id = ?1 AND work_id = ?2
-`
-
-type LeaveOneSeriesParams struct {
-	SeriesID id.ID
-	WorkID   id.ID
-}
-
-func (q *Queries) LeaveOneSeries(ctx context.Context, arg LeaveOneSeriesParams) error {
-	_, err := q.db.ExecContext(ctx, leaveOneSeries, arg.SeriesID, arg.WorkID)
-	return err
-}
-
 const leaveSeries = `-- name: LeaveSeries :exec
 DELETE FROM book_series_book WHERE work_id = ?1
 `
@@ -218,24 +184,17 @@ func (q *Queries) LeaveSeries(ctx context.Context, workID id.ID) error {
 	return err
 }
 
-const moveCredit = `-- name: MoveCredit :exec
-UPDATE credit SET person_id = ?1 WHERE work_id = ?2 AND role = ?3 AND ord = ?4
+const moveCredits = `-- name: MoveCredits :exec
+UPDATE credit SET person_id = ?1 WHERE person_id = ?2
 `
 
-type MoveCreditParams struct {
-	PersonID id.ID
-	WorkID   id.ID
-	Role     string
-	Ord      int64
+type MoveCreditsParams struct {
+	Into   id.ID
+	Source id.ID
 }
 
-func (q *Queries) MoveCredit(ctx context.Context, arg MoveCreditParams) error {
-	_, err := q.db.ExecContext(ctx, moveCredit,
-		arg.PersonID,
-		arg.WorkID,
-		arg.Role,
-		arg.Ord,
-	)
+func (q *Queries) MoveCredits(ctx context.Context, arg MoveCreditsParams) error {
+	_, err := q.db.ExecContext(ctx, moveCredits, arg.Into, arg.Source)
 	return err
 }
 
@@ -244,14 +203,29 @@ UPDATE OR IGNORE person_external_id SET person_id = ?1 WHERE person_id = ?2
 `
 
 type MovePersonExternalIDsParams struct {
-	Into id.ID
-	From id.ID
+	Into   id.ID
+	Source id.ID
 }
 
 // A merged person's IDs move to the person they're merged into, unless
 // that person has the same one.
 func (q *Queries) MovePersonExternalIDs(ctx context.Context, arg MovePersonExternalIDsParams) error {
-	_, err := q.db.ExecContext(ctx, movePersonExternalIDs, arg.Into, arg.From)
+	_, err := q.db.ExecContext(ctx, movePersonExternalIDs, arg.Into, arg.Source)
+	return err
+}
+
+const moveSeriesBooks = `-- name: MoveSeriesBooks :exec
+UPDATE OR IGNORE book_series_book SET series_id = ?1 WHERE series_id = ?2
+`
+
+type MoveSeriesBooksParams struct {
+	Into   id.ID
+	Source id.ID
+}
+
+// Keep the destination's position for books already in both series.
+func (q *Queries) MoveSeriesBooks(ctx context.Context, arg MoveSeriesBooksParams) error {
+	_, err := q.db.ExecContext(ctx, moveSeriesBooks, arg.Into, arg.Source)
 	return err
 }
 
@@ -270,39 +244,6 @@ func (q *Queries) PersonByName(ctx context.Context, arg PersonByNameParams) (id.
 	var id id.ID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const personRoleCredits = `-- name: PersonRoleCredits :many
-SELECT ord FROM credit WHERE work_id = ?1 AND role = ?2 AND person_id = ?3 ORDER BY ord
-`
-
-type PersonRoleCreditsParams struct {
-	WorkID   id.ID
-	Role     string
-	PersonID id.ID
-}
-
-func (q *Queries) PersonRoleCredits(ctx context.Context, arg PersonRoleCreditsParams) ([]int64, error) {
-	rows, err := q.db.QueryContext(ctx, personRoleCredits, arg.WorkID, arg.Role, arg.PersonID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []int64
-	for rows.Next() {
-		var ord int64
-		if err := rows.Scan(&ord); err != nil {
-			return nil, err
-		}
-		items = append(items, ord)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const personWorks = `-- name: PersonWorks :many
@@ -358,6 +299,37 @@ func (q *Queries) PutBook(ctx context.Context, arg PutBookParams) error {
 	return err
 }
 
+const refreshCreatorSort = `-- name: RefreshCreatorSort :many
+UPDATE work_library SET creator_sort = (SELECT k.creator_sort FROM work_browse_keys k WHERE k.work_id = work_library.work_id)
+WHERE work_id IN (SELECT unhex(value) FROM (SELECT CAST(?1 AS TEXT) AS ids), json_each(ids))
+  AND creator_sort <> (SELECT k.creator_sort FROM work_browse_keys k WHERE k.work_id = work_library.work_id)
+RETURNING library_id
+`
+
+// A name change affects only the first author's sort key in the library.
+func (q *Queries) RefreshCreatorSort(ctx context.Context, ids string) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, refreshCreatorSort, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []id.ID
+	for rows.Next() {
+		var library_id id.ID
+		if err := rows.Scan(&library_id); err != nil {
+			return nil, err
+		}
+		items = append(items, library_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const renamePerson = `-- name: RenamePerson :exec
 UPDATE person SET name = ?1, sort_name = ?2 WHERE id = ?3
 `
@@ -388,6 +360,33 @@ func (q *Queries) RenameSeries(ctx context.Context, arg RenameSeriesParams) erro
 	return err
 }
 
+const seriesBooks = `-- name: SeriesBooks :many
+SELECT work_id FROM book_series_book WHERE series_id = ?1
+`
+
+func (q *Queries) SeriesBooks(ctx context.Context, seriesID id.ID) ([]id.ID, error) {
+	rows, err := q.db.QueryContext(ctx, seriesBooks, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []id.ID
+	for rows.Next() {
+		var work_id id.ID
+		if err := rows.Scan(&work_id); err != nil {
+			return nil, err
+		}
+		items = append(items, work_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const seriesByName = `-- name: SeriesByName :one
 SELECT id FROM book_series WHERE name = ?1 AND coalesce(id <> ?2, 1) ORDER BY created_at, id LIMIT 1
 `
@@ -403,45 +402,6 @@ func (q *Queries) SeriesByName(ctx context.Context, arg SeriesByNameParams) (id.
 	var id id.ID
 	err := row.Scan(&id)
 	return id, err
-}
-
-const seriesMemberships = `-- name: SeriesMemberships :many
-SELECT work_id, position_label, position_num, is_primary FROM book_series_book WHERE series_id = ?1 ORDER BY work_id
-`
-
-type SeriesMembershipsRow struct {
-	WorkID        id.ID
-	PositionLabel sql.NullString
-	PositionNum   sql.NullFloat64
-	IsPrimary     bool
-}
-
-func (q *Queries) SeriesMemberships(ctx context.Context, seriesID id.ID) ([]SeriesMembershipsRow, error) {
-	rows, err := q.db.QueryContext(ctx, seriesMemberships, seriesID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []SeriesMembershipsRow
-	for rows.Next() {
-		var i SeriesMembershipsRow
-		if err := rows.Scan(
-			&i.WorkID,
-			&i.PositionLabel,
-			&i.PositionNum,
-			&i.IsPrimary,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const setPersonOverview = `-- name: SetPersonOverview :exec

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -20,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +48,6 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenu
 import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.rowCardWidth
 import com.mmcdole.kivo.android.mobile.ui.shapeOf
-import com.mmcdole.kivo.android.mobile.ui.wideWidth
 import watch.kivo.player.api.models.CollectionSource
 import watch.kivo.player.api.models.ImageRef
 import watch.kivo.player.api.models.WorkKind
@@ -99,7 +98,7 @@ fun BookSeriesScreen(session: ServerSession, id: String, nav: MobileNav) {
 }
 
 /**
- * A person: their photo, name and overview, then rows of their movies,
+ * A person: their photo, name and overview, then grids of their movies,
  * shows and other videos, each book series of theirs, their other books,
  * and the books they narrated.
  */
@@ -116,11 +115,21 @@ fun PersonScreen(session: ServerSession, id: String, nav: MobileNav) {
         stringResource(R.string.mobile_narrated),
     )
     PageFrame(state, model, nav) { openMenu ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = space(8))) {
-            item(key = "heading") {
-                Heading(person?.name ?: state.name, person?.photo ?: state.image, round = true) { null }
-                person?.overview?.let {
-                    Text(it, Modifier.wideWidth().padding(horizontal = space(4), vertical = space(2)), style = MaterialTheme.typography.bodyMedium, maxLines = 6)
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(104.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = space(4), end = space(4), bottom = space(8)),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item(key = "heading", span = { GridItemSpan(maxLineSpan) }) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Heading(person?.name ?: state.name, person?.photo ?: state.image, round = true) { null }
+                    if (person?.canLoadBiography == true && person.overview == null) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    } else {
+                        Overview(person?.overview)
+                    }
                 }
             }
             if (person != null) {
@@ -132,7 +141,14 @@ fun PersonScreen(session: ServerSession, id: String, nav: MobileNav) {
                     add(names.books to person.standalone)
                     add(names.narrated to person.narrated)
                 }.filter { it.second.isNotEmpty() }
-                items(rows, key = { it.first }) { (title, works) -> WorksRow(title, works, nav, openMenu) }
+                rows.forEachIndexed { index, (title, works) ->
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(title, Modifier.padding(top = space(2)), style = MaterialTheme.typography.titleMedium)
+                    }
+                    items(works, key = { "$index/${it.id}" }) { work ->
+                        WorkCard(work, shapeOf(work), 120.dp, { nav.openWork(work) }, { openMenu(WorkMenu(work)) }, Modifier.fillMaxWidth())
+                    }
+                }
             }
         }
     }

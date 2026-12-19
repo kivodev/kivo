@@ -5,11 +5,6 @@ import UIKit
 extension ThisDevice {
     private static var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
-    /// What signing this device out does to its downloads.
-    static var downloadsDeleted: String {
-        pad ? String(localized: "Downloads on this iPad are deleted.") : String(localized: "Downloads on this iPhone are deleted.")
-    }
-
     /// Under "Sign out everywhere else?".
     static var staysSignedIn: String {
         pad
@@ -19,8 +14,6 @@ extension ThisDevice {
 }
 
 extension View {
-    /// Asks before signing this device out, saying that its downloads are
-    /// deleted when it has any; [signedOut] runs as the sign-out starts.
     func signOutConfirmation(isPresented: Binding<Bool>, signedOut: @escaping () -> Void = {}) -> some View {
         modifier(SignOutConfirmation(isPresented: isPresented, signedOut: signedOut))
     }
@@ -39,7 +32,7 @@ private struct SignOutConfirmation: ViewModifier {
             }
         } message: {
             if !server.downloads.isEmpty {
-                Text(ThisDevice.downloadsDeleted)
+                Text("Downloads stay on this device. Sign back in with this account to use them.")
             }
         }
     }

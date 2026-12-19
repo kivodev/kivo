@@ -44,7 +44,8 @@ final class AudioTestRun {
     init(_ mode: AudioTest, player: AVPlayer) {
         self.mode = mode
         self.player = player
-        log("begin utc=\(Date().ISO8601Format()) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        log("begin utc=\(Date().ISO8601Format()) app=\(version) os=\(ProcessInfo.processInfo.operatingSystemVersionString)")
     }
 
     func log(_ message: String) {

@@ -14,19 +14,22 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.ListSort
 import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.Person
+import watch.kivo.player.api.models.PersonBiography
 import watch.kivo.player.api.models.PersonRef
 import watch.kivo.player.api.models.PersonSummaryPage
 import watch.kivo.player.api.models.Resolution
 import watch.kivo.player.api.models.Rule
 import watch.kivo.player.api.models.RuleGroup
 import watch.kivo.player.api.models.RuleGroupMatch
+import watch.kivo.player.api.models.SeriesInfo
 import watch.kivo.player.api.models.SortKey
+import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkFieldValue
 import watch.kivo.player.api.models.WorkFieldValueList
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.api.models.WorkQueryRequest
 import watch.kivo.player.api.models.WorkSummary
@@ -51,6 +54,7 @@ import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -96,6 +100,71 @@ class SessionLibraryTest {
         assertEquals(3, fetches)
     }
 
+    private val movie = WorkDetail(
+        id = "m", kind = WorkKind.Movie, title = "Dune", matchState = MatchState.Matched, available = true,
+        images = WorkImages(), genres = emptyList(), studios = emptyList(), credits = emptyList(),
+        externalIds = emptyList(), versions = emptyList(), extras = emptyList(), collections = emptyList(),
+    )
+
+    @Test
+    fun anEpisodeEditDuringASeriesReadRefreshesNextUp() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        var release = CompletableDeferred<Unit>()
+        var episode = WorkSummary("e1", WorkKind.Episode, "Old title", MatchState.Matched, true, WorkImages())
+        server.on("GET", "/api/v1/works/show") {
+            val show = movie.copy(id = "show", kind = WorkKind.Series, series = SeriesInfo(1, seasonCount = 1, nextUp = episode))
+            release.await()
+            json(WorkDetail.serializer(), show)
+        }
+        val events = MutableSharedFlow<Invalidation>()
+        val library = library(server, events)
+        backgroundScope.launch { library.work("show").collect { } }
+        runCurrent()
+        assertEquals(1, server.seen.size)
+        episode = episode.copy(title = "New title")
+        events.emit(Invalidation.WorkChanged("e1"))
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("New title", library.known("show")?.series?.nextUp?.title)
+
+        events.emit(Invalidation.WorkChanged("other"))
+        runCurrent()
+        assertEquals(2, server.seen.size)
+
+        // The next read changes which episode the series refers to.
+        release = CompletableDeferred()
+        episode = episode.copy(id = "e2", title = "Second")
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
+        runCurrent()
+        assertEquals(3, server.seen.size)
+        episode = episode.copy(title = "Updated second")
+        events.emit(Invalidation.WorkChanged("e2"))
+        release.complete(Unit)
+        runCurrent()
+        assertEquals("Updated second", library.known("show")?.series?.nextUp?.title)
+    }
+
+    @Test
+    fun anOpenMovieIgnoresOtherWorksButRefreshesItsOwnStateAndLists() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        server.on("GET", "/api/v1/works/m") {
+            json(WorkDetail.serializer(), movie)
+        }
+        val events = MutableSharedFlow<Invalidation>()
+        val library = library(server, events)
+        backgroundScope.launch { library.work("m").collect { } }
+        runCurrent()
+        events.emit(Invalidation.UserStateChanged(setOf("e1")))
+        runCurrent()
+        assertEquals(1, server.seen.size)
+
+        events.emit(Invalidation.UserStateChanged(setOf("m")))
+        runCurrent()
+        events.emit(Invalidation.ListsChanged)
+        runCurrent()
+        assertEquals(3, server.seen.size)
+    }
+
     @Test
     fun aCollectionAndAWorksChildrenAreTheirOwnReads() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
@@ -110,9 +179,42 @@ class SessionLibraryTest {
         assertEquals("Dune Collection", collections.single().name)
         assertEquals(listOf("/api/v1/collections/c1", "/api/v1/works/s1/children"), server.seen.map { it.path }.sorted())
 
-        invalidations.emit(Invalidation.UserStateChanged(listOf("w1")))
+        invalidations.emit(Invalidation.WorkChanged("other"))
+        runCurrent()
+        assertEquals(2, server.seen.size, "unrelated metadata leaves both pages alone")
+
+        invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(2, collections.size, "a played mark refetches the page")
+    }
+
+    @Test
+    fun creditsArriveBeforeTheBiographyAndSurviveItsFailure() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        val person = Person("p1", "Actor", emptyList(), emptyList(), emptyList(), emptyList(), canLoadBiography = true)
+        val ready = CompletableDeferred<Unit>()
+        server.on("GET", "/api/v1/people/p1") { json(Person.serializer(), person) }
+        server.on("GET", "/api/v1/people/p1/biography") {
+            ready.await()
+            json(PersonBiography.serializer(), PersonBiography("Biography"))
+        }
+        val lib = library(server)
+        val pages = mutableListOf<Load<Person>>()
+        val read = backgroundScope.launch { lib.person("p1").collect { pages += it } }
+        runCurrent()
+        assertEquals(person, pages.last().getOrNull())
+        ready.complete(Unit)
+        runCurrent()
+        val loaded = person.copy(overview = "Biography", canLoadBiography = null)
+        assertEquals(loaded, pages.last().getOrNull())
+        read.cancel()
+
+        server.on("GET", "/api/v1/people/p1/biography") { respond("", HttpStatusCode.ServiceUnavailable) }
+        pages.clear()
+        backgroundScope.launch { lib.person("p1").collect { pages += it } }
+        runCurrent()
+        assertEquals(loaded, pages.last().getOrNull())
+        assertEquals(listOf("Biography"), pages.map { it.getOrNull()?.overview }.distinct())
     }
 
     @Test
@@ -132,7 +234,7 @@ class SessionLibraryTest {
 
         invalidations.emit(Invalidation.PlayEnded("x"))
         runCurrent()
-        invalidations.emit(Invalidation.UserStateChanged(listOf("b1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("b1")))
         runCurrent()
         assertEquals(2, people.size, "a book's played mark refetches the page")
         assertEquals(2, series.size)
@@ -141,7 +243,7 @@ class SessionLibraryTest {
     @Test
     fun listsAreReadAndRefetchedAsTheyChange() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
-        server.on("GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(emptyList())) }
+        server.on("GET", "/api/v1/lists") { json(WorkLists.serializer(), WorkLists(emptyList())) }
         server.on("GET", "/api/v1/lists/l1/works") { json(WorkSummaryPage.serializer(), WorkSummaryPage(emptyList(), total = 0)) }
         val invalidations = MutableSharedFlow<Invalidation>()
         val lists = SessionLists(server.connection(), invalidations, Known(), backgroundScope)
@@ -195,7 +297,7 @@ class SessionLibraryTest {
         lists.move("l1", listOf("w3", "w1"), after = "w7")
         lists.move("l1", listOf("w2"), after = null)
         assertEquals(
-            listOf("""{"workIds":["w3","w1"],"after":"w7"}""", """{"workIds":["w2"]}"""),
+            listOf("""{"workIds":["w3","w1"],"afterWorkId":"w7"}""", """{"workIds":["w2"]}"""),
             server.to("POST", "/api/v1/lists/l1/move").map { it.body },
         )
 
@@ -220,14 +322,14 @@ class SessionLibraryTest {
         lib.gridWorksPage(GridQuery("l1", sort = GridSort.Author, genres = listOf("Drama"), yearFrom = 1990, yearTo = 1999), LibraryKind.Audiobooks, offset = 120, limit = 60)
         assertEquals(
             listOf(
-                WorkQueryRequest(WorkQuery(listOf(WorkKind.Movie), sort = listOf(SortKey("title"))), library = "l1", limit = 60),
+                WorkQueryRequest(WorkQuery(listOf(WorkKind.Movie), sort = listOf(SortKey("title"))), libraryId = "l1", limit = 60),
                 WorkQueryRequest(
                     WorkQuery(
                         listOf(WorkKind.Book),
                         where = RuleGroup(RuleGroupMatch.All, listOf(Rule("genre", "anyOf", listOf("Drama")), Rule("year", "between", listOf("1990", "1999")))),
                         sort = listOf(SortKey("author")),
                     ),
-                    library = "l1",
+                    libraryId = "l1",
                     offset = 120,
                     limit = 60,
                 ),
@@ -241,7 +343,7 @@ class SessionLibraryTest {
         runCurrent()
         invalidations.emit(Invalidation.LibraryChanged(listOf("l2")))
         invalidations.emit(Invalidation.LibraryChanged(listOf("l1", "l2")))
-        invalidations.emit(Invalidation.UserStateChanged(listOf("w1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(2, changes)
     }
@@ -316,11 +418,11 @@ class SessionLibraryTest {
             read.single(),
         )
         assertEquals(
-            (values.keys + "narrator").map { "/api/v1/work-fields/$it/values" to "library=l1" }.toSet() + ("/api/v1/libraries/l1/collections" to "limit=1"),
+            (values.keys + "narrator").map { "/api/v1/work-fields/$it/values" to "libraryId=l1" }.toSet() + ("/api/v1/libraries/l1/collections" to "limit=1"),
             server.seen.map { it.path to it.query }.toSet(),
         )
         invalidations.emit(Invalidation.LibraryChanged(listOf("l2")))
-        invalidations.emit(Invalidation.UserStateChanged(listOf("w1")))
+        invalidations.emit(Invalidation.UserStateChanged(setOf("w1")))
         runCurrent()
         assertEquals(1, read.size, "another library's change and a played mark leave them")
         invalidations.emit(Invalidation.LibraryChanged(listOf("l1")))

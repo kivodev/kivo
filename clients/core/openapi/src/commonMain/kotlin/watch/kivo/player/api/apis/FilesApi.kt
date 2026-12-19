@@ -92,14 +92,14 @@ open class FilesApi : ApiClient {
 
 
     /**
-     * Search subtitles
+     * Search for subtitles for a file
      * Searches by the file&#39;s hash and its work&#39;s IDs, for any user who can see the file. Best first: those made for this exact file, then full subtitles before forced ones, then those not for the deaf and hard of hearing before SDH ones (SDH first when the user&#39;s last subtitle choice for the series was SDH), then the most downloaded. Without an OpenSubtitles key on the server: &#x60;503&#x60; with code &#x60;notConfigured&#x60;. 
      * @param id 
      * @param language BCP 47 tags, such as &#x60;en&#x60;. Default the user&#39;s subtitle language, else the metadata language (the library&#39;s, else the server&#39;s).  (optional)
      * @return SubtitleResultList
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun listFileSubtitleResults(id: kotlin.String, language: kotlin.collections.List<kotlin.String>? = null): HttpResponse<SubtitleResultList> {
+    open suspend fun searchFileSubtitles(id: kotlin.String, language: kotlin.collections.List<kotlin.String>? = null): HttpResponse<SubtitleResultList> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 

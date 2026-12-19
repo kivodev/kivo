@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.Trailer
+import watch.kivo.player.api.models.LinkedTrailer
 import watch.kivo.player.api.models.WorkSummary
 
 import kotlinx.serialization.*
@@ -38,7 +38,7 @@ import kotlinx.serialization.encoding.*
  * @param recentlyAddedCount In Recently Added, the episodes this summary bundles.
  * @param lastAirYear 
  * @param ordering Detail only. Documented values `aired`, `dvd`, `absolute`, or `group:<provider episode group ID>`.
- * @param nextUp Detail only. The episode the primary button plays.
+ * @param nextUp Detail only. The episode to play next for this viewer.
  * @param trailers Detail only. The series' trailers on YouTube, best first; absent when it has none.
  */
 @Serializable
@@ -59,11 +59,11 @@ data class SeriesInfo (
     /* Detail only. Documented values `aired`, `dvd`, `absolute`, or `group:<provider episode group ID>`. */
     @SerialName(value = "ordering") val ordering: kotlin.String? = null,
 
-    /* Detail only. The episode the primary button plays. */
+    /* Detail only. The episode to play next for this viewer. */
     @SerialName(value = "nextUp") val nextUp: WorkSummary? = null,
 
     /* Detail only. The series' trailers on YouTube, best first; absent when it has none. */
-    @SerialName(value = "trailers") val trailers: kotlin.collections.List<Trailer>? = null
+    @SerialName(value = "trailers") val trailers: kotlin.collections.List<LinkedTrailer>? = null
 
 ) {
 

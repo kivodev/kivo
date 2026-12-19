@@ -14,22 +14,25 @@ export const fileQueries = {
   missingCount: (libraryId: string) =>
     $api.queryOptions(
       "get",
-      "/api/v1/files",
-      { params: { query: { status: "gone", libraryId, limit: 1 } } },
+      "/api/v1/missing-files",
+      { params: { query: { libraryId, limit: 1 } } },
       { select: (page) => page.total ?? page.items.length },
     ),
 
   /** A library's Missing files list, newest first, one keyset page at a time. */
   missing: (libraryId: string) => {
-    const query = { status: "gone" as const, libraryId, limit: pageSize };
-    return keysetPages(["get", apiPaths.files, { params: { query } }, "pages"] as const, async (after, signal) => {
-      const { data, error } = await client.GET("/api/v1/files", {
-        signal,
-        params: { query: { ...query, after } },
-      });
-      if (error) throw error;
-      return data;
-    });
+    const query = { libraryId, limit: pageSize };
+    return keysetPages(
+      ["get", apiPaths.missingFiles, { params: { query } }, "pages"] as const,
+      async (after, signal) => {
+        const { data, error } = await client.GET("/api/v1/missing-files", {
+          signal,
+          params: { query: { ...query, after } },
+        });
+        if (error) throw error;
+        return data;
+      },
+    );
   },
 };
 
@@ -53,17 +56,17 @@ export function useAddFileSubtitle() {
 }
 
 /** Delete every missing file at once rather than after 30 days. */
-export function useDeleteMissingFiles() {
+export function useForgetMissingFiles() {
   const queryClient = useQueryClient();
-  return $api.useMutation("delete", "/api/v1/files", {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: pathKey(apiPaths.files) }),
+  return $api.useMutation("delete", "/api/v1/missing-files", {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pathKey(apiPaths.missingFiles) }),
   });
 }
 
 /** Delete a missing file at once rather than after 30 days. */
-export function useDeleteFile() {
+export function useForgetMissingFile() {
   const queryClient = useQueryClient();
-  return $api.useMutation("delete", "/api/v1/files/{id}", {
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: pathKey(apiPaths.files) }),
+  return $api.useMutation("delete", "/api/v1/missing-files/{id}", {
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: pathKey(apiPaths.missingFiles) }),
   });
 }

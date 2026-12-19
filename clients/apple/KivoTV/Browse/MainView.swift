@@ -26,7 +26,7 @@ struct MainView: View {
             // In the sidebar's own order: a section would list after the tabs, Settings too.
             ForEach(server.pinnedLibraries, id: \.id) { library in
                 Tab(library.name, systemImage: library.symbol, value: AppTab.library(library.id)) {
-                    BrowseStack(tab: .library(library.id)) { LibraryView(library: library, titled: false) }
+                    BrowseStack(tab: .library(library.id)) { LibraryView(library: library) }
                 }
             }
             if !server.otherLibraries.isEmpty {
@@ -40,12 +40,10 @@ struct MainView: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .background {
-            if player.shown, let playback = player.playback {
-                PlayerScreen(playback: playback) { player.shown = false }
+            if let playback = player.playback {
+                PlayerScreen(playback: playback) { player.dismiss(playback) }
+                    .id(ObjectIdentifier(playback))
             }
-        }
-        .onChange(of: player.shown) { _, shown in
-            if !shown { player.dismissed() }
         }
         .alert(server.problem ?? "", isPresented: Binding(get: { server.problem != nil }, set: { if !$0 { server.problem = nil } })) {
             Button(String(localized: "OK"), role: .cancel) {}

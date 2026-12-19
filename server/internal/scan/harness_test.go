@@ -409,17 +409,6 @@ func (h *harness) Scanned(ctx context.Context, lib catalog.Library) error {
 	})
 }
 
-// Reidentify stands in for the identify package's Reidentify. It records
-// files as not identified.
-func (h *harness) Reidentify(ctx context.Context, tx *store.Tx, files []id.ID) error {
-	for _, f := range files {
-		if _, err := tx.ExecContext(ctx, `UPDATE media_file SET identified = NULL WHERE id = ?`, f); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
 // library adds a library over the given folder paths, each backed by a memFS.
 // The folders are named /like/this, and made absolute for the OS.
 func (h *harness) library(kind catalog.LibraryKind, paths ...string) catalog.Library {

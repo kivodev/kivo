@@ -150,22 +150,20 @@ private struct TrackChoices: View {
     var body: some View {
         let audio = TrackPicker(
             kind: .audio,
-            tracks: version?.tracks.filter { $0.type == .audio } ?? [],
-            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) }),
-            automatic: version?.audioTrackId
+            work: work, version: version,
+            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) })
         )
         let subtitles = TrackPicker(
             kind: .subtitles,
-            tracks: version?.tracks.filter { $0.type == .subtitle } ?? [],
+            work: work, version: version,
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
-            automatic: version?.subtitleTrackId ?? SUBTITLES_OFF,
             search: SubtitleSearch.shared.offered(version: version) ? search : nil
         )
         if work.versions.count > 1 {
             Menu {
                 Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
                     ForEach(work.versions, id: \.id) { version in
-                        Text("\(version.name) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
+                        Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
                     }
                 }
                 .pickerStyle(.inline)
@@ -173,10 +171,10 @@ private struct TrackChoices: View {
                 Label(version?.name ?? "", systemImage: Symbols.version)
             }
         }
-        if TrackPicker.shows(.audio, tracks: audio.tracks) {
+        if audio.shows {
             Menu { audio } label: { Label(audio.value, systemImage: Symbols.audio) }
         }
-        if TrackPicker.shows(.subtitles, tracks: subtitles.tracks, searchable: subtitles.search != nil) {
+        if subtitles.shows {
             Menu { subtitles } label: { Label(subtitles.value, systemImage: Symbols.subtitles) }
         }
     }

@@ -15,7 +15,6 @@ import (
 	"github.com/mmcdole/kivo/internal/id"
 	"github.com/mmcdole/kivo/internal/query"
 	"github.com/mmcdole/kivo/internal/users"
-	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 var update = flag.Bool("update", false, "rewrite golden files")
@@ -105,7 +104,7 @@ func (h *household) render(t *testing.T, v users.Viewer) []byte {
 		record("detail "+h.names[work], d, err)
 	}
 	for _, q := range []string{"blade", "Toy", "zendaya", "Bl", "weir"} {
-		r, err := h.q.Search(ctx, v, q, 0)
+		r, err := h.q.Search(ctx, v, q, query.SearchOptions{})
 		record("search "+q, r, err)
 	}
 	b, err := json.MarshalIndent(out, "", "  ")
@@ -159,7 +158,7 @@ func TestNoGrantsSeesNothing(t *testing.T) {
 				t.Errorf("Home = %+v, %v", home, err)
 			}
 			for _, q := range []string{"blade", "Bl"} {
-				if r, err := h.q.Search(ctx, v, q, 0); err != nil || len(r.Works)+len(r.People) != 0 {
+				if r, err := h.q.Search(ctx, v, q, query.SearchOptions{}); err != nil || len(r.Works)+len(r.People) != 0 {
 					t.Errorf("Search(%q) = %v, %v", q, r, err)
 				}
 			}
@@ -198,7 +197,7 @@ func TestHiddenIsMissing(t *testing.T) {
 // a work the Viewer sees.
 func TestState(t *testing.T) {
 	h := newHousehold(t)
-	if err := h.state.Update(ctx, h.friend, h.toyStory.Work, userstate.Change{Played: new(true)}); err != nil {
+	if err := h.state.SetPlayed(ctx, h.friend, h.toyStory.Work, true); err != nil {
 		t.Fatal(err)
 	}
 	st, err := h.q.Userstate(ctx, h.friend, h.toyStory.Work)

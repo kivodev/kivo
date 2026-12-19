@@ -15,19 +15,8 @@ import (
 	"github.com/mmcdole/kivo/internal/userstate/dbq"
 )
 
-// Change is a user's own edit of their state for a work. A nil field is
-// left as it is.
-type Change struct {
-	// Played marks the work played or unplayed by hand. For a series or
-	// season it marks every episode under it. Either way the position goes
-	// back to the start.
-	Played *bool
-	// Offline is a position played from a download, outside any play.
-	Offline *Offline
-}
-
 // Offline is a position a user reached in a download while the server
-// couldn't be reached. Update writes it to each of the version's works
+// couldn't be reached. ReportOffline writes it to each of the version's works
 // whose state is older than At, so the latest play wins whichever client it
 // was on. It is written the same way as a play's progress. It finishes a
 // work at the played threshold, which for a book means 5 minutes or less
@@ -38,45 +27,42 @@ type Offline struct {
 	At       time.Time     // when the client reached the position
 }
 
-// Update applies a change to the Viewer's user's state for a work the
-// Viewer can see. It makes one write, then notifies the user's clients of
-// the works it changed. An offline position for a version that doesn't
-// belong to the work returns catalog.ErrNotFound.
-func (s *Service) Update(ctx context.Context, v users.Viewer, work id.ID, c Change) error {
+// SetPlayed marks a work or all episodes under a series or season by hand.
+// Both marks clear the resume position.
+func (s *Service) SetPlayed(ctx context.Context, v users.Viewer, work id.ID, played bool) error {
 	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
 		return err
 	}
 	user := v.User()
-	var off *position
-	if o := c.Offline; o != nil {
-		var err error
-		if off, err = s.offlinePosition(ctx, user, work, *o); err != nil {
-			return err
-		}
-	}
 	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		named := []id.ID{work}
-		if off != nil {
-			if err := offline(ctx, q, off); err != nil {
-				return err
-			}
-			named = append(named, off.works...)
+		works, err := q.Episodes(ctx, work)
+		if err != nil {
+			return err
 		}
 		at := time.Now().UnixMilli()
-		if c.Played != nil {
-			works, err := q.Episodes(ctx, work)
-			if err != nil {
+		for _, w := range works {
+			if err := q.SetPlayed(ctx, dbq.SetPlayedParams{UserID: user, WorkID: w, Played: played, At: at}); err != nil {
 				return err
 			}
-			for _, w := range works {
-				if err := q.SetPlayed(ctx, dbq.SetPlayedParams{UserID: user, WorkID: w, Played: *c.Played, At: at}); err != nil {
-					return err
-				}
-			}
-			named = append(named, works...)
 		}
-		s.changed(tx, user, distinct(named)...)
+		s.changed(tx, user, distinct(append([]id.ID{work}, works...))...)
+		return nil
+	})
+}
+
+// ReportOffline accepts a download's position only for works covered by its version.
+func (s *Service) ReportOffline(ctx context.Context, v users.Viewer, work id.ID, o Offline) error {
+	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
+		return err
+	}
+	user := v.User()
+	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		works, err := s.saveOffline(ctx, tx, user, work, o)
+		if err != nil {
+			return err
+		}
+		s.changed(tx, user, works...)
 		return nil
 	})
 }
@@ -120,35 +106,30 @@ func distinct(ids []id.ID) []id.ID {
 	})
 }
 
-// offlinePosition builds a user's offline position in a work, to be written
-// the same way as a play's position.
-func (s *Service) offlinePosition(ctx context.Context, user, work id.ID, o Offline) (*position, error) {
-	p, err := s.position(ctx, id.New(), user, o.Version, o.Position, o.At)
+// saveOffline applies a downloaded version's position only to works
+// without a newer server position.
+func (s *Service) saveOffline(ctx context.Context, tx *store.Tx, user, work id.ID, o Offline) ([]id.ID, error) {
+	p, err := s.position(ctx, tx, Progress{Play: id.New(), User: user, Version: o.Version, Position: o.Position, At: o.At})
 	if err != nil {
 		return nil, err
 	}
 	if !slices.Contains(p.works, work) {
 		return nil, fmt.Errorf("%w: the version isn't the work's", catalog.ErrNotFound)
 	}
-	return p, nil
-}
-
-// offline writes an offline position to each of the version's works whose
-// state is older, with a play event for each.
-func offline(ctx context.Context, q *dbq.Queries, p *position) error {
+	q := dbq.New(tx)
 	for _, w := range p.works {
-		st, err := getState(ctx, q, p.user, w)
+		st, err := getState(ctx, q, user, w)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if st.UpdatedAt >= p.at.UnixMilli() {
-			continue // the server has something newer
+		if st.UpdatedAt >= o.At.UnixMilli() {
+			continue
 		}
-		if err := writePosition(ctx, q, p, w, false); err != nil {
-			return err
+		if err := p.write(ctx, q, w, false); err != nil {
+			return nil, err
 		}
 	}
-	return nil
+	return p.works, nil
 }
 
 // Resume returns where a user left off in a work, for a play of version,
@@ -197,13 +178,13 @@ func (s *Service) sameEdition(ctx context.Context, saved, version id.ID) (bool, 
 }
 
 // LastVersion returns the version a user last played of a work, or zero if
-// none. The version may be gone.
-func (s *Service) LastVersion(ctx context.Context, user, work id.ID) (id.ID, error) {
+// none, and whether it has a resume position. The version may be gone.
+func (s *Service) LastVersion(ctx context.Context, user, work id.ID) (id.ID, bool, error) {
 	st, err := s.q.GetState(ctx, dbq.GetStateParams{UserID: user, WorkID: work})
 	if errors.Is(err, sql.ErrNoRows) {
-		return id.ID{}, nil
+		return id.ID{}, false, nil
 	}
-	return st.VersionID, err
+	return st.VersionID, st.Resumable, err
 }
 
 // TrackChoice is the audio and subtitle tracks a user last chose for a
@@ -226,33 +207,54 @@ func (s *Service) SeriesChoice(ctx context.Context, u users.User, work id.ID) (s
 	if err != nil || w.Kind != catalog.KindEpisode || w.Root.IsZero() {
 		return id.ID{}, TrackChoice{}, false, err
 	}
-	row, err := s.q.GetTrackChoice(ctx, dbq.GetTrackChoiceParams{UserID: u.ID, SeriesID: w.Root})
-	if errors.Is(err, sql.ErrNoRows) {
-		return w.Root, TrackChoice{}, false, nil
-	}
+	c, ok, err = trackChoice(ctx, s.q, u.ID, w.Root)
 	if err != nil {
 		return id.ID{}, TrackChoice{}, false, err
 	}
-	c = TrackChoice{AudioLanguage: row.AudioLanguage.String, SubtitleLanguage: row.SubtitleLanguage.String, SubtitleKind: row.SubtitleKind.String}
-	return w.Root, c, true, nil
+	return w.Root, c, ok, nil
 }
 
-// SetTrackChoice remembers a user's audio and subtitle choice for a
-// series. A choice of neither part forgets the series' choice.
-func (s *Service) SetTrackChoice(ctx context.Context, user, series id.ID, c TrackChoice) error {
-	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		if c.AudioLanguage == "" && c.SubtitleKind == "" {
-			return dbq.New(tx).DeleteTrackChoice(ctx, dbq.DeleteTrackChoiceParams{UserID: user, SeriesID: series})
+func trackChoice(ctx context.Context, q *dbq.Queries, user, series id.ID) (TrackChoice, bool, error) {
+	row, err := q.GetTrackChoice(ctx, dbq.GetTrackChoiceParams{UserID: user, SeriesID: series})
+	if errors.Is(err, sql.ErrNoRows) {
+		return TrackChoice{}, false, nil
+	}
+	if err != nil {
+		return TrackChoice{}, false, err
+	}
+	return TrackChoice{AudioLanguage: row.AudioLanguage.String, SubtitleLanguage: row.SubtitleLanguage.String, SubtitleKind: row.SubtitleKind.String}, true, nil
+}
+
+// TrackChoiceChange leaves nil fields alone. An empty language or kind
+// restores Automatic. SubtitleLanguage travels with SubtitleKind.
+type TrackChoiceChange struct {
+	AudioLanguage, SubtitleKind *string
+	SubtitleLanguage            string
+}
+
+// SetTrackChoice merges the pick with the latest choice inside the write
+// transaction. Playback and the episode page can update different tracks.
+func (s *Service) SetTrackChoice(ctx context.Context, user, series id.ID, change TrackChoiceChange) error {
+	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		q := dbq.New(tx)
+		c, _, err := trackChoice(ctx, q, user, series)
+		if err != nil {
+			return err
 		}
-		return dbq.New(tx).SetTrackChoice(ctx, dbq.SetTrackChoiceParams{
+		if change.AudioLanguage != nil {
+			c.AudioLanguage = *change.AudioLanguage
+		}
+		if change.SubtitleKind != nil {
+			c.SubtitleKind, c.SubtitleLanguage = *change.SubtitleKind, change.SubtitleLanguage
+		}
+		if c.AudioLanguage == "" && c.SubtitleKind == "" {
+			return q.DeleteTrackChoice(ctx, dbq.DeleteTrackChoiceParams{UserID: user, SeriesID: series})
+		}
+		return q.SetTrackChoice(ctx, dbq.SetTrackChoiceParams{
 			UserID: user, SeriesID: series, AudioLanguage: nullString(c.AudioLanguage),
 			SubtitleLanguage: nullString(c.SubtitleLanguage), SubtitleKind: nullString(c.SubtitleKind), UpdatedAt: time.Now().UnixMilli(),
 		})
 	})
-	if err != nil {
-		return err
-	}
-	return nil
 }
 
 // MergeEpisode moves an episode's watch state to the episode of its series

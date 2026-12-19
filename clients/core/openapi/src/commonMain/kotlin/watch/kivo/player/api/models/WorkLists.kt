@@ -36,7 +36,7 @@ import kotlinx.serialization.encoding.*
  */
 @Serializable
 
-data class WorkListList (
+data class WorkLists (
 
     @SerialName(value = "items") @Required val items: kotlin.collections.List<WorkList>
 

@@ -7,12 +7,13 @@ import SwiftUI
 /// all, which opens it. Refreshes in place as the lists change.
 struct ListsView: View {
     @Environment(ServerModel.self) private var server
-    @State private var lists: [WorkList]?
-    @State private var failure: RequestProblem?
+    @State private var page = PageRead<[WorkList]>()
 
     var body: some View {
-        SkeletonGate(loaded: lists != nil || failure != nil || server.unreachable) {
-            if let lists {
+        SkeletonGate(loaded: page.value != nil || page.problem != nil || server.unreachable) {
+            if let problem = page.problem {
+                PageFailure(title: String(localized: "Couldn't load your lists."), problem: problem)
+            } else if let lists = page.value {
                 let shelves = Self.shelves(lists)
                 if shelves.isEmpty {
                     MessageView(String(localized: "Nothing in your lists yet."), sentence: String(localized: "Add something to Watchlist from its page."))
@@ -29,26 +30,15 @@ struct ListsView: View {
                         }
                     }
                 }
-            } else if let failure {
-                MessageView(String(localized: "Couldn't load your lists."), sentence: failure.sentence)
             } else {
                 UnreachableView()
             }
         } skeleton: {
-            VStack(alignment: .leading, spacing: TVLayout.rowGap) {
-                SkeletonCardRow(style: .poster)
-                SkeletonCardRow(style: .poster)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            ShelfSkeleton(first: .poster)
         }
         .task {
             for await load in server.session.lists.all(previews: true) {
-                if let read = load.getOrNull() as? [WorkList] {
-                    lists = read
-                    failure = nil
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
+                page.receive(load.getOrNull() as? [WorkList], problem: load.problemOrNull())
             }
         }
     }
@@ -62,14 +52,14 @@ struct ListsView: View {
     /// The lists as shelves, in their order; a list with nothing the TV shows has none.
     static func shelves(_ lists: [WorkList]) -> [Shelf] {
         lists.filter(\.hasShelf)
-            .map { Shelf(list: $0, works: ($0.items ?? []).filter { ShownRow.workKinds.contains($0.kind) }) }
+            .map { Shelf(list: $0, works: ($0.previewWorks ?? []).filter(TVContent.shows)) }
             .filter { !$0.works.isEmpty }
     }
 }
 
 /// An open list: its name, how many it holds, and its works in a grid, each
 /// card in its own work's shape, the pages around the cards on screen read
-/// as the grid rests. With nothing in it, it says so.
+/// as focus moves. With nothing in it, it says so.
 struct ListWorksView: View {
     let list: ListRef
     @Environment(ServerModel.self) private var server
@@ -82,13 +72,12 @@ struct ListWorksView: View {
 
 private struct ListWorksGrid: View {
     let list: ListRef
-    @State private var paged: PagedGrid
+    @StateObject private var paged: PagedGrid
     @Environment(\.kivoPalette) private var palette
 
     init(list: ListRef, session: KivoSession) {
         self.list = list
-        let kinds = Array(ShownRow.workKinds)
-        _paged = State(initialValue: PagedGrid(session.lists.grid(listId: list.id, kinds: kinds, settleMs: PagedGrid.settleMs)))
+        _paged = StateObject(wrappedValue: PagedGrid(session.lists.grid(listId: list.id, kinds: TVContent.workKinds, settleMs: PagedGrid.settleMs)))
     }
 
     var body: some View {
@@ -111,7 +100,7 @@ private struct ListWorksGrid: View {
                     } else {
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(TVLayout.gridWidth(.poster)), spacing: TVLayout.cardGap, alignment: .top), count: TVLayout.gridColumns(.poster)), alignment: .leading, spacing: TVLayout.lineGap) {
                             ForEach(0..<total, id: \.self) { index in
-                                ListCell(page: paged.page(containing: index), index: index)
+                                GridCard(grid: paged, index: index)
                                     .id(index)
                             }
                         }
@@ -119,8 +108,10 @@ private struct ListWorksGrid: View {
                         .focusSection()
                     }
                 } else if let failed = paged.failed {
-                    MessageView(String(localized: "Couldn't load this list."), sentence: failed.sentence)
-                        .frame(maxWidth: .infinity)
+                    PageFailure(title: String(localized: "Couldn't load this list."), problem: failed) {
+                        Task { await paged.refresh() }
+                    }
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -131,19 +122,5 @@ private struct ListWorksGrid: View {
         }
         .environment(\.currentList, list)
         .task { await paged.run() }
-    }
-}
-
-/// A list's card in its own work's shape: an episode by its series' poster.
-private struct ListCell: View {
-    let page: PagedGrid.Page
-    let index: Int
-
-    var body: some View {
-        if case let .work(item) = onEnum(of: page.item(at: index)) {
-            WorkLockup(work: item.work, style: CardStyle.listed(item.work), width: TVLayout.gridWidth(.poster))
-        } else {
-            SkeletonCard(style: .poster, width: TVLayout.gridWidth(.poster))
-        }
     }
 }

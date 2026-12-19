@@ -2,11 +2,6 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// Settings: the user, who opens Account, and Link a device; a page per
-/// topic, each holding the account's settings, kept on the server for every
-/// app and browser the user signs in on, and this device's own; and About.
-/// Each row pushes a page. There's no Save: each change applies at once and
-/// says nothing unless it fails, when its page says why, with Retry.
 struct SettingsView: View {
     @Environment(ServerModel.self) private var server
     @Environment(\.dismiss) private var dismiss
@@ -20,39 +15,33 @@ struct SettingsView: View {
                     profile
                 }
                 .accessibilityIdentifier("account")
-                NavigationLink { LinkDeviceView() } label: {
-                    Text(String(localized: "Link a device"))
-                }
             }
             Section {
-                NavigationLink { PlaybackSettingsView() } label: {
-                    Text(String(localized: "Playback"))
-                }
-                NavigationLink { AudioSettingsView() } label: {
-                    Text(String(localized: "Audio"))
-                }
-                NavigationLink { SubtitleSettingsView() } label: {
-                    Text(String(localized: "Subtitles"))
-                }
-                NavigationLink { QualitySettingsView() } label: {
-                    Text(String(localized: "Quality"))
-                }
-                NavigationLink { DownloadSettingsView() } label: {
-                    Text(String(localized: "Downloads"))
-                }
-                NavigationLink { AppearanceSettingsView() } label: {
-                    Text(String(localized: "Appearance"))
-                }
                 NavigationLink { HomeSettingsView() } label: {
-                    Text(String(localized: "Home"))
+                    Label("Home", systemImage: "house")
                 }
                 NavigationLink { LibrariesSettingsView() } label: {
-                    Text(String(localized: "Libraries"))
+                    Label("Libraries", systemImage: "square.grid.2x2")
+                }
+                NavigationLink { PlaybackSettingsView() } label: {
+                    Label("Playback", systemImage: "play")
+                }
+                NavigationLink { AudioSettingsView() } label: {
+                    Label("Audio", systemImage: "speaker.wave.2")
+                }
+                NavigationLink { SubtitleSettingsView() } label: {
+                    Label("Subtitles", systemImage: "captions.bubble")
+                }
+                NavigationLink { DownloadSettingsView() } label: {
+                    Label("Downloads", systemImage: "arrow.down.circle")
+                }
+                NavigationLink { AppearanceSettingsView() } label: {
+                    Label("Appearance", systemImage: "circle.lefthalf.filled")
                 }
             }
             Section {
                 NavigationLink { AboutView() } label: {
-                    Text(String(localized: "About"))
+                    Label("About", systemImage: "info.circle")
                 }
             }
         }

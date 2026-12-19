@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { bookIds } from "@/api/mocks/books";
 import { mockIds } from "@/api/mocks/fixtures";
 import { renderApp, screen } from "@/test/render";
-import { onRequest, sent, serveMockApi } from "@/test/server";
+import { http, onRequest, sent, serveMockApi, server } from "@/test/server";
 
 describe("Book page", () => {
   it("shows the authors, narrators and series as links, the chapters and the files", async () => {
@@ -37,10 +37,10 @@ describe("Book page", () => {
     expect(screen.getByRole("button", { name: "Play" })).toBeEnabled();
   });
 
-  it("marks the book watched and adds it to Watchlist for you", async () => {
+  it("marks the book finished and adds it to Watchlist for you", async () => {
     serveMockApi();
     const { user } = renderApp(`/works/${bookIds.hailMary}`);
-    await user.click(await screen.findByRole("button", { name: "Mark as watched" }));
+    await user.click(await screen.findByRole("button", { name: "Mark as finished" }));
     await user.click(await screen.findByRole("button", { name: "Add to Watchlist" }));
     await waitFor(() =>
       expect(sent("PATCH", `/works/${bookIds.hailMary}/user-state`).map((r) => r.body)).toEqual([{ played: true }]),
@@ -126,6 +126,30 @@ describe("Person page", () => {
         .map((a) => a.getAttribute("href")),
     ).toEqual([`/works/${mockIds.dunePartTwo}`, `/works/${mockIds.dune}`]);
     expect(screen.queryByRole("button", { name: "Rename" })).not.toBeInTheDocument();
+  });
+
+  it("shows credits while a biography loads and fills it in on the same page", async () => {
+    const api = serveMockApi();
+    const person = api.people[bookIds.corey];
+    if (!person) throw new Error("Missing author fixture");
+    delete person.overview;
+    person.canLoadBiography = true;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get("/api/v1/people/{id}/biography", async ({ response }) => {
+        await held;
+        return response(200).json({ overview: "Loaded after the books." });
+      }),
+    );
+    renderApp(`/people/${bookIds.corey}`);
+    expect(await screen.findByRole("heading", { name: "The Expanse", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByText("Loaded after the books.")).not.toBeInTheDocument();
+    release();
+    expect(await screen.findByText("Loaded after the books.")).toBeInTheDocument();
+    expect(sent("GET", "/people/{id}/biography")).toHaveLength(1);
   });
 
   it("renames, and follows a merge to the person the books now credit", async () => {

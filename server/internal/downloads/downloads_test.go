@@ -804,6 +804,19 @@ func TestDownloadRefusals(t *testing.T) {
 	}
 }
 
+func TestEstimateKeepsOriginalWhenConversionIsUnsupported(t *testing.T) {
+	f := newFixture(t, 0)
+	movie := f.HDRMovie("Dune")
+	caps := plantest.Alike([]string{"mkv", "mp4"}, false, []delivery.VideoEntry{{Codec: "hevc", Profiles: []string{"Main 10"}, HDR: []media.DynamicRange{media.HDR10}}}, []delivery.AudioEntry{{Codec: "aac", MaxChannels: 2}})
+	got, err := f.dl.Estimate(ctx, f.Caller, f.Viewer, caps, delivery.Settings{}, []mediaplan.Selection{{Work: movie.Work}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e := got[0]; !e.Playable || len(e.Options) != 1 || e.Options[0].Quality != "original" || !e.Options[0].AsIs {
+		t.Fatalf("HEVC-only device: %+v", e)
+	}
+}
+
 func TestEstimates(t *testing.T) {
 	f := newFixture(t, 0)
 	f.downloads()
@@ -878,24 +891,22 @@ func TestAConversionOnABusyAcceleratorRunsOnTheCPU(t *testing.T) {
 func TestAvailability(t *testing.T) {
 	f := newFixture(t, 0)
 	heat, ronin := f.Movie("Heat", "mp4", 1), f.Movie("Ronin", "mp4", 1)
-	check := func(v users.Viewer, want ...bool) {
+	check := func(v users.Viewer, work, version id.ID, want bool) {
 		t.Helper()
-		got, err := f.dl.Available(ctx, v, []KeptVersion{
-			{heat.Work, heat.Version},
-			{heat.Work, ronin.Version}, // a version of another work
-			{ronin.Work, id.New()},     // a deleted version
-		})
-		if err != nil || !slices.Equal(got, want) {
+		got, err := f.dl.available(ctx, v, work, version)
+		if err != nil || got != want {
 			t.Fatalf("available %v %v, want %v", got, err, want)
 		}
 	}
-	check(f.Viewer, true, false, false)
+	check(f.Viewer, heat.Work, heat.Version, true)
+	check(f.Viewer, heat.Work, ronin.Version, false)
+	check(f.Viewer, ronin.Work, id.New(), false)
 
 	other, _ := f.Builder.Library(catalog.Movies)
 	if err := f.Users.Update(ctx, id.ID{}, f.Caller.User, users.Change{Grants: &users.Grants{Libraries: []id.ID{other}}}); err != nil {
 		t.Fatal(err)
 	}
-	check(f.currentViewer(), false, false, false)
+	check(f.currentViewer(), heat.Work, heat.Version, false)
 	if err := f.Users.Update(ctx, id.ID{}, f.Caller.User, users.Change{Grants: &users.Grants{All: true}}); err != nil {
 		t.Fatal(err)
 	}
@@ -1042,5 +1053,70 @@ func TestAChosenTrackNamesItsVersion(t *testing.T) {
 	download.Version = m.Version
 	if _, err := f.dl.Request(ctx, f.Caller, f.Viewer, download); !errors.Is(err, mediaplan.ErrNotFound) {
 		t.Fatalf("download with another version's track: %v", err)
+	}
+}
+
+func TestDownloadStopsServingReassignedVersion(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 1)
+	f.onDisk(m.File, "movie")
+	d := f.mustDownload(m.Work, "high")
+	other := f.Movie("Ronin", "mp4", 1)
+	f.Builder.Version([]id.ID{f.Builder.File(f.Folder, "Heat alternate.mp4")}, m.Work)
+	f.Builder.Version([]id.ID{m.File}, other.Work)
+	if ok, err := f.dl.deps.Planner.Visible(ctx, f.Viewer, m.Work); err != nil || !ok {
+		t.Fatalf("original work must remain visible: %v", err)
+	}
+	if _, err := f.dl.File(ctx, f.Viewer, d.ID, 0); !errors.Is(err, mediaplan.ErrNotFound) {
+		t.Fatalf("served reassigned version: %v", err)
+	}
+}
+
+func TestRetryLostToRemoval(t *testing.T) {
+	f := newFixture(t, 0)
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	f.Exec("UPDATE download SET state = ?, settled_at = 1, reason = ?", string(Failed), string(delivery.RefuseTranscodeFailed))
+	// Simulate removal after reading the failed row, before updating it.
+	f.Exec("CREATE TRIGGER remove_retry BEFORE UPDATE ON download BEGIN DELETE FROM download WHERE id = OLD.id; SELECT RAISE(IGNORE); END")
+	if _, err := f.dl.Retry(ctx, f.Caller, f.Viewer, d.ID); !errors.Is(err, mediaplan.ErrNotFound) {
+		t.Fatalf("retry after removal: %v", err)
+	}
+}
+
+func TestDownloadKeepsPlannerRefusal(t *testing.T) {
+	for _, busy := range []bool{false, true} {
+		f := newFixture(t, 0)
+		f.Accel.Caps = media.Capabilities{Tested: true, Accelerators: []media.Caps{plantest.QSV}, CPU: plantest.CPU}
+		caps := plantest.Alike([]string{"mp4"}, false, []delivery.VideoEntry{{Codec: "hevc", Profiles: []string{"Main"}, MaxBitDepth: 8}}, iPhone.Audio)
+		d, err := f.dl.Request(ctx, f.Caller, f.Viewer, Request{Work: f.HDRMovie("Dune").Work, Caps: caps, Quality: "high"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if busy {
+			f.Media.Busy[plantest.QSV.Accelerator] = true
+		} else {
+			f.Accel.Caps = media.Capabilities{Tested: true, CPU: plantest.CPU}
+		}
+		if err := f.dl.prepare(ctx, d.ID); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.await(d.ID, Failed); got.Reason != delivery.RefuseFileUnplayable {
+			t.Errorf("busy=%v, refusal=%s", busy, got.Reason)
+		}
+	}
+}
+
+func TestPruneKeepsRetriedDownload(t *testing.T) {
+	f := newFixture(t, 0)
+	d := f.mustDownload(f.Movie("Heat", "mkv", 1).Work, "high")
+	f.Exec("UPDATE download SET state = ?, settled_at = 1, reason = ?", string(Failed), string(delivery.RefuseTranscodeFailed))
+	if _, err := f.dl.Retry(ctx, f.Caller, f.Viewer, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.dl.Prune(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.dl.Status(ctx, f.Caller, d.ID); err != nil || got.State != Queued {
+		t.Fatalf("requeued download: %v %v", got.State, err)
 	}
 }

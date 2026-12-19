@@ -27,7 +27,7 @@ settings:
 settingGroups:
   # The version both apps and the Top Shelf extension say.
   appVersion:
-    MARKETING_VERSION: 0.5.1 # x-release-please-version
+    MARKETING_VERSION: 0.6.2 # x-release-please-version
     # A small counter, raised for each TestFlight upload: Google Cast
     # aborts at launch on a long one (2026102401), so the iPhone app's
     # build stops on more than four digits.
@@ -71,10 +71,10 @@ aggregateTargets:
         basedOnDependencyAnalysis: false
 
 targets:
-  # The SwiftUI the Apple apps share: the theme, artwork, cards, chips, the
+  # The SwiftUI the Apple apps share: the theme, artwork, cards, the
   # letter scrubber, skeletons and the empty states. Static, so the
-  # Kotlin core it imports is linked once, into the app. The chips and the
-  # letter scrubber are touch controls, the iPhone's alone, as is a page's
+  # Kotlin core it imports is linked once, into the app. The
+  # letter scrubber is a touch control, the iPhone's alone, as is a page's
   # background under the navigation bar.
   KivoUI:
     type: framework.static
@@ -84,12 +84,8 @@ targets:
       - path: KivoUI
         excludes:
           - "Generated/**"
-          - "Browse/ChipBar.swift"
           - "Browse/LetterScrubber.swift"
           - "Theme/PageBackground.swift"
-      - path: KivoUI/Browse/ChipBar.swift
-        group: KivoUI/Browse
-        destinationFilters: [iOS]
       - path: KivoUI/Browse/LetterScrubber.swift
         group: KivoUI/Browse
         destinationFilters: [iOS]
@@ -328,6 +324,7 @@ targets:
     platform: tvOS
     sources:
       - path: KivoTVTests
+      - path: KivoTests/StubServer.swift
     dependencies:
       - target: KivoTV
     settings:

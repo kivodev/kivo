@@ -33,7 +33,7 @@ describe("Audiobooks library", () => {
     await waitFor(() =>
       expect(sent("POST", "/works/query").at(-1)?.body).toEqual({
         query: { kinds: ["book"], sort: [{ field: "author" }] },
-        library: bookIds.audiobooks,
+        libraryId: bookIds.audiobooks,
         limit: 100,
       }),
     );
@@ -63,6 +63,7 @@ describe("Audiobooks library", () => {
     expect(await screen.findByRole("heading", { name: "No finished books" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Remove filter Finished" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /^Filter/ }));
+    expect(await screen.findByText("Listening status")).toBeInTheDocument();
     for (const name of ["Not started", "In progress", "Finished"]) {
       expect(await screen.findByRole("radio", { name })).toBeInTheDocument();
     }
@@ -91,13 +92,13 @@ describe("Audiobooks library", () => {
           kinds: ["book"],
           where: { match: "all", rules: [{ field: "narrator", op: "anyOf", values: [bookIds.porter] }] },
         },
-        library: bookIds.audiobooks,
+        libraryId: bookIds.audiobooks,
         limit: 100,
       }),
     );
     expect(
       sent("GET", "/work-fields/{field}/values").map((r) => `${r.url.pathname.split("/").at(-2)}${r.url.search}`),
-    ).toEqual(["genre", "year", "narrator"].map((field) => `${field}?library=${bookIds.audiobooks}`));
+    ).toEqual(["genre", "year", "narrator"].map((field) => `${field}?libraryId=${bookIds.audiobooks}`));
   });
 
   it("edits the selected books together", async () => {

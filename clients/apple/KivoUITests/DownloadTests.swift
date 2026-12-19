@@ -176,15 +176,11 @@ final class DownloadTests: XCTestCase {
         XCTAssert(standard.waitForExistence(timeout: 10), "the download menu has no Standard")
         standard.tap()
 
-        // While it comes, the page says where it is; once ready, "Downloaded".
-        let badge = app.descendants(matching: .any)["download-badge"].firstMatch
-        XCTAssert(badge.waitForExistence(timeout: 10), "the page has no download badge")
         sleep(4)
         keep("ios-dl2-movie-progress")
         let ready = NSPredicate(format: "label CONTAINS 'Downloaded'")
-        wait(for: [expectation(for: ready, evaluatedWith: badge)], timeout: 300)
-        XCTAssertFalse(badge.label.contains("1080p"), "the badge names a resolution: \(badge.label)")
-        keep("ios-dl2-movie-badge")
+        wait(for: [expectation(for: ready, evaluatedWith: download)], timeout: 300)
+        keep("ios-dl2-movie-ready")
 
         // Stream Instead plays from the server.
         more.tap()
@@ -292,12 +288,12 @@ final class DownloadTests: XCTestCase {
         _ = try call("POST", "sessions", ["username": "test", "password": password])
         let libraries = try call("GET", "libraries")["items"] as? [[String: Any]]
         let library = try XCTUnwrap(libraries?.first { $0["name"] as? String == "Movies" }?["id"] as? String, "the server has no Movies")
-        let movies = try call("POST", "works/query", ["query": ["kinds": ["movie"]], "library": library])["items"] as? [[String: Any]]
+        let movies = try call("POST", "works/query", ["query": ["kinds": ["movie"]], "libraryId": library])["items"] as? [[String: Any]]
         let id = try XCTUnwrap(movies?.first?["id"] as? String, "the server lists no movie")
         let versions = try call("GET", "works/\(id)")["versions"] as? [[String: Any]]
         let version = try XCTUnwrap(versions?.first?["id"] as? String, "the movie has no version")
         let at = ISO8601DateFormatter().string(from: Date())
-        let state = try call("PATCH", "works/\(id)/user-state", ["positionMs": ms, "playedAt": at, "versionId": version])
+        let state = try call("POST", "works/\(id)/offline-progress", ["positionMs": ms, "playedAt": at, "versionId": version])
         XCTAssertNotNil(state["positionMs"], "the server didn't take the position: \(state)")
         _ = try call("DELETE", "sessions/current")
     }

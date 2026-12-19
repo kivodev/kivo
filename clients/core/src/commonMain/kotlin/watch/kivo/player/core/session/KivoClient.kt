@@ -5,6 +5,9 @@ import watch.kivo.player.api.models.ServerInfo
 import watch.kivo.player.api.result
 import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.RequestProblem
+import watch.kivo.player.core.Done
+import watch.kivo.player.core.done
+import watch.kivo.player.core.downloads.DownloadStorage
 import watch.kivo.player.core.server.compatibility
 import watch.kivo.player.core.server.ClientId
 import watch.kivo.player.core.server.LinkState
@@ -113,6 +116,14 @@ class KivoClient internal constructor(
     internal val downloads: Downloads? = device.downloads?.let {
         Downloads(DownloadDatabase(it.driver), it.disk, it.transport, ::settingsNow, scope)
     }
+
+    /** Aggregate storage only, available even when no account can sign in. */
+    @Throws(Exception::class)
+    suspend fun downloadStorage(): DownloadStorage? = downloads?.storage()
+
+    /** Explicit device-wide cleanup. Keep pending progress for each account. */
+    @Throws(CancellationException::class)
+    suspend fun clearDeviceDownloads(): Done<Unit> = done { checkNotNull(downloads).clearDevice() }
 
     /** The servers this app has signed in to, the last signed in to last. */
     val servers: Flow<List<SavedServer>> = serverList.servers.catch { emit(emptyList()) }
@@ -254,12 +265,7 @@ class KivoClient internal constructor(
      * reads ask until it answers.
      */
     private suspend fun enter(server: SavedServer) {
-        // Whether the device keeps downloads of it: then it opens whether it answers or not.
-        var kept = false
-        val session = quietly {
-            kept = downloads?.has(server.id) == true
-            restore(server, retries = if (kept) 0 else REACH_RETRIES)
-        } ?: run {
+        val session = quietly { restore(server, retries = REACH_RETRIES) } ?: run {
             mutableState.value = AppState.SignedOut(server)
             return
         }
@@ -268,7 +274,7 @@ class KivoClient internal constructor(
                 session.close()
                 mutableState.value = AppState.SignedOut(server)
             }
-            session.unreachable.value && !kept -> {
+            session.unreachable.value && downloads?.has(session.connection) != true -> {
                 session.close()
                 mutableState.value = AppState.Unreachable(server)
             }
@@ -336,7 +342,7 @@ class KivoClient internal constructor(
             connection.restore()
             var found = connection.reach()?.let { (at, info) -> FoundServer(at, info) }
             // The network may still be waking as the app starts, so retry before declaring it unreachable.
-            if (connection.signedIn.value) {
+            if (found == null && retries > 0 && connection.signedIn.value && downloads?.has(connection) != true) {
                 repeat(retries) {
                     if (found == null) {
                         delay(REACH_RETRY)
@@ -448,32 +454,32 @@ class KivoClient internal constructor(
 
     /** Saves [transform] of this device's settings; downloads under way go on under the new ones at once. */
     @Throws(Exception::class)
-    suspend fun updateSettings(transform: (DeviceSettings) -> DeviceSettings) {
+    suspend fun updateDeviceSettings(transform: (DeviceSettings) -> DeviceSettings) {
         deviceSettings.update(transform)
         downloads?.settingsChanged()
     }
 
     @Throws(Exception::class)
-    suspend fun setLocalQuality(quality: Quality) = updateSettings { it.copy(localQuality = quality) }
+    suspend fun setLocalQuality(quality: Quality) = updateDeviceSettings { it.copy(localQuality = quality) }
 
     @Throws(Exception::class)
-    suspend fun setRemoteQuality(quality: Quality) = updateSettings { it.copy(remoteQuality = quality) }
+    suspend fun setRemoteQuality(quality: Quality) = updateDeviceSettings { it.copy(remoteQuality = quality) }
 
     /** Maximum audio channels: 2, 6 or 8, or 0 for Auto. */
     @Throws(Exception::class)
     suspend fun setMaxAudioChannels(channels: Int) =
-        updateSettings { it.copy(audio = it.audio.copy(maxChannels = channels.takeIf { n -> n > 0 })) }
+        updateDeviceSettings { it.copy(audio = it.audio.copy(maxChannels = channels.takeIf { n -> n > 0 })) }
 
     @Throws(Exception::class)
-    suspend fun setDialogueBoost(on: Boolean) = updateSettings { it.copy(dialogueBoost = on) }
+    suspend fun setDialogueBoost(on: Boolean) = updateDeviceSettings { it.copy(dialogueBoost = on) }
 
 
     @Throws(Exception::class)
-    suspend fun setDownloadQuality(quality: DownloadQuality) = updateSettings { it.copy(downloadQuality = quality) }
+    suspend fun setDownloadQuality(quality: DownloadQuality) = updateDeviceSettings { it.copy(downloadQuality = quality) }
 
     /** Allows cellular downloads or no longer does; the downloads under way go on under the new rule at once. */
     @Throws(Exception::class)
-    suspend fun setCellularDownloads(allowed: Boolean) = updateSettings { it.copy(cellularDownloads = allowed) }
+    suspend fun setCellularDownloads(allowed: Boolean) = updateDeviceSettings { it.copy(cellularDownloads = allowed) }
 }
 
 /** How many more times opening a server tries before saying it can't be reached, and how long it waits between. */

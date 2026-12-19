@@ -2,7 +2,7 @@ import KivoCore
 import SwiftUI
 
 /// The detail page's audio or subtitle menu: Automatic first, named after
-/// the track a play starts with, Off for subtitles, then each track by its
+/// the track a play starts with unless a series choice is saved, then each track by its
 /// short name (`pickerName`) with its title under it, and for
 /// subtitles that can be searched for, Search subtitles last, which calls
 /// [search]. It shows only with more than one track to choose, Off and
@@ -14,22 +14,28 @@ struct TrackPicker: View {
     let tracks: [Track]
     /// A track's ID, `off`, or nil for Automatic.
     @Binding var selection: String?
-    /// The track Automatic plays, `off`, or nil for none.
-    let automatic: String?
+    private let effective: String?
+    private let saved: Bool
     /// Opens the subtitle search; nil where there's none.
     let search: (() -> Void)?
 
-    init(kind: Kind, tracks: [Track], selection: Binding<String?>, automatic: String?, search: (() -> Void)? = nil) {
+    init(kind: Kind, work: WorkDetail, version: Version?, selection: Binding<String?>, search: (() -> Void)? = nil) {
         self.kind = kind
-        self.tracks = tracks
-        _selection = selection
-        self.automatic = automatic
         self.search = search
+        let audio = kind == .audio
+        tracks = version?.tracks.filter { $0.type == (audio ? .audio : .subtitle) } ?? []
+        let saved = work.savedSeriesTracks?.contains(audio ? "audio" : "subtitle") == true
+        self.saved = saved
+        let current = audio ? version?.audioTrackId : (version?.subtitleTrackId ?? SUBTITLES_OFF)
+        effective = current
+        _selection = Binding(
+            get: { selection.wrappedValue ?? (saved ? current : nil) },
+            set: { selection.wrappedValue = $0 }
+        )
     }
 
-    /// Whether there's a choice to make: more than one audio track, or a subtitle track besides Off or a search.
-    static func shows(_ kind: Kind, tracks: [Track], searchable: Bool = false) -> Bool {
-        kind == .audio ? tracks.count > 1 : !tracks.isEmpty || searchable
+    var shows: Bool {
+        saved || (kind == .audio ? tracks.count > 1 : !tracks.isEmpty || search != nil)
     }
 
     var title: String {
@@ -38,11 +44,11 @@ struct TrackPicker: View {
 
     /// What plays: the track chosen, else the one Automatic plays.
     var value: String {
-        name(selection ?? automatic) ?? String(localized: "Automatic")
+        name(selection ?? effective) ?? String(localized: "Automatic")
     }
 
     var body: some View {
-        if Self.shows(kind, tracks: tracks, searchable: search != nil) {
+        if shows {
             Section {
                 Picker(title, selection: $selection) {
                     Text(automaticLabel).tag(String?.none)
@@ -61,13 +67,16 @@ struct TrackPicker: View {
                 if let search {
                     Button(String(localized: "Search subtitles…"), systemImage: "magnifyingglass", action: search)
                 }
+            } header: {
+                if saved { Text("Remembered for this show") }
             }
         }
     }
 
     /// "Automatic (English · 5.1)".
     private var automaticLabel: String {
-        name(automatic).map { String(localized: "Automatic (\($0))") } ?? String(localized: "Automatic")
+        if saved { return String(localized: "Automatic") }
+        return name(effective).map { String(localized: "Automatic (\($0))") } ?? String(localized: "Automatic")
     }
 
     private func name(_ id: String?) -> String? {

@@ -1,10 +1,10 @@
 package watch.kivo.player.core.player
 
 import watch.kivo.player.api.ProblemException
-import watch.kivo.player.api.models.Capabilities
-import watch.kivo.player.api.models.PlayFallback
-import watch.kivo.player.api.models.PlaybackSettings
-import watch.kivo.player.api.models.PlayUpdate
+import watch.kivo.player.api.models.PlaybackCapabilities
+import watch.kivo.player.api.models.PlayFallbackRequest
+import watch.kivo.player.api.models.PlaySettings
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayCreate
 import watch.kivo.player.api.models.PlayStop
@@ -45,7 +45,7 @@ internal class PlayController(
     private val plays: PlaySource,
     private val engine: PlayerEngine,
     /** The capability report; with `external` false, without subtitle files. */
-    private val capabilities: suspend (external: Boolean) -> Capabilities,
+    private val capabilities: suspend (external: Boolean) -> PlaybackCapabilities,
     private val scope: CoroutineScope,
     private val canFallBack: Boolean = true,
     private val onEnded: () -> Unit = {},
@@ -85,7 +85,7 @@ internal class PlayController(
     /** A reconnect or a pause during loading can suppress autoplay for this load. */
     private var startPaused = false
 
-    /** Whether the media loading now is loaded again after it got no answer: no answer again before it's ready falls back. */
+    /** Allow one reconnect until the player is ready again. */
     private var reconnected = false
 
     /** The position on the version's timeline. */
@@ -99,9 +99,10 @@ internal class PlayController(
      * engine, paused, until the new play's replaces it, so the picture never
      * goes empty between them.
      */
-    fun play(request: PlayRequest) {
+    fun play(request: PlayRequest, saveForSeries: List<String>? = null, paused: Boolean = false) {
         val generation = end(keepMedia = true)
         stoppedOnExit = false
+        startPaused = paused
         this.request = request
         shownSubtitle = null
         shownAudio = null
@@ -121,6 +122,7 @@ internal class PlayController(
                     settings = request.settings(),
                     positionMs = request.positionMs?.toInt(),
                     dialogueBoost = request.dialogueBoost,
+                    saveForSeries = saveForSeries,
                 )
                 val play = plays.start(body)
                 if (generation != this@PlayController.generation) {
@@ -141,14 +143,14 @@ internal class PlayController(
     }
 
     /** Plays the current request again from the current position, with [change] applied, such as another audio track. */
-    fun switchTo(change: (PlayRequest) -> PlayRequest = { it }) {
+    fun switchTo(saveForSeries: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest = { it }) {
         val last = request ?: return
-        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)))
+        play(change(last.copy(positionMs = if (loaded) positionMs() else lastPositionMs)), saveForSeries)
     }
 
     /** Plays other tracks from the current position, with [change] applied, on the play's version: a track belongs to one version. */
-    fun switchTracks(change: (PlayRequest) -> PlayRequest) =
-        switchTo { change(it).copy(versionId = current?.versionId ?: it.versionId) }
+    private fun switchTracks(saveForSeries: List<String> = emptyList(), change: (PlayRequest) -> PlayRequest) =
+        switchTo(saveForSeries) { change(it).copy(versionId = current?.versionId ?: it.versionId) }
 
     /** Plays on from the current position with the dialogue boost switched [on], which the server applies to a new play. */
     fun boostDialogue(on: Boolean) = switchTracks { it.copy(dialogueBoost = on) }
@@ -164,14 +166,14 @@ internal class PlayController(
         if (trackId == state.value.subtitleTrackId) return
         val show = PlayTracks.show(play, trackId)
         if (show == null) {
-            switchTracks { it.copy(subtitleTrackId = trackId, audioTrackId = state.value.audioTrackId ?: it.audioTrackId) }
+            switchTracks(listOf("subtitle")) { it.copy(subtitleTrackId = trackId, audioTrackId = state.value.audioTrackId ?: it.audioTrackId) }
             return
         }
         shownSubtitle = trackId
         request = request?.copy(subtitleTrackId = trackId)
         dispatch(PlayerAction.Shown(state.value.audioTrackId, trackId, show))
         if (loaded) engine.showSubtitle(show)
-        beat()
+        beat(saveForSeries = listOf("subtitle"))
     }
 
     /**
@@ -184,14 +186,14 @@ internal class PlayController(
         if (trackId == state.value.audioTrackId) return
         val show = PlayTracks.show(play, trackId)
         if (show !is TrackShow.File) {
-            switchTracks { it.copy(audioTrackId = trackId, subtitleTrackId = state.value.subtitleTrackId) }
+            switchTracks(listOf("audio")) { it.copy(audioTrackId = trackId, subtitleTrackId = state.value.subtitleTrackId) }
             return
         }
         shownAudio = trackId
         request = request?.copy(audioTrackId = trackId)
         dispatch(PlayerAction.Shown(trackId, state.value.subtitleTrackId, state.value.subtitle))
         if (loaded) engine.selectAudio(show.index)
-        beat()
+        beat(saveForSeries = listOf("audio"))
     }
 
     /**
@@ -400,97 +402,70 @@ internal class PlayController(
 
         override fun onFailure(failure: PlayerError) {
             if (!latest) return
-            if (failure.code == NETWORK_ERROR && !reconnected) reconnect() else fallBack(failure)
+            val play = current ?: return
+            if (failure.code == NETWORK_ERROR) reconnect(play, failure) else fallBack(play, failure)
         }
     }
 
-    /**
-     * The media got no answer, as when the device leaves home, and the
-     * server's address may have moved. Once the server answers, at its
-     * address picked again, the play's media loads again there, where it
-     * was, paused or playing as it was, replacing the media that failed; a
-     * play the server forgot meanwhile starts again at the position.
-     */
-    private fun reconnect() {
-        val play = current ?: return
-        val positionMs = positionMs()
-        val paused = state.value.live && state.value.paused
-        val generation = ++generation
-        release(keepMedia = true)
+    /** Check the existing play at the server's current address, then reload it once. */
+    private fun reconnect(play: PlayStarted, failure: PlayerError) {
+        if (reconnected) return fail("network", failure)
         reconnected = true
-        dispatch(PlayerAction.Waiting)
-        reconnecting = scope.launch {
-            try {
-                val update = PlayUpdate(
-                    positionMs.toInt(),
-                    if (paused) "paused" else "buffering",
-                    subtitleTrackId = shownSubtitle,
-                    audioTrackId = shownAudio,
-                )
-                plays.reconnect(play.id, update)
-                if (generation != this@PlayController.generation) return@launch
-                startPaused = paused
-                load(play.copy(startMs = positionMs.toInt()), generation)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (generation != this@PlayController.generation) return@launch
-                if (isGone(e)) {
-                    this@PlayController.current = null
-                    switchTo { it.copy(positionMs = positionMs) }
-                    return@launch
-                }
-                end()
-                dispatch(PlayerAction.Fail(failureOf(e)))
-            }
+        reconnecting = recover(play, PlayerAction.Waiting) { positionMs ->
+            val update = PlayHeartbeat(
+                positionMs,
+                if (startPaused) "paused" else "buffering",
+                subtitleTrackId = shownSubtitle,
+                audioTrackId = shownAudio,
+            )
+            plays.reconnect(play.id, update)
+            play.copy(startMs = positionMs)
         }
     }
 
-    /**
-     * Media failed. The server ends the play and retries it as a transcode,
-     * which plays from the same position, its media replacing the failed
-     * media, until it has nothing left to try or the play has fallen back
-     * [MAX_FALLBACKS] times; then the player shows the error. A book's
-     * player has no transcode to try, and shows that it can't play.
-     */
-    private fun fallBack(failure: PlayerError) {
-        val play = current ?: return
+    private fun fallBack(play: PlayStarted, failure: PlayerError) {
+        if (!canFallBack) return fail("notPlayable", failure)
+        if (fallbacks >= MAX_FALLBACKS) return fail("noFallback", failure)
+        fallbacks++
+        // Let this request finish even after a switch so we can stop the replacement.
+        recover(play, PlayerAction.Fallback(failure.detail)) { positionMs ->
+            plays.fallback(play.id, PlayFallbackRequest(positionMs, failure.code, failure.detail.take(1000)))
+        }
+    }
+
+    private fun fail(code: String, failure: PlayerError) {
+        end()
+        dispatch(PlayerAction.Fail(PlayerFailure.Problem(code), failure.detail))
+    }
+
+    /** Keep the last frame and pause state while the server answers. */
+    private fun recover(play: PlayStarted, action: PlayerAction, request: suspend (Int) -> PlayStarted): Job {
         val positionMs = positionMs()
+        val paused = startPaused || (state.value.live && state.value.paused)
         val generation = ++generation
         release(keepMedia = true)
-        val retry = canFallBack && fallbacks < MAX_FALLBACKS
-        if (retry) fallbacks++
-        if (retry) dispatch(PlayerAction.Fallback(failure.detail))
-        scope.launch {
+        startPaused = paused
+        dispatch(action)
+        return scope.launch {
+            if (generation != this@PlayController.generation) return@launch
             try {
-                if (generation != this@PlayController.generation) return@launch
-                if (!retry) {
-                    end()
-                    val code = if (canFallBack) "noFallback" else "notPlayable"
-                    dispatch(PlayerAction.Fail(PlayerFailure.Problem(code), failure.detail))
-                    return@launch
-                }
-
-                val next = plays.fallback(
-                    play.id,
-                    PlayFallback(positionMs.toInt(), failure.code, failure.detail.take(1000)),
-                )
+                val next = request(positionMs.toInt())
                 if (generation != this@PlayController.generation) {
-                    stop(next.id, next.startMs.toLong())
+                    if (next.id != play.id) stop(next.id, next.startMs.toLong())
                     return@launch
                 }
-                // The server took the tracks shown since from the heartbeats: the new play shows them as its own.
-                shownSubtitle = null
-                shownAudio = null
+                // A replacement play includes the tracks reported by heartbeat.
+                if (next.id != play.id) {
+                    shownSubtitle = null
+                    shownAudio = null
+                }
                 load(next, generation)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 if (generation != this@PlayController.generation) return@launch
                 if (isGone(e)) {
-                    // The server restarted and forgot the play: start a new one here.
-                    this@PlayController.current = null
-                    switchTo { it.copy(positionMs = positionMs) }
+                    restartExpired(play, positionMs, paused)
                     return@launch
                 }
                 end()
@@ -499,21 +474,29 @@ internal class PlayController(
         }
     }
 
-    private fun beat(state: String? = null, seekToFirstFrameMs: Int? = null) {
+    private fun restartExpired(expired: PlayStarted, positionMs: Long, paused: Boolean) {
+        val last = request ?: return
+        current = null
+        play(last.copy(versionId = expired.versionId, positionMs = positionMs), emptyList(), paused)
+    }
+
+    private fun beat(state: String? = null, seekToFirstFrameMs: Int? = null, saveForSeries: List<String>? = null) {
         val play = current ?: return
         if (!loaded) return
-        val body = PlayUpdate(
+        val body = PlayHeartbeat(
             positionMs = positionMs().toInt(),
             state = state ?: when {
                 engine.paused -> "paused"
                 waiting -> "buffering"
                 else -> "playing"
             },
+            saveForSeries = saveForSeries,
             seekToFirstFrameMs = seekToFirstFrameMs,
             bandwidthBps = engine.bandwidthBps,
             subtitleTrackId = shownSubtitle,
             audioTrackId = shownAudio,
         )
+        val sentGeneration = generation
         scope.launch {
             try {
                 plays.heartbeat(play.id, body)
@@ -521,9 +504,8 @@ internal class PlayController(
                 throw e
             } catch (e: Exception) {
                 // An unknown play means the server restarted: start again at the saved position.
-                if (isGone(e) && play === this@PlayController.current) {
-                    this@PlayController.current = null
-                    switchTo { it.copy(positionMs = body.positionMs.toLong()) }
+                if (isGone(e) && sentGeneration == generation) {
+                    restartExpired(play, body.positionMs.toLong(), body.state == "paused")
                 }
             }
         }
@@ -565,10 +547,10 @@ internal data class PlayRequest(
     val dialogueBoost: Boolean = false,
     val directPlay: Boolean? = null,
 ) {
-    /** The settings the play request carries: the qualities, when there are any. */
-    fun settings(): PlaybackSettings? =
+    /** The qualities and any Direct Play override for this request. */
+    fun settings(): PlaySettings? =
         if (localQuality == null && remoteQuality == null && directPlay == null) null
-        else PlaybackSettings(localQuality = localQuality, remoteQuality = remoteQuality, directPlay = directPlay)
+        else PlaySettings(localQuality = localQuality, remoteQuality = remoteQuality, directPlay = directPlay)
 }
 
 private fun isGone(error: Exception) = error is ProblemException && error.status == 404

@@ -30,7 +30,7 @@ func dolbyVision(profile, compat int, base media.DynamicRange, el bool) *SourceT
 func TestDolbyVision(t *testing.T) {
 	entry := func(e VideoEntry) Capabilities {
 		e.Codec, e.MaxBitDepth = "hevc", 10
-		return alike([]string{"mkv"}, true, []VideoEntry{e}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
+		return alike([]string{"mkv"}, true, []VideoEntry{e, {Codec: "h264"}}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
 	}
 	hdr10 := []media.DynamicRange{media.HDR10}
 	for _, c := range []struct {
@@ -121,6 +121,8 @@ func TestVideoLimits(t *testing.T) {
 			d = decided(Input{Caps: caps, Source: Source{Container: "matroska,webm", Video: c.video, Audio: audio("aac", 2), DefaultAudio: true, Remuxable: true}})
 			if v, _ := d.Selected(media.Video); v.Reason != c.why || v.Unmet == nil || *v.Unmet != c.unmet {
 				t.Fatalf("in a stream: %+v (%+v), want %s", v, v.Unmet, c.why)
+			} else if e.MaxLevel == 4.1 && (v.Video == nil || v.Video.FrameRate != 30) {
+				t.Fatalf("1080p at level 4.1 needs a 30 fps cap: %+v", v.Video)
 			}
 		})
 	}

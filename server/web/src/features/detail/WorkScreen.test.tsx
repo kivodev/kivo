@@ -147,11 +147,13 @@ describe("Movie page", () => {
     expect(screen.queryByRole("heading", { name: "More like this" })).not.toBeInTheDocument();
   });
 
-  it("offers Resume with the time, Play from beginning beside it, nothing under it, and the pickers", async () => {
+  it("shows Resume with an accessible time, Play from beginning, quality and track choices", async () => {
     serveMockApi();
     const { router, user } = renderApp(`/works/${mockIds.dunePartTwo}`);
     expect(await screen.findByRole("heading", { name: "Dune: Part Two" })).toBeInTheDocument();
-    expect(screen.getByText("2024 · 2h 46m · ★ 8.2 · PG-13 · Science Fiction, Adventure")).toBeInTheDocument();
+    expect(screen.getByText("2024 · 2h 46m · ★ 8.2 · PG-13")).toBeInTheDocument();
+    expect(screen.getByText("Genres").parentElement).toHaveTextContent("Science Fiction, Adventure");
+    expect(screen.getByText("4K")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Resume 1:12:03" })).toHaveAttribute(
       "href",
       `/watch/${mockIds.dunePartTwo}?version=${dune4K}`,
@@ -205,6 +207,7 @@ describe("Movie page", () => {
     await user.click(screen.getByRole("button", { name: /Version/ }));
     await user.click(await screen.findByRole("option", { name: /^1080p/ }));
     await waitFor(() => expect(router.state.location.search).toEqual({ version: expect.any(String) }));
+    expect(screen.queryByText("4K")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Audio/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Automatic \(Off\)/ }));
     expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
@@ -340,7 +343,7 @@ describe("Series page", () => {
     serveMockApi();
     renderApp(`/works/${mockIds.expanse}`);
     expect(await screen.findByRole("link", { name: "Resume 30:00" })).toHaveAttribute("href", `/watch/${mockId(1303)}`);
-    expect(screen.getByText("S3 · E3 · Episode 3 · 14 min left")).toBeInTheDocument();
+    expect(screen.getByText("S3 · E3 · Episode 3")).toBeInTheDocument();
     expect(screen.getByText("2015 to 2022 · 4 seasons · ★ 8.5 · TV-14")).toBeInTheDocument();
     const strip = await screen.findByRole("navigation", { name: "Seasons" });
     expect(within(strip).getByRole("button", { name: /S3/ })).toHaveAttribute("aria-current", "true");
@@ -415,7 +418,7 @@ describe("Episode list", () => {
     const { router, user } = renderApp(`/works/${mockIds.expanse}`);
     await user.click(await screen.findByRole("link", { name: /E4 Reload/ }));
     await waitFor(() => expect(locationOf(router)).toBe(`/works/${mockIds.expanseReload}`));
-    expect(await screen.findByRole("heading", { name: "S3 · E4 · Reload", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Reload", level: 1 })).toBeInTheDocument();
   });
 
   it("holds a row for each of the season's episodes until they load", async () => {
@@ -454,12 +457,12 @@ describe("Episode page", () => {
   it("shows the still, the series link, the episode's details and its season", async () => {
     const api = serveMockApi();
     renderApp(`/works/${mockIds.expanseReload}`);
-    expect(await screen.findByRole("heading", { name: "S3 · E4 · Reload", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Reload", level: 1 })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "The Expanse" })).toHaveAttribute(
       "href",
       `/works/${mockIds.expanse}?season=${mockIds.expanseSeason3}`,
     );
-    expect(screen.getByText("Jan 28, 2017 · 44m · ★ 8.4 · TV-14")).toBeInTheDocument();
+    expect(screen.getByText("S3 · E4 · Jan 28, 2017 · 44m · ★ 8.4 · TV-14")).toBeInTheDocument();
     expect(screen.getByText("Holden races to stop an asteroid before it reaches Earth.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Play" })).toHaveAttribute(
       "href",
@@ -472,6 +475,20 @@ describe("Episode page", () => {
     expect(await screen.findByRole("link", { current: "page" })).toHaveTextContent("E4 Reload");
     expect(screen.getByRole("link", { name: "Play S3 E5: Episode 5" })).toBeInTheDocument();
     expect(screen.queryByRole("navigation", { name: "Seasons" })).not.toBeInTheDocument();
+  });
+
+  it("can reset saved audio even when this episode only has the automatic track", async () => {
+    const api = serveMockApi();
+    const work = api.works[mockIds.expanseReload];
+    if (!work) throw new Error("missing episode");
+    work.savedSeriesTracks = ["audio"];
+    const { user } = renderApp(`/works/${work.id}`);
+    expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Automatic \(Off\)/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Audio/ }));
+    await user.click(await screen.findByRole("option", { name: "Automatic" }));
+    await waitFor(() => expect(screen.queryByText("Remembered for this show")).not.toBeInTheDocument());
+    expect(sent("PATCH", "/works/{id}/user-state/tracks")[0]?.body).toEqual({ audioTrackId: "automatic" });
   });
 
   it("says a track chosen is remembered for the show", async () => {
@@ -487,36 +504,41 @@ describe("Episode page", () => {
       subtitle: { source: "external" },
     });
     const { router, user } = renderApp(`/works/${mockIds.expanseReload}`);
-    expect(await screen.findByRole("button", { name: /Default \(Off\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Automatic \(Off\)/ })).toBeInTheDocument();
     expect(screen.queryByText("Remembered for this show")).not.toBeInTheDocument();
     // One audio track, so there's nothing to choose.
     expect(screen.queryByRole("button", { name: /Audio/ })).not.toBeInTheDocument();
 
-    // A pick is kept for the show at once, rather than held for the next
-    // play, so the play asks for no track.
-    await user.click(screen.getByRole("button", { name: /Default \(Off\)/ }));
+    // Saving Off is meaningful even when Automatic would choose Off.
+    await user.click(screen.getByRole("button", { name: /Automatic \(Off\)/ }));
+    await user.click(await screen.findByRole("option", { name: "Off" }));
+    expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /Off/ }));
+    await user.click(await screen.findByRole("option", { name: "Automatic" }));
+    await screen.findByRole("button", { name: /Automatic \(Off\)/ });
+
+    // The show remembers the language and this play keeps the exact track.
+    await user.click(screen.getByRole("button", { name: /Automatic \(Off\)/ }));
     await user.click(await screen.findByRole("option", { name: /^English/ }));
     expect(await screen.findByText("Remembered for this show")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /English/ })).toBeInTheDocument();
-    expect(router.state.location.search).toEqual({});
+    expect(router.state.location.search).toEqual({ subtitle: "reload-sub-en" });
     expect(screen.getByRole("link", { name: "Play" })).toHaveAttribute(
       "href",
-      `/watch/${mockIds.expanseReload}?version=${api.works[mockIds.expanseReload]?.versions[0]?.id}`,
+      `/watch/${mockIds.expanseReload}?version=${api.works[mockIds.expanseReload]?.versions[0]?.id}&subtitle=reload-sub-en`,
     );
 
-    // Default forgets it.
+    // Automatic forgets it.
     await user.click(screen.getByRole("button", { name: /English/ }));
-    await user.click(await screen.findByRole("option", { name: "Default (Off)" }));
+    await user.click(await screen.findByRole("option", { name: "Automatic" }));
     await waitFor(() => expect(screen.queryByText("Remembered for this show")).not.toBeInTheDocument());
-    expect(screen.getByRole("button", { name: /Default \(Off\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Automatic \(Off\)/ })).toBeInTheDocument();
   });
 
   it("falls back to the series backdrop without a still", async () => {
     const api = serveMockApi();
     renderApp(`/works/${mockIds.severancePilot}`);
-    expect(
-      await screen.findByRole("heading", { name: "S1 · E1 · Good News About Hell", level: 1 }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Good News About Hell", level: 1 })).toBeInTheDocument();
     const backdrop = api.works[mockIds.severance]?.images.backdrop?.id;
     await waitFor(() => expect(heroImageId()).toBe(backdrop));
     expect(screen.queryByRole("link", { name: "Previous episode" })).not.toBeInTheDocument();
@@ -525,10 +547,10 @@ describe("Episode page", () => {
   it("steps to the previous and next episodes, across seasons", async () => {
     serveMockApi();
     const { user } = renderApp(`/works/${mockId(1206)}`);
-    expect(await screen.findByRole("heading", { name: "S2 · E6 · Episode 6", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Episode 6", level: 1 })).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Next episode" }));
-    expect(await screen.findByRole("heading", { name: "S3 · E1 · Episode 1", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Episode 1", level: 1 })).toBeInTheDocument();
     await user.click(screen.getByRole("link", { name: "Previous episode" }));
-    expect(await screen.findByRole("heading", { name: "S2 · E6 · Episode 6", level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Episode 6", level: 1 })).toBeInTheDocument();
   });
 });

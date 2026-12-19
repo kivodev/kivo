@@ -9,6 +9,10 @@ final class Navigation {
     var tab: AppTab = .home
     var paths: [AppTab: [Route]] = [:]
 
+    /// The sidebar can discard a tab's view. Keep its place without
+    /// redrawing the tab bar as focus moves.
+    @ObservationIgnored var libraryPositions: [String: Int] = [:]
+
     /// Pushes [route] onto the stack of the tab showing.
     func push(_ route: Route) {
         paths[tab, default: []].append(route)
@@ -17,6 +21,7 @@ final class Navigation {
     /// Goes to the top of [library]'s grid: its own tab when it's pinned,
     /// else More libraries' with the library over its list.
     func show(_ library: Library) {
+        libraryPositions[library.id] = nil
         if library.pinned {
             tab = .library(library.id)
             paths[tab] = []

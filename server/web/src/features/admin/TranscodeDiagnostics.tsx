@@ -1,8 +1,8 @@
 import { useLingui } from "@lingui/react/macro";
-import type { Play } from "@/api/schemas";
+import type { ActivePlay } from "@/api/schemas";
 
 /** The play's ffmpeg job, to reproduce it by hand. */
-export function TranscodeDiagnostics({ transcode }: { transcode: NonNullable<Play["transcode"]> }) {
+export function TranscodeDiagnostics({ transcode }: { transcode: NonNullable<ActivePlay["transcode"]> }) {
   const { t } = useLingui();
   const exitCode = transcode.exitCode;
   const states: Record<string, string> = { running: t`Running`, paused: t`Paused`, done: t`Done`, failed: t`Failed` };

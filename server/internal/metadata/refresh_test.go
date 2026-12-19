@@ -417,17 +417,7 @@ func TestClearArtwork(t *testing.T) {
 	}
 }
 
-// A refresh in flight while its root work's match changes writes the old
-// match's details. The change asks for the root's refresh again, and the
-// task does it once the first is over. The root ends up with the new
-// match's details.
-func TestRefreshInFlightAcrossAMatchChange(t *testing.T) {
-	e := newEnv(t)
-	r := tasks.New(e.b.DB, e.cfg, events.NewBus(), tasks.Options{})
-	r.AddGroups(e.s.Tasks())
-	e.s.deps.Tasks = r
-	_, folder := e.b.Library(catalog.Movies)
-	w := e.movie(folder, "Dune (2021)/Dune (2021).mkv")
+func (e *env) rematchDuringFetch(w id.ID) {
 	var once sync.Once
 	e.fx.hook = func(path string) {
 		if path != moviePath {
@@ -444,10 +434,49 @@ func TestRefreshInFlightAcrossAMatchChange(t *testing.T) {
 				return e.s.Refresh(ctx, tx, w)
 			})
 			if err != nil {
-				t.Error(err)
+				e.t.Error(err)
 			}
 		})
 	}
+}
+
+func TestSupersededRefreshWritesNothing(t *testing.T) {
+	for _, status := range []int{http.StatusOK, http.StatusForbidden} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			e := newEnv(t)
+			_, folder := e.b.Library(catalog.Movies)
+			w := e.movie(folder, "Dune (2021)/Dune (2021).mkv")
+			if status != http.StatusOK {
+				e.fx.set(moviePath, status)
+			}
+			e.rematchDuringFetch(w)
+			if err := e.s.refreshWork(ctx, w); err != nil {
+				t.Fatal(err)
+			}
+			if title := e.column(w, "title"); title != "Aranmanai" {
+				t.Errorf("title after rematch = %q", title)
+			}
+			for _, col := range []string{"overview", "refreshed_at", "refresh_error"} {
+				if got := e.column(w, col); got != "" {
+					t.Errorf("old refresh wrote %s = %q", col, got)
+				}
+			}
+			if len(e.images(w)) != 0 {
+				t.Error("old refresh left artwork on the new match")
+			}
+		})
+	}
+}
+
+// The task picks up the new match after discarding the first refresh.
+func TestRefreshInFlightAcrossAMatchChange(t *testing.T) {
+	e := newEnv(t)
+	r := tasks.New(e.b.DB, e.cfg, events.NewBus(), tasks.Options{})
+	r.AddGroups(e.s.Tasks())
+	e.s.deps.Tasks = r
+	_, folder := e.b.Library(catalog.Movies)
+	w := e.movie(folder, "Dune (2021)/Dune (2021).mkv")
+	e.rematchDuringFetch(w)
 	rctx, cancel := context.WithCancel(ctx)
 	ran := make(chan error, 1)
 	go func() { ran <- r.Run(rctx) }()

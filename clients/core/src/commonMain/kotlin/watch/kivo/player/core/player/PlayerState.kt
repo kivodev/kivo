@@ -2,7 +2,7 @@ package watch.kivo.player.core.player
 
 import watch.kivo.player.api.models.CapabilityMismatch
 import watch.kivo.player.api.models.PlayStarted
-import watch.kivo.player.api.models.PlaySummary
+import watch.kivo.player.api.models.ActivePlaySummary
 import watch.kivo.player.core.ProblemCode
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.display.Display
@@ -50,7 +50,7 @@ sealed interface PlayerFailure {
     data class Problem(
         val code: String,
         val reason: String? = null,
-        val plays: List<PlaySummary>? = null,
+        val plays: List<ActivePlaySummary>? = null,
         val mismatch: CapabilityMismatch? = null,
     ) : PlayerFailure {
         /** [code] as one of the codes the apps act on themselves. */

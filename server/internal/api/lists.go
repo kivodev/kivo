@@ -16,14 +16,14 @@ func listOf(l query.List) gen.WorkList {
 	out := gen.WorkList{ID: l.ID, Name: l.Name, Kind: gen.ListKindManual, BuiltIn: l.BuiltIn, WorkCount: l.Works}
 	if l.Items != nil {
 		items := summaries(l.Items)
-		out.Items = &items
+		out.PreviewWorks = &items
 	}
 	if l.Smart == nil {
 		sort := gen.ListSort(l.Sort)
 		out.Sort = &sort
 	} else {
 		out.Kind = gen.ListKindSmart
-		out.Smart = &gen.WorkListSmart{Query: wireQuery(l.Smart.Query)}
+		out.Smart = &gen.SmartListRules{Query: wireQuery(l.Smart.Query)}
 		if len(l.Smart.Errors) > 0 {
 			errs := problemFields("/smart/query", l.Smart.Errors)
 			out.Smart.Errors = &errs
@@ -33,7 +33,7 @@ func listOf(l query.List) gen.WorkList {
 }
 
 // savedQuery checks a request's rules and returns them as stored JSON.
-func savedQuery(smart *gen.SmartQuery) (*string, error) {
+func savedQuery(smart *gen.SmartListRulesInput) (*string, error) {
 	if smart == nil {
 		return nil, nil
 	}
@@ -106,7 +106,7 @@ func (h *personalHandlers) DeleteList(ctx context.Context, req gen.DeleteListReq
 	return gen.DeleteList204Response{}, nil
 }
 
-func (h *personalHandlers) ListListWorks(ctx context.Context, req gen.ListListWorksRequestObject) (gen.ListListWorksResponseObject, error) {
+func (h *personalHandlers) ListWorksInList(ctx context.Context, req gen.ListWorksInListRequestObject) (gen.ListWorksInListResponseObject, error) {
 	var kinds []catalog.WorkKind
 	for _, k := range deref(req.Params.Kind) {
 		if !k.Valid() {
@@ -126,29 +126,29 @@ func (h *personalHandlers) ListListWorks(ctx context.Context, req gen.ListListWo
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListListWorks200JSONResponse(workPage(page, o.Offset == 0)), nil
+	return gen.ListWorksInList200JSONResponse(workPage(page, o.Offset == 0)), nil
 }
 
-func (h *personalHandlers) AddListWork(ctx context.Context, req gen.AddListWorkRequestObject) (gen.AddListWorkResponseObject, error) {
+func (h *personalHandlers) AddWorkToList(ctx context.Context, req gen.AddWorkToListRequestObject) (gen.AddWorkToListResponseObject, error) {
 	if err := h.userstate.AddToList(ctx, callerOf(ctx).viewer, req.ID, req.Body.WorkID); err != nil {
 		return nil, err
 	}
-	return gen.AddListWork204Response{}, nil
+	return gen.AddWorkToList204Response{}, nil
 }
 
-func (h *personalHandlers) MoveListWorks(ctx context.Context, req gen.MoveListWorksRequestObject) (gen.MoveListWorksResponseObject, error) {
+func (h *personalHandlers) MoveWorksInList(ctx context.Context, req gen.MoveWorksInListRequestObject) (gen.MoveWorksInListResponseObject, error) {
 	if n := len(req.Body.WorkIds); n < 1 || n > 100 {
 		return nil, invalid("workIds: 1 to 100 works", field("/workIds", "outOfRange"))
 	}
-	if err := h.userstate.MoveInList(ctx, callerOf(ctx).viewer, req.ID, req.Body.WorkIds, deref(req.Body.After)); err != nil {
+	if err := h.userstate.MoveInList(ctx, callerOf(ctx).viewer, req.ID, req.Body.WorkIds, deref(req.Body.AfterWorkID)); err != nil {
 		return nil, err
 	}
-	return gen.MoveListWorks204Response{}, nil
+	return gen.MoveWorksInList204Response{}, nil
 }
 
-func (h *personalHandlers) RemoveListWork(ctx context.Context, req gen.RemoveListWorkRequestObject) (gen.RemoveListWorkResponseObject, error) {
+func (h *personalHandlers) RemoveWorkFromList(ctx context.Context, req gen.RemoveWorkFromListRequestObject) (gen.RemoveWorkFromListResponseObject, error) {
 	if err := h.userstate.RemoveFromList(ctx, callerOf(ctx).viewer, req.ID, req.WorkID); err != nil {
 		return nil, err
 	}
-	return gen.RemoveListWork204Response{}, nil
+	return gen.RemoveWorkFromList204Response{}, nil
 }

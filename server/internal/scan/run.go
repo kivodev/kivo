@@ -246,6 +246,6 @@ func (r *run) reidentifyUnmatched(ctx context.Context) error {
 		files[i] = f.ID
 	}
 	return store.Batches(ctx, r.s.db, files, func(ctx context.Context, tx *store.Tx, batch []id.ID) error {
-		return r.s.deps.Identifier.Reidentify(ctx, tx, batch)
+		return r.s.deps.Catalog.Reidentify(ctx, tx, batch)
 	})
 }

@@ -15,7 +15,7 @@ import { accessChosen, LibraryAccessRows, LimitsRows, noAccess } from "./userFie
 
 const day = 24 * 60 * 60 * 1000;
 
-/** Create invite link. It asks for libraries, limits and an expiry, then gives a link to copy and send. */
+/** Create invite link. It asks for libraryAccess, limits and an expiry, then gives a link to copy and send. */
 export function CreateInviteButton() {
   const [open, setOpen] = useState(false);
   return (
@@ -55,7 +55,7 @@ function InviteForm({ onClose }: { onClose: () => void }) {
       className="flex flex-col gap-5"
       onSubmit={() => {
         const expiresAt = new Date(Date.now() + Number(days) * day).toISOString();
-        create.mutate({ body: { libraries: access, limits, expiresAt } });
+        create.mutate({ body: { libraryAccess: access, limits, expiresAt } });
       }}
       submitLabel={<Trans>Create link</Trans>}
       isPending={create.isPending}

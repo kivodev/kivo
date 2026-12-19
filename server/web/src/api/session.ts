@@ -280,7 +280,7 @@ export function useBrowserLink(name: string, onSignedIn: () => void): BrowserLin
         }
         return;
       }
-      const { code, linkUrl, expiresAt, interval, secret } = started.data;
+      const { code, linkUrl, expiresAt, pollIntervalSeconds: interval, secret } = started.data;
       // An expired code is replaced. Its life is measured on the server's
       // clock, from the answer's Date, because a TV's own clock can be
       // minutes out and would expire every code as it starts.

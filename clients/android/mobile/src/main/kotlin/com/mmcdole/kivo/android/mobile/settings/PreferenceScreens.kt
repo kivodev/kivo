@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import watch.kivo.player.api.models.HomeRowInfo
+import watch.kivo.player.api.models.HomeLayoutRow
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Headphones
@@ -16,7 +16,6 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -24,7 +23,6 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.R
+import com.mmcdole.kivo.android.mobile.downloads.RemoveDownloadsDialog
 import com.mmcdole.kivo.android.mobile.home.rowTitle
 import com.mmcdole.kivo.android.mobile.home.shownKinds
 import com.mmcdole.kivo.android.mobile.app.MobileNav
@@ -87,13 +86,8 @@ private fun PreferencesPage(
     device: LazyListScope.(DeviceSettings, PreferencesUiState, PreferencesViewModel) -> Unit = { _, _, _ -> },
 ) {
     val state by model.state.collectAsStateWithLifecycle()
-    val accountHeading = stringResource(R.string.mobile_your_account)
-    val accountNote = stringResource(R.string.mobile_your_account_note)
-    val deviceHeading = stringResource(R.string.mobile_this_device)
-    val deviceNote = stringResource(R.string.mobile_this_device_note)
     SettingsList(title, nav, tag) {
         if (account != null) {
-            item { Label(accountHeading, accountNote) }
             when (val user = state.user) {
                 is Load.Loaded -> account(user.value.playback, model)
                 is Load.Failed -> item { FailureRow(sentence(user.problem), model::load) }
@@ -101,7 +95,6 @@ private fun PreferencesPage(
             }
         }
         state.device?.let { settings ->
-            item { Label(deviceHeading, deviceNote) }
             device(settings, state, model)
         }
         state.failure?.let { failure -> item { FailureRow(stringResource(R.string.mobile_couldnt_save, failure), model::retry) } }
@@ -119,10 +112,9 @@ fun PlaybackSettingsScreen(session: ServerSession, nav: MobileNav) {
     val model = preferences(session, loadAccount = true)
     val autoplay = stringResource(R.string.mobile_autoplay_next)
     val remember = stringResource(R.string.mobile_remember_tracks)
-    val rememberNote = stringResource(R.string.mobile_remember_tracks_note)
     PreferencesPage(stringResource(R.string.mobile_settings_playback), "playbackSettings", nav, model, account = { playback, vm ->
         item { Toggle(autoplay, playback.autoplayNext, "autoplayNext") { vm.setAutoplayNext(it) } }
-        item { Toggle(remember, playback.rememberTracks, "rememberTracks", detail = rememberNote) { vm.setRememberTracks(it) } }
+        item { Toggle(remember, playback.rememberSeriesTracks, "rememberSeriesTracks") { vm.setRememberTracks(it) } }
     })
 }
 
@@ -248,33 +240,35 @@ fun DownloadSettingsScreen(session: ServerSession, nav: MobileNav) {
     val qualities = DownloadQuality.entries.map { Choice(it, Display.downloadQuality(it)) }
     val cellular = stringResource(R.string.mobile_cellular_downloads)
     val cellularNote = stringResource(R.string.mobile_cellular_downloads_note)
-    val usedLabel = stringResource(R.string.mobile_storage_used)
-    var confirm by rememberSaveable { mutableStateOf(false) }
+    var deviceWide by rememberSaveable { mutableStateOf<Boolean?>(null) }
     PreferencesPage(stringResource(R.string.mobile_tab_downloads), "downloadSettings", nav, model, device = { settings, state, vm ->
         item { ChoiceRow(qualityLabel, qualities, settings.downloadQuality, "downloadQuality") { vm.setDownloadQuality(it) } }
         item { Toggle(cellular, settings.cellularDownloads, "cellularDownloads", detail = cellularNote) { vm.setCellularDownloads(it) } }
         state.storage?.let { storage ->
-            item { Info(usedLabel, Display.size(storage.usedBytes)) }
+            item { Label(stringResource(R.string.mobile_download_storage)) }
+            item { Info(stringResource(R.string.mobile_your_downloads), Display.size(storage.usedBytes)) }
+            if (storage.hasOtherDownloads) {
+                item { Info(stringResource(R.string.mobile_other_accounts), Display.size(storage.otherBytes)) }
+            }
+            item { Info(stringResource(R.string.mobile_available_space), Display.size(storage.freeBytes)) }
+            if (storage.hasDownloads) {
+                item { SettingRow(stringResource(R.string.mobile_remove_mine), "removeMine", danger = true) { deviceWide = false } }
+            }
+            if (storage.hasOtherDownloads) {
+                item { SettingRow(stringResource(R.string.mobile_clear_device), "deleteAll", danger = true) { deviceWide = true } }
+            }
         }
-        item { DeleteAllRow { confirm = true } }
     })
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.mobile_delete_all_downloads_title)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    model.deleteAllDownloads()
-                }, Modifier.testTag("confirmDeleteAll")) { Text(stringResource(R.string.mobile_delete), color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.mobile_cancel)) } },
-        )
+    deviceWide?.let { all ->
+        val state by model.state.collectAsStateWithLifecycle()
+        state.storage?.let { storage ->
+            RemoveDownloadsDialog(storage, all, onDismiss = { deviceWide = null }) {
+                deviceWide = null
+                model.removeDownloads(all)
+            }
+        }
     }
 }
-
-@Composable
-private fun DeleteAllRow(onClick: () -> Unit) = SettingRow(stringResource(R.string.mobile_delete_all_downloads), "deleteAll", danger = true, onClick = onClick)
 
 /** Home: its rows in order, each with its switch, Move up and Move down, then Reset Home. */
 @Composable
@@ -304,7 +298,7 @@ fun HomeSettingsScreen(session: ServerSession, nav: MobileNav) {
 
 /** A row's icon: what kind of row it is, a smart list's in the accent. */
 @Composable
-private fun HomeRowIcon(row: HomeRowInfo) {
+private fun HomeRowIcon(row: HomeLayoutRow) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     when {
         row.list?.kind == ListKind.Smart -> Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary)
@@ -320,9 +314,7 @@ private fun HomeRowIcon(row: HomeRowInfo) {
 fun LibrariesSettingsScreen(session: ServerSession, nav: MobileNav) {
     val model = viewModel { LibrariesSettingsViewModel(session.session) }
     val state by model.state.collectAsStateWithLifecycle()
-    val note = stringResource(R.string.mobile_libraries_note)
     SettingsList(stringResource(R.string.mobile_tab_libraries), nav, "librariesSettings") {
-        item { Label(note) }
         state.librariesFailure?.let { item { FailureRow(it, model::load) } }
         itemsIndexed(state.libraries, key = { _, library -> library.id }) { index, library ->
             OrderedSwitch(

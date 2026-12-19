@@ -1,6 +1,6 @@
 package watch.kivo.player.core.player
 
-import watch.kivo.player.api.models.Capabilities
+import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayDelivery
@@ -72,7 +72,7 @@ private fun fileTracks(subtitle: String = "off") = listOf(
     PlayTrack("off", TrackType.Subtitle, delivery = TrackDelivery.None),
 ).map { if (it.trackId == subtitle) it.copy(selected = true) else it }
 
-private val capabilities = Capabilities(
+private val capabilities = PlaybackCapabilities(
     video = emptyList(),
     audio = emptyList(),
     subtitles = listOf(SubtitleEntry("webvtt", listOf("stream", "external"))),
@@ -231,6 +231,32 @@ class PlayControllerTest {
     }
 
     @Test
+    fun aLateFallbackStopsOnlyItsReplacement() = runTest {
+        val h = Harness(this)
+        h.answerStarts(play("original"), play("current"))
+        h.acceptBeats("original")
+        h.acceptBeats("current")
+        h.acceptBeats("late")
+        val answer = CompletableDeferred<Unit>()
+        h.server.on("POST", "$START/original/fallback") {
+            answer.await()
+            json(PlayStarted.serializer(), play("late"), HttpStatusCode.Created)
+        }
+        h.controller.play(PlayRequest("w1"))
+        runCurrent()
+        h.engine.fail()
+        runCurrent()
+        h.controller.switchTo { it.copy(audioTrackId = "a2") }
+        runCurrent()
+        answer.complete(Unit)
+        runCurrent()
+
+        assertEquals(listOf("original", "current"), h.engine.loads.map { it.id })
+        assertEquals(1, h.stops("late").size)
+        assertTrue(h.stops("current").isEmpty())
+    }
+
+    @Test
     fun failedMediaFallsBackTwiceThenShowsTheError() = runTest {
         val h = Harness(this)
         h.answerStarts(play("s1", delivery = PlayDelivery.Stream))
@@ -258,12 +284,15 @@ class PlayControllerTest {
         h.engine.current.onReady()
         h.engine.current.onPlaying()
 
-        // A second failure falls back again, to the CPU.
+        // A second failure falls back again, to the CPU, keeping the pause.
+        h.controller.pause()
         h.engine.fail()
         runCurrent()
         assertEquals(1, h.server.to("POST", "$START/s2/fallback").size)
         assertEquals(listOf("s1", "s2", "s3"), h.engine.loads.map { it.id })
         h.engine.current.onReady()
+
+        assertTrue(h.engine.paused)
 
         // A third failure in the same play shows the error and stops the play.
         h.engine.fail()
@@ -448,15 +477,18 @@ class PlayControllerTest {
         assertEquals(TrackShow.File(3), h.engine.subtitles.last())
         assertEquals("t4", h.controller.state.value.subtitleTrackId)
         assertEquals("t4", h.beats("s1").last()["subtitleTrackId"]?.jsonPrimitive?.content)
+        assertEquals("subtitle", h.beats("s1").last()["saveForSeries"]?.jsonArray?.single()?.jsonPrimitive?.content)
         advanceTimeBy(HEARTBEAT_INTERVAL)
         runCurrent()
         assertEquals("t4", h.beats("s1").last()["subtitleTrackId"]?.jsonPrimitive?.content)
+        assertNull(h.beats("s1").last()["saveForSeries"])
 
         // Another audio track in the file, the same way.
         h.controller.chooseAudio("a2")
         runCurrent()
         assertEquals(listOf(1, 2), h.engine.audio, "the play's own, then the one chosen")
         assertEquals("a2", h.beats("s1").last()["audioTrackId"]?.jsonPrimitive?.content)
+        assertEquals("audio", h.beats("s1").last()["saveForSeries"]?.jsonArray?.single()?.jsonPrimitive?.content)
 
         // Off shows none at once.
         h.controller.chooseSubtitle("off")
@@ -467,11 +499,12 @@ class PlayControllerTest {
 
         // Another audio track, asked for with no version named, plays on
         // the play's version, keeping the tracks shown.
-        h.controller.switchTracks { it.copy(audioTrackId = "audio-fr") }
+        h.controller.chooseAudio("audio-fr")
         runCurrent()
         val switch = body(h.server.to("POST", START).last().body)
         assertEquals("v1", switch["versionId"]?.jsonPrimitive?.content)
         assertEquals("audio-fr", switch["audioTrackId"]?.jsonPrimitive?.content)
+        assertEquals("audio", switch["saveForSeries"]?.jsonArray?.single()?.jsonPrimitive?.content)
         assertEquals("off", switch["subtitleTrackId"]?.jsonPrimitive?.content)
 
         // The new play shows it as its own, so its heartbeats don't report it.
@@ -778,12 +811,10 @@ class PlayControllerTest {
     }
 
     @Test
-    fun mediaThatGetsNoAnswerAgainBeforeItsReadyFallsBack() = runTest {
+    fun aSecondNetworkFailureBeforeReadyStopsWithoutTranscoding() = runTest {
         val h = Harness(this)
         h.answerStarts(play("s1"))
         h.acceptBeats("s1")
-        h.acceptBeats("s2")
-        h.server.on("POST", "$START/s1/fallback") { json(PlayStarted.serializer(), play("s2", startMs = 42_000), HttpStatusCode.Created) }
         h.controller.play(PlayRequest("w1"))
         runCurrent()
         h.engine.current.onReady()
@@ -794,9 +825,9 @@ class PlayControllerTest {
         assertEquals(listOf("s1", "s1"), h.engine.loads.map { it.id })
         h.engine.fail("networkError", "no answer")
         runCurrent()
-        assertEquals(1, h.server.to("POST", "$START/s1/fallback").size)
-        assertEquals(listOf("s1", "s1", "s2"), h.engine.loads.map { it.id })
-        assertEquals(0, h.engine.unloads)
+        assertEquals(0, h.server.to("POST", "$START/s1/fallback").size)
+        assertEquals(PlayerFailure.Problem("network"), h.controller.state.value.failure)
+        assertEquals(1, h.engine.unloads)
     }
 
     @Test

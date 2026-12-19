@@ -31,13 +31,13 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param resultId A subtitle result's `id`, from `listFileSubtitleResults`.
+ * @param resultId A subtitle result's `id`, from `searchFileSubtitles`.
  */
 @Serializable
 
 data class FileSubtitleAdd (
 
-    /* A subtitle result's `id`, from `listFileSubtitleResults`. */
+    /* A subtitle result's `id`, from `searchFileSubtitles`. */
     @SerialName(value = "resultId") @Required val resultId: kotlin.String
 
 ) {

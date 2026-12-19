@@ -14,7 +14,7 @@ export const workQueryQueries = {
   /** Every value a library's top-level works have for a field, which its grid's filters offer. */
   libraryValues: (field: string, library: string) =>
     $api.queryOptions("get", "/api/v1/work-fields/{field}/values", {
-      params: { path: { field }, query: { library } },
+      params: { path: { field }, query: { libraryId: library } },
     }),
 
   /** The names of a field's values. */

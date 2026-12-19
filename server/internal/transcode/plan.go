@@ -35,14 +35,17 @@ type span struct {
 // keyframes on. A job always starts at a grid point, so its keyframes fall
 // on the same grid.
 func planGrid(duration time.Duration) []span {
+	// Audio padding can extend a container about a frame past the last
+	// video frame. Keep that tail in the last segment rather than asking
+	// the encoder to start a segment where there may be no video.
+	const tail = 50 * time.Millisecond
 	var out []span
-	for start := time.Duration(0); start < duration; start += gridSegment {
-		out = append(out, span{Start: start, Duration: min(gridSegment, duration-start)})
+	var start time.Duration
+	for duration-start > gridSegment+tail {
+		out = append(out, span{Start: start, Duration: gridSegment})
+		start += gridSegment
 	}
-	if len(out) == 0 {
-		out = append(out, span{Duration: duration})
-	}
-	return out
+	return append(out, span{Start: start, Duration: duration - start})
 }
 
 // planKeyframes cuts a file of the given duration at its keyframes. A

@@ -239,8 +239,10 @@ test('a subtitle with a delivery shows at once, one without and audio start a ne
   await r.onMessage({ type: 'kivo.setTracks', audioTrackId: 'a9' });
   assert.equal(plays.length, 3);
   assert.equal(plays[2].body.audioTrackId, 'a9');
+  assert.deepEqual(plays[2].body.saveForSeries, ['audio']);
   await r.onMessage({ type: 'kivo.setDialogueBoost', enabled: true });
   assert.equal(plays[3].body.dialogueBoost, true);
+  assert.deepEqual(plays[3].body.saveForSeries, []);
   await r.onMessage({ type: 'kivo.setQuality', localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' } });
   assert.deepEqual(plays[4].body.settings, { localQuality: { mode: 'original' }, remoteQuality: { mode: 'original' }, quality: { mode: 'original' } }); // Migration (api-naming): remove after every client has updated past this release.
 });
@@ -254,7 +256,7 @@ test('a subtitle a play carries in its stream is matched to its rendition and sh
     { trackId: 's3', type: 'subtitle', reason: 'subtitleCodecUnsupported' },
     { trackId: 'off', type: 'subtitle', delivery: 'none' },
   ];
-  const { r, player, plays } = setup(t, {}, { answer: () => ({ tracks }) });
+  const { r, player, plays, srv } = setup(t, {}, { answer: () => ({ tracks }) });
   await player.senderLoad(senderLoad());
   assert.equal(player.loads[0].media.tracks.length, 0, 'no subtitle files');
   // The player lists the stream's renditions once it has loaded it, in the playlist's order.
@@ -263,6 +265,10 @@ test('a subtitle a play carries in its stream is matched to its rendition and sh
   assert.deepEqual(player.active, [8], 'the play\'s own subtitle');
   await r.onMessage({ type: 'kivo.setTracks', subtitleTrackId: 's1' });
   assert.deepEqual(player.active, [7]);
+  const lastBeat = () => srv.requests.filter((q) => q.method === 'PATCH').at(-1).body;
+  assert.deepEqual(lastBeat().saveForSeries, ['subtitle']);
+  await r.beat();
+  assert.equal(lastBeat().saveForSeries, undefined);
   assert.equal(plays.length, 1);
   await r.onMessage({ type: 'kivo.setTracks', subtitleTrackId: 's3' });
   assert.equal(plays.length, 2);
@@ -454,6 +460,50 @@ test('the server having no fallback left ends the cast', async (t) => {
   assert.equal(r.error, 'noFallback');
 });
 
+test('a lost connection reloads the same play once until playback resumes', async (t) => {
+  const { r, player, srv, plays } = setup(t);
+  await player.senderLoad(senderLoad());
+  player.time = 42;
+  r.onPause();
+  await settle();
+  await r.onMediaError({ detailedErrorCode: 301 });
+  assert.equal(player.loads.at(-1).currentTime, 42);
+  assert.equal(player.loads.at(-1).autoplay, false);
+  assert.equal(plays.length, 1);
+  await r.onMediaError({ detailedErrorCode: 301 });
+  assert.equal(r.error, 'serverUnreachable');
+  assert.equal(srv.requests.some((q) => q.path.endsWith('/fallback')), false);
+});
+
+test('after an outage the next heartbeat reloads the existing play with its subtitle', async (t) => {
+  let down = false;
+  const { r, player, plays } = setup(t, { 'PATCH plays/[^/]+': () => {
+    if (down) throw new TypeError('offline');
+    return [204];
+  } });
+  await player.senderLoad(senderLoad());
+  await r.onMessage({ type: 'kivo.setTracks', subtitleTrackId: 's1' });
+  await settle();
+  down = true;
+  await r.onMediaError({ detailedErrorCode: 301 });
+  assert.equal(r.error, 'serverUnreachable');
+  down = false;
+  await r.beat();
+  assert.equal(plays.length, 1);
+  assert.deepEqual(player.loads.at(-1).activeTrackIds, [1]);
+  assert.equal(r.status().error, null);
+});
+
+test('an expired play during reconnect restarts at the saved position', async (t) => {
+  const { r, player, plays } = setup(t, { 'PATCH plays/[^/]+': () => [404, { code: 'notFound' }] });
+  await player.senderLoad(senderLoad());
+  player.time = 42;
+  await r.onMediaError({ detailedErrorCode: 301 });
+  await settle();
+  assert.equal(plays.length, 2);
+  assert.equal(plays.at(-1).body.positionMs, 42000);
+});
+
 test('a 500 on a segment falls back as the media\'s failure', async (t) => {
   const { r, player, srv } = setup(t, {
     'POST plays/[^/]+/fallback': () => [201, started({ id: 'fb', url: 'plays/fb/hls/index.m3u8' })],
@@ -475,6 +525,23 @@ test('a failure the framework reports twice falls back once and plays the fallba
   assert.equal(player.stopped, 0);
   assert.notEqual(ui.screen, 'error');
   assert.equal(r.error, undefined);
+});
+
+test('a heartbeat for the failed play cannot restart it during fallback', async (t) => {
+  const { promise, resolve } = Promise.withResolvers();
+  const { r, player, plays } = setup(t, {
+    'PATCH plays/[^/]+': () => [404, { code: 'notFound' }],
+    'POST plays/[^/]+/fallback': () => promise,
+  });
+  await player.senderLoad(senderLoad());
+  const heartbeat = r.beat();
+  const fallback = r.onMediaError({ detailedErrorCode: 103 });
+  await heartbeat;
+  await r.beat();
+  resolve([201, started({ id: 'fb', url: 'plays/fb/hls/index.m3u8' })]);
+  await fallback;
+  assert.equal(plays.length, 1);
+  assert.equal(r.started.id, 'fb');
 });
 
 test('a fallback that a newer cast overtakes is stopped, and the newer cast plays', async (t) => {

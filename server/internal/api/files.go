@@ -19,12 +19,9 @@ func (h *catalogHandlers) ListWorkFiles(ctx context.Context, req gen.ListWorkFil
 	return gen.ListWorkFiles200JSONResponse(gen.MediaFileList{Items: each(files, mediaFile)}), nil
 }
 
-// ListFiles is the "Missing files" list, newest missing first.
-func (h *catalogHandlers) ListFiles(ctx context.Context, req gen.ListFilesRequestObject) (gen.ListFilesResponseObject, error) {
+// ListMissingFiles is the "Missing files" list, newest missing first.
+func (h *catalogHandlers) ListMissingFiles(ctx context.Context, req gen.ListMissingFilesRequestObject) (gen.ListMissingFilesResponseObject, error) {
 	p := req.Params
-	if !p.Status.Valid() {
-		return nil, invalid("status is gone", field("status", "invalid"))
-	}
 	pg, err := pagingOf(p.After, p.Limit)
 	if err != nil {
 		return nil, err
@@ -37,27 +34,24 @@ func (h *catalogHandlers) ListFiles(ctx context.Context, req gen.ListFilesReques
 	for i, f := range page.Items {
 		out.Items[i] = mediaFile(f)
 	}
-	return gen.ListFiles200JSONResponse(out), nil
+	return gen.ListMissingFiles200JSONResponse(out), nil
 }
 
-func (h *catalogHandlers) DeleteFile(ctx context.Context, req gen.DeleteFileRequestObject) (gen.DeleteFileResponseObject, error) {
+func (h *catalogHandlers) ForgetMissingFile(ctx context.Context, req gen.ForgetMissingFileRequestObject) (gen.ForgetMissingFileResponseObject, error) {
 	if err := h.catalog.DeleteMissing(ctx, req.ID); err != nil {
 		return nil, err
 	}
-	return gen.DeleteFile204Response{}, nil
+	return gen.ForgetMissingFile204Response{}, nil
 }
 
-func (h *catalogHandlers) DeleteMissingFiles(ctx context.Context, req gen.DeleteMissingFilesRequestObject) (gen.DeleteMissingFilesResponseObject, error) {
-	if !req.Params.Status.Valid() {
-		return nil, invalid("status is gone", field("status", "invalid"))
-	}
+func (h *catalogHandlers) ForgetMissingFiles(ctx context.Context, req gen.ForgetMissingFilesRequestObject) (gen.ForgetMissingFilesResponseObject, error) {
 	if err := h.catalog.DeleteAllMissing(ctx, deref(req.Params.LibraryID)); err != nil {
 		return nil, err
 	}
-	return gen.DeleteMissingFiles204Response{}, nil
+	return gen.ForgetMissingFiles204Response{}, nil
 }
 
-func (h *catalogHandlers) ListFileSubtitleResults(ctx context.Context, req gen.ListFileSubtitleResultsRequestObject) (gen.ListFileSubtitleResultsResponseObject, error) {
+func (h *catalogHandlers) SearchFileSubtitles(ctx context.Context, req gen.SearchFileSubtitlesRequestObject) (gen.SearchFileSubtitlesResponseObject, error) {
 	q := subtitles.SubtitleSearch{Languages: deref(req.Params.Language)}
 	cs, err := h.subtitles.SearchSubtitles(ctx, callerOf(ctx).viewer, req.ID, q)
 	if err != nil {
@@ -70,7 +64,7 @@ func (h *catalogHandlers) ListFileSubtitleResults(ctx context.Context, req gen.L
 			HashMatch: c.HashMatch, Forced: c.Forced, HearingImpaired: c.HearingImpaired,
 		}
 	}
-	return gen.ListFileSubtitleResults200JSONResponse(gen.SubtitleResultList{Items: items}), nil
+	return gen.SearchFileSubtitles200JSONResponse(gen.SubtitleResultList{Items: items}), nil
 }
 
 func (h *catalogHandlers) AddFileSubtitle(ctx context.Context, req gen.AddFileSubtitleRequestObject) (gen.AddFileSubtitleResponseObject, error) {
@@ -93,7 +87,7 @@ func mediaFile(f query.File) gen.MediaFile {
 		out.Part = ptr(f.Part)
 	}
 	if !f.Gone.IsZero() {
-		out.Status, out.GoneAt = gen.MediaFileStatus(catalog.FileGone), &f.Gone
+		out.Status, out.MissingSince = gen.MediaFileStatusMissing, &f.Gone
 	}
 	return out
 }

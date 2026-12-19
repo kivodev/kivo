@@ -68,7 +68,7 @@ function premiumAudio(t: Track): string | undefined {
 }
 
 /** A resolution class in words: `4k` is "4K" and `sd` is "SD". */
-function resolutionName(resolution: string): string {
+export function resolutionName(resolution: string): string {
   return lookup(media.resolutions, resolution) ?? resolution;
 }
 

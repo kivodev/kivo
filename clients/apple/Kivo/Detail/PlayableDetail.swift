@@ -8,9 +8,8 @@ import SwiftUI
 /// its series above its title and its season's episodes below, a shelf of
 /// cards in a regular width and a list in a compact one. Once it's in
 /// progress, a round Play from Beginning sits beside Resume. Download sits
-/// beside My List and Watched. A
-/// ready download is what Play and Resume play, with "Downloaded"
-/// under the actions and Stream Instead and Remove Download in the ⋯ menu.
+/// beside My List and Watched. Play uses the ready download by default.
+/// Stream Instead and Remove Download are in the ⋯ menu.
 struct PlayableDetail: View {
     /// What shows of the work: its page's summary once read.
     let work: WorkSummary
@@ -72,7 +71,7 @@ struct PlayableDetail: View {
                     EpisodeShelf(episodes: season, current: work.id, focus: work.id)
                 } else if let season {
                     ForEach(season, id: \.id) { episode in
-                        EpisodeRow(episode: episode, current: episode.id == work.id)
+                        EpisodeRow(episode: episode, current: episode.id == work.id, showsSynopsis: false)
                     }
                 } else if let seasonProblem {
                     InlineFailure(title: String(localized: "Couldn't load this season."), problem: seasonProblem, retry: model.retry)
@@ -83,9 +82,14 @@ struct PlayableDetail: View {
                 }
             }
             if let read = page.work {
+                CastRow(credits: read.credits)
                 CardRow(title: String(localized: "More like this"), works: read.similar ?? [])
                 TrailersRow(work: read)
-                CastRow(credits: read.credits)
+                if work.episode == nil, !read.genres.isEmpty {
+                    LabeledContent("Genres", value: read.genres.joined(separator: ", "))
+                        .font(.subheadline)
+                        .detailRow()
+                }
                 CardRow(title: String(localized: "Extras"), works: read.otherExtras())
                 ForEach(read.collections, id: \.id) { collection in
                     CollectionRow(collection: collection)
@@ -105,12 +109,13 @@ struct PlayableDetail: View {
     }
 
     private var details: [String] {
-        DetailWords.details(work, genres: page.work?.genres)
+        DetailWords.details(work, genres: nil)
     }
 
-    /// "Resume 5:56", on the version selected.
-    private var resumeLabel: String? {
-        DetailWords.resume(work, read: page.work, versionId: versionId)
+    private var canResume: Bool {
+        guard work.resumeMs != nil else { return false }
+        guard let read = page.work else { return true }
+        return read.resumeAt(versionId: versionId) != nil
     }
 
     /// The download Play plays, once it's ready.
@@ -131,18 +136,15 @@ struct PlayableDetail: View {
             }
             .frame(maxWidth: .infinity)
         } else {
-            VStack(spacing: KivoTokens.spacing * 3) {
-                ActionRow(work: work, page: page) {
-                    PlayButton(label: resumeLabel ?? String(localized: "Play")) {
-                        play(fromStart: false)
-                    }
-                    if resumeLabel != nil {
-                        RestartButton { play(fromStart: true) }
-                    }
-                } extra: {
-                    downloadButton
+            ActionRow(work: work, page: page) {
+                PlayButton(label: canResume ? String(localized: "Resume") : String(localized: "Play")) {
+                    play(fromStart: false)
                 }
-                DownloadBadge(workId: work.id)
+                if canResume {
+                    RestartButton { play(fromStart: true) }
+                }
+            } extra: {
+                downloadButton
             }
         }
     }
@@ -247,42 +249,71 @@ private struct TrackChoices: View {
     var body: some View {
         let audio = TrackPicker(
             kind: .audio,
-            tracks: version?.tracks.filter { $0.type == .audio } ?? [],
-            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) }),
-            automatic: version?.audioTrackId
+            work: work, version: version,
+            selection: Binding(get: { choice.audioTrackId }, set: { model.chooseAudio(id: $0) })
         )
         let subtitles = TrackPicker(
             kind: .subtitles,
-            tracks: version?.tracks.filter { $0.type == .subtitle } ?? [],
+            work: work, version: version,
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
-            automatic: version?.subtitleTrackId ?? SUBTITLES_OFF,
             search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
         )
-        let showsAudio = TrackPicker.shows(.audio, tracks: audio.tracks)
-        let showsSubtitles = TrackPicker.shows(.subtitles, tracks: subtitles.tracks, searchable: subtitles.search != nil)
-        if work.available, work.versions.count > 1 || showsAudio || showsSubtitles {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: KivoTokens.spacing * 2) {
-                    if work.versions.count > 1 {
-                        choice(String(localized: "Version"), systemImage: Symbols.version, value: versionName) {
-                            Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
-                                ForEach(work.versions, id: \.id) { version in
-                                    Text("\(version.name) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
-                                }
+        if work.available, work.versions.count > 1 || !audio.tracks.isEmpty || audio.shows || subtitles.shows {
+            VStack(alignment: .leading, spacing: 0) {
+                if work.versions.count > 1 {
+                    Menu {
+                        Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
+                            ForEach(work.versions, id: \.id) { version in
+                                Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
                             }
                         }
+                    } label: {
+                        HStack {
+                            Text("Version").foregroundStyle(palette.textMuted)
+                            Spacer(minLength: 12)
+                            Text(version.map(DetailWords.versionLabel) ?? "").multilineTextAlignment(.trailing)
+                            Image(systemName: "chevron.down").font(.caption2.bold())
+                        }
+                        .font(.subheadline)
+                        .foregroundStyle(palette.text)
+                        .frame(minHeight: 48)
+                        .contentShape(Rectangle())
                     }
-                    if showsAudio {
+                    if !audio.tracks.isEmpty || audio.shows || subtitles.shows { Divider() }
+                }
+                let sound = Group {
+                    if audio.shows {
                         choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
-                    }
-                    if showsSubtitles {
-                        choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.value) { subtitles }
+                    } else if let track = audio.tracks.first {
+                        Label(track.name, systemImage: Symbols.audio)
+                            .font(.subheadline)
+                            .foregroundStyle(palette.textMuted)
+                            .frame(minHeight: 44)
                     }
                 }
-                .padding(.horizontal, 20)
+                if subtitles.shows {
+                    let value = subtitles.value == String(localized: "Off") ? String(localized: "Subtitles off") : subtitles.value
+                    let captions = choice(subtitles.title, systemImage: Symbols.subtitles, value: value) { subtitles }
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 0) {
+                            sound
+                            Spacer(minLength: 16)
+                            captions
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            sound
+                            captions
+                        }
+                    }
+                } else {
+                    sound
+                }
             }
-            .scrollClipDisabled()
-            .detailRow(EdgeInsets(top: 8, leading: 0, bottom: 8, trailing: 0))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 6)
+            .overlay(alignment: .top) { Divider() }
+            .overlay(alignment: .bottom) { Divider() }
+            .detailRow(EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20))
             .sheet(isPresented: $searching) {
                 if let version {
                     NavigationStack {
@@ -306,10 +337,6 @@ private struct TrackChoices: View {
         }
     }
 
-    private var versionName: String {
-        version?.name ?? ""
-    }
-
     private func choice<Content: View>(_ title: String, systemImage: String, value: String, @ViewBuilder content: () -> Content) -> some View {
         Menu {
             content().pickerStyle(.inline)
@@ -325,10 +352,8 @@ private struct TrackChoices: View {
             }
             .font(.subheadline)
             .foregroundStyle(palette.text)
-            .padding(.horizontal, KivoTokens.spacing * 3)
             .frame(minHeight: 44)
-            .frame(maxWidth: 220)
-            .background(palette.surfaceRaised, in: Capsule())
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(value))

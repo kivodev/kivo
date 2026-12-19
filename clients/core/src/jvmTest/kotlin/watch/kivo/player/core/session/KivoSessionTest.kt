@@ -16,7 +16,7 @@ import watch.kivo.player.api.models.HomeRow
 import watch.kivo.player.api.models.HomeRowKind
 import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.WorkList
-import watch.kivo.player.api.models.WorkListList
+import watch.kivo.player.api.models.WorkLists
 import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.LibraryList
@@ -62,6 +62,7 @@ import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.empty
 import watch.kivo.player.core.json
 import watch.kivo.player.core.kivoJson
+import watch.kivo.player.core.server.SignedInUser
 import watch.kivo.player.core.player.FakeEngine
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.Autoplay
@@ -211,7 +212,12 @@ internal class TestDevice(withDownloads: Boolean, appVersion: String = "1.0") : 
     /** Holds a session token for [serverId] and the server's key, as an app signed in before does. */
     fun signedInTo(serverId: String, token: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("token-$serverId".toByteArray())) {
         secureStore.values["kivo.token.$serverId"] = token
-        runBlocking { preferences.edit { it[stringPreferencesKey("kivo.serverKey.$serverId")] = SERVER_KEY.encoded } }
+        runBlocking {
+            preferences.edit {
+                it[stringPreferencesKey("kivo.serverKey.$serverId")] = SERVER_KEY.encoded
+                if (downloads != null) it[stringPreferencesKey("kivo.user.$serverId")] = kivoJson.encodeToString(SignedInUser.serializer(), SignedInUser(anna))
+            }
+        }
     }
 }
 
@@ -361,7 +367,7 @@ class KivoSessionTest {
     @Test
     fun comingToTheForegroundChecksTheServerAgain() = runTest {
         val h = Harness(this, appVersion = "0.5.0")
-        h.servers.server("home.test", release("0.5.0"))
+        h.servers.server("home.test", release(MIN_SERVER_VERSION))
         h.device.signedInTo("server-1")
         val session = h.core.restore(home)
         assertEquals(Compatibility.Compatible, session.compatibility.value)
@@ -375,7 +381,7 @@ class KivoSessionTest {
 
     @Test
     fun aServerThatRestartsOnAnotherVersionIsCheckedAsTheLiveEventsReconnect() = runBlocking {
-        val version = AtomicReference("0.5.0")
+        val version = AtomicReference(MIN_SERVER_VERSION)
         val sockets = AtomicInteger()
         val opened = CompletableDeferred<Unit>()
         val restart = CompletableDeferred<Unit>()
@@ -641,15 +647,15 @@ class KivoSessionTest {
     }
 
     @Test
-    fun aSessionClosedAsItSignsOutStillDeletesItsDownloadsAndOneLeftSignedInKeepsThem() = runTest {
+    fun signingOutKeepsPendingOfflineProgress() = runTest {
         val h = Harness(this, withDownloads = true)
         h.servers.server("a.test", info("a"))
         h.servers.server("b.test", info("b"))
         h.device.signedInTo("a")
         h.device.signedInTo("b")
         val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
-        store.checked("a", 1, 2)
-        store.checked("b", 1, 3)
+        store.record("a", "u", "w", "v", 1, 2)
+        store.record("b", "u", "w", "v", 1, 2)
         val a = h.core.restore(SavedServer("a", "a", listOf("http://a.test")))
 
         a.close()
@@ -658,8 +664,8 @@ class KivoSessionTest {
         b.close()
         testScheduler.runCurrent()
 
-        assertNotNull(store.serverCheck("a").executeAsOneOrNull(), "leaving a server signed in keeps its downloads")
-        assertNull(store.serverCheck("b").executeAsOneOrNull())
+        assertEquals(1, store.outbox("a", "u").executeAsList().size)
+        assertEquals(1, store.outbox("b", "u").executeAsList().size)
     }
 
     @Test
@@ -721,7 +727,7 @@ class KivoSessionTest {
         val h = Harness(this)
         h.servers.server("home.test", info("server-1"))
         h.device.signedInTo("server-1")
-        h.core.updateSettings { it.copy(localQuality = Quality.Limit(8_000_000), remoteQuality = Quality.Limit(3_000_000), dialogueBoost = true) }
+        h.core.updateDeviceSettings { it.copy(localQuality = Quality.Limit(8_000_000), remoteQuality = Quality.Limit(3_000_000), dialogueBoost = true) }
         h.core.bandwidth.remember(5_000_000)
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         val player = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
@@ -744,7 +750,7 @@ class KivoSessionTest {
     fun aPlayWithoutTheLadderGoesBySettingsAsTheyAre() = runTest {
         val h = Harness(this)
         h.device.signedInTo("server-1")
-        h.core.updateSettings { it.copy(localQuality = Quality.Original, remoteQuality = Quality.Limit(3_000_000)) }
+        h.core.updateDeviceSettings { it.copy(localQuality = Quality.Original, remoteQuality = Quality.Limit(3_000_000)) }
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
         val player = session.playback.videoPlayer(FakeEngine(), PlayChoice("w1"), hideControlsAfterMs = 3_000)
 
@@ -841,10 +847,10 @@ class KivoSessionTest {
         val movie = WorkSummary("m1", WorkKind.Movie, "Heat", MatchState.Matched, true, WorkImages())
         val other = movie.copy(id = "m2", title = "Charade")
         val feed = Home(listOf(HomeRow("recentlyAdded:l1", HomeRowKind.RecentlyAdded, listOf(movie))))
-        val list = WorkList("my", "My List", ListKind.Manual, builtIn = true, items = listOf(other))
+        val list = WorkList("my", "My List", ListKind.Manual, builtIn = true, previewWorks = listOf(other))
         h.servers.on("home.test", "GET", "/api/v1/home") { json(Home.serializer(), feed) }
-        h.servers.on("home.test", "GET", "/api/v1/lists") { json(WorkListList.serializer(), WorkListList(listOf(list))) }
-        h.servers.on("home.test", "POST", "/api/v1/works/m1/user-state/remove-from-continue") { empty() }
+        h.servers.on("home.test", "GET", "/api/v1/lists") { json(WorkLists.serializer(), WorkLists(listOf(list))) }
+        h.servers.on("home.test", "POST", "/api/v1/works/m1/user-state/dismiss") { empty() }
         h.device.signedInTo("server-1")
         val session = h.core.restore(SavedServer("server-1", "server-1", listOf("http://home.test")))
 

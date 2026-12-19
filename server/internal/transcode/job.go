@@ -57,7 +57,7 @@ type JobInfo struct {
 	// not counting pauses. 1.8 means 1.8× realtime. It's zero until the
 	// first segment.
 	Speed       float64
-	Err         error // for a failed job, wraps ErrAcceleratorFailed or ErrJobFailed
+	Err         error // for a failed job, wraps ErrJobFailed
 	Diagnostics media.Diagnostics
 }
 
@@ -92,7 +92,13 @@ func (s *Stream) run(ctx context.Context, j, prev *job) {
 	rawErr := s.produce(ctx, j)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	err := s.spec.classify(rawErr, j.next > j.from)
+	// EOF or catching up to cached output can end a job without filling
+	// the requested gap. Retrying the same seek would loop forever.
+	produced := j.next > j.from
+	if rawErr == nil && !produced && !s.done[j.from] && ctx.Err() == nil {
+		rawErr = fmt.Errorf("no output for segment %d", j.from)
+	}
+	err := s.spec.classify(rawErr, produced)
 	attrs := []any{"file", file, "from", j.from, "to", j.next, "duration", time.Since(start).Round(time.Millisecond)}
 	switch {
 	case err == nil || stopped(err):
@@ -111,16 +117,15 @@ func (s *Stream) run(ctx context.Context, j, prev *job) {
 	s.wakeLocked()
 }
 
-// classify reports ErrAcceleratorFailed when a busy or failing device
-// produces no output, so the planner can retry on the CPU.
+// An accelerated job can retry on the CPU before it produces any output.
 // An unreadable source, a timeout and a cancellation pass
 // through unchanged. Any other error fails the job.
 func (s Spec) classify(err error, produced bool) error {
 	switch {
 	case err == nil, stopped(err), errors.Is(err, media.ErrTimeout), errors.Is(err, media.ErrSourceUnreadable):
 		return err
-	case s.accelerated() && !produced && (errors.Is(err, media.ErrEncoderBusy) || errors.Is(err, media.ErrEncoderFailed)):
-		return fmt.Errorf("%w: %w", ErrAcceleratorFailed, err)
+	case s.accelerated() && !produced && (media.IsEncoderError(err) || errors.Is(err, media.ErrProcessFailed)):
+		return fmt.Errorf("%w: %w", ErrAcceleratedStart, err)
 	default:
 		return fmt.Errorf("%w: %w", ErrJobFailed, err)
 	}
@@ -169,14 +174,6 @@ func (s *Stream) produce(ctx context.Context, j *job) error {
 		}
 		if err := w.write(seg); err != nil {
 			return err
-		}
-		// Encoded video has one fragment per segment, so a segment is done
-		// when its fragment is. A copied video segment ends only when the
-		// next segment's first fragment arrives.
-		if s.spec.encoded() {
-			if err := w.commit(); err != nil {
-				return err
-			}
 		}
 	}
 	return w.commit()
@@ -244,6 +241,11 @@ func (w *segmentWriter) write(seg media.Segment) error {
 			return err
 		}
 	}
+	// Publish each encoded segment immediately except the last, which
+	// may contain a trailing fragment. Commit that one at EOF.
+	if w.s.spec.encoded() && w.cur+1 < len(w.s.plan) {
+		return w.commit()
+	}
 	return nil
 }
 
@@ -287,7 +289,7 @@ func (s *Stream) seek(j *job) time.Duration {
 // segmentOf returns the planned segment that a fragment belongs to. cur is
 // the previous fragment's segment. Copied video yields one fragment per
 // source keyframe, placed by its measured start. Encoded video yields
-// exactly one fragment per grid segment, so fragments are counted instead.
+// one fragment per grid step. Count them, keeping any tail in the last segment.
 // At NTSC rates, a fixed GOP's whole frames drift from the grid by a few
 // milliseconds per segment, and over a long job that would push a
 // fragment's start into the next grid step.
@@ -424,9 +426,7 @@ func (s *Stream) writeInit(init media.Init) error {
 	if s.spec.splitAudio() != (init.Audio != nil) {
 		return errNoSplitAudio
 	}
-	// A stopped job may still be writing its own copy, so each job writes
-	// its own temporary file. The audio's goes first, since the video's
-	// marks both in place.
+	// Jobs run serially. Publish audio before marking both files ready.
 	if init.Audio != nil {
 		if err := atomicfile.Write(filepath.Join(s.dir, audioInitName), init.Audio); err != nil {
 			return err
@@ -437,10 +437,8 @@ func (s *Stream) writeInit(init media.Init) error {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.initDone {
-		s.initDone = true
-		s.wakeLocked()
-	}
+	s.initDone = true
+	s.wakeLocked()
 	return nil
 }
 
@@ -471,13 +469,7 @@ func (s *Stream) started(ctx context.Context, j *job) error {
 // unreadable source or a cancellation isn't a failure, so the next request
 // starts a new job.
 func (j *job) failed() bool {
-	return j.exited && jobFailure(j.err)
-}
-
-// jobFailure reports whether err is a job's own failure, as classify
-// produces it: ErrJobFailed or ErrAcceleratorFailed.
-func jobFailure(err error) bool {
-	return errors.Is(err, ErrJobFailed) || errors.Is(err, ErrAcceleratorFailed)
+	return j.exited && errors.Is(j.err, ErrJobFailed)
 }
 
 // workingLocked is how long the job has spent encoding, not counting

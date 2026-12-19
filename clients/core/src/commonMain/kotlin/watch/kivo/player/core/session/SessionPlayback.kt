@@ -1,14 +1,16 @@
 package watch.kivo.player.core.session
 
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
 import watch.kivo.player.api.apis.PlaysApi
 import watch.kivo.player.api.check
 import watch.kivo.player.api.models.FileSubtitleAdd
 import watch.kivo.player.api.models.PlayCreate
-import watch.kivo.player.api.models.PlayFallback
+import watch.kivo.player.api.models.PlayFallbackRequest
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayStop
-import watch.kivo.player.api.models.PlayUpdate
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 import watch.kivo.player.api.models.PreviewManifest
 import watch.kivo.player.api.models.QualityRung
@@ -32,6 +34,7 @@ import io.ktor.client.request.get
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -61,7 +64,7 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
     /** The subtitle search's results for [version]'s file, best first; a failure's `SubtitleSearch.problem` says why. */
     @Throws(Exception::class)
     suspend fun subtitleResults(version: Version): List<SubtitleResult> =
-        connection.files.listFileSubtitleResults(subtitleFileOf(version)).result().items
+        connection.files.searchFileSubtitles(subtitleFileOf(version)).result().items
 
     /** Adds a subtitle result to [version]'s file on the server; the track it adds. */
     @Throws(Exception::class)
@@ -139,6 +142,8 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
      */
     fun bookPlayer(engine: PlayerEngine, audio: BookAudio): BookPlayerModel {
         books?.let { return it }
+        val preferences = core.device.preferences
+        val key = connection.user.value?.let { stringPreferencesKey("kivo.book.${connection.serverId}.${it.id}") }
         val model = BookPlayerModel(
             engine = engine,
             audio = audio,
@@ -147,7 +152,16 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
             readSpeed = { session.account.currentUser().playback.bookSpeed },
             saveSpeed = { session.account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
             scope = core.scope,
+            remember = { id ->
+                if (key != null) preferences.edit {
+                    if (id == null) it.remove(key) else it[key] = id
+                }
+            },
         )
+        if (key != null) model.restore {
+            val id = preferences.data.first()[key] ?: return@restore null
+            core.downloads?.storedWork(id) ?: connection.works.getWork(id).result()
+        }
         session.scope.launch { session.playsEnded.collect { model.playEnded(it.playId, it.message) } }
         session.scope.launch {
             model.state.map { !it.downloaded && it.player.live && !it.player.paused }.distinctUntilChanged()
@@ -170,11 +184,11 @@ data class ScrubPreviews(val url: String, val manifest: PreviewManifest)
 internal class ServerPlays(private val api: PlaysApi, private val reachability: Reachability) : PlaySource {
     override suspend fun start(request: PlayCreate): PlayStarted = api.startPlay(request).result()
 
-    override suspend fun heartbeat(id: String, heartbeat: PlayUpdate) = api.updatePlay(id, heartbeat).check()
+    override suspend fun heartbeat(id: String, heartbeat: PlayHeartbeat) = api.sendPlayHeartbeat(id, heartbeat).check()
 
-    override suspend fun reconnect(id: String, heartbeat: PlayUpdate) = reachability.untilAnswered { heartbeat(id, heartbeat) }
+    override suspend fun reconnect(id: String, heartbeat: PlayHeartbeat) = reachability.untilAnswered { heartbeat(id, heartbeat) }
 
     override suspend fun stop(id: String, stop: PlayStop) = api.stopPlay(id, stop).check()
 
-    override suspend fun fallback(id: String, request: PlayFallback): PlayStarted = api.fallbackPlay(id, request).result()
+    override suspend fun fallback(id: String, request: PlayFallbackRequest): PlayStarted = api.retryPlayWithTranscoding(id, request).result()
 }

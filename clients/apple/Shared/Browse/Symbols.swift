@@ -2,7 +2,7 @@
 /// TV app draws its own icons for them.
 enum Symbols {
     /// Watchlist: add, or on it.
-    static func myList(_ on: Bool) -> String { on ? "text.badge.checkmark" : "text.badge.plus" }
+    static func myList(_ on: Bool) -> String { on ? "bookmark.fill" : "plus" }
     /// Mark as watched, filled once watched.
     static func watched(_ played: Bool) -> String { played ? "checkmark.circle.fill" : "checkmark.circle" }
     static let play = "play.fill"

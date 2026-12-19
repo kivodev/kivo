@@ -99,7 +99,7 @@ func (i *Identifier) reidentifyWork(ctx context.Context, tx *store.Tx, libs map[
 			folders = append(folders, f.ID)
 		}
 	}
-	if err := i.Reidentify(ctx, tx, marked); err != nil {
+	if err := i.deps.Catalog.Reidentify(ctx, tx, marked); err != nil {
 		return err
 	}
 	tx.AfterCommit(func() { i.deps.Tasks.Enqueue(TaskIdentifyMedia, folders...) })

@@ -34,7 +34,7 @@ export type Option = {
  * - `compact`: a word or two in running text, like the browse page's sort;
  * - `chip`: a button in a row of them, saying its label and choice, like the TV episode page's audio picker.
  */
-type Variant = FieldVariant | "inline" | "compact" | "chip";
+type Variant = FieldVariant | "inline" | "compact" | "chip" | "sort";
 
 const looks: Record<Variant, { select: string; trigger: string; chevron: string; popover: string }> = {
   settings: {
@@ -65,6 +65,12 @@ const looks: Record<Variant, { select: string; trigger: string; chevron: string;
       "-mx-1 inline-flex items-center gap-0.5 rounded-sm px-1 font-semibold touch-target text-text-muted hover:text-text",
     chevron: "",
     popover: "min-w-48",
+  },
+  sort: {
+    select: "inline-flex min-w-0",
+    trigger: buttonClass("secondary", "sm"),
+    chevron: "text-text-muted",
+    popover: "min-w-(--trigger-width)",
   },
   chip: {
     select: "inline-flex min-w-0",
@@ -143,7 +149,9 @@ export function Select<T extends string>({
     >
       {variant === "form" && label !== undefined && <FieldLabel label={label} locked={locked} />}
       {variant === "inline" && <Label className="text-sm text-text-muted">{label}</Label>}
-      {(variant === "compact" || variant === "chip") && <Label className="sr-only">{label}</Label>}
+      {(variant === "compact" || variant === "chip" || variant === "sort") && (
+        <Label className="sr-only">{label}</Label>
+      )}
       <AriaButton
         // A compact select sits in a line of text, and an inline one beside
         // its label, which take focus with it on TV; the button alone lights

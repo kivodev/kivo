@@ -10,7 +10,7 @@ struct DetailView: View {
     var body: some View {
         switch route.page {
         case .work:
-            WorkPageView(model: WorkPageModel(route: route, session: server.session))
+            WorkPageView(route: route, session: server.session)
                 .id(route)
         case .person, .author:
             PersonView(id: route.id)
@@ -27,8 +27,12 @@ struct DetailView: View {
 /// work shows at once and the rest fills in as it's read; a failure shows
 /// under the hero, or in its place when nothing was known.
 private struct WorkPageView: View {
-    @State var model: WorkPageModel
+    @StateObject private var model: WorkPageModel
     @Environment(ServerModel.self) private var server
+
+    init(route: WorkRoute, session: KivoSession) {
+        _model = StateObject(wrappedValue: WorkPageModel(route: route, session: session))
+    }
 
     var body: some View {
         let page = model.state
@@ -244,17 +248,34 @@ private struct OverviewText: View {
             Text(title)
                 .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
                 .foregroundStyle(palette.text)
-            Text(text.trimmingCharacters(in: .whitespacesAndNewlines))
-                .kivoStyle(KivoTokens.TextSize.base)
-                .foregroundStyle(palette.text)
-                .lineSpacing(KivoTokens.spacing * 2)
-                .minimumScaleFactor(0.6)
+            ScrollableDescription(text: text)
+                .frame(maxHeight: 740)
         }
         .frame(maxWidth: 1200, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.ultraThickMaterial)
         .background(palette.bg.opacity(0.6))
         .ignoresSafeArea()
+    }
+}
+
+/// Let the remote scroll even a biography written as one long paragraph.
+private struct ScrollableDescription: UIViewRepresentable {
+    let text: String
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = true
+        view.isSelectable = true
+        view.isScrollEnabled = true
+        view.font = .systemFont(ofSize: KivoTokens.TextSize.base.size)
+        view.textColor = .white
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        if view.text != text { view.text = text }
     }
 }
 

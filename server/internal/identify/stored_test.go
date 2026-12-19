@@ -196,7 +196,7 @@ func TestUnreadableMatchLeavesTheFolder(t *testing.T) {
 	e.takeRefreshes()
 
 	e.exec(`ALTER TABLE match RENAME TO match_away`)
-	e.b.Write(func(ctx context.Context, tx *store.Tx) error { return e.id.Reidentify(ctx, tx, files) })
+	e.b.Write(func(ctx context.Context, tx *store.Tx) error { return e.b.Catalog.Reidentify(ctx, tx, files) })
 	if err := e.identify(ctx); err != nil {
 		t.Fatal(err)
 	}

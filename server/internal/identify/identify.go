@@ -29,8 +29,8 @@ var (
 	ErrInvalid = fault.New(fault.Invalid, "invalid")
 
 	// errStale means a file or a work changed while its folder was being
-	// identified. The result is dropped, and the folder stays pending.
-	errStale = errors.New("stale")
+	// identified. A scan leaves it pending. A manual edit reports a conflict.
+	errStale = fault.New(fault.Conflict, "a file or its match changed during identification")
 )
 
 // Identifier decides which root work each folder holds and what describes it,
@@ -227,21 +227,13 @@ func (i *Identifier) identifyFolder(ctx context.Context, file id.ID) error {
 		return nil
 	}
 	return i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
 		for _, r := range rows {
-			if err := q.SetIdentified(ctx, dbq.SetIdentifiedParams{ID: r.ID, Generation: r.Generation}); err != nil {
+			if err := i.deps.Catalog.SetIdentified(ctx, tx, r.ID, r.Generation); err != nil {
 				return err
 			}
 		}
 		return nil
 	})
-}
-
-// Reidentify marks files so their folders are identified again. A scan
-// calls it mid-run, when an NFO or artwork changed or a full walk retries
-// what was unmatched, and has them identified as the run ends.
-func (i *Identifier) Reidentify(ctx context.Context, tx *store.Tx, files []id.ID) error {
-	return dbq.New(tx).Reidentify(ctx, id.Set(files...))
 }
 
 // identify identifies every unit in the folder of file f. It holds the
@@ -276,8 +268,8 @@ func (i *Identifier) identify(ctx context.Context, lib catalog.Library, f catalo
 // it. The decision is written only if what is stored doesn't already hold
 // it, and only if nothing has changed meanwhile.
 func (i *Identifier) identifyUnit(ctx context.Context, s *snapshot) error {
-	lib, u := s.lib, s.unit
-	root, err := i.place(ctx, s)
+	u := s.unit
+	root, ps, err := i.place(ctx, s)
 	if err != nil {
 		return err
 	}
@@ -287,7 +279,7 @@ func (i *Identifier) identifyUnit(ctx context.Context, s *snapshot) error {
 	case catalog.KindBook:
 		return i.describeBook(ctx, root)
 	}
-	stored, err := i.readStored(ctx, s, root)
+	stored, err := i.readStored(ctx, s, root, ps)
 	if err != nil {
 		return err
 	}
@@ -295,15 +287,7 @@ func (i *Identifier) identifyUnit(ctx context.Context, s *snapshot) error {
 	if err != nil {
 		return err
 	}
-	if d.match == nil {
-		if d.source == "" || stored.records(d, "") {
-			return nil
-		}
-		return i.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-			return putMatch(ctx, dbq.New(tx), lib.ID, u.subject, d, "")
-		})
-	}
-	if stored.upToDate(u, d) {
+	if d.source == "" || stored.upToDate(u, d) {
 		return nil
 	}
 	p, err := i.planMatch(ctx, s, stored, d)

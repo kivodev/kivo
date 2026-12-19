@@ -2,14 +2,8 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A library: its name as a large title (``libraryTitle(_:)``), chips for its sections, the filters that are on as chips that
-/// turn them off, the count with the sort, and the grid, with the letter
-/// scrubber on the title sort and on the sections listed by name. Sort and
-/// Filter are in the top bar. The title and chips show from the first
-/// frame, with the grid's first page when it was seen lately, else the
-/// grid's skeleton until it arrives.
 struct LibraryView: View {
-    @State private var model: GridModel
+    @StateObject private var model: GridModel
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
     @Environment(\.artworkSource) private var artworkSource
@@ -20,12 +14,13 @@ struct LibraryView: View {
     /// The letter last scrubbed to, marked until the grid is scrolled by hand:
     /// the row above it can still show under the top bar.
     @State private var jumped: String?
+    @State private var gridTop: CGFloat = 0
     @State private var prefetcher = CardPrefetcher()
     @State private var savingAsSmartList = false
 
     /// Opens [library] as this device last left it, or with its works in [sort] for once.
     init(library: Library, server: ServerModel, sort: GridSort? = nil) {
-        _model = State(initialValue: GridModel(library: library, session: server.session, sort: sort))
+        _model = StateObject(wrappedValue: GridModel(library: library, session: server.session, sort: sort))
     }
 
     /// Whether the grid showing is one the scrubber goes with: the works by
@@ -42,6 +37,51 @@ struct LibraryView: View {
     }
 
     var body: some View {
+        content
+            .navigationTitle(model.library.name)
+            .toolbarTitleDisplayMode(.inline)
+            .toolbar(removing: .title)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) { libraryMenu }
+                    .bareToolbarItem()
+            }
+            .onAppear { SwitchSignposts.titleShown() }
+    }
+
+    @ViewBuilder private var libraryMenu: some View {
+        let choices = server.libraries.filter { $0.pinned || $0.id == model.library.id }
+        let label = Text(model.library.name).font(.title2.bold()).lineLimit(1)
+        if server.navigation.sidebar || choices.isEmpty {
+            label
+        } else {
+            Menu {
+                Picker("Libraries", selection: Binding(get: { model.library.id }, set: { id in
+                    if id != model.library.id, let library = choices.first(where: { $0.id == id }) {
+                        server.navigation.show(library)
+                    }
+                })) {
+                    ForEach(choices, id: \.id) { library in
+                        Text(library.name).tag(library.id)
+                    }
+                }
+                .pickerStyle(.inline)
+                Divider()
+                Button("All Libraries", systemImage: "square.grid.2x2") {
+                    server.navigation.showAllLibraries()
+                }
+            } label: {
+                HStack(spacing: KivoTokens.spacing) {
+                    label
+                    Image(systemName: "chevron.down").font(.caption.bold()).foregroundStyle(palette.textMuted)
+                }
+                .foregroundStyle(palette.text)
+                .tapTarget()
+            }
+            .accessibilityIdentifier("library-switch")
+        }
+    }
+
+    private var content: some View {
         GeometryReader { geometry in
             let stacked = model.state.tab == .bookSeries
             let layout = GridLayout(width: geometry.size.width, style: model.style, scrubber: showsScrubber, stacked: stacked, wide: wide)
@@ -53,10 +93,15 @@ struct LibraryView: View {
                         ZStack(alignment: .top) {
                             if model.paged.total != nil || model.paged.failed != nil {
                                 VStack(alignment: .leading, spacing: 0) {
-                                    countLine
-                                        .padding(.horizontal, KivoTokens.spacing * 4)
-                                        .padding(.bottom, KivoTokens.spacing)
+                                    if wide || model.state.tab != .titles {
+                                        countLine
+                                            .padding(.horizontal, KivoTokens.spacing * 4)
+                                            .padding(.bottom, KivoTokens.spacing)
+                                    }
                                     grid(layout)
+                                        .onGeometryChange(for: CGFloat.self) { proxy in
+                                            proxy.frame(in: .named("libraryContent")).minY + layout.insets.top
+                                        } action: { gridTop = $0 }
                                 }
                                 .onAppear { SwitchSignposts.cardsShown() }
                             } else {
@@ -71,6 +116,7 @@ struct LibraryView: View {
                     .id("top")
                     .padding(.top, KivoTokens.spacing)
                     .padding(.bottom, KivoTokens.spacing * 4)
+                    .coordinateSpace(name: "libraryContent")
                 }
                 .refreshable { await model.paged.refresh() }
                 // A new tab, sort or filter's grid starts from the top.
@@ -88,7 +134,7 @@ struct LibraryView: View {
                 .overlay(alignment: .trailing) {
                     ZStack {
                         if showsScrubber {
-                            LetterScrubber(letters: model.paged.letters, current: jumped ?? topLetter) { start in
+                            LetterScrubber(letters: model.paged.letters, current: jumped ?? topLetter, gridTop: gridTop) { start in
                                 jumped = start.letter
                                 withAnimation(nil) {
                                     if start.offset == 0 {
@@ -101,11 +147,10 @@ struct LibraryView: View {
                         }
                     }
                     .fades(with: showsScrubber)
-                    .ignoresSafeArea(.container, edges: .top)
+                    .id(geometry.size.width)
                 }
             }
         }
-        .libraryTitle(model.library.name)
         .toolbar { toolbar }
         .task { await model.run() }
         .environment(\.currentLibraryId, model.library.id)
@@ -116,13 +161,42 @@ struct LibraryView: View {
 
     // MARK: Header
 
-    /// The section chips and the filters that are on, under the title. They
+    /// The sections and the filters that are on, under the title. They
     /// come from what the device knows of the library, so they're there
     /// from the first frame, before the grid.
     @ViewBuilder private var header: some View {
         if model.state.tabsKnown, model.sections.count > 1 {
-            ChipBar(model.sections.map { Chip(id: $0.id, label: $0.label, selected: $0.tab == model.state.tab) }) { chip in
-                model.choose(tab: model.sections.first { $0.id == chip.id }?.tab ?? .titles)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 22) {
+                    ForEach(model.sections) { section in
+                        let selected = section.tab == model.state.tab
+                        Button {
+                            model.choose(tab: section.tab)
+                        } label: {
+                            Text(section.label)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(selected ? palette.text : palette.textMuted)
+                                .frame(minHeight: 44)
+                                .overlay(alignment: .bottom) {
+                                    if selected { Capsule().fill(palette.accent).frame(height: 3) }
+                                }
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected ? .isSelected : [])
+                    }
+                }
+                .padding(.horizontal, 16)
+            }
+        }
+        if model.state.tab == .titles {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
+                    SortMenu(sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
+                }
+                .browseControls(tint: palette.text)
+                .padding(.horizontal, 16)
             }
         }
         let filters = model.state.activeFilters
@@ -133,16 +207,10 @@ struct LibraryView: View {
 
     // MARK: Count
 
-    /// "1,996 movies · A–Z", so the count and sort are always in view; the
-    /// sort opens the sort menu.
     private var countLine: some View {
         Group {
             if let total = model.paged.total {
-                if model.state.tab == .titles {
-                    CountAndSort(count: model.noun(total), sorts: model.sorts, selection: Binding(get: { model.sort }, set: { model.choose(sort: $0.value) }))
-                } else {
-                    Text(model.noun(total))
-                }
+                Text(model.noun(total))
             }
         }
         // As tall with the sort menu as without, before the count arrives or on a tab.
@@ -191,22 +259,17 @@ struct LibraryView: View {
         }
     }
 
-    /// The grid's skeleton, in its layout: the chips while it isn't known
-    /// whether the library has collections, the count line, and a screenful
-    /// of cards in the grid's columns.
     private func skeleton(_ layout: GridLayout, height: CGFloat) -> some View {
         let rows = Int((height / (layout.cardWidth / model.style.aspect + layout.rowSpacing)).rounded(.up))
         return VStack(alignment: .leading, spacing: 0) {
-            if !model.state.tabsKnown {
-                SkeletonChipBar(labels: model.sections.map(\.label) + [String(localized: "Collections")])
-                    .padding(.bottom, KivoTokens.spacing * 2.5)
-            }
-            ZStack(alignment: .leading) {
-                countLine
-                Text(verbatim: " ").font(.footnote).skeletonLine(width: 110)
-            }
-            .padding(.horizontal, KivoTokens.spacing * 4)
+            if wide || model.state.tab != .titles {
+                ZStack(alignment: .leading) {
+                    countLine
+                    Text(verbatim: " ").font(.footnote).skeletonLine(width: 110)
+                }
+                .padding(.horizontal, KivoTokens.spacing * 4)
                 .padding(.bottom, KivoTokens.spacing)
+            }
             LazyVGrid(columns: layout.columns, alignment: .leading, spacing: layout.rowSpacing) {
                 ForEach(0..<(layout.columns.count * max(rows, 1)), id: \.self) { _ in
                     SkeletonCard(style: model.style, width: layout.cardWidth, caption: layout.caption, person: model.state.tab == .authors)
@@ -246,18 +309,10 @@ struct LibraryView: View {
 
     // MARK: Sort and filter
 
-    /// Cast, then filter, in one group; an audiobooks library has no Cast.
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        let cast = server.cast.buttonShown && model.library.kind != .audiobooks
-        if cast || model.state.tab == .titles {
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                if cast {
-                    CastButton(cast: server.cast)
-                        .tint(palette.text)
-                }
-                if model.state.tab == .titles {
-                    FilterSheetButton(model: model, savingAsSmartList: $savingAsSmartList)
-                }
+        if server.cast.buttonShown && model.library.kind != .audiobooks {
+            ToolbarItem(placement: .topBarTrailing) {
+                CastButton(cast: server.cast).tint(palette.text)
             }
         }
     }

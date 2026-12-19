@@ -62,13 +62,13 @@ open class DownloadsApi : ApiClient {
     ): super(baseUrl = baseUrl, httpClient = httpClient)
 
     /**
-     * Check downloads
-     * For each download an app keeps, whether the user may still have it: it has downloads allowed, the work is visible to it, and the version still exists as one of the work&#39;s. A download that&#39;s gone and one the user can&#39;t see are both unavailable, alike. Answers in the order asked. 
+     * Check offline copies
+     * Older clients use this to decide whether to keep local copies. Every copy may be kept. Answers follow the request order and confer no permission to fetch files from the server.
      * @param downloadCheck 
      * @return DownloadCheckResult
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun checkDownloads(downloadCheck: DownloadCheck): HttpResponse<DownloadCheckResult> {
+    open suspend fun checkOfflineCopies(downloadCheck: DownloadCheck): HttpResponse<DownloadCheckResult> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 

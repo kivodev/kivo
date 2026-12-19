@@ -8,6 +8,7 @@ import watch.kivo.player.core.server.Compatibility
 import watch.kivo.player.core.server.MIN_SERVER_VERSION
 import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.downloads.db.DownloadDatabase
+import watch.kivo.player.core.Done
 import watch.kivo.player.core.json
 import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.problem
@@ -338,6 +339,33 @@ class AppStateTest {
     }
 
     @Test
+    fun signingOutHidesLocalCopiesUntilTheSameAccountReturns() = appTest(withDownloads = true) { h ->
+        val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
+        store.insertDownload(
+            Row("d1", "server-1", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
+        )
+        val session = h.core.restore(home)
+        assertEquals("d1", session.downloads!!.items.first().single().id)
+        session.signOut()
+        session.close()
+
+        h.device.signedInTo("server-1")
+        val restored = h.core.restore(home)
+        val copies = restored.downloads!!
+        assertEquals("d1", copies.items.first().single().id)
+        assertTrue(session.downloads.items.first().isEmpty())
+        assertIs<Done.Failed>(session.downloads.removeAll())
+        assertEquals("d1", copies.items.first().single().id)
+
+        val original = store.download("d1").executeAsOne()
+        store.insertDownload(original.copy(id = "d2", account_id = "another"))
+        store.insertDownload(original.copy(id = "d3", server_id = "another"))
+        assertIs<Done.Ok<Unit>>(copies.removeAll())
+        assertTrue(copies.items.first().isEmpty())
+        assertEquals(setOf("d2", "d3"), store.downloadOwners().executeAsList().map { it.id }.toSet())
+    }
+
+    @Test
     fun anUnreachableServerWithDownloadsOfAnotherServerOnlyIsUnreachable() = appTest(withDownloads = true) { h ->
         DownloadDatabase(h.device.downloads!!.driver).downloadsQueries.insertDownload(
             Row("d1", "server-2", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
@@ -446,7 +474,7 @@ class AppStateTest {
     }
 
     @Test
-    fun comingToTheForegroundChecksTheServerAgainstTheAppAgain() = appTest(release("0.5.0"), appVersion = "0.5.0") { h ->
+    fun comingToTheForegroundChecksTheServerAgainstTheAppAgain() = appTest(release(MIN_SERVER_VERSION), appVersion = "0.5.0") { h ->
         h.core.start()
         val session = h.core.session()
         assertEquals(Compatibility.Compatible, session.compatibility.value)

@@ -35,7 +35,7 @@ import kotlinx.serialization.encoding.*
  * @param delivery Where it plays it, `file` or `stream`.
  * @param maxChannels The most channels that reach the output: decoded on the device, no more than its speakers or its own setting; passed through, as many as the receiver takes. Audio with more channels is transcoded to AAC with as many as the client's AAC entry allows, at most 6; to stereo it's mixed keeping dialogue clear.
  * @param containers For `file`, the containers it plays this in.
- * @param maxSampleRate 
+ * @param maxSampleRateHz 
  * @param maxBitDepth 
  * @param profiles Profiles as ffprobe prints them, such as `LC`, `HE-AAC`, `Dolby TrueHD + Dolby Atmos`.
  * @param minFrameSamples The fewest samples per syncframe it plays, for a player that miscounts E-AC-3 with short frames. Audio with shorter frames is transcoded.
@@ -56,7 +56,7 @@ data class AudioEntry (
     /* For `file`, the containers it plays this in. */
     @SerialName(value = "containers") val containers: kotlin.collections.List<kotlin.String>? = null,
 
-    @SerialName(value = "maxSampleRate") val maxSampleRate: kotlin.Int? = null,
+    @SerialName(value = "maxSampleRateHz") val maxSampleRateHz: kotlin.Int? = null,
 
     @SerialName(value = "maxBitDepth") val maxBitDepth: kotlin.Int? = null,
 

@@ -3,10 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { listQueries, useSetInList } from "@/api/lists";
 import type { WorkDetail } from "@/api/schemas";
-import { useUpdateUserState } from "@/api/works";
+import { useSetPlayed } from "@/api/works";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
+import { useMarkLabel } from "@/components/workLabels";
 import { TvFocusable } from "@/tv/focus";
 
 type Props = {
@@ -18,9 +19,10 @@ type Props = {
 /** A detail page's My List and played toggles, for you. */
 export function WatchToggles({ work, cascadeCount = 0 }: Props) {
   const { t } = useLingui();
-  const update = useUpdateUserState();
+  const update = useSetPlayed();
   const [confirming, setConfirming] = useState(false);
   const played = work.userState?.played ?? false;
+  const markLabel = useMarkLabel(work.kind, played);
   const myList = useQuery(listQueries.all()).data?.items.find((list) => list.builtIn);
   const setInList = useSetInList();
   const onMyList = myList !== undefined && (work.listIds ?? []).includes(myList.id);
@@ -37,13 +39,13 @@ export function WatchToggles({ work, cascadeCount = 0 }: Props) {
           isDisabled={myList === undefined}
           onPress={() => myList && setInList.mutate({ listId: myList.id, workId: id, inList: !onMyList })}
         >
-          <Icon name={onMyList ? "listCheck" : "listPlus"} />
+          {onMyList ? <Icon name="bookmark" className="size-5 fill-current" /> : <Icon name="plus" />}
         </Button>
       </TvFocusable>
       <TvFocusable focusKey="played">
         <Button
           size="icon"
-          aria-label={played ? t`Mark as unwatched` : t`Mark as watched`}
+          aria-label={markLabel}
           aria-pressed={played}
           onPress={() => (!played && cascadeCount > 1 ? setConfirming(true) : setPlayed(!played))}
         >

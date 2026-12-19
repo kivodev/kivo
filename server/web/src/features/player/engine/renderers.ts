@@ -40,9 +40,9 @@ export function drawAss(
   canvas: HTMLCanvasElement,
   url: string,
   fonts: readonly string[],
+  failed: () => void,
 ): StopRenderer {
   const instance = new JASSUB({
-    video,
     canvas,
     subUrl: url,
     workerUrl: jassubWorkerUrl,
@@ -56,26 +56,34 @@ export function drawAss(
     queryFonts: false,
   });
   let ready = false;
-  void instance.ready.then(() => {
+  // Passing video to the constructor starts setVideo without observing its rejection.
+  void instance.setVideo(video).then(() => {
     ready = true;
-  });
+  }, failed);
   // A paused video hands the same frame on every tick: it is drawn once.
   let drawn = "";
   const stopClock = frameClock(video, (frame) => {
     const key = `${frame.mediaTime} ${frame.width}x${frame.height}`;
     if (!ready || key === drawn) return;
     drawn = key;
-    void instance.manualRender(frame);
+    void instance.manualRender(frame).catch(failed);
   });
   return () => {
     stopClock();
-    void instance.destroy();
+    // Destroy awaits the same ready promise, whose failure was already reported.
+    void instance.destroy().catch(() => {});
   };
 }
 
 /** Draws a PGS file's pictures. */
-export function drawPgs(video: HTMLVideoElement, canvas: HTMLCanvasElement, url: string): StopRenderer {
+export function drawPgs(
+  video: HTMLVideoElement,
+  canvas: HTMLCanvasElement,
+  url: string,
+  failed: () => void,
+): StopRenderer {
   const renderer = new PgsRenderer({ video, canvas, subUrl: url, workerUrl: pgsWorkerUrl, aspectRatio: "contain" });
+  void renderer.ready.catch(failed);
   return () => renderer.dispose();
 }
 

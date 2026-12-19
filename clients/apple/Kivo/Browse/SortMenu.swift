@@ -26,32 +26,37 @@ struct SortMenu<Key: SortMenuKey>: View {
                 Text(selection.short)
                 Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
             }
-            .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
         .accessibilityIdentifier("count-sort")
     }
 }
 
-/// A count line, "1,996 movies · A–Z": on one line when it fits, else the
-/// sort under the count, so the sort's word always shows whole.
+extension View {
+    func browseControls(tint: Color) -> some View {
+        self
+            .font(.subheadline.weight(.medium))
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .tint(tint)
+            .frame(minHeight: 44)
+    }
+}
+
 struct CountAndSort<Key: SortMenuKey>: View {
     let count: String
     let sorts: [SortOption<Key>]
     @Binding var selection: SortOption<Key>
+    @Environment(\.kivoPalette) private var palette
 
     var body: some View {
-        // At its ideal width: offered less, the menu draws its word narrower than it measures and cuts it short.
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: KivoTokens.spacing * 1.5) {
-                Text(count)
-                Text("·")
-                SortMenu(sorts: sorts, selection: $selection).fixedSize()
-            }
-            VStack(alignment: .leading, spacing: 0) {
-                Text(count)
-                SortMenu(sorts: sorts, selection: $selection)
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            SortMenu(sorts: sorts, selection: $selection)
+                .browseControls(tint: palette.text)
+            Text(count)
+                .font(.footnote)
+                .foregroundStyle(palette.textMuted)
+                .frame(minHeight: 32)
         }
     }
 }

@@ -9,7 +9,7 @@ class SleepTimerTest {
 
     @Test
     fun minutesCountDownWhilePlayingThenFadeOverTheLastTenSecondsAndPause() {
-        val timer = SleepTimer()
+        val timer = SleepTimer { 0L }
         assertNull(timer.set(SleepChoice.Minutes(5)))
         assertEquals(300_000, timer.remaining())
 
@@ -22,13 +22,12 @@ class SleepTimerTest {
         assertEquals(SleepState.Running(SleepChoice.Minutes(5), 10_000, fading = true), timer.state)
         assertNull(timer.tick(9_750, playing = true), "fading once")
         assertEquals(SleepCommand.Pause, timer.tick(250, playing = true))
-        assertEquals(SleepState.Off, timer.state)
-        assertNull(timer.tick(250, playing = true), "off, it does nothing")
+        assertEquals(SleepState.Expired(SleepChoice.Minutes(5), 60_000), timer.state)
     }
 
     @Test
     fun pausingDuringTheFadeBringsTheVolumeBackAndPlayingFadesWhatsLeft() {
-        val timer = SleepTimer()
+        val timer = SleepTimer { 0L }
         timer.set(SleepChoice.Minutes(5))
         assertNull(timer.tick(289_000, playing = true))
         assertEquals(SleepCommand.FadeOut(6_000), timer.tick(5_000, playing = true))
@@ -39,7 +38,7 @@ class SleepTimerTest {
 
     @Test
     fun offAndChoosingAgainUndoAFadeAndStartAfresh() {
-        val timer = SleepTimer()
+        val timer = SleepTimer { 0L }
         timer.set(SleepChoice.Minutes(10))
         timer.tick(595_000, playing = true)
         assertEquals(SleepState.Running(SleepChoice.Minutes(10), 5_000, fading = true), timer.state)
@@ -56,13 +55,27 @@ class SleepTimerTest {
 
     @Test
     fun endOfChapterIsMeasuredFromThePositionAtTheSpeedPlaying() {
-        val timer = SleepTimer()
+        val timer = SleepTimer { 0L }
         timer.set(SleepChoice.EndOfChapter, chapterLeftMs = 120_000, speed = 2.0)
         assertEquals(60_000, timer.remaining(), "at 2×, two minutes of chapter is one on the clock")
         assertNull(timer.tick(250, playing = true, chapterLeftMs = 21_000, speed = 2.0))
         assertEquals(SleepCommand.FadeOut(10_000), timer.tick(250, playing = true, chapterLeftMs = 20_000, speed = 2.0))
         assertNull(timer.tick(250, playing = true, chapterLeftMs = 9_000, speed = 1.0))
         assertEquals(SleepCommand.Pause, timer.tick(250, playing = true, chapterLeftMs = -100, speed = 1.0), "past the end")
+        assertEquals(SleepState.Expired(SleepChoice.EndOfChapter, 60_000), timer.state)
+    }
+
+    @Test
+    fun restartDeadlineSurvivesSuspensionBetweenTicks() {
+        var now = 0L
+        val timer = SleepTimer { now }
+        timer.set(SleepChoice.Minutes(5))
+        timer.tick(300_000, playing = true)
+        now = 59_999
+        assertEquals(SleepChoice.Minutes(5), timer.restartChoice())
+        now++
+        assertNull(timer.restartChoice())
+        timer.tick(60_000, playing = false)
         assertEquals(SleepState.Off, timer.state)
     }
 }

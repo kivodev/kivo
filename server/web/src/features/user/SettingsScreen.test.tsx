@@ -1,7 +1,7 @@
 import { act, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bookIds } from "@/api/mocks/books";
-import type { HomeRowInfo } from "@/api/schemas";
+import type { HomeLayoutRow } from "@/api/schemas";
 import { deviceSettings } from "@/lib/deviceSettings";
 import { renderApp, screen } from "@/test/render";
 import { http, mockId, mockIds, problem, sent, serveMockApi, server } from "@/test/server";
@@ -46,31 +46,13 @@ describe("Settings", () => {
     await user.click(screen.getByRole("menuitem", { name: "Settings" }));
     await screen.findByRole("heading", { name: "Settings", level: 1 });
     expect(router.state.location.pathname).toBe("/settings");
-    const sections = [
-      "Account",
-      "Signed-in devices",
-      "Playback",
-      "Audio",
-      "Subtitles",
-      "Quality",
-      "Appearance",
-      "Home",
-      "Libraries",
-      "About",
-    ];
+    const sections = ["Account", "Home", "Libraries", "Playback", "Audio", "Subtitles", "Appearance", "About"];
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual(sections);
-    // A topic's account settings come first, then this browser's.
-    const headings = (section: string) =>
-      within(screen.getByRole("region", { name: section }))
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent);
-    expect(headings("Playback")).toEqual(["All your devices"]);
-    expect(headings("Audio")).toEqual(["All your devices", "This browser"]);
-    expect(headings("Subtitles")).toEqual(["All your devices", "This browser"]);
-    expect(headings("Quality")).toEqual(["This browser"]);
-    expect(headings("Appearance")).toEqual(["This browser"]);
-    expect(headings("Home")).toEqual(["All your devices"]);
-    expect(headings("Libraries")).toEqual(["All your devices"]);
+    expect(screen.queryByText("All your devices")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "This browser" })).not.toBeInTheDocument();
+    expect(
+      within(screen.getByRole("region", { name: "Playback" })).getByRole("heading", { name: "Streaming quality" }),
+    ).toBeInTheDocument();
     const account = screen.getByRole("region", { name: "Account" });
     expect(within(account).getByText("anna")).toBeInTheDocument();
     expect(within(account).getByText("Signed in to Living room")).toBeInTheDocument();
@@ -80,7 +62,7 @@ describe("Settings", () => {
     // list.
     expect(screen.getByRole("button", { name: /Show subtitles/ })).toHaveAccessibleName(/^Only forced Show subtitles$/);
     expect(screen.getByRole("button", { name: /Subtitle language/ })).toHaveAccessibleName(/Server default/);
-    expect(screen.getByRole("switch", { name: "Remember choices per show" })).toBeChecked();
+    expect(screen.getByRole("switch", { name: "Remember audio and subtitles" })).toBeChecked();
     expect(screen.getByRole("switch", { name: "Play next episode automatically" })).toBeChecked();
     expect(screen.getByRole("button", { name: /Local network quality/ })).toHaveAccessibleName(/^Auto/);
     expect(screen.getByRole("button", { name: /Remote quality/ })).toHaveAccessibleName(/^Auto/);
@@ -156,14 +138,14 @@ describe("Settings", () => {
     await choose(/Audio language/, "Japanese");
     await choose(/Show subtitles/, "Foreign audio only");
     await choose(/Subtitle language/, "English");
-    await user.click(screen.getByRole("switch", { name: "Remember choices per show" }));
+    await user.click(screen.getByRole("switch", { name: "Remember audio and subtitles" }));
     await user.click(screen.getByRole("switch", { name: "Play next episode automatically" }));
     await waitFor(() =>
       expect(sent("PATCH", "/users/me").map((r) => r.body)).toEqual([
         { playback: { audioLanguage: "ja" } },
         { playback: { subtitleMode: "smart" } },
         { playback: { subtitleLanguage: "en" } },
-        { playback: { rememberTracks: false } },
+        { playback: { rememberSeriesTracks: false } },
         { playback: { autoplayNext: false } },
       ]),
     );
@@ -285,7 +267,9 @@ describe("Settings", () => {
     expect(focused()).toBe("Insert between TV Shows and Home Videos");
     await user.keyboard("{Enter}");
     await waitFor(() => expect(names()).toEqual(["Movies", "TV Shows", "Audiobooks", "Home Videos"]));
-    const ids = (...ls: [string, boolean][]) => ({ libraries: ls.map(([id, pinned]) => ({ id, pinned })) });
+    const ids = (...ls: [string, boolean][]) => ({
+      libraryLayout: ls.map(([id, pinned]) => ({ libraryId: id, pinned })),
+    });
     await waitFor(() =>
       expect(sent("PATCH", "/users/me").map((r) => r.body)).toEqual([
         ids([mockIds.movies, true], [mockIds.shows, true], [mockIds.videos, false], [bookIds.audiobooks, true]),
@@ -307,7 +291,7 @@ describe("Settings", () => {
     await user.click(within(order).getByRole("switch", { name: "Shown: Continue Watching" }));
     await waitFor(() =>
       expect(sent("PATCH", "/home/rows").at(-1)?.body).toMatchObject({
-        items: expect.arrayContaining([{ id: "continueWatching", shown: false }]),
+        items: expect.arrayContaining([{ rowId: "continueWatching", shown: false }]),
       }),
     );
 
@@ -319,7 +303,7 @@ describe("Settings", () => {
   it("sends every Home row, a kind it doesn't know keeping its slot when a shown row moves", async () => {
     let shownIds: string[] = [];
     serveMockApi((api) => {
-      const layout: HomeRowInfo[] = api.home.rows.map((row) => ({
+      const layout: HomeLayoutRow[] = api.home.rows.map((row) => ({
         id: row.id,
         kind: row.kind,
         ...(row.library ? { library: row.library } : {}),
@@ -327,7 +311,7 @@ describe("Settings", () => {
         shown: true,
       }));
       shownIds = layout.map((r) => r.id);
-      layout.splice(1, 0, { id: "future", kind: "future" as HomeRowInfo["kind"], shown: true });
+      layout.splice(1, 0, { id: "future", kind: "future" as HomeLayoutRow["kind"], shown: true });
       api.homeLayout = layout;
     });
     const { user } = renderApp("/settings");
@@ -348,7 +332,7 @@ describe("Settings", () => {
 
     const [first, second, ...rest] = shownIds as [string, string, ...string[]];
     expect(sent("PATCH", "/home/rows")[0]?.body).toEqual({
-      items: [second, "future", first, ...rest].map((id) => ({ id, shown: true })),
+      items: [second, "future", first, ...rest].map((rowId) => ({ rowId, shown: true })),
     });
   });
 

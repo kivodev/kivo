@@ -11,6 +11,7 @@ import (
 
 	"github.com/mmcdole/kivo/internal/catalog/dbq"
 	"github.com/mmcdole/kivo/internal/id"
+	"github.com/mmcdole/kivo/internal/store"
 )
 
 // Version is a playable unit. Parts are its files in play order, and Works
@@ -75,14 +76,15 @@ type Move struct {
 
 // PutVersion makes files into one version covering works. If the parts
 // already form exactly one version, that version's works are replaced.
-// Otherwise any version they belonged to is dissolved, leaving its other
-// files to be grouped again, and a new version is made. A work that had no
-// version gets a new added time, so it counts as recently added again.
+// Otherwise any version they belonged to is dissolved, and a new version is
+// made. Its other present files are identified again, to be grouped anew. A
+// work that had no version gets a new added time, so it counts as recently
+// added again.
 func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) {
 	if len(in.Parts) == 0 || len(in.Works) == 0 || hasDuplicates(in.Parts) || hasDuplicates(in.Works) {
 		return id.ID{}, fmt.Errorf("%w: a version needs distinct parts and works", ErrInvalid)
 	}
-	q := b.q()
+	q := b.q
 	if err := readd(ctx, q, in.Works); err != nil {
 		return id.ID{}, err
 	}
@@ -121,7 +123,7 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 			return id.ID{}, err
 		}
 	} else {
-		if err := deleteVersions(ctx, q, old); err != nil {
+		if err := deleteVersions(ctx, q, old, in.Parts); err != nil {
 			return id.ID{}, err
 		}
 		v = id.New()
@@ -138,9 +140,7 @@ func (b *Batch) PutVersion(ctx context.Context, in VersionInput) (id.ID, error) 
 	if err := setWorks(ctx, q, v, in.Works); err != nil {
 		return id.ID{}, err
 	}
-	if err := b.add(ctx, q, affected); err != nil {
-		return id.ID{}, err
-	}
+	b.works = append(b.works, affected...)
 	return v, nil
 }
 
@@ -192,15 +192,17 @@ func readd(ctx context.Context, q *dbq.Queries, works []id.ID) error {
 	return q.SetAddedAt(ctx, dbq.SetAddedAtParams{AddedAt: time.Now().UnixMilli(), Ids: id.Set(none...)})
 }
 
-// deleteVersions detaches the versions' files and then deletes the versions.
-func deleteVersions(ctx context.Context, q *dbq.Queries, versions []id.ID) error {
+// deleteVersions detaches the files, marking those outside the replacement
+// version for identification, then deletes the old versions.
+func deleteVersions(ctx context.Context, q *dbq.Queries, versions, retained []id.ID) error {
 	if len(versions) == 0 {
 		return nil
 	}
-	if err := q.ClearParts(ctx, id.Set(versions...)); err != nil {
+	ids := id.Set(versions...)
+	if err := q.ClearParts(ctx, dbq.ClearPartsParams{Versions: ids, Retained: id.Set(retained...)}); err != nil {
 		return err
 	}
-	return q.DeleteVersions(ctx, id.Set(versions...))
+	return q.DeleteVersions(ctx, ids)
 }
 
 func setWorks(ctx context.Context, q *dbq.Queries, v id.ID, works []id.ID) error {
@@ -222,7 +224,7 @@ func (b *Batch) ReassignVersion(ctx context.Context, v id.ID, works []id.ID) (Re
 	if len(works) == 0 || hasDuplicates(works) {
 		return Reassignment{}, fmt.Errorf("%w: a version needs distinct works", ErrInvalid)
 	}
-	q := b.q()
+	q := b.q
 	from, err := q.VersionWorks(ctx, v)
 	if err != nil {
 		return Reassignment{}, err
@@ -262,16 +264,14 @@ func (b *Batch) ReassignVersion(ctx context.Context, v id.ID, works []id.ID) (Re
 		}
 		r.Moves = append(r.Moves, m)
 	}
-	if err := b.add(ctx, q, all); err != nil {
-		return Reassignment{}, err
-	}
+	b.works = append(b.works, all...)
 	return r, nil
 }
 
 // SetVersionEdition labels a version with the cut its files' edition tag
 // names. An empty label clears it.
 func (b *Batch) SetVersionEdition(ctx context.Context, v id.ID, label string) error {
-	return b.q().SetVersionEdition(ctx, dbq.SetVersionEditionParams{ID: v, Edition: nullString(label)})
+	return b.q.SetVersionEdition(ctx, dbq.SetVersionEditionParams{ID: v, Edition: nullString(label)})
 }
 
 // MergeEpisode folds an episode into the episode of the same series that
@@ -280,7 +280,7 @@ func (b *Batch) SetVersionEdition(ctx context.Context, v id.ID, label string) er
 // episode or one left from the series' previous match. userstate moves its
 // watch state first, in the same transaction.
 func (b *Batch) MergeEpisode(ctx context.Context, from, into id.ID) error {
-	q := b.q()
+	q := b.q
 	f, err := episodesOfOneSeries(ctx, q, from, into)
 	if err != nil {
 		return err
@@ -303,16 +303,14 @@ func (b *Batch) MergeEpisode(ctx context.Context, from, into id.ID) error {
 	if err := unindex(ctx, b.tx, f.Rid); err != nil {
 		return err
 	}
-	if err := b.add(ctx, q, []id.ID{f.ParentID}); err != nil { // the season from leaves
-		return err
-	}
 	if err := q.DeleteWork(ctx, from); err != nil {
 		return err
 	}
 	if err := q.BumpMatchRev(ctx, id.Set(into)); err != nil {
 		return err
 	}
-	return b.add(ctx, q, []id.ID{into})
+	b.works = append(b.works, f.ParentID, into)
+	return nil
 }
 
 // episodesOfOneSeries returns from's work when from and into are two
@@ -342,8 +340,8 @@ type VersionLength struct {
 
 // VersionLength returns a version's covered works, summed part duration,
 // and whether it is a book in one query.
-func (c *Catalog) VersionLength(ctx context.Context, v id.ID) (VersionLength, error) {
-	rows, err := c.q.VersionLength(ctx, v)
+func (c *Catalog) VersionLength(ctx context.Context, tx *store.Tx, v id.ID) (VersionLength, error) {
+	rows, err := dbq.New(tx).VersionLength(ctx, v)
 	if err != nil {
 		return VersionLength{}, err
 	}

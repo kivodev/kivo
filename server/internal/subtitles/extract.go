@@ -64,14 +64,20 @@ func extractAs(codec string) (media.SubtitleFormat, bool) {
 // without the track, because the track couldn't be converted, the track is
 // never available.
 func (s *Service) Subtitle(ctx context.Context, file id.ID, track int, format media.SubtitleFormat) (string, bool, error) {
-	if !slices.Contains(trackFormats, format) {
-		return "", false, fmt.Errorf("unsupported subtitle format %q", format)
-	}
 	cur, err := s.deps.Catalog.Generation(ctx, file)
 	if err != nil {
 		return "", false, err
 	}
-	p := filepath.Join(s.results.Path(file, cur), strconv.Itoa(track)+"."+format.Ext())
+	return s.SubtitleAt(file, cur, track, format)
+}
+
+// SubtitleAt checks an extraction for the generation whose tracks the caller
+// loaded. Planning a file can check all its tracks without reloading it.
+func (s *Service) SubtitleAt(file id.ID, generation int64, track int, format media.SubtitleFormat) (string, bool, error) {
+	if !slices.Contains(trackFormats, format) {
+		return "", false, fmt.Errorf("unsupported subtitle format %q", format)
+	}
+	p := filepath.Join(s.results.Path(file, generation), strconv.Itoa(track)+"."+format.Ext())
 	if _, err := os.Stat(p); err != nil {
 		return "", false, nil
 	}
@@ -84,16 +90,10 @@ type Extracted struct {
 	FontPaths  []string
 }
 
-// Extracted reports whether a file's embedded subtitles are extracted at
-// its current generation with every font they list in the store, and
-// returns those fonts' SHA-256 hashes and stored paths. Calling Extracted
-// never extracts a file.
-func (s *Service) Extracted(ctx context.Context, file id.ID) (Extracted, bool, error) {
-	cur, err := s.deps.Catalog.Generation(ctx, file)
-	if err != nil {
-		return Extracted{}, false, err
-	}
-	names, ok, err := s.storedFonts(file, cur)
+// ExtractedAt returns the fonts for this file generation when the extraction
+// and all its fonts are present. It never starts an extraction.
+func (s *Service) ExtractedAt(file id.ID, generation int64) (Extracted, bool, error) {
+	names, ok, err := s.storedFonts(file, generation)
 	if !ok || err != nil {
 		return Extracted{}, false, err
 	}
@@ -250,7 +250,7 @@ var ErrUnextractable = errors.New("subtitles can't be extracted")
 // the reason. A file that was deleted or is missing from disk has nothing
 // to prepare.
 func (s *Service) Prepare(ctx context.Context, file id.ID) error {
-	unlock, err := s.files.Lock(ctx, file)
+	unlock, err := s.extractions.Lock(ctx, file)
 	if err != nil {
 		return err
 	}
@@ -291,15 +291,18 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	var checkedComplete bool
-	switch settled.State {
-	case "failed":
+	if settled.State == "failed" {
 		return fmt.Errorf("%w: %s", ErrUnextractable, settled.Reason.String)
-	case "done":
-		if ok, err := s.complete(f.ID, f.Generation); ok || err != nil {
-			return err
+	}
+	complete, err := s.complete(f.ID, f.Generation)
+	if err != nil {
+		return err
+	}
+	if complete {
+		if settled.State == "done" {
+			return nil
 		}
-		checkedComplete = true
+		return s.settle(ctx, f, nil) // cache committed before the task recorded success
 	}
 	req := media.SubtitlesRequest{Path: f.Path()}
 	for _, t := range f.Tracks {
@@ -309,13 +312,6 @@ func (s *Service) extract(ctx context.Context, file id.ID) error {
 	}
 	if len(req.Tracks) == 0 {
 		return s.settle(ctx, f, nil) // nothing embedded to extract
-	}
-	if !checkedComplete {
-		if ok, err := s.complete(f.ID, f.Generation); err != nil {
-			return err
-		} else if ok {
-			return s.settle(ctx, f, nil)
-		}
 	}
 	if s.results.Has(f.ID, f.Generation) {
 		// The store lost some of its fonts, so extract the file again.

@@ -136,7 +136,7 @@ final class VideoPlayback {
     }
 
     /// The bitrate cap the server sets on the play, when one applies: no quality above it can be chosen.
-    var limitBps: Int64? { play?.limitBps?.int64Value }
+    var bitrateLimitBps: Int64? { play?.bitrateLimitBps?.int64Value }
 
     /// The subtitle track showing, or off, as the core's player says.
     var subtitle: String {

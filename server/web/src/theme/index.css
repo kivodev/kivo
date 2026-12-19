@@ -88,13 +88,11 @@
 }
 
 /*
- * The letter rail's place, fixed in the window so scrolling never moves it:
- * under the library's header row, the whole alphabet's height at most, else
- * down to the window's bottom, or to the bottom bar in the phone layout. The
- * small viewport height doesn't change as Safari's toolbar shows and hides.
+ * Start at the grid and leave at least one line per letter. The small
+ * viewport height stays stable as Safari’s toolbar shows and hides.
  */
 @utility letter-rail-band {
-  --rail-top: calc(var(--layout-safe-area-top) + var(--spacing) * 20);
+  --rail-top: min(var(--grid-top, 0%), calc(100svh - var(--rail-bottom) - var(--spacing) * 108));
   --rail-bottom: calc(var(--spacing) * 4);
   top: var(--rail-top);
   height: min(calc(var(--spacing) * 135), calc(100svh - var(--rail-top) - var(--rail-bottom)));
@@ -573,14 +571,17 @@
   }
 
   [data-subtitle-background="none"] video::cue,
+  [data-part="subtitle-preview"][data-subtitle-background="shadow"],
   [data-subtitle-background="shadow"] video::cue {
     background-color: transparent;
   }
 
+  [data-part="subtitle-preview"][data-subtitle-background="shadow"],
   [data-subtitle-background="shadow"] video::cue {
     text-shadow: var(--shadow-subtitle);
   }
 
+  [data-part="subtitle-preview"][data-subtitle-background="box"],
   [data-subtitle-background="box"] video::cue {
     background-color: var(--color-subtitle-box);
   }

@@ -1,4 +1,5 @@
 import KivoCore
+import KivoUI
 import XCTest
 @testable import Kivo
 
@@ -17,6 +18,12 @@ final class DetailWordsTests: XCTestCase {
 
     private func episode(airDate: Kotlinx_datetimeLocalDate?) -> EpisodeInfo {
         EpisodeInfo(seasonNumber: 1, number: 4, seriesId: "s", seriesTitle: "The Show", endNumber: nil, airDate: airDate, seasonId: nil, previousId: nil, nextId: nil, overview: nil)
+    }
+
+    func testMovieWithoutAnEditionHasNoShelfCaption() {
+        let movie = work(year: 1995)
+        XCTAssertNil(movie.movie)
+        XCTAssertNil(movie.caption)
     }
 
     func testTheBadgesFollowAMoviesYear() {

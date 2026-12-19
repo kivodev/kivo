@@ -125,7 +125,7 @@ var owns = map[string][]string{
 	"userstate": {"user_state", "play_event", "track_choice", "list", "list_work", "user_home_row"},
 	"scan": {"scan_dir", "scan_folder", "media_file.probed", "media_file.probe_error",
 		"library_folder.reachable", "library_folder.last_scan_at"},
-	"identify":  {"match", "work_folder", "media_file.identified"},
+	"identify":  {"match", "work_folder"},
 	"markers":   {"media_marker", "marker_file"},
 	"previews":  {"preview_file"},
 	"subtitles": {"subtitle_file"},

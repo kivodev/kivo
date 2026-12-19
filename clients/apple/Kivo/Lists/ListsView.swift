@@ -34,7 +34,7 @@ struct ListsView: View {
                             ForEach(shelves, id: \.id) { list in
                                 BrowseRow(
                                     title: list.name,
-                                    items: list.items ?? [],
+                                    items: list.previewWorks ?? [],
                                     smart: list.isSmart,
                                     detail: (list.workCount?.intValue ?? 0) == 0 ? String(localized: "Empty") : list.titleCount,
                                     placeholder: String(localized: "Nothing in this list yet")

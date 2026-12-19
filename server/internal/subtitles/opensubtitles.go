@@ -172,7 +172,7 @@ func (o *openSubtitles) download(ctx context.Context, a *account, file int) (nam
 	a.mu.Unlock()
 	body, _ := json.Marshal(map[string]int{"file_id": file})
 	var resp egress.Response
-	for attempt := range 2 {
+	for range 2 {
 		h := a.header()
 		h.Set("Content-Type", "application/json")
 		tok, err := o.login(ctx, a)
@@ -186,7 +186,7 @@ func (o *openSubtitles) download(ctx context.Context, a *account, file int) (nam
 		if err != nil {
 			return "", nil, err
 		}
-		if resp.Status != http.StatusUnauthorized || tok == "" || attempt > 0 {
+		if resp.Status != http.StatusUnauthorized || tok == "" {
 			break
 		}
 		// Account tokens expire after ~24h; sign in once and retry.
@@ -208,11 +208,6 @@ func (o *openSubtitles) download(ctx context.Context, a *account, file int) (nam
 		return "", nil, fmt.Errorf("%w: subtitle file %d", ErrNotFound, file)
 	case http.StatusForbidden:
 		return "", nil, o.reject()
-	case http.StatusUnauthorized:
-		a.mu.Lock()
-		a.token = "" // sign in again next time, in case the token expired
-		a.mu.Unlock()
-		return "", nil, fmt.Errorf("the OpenSubtitles download answered %d", resp.Status)
 	default:
 		return "", nil, fmt.Errorf("the OpenSubtitles download answered %d", resp.Status)
 	}

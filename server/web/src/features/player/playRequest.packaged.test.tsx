@@ -1,6 +1,13 @@
 import { expect, it, vi } from "vitest";
 import type { components } from "@/api/schema";
-import type { AudioEntry, Capabilities, PlayCreate, QualityRequest, SubtitleEntry, VideoEntry } from "@/api/schemas";
+import type {
+  AudioEntry,
+  PlaybackCapabilities,
+  PlayCreate,
+  QualityRequest,
+  SubtitleEntry,
+  VideoEntry,
+} from "@/api/schemas";
 import { playing, plays } from "@/test/player";
 import { renderApp } from "@/test/render";
 import { mockIds, serveMockApi } from "@/test/server";
@@ -25,8 +32,15 @@ const playCreate: Keys<PlayCreate> = {
   capabilities: true,
   settings: true,
   dialogueBoost: true,
+  saveForSeries: true,
 };
-const capabilities: Keys<Capabilities> = { file: true, stream: true, video: true, audio: true, subtitles: true };
+const capabilities: Keys<PlaybackCapabilities> = {
+  file: true,
+  stream: true,
+  video: true,
+  audio: true,
+  subtitles: true,
+};
 const file: Keys<Schemas["FileCapabilities"]> = { containers: true, trackSelection: true };
 const stream: Keys<Schemas["StreamCapabilities"]> = { muxedAudio: true };
 const video: Keys<VideoEntry> = {
@@ -54,13 +68,13 @@ const audio: Keys<AudioEntry> = {
   delivery: true,
   containers: true,
   maxChannels: true,
-  maxSampleRate: true,
+  maxSampleRateHz: true,
   maxBitDepth: true,
   profiles: true,
   minFrameSamples: true,
 };
 const subtitle: Keys<SubtitleEntry> = { codec: true, delivery: true, containers: true };
-const settings: Keys<Schemas["PlaybackSettings"]> = {
+const settings: Keys<Schemas["PlaySettings"]> = {
   localQuality: true,
   remoteQuality: true,
   directPlay: true,

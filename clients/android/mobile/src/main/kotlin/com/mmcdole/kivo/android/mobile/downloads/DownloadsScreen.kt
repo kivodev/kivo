@@ -32,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -93,7 +92,6 @@ fun DownloadsScreen(session: ServerSession, nav: MobileNav) {
     val downloads = session.session.downloads ?: return
     val model = viewModel { DownloadsViewModel(downloads) }
     val state by model.state.collectAsStateWithLifecycle()
-    DisposableEffect(model) { onDispose(model::deletionsSeen) }
     DownloadsList(state, rowActions(model, nav))
 }
 
@@ -123,7 +121,6 @@ private fun rowActions(model: DownloadsViewModel, nav: MobileNav) = RowActions(
 @Composable
 fun DownloadsList(state: DownloadsUiState, actions: RowActions) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val notice = deletedNotice(state.deleted)
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = { TabTopBar(stringResource(R.string.mobile_tab_downloads), scroll) },
@@ -132,11 +129,10 @@ fun DownloadsList(state: DownloadsUiState, actions: RowActions) {
             !state.read -> Loading(Modifier.padding(padding))
             state.empty -> Message(
                 stringResource(R.string.mobile_no_downloads),
-                listOfNotNull(stringResource(R.string.mobile_no_downloads_sentence), notice).joinToString("\n\n"),
+                stringResource(R.string.mobile_no_downloads_sentence),
                 Modifier.padding(padding),
             )
             else -> LazyColumn(Modifier.wideWidth().fillMaxSize().testTag("downloads"), contentPadding = padding) {
-                notice?.let { item(key = "deleted") { Note(it) } }
                 section(R.string.mobile_books, state.books, actions)
                 section(R.string.mobile_movies, state.movies, actions)
                 if (state.shows.isNotEmpty()) {
@@ -184,17 +180,8 @@ private fun LazyListScope.section(heading: Int, items: List<DownloadItem>, actio
 }
 
 @Composable
-private fun deletedNotice(count: Int): String? =
-    if (count > 0) pluralStringResource(R.plurals.mobile_downloads_removed, count, count) else null
-
-@Composable
 private fun Heading(text: String) {
     Text(text, Modifier.padding(start = space(4), end = space(4), top = space(4), bottom = space(1)), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(text, Modifier.padding(horizontal = space(4), vertical = space(2)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** "3.2 GB used · 41 GB free". */

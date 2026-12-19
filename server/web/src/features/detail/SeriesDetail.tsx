@@ -4,14 +4,13 @@ import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Button as AriaButton } from "react-aria-components";
 import type { WorkDetail, WorkSummary } from "@/api/schemas";
-import { useUpdateUserState, workQueries } from "@/api/works";
+import { useSetPlayed, workQueries } from "@/api/works";
 import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
 import { episodeCode } from "@/components/workLabels";
-import { formatTimeLeft } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { communityRating, DetailHeader } from "./DetailHeader";
@@ -36,7 +35,7 @@ function seasonLabel(season: WorkSummary, specials: string): string {
  */
 export function SeriesDetail({ work }: Props) {
   const { t } = useLingui();
-  const update = useUpdateUserState();
+  const update = useSetPlayed();
   const setPlayed = (id: string, played: boolean) => update.mutate({ params: { path: { id } }, body: { played } });
   // The header shows at once, from the work. The seasons show as they
   // arrive.
@@ -108,7 +107,7 @@ export function SeriesDetail({ work }: Props) {
         </TvFocusable>
       )}
       {open.season?.episodeCount !== undefined && (
-        <span data-part="episode-count" className="ml-auto text-sm text-text-muted">
+        <span data-part="episode-count" className="ml-auto text-sm text-text-muted max-sm:hidden">
           <Plural value={open.season.episodeCount} one="# episode" other="# episodes" />
         </span>
       )}
@@ -135,36 +134,15 @@ export function SeriesDetail({ work }: Props) {
             {work.contentRating ? ` · ${work.contentRating}` : ""}
           </p>
         }
-        primary={
-          nextUp && (
-            <PlayButton
-              workId={nextUp.id}
-              positionMs={nextPosition}
-              label={
-                <Trans>
-                  Play S{nextUp.episode?.seasonNumber} E{nextUp.episode?.number}
-                </Trans>
-              }
-            />
-          )
-        }
-        playing={
-          nextUp &&
-          [
-            episodeCode(nextUp),
-            nextUp.title,
-            nextPosition && nextUp.durationMs ? formatTimeLeft(nextUp.durationMs - nextPosition) : undefined,
-          ]
-            .filter(Boolean)
-            .join(" · ")
-        }
+        primary={nextUp && <PlayButton workId={nextUp.id} positionMs={nextPosition} />}
+        playing={nextUp && [episodeCode(nextUp), nextUp.title].filter(Boolean).join(" · ")}
         onPlayFromStart={
           nextUp && nextPosition
             ? () => void navigate({ to: "/watch/$workId", params: { workId: nextUp.id }, search: { from: "start" } })
             : undefined
         }
       />
-      <section className="flex flex-col gap-4 px-4 pb-10 sm:px-8 tv:relative">
+      <section className="flex flex-col gap-5 px-4 pb-10 sm:px-8 tv:relative tv:gap-4 max-sm:border-t max-sm:border-border max-sm:pt-4">
         {!read.data &&
           (read.isError ? (
             <LoadError error={read.error} onRetry={() => void read.refetch()} />

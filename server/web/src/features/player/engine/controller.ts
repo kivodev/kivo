@@ -1,6 +1,6 @@
-import { fallbackPlay, startPlay, stopPlay, subtitlesOff, updatePlay } from "@/api/playback";
+import { retryPlayWithTranscoding, sendPlayHeartbeat, startPlay, stopPlay, subtitlesOff } from "@/api/playback";
 import { isProblem } from "@/api/problem";
-import type { PlayCreate, PlayStarted, PlayTrack, PlayUpdate, QualityRequest } from "@/api/schemas";
+import type { PlayCreate, PlayHeartbeat, PlayStarted, PlayTrack, QualityRequest } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
 import { lastBandwidth, measureBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
@@ -75,6 +75,7 @@ export class PlayerController {
   #lastPositionMs = 0;
   /** The fallbacks since the play started. A failure after the last one shows the error. */
   #fallbacks = 0;
+  #reconnecting = false;
   /** Whether a failure is retried as a transcode. Books aren't, because they play directly or not at all. */
   readonly #canFallBack: boolean;
   /** Heartbeats report only in-place changes, never the server's defaults. */
@@ -141,12 +142,16 @@ export class PlayerController {
   }
 
   /** Starts a play, ending the current one first. A play started paused loads and waits. */
-  async play(request: PlayRequest, { paused = false }: { paused?: boolean } = {}): Promise<void> {
+  async play(
+    request: PlayRequest,
+    { paused = false, saveForSeries }: { paused?: boolean; saveForSeries?: string[] } = {},
+  ): Promise<void> {
     this.#suspended = undefined;
     const generation = this.#end();
     this.#request = request;
     this.#startPaused = paused;
     this.#fallbacks = 0;
+    this.#reconnecting = false;
     const pictureInPicture = this.#inPictureInPicture();
     if (request.positionMs !== undefined) this.#lastPositionMs = request.positionMs;
     this.#dispatch({ type: "start" });
@@ -167,6 +172,7 @@ export class PlayerController {
       const remoteQuality = withBandwidth(request.remoteQuality, bandwidthBps);
       const body: PlayCreate = {
         workId: request.workId,
+        saveForSeries,
         capabilities: capabilityReport({ pictureInPicture }),
         settings: { localQuality, remoteQuality },
         // An empty version is the server's pick, as is one left out.
@@ -192,9 +198,12 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes such as another audio track. */
-  #restart(changes: Partial<PlayRequest>): Promise<void> {
+  #restart(changes: Partial<PlayRequest>, saveForSeries: string[] = []): Promise<void> {
     if (!this.#request) return Promise.resolve();
-    return this.play({ ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() });
+    return this.play(
+      { ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() },
+      { saveForSeries },
+    );
   }
 
   /** The quality pick follows this video at home and away. Keep the subtitle the viewer sees. */
@@ -217,9 +226,9 @@ export class PlayerController {
   }
 
   /** Plays the current request again from the current position, with changes, on the play's version. */
-  #onThisVersion(changes: Partial<PlayRequest>): Promise<void> {
+  #onThisVersion(changes: Partial<PlayRequest>, saveForSeries: string[] = []): Promise<void> {
     const versionId = this.#play?.versionId ?? this.#request?.versionId;
-    return this.#restart({ ...changes, versionId });
+    return this.#restart({ ...changes, versionId }, saveForSeries);
   }
 
   /**
@@ -239,11 +248,11 @@ export class PlayerController {
       this.#subtitleOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, subtitleTrackId: trackId };
       this.#engine?.showSubtitle(delivery === "stream" || delivery === "file" ? trackId : undefined);
-      this.#beat();
+      this.#beat(undefined, { saveForSeries: ["subtitle"] });
       this.#followPictureInPicture();
       return Promise.resolve();
     }
-    return this.#onThisVersion({ subtitleTrackId: trackId });
+    return this.#onThisVersion({ subtitleTrackId: trackId }, ["subtitle"]);
   }
 
   /**
@@ -262,13 +271,16 @@ export class PlayerController {
       this.#audioOverride = trackId;
       if (this.#request) this.#request = { ...this.#request, audioTrackId: trackId };
       this.#engine?.selectAudio?.(trackId);
-      this.#beat();
+      this.#beat(undefined, { saveForSeries: ["audio"] });
       return Promise.resolve();
     }
-    return this.#onThisVersion({
-      audioTrackId: trackId,
-      subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
-    });
+    return this.#onThisVersion(
+      {
+        audioTrackId: trackId,
+        subtitleTrackId: this.#subtitleShowing()?.trackId ?? subtitlesOff,
+      },
+      ["audio"],
+    );
   }
 
   /** Tries the last request again after a failure, from where it stopped. */
@@ -364,7 +376,10 @@ export class PlayerController {
     const suspended = this.#suspended;
     this.#suspended = undefined;
     if (!suspended || !this.#request || this.#play) return;
-    void this.play({ ...this.#request, positionMs: this.positionMs() }, { paused: suspended.paused });
+    void this.play(
+      { ...this.#request, positionMs: this.positionMs() },
+      { paused: suspended.paused, saveForSeries: [] },
+    );
   }
 
   /** Stops the play and releases everything. */
@@ -389,7 +404,7 @@ export class PlayerController {
    * a stop. The engine is already released, so the position is the one
    * taken as the failure happened.
    */
-  #endFailed(failure: EngineFailure, positionMs: number): void {
+  #endFailed(failure: EngineFailure, positionMs: number, code: string): void {
     const play = this.#play;
     if (play) {
       stopPlay(play.id, positionMs, { failure: { code: failure.code, detail: failure.detail.slice(0, 1000) } }).catch(
@@ -398,6 +413,7 @@ export class PlayerController {
     }
     this.#play = undefined;
     ++this.#generation;
+    this.#dispatch({ type: "fail", failure: { kind: "problem", code }, detail: failure.detail });
   }
 
   /** Releases the engine and the heartbeat timer, keeping the play. */
@@ -421,12 +437,16 @@ export class PlayerController {
   }
 
   async #load(play: PlayStarted, generation: number): Promise<void> {
-    this.#subtitleOverride = undefined;
-    this.#audioOverride = undefined;
+    if (play.id !== this.#play?.id) {
+      this.#subtitleOverride = undefined;
+      this.#audioOverride = undefined;
+    }
     this.#ready = false;
     this.#play = play;
     this.#lastPositionMs = play.startMs;
     this.#dispatch({ type: "started", play });
+    if (this.#audioOverride) this.#dispatch({ type: "audioTrack", trackId: this.#audioOverride });
+    if (this.#subtitleOverride) this.#dispatch({ type: "subtitleTrack", trackId: this.#subtitleOverride });
     const current = () => generation === this.#generation;
     // The engine can signal readiness before attachEngine returns or afterwards.
     const startWhenReady = () => {
@@ -446,6 +466,7 @@ export class PlayerController {
     const engine = await attachEngine(this.#media, play, {
       onReady: () => {
         if (!current()) return;
+        this.#reconnecting = false;
         this.#ready = true;
         startWhenReady();
       },
@@ -484,7 +505,7 @@ export class PlayerController {
         this.#onEnded();
       },
       onFailure: (failure) => {
-        if (current()) void this.#fallBack(failure);
+        if (current()) void this.#recover(failure);
       },
     });
     if (!current()) {
@@ -523,31 +544,32 @@ export class PlayerController {
     if (needed) void this.#onThisVersion({ subtitleTrackId: this.#subtitleShowing()?.trackId });
   }
 
-  /**
-   * Handles a media failure. The server ends the play and retries it as a
-   * transcode from the same position, first on an accelerator and then on
-   * the CPU, until it has nothing left to try or the play has fallen back
-   * maxFallbacks times. Then the player shows the error. A book's player has
-   * no transcode to try, so it shows that the book can't play.
-   */
-  async #fallBack(failure: EngineFailure): Promise<void> {
+  /** Reconnect to the same play for a lost connection. Only media failures need a new delivery. */
+  async #recover(failure: EngineFailure): Promise<void> {
     const play = this.#play;
     if (!play) return;
     const positionMs = Math.round(this.positionMs());
-    this.#release();
+    const paused = this.#startPaused || (this.#ready && !!this.#engine?.paused());
     const generation = ++this.#generation;
-    const retry = this.#canFallBack && this.#fallbacks < maxFallbacks;
-    if (retry) this.#fallbacks++;
-    if (retry) this.#dispatch({ type: "fallback", detail: failure.detail });
+    this.#release();
+    this.#startPaused = paused;
     try {
-      if (!retry) {
-        this.#endFailed(failure, positionMs);
-        const code = this.#canFallBack ? "noFallback" : "notPlayable";
-        this.#dispatch({ type: "fail", failure: { kind: "problem", code }, detail: failure.detail });
-        return;
+      if (failure.code === "networkError") {
+        this.#dispatch({ type: "waiting" });
+        await sendPlayHeartbeat(play.id, { positionMs, state: paused ? "paused" : "buffering" });
+        if (generation !== this.#generation) return;
+        if (this.#reconnecting || failure.networkRetriesExhausted) {
+          return this.#endFailed(failure, positionMs, "network");
+        }
+        this.#reconnecting = true;
+        return await this.#load({ ...play, startMs: positionMs }, generation);
       }
-
-      const next = await fallbackPlay(play.id, {
+      if (!this.#canFallBack || this.#fallbacks >= maxFallbacks) {
+        return this.#endFailed(failure, positionMs, this.#canFallBack ? "noFallback" : "notPlayable");
+      }
+      this.#fallbacks++;
+      this.#dispatch({ type: "fallback", detail: failure.detail });
+      const next = await retryPlayWithTranscoding(play.id, {
         positionMs,
         code: failure.code,
         detail: failure.detail.slice(0, 1000),
@@ -561,8 +583,7 @@ export class PlayerController {
       if (generation !== this.#generation) return;
       if (isGone(error)) {
         // The server restarted and forgot the play, so start a new one.
-        this.#play = undefined;
-        void this.#restart({ positionMs });
+        this.#restartExpired(play, positionMs, this.#startPaused);
         return;
       }
       this.#end();
@@ -570,11 +591,18 @@ export class PlayerController {
     }
   }
 
-  #beat(state?: PlayUpdate["state"], extra: Partial<PlayUpdate> = {}): void {
+  #restartExpired(play: PlayStarted, positionMs: number, paused: boolean): void {
+    this.#play = undefined;
+    if (this.#request) {
+      void this.play({ ...this.#request, versionId: play.versionId, positionMs }, { paused, saveForSeries: [] });
+    }
+  }
+
+  #beat(state?: PlayHeartbeat["state"], extra: Partial<PlayHeartbeat> = {}): void {
     const play = this.#play;
     if (!play || !this.#engine) return;
     const bandwidthBps = this.#engine.bandwidthBps();
-    const body: PlayUpdate = {
+    const body: PlayHeartbeat = {
       positionMs: Math.round(this.positionMs()),
       state: state ?? (this.#engine.paused() ? "paused" : this.#waiting ? "buffering" : "playing"),
       bandwidthBps,
@@ -582,11 +610,11 @@ export class PlayerController {
       audioTrackId: this.#audioOverride,
       ...extra,
     };
-    updatePlay(play.id, body).catch((error: unknown) => {
+    const generation = this.#generation;
+    sendPlayHeartbeat(play.id, body).catch((error: unknown) => {
       // An unknown play means the server restarted, so start again at the saved position.
-      if (isGone(error) && play === this.#play) {
-        this.#play = undefined;
-        void this.#restart({ positionMs: body.positionMs });
+      if (isGone(error) && generation === this.#generation) {
+        this.#restartExpired(play, body.positionMs, body.state === "paused");
       }
     });
   }

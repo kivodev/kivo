@@ -103,24 +103,18 @@ func (h *downloadHandlers) EstimateDownloads(ctx context.Context, req gen.Estima
 	return gen.EstimateDownloads200JSONResponse(out), nil
 }
 
-func (h *downloadHandlers) CheckDownloads(ctx context.Context, req gen.CheckDownloadsRequestObject) (gen.CheckDownloadsResponseObject, error) {
+func (h *downloadHandlers) CheckOfflineCopies(_ context.Context, req gen.CheckOfflineCopiesRequestObject) (gen.CheckOfflineCopiesResponseObject, error) {
 	b := req.Body
 	if len(b.Items) > maxDownloadCheck {
 		return nil, invalid("at most 1000 downloads a check", field("/items", "tooLarge"))
 	}
-	kept := make([]downloads.KeptVersion, len(b.Items))
+	// Older clients delete local files on a negative answer. They may keep
+	// every copy they have. Serving more bytes still requires access.
+	out := gen.DownloadCheckResult{Items: make([]gen.OfflineCopyAvailability, len(b.Items))}
 	for i, d := range b.Items {
-		kept[i] = downloads.KeptVersion{Work: d.WorkID, Version: d.VersionID}
+		out.Items[i] = gen.OfflineCopyAvailability{WorkID: d.WorkID, VersionID: d.VersionID, Available: true}
 	}
-	available, err := h.downloads.Available(ctx, callerOf(ctx).viewer, kept)
-	if err != nil {
-		return nil, err
-	}
-	out := gen.DownloadCheckResult{Items: make([]gen.DownloadAvailability, len(b.Items))}
-	for i, d := range b.Items {
-		out.Items[i] = gen.DownloadAvailability{WorkID: d.WorkID, VersionID: d.VersionID, Available: available[i]}
-	}
-	return gen.CheckDownloads200JSONResponse(out), nil
+	return gen.CheckOfflineCopies200JSONResponse(out), nil
 }
 
 func download(d downloads.Status) gen.Download {

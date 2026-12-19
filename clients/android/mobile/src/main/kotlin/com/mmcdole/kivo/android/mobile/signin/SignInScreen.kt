@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,8 +31,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -77,10 +81,11 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
 import com.mmcdole.kivo.android.AppGraph
 import com.mmcdole.kivo.android.mobile.R
-import com.mmcdole.kivo.android.platform.R as PlatformR
+import com.mmcdole.kivo.android.mobile.downloads.RemoveDownloadsDialog
 import com.mmcdole.kivo.android.mobile.theme.space
 import com.mmcdole.kivo.android.mobile.ui.Incompatible
 import com.mmcdole.kivo.android.mobile.ui.sentence
+import com.mmcdole.kivo.android.platform.R as PlatformR
 import watch.kivo.player.core.server.SavedServer
 
 /** Whether the system asks before the app reaches the local network: Android 17 and later. */
@@ -120,6 +125,30 @@ private fun SignInContent(state: SignInUiState, model: SignInViewModel) {
                 navigationIcon = {
                     if (step != SignInStep.Find) {
                         IconButton(onClick = { model.back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.mobile_back)) }
+                    }
+                },
+                actions = {
+                    val storage = state.storage
+                    if (step == SignInStep.Find && storage != null && (storage.hasDownloads || storage.hasOtherDownloads)) {
+                        var menu by remember { mutableStateOf(false) }
+                        var confirm by rememberSaveable { mutableStateOf(false) }
+                        Box {
+                            IconButton(onClick = { menu = true }, enabled = !state.busy) {
+                                Icon(Icons.Default.MoreVert, stringResource(R.string.mobile_more))
+                            }
+                            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                DropdownMenuItem(text = { Text(stringResource(R.string.mobile_clear_device)) }, onClick = {
+                                    menu = false
+                                    confirm = true
+                                })
+                            }
+                        }
+                        if (confirm) {
+                            RemoveDownloadsDialog(storage, deviceWide = true, onDismiss = { confirm = false }) {
+                                confirm = false
+                                model.clearDownloads()
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),

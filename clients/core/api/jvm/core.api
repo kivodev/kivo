@@ -182,6 +182,7 @@ public final class watch/kivo/player/core/books/BookProgress {
 	public final fun getPositionMs ()J
 	public final fun getRemainingMs ()J
 	public fun hashCode ()I
+	public final fun listeningTimeMs (D)J
 	public fun toString ()Ljava/lang/String;
 }
 
@@ -212,6 +213,19 @@ public final class watch/kivo/player/core/books/SleepChoice$Minutes : watch/kivo
 }
 
 public abstract class watch/kivo/player/core/books/SleepState {
+}
+
+public final class watch/kivo/player/core/books/SleepState$Expired : watch/kivo/player/core/books/SleepState {
+	public fun <init> (Lwatch/kivo/player/core/books/SleepChoice;J)V
+	public final fun component1 ()Lwatch/kivo/player/core/books/SleepChoice;
+	public final fun component2 ()J
+	public final fun copy (Lwatch/kivo/player/core/books/SleepChoice;J)Lwatch/kivo/player/core/books/SleepState$Expired;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/books/SleepState$Expired;Lwatch/kivo/player/core/books/SleepChoice;JILjava/lang/Object;)Lwatch/kivo/player/core/books/SleepState$Expired;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChoice ()Lwatch/kivo/player/core/books/SleepChoice;
+	public final fun getRemainingMs ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class watch/kivo/player/core/books/SleepState$Off : watch/kivo/player/core/books/SleepState {
@@ -489,9 +503,9 @@ public final class watch/kivo/player/core/cast/CastStatus {
 	public static synthetic fun copy$default (Lwatch/kivo/player/core/cast/CastStatus;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lwatch/kivo/player/api/models/QualityRequest;Ljava/lang/Long;Lwatch/kivo/player/api/models/DialogueBoost;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Boolean;Lwatch/kivo/player/core/player/UpNext;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lwatch/kivo/player/core/cast/CastStatus;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAudioTrackId ()Ljava/lang/String;
+	public final fun getBitrateLimitBps ()Ljava/lang/Long;
 	public final fun getDialogueBoost ()Lwatch/kivo/player/api/models/DialogueBoost;
 	public final fun getError ()Ljava/lang/String;
-	public final fun getLimitBps ()Ljava/lang/Long;
 	public final fun getLocal ()Ljava/lang/Boolean;
 	public final fun getMessage ()Ljava/lang/String;
 	public final fun getNextWorkId ()Ljava/lang/String;
@@ -1384,13 +1398,21 @@ public final class watch/kivo/player/core/downloads/DownloadStatus$Waiting : wat
 }
 
 public final class watch/kivo/player/core/downloads/DownloadStorage {
-	public fun <init> (JJ)V
+	public fun <init> (JJJZZ)V
+	public synthetic fun <init> (JJJZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()J
 	public final fun component2 ()J
-	public final fun copy (JJ)Lwatch/kivo/player/core/downloads/DownloadStorage;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/downloads/DownloadStorage;JJILjava/lang/Object;)Lwatch/kivo/player/core/downloads/DownloadStorage;
+	public final fun component3 ()J
+	public final fun component4 ()Z
+	public final fun component5 ()Z
+	public final fun copy (JJJZZ)Lwatch/kivo/player/core/downloads/DownloadStorage;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/downloads/DownloadStorage;JJJZZILjava/lang/Object;)Lwatch/kivo/player/core/downloads/DownloadStorage;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getFreeBytes ()J
+	public final fun getHasDownloads ()Z
+	public final fun getHasOtherDownloads ()Z
+	public final fun getOtherBytes ()J
+	public final fun getTotalBytes ()J
 	public final fun getUsedBytes ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -2334,8 +2356,10 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public fun <init> (Lwatch/kivo/player/core/session/Device;Lio/ktor/client/engine/HttpClientEngine;)V
 	public fun <init> (Lwatch/kivo/player/core/session/Device;Lio/ktor/client/engine/HttpClientEngine;Lkotlin/coroutines/CoroutineContext;)V
 	public final fun changeServer ()V
+	public final fun clearDeviceDownloads (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun compatibility (Lwatch/kivo/player/api/models/ServerInfo;)Lwatch/kivo/player/core/server/Compatibility;
 	public final fun confirmDiscovered (Ljava/lang/String;Ljava/util/List;IZLjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun downloadStorage (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getServers ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getSettings ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getState ()Lkotlinx/coroutines/flow/StateFlow;
@@ -2357,7 +2381,7 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public final fun signedIn (Lwatch/kivo/player/core/session/KivoSession;)V
 	public final fun start ()V
 	public final fun transferChanged (Lwatch/kivo/player/core/downloads/TransferEvent;)V
-	public final fun updateSettings (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun updateDeviceSettings (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class watch/kivo/player/core/session/KivoSession {
@@ -2434,6 +2458,8 @@ public final class watch/kivo/player/core/session/LibrarySearch {
 	public final fun getStates ()Lkotlinx/coroutines/flow/Flow;
 	public final fun retry ()V
 	public final fun setQuery (Ljava/lang/String;)V
+	public final fun showAll (Lwatch/kivo/player/core/session/SearchCategory;)V
+	public final fun showPreview ()V
 }
 
 public abstract interface class watch/kivo/player/core/session/LinkProgress {
@@ -2600,8 +2626,10 @@ public final class watch/kivo/player/core/session/SearchAnswer {
 
 public final class watch/kivo/player/core/session/SearchCategory : java/lang/Enum {
 	public static final field Books Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field Collections Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Episodes Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Movies Lwatch/kivo/player/core/session/SearchCategory;
+	public static final field People Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Shows Lwatch/kivo/player/core/session/SearchCategory;
 	public static final field Videos Lwatch/kivo/player/core/session/SearchCategory;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -2611,19 +2639,24 @@ public final class watch/kivo/player/core/session/SearchCategory : java/lang/Enu
 
 public final class watch/kivo/player/core/session/SearchRow {
 	public final fun getCategory ()Lwatch/kivo/player/core/session/SearchCategory;
+	public final fun getCollections ()Ljava/util/List;
+	public final fun getHasMore ()Z
+	public final fun getPeople ()Ljava/util/List;
 	public final fun getWorks ()Ljava/util/List;
 }
 
 public final class watch/kivo/player/core/session/SearchState {
-	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;)V
+	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Lwatch/kivo/player/core/session/SearchAnswer;
 	public final fun component3 ()Z
-	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;Z)Lwatch/kivo/player/core/session/SearchState;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SearchState;Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZILjava/lang/Object;)Lwatch/kivo/player/core/session/SearchState;
+	public final fun component4 ()Lwatch/kivo/player/core/session/SearchCategory;
+	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;)Lwatch/kivo/player/core/session/SearchState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/SearchState;Ljava/lang/String;Lwatch/kivo/player/core/session/SearchAnswer;ZLwatch/kivo/player/core/session/SearchCategory;ILjava/lang/Object;)Lwatch/kivo/player/core/session/SearchState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAnswer ()Lwatch/kivo/player/core/session/SearchAnswer;
+	public final fun getCategory ()Lwatch/kivo/player/core/session/SearchCategory;
 	public final fun getQuery ()Ljava/lang/String;
 	public final fun getSearching ()Z
 	public fun hashCode ()I
@@ -2650,7 +2683,7 @@ public final class watch/kivo/player/core/session/SessionAccount {
 	public final fun sessions (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setAudioLanguage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setAutoplayNext (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun setLibraries (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setLibraryLayout (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setRememberTracks (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setSubtitleLanguage (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setSubtitleMode (Lwatch/kivo/player/api/models/SubtitleMode;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2669,16 +2702,15 @@ public final class watch/kivo/player/core/session/SessionCast {
 public final class watch/kivo/player/core/session/SessionDownloads {
 	public final fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun delete (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun deletionsSeen ()V
 	public final fun download (Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun download$default (Lwatch/kivo/player/core/session/SessionDownloads;Lwatch/kivo/player/core/player/PlayChoice;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public final fun downloadEpisodes (Lwatch/kivo/player/core/session/EpisodePlan;Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun episodePlan (Ljava/util/List;)Lkotlinx/coroutines/flow/Flow;
 	public final fun estimates (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getAsking ()Lkotlinx/coroutines/flow/Flow;
-	public final fun getDeleted ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getItems ()Lkotlinx/coroutines/flow/Flow;
 	public final fun pause (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun removeAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun resume (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun retry (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun startReady (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2765,8 +2797,8 @@ public final class watch/kivo/player/core/session/SessionState {
 }
 
 public final class watch/kivo/player/core/session/SessionWorkActions {
+	public final fun dismissResumeItem (Ljava/lang/String;)V
 	public final fun getProblems ()Lkotlinx/coroutines/flow/SharedFlow;
-	public final fun removeFromContinue (Ljava/lang/String;)V
 	public final fun setOnList (Ljava/lang/String;Ljava/lang/String;Z)V
 	public final fun setPlayed (Ljava/lang/String;Z)V
 }

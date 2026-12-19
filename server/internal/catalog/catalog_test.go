@@ -494,6 +494,11 @@ func TestUpdateMetadataRespectsLocks(t *testing.T) {
 			catalog.FieldTitle, catalog.FieldGenres)
 	})
 	b.Write(func(ctx context.Context, tx *store.Tx) error {
+		_, err := tx.ExecContext(ctx, `CREATE TEMP TRIGGER preserve_locks BEFORE UPDATE OF locked_fields ON work
+			BEGIN SELECT RAISE(ABORT, 'refresh rewrote admin locks'); END`)
+		if err != nil {
+			return err
+		}
 		return b.Catalog.UpdateMetadata(ctx, tx, m.Work, catalog.WorkMetadata{
 			Title: "Dune", Year: 2021, Overview: "Spice.", Genres: []string{"Science Fiction"},
 			Credits: []catalog.Credit{{Name: "Timothée Chalamet", Role: "actor", Character: "Paul"}},
@@ -633,6 +638,15 @@ func TestLockedSortTitle(t *testing.T) {
 	b.Write(func(ctx context.Context, tx *store.Tx) error {
 		return b.Catalog.EditMetadata(ctx, tx, m.Work, catalog.WorkMetadata{SortTitle: "Amigos"}, catalog.FieldSortTitle)
 	})
+	b.Write(func(ctx context.Context, tx *store.Tx) error {
+		return b.Catalog.Batch(ctx, tx, func(batch *catalog.Batch) error {
+			x := catalog.ExternalID{Provider: "tmdb", Kind: "movie", ID: "8388"}
+			return batch.Describe(ctx, m.Work, x, "Three Amigos!", 1986, true)
+		})
+	})
+	if w, err := b.Catalog.Work(ctx, m.Work); err != nil || w.Title != "Three Amigos!" || w.SortTitle != "Amigos" {
+		t.Fatalf("after rematching: %+v, %v", w, err)
+	}
 	b.Write(func(ctx context.Context, tx *store.Tx) error {
 		return b.Catalog.UpdateMetadata(ctx, tx, m.Work, catalog.WorkMetadata{Title: "¡Three Amigos!"})
 	})
@@ -970,6 +984,7 @@ func TestBatchLibraries(t *testing.T) {
 	for e := 1; e <= 5; e++ {
 		eps = append(eps, b.Episode(folder, series, 1, e))
 	}
+	checkSingleRebuild(t, b)
 	var to id.ID
 	b.Write(func(ctx context.Context, tx *store.Tx) error {
 		return b.Catalog.Batch(ctx, tx, func(cb *catalog.Batch) error {
@@ -1007,6 +1022,19 @@ func TestBatchLibraries(t *testing.T) {
 	if err := b.DB.Reader().QueryRow(`SELECT count(*) FROM work_library wl JOIN work w ON w.id = wl.work_id WHERE w.kind = 'season' AND w.number = 1`).Scan(&emptied); err != nil || emptied != 0 {
 		t.Fatalf("emptied season still in %d libraries (%v)", emptied, err)
 	}
+}
+
+// checkSingleRebuild rejects a second work_library insert for the same work.
+func checkSingleRebuild(t *testing.T, b *catalogtest.Builder) {
+	t.Helper()
+	b.Write(func(ctx context.Context, tx *store.Tx) error {
+		if _, err := tx.ExecContext(ctx, `CREATE TEMP TABLE rebuilt (work_id BLOB PRIMARY KEY)`); err != nil {
+			return err
+		}
+		_, err := tx.ExecContext(ctx, `CREATE TEMP TRIGGER track_rebuild AFTER INSERT ON work_library
+			BEGIN INSERT INTO rebuilt VALUES (NEW.work_id); END`)
+		return err
+	})
 }
 
 // libraryChanged is published for a library when it's created, edited or

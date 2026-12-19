@@ -11,12 +11,12 @@ import SwiftUI
 /// nothing was known.
 struct DetailView: View {
     let kind: WorkKind?
-    @State private var model: WorkPageModel
+    @StateObject private var model: WorkPageModel
     @Environment(ServerModel.self) private var server
 
     init(route: WorkRoute, server: ServerModel) {
         kind = route.kind
-        _model = State(initialValue: WorkPageModel(route: route, session: server.session))
+        _model = StateObject(wrappedValue: WorkPageModel(route: route, session: server.session))
     }
 
     var body: some View {

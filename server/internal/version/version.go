@@ -8,7 +8,7 @@ import (
 )
 
 // latest is the latest release, which release-please raises as it tags one.
-const latest = "0.5.1" // x-release-please-version
+const latest = "0.6.2" // x-release-please-version
 
 // Of returns the version a build reports. set is the version a release
 // build is given, reported as it is. Without one it's the patch after the
@@ -111,4 +111,4 @@ func number(s string) (int, bool) {
 // call a server that no longer answers as it expects. Raise it in the
 // change that ends support for older apps, to the oldest release that
 // still works.
-const MinApp = "0.3.0"
+const MinApp = "0.6.0"

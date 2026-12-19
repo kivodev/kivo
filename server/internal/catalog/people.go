@@ -21,87 +21,94 @@ import (
 // deleted.
 //
 // Either way, each of the person's books counts as edited, so its authors
-// or narrators are locked and a rescan keeps the change. The person's works
-// are rewritten a batch at a time, and each batch is safe to repeat. A
-// rename interrupted by a restart is finished by asking again.
+// or narrators are locked and a rescan keeps the change. The name, credits,
+// locks and indexes commit together.
 func (c *Catalog) RenamePerson(ctx context.Context, person id.ID, name string) (id.ID, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
 		return id.ID{}, invalidField("/name", "required", "a name is required")
 	}
-	p, err := c.q.GetPerson(ctx, person)
-	if err != nil {
-		return id.ID{}, notFound(err)
-	}
-	works, err := c.q.PersonWorks(ctx, person)
-	if err != nil {
-		return id.ID{}, err
-	}
-	if p.Name == name {
-		return person, nil
-	}
-	into, err := c.q.PersonByName(ctx, dbq.PersonByNameParams{Name: name, Other: person})
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		into = person
-	case err != nil:
-		return id.ID{}, err
-	}
-	rename := func(ctx context.Context, tx *store.Tx) error {
-		if into != person {
+	result := person
+	err := c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
+		q := dbq.New(tx)
+		p, err := q.GetPerson(ctx, person)
+		if err != nil {
+			return notFound(err)
+		}
+		if p.Name == name {
 			return nil
 		}
-		return reindexPerson(ctx, tx, person, func() error {
-			return dbq.New(tx).RenamePerson(ctx, dbq.RenamePersonParams{ID: person, Name: name, SortName: SortTitle(name)})
-		})
-	}
-	err = store.Batches(ctx, c.db, works, func(ctx context.Context, tx *store.Tx, batch []dbq.PersonWorksRow) error {
-		q := dbq.New(tx)
-		if err := rename(ctx, tx); err != nil {
+		works, err := q.PersonWorks(ctx, person)
+		if err != nil {
 			return err
 		}
-		for _, w := range batch {
-			if into != person {
-				if err := moveCredits(ctx, q, w.WorkID, w.Role, person, into); err != nil {
-					return err
-				}
-			}
-			if field := roleField(w.Role); WorkKind(w.Kind) == KindBook && field != "" {
-				if err := lockField(ctx, q, w.WorkID, field); err != nil {
-					return err
-				}
-			}
-			if err := reindex(ctx, tx, w.WorkID); err != nil {
-				return err
-			}
-			if err := c.rebuildWork(ctx, tx, w.WorkID); err != nil { // work_library holds the author sort key
-				return err
-			}
+		into, err := q.PersonByName(ctx, dbq.PersonByNameParams{Name: name, Other: person})
+		switch {
+		case errors.Is(err, sql.ErrNoRows):
+			err = reindexPerson(ctx, tx, person, func() error {
+				return q.RenamePerson(ctx, dbq.RenamePersonParams{ID: person, Name: name, SortName: SortTitle(name)})
+			})
+		case err == nil:
+			result = into
+			err = c.mergePerson(ctx, tx, person, into)
 		}
-		return nil
+		if err != nil {
+			return err
+		}
+		return c.refreshCredits(ctx, tx, works)
 	})
 	if err != nil {
 		return id.ID{}, err
 	}
-	err = c.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		q := dbq.New(tx)
-		if into == person {
-			return rename(ctx, tx) // renames a person with no credits
-		}
-		if err := q.MovePersonExternalIDs(ctx, dbq.MovePersonExternalIDsParams{Into: into, From: person}); err != nil {
+	return result, nil
+}
+
+func (c *Catalog) mergePerson(ctx context.Context, tx *store.Tx, from, into id.ID) error {
+	q := dbq.New(tx)
+	if err := q.DropDuplicateCredits(ctx, dbq.DropDuplicateCreditsParams{From: from, Into: into}); err != nil {
+		return err
+	}
+	if err := q.MoveCredits(ctx, dbq.MoveCreditsParams{Source: from, Into: into}); err != nil {
+		return err
+	}
+	if err := q.MovePersonExternalIDs(ctx, dbq.MovePersonExternalIDsParams{Into: into, Source: from}); err != nil {
+		return err
+	}
+	if c.personMerged != nil {
+		if err := c.personMerged(ctx, tx, from, into); err != nil {
 			return err
 		}
-		if c.personMerged != nil {
-			if err := c.personMerged(ctx, tx, person, into); err != nil {
+	}
+	return reindexPerson(ctx, tx, from, func() error { return q.DeletePerson(ctx, from) })
+}
+
+// PersonWorks groups credits by work. Lock each edited book role and
+// update search once per work. Only authors can change the browse order.
+func (c *Catalog) refreshCredits(ctx context.Context, tx *store.Tx, works []dbq.PersonWorksRow) error {
+	q := dbq.New(tx)
+	var authored []id.ID
+	for i, w := range works {
+		if w.Role == RoleAuthor {
+			authored = append(authored, w.WorkID)
+		}
+		if field := roleField(w.Role); WorkKind(w.Kind) == KindBook && field != "" {
+			if err := lockField(ctx, q, w.WorkID, field); err != nil {
 				return err
 			}
 		}
-		return reindexPerson(ctx, tx, person, func() error { return q.DeletePerson(ctx, person) })
-	})
-	if err != nil {
-		return id.ID{}, err
+		if i > 0 && works[i-1].WorkID == w.WorkID {
+			continue
+		}
+		if err := reindexSearch(ctx, tx, w.WorkID); err != nil {
+			return err
+		}
 	}
-	return into, nil
+	libs, err := q.RefreshCreatorSort(ctx, id.Set(authored...))
+	if err != nil {
+		return err
+	}
+	c.tell(tx, libs)
+	return nil
 }
 
 // PersonOf returns the person an external ID names. It returns ErrNotFound
@@ -127,30 +134,6 @@ func (c *Catalog) DescribePerson(ctx context.Context, tx *store.Tx, x ExternalID
 		return id.ID{}, err
 	}
 	return person, nil
-}
-
-// moveCredits moves a work's credits of one role from one person to
-// another. A credit the other person already has is dropped instead.
-func moveCredits(ctx context.Context, q *dbq.Queries, work id.ID, role string, from, into id.ID) error {
-	ords, err := q.PersonRoleCredits(ctx, dbq.PersonRoleCreditsParams{WorkID: work, Role: role, PersonID: from})
-	if err != nil {
-		return err
-	}
-	for _, ord := range ords {
-		has, err := q.CreditedAs(ctx, dbq.CreditedAsParams{WorkID: work, Role: role, PersonID: into})
-		if err != nil {
-			return err
-		}
-		if has != 0 {
-			err = q.DeleteCredit(ctx, dbq.DeleteCreditParams{WorkID: work, Role: role, Ord: ord})
-		} else {
-			err = q.MoveCredit(ctx, dbq.MoveCreditParams{WorkID: work, Role: role, Ord: ord, PersonID: into})
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // roleField returns the book field that holds credits of a role, or "".

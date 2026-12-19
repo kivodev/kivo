@@ -80,14 +80,18 @@ func styledSubtitles(t *testing.T, c *client, boot config.Bootstrap, work string
 			ID      string
 			Running bool
 		}
-		var tasks struct{ Scheduled, OnDemand []row }
+		type request struct{ TaskID string }
+		var tasks struct {
+			Scheduled []row
+			OnDemand  []request
+		}
 		c.call("GET", "/api/v1/tasks", nil, http.StatusOK, &tasks)
-		extraction := func(t row) bool { return t.ID == "extract-subtitles" }
-		i := slices.IndexFunc(tasks.Scheduled, extraction)
+		const extraction = "extract-subtitles"
+		i := slices.IndexFunc(tasks.Scheduled, func(t row) bool { return t.ID == extraction })
 		if i < 0 {
 			t.Fatalf("no extract-subtitles task: %+v", tasks.Scheduled)
 		}
-		if !tasks.Scheduled[i].Running && !slices.ContainsFunc(tasks.OnDemand, extraction) {
+		if !tasks.Scheduled[i].Running && !slices.ContainsFunc(tasks.OnDemand, func(r request) bool { return r.TaskID == extraction }) {
 			break
 		}
 		if time.Now().After(deadline) {
@@ -208,7 +212,7 @@ func styledSubtitles(t *testing.T, c *client, boot config.Bootstrap, work string
 
 	// For a client that doesn't draw ASS, the track is burned in from the
 	// prepared file and its font.
-	phone := capsFor([]string{}, true, h264("Baseline"), []string{"aac"}, "webvtt")
+	phone := capsFor([]string{}, true, h264("Main"), []string{"aac"}, "webvtt")
 	s = start(phone)
 	if method, _ := s.subtitle(); method != "burn" || s.summary() != "transcode" {
 		t.Fatalf("burned in: %+v", s.Tracks)

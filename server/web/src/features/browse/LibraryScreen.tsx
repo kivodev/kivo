@@ -47,7 +47,7 @@ import { WorkCard } from "./WorkCard";
 const libraryRoute = getRouteApi("/authed/libraries/$libraryId");
 
 function unreachable(library: Library): boolean {
-  return library.scan?.state === "unreachable" || (library.folders ?? []).some((f) => !f.reachable);
+  return (library.folders ?? []).some((f) => !f.reachable);
 }
 
 /** The library's screen: its view once the library is read. */
@@ -129,10 +129,10 @@ function LibraryView({ library }: { library: Library }) {
   // The count and the grid wait for the first page and for whether the
   // sections above show.
   const ready = first !== undefined && sectionsSettled;
-  // The library's sections, as chips. An audiobooks library has Books,
+  // The library's sections. An audiobooks library has Books,
   // Authors and Series. A movies or shows library that has collections has
   // Collections beside the works. A library with only one section shows
-  // no chips.
+  // no tabs.
   const hasCollections = tab === "collections" || (collectionsTab && (collectionsRead.data?.total ?? 0) > 0);
   const sections = books
     ? ([
@@ -142,7 +142,7 @@ function LibraryView({ library }: { library: Library }) {
       ] as const)
     : hasCollections
       ? ([
-          ["library", library.kind === "shows" ? t`Shows` : t`Movies`],
+          ["library", t`Titles`],
           ["collections", t`Collections`],
         ] as const)
       : [];
@@ -171,7 +171,7 @@ function LibraryView({ library }: { library: Library }) {
                   onCancel={() => setSelected(undefined)}
                 />
               )}
-              {!listing && (
+              {isTv && !listing && (
                 <HeaderFocusable focusKey="filter" enabled={isTv && shown}>
                   <FilterPanel values={values} labels={labels} books={books} />
                 </HeaderFocusable>
@@ -216,7 +216,11 @@ function LibraryView({ library }: { library: Library }) {
                         setSelected(undefined);
                         set({ tab: section === "library" ? undefined : section });
                       }}
-                      className="inline-flex h-8 cursor-pointer items-center rounded-full bg-surface-raised px-4 touch-target text-sm font-semibold text-text-muted transition-colors hover:bg-surface-hover hover:text-text data-current:bg-accent data-current:text-on-accent"
+                      className={
+                        isTv
+                          ? "inline-flex h-8 items-center rounded-full bg-surface-raised px-4 text-sm font-semibold text-text-muted data-current:bg-accent data-current:text-on-accent"
+                          : "mr-3 inline-flex min-h-11 cursor-pointer items-center border-b-2 border-transparent text-sm font-semibold text-text-muted hover:text-text data-current:border-accent data-current:text-text"
+                      }
                     >
                       {label}
                     </AriaButton>
@@ -254,10 +258,16 @@ function LibraryView({ library }: { library: Library }) {
             // On TV the count and the sort are one focusable. Up from the grid
             // goes to the item nearest its column, and the sort alone, set to
             // the right of the count, would lose to the tabs above it.
-            <HeaderFocusable focusKey="sort" enabled={isTv && shown && !listing} face="inside" className="w-fit">
-              <div data-part="library-count" className="flex items-center gap-1.5 text-sm text-text-muted">
+            <HeaderFocusable
+              focusKey="sort"
+              enabled={isTv && shown && !listing}
+              face="inside"
+              className="w-full tv:w-fit"
+            >
+              <div data-part="library-count" className="flex flex-wrap items-center gap-1.5 text-sm text-text-muted">
+                {!isTv && !listing && <FilterPanel values={values} labels={labels} books={books} />}
                 {ready ? (
-                  <span>
+                  <span className={isTv || listing ? "" : "order-last ml-auto mr-9 phone:sr-only"}>
                     <CountNoun count={totalOf(first)} kind={library.kind} tab={search.tab} />
                   </span>
                 ) : (
@@ -265,7 +275,7 @@ function LibraryView({ library }: { library: Library }) {
                 )}
                 {!listing && (
                   <>
-                    <span aria-hidden="true">·</span>
+                    {isTv && <span aria-hidden="true">·</span>}
                     <SortMenu
                       options={sortOptions}
                       selected={sort}

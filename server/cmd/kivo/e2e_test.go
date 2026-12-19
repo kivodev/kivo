@@ -72,7 +72,7 @@ func TestEndToEnd(t *testing.T) {
 		var page struct {
 			Items []struct{ ID, Title string }
 		}
-		c.call("POST", "/api/v1/works/query", map[string]any{"query": map[string]any{"kinds": []string{"movie"}}, "library": lib.ID}, http.StatusOK, &page)
+		c.call("POST", "/api/v1/works/query", map[string]any{"query": map[string]any{"kinds": []string{"movie"}}, "libraryId": lib.ID}, http.StatusOK, &page)
 		for _, w := range page.Items {
 			works[w.Title] = w.ID
 		}
@@ -230,7 +230,7 @@ func TestEndToEnd(t *testing.T) {
 
 	// A client that can't play this H.264 as it is still gets it, encoded
 	// on the segment grid, both from the start and after a far seek.
-	transcode := capsFor([]string{}, true, h264("Baseline"), []string{"aac"}, "webvtt")
+	transcode := capsFor([]string{}, true, h264("Main"), []string{"aac"}, "webvtt")
 	var enc play
 	c.call("POST", "/api/v1/plays", map[string]any{"workId": works["Long Film"], "capabilities": transcode, "positionMs": 0}, http.StatusCreated, &enc)
 	if enc.Delivery != "stream" || enc.summary() != "transcode" {

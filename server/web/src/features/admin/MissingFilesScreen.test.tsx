@@ -37,7 +37,7 @@ describe("Missing files", () => {
   it("forgets a file after asking", async () => {
     const api = serveMockApi();
     const [file] = api.missingFiles;
-    onRequest("delete", "/files/{id}", () => {
+    onRequest("delete", "/missing-files/{id}", () => {
       api.missingFiles = [];
     });
     const { user } = renderApp(page);
@@ -46,13 +46,15 @@ describe("Missing files", () => {
     await user.click(within(confirm).getByRole("button", { name: "Forget" }));
     expect(await screen.findByRole("heading", { name: "No missing files" })).toBeInTheDocument();
     await waitFor(() =>
-      expect(sent("DELETE", "/files/{id}").map((r) => r.url.pathname)).toEqual([`/api/v1/files/${file?.id}`]),
+      expect(sent("DELETE", "/missing-files/{id}").map((r) => r.url.pathname)).toEqual([
+        `/api/v1/missing-files/${file?.id}`,
+      ]),
     );
   });
 
   it("forgets every missing file of the library after asking", async () => {
     const api = serveMockApi();
-    onRequest("delete", "/files", () => {
+    onRequest("delete", "/missing-files", () => {
       api.missingFiles = [];
     });
     const { user } = renderApp(page);
@@ -60,7 +62,7 @@ describe("Missing files", () => {
     const confirm = await screen.findByRole("alertdialog", { name: "Forget every missing file in Movies?" });
     await user.click(within(confirm).getByRole("button", { name: "Forget all" }));
     expect(await screen.findByRole("heading", { name: "No missing files" })).toBeInTheDocument();
-    const params = sent("DELETE", "/files")[0]?.url.searchParams;
-    expect([params?.get("status"), params?.get("libraryId")]).toEqual(["gone", mockIds.movies]);
+    const params = sent("DELETE", "/missing-files")[0]?.url.searchParams;
+    expect(params?.get("libraryId")).toBe(mockIds.movies);
   });
 });

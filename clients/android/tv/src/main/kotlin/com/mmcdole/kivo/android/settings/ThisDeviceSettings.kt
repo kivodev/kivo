@@ -59,7 +59,7 @@ class ThisDeviceViewModel(private val session: ServerSession) : ViewModel() {
         session.graph.screenSettings.values.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun update(transform: (DeviceSettings) -> DeviceSettings) {
-        viewModelScope.launch { session.graph.core.updateSettings(transform) }
+        viewModelScope.launch { session.graph.core.updateDeviceSettings(transform) }
     }
 
     fun updateScreen(change: suspend ScreenSettingsStore.() -> Unit) {
@@ -117,7 +117,6 @@ internal fun QualityPage(session: ServerSession) {
         val device = settings ?: return@SettingsPage
         val rungs = server.rungs
         val shown = rungs?.let { device.onLadder(it) } ?: device
-        item { ThisTvHeading() }
         item {
             val title = stringResource(R.string.home_quality)
             val choices = qualityChoices(rungs.orEmpty())
@@ -146,7 +145,6 @@ internal fun DisplayPage(session: ServerSession) {
 
     SettingsPage(SettingsGroup.Display, memory, initial = "frameRate".takeIf { settings != null }) {
         val screen = settings ?: return@SettingsPage
-        item { ThisTvHeading() }
         item {
             Toggle(stringResource(R.string.frame_rate_matching), screen.frameRateMatching, Modifier.focusKey(memory, "frameRate")) { on ->
                 model.updateScreen { setFrameRateMatching(on) }

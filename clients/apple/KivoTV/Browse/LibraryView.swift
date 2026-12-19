@@ -2,40 +2,34 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A library's grid under one row: its name, unless its tab names it, its
+/// A library's grid under one row: its name, its
 /// sections when it has collections, the count, "237 movies · A–Z", which
 /// opens Sort, and Filter at the right, which gets a dot while any filter
-/// is on. Then posters, or landscape cards for other videos, focus coming
-/// in on the first, and at the right the letters of the title sort, which
-/// jump the grid. The grid's pages load where it rests (GridModel),
-/// a new section, sort or filter showing from the top at once.
+/// is on. The grid remembers the last focused position across tab changes.
+/// A new section, sort or filter starts at the top. The letters at the
+/// right jump through the title sort.
 struct LibraryView: View {
     let library: Library
-    /// Whether it heads itself with its name: not in its own tab, which the sidebar names.
-    var titled = true
     @Environment(ServerModel.self) private var server
 
     var body: some View {
-        LibraryGrid(library: library, titled: titled, server: server)
+        LibraryGrid(library: library, server: server)
             .id(library.id)
     }
 }
 
 /// A library's grid as this device last left it.
 private struct LibraryGrid: View {
-    let titled: Bool
-    @State private var model: GridModel
+    @StateObject private var model: GridModel
     @Environment(\.kivoPalette) private var palette
     @Environment(\.artworkSource) private var artworkSource
     @State private var prefetcher = CardPrefetcher()
-    @FocusState private var focus: GridPlace?
-    /// Whether a card has had focus since the grid showed; until one has,
-    /// focus coming to the header goes on to the first card.
-    @State private var entered = false
+    private let navigation: Navigation
+    @FocusState private var focusedCard: Int?
 
-    init(library: Library, titled: Bool, server: ServerModel) {
-        self.titled = titled
-        _model = State(initialValue: GridModel(library: library, session: server.session))
+    init(library: Library, server: ServerModel) {
+        navigation = server.navigation
+        _model = StateObject(wrappedValue: GridModel(library: library, session: server.session))
     }
 
     /// Posters and squares across the grid, and landscape cards.
@@ -46,6 +40,11 @@ private struct LibraryGrid: View {
     /// Whether the grid is by name, which the letters go with.
     private var lettered: Bool {
         (model.state.tab != .titles || model.state.sort == .title) && model.paged.letters.count > 1
+    }
+
+    private var initialCard: Int {
+        let last = max(0, (model.paged.total ?? 0) - 1)
+        return min(navigation.libraryPositions[model.library.id] ?? 0, last)
     }
 
     var body: some View {
@@ -60,7 +59,11 @@ private struct LibraryGrid: View {
                 }
                 .scrollClipDisabled()
                 .onScrollTargetVisibilityChange(idType: Int.self) { shown($0) }
+                .onChange(of: model.paged.total != nil, initial: true) {
+                    if initialCard > 0 { scroller.scrollTo(initialCard, anchor: .center) }
+                }
                 .onChange(of: model.generation) {
+                    navigation.libraryPositions[model.library.id] = nil
                     prefetcher.stop()
                     scroller.scrollTo("top", anchor: .top)
                 }
@@ -71,14 +74,9 @@ private struct LibraryGrid: View {
                 }
             }
         }
-        .onChange(of: focus) { _, place in
-            switch place {
-            case .card: entered = true
-            case .header where !entered && (model.paged.total ?? 0) > 0:
-                // Once this move of focus has settled.
-                Task { focus = .card(0) }
-            default: break
-            }
+        .defaultFocus($focusedCard, initialCard)
+        .onChange(of: focusedCard) { _, index in
+            if let index { navigation.libraryPositions[model.library.id] = index }
         }
         .task { await model.run() }
         .environment(\.currentLibraryId, model.library.id)
@@ -88,28 +86,24 @@ private struct LibraryGrid: View {
 
     private var header: some View {
         HStack(alignment: .center, spacing: KivoTokens.spacing * 6) {
-            if titled {
-                Text(model.library.name)
-                    .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
-                    .foregroundStyle(palette.text)
-                    .lineLimit(1)
-            }
+            Text(model.library.name)
+                .kivoStyle(KivoTokens.TextSize.xl2, weight: KivoTokens.Weight.bold)
+                .foregroundStyle(palette.text)
+                .lineLimit(1)
+                .layoutPriority(-1)
             if model.state.tabsKnown, model.sections.count > 1 {
                 HStack(spacing: KivoTokens.spacing * 2) {
                     ForEach(model.sections) { section in
                         Button(section.label) { model.choose(tab: section.tab) }
                             .buttonStyle(TabStyle(current: section.id == model.state.tab.value))
-                            .focused($focus, equals: .header)
                     }
                 }
             }
             countLine
-                .focused($focus, equals: .header)
             Spacer(minLength: 0)
             // Once the grid is in, so that focus doesn't settle here before it can go to the first card.
             if model.state.tab == .titles, model.paged.total != nil {
                 LibraryFilterMenu(model: model)
-                    .focused($focus, equals: .header)
             }
         }
         .focusSection()
@@ -159,7 +153,8 @@ private struct LibraryGrid: View {
             } else {
                 LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
                     ForEach(0..<total, id: \.self) { index in
-                        GridCell(page: model.paged.page(containing: index), index: index, style: model.style, width: cardWidth, focus: $focus)
+                        GridCard(grid: model.paged, index: index, style: model.style)
+                            .focused($focusedCard, equals: index)
                             .id(index)
                     }
                 }
@@ -168,11 +163,11 @@ private struct LibraryGrid: View {
                 .focusSection()
                 .id(model.generation)
             }
-        } else if model.paged.failed?.isUnreachable == true {
-            UnreachableView()
         } else if let failed = model.paged.failed {
-            MessageView(String(localized: "Couldn't load this library."), sentence: failed.sentence)
-                .frame(maxWidth: .infinity)
+            PageFailure(title: String(localized: "Couldn't load this library."), problem: failed) {
+                Task { await model.paged.refresh() }
+            }
+            .frame(maxWidth: .infinity)
         } else {
             LazyVGrid(columns: grid, alignment: .leading, spacing: TVLayout.lineGap) {
                 ForEach(0..<columns * 2, id: \.self) { _ in
@@ -204,41 +199,6 @@ private struct LibraryGrid: View {
         let cards = CardPrefetcher.Cards(pixelWidth: cardWidth, source: artworkSource)
         let style = model.style
         prefetcher.show(first...last, of: total, cards: cards) { model.paged.item(at: $0)?.artwork(style) }
-    }
-}
-
-/// Where focus is on a library's screen: its header, or a card by its place in the grid.
-private enum GridPlace: Hashable {
-    case header
-    case card(Int)
-}
-
-/// A card of the grid, or its skeleton until its page arrives. It reads its
-/// own page alone, so a page arriving updates only that page's cards.
-private struct GridCell: View {
-    let page: PagedGrid.Page
-    let index: Int
-    let style: CardStyle
-    let width: CGFloat
-    let focus: FocusState<GridPlace?>.Binding
-    @Environment(\.openWork) private var openWork
-
-    var body: some View {
-        switch onEnum(of: page.item(at: index)) {
-        case .work(let item):
-            WorkLockup(work: item.work, style: style, width: width)
-                .focused(focus, equals: .card(index))
-        case .collection(let item):
-            Button {
-                openWork(WorkRoute(id: item.collection.id, page: .collection))
-            } label: {
-                GroupCard(item.collection, width: width)
-            }
-            .buttonStyle(.borderless)
-            .focused(focus, equals: .card(index))
-        case .author, .bookSeries, nil:
-            SkeletonCard(style: style, width: width)
-        }
     }
 }
 
@@ -312,7 +272,7 @@ private struct LibraryFilterMenu: View {
                     Text(model.label(played: status)).tag(status.map { GridFilter.Played(state: $0).key })
                 }
             } label: {
-                Text("Watch status")
+                Text(model.title(.watchStatus))
             }
             .pickerStyle(.inline)
             Section {

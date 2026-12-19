@@ -23,7 +23,7 @@ const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2] as const;
 
 type Props = {
   /** The play's version and the server's cap on it. */
-  play: Pick<PlayStarted, "versionId" | "limitBps">;
+  play: Pick<PlayStarted, "versionId" | "bitrateLimitBps">;
   version: Version | undefined;
   /** The work's versions. Version shows when there is more than one. */
   versions: readonly Version[];
@@ -246,11 +246,11 @@ const focusChosen = (menu: HTMLElement | null) => focusOn(menu, '[aria-checked="
  * because such a limit would change nothing. Options over the server's cap
  * on the play are disabled and say why.
  */
-function useQualityOptions(play: Pick<PlayStarted, "limitBps">, version: Version | undefined): Option[] {
+function useQualityOptions(play: Pick<PlayStarted, "bitrateLimitBps">, version: Version | undefined): Option[] {
   const { t } = useLingui();
   const ladder = useQualityLadder();
   // Use the server's cap, not the quality picked, because picking Original lifts the pick.
-  const cap = play.limitBps;
+  const cap = play.bitrateLimitBps;
   const capped = cap ? { disabled: true, detail: t`Limited to ${formatBitrate(cap)} for this play` } : {};
   const source = version?.bitrateBps;
   return [

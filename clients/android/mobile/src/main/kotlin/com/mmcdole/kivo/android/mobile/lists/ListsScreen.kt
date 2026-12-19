@@ -166,7 +166,7 @@ private fun ListsContent(state: ListsUiState, nav: MobileNav, model: ListsViewMo
 /** A list's shelf: its heading, which opens it, over its first titles as cards, or a placeholder for an empty list. */
 @Composable
 private fun Shelf(list: WorkList, nav: MobileNav, openMenu: (WorkMenu) -> Unit) {
-    val works = list.items.orEmpty()
+    val works = list.previewWorks.orEmpty()
     val open = { nav.open(ListRoute(list.id, list.name)) }
     Column {
         ShelfHeading(list, open)

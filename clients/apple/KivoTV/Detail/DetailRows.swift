@@ -2,7 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// The rows under a work's hero: more like this, trailers, cast, extras
+/// The rows under a work's hero: cast, more like this, trailers, extras
 /// and, with [collections], the collections it's in; a row with nothing in
 /// it is left out.
 struct DetailRows: View {
@@ -12,9 +12,9 @@ struct DetailRows: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
+        cast
         WorkRow(title: String(localized: "More like this"), works: work.similar ?? [])
         trailers
-        cast
         WorkRow(title: String(localized: "Extras"), works: work.otherExtras())
         if collections {
             ForEach(work.collections, id: \.id) { collection in
@@ -78,10 +78,10 @@ struct PersonView: View {
     let id: String
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
-    @State private var person: Person?
-    @State private var failure: RequestProblem?
+    @State private var page = PageRead<Person>()
 
     var body: some View {
+        let person = page.value
         let heading = person.map { Heading(id: $0.id, name: $0.name, image: $0.photo) } ?? server.session.library.knownPerson(id: id)
         ScrollView {
             VStack(alignment: .leading, spacing: TVLayout.rowGap) {
@@ -98,18 +98,16 @@ struct PersonView: View {
                                     .kivoStyle(KivoTokens.TextSize.sm)
                                     .foregroundStyle(palette.textMuted)
                                 if let overview = person.overview {
-                                    Text(overview)
-                                        .kivoStyle(KivoTokens.TextSize.sm)
-                                        .foregroundStyle(palette.text.opacity(0.85))
-                                        .lineLimit(4)
-                                        .frame(maxWidth: 1100, alignment: .leading)
+                                    HeroOverview(title: heading.name, text: overview)
+                                } else if person.canLoadBiography?.boolValue == true {
+                                    ProgressView()
                                 }
                             }
                         }
                     }
                 }
-                if let failure {
-                    MessageView(String(localized: "Couldn't load this page."), sentence: failure.sentence)
+                if let problem = page.problem {
+                    PageFailure(title: String(localized: "Couldn't load this page."), problem: problem)
                         .frame(maxWidth: .infinity)
                 } else if let person {
                     WorkRow(title: String(localized: "Movies"), works: person.works.filter { $0.kind == .movie })
@@ -123,12 +121,7 @@ struct PersonView: View {
         .scrollClipDisabled()
         .task {
             for await load in server.session.library.person(id: id) {
-                if let read = load.getOrNull() {
-                    failure = nil
-                    person = read
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
+                page.receive(load.getOrNull(), problem: load.problemOrNull())
             }
         }
     }
@@ -140,10 +133,10 @@ struct CollectionView: View {
     let id: String
     @Environment(ServerModel.self) private var server
     @Environment(\.kivoPalette) private var palette
-    @State private var collection: KivoCore.Collection?
-    @State private var failure: RequestProblem?
+    @State private var page = PageRead<KivoCore.Collection>()
 
     var body: some View {
+        let collection = page.value
         let known = server.session.library.knownCollection(id: id)
         DetailPage(art: collection?.images.backdrop ?? collection?.images.poster) {
             VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
@@ -156,8 +149,8 @@ struct CollectionView: View {
                     .foregroundStyle(palette.textMuted)
             }
         } rows: {
-            if let failure {
-                MessageView(String(localized: "Couldn't load this page."), sentence: failure.sentence)
+            if let problem = page.problem {
+                PageFailure(title: String(localized: "Couldn't load this page."), problem: problem)
                     .frame(maxWidth: .infinity)
             } else if let collection {
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(TVLayout.rowWidth(.poster)), spacing: TVLayout.cardGap, alignment: .top), count: 6), alignment: .leading, spacing: TVLayout.lineGap) {
@@ -172,12 +165,7 @@ struct CollectionView: View {
         }
         .task {
             for await load in server.session.library.collection(id: id) {
-                if let read = load.getOrNull() {
-                    failure = nil
-                    collection = read
-                } else if let problem = load.problemOrNull(), !problem.isUnreachable {
-                    failure = problem
-                }
+                page.receive(load.getOrNull(), problem: load.problemOrNull())
             }
         }
     }

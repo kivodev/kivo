@@ -35,13 +35,20 @@ final class ServerModel {
     var problem: String?
 
     @ObservationIgnored private var librariesTask: Task<Void, Never>?
+    @ObservationIgnored private var topShelfNotBefore = ContinuousClock.now
+    @ObservationIgnored private var topShelfTask: Task<Void, Never>?
     @ObservationIgnored private var marksTask: Task<Void, Never>?
 
     init(session: KivoSession, app: AppModel) {
         self.session = session
         self.app = app
         state = Observed(session.state)
-        reloadLibraries()
+        // Core refreshes this stream when account.setLibraries succeeds.
+        librariesTask = Task { [weak self, session] in
+            for await load in session.library.libraries() {
+                if let libraries = load.getOrNull() as? [Library] { self?.libraries = libraries }
+            }
+        }
         marksTask = Task { [weak self, session] in
             for await failed in session.workActions.problems {
                 self?.problem = failed.sentence
@@ -61,16 +68,11 @@ final class ServerModel {
     }
 
     /// The libraries the TV shows, in the user's order: every kind but audiobooks.
-    var tvLibraries: [Library] { Self.tvLibraries(libraries) }
+    var tvLibraries: [Library] { libraries.filter { TVContent.showsLibrary($0.kind) } }
 
     var pinnedLibraries: [Library] { tvLibraries.filter(\.pinned) }
 
     var otherLibraries: [Library] { tvLibraries.filter { !$0.pinned } }
-
-    /// [libraries] as the TV shows them: books aren't on the TV.
-    static func tvLibraries(_ libraries: [Library]) -> [Library] {
-        libraries.filter { $0.kind != .audiobooks }
-    }
 
     /// The library a work is in, by the [libraryId] its card or page names, if the TV shows it.
     func library(of libraryId: String?) -> Library? {
@@ -78,28 +80,22 @@ final class ServerModel {
         return tvLibraries.first { $0.id == libraryId }
     }
 
-    /// Reads the libraries again, as after the user changes their order or which are pinned, then follows them.
-    func reloadLibraries() {
-        librariesTask?.cancel()
-        librariesTask = Task { [weak self, session] in
-            for await load in session.library.libraries() {
-                guard let libraries = load.getOrNull() as? [Library] else { continue }
-                self?.libraries = libraries
-            }
-        }
-    }
-
     /// Plays [workId]'s video from where the user left it, or from the start.
     func play(_ workId: String, fromStart: Bool = false) {
         player.play(PlayChoice(workId: workId), fromStart: fromStart)
     }
 
-    /// Reads Continue Watching again for Top Shelf, after [delay] seconds.
-    func refreshTopShelf(after delay: Double = 0) {
-        Task { [weak self] in
-            if delay > 0 { try? await Task.sleep(for: .seconds(delay)) }
-            guard let self else { return }
-            await TopShelf.publish(self.session, artwork: self.artwork)
+    /// Only the latest request may publish this session's Continue Watching.
+    func refreshTopShelf(after delay: Duration = .zero) {
+        // Foregrounding must not race the final playback update to the server.
+        let now = ContinuousClock.now
+        guard delay > .zero || now >= topShelfNotBefore else { return }
+        topShelfNotBefore = now + delay
+        topShelfTask?.cancel()
+        topShelfTask = Task { [session, artwork] in
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            guard !Task.isCancelled else { return }
+            await TopShelf.publish(session, artwork: artwork)
         }
     }
 
@@ -112,6 +108,7 @@ final class ServerModel {
     func close() {
         librariesTask?.cancel()
         marksTask?.cancel()
+        topShelfTask?.cancel()
         player.close()
         session.close()
     }

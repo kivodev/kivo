@@ -138,7 +138,7 @@ internal fun FilterSheet(state: LibraryGridState, model: LibraryViewModel, onSav
         ) {
             for (group in state.offer) {
                 when (group.kind) {
-                    FilterGroupKind.WatchStatus -> FilterGroup(stringResource(R.string.mobile_watch_status)) {
+                    FilterGroupKind.WatchStatus -> FilterGroup(groupName(group.kind, books)) {
                         WatchStatus(draft.played, books) { played ->
                             val next = if (played == null) draft.clearing(FilterGroupKind.WatchStatus) else draft.choosing(GridFilter.Played(played))
                             model.grid.choose(next, settle = true)
@@ -147,7 +147,7 @@ internal fun FilterSheet(state: LibraryGridState, model: LibraryViewModel, onSav
                     else -> {
                         val whole = if (group.kind == FilterGroupKind.Genre) allGenres else allNarrators
                         val onWhole = { all: Boolean -> if (group.kind == FilterGroupKind.Genre) allGenres = all else allNarrators = all }
-                        FilterGroup(groupName(group.kind), group.values.size, whole, onWhole.takeIf { group.isLong }) {
+                        FilterGroup(groupName(group.kind, books), group.values.size, whole, onWhole.takeIf { group.isLong }) {
                             ChipFlow {
                                 for (value in group.shown(whole, draft)) {
                                     SheetChip(valueName(value, books), draft.has(value), value.key) { model.grid.choose(draft.toggling(value), settle = true) }

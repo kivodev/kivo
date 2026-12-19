@@ -36,7 +36,7 @@ import kotlinx.serialization.descriptors.*
 import kotlinx.serialization.encoding.*
 
 /**
- * A play that started, and where to fetch its media. Media URLs are relative to the API root (`/api/v1/`) and carry the play's ID, which is a credential: treat them like a token.  `tracks` says how every choice shows. A choice without a `delivery` starts a new play at the current position with that track. Any other shows as its delivery says, and a subtitle shown so is reported in the heartbeat (`PlayUpdate.subtitleTrackId`), as is an audio track chosen inside the file. Players show the play as Direct Play when the video's delivery is `file`, Direct Stream when it's `stream` without `transcode`, and Transcode with `transcode`. 
+ * A play that started, and where to fetch its media. Media URLs are relative to the API root (`/api/v1/`) and carry the play's ID, which is a credential: treat them like a token.  `tracks` says how every choice shows. A choice without a `delivery` starts a new play at the current position with that track. Any other shows as its delivery says, and a subtitle shown so is reported in the heartbeat (`PlayHeartbeat.subtitleTrackId`), as is an audio track chosen inside the file. Players show the play as Direct Play when the video's delivery is `file`, Direct Stream when it's `stream` without `transcode`, and Transcode with `transcode`. 
  *
  * @param id A UUIDv7.
  * @param workId A UUIDv7.
@@ -50,7 +50,7 @@ import kotlinx.serialization.encoding.*
  * @param parts The version's parts in order; positions are on their joined timeline.
  * @param chapters 
  * @param bitrateBps The stream's bitrate, a video transcode's target or else the source's, when known.
- * @param limitBps The bitrate cap the server sets on the play whatever quality the client picks, when one applies. A quality above it can't be chosen. 
+ * @param bitrateLimitBps The bitrate cap the server sets on the play whatever quality the client picks, when one applies. A quality above it can't be chosen. 
  * @param previews 
  * @param markers The version's markers on its timeline, in order.
  * @param quality The quality the play applies: the request's `settings.quality`, or its `settings.remoteQuality` when the server counts the client as remote. Absent means `auto`. 
@@ -94,7 +94,7 @@ data class PlayStarted (
     @SerialName(value = "bitrateBps") val bitrateBps: kotlin.Long? = null,
 
     /* The bitrate cap the server sets on the play whatever quality the client picks, when one applies. A quality above it can't be chosen.  */
-    @SerialName(value = "limitBps") val limitBps: kotlin.Long? = null,
+    @SerialName(value = "bitrateLimitBps") val bitrateLimitBps: kotlin.Long? = null,
 
     @SerialName(value = "previews") val previews: PreviewsDelivery? = null,
 

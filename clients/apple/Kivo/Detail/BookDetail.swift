@@ -7,8 +7,7 @@ import SwiftUI
 /// book player where the user left off in any app or browser, and Play
 /// from beginning beside it; My List, Mark as Finished and Download; the
 /// overview, the books like it, its authors and narrators, and its
-/// chapters, each starting the book there. It streams, or plays its download when one is ready,
-/// which the badge under the actions names.
+/// chapters, each starting the book there. It streams, or plays its download when one is ready.
 struct BookDetail: View {
     /// What shows of the book: its page's summary once read.
     let work: WorkSummary
@@ -62,18 +61,21 @@ struct BookDetail: View {
 
     @ViewBuilder private var actions: some View {
         if work.available {
-            VStack(spacing: KivoTokens.spacing * 3) {
-                ActionRow(work: work, page: page, secondary: work.timeLeft) {
+            ActionRow(work: work, page: page, secondary: work.timeLeft) {
+                if server.book.work?.id == work.id {
+                    let playing = server.book.playing
+                    PlayButton(label: playing ? String(localized: "Pause") : String(localized: "Resume"),
+                               symbol: playing ? "pause.fill" : "play.fill", action: server.book.togglePlay)
+                } else {
                     PlayButton(label: work.resumeMs != nil ? String(localized: "Resume") : String(localized: "Play")) {
                         server.listen(work.id)
                     }
-                    if work.resumeMs != nil {
-                        RestartButton { server.listen(work.id, at: 0) }
-                    }
-                } extra: {
-                    DownloadButton(work: work, choice: PlayChoice(workId: work.id))
                 }
-                DownloadBadge(workId: work.id)
+                if work.resumeMs != nil {
+                    RestartButton { server.listen(work.id, at: 0) }
+                }
+            } extra: {
+                DownloadButton(work: work, choice: PlayChoice(workId: work.id))
             }
         } else {
             VStack(spacing: KivoTokens.spacing * 3) {

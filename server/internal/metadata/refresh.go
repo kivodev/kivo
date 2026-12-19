@@ -99,15 +99,16 @@ func (s *Service) retryRefreshes(ctx context.Context, works ...id.ID) ([]id.ID, 
 
 // refreshWork refreshes one work using its current match.
 //
-// A provider outage is waited out rather than settling for an old answer. If
-// the match changes while the refresh runs, the work's refresh is asked for
-// again. The task does that once this one is over, so the work ends up with
-// the new match's details. Any other failure is recorded, and the work waits
-// for the library's next refresh.
+// After a provider outage, reload the match before trying again. A rematch
+// queues its own refresh and invalidates both results and failures in flight.
 func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 	for {
 		rctx, cancel := context.WithTimeout(ctx, refreshTimeout)
-		err := s.refresh(rctx, work, refreshing)
+		w, loadErr := s.deps.Catalog.Work(rctx, work)
+		err := loadErr
+		if err == nil {
+			err = s.refresh(rctx, w, refreshing)
+		}
 		cancel()
 		var o *outage
 		switch {
@@ -120,38 +121,23 @@ func (s *Service) refreshWork(ctx context.Context, work id.ID) error {
 			}
 		case errors.Is(err, catalog.ErrNotFound):
 			return nil // the work was merged or deleted meanwhile
-		case err == nil || ctx.Err() != nil || errors.Is(err, disk.ErrFull):
+		case err == nil || loadErr != nil || ctx.Err() != nil || errors.Is(err, disk.ErrFull):
 			return err
 		}
 		slog.WarnContext(ctx, "metadata: refresh failed", "work", work, "err", err)
 		return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 			return dbq.New(tx).MarkRefreshFailed(ctx, dbq.MarkRefreshFailedParams{
-				ID: work, Now: sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true}, Reason: sql.NullString{String: err.Error(), Valid: true},
+				ID: work, MatchRev: w.MatchRev,
+				Now:    sql.NullInt64{Int64: time.Now().UnixMilli(), Valid: true},
+				Reason: sql.NullString{String: err.Error(), Valid: true},
 			})
 		})
 	}
 }
 
-// refresh gathers a work's provider data, local files and artwork, and the
-// artwork of a movie's collection and of its trailers. It writes them all in one transaction. It
-// also records when the work was refreshed, unless a provider was down.
-//
-// Images are encoded into the cache before the transaction. If the refresh
-// fails or writes nothing, the files it encoded are left for pruneImages.
-//
-// A work that was unmatched meanwhile gets nothing written, because nothing
-// describes it. That covers a work that became provisional or now sits under
-// a provisional root work.
-//
-// Admin edits outrank local files, which outrank providers. catalog skips
-// locked fields, and NFO fields are laid over the provider's here.
-//
-// fr is how fresh the providers' cached answers must be.
-func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
-	w, err := s.deps.Catalog.Work(ctx, work)
-	if err != nil {
-		return err
-	}
+// Gather provider data, local files and artwork before opening the write
+// transaction. Pruning reclaims encoded images from discarded refreshes.
+func (s *Service) refresh(ctx context.Context, w catalog.Work, fr freshness) error {
 	if w.Provisional || w.Kind == catalog.KindExtra {
 		return nil
 	}
@@ -159,7 +145,7 @@ func (s *Service) refresh(ctx context.Context, work id.ID, fr freshness) error {
 	if err != nil {
 		return err
 	}
-	return s.commitRefresh(ctx, work, plan)
+	return s.commitRefresh(ctx, w, plan)
 }
 
 // refreshPlan holds everything a refresh prepared before opening its write
@@ -225,13 +211,14 @@ func (s *Service) planBookRefresh(ctx context.Context, w catalog.Work, country s
 	return out, nil
 }
 
-func (s *Service) commitRefresh(ctx context.Context, work id.ID, p refreshPlan) error {
+func (s *Service) commitRefresh(ctx context.Context, w catalog.Work, p refreshPlan) error {
+	work := w.ID
 	wrote := false
 	err := s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
 		q := dbq.New(tx)
-		unmatched, err := q.Unmatched(ctx, work)
-		if err != nil || unmatched {
-			return notFoundRow(err)
+		current, err := q.RefreshCurrent(ctx, dbq.RefreshCurrentParams{ID: work, MatchRev: w.MatchRev})
+		if err != nil || !current {
+			return err
 		}
 		if p.meta != nil {
 			thumbs, err := q.TrailerImages(ctx, work)
@@ -257,7 +244,7 @@ func (s *Service) commitRefresh(ctx context.Context, work id.ID, p refreshPlan) 
 			return err
 		}
 		wrote = true
-		return record(ctx, q, p.artwork)
+		return recordArtwork(ctx, q, p.artwork)
 	})
 	if err != nil {
 		return fmt.Errorf("write the refresh: %w", err)
@@ -270,15 +257,6 @@ func (s *Service) commitRefresh(ctx context.Context, work id.ID, p refreshPlan) 
 	}
 	s.changed(ctx, work)
 	return p.later
-}
-
-// notFoundRow maps sql.ErrNoRows to catalog.ErrNotFound, meaning the work
-// was merged or deleted meanwhile. It returns any other error unchanged.
-func notFoundRow(err error) error {
-	if errors.Is(err, sql.ErrNoRows) {
-		return catalog.ErrNotFound
-	}
-	return err
 }
 
 // merge lays local NFO data over the provider's. With neither, there is
@@ -307,21 +285,6 @@ func credited(w catalog.Work, m *catalog.WorkMetadata, photos []remotePhoto) []r
 	return slices.DeleteFunc(slices.Clone(photos), func(p remotePhoto) bool {
 		return !slices.ContainsFunc(m.Credits, func(c catalog.Credit) bool { return slices.Contains(c.ExternalIDs, p.person) })
 	})
-}
-
-// record writes a refresh's artwork plan in its transaction.
-func record(ctx context.Context, q *dbq.Queries, plan artworkPlan) error {
-	for _, r := range plan.remove {
-		if err := q.DeleteImage(ctx, r.ID); err != nil {
-			return err
-		}
-	}
-	for _, p := range plan.add {
-		if err := q.InsertImage(ctx, p); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // changed tells viewers of the work's library to refetch it.

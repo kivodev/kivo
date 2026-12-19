@@ -12,7 +12,7 @@ final class TVRulesTests: XCTestCase {
             id: id, kind: kind, title: "Title \(id)", matchState: .matched, available: true,
             images: WorkImages(poster: ImageRef(id: "poster-\(id)", blurhash: nil, width: nil, height: nil), backdrop: nil, still: nil, logo: nil),
             year: nil, durationMs: KotlinInt(int: 600_000), communityRating: nil, communityVotes: nil, contentRating: nil, addedAt: nil,
-            userState: positionMs.map { UserState(played: false, positionMs: KotlinInt(int: $0), versionId: nil, lastPlayedAt: nil) },
+            userState: positionMs.map { WorkUserState(played: false, positionMs: KotlinInt(int: $0), versionId: nil, lastPlayedAt: nil) },
             movie: nil, series: nil, season: nil, episode: episode, extra: nil, book: nil, libraryId: nil, path: nil
         )
     }
@@ -34,7 +34,7 @@ final class TVRulesTests: XCTestCase {
         let books = library("books", .audiobooks)
         let list = ListRef(id: "my", name: "Watchlist", kind: .manual)
         let shown = ShownRow.shown([
-            row("continue", .continueWatching, [work("e1", .episode)]),
+            row("continue", .continueWatching, [work("book", .book), work("e1", .episode)]),
             row("listening", .continueListening, [work("b1", .book)]),
             row("recent-movies", .recentlyAdded, [work("m1", .movie)], library: movies),
             row("recent-videos", .recentlyAdded, [work("v1", .video)], library: videos),
@@ -42,17 +42,32 @@ final class TVRulesTests: XCTestCase {
             row("list", .list, [work("m2", .movie), work("b3", .book)], list: list),
             row("books-list", .list, [work("b4", .book)], list: list),
             row("empty", .recentlyAdded, [], library: movies),
-        ], libraries: ServerModel.tvLibraries([movies, videos, books]))
+        ], libraries: [movies, videos, books])
 
         XCTAssertEqual(shown.map(\.row.id), ["continue", "recent-movies", "recent-videos", "list"])
         XCTAssertEqual(shown.map(\.style), [.landscape, .poster, .landscape, nil])
+        XCTAssertEqual(shown.first?.works.map(\.id), ["e1"])
         XCTAssertEqual(shown.last?.works.map(\.id), ["m2"])
+    }
+
+    func testSearchKeepsVideoCategories() {
+        XCTAssertFalse(TVContent.showsSearchCategory(.books))
+        for category in [SearchCategory.movies, .shows, .episodes, .videos] {
+            XCTAssertTrue(TVContent.showsSearchCategory(category))
+        }
+    }
+
+    func testMixedListKeepsEveryVideoKindInOrder() {
+        let kinds: [WorkKind] = [.movie, .series, .episode, .season, .video, .extra]
+        let items = (kinds + [.book]).enumerated().map { work(String($0.offset), $0.element) }
+        let shown = ShownRow.shown([row("mixed", .list, items)], libraries: [])
+        XCTAssertEqual(shown.first?.works.map(\.kind), kinds)
     }
 
     func testAListHasAShelfOnlyWithSomethingTheTVShows() {
         let lists = [
-            WorkList(id: "my", name: "Watchlist", kind: .manual, builtIn: true, workCount: 2, smart: nil, items: [work("m1", .movie), work("b1", .book)], sort: nil),
-            WorkList(id: "books", name: "Books", kind: .manual, builtIn: false, workCount: 1, smart: nil, items: [work("b2", .book)], sort: nil),
+            WorkList(id: "my", name: "Watchlist", kind: .manual, builtIn: true, workCount: 2, smart: nil, previewWorks: [work("m1", .movie), work("b1", .book)], sort: nil),
+            WorkList(id: "books", name: "Books", kind: .manual, builtIn: false, workCount: 1, smart: nil, previewWorks: [work("b2", .book)], sort: nil),
         ]
         let shelves = ListsView.shelves(lists)
         XCTAssertEqual(shelves.map(\.list.id), ["my"])
@@ -61,7 +76,7 @@ final class TVRulesTests: XCTestCase {
 
     func testMovingSkipsWhatTheTVDoesntList() {
         let all = [library("movies"), library("books", .audiobooks), library("shows", .shows), library("home", .videos)]
-        let listed = { (library: Library) in library.kind != .audiobooks }
+        let listed = { (library: Library) in TVContent.showsLibrary(library.kind) }
         XCTAssertEqual(moved(all, id: "shows", by: -1, of: \.id, listed: listed).map(\.id), ["shows", "books", "movies", "home"])
         XCTAssertEqual(moved(all, id: "shows", by: 1, of: \.id, listed: listed).map(\.id), ["movies", "books", "home", "shows"])
         XCTAssertEqual(moved(all, id: "movies", by: -1, of: \.id, listed: listed).map(\.id), all.map(\.id))
@@ -71,7 +86,7 @@ final class TVRulesTests: XCTestCase {
     func testTopShelfKeepsContinueWatchingOnceEachInItsOrder() {
         let episode = EpisodeInfo(seasonNumber: 2, number: 5, seriesId: "s", seriesTitle: "The Show", endNumber: nil, airDate: nil, seasonId: nil, previousId: nil, nextId: nil, overview: nil)
         let home = Home(rows: [
-            row("continue", .continueWatching, [work("e1", .episode, positionMs: 300_000, episode: episode), work("m1", .movie), work("e1", .episode, episode: episode)]),
+            row("continue", .continueWatching, [work("book", .book), work("e1", .episode, positionMs: 300_000, episode: episode), work("m1", .movie), work("e1", .episode, episode: episode)]),
             row("recent", .recentlyAdded, [work("m2", .movie)]),
         ], allHidden: nil)
         let shelved = TopShelf.shelved(home)

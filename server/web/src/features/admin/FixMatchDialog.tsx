@@ -4,7 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useId, useState } from "react";
 // biome-ignore lint/style/noRestrictedImports: a search box, not a form that saves.
 import { Form } from "react-aria-components";
-import type { Match, WorkSummary } from "@/api/schemas";
+import type { MatchCandidate, WorkSummary } from "@/api/schemas";
 import { useMatchWork, workQueries } from "@/api/works";
 import { Button } from "@/components/Button";
 import { FormError } from "@/components/FormError";
@@ -65,7 +65,7 @@ function FixMatchSearch({ work, stay, onDone }: { work: WorkSummary; stay: boole
   const hint = useId();
   const runtime = work.durationMs ? formatRuntime(work.durationMs) : undefined;
 
-  const choose = (match: Match) =>
+  const choose = (match: MatchCandidate) =>
     fix.mutate(
       { params: { path: { id: work.id } }, body: { matchId: match.id } },
       {
@@ -143,7 +143,15 @@ function FixMatchSearch({ work, stay, onDone }: { work: WorkSummary; stay: boole
   );
 }
 
-function MatchItem({ match, isPending, onChoose }: { match: Match; isPending: boolean; onChoose: () => void }) {
+function MatchItem({
+  match,
+  isPending,
+  onChoose,
+}: {
+  match: MatchCandidate;
+  isPending: boolean;
+  onChoose: () => void;
+}) {
   const { t } = useLingui();
   const name = match.year ? `${match.title} (${match.year})` : match.title;
   const score = match.score;

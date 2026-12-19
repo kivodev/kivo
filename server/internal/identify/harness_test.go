@@ -408,7 +408,7 @@ func (e *env) move(lib catalog.Library, file id.ID, rel string) {
 		if err := e.b.Catalog.Relink(ctx, tx, gone, found); err != nil {
 			return err
 		}
-		return e.id.Reidentify(ctx, tx, []id.ID{file})
+		return e.b.Catalog.Reidentify(ctx, tx, []id.ID{file})
 	})
 }
 
@@ -431,7 +431,7 @@ func (e *env) run(files ...id.ID) {
 // admin's request or a full walk does, and then runs them.
 func (e *env) again(files ...id.ID) {
 	e.t.Helper()
-	e.b.Write(func(ctx context.Context, tx *store.Tx) error { return e.id.Reidentify(ctx, tx, files) })
+	e.b.Write(func(ctx context.Context, tx *store.Tx) error { return e.b.Catalog.Reidentify(ctx, tx, files) })
 	e.run(files...)
 }
 

@@ -13,7 +13,7 @@ import watch.kivo.player.api.models.Person
 import watch.kivo.player.api.models.PersonRef
 import watch.kivo.player.api.models.PersonSummary
 import watch.kivo.player.api.models.SearchResults
-import watch.kivo.player.api.models.UserState
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkImages
@@ -61,7 +61,7 @@ class KnownTest {
         val known = Known()
         val photo = ImageRef("i1")
         val cover = ImageRef("i2")
-        known.read(SearchResults(emptyList(), listOf(PersonSummary("p1", "Ann Leckie", "author", 3, photo)), emptyList()))
+        known.read(SearchResults(emptyList(), emptyList(), listOf(PersonSummary("p1", "Ann Leckie", "author", 3, photo)), emptyList()))
         val book = BookInfo(
             listOf(PersonRef("p1", "Ann Leckie")),
             listOf(PersonRef("p2", "Adjoa Andoh")),
@@ -101,7 +101,7 @@ class KnownTest {
     fun searchsCollectionsAreKnownByTheirCards() {
         val known = Known()
         val dune = CollectionSummary("c1", "Dune Collection", 2, WorkImages(poster = ImageRef("i1")), CollectionSource.Provider)
-        known.read(SearchResults(emptyList(), emptyList(), listOf(dune)))
+        known.read(SearchResults(emptyList(), emptyList(), emptyList(), listOf(dune)))
         assertEquals(dune, known.collectionCard("c1"))
     }
 
@@ -110,7 +110,7 @@ class KnownTest {
         fun version(id: String, edition: String? = null) = Version(id, true, 1, 1, emptyList(), emptyList(), emptyList(), "", edition = edition)
         val work = work("w1", "Blade Runner", emptyList(), emptyList()).copy(
             versions = listOf(version("theatrical"), version("theatrical4k"), version("final", "Final Cut")),
-            userState = UserState(played = false, positionMs = 600_000, versionId = "theatrical"),
+            userState = WorkUserState(played = false, positionMs = 600_000, versionId = "theatrical"),
         )
         assertEquals(600_000, work.resumeAt(null), "the default is the version played")
         assertEquals(600_000, work.resumeAt("theatrical4k"))
@@ -124,7 +124,7 @@ class KnownTest {
         fun version(id: String) = Version(id, true, 1, 1, emptyList(), emptyList(), emptyList(), "")
         val fresh = work("w1", "Blade Runner", emptyList(), emptyList()).copy(versions = listOf(version("first"), version("second")))
         assertEquals("first", fresh.defaultVersion()?.id, "none played")
-        val played = fresh.copy(userState = UserState(played = false, positionMs = 0, versionId = "second"))
+        val played = fresh.copy(userState = WorkUserState(played = false, positionMs = 0, versionId = "second"))
         assertEquals("second", played.defaultVersion()?.id, "the version last played")
         val gone = fresh.copy(userState = played.userState?.copy(versionId = "gone"))
         assertEquals("first", gone.defaultVersion()?.id, "the version played is gone")

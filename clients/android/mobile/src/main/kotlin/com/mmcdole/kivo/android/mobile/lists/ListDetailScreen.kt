@@ -97,7 +97,7 @@ import com.mmcdole.kivo.android.mobile.ui.WorkMenuHost
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.mobile.ui.listShapeOf
 import watch.kivo.player.api.models.ListRef
-import watch.kivo.player.api.models.WorkListSmart
+import watch.kivo.player.api.models.SmartListRules
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.core.RequestProblem
 import kotlinx.coroutines.launch
@@ -257,7 +257,7 @@ private fun SmartListLine(query: WorkQuery, total: Int, words: SmartRulesWords?)
 
 /** Why a list shows nothing: rules that no longer run, rules matching nothing, or nothing added. */
 @Composable
-private fun emptyMessage(smart: WorkListSmart?): String = when {
+private fun emptyMessage(smart: SmartListRules?): String = when {
     smart == null -> stringResource(R.string.mobile_list_empty)
     !smart.errors.isNullOrEmpty() -> stringResource(R.string.mobile_smart_rules_failed)
     else -> stringResource(R.string.mobile_smart_nothing_matches)

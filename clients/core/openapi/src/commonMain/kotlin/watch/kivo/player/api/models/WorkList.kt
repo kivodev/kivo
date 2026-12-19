@@ -23,7 +23,7 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.WorkListSmart
+import watch.kivo.player.api.models.SmartListRules
 import watch.kivo.player.api.models.WorkSummary
 
 import kotlinx.serialization.*
@@ -39,7 +39,7 @@ import kotlinx.serialization.encoding.*
  * @param builtIn Watchlist, which every user has and can't delete or rename.
  * @param workCount Works in the list the user sees. Omitted for a smart list except in `listLists` with `previews`; the first page of its works has the count as `total`. 
  * @param smart 
- * @param items The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `previews`. 
+ * @param previewWorks The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `previews`. 
  * @param sort The order a manual list's works are in, wherever they are listed. A smart list has none.
  */
 @Serializable
@@ -59,10 +59,10 @@ data class WorkList (
     /* Works in the list the user sees. Omitted for a smart list except in `listLists` with `previews`; the first page of its works has the count as `total`.  */
     @SerialName(value = "workCount") val workCount: kotlin.Int? = null,
 
-    @SerialName(value = "smart") val smart: WorkListSmart? = null,
+    @SerialName(value = "smart") val smart: SmartListRules? = null,
 
     /* The list's first works the user sees, up to 20, in the list's order, as a Home row has them. Set by `listLists` with `previews`.  */
-    @SerialName(value = "items") val items: kotlin.collections.List<WorkSummary>? = null,
+    @SerialName(value = "previewWorks") val previewWorks: kotlin.collections.List<WorkSummary>? = null,
 
     /* The order a manual list's works are in, wherever they are listed. A smart list has none. */
     @SerialName(value = "sort") val sort: watch.kivo.player.api.models.ListSort? = null

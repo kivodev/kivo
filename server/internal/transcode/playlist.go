@@ -114,7 +114,7 @@ const sdhCharacteristics = "public.accessibility.transcribes-spoken-dialog,publi
 func renderMultivariant(s Spec) []byte {
 	var b strings.Builder
 	b.WriteString("#EXTM3U\n#EXT-X-VERSION:7\n#EXT-X-INDEPENDENT-SEGMENTS\n")
-	inf := "#EXT-X-STREAM-INF:BANDWIDTH=" + strconv.Itoa(s.bandwidth())
+	inf := "#EXT-X-STREAM-INF:BANDWIDTH=" + strconv.Itoa(max(s.Bitrate, 1))
 	if c := s.codecs(); c != "" {
 		inf += ",CODECS=" + quoted(c)
 	}
@@ -183,23 +183,6 @@ func quoted(s string) string {
 		}
 		return r
 	}, s) + `"`
-}
-
-// bandwidth is the stream's peak bitrate for the multivariant playlist.
-// For encoded video it's the video and audio bitrates added up. For
-// copied video it's the source's own bitrate. Players with only one
-// rendition to choose from barely use it.
-func (s Spec) bandwidth() int {
-	b := 0
-	if s.encoded() {
-		b = s.Video.Bitrate
-		for _, a := range s.Audio {
-			b += a.Out.Bitrate
-		}
-	} else {
-		b = s.File.Bitrate
-	}
-	return max(b, 1)
 }
 
 // renderPlaylist writes rendition r's media playlist from the plan. All

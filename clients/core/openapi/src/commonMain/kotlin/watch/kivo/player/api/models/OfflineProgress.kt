@@ -31,25 +31,22 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param played 
- * @param positionMs An offline position on the version's timeline; needs `playedAt` and `versionId`.
+ * @param positionMs The offline position on the downloaded version’s timeline.
  * @param playedAt When the app saw the offline position.
  * @param versionId The version the offline position is in, the one downloaded.
  */
 @Serializable
 
-data class UserStateUpdate (
+data class OfflineProgress (
 
-    @SerialName(value = "played") val played: kotlin.Boolean? = null,
-
-    /* An offline position on the version's timeline; needs `playedAt` and `versionId`. */
-    @SerialName(value = "positionMs") val positionMs: kotlin.Int? = null,
+    /* The offline position on the downloaded version’s timeline. */
+    @SerialName(value = "positionMs") @Required val positionMs: kotlin.Int,
 
     /* When the app saw the offline position. */
-    @SerialName(value = "playedAt") val playedAt: kotlin.time.Instant? = null,
+    @SerialName(value = "playedAt") @Required val playedAt: kotlin.time.Instant,
 
     /* The version the offline position is in, the one downloaded. */
-    @SerialName(value = "versionId") val versionId: kotlin.String? = null
+    @SerialName(value = "versionId") @Required val versionId: kotlin.String
 
 ) {
 

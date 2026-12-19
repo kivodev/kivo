@@ -9,7 +9,7 @@ import { appVersion } from "./versions";
  * the change that first needs a newer server, to the release that server
  * ships in.
  */
-export const minServerVersion = "0.3.0";
+export const minServerVersion = "0.6.0";
 
 /** How the app and a server stand: they work together, or which of them is too old, with the versions to say. */
 export type Compatibility =

@@ -3386,6 +3386,7 @@
     "ID": "person:Denis Villeneuve",
     "Name": "Denis Villeneuve",
     "Overview": "",
+    "TMDbID": "",
     "Photo": null,
     "Roots": [
       {
@@ -3441,6 +3442,7 @@
     "ID": "person:James S. A. Corey",
     "Name": "James S. A. Corey",
     "Overview": "",
+    "TMDbID": "",
     "Photo": null,
     "Roots": [],
     "Series": [
@@ -3582,6 +3584,7 @@
     "ID": "person:Ray Porter",
     "Name": "Ray Porter",
     "Overview": "",
+    "TMDbID": "",
     "Photo": null,
     "Roots": [],
     "Series": null,
@@ -3836,7 +3839,17 @@
       }
     ],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      },
+      {
+        "Kind": "series",
+        "HasMore": false
+      }
+    ]
   },
   "search Toy": {
     "Works": [
@@ -3943,6 +3956,16 @@
           "Logo": null
         }
       }
+    ],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      },
+      {
+        "Kind": "collection",
+        "HasMore": false
+      }
     ]
   },
   "search blade": {
@@ -4034,7 +4057,13 @@
       }
     ],
     "People": [],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "movie",
+        "HasMore": false
+      }
+    ]
   },
   "search weir": {
     "Works": [
@@ -4103,7 +4132,17 @@
         "Roots": 1
       }
     ],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "person",
+        "HasMore": false
+      },
+      {
+        "Kind": "book",
+        "HasMore": false
+      }
+    ]
   },
   "search zendaya": {
     "Works": [
@@ -4161,7 +4200,17 @@
         "Roots": 1
       }
     ],
-    "Collections": []
+    "Collections": [],
+    "Sections": [
+      {
+        "Kind": "person",
+        "HasMore": false
+      },
+      {
+        "Kind": "movie",
+        "HasMore": false
+      }
+    ]
   },
   "series bookSeries:The Expanse": {
     "ID": "bookSeries:The Expanse",

@@ -21,7 +21,7 @@ struct CardRow: View {
     let works: [WorkSummary]
     @Environment(\.wide) private var wide
 
-    static let headingSpacing = KivoTokens.spacing * 3
+    static let headingSpacing = KivoTokens.spacing * 4
     static let inset: CGFloat = 20
 
     static func cardWidth(_ style: CardStyle, wide: Bool = false) -> CGFloat {
@@ -134,7 +134,7 @@ struct CastRow: View {
 
     var body: some View {
         if !credits.isEmpty {
-            VStack(alignment: .leading, spacing: KivoTokens.spacing * 3) {
+            VStack(alignment: .leading, spacing: CardRow.headingSpacing) {
                 SectionHeading(title: String(localized: "Cast & Crew"))
                     .padding(.horizontal, 20)
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -163,6 +163,7 @@ struct CastRow: View {
                 Text(credit.name)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.text)
+                    .lineLimit(2, reservesSpace: true)
                 Text(credit.character ?? Words.role(credit.knownRole, credit.role))
                     .font(.caption)
                     .foregroundStyle(palette.textMuted)
@@ -179,6 +180,8 @@ struct CastRow: View {
 struct Overview: View {
     let text: String?
     @State private var expanded = false
+    @State private var collapsedHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
     @Environment(\.kivoPalette) private var palette
     @Environment(\.wide) private var wide
     @Environment(\.detailLoad) private var load
@@ -188,19 +191,34 @@ struct Overview: View {
             OverviewSkeleton()
         } else if let text, !text.isEmpty {
             VStack(alignment: .leading, spacing: KivoTokens.spacing) {
-                Text(text)
-                    .font(.subheadline)
+                let description = Text(text).font(.subheadline).lineSpacing(3)
+                let body = description
                     .foregroundStyle(palette.text.opacity(0.9))
                     .lineLimit(expanded ? nil : 3)
-                Button {
-                    withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
-                } label: {
-                    Text(expanded ? String(localized: "Less") : String(localized: "More"))
-                        .tapTarget()
+                if collapsedHeight > 0 && fullHeight > collapsedHeight {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { expanded.toggle() }
+                    } label: {
+                        VStack(alignment: .leading, spacing: KivoTokens.spacing) {
+                            body
+                            Text(expanded ? "Less" : "More").font(.footnote.weight(.semibold)).foregroundStyle(palette.accent).tapTarget()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    body
                 }
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.text)
-                .buttonStyle(.plain)
+            }
+            .background {
+                let copy = Text(text).font(.subheadline).lineSpacing(3)
+                ZStack {
+                    copy.lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { collapsedHeight = $0 }
+                    copy.fixedSize(horizontal: false, vertical: true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                }
+                .hidden()
             }
             .wideWidth(KivoTokens.Container.prose, wide: wide)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -239,6 +257,6 @@ struct CardRowSkeleton: View {
 extension View {
     /// The page row of a row of cards or faces.
     func cardRowInsets() -> some View {
-        detailRow(EdgeInsets(top: 16, leading: 0, bottom: 8, trailing: 0))
+        detailRow(EdgeInsets(top: 20, leading: 0, bottom: 12, trailing: 0))
     }
 }

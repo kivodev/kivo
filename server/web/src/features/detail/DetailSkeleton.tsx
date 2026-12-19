@@ -2,7 +2,7 @@ import { Trans } from "@lingui/react/macro";
 import { getRouteApi, useLocation } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { WorkSummary } from "@/api/schemas";
-import { episodeCode, labelledTitle } from "@/components/workLabels";
+import { labelledTitle } from "@/components/workLabels";
 import { isTv } from "@/tv/flag";
 import { HeroBackdrop } from "./DetailHeader";
 
@@ -29,7 +29,6 @@ type Props = {
  */
 export function DetailSkeleton({ work, failure }: Props) {
   const image = work?.kind === "episode" ? (work.images.still ?? work.images.backdrop) : work?.images.backdrop;
-  const code = work && episodeCode(work);
   return (
     <div aria-busy={failure ? undefined : "true"}>
       {!failure && (
@@ -39,21 +38,13 @@ export function DetailSkeleton({ work, failure }: Props) {
       )}
       <section
         data-part="hero"
-        className="relative isolate min-h-(--layout-hero-min-height) overflow-hidden tv:overflow-visible"
+        className={`relative isolate min-h-(--layout-hero-min-height) overflow-hidden tv:overflow-visible ${image ? "phone:pt-28" : ""}`}
       >
         {/* The loaded hero's own backdrop, so on TV it fills the screen from the first frame, as it will after. */}
         {(image || isTv) && <HeroBackdrop image={image} />}
         <div className="flex max-w-prose flex-col gap-4 px-4 pt-16 pb-8 sm:px-8">
           {work ? (
-            <h1 className="line-clamp-2 text-3xl font-bold text-text">
-              {code ? (
-                <>
-                  <span className="text-text-muted">{code} ·</span> {work.title}
-                </>
-              ) : (
-                labelledTitle(work)
-              )}
-            </h1>
+            <h1 className="line-clamp-2 text-3xl font-bold text-text">{labelledTitle(work)}</h1>
           ) : (
             <div className="h-9 w-2/3 animate-pulse rounded-md bg-placeholder" />
           )}

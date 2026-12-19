@@ -101,7 +101,47 @@ final class SignInAndPlayTests: XCTestCase {
         keep("settings")
     }
 
+    /// The Movies library needs enough rows to scroll past the first screen.
+    func testLibraryRestoresFocus() throws {
+        try signIn()
+        focusTab("Movies")
+        let first = try XCTUnwrap(focused?.label)
+        remote.press(.down, forDuration: 5)
+        sleep(1)
+        let movie = try XCTUnwrap(focused?.label)
+        try XCTSkipIf(movie == first, "Movies needs more than one row")
+        press(.select)
+        XCTAssert(app.buttons["Play"].waitForExistence(timeout: 10))
+        press(.menu, pause: 1.5)
+        XCTAssertEqual(focused?.label, movie)
+
+        let last = try XCTUnwrap(openSidebarFromRow())
+        focusTab("Home")
+        XCTAssertNotNil(focused, "Home should have focus before the next remote press")
+        _ = openSidebarFromRow()
+        focusTab("Movies")
+        XCTAssertEqual(focused?.label, last)
+    }
+
     // MARK: Steps
+
+    /// Leave through the left edge and return the last card's label.
+    /// Menu can scroll a library back to the top.
+    private func openSidebarFromRow() -> String? {
+        var last: String?
+        for _ in 0..<12 {
+            let current = focused
+            if current?.elementType == .cell {
+                XCTAssertEqual(current?.buttons.firstMatch.label, tab)
+                sidebarOpen = true
+                return last
+            }
+            last = current?.label
+            press(.left, pause: 0.3)
+        }
+        XCTFail("Couldn't open the sidebar from \(tab)")
+        return nil
+    }
 
     /// Signs in with the code the app shows, which the test approves as the
     /// user, unless the app still holds a sign-in from a last run.
@@ -116,6 +156,7 @@ final class SignInAndPlayTests: XCTestCase {
         sleep(1)
         keep("sign-in")
         try approve(code.label)
+        XCTAssert(home.waitForExistence(timeout: 30))
     }
 
     /// Signs in to the server as the user, and approves [code] as that user.

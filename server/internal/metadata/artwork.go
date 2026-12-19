@@ -50,8 +50,7 @@ type Artwork struct {
 	Preview       string // a provider's image not yet chosen: the provider's URL of a small copy
 }
 
-// requestTimeout bounds Artwork and SelectArtwork, since a client waits on
-// them.
+// requestTimeout bounds interactive metadata lookups.
 const requestTimeout = 10 * time.Second
 
 // choice is a provider image found by a listing.

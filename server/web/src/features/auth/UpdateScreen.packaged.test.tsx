@@ -22,7 +22,7 @@ describe("The packaged app's update screen", () => {
     const { router } = start("0.2.0", "0.1.0");
     await screen.findByRole("heading", { name: "This server needs an update" });
     expect(
-      screen.getByText("Kivo 0.5.0 works with server 0.3.0 or newer. Den runs 0.2.0. Ask whoever runs it to update."),
+      screen.getByText("Kivo 0.5.0 works with server 0.6.0 or newer. Den runs 0.2.0. Ask whoever runs it to update."),
     ).toBeInTheDocument();
     expect(locationOf(router)).toBe("/update");
     expect(sent("GET", "/setup")).toHaveLength(0);
@@ -43,7 +43,7 @@ describe("The packaged app's update screen", () => {
     await screen.findByRole("heading", { name: "This server needs an update" });
     expect(locationOf(router)).toBe("/update");
 
-    api.server.version = "0.5.0";
+    api.server.version = "0.6.0";
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByText("K7Q-2M9");
     expect(locationOf(router)).toMatch(/^\/sign-in/);
@@ -61,7 +61,7 @@ describe("The packaged app's update screen", () => {
   }, async () => {
     const api = serveMockApi((api) => {
       api.server.name = "Den";
-      api.server.version = "0.5.0";
+      api.server.version = "0.6.0";
     });
     setPackagedToken("app-token");
     const { router } = renderApp("/");

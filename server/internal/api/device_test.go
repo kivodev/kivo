@@ -83,8 +83,8 @@ func TestDevice(t *testing.T) {
 		t.Fatalf("start: %d %s", w.Code, w.Body.String())
 	}
 	started := decode[gen.PlayStarted](t, w)
-	plays := decode[gen.PlayList](t, e.do("GET", "/api/v1/plays", e.adminToken, nil))
-	i := slices.IndexFunc(plays.Items, func(p gen.Play) bool { return p.ID == started.ID })
+	plays := decode[gen.ActivePlays](t, e.do("GET", "/api/v1/plays", e.adminToken, nil))
+	i := slices.IndexFunc(plays.Items, func(p gen.ActivePlay) bool { return p.ID == started.ID })
 	if i < 0 {
 		t.Fatalf("play %v not in %+v", started.ID, plays.Items)
 	}

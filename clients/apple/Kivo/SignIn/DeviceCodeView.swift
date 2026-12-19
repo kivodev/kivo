@@ -42,6 +42,7 @@ struct DeviceCodeView: View {
                 if failed {
                     Button(String(localized: "Try again")) { attempt += 1 }
                         .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
                 }
             }
             .padding(KivoTokens.spacing * 6)

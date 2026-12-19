@@ -23,7 +23,6 @@
 
 package watch.kivo.player.api.models
 
-import watch.kivo.player.api.models.HomeRowChange
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -32,14 +31,18 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param items The rows, in the order wanted, each shown or hidden.
+ * @param libraryId A UUIDv7.
+ * @param pinned Whether the user pins this library for quick access.
  */
 @Serializable
 
-data class HomeRowsUpdate (
+data class LibraryLayoutItem (
 
-    /* The rows, in the order wanted, each shown or hidden. */
-    @SerialName(value = "items") @Required val items: kotlin.collections.List<HomeRowChange>
+    /* A UUIDv7. */
+    @SerialName(value = "libraryId") @Required val libraryId: kotlin.String,
+
+    /* Whether the user pins this library for quick access. */
+    @SerialName(value = "pinned") @Required val pinned: kotlin.Boolean
 
 ) {
 

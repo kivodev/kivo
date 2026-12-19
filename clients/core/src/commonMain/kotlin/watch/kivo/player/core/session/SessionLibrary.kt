@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transform
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import watch.kivo.player.api.models.BookSeries
@@ -35,6 +36,7 @@ import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryPage
 import watch.kivo.player.api.result
 import watch.kivo.player.core.Load
+import watch.kivo.player.core.done
 import watch.kivo.player.core.catalog.DynamicRange
 import watch.kivo.player.core.catalog.GridQuery
 import watch.kivo.player.core.catalog.GridSort
@@ -73,7 +75,7 @@ class SessionLibrary internal constructor(
      * show before the server answers.
      */
     fun libraries(): Flow<Load<List<Library>>> = flow {
-        val stream = refreshing(merge(invalidations, libraryRereads), { it is Invalidation.LibraryChanged }) {
+        val stream = refreshing(merge(invalidations, libraryRereads), { this is Invalidation.LibraryChanged }) {
             connection.libraries.listLibraries().result().items
         }.onEach(::keepLibraries)
         emitAll(reachability.load(stream, quietly { keptLibraries() }).onEach { load -> load.getOrNull()?.let { lastLibraries = it } })
@@ -90,16 +92,12 @@ class SessionLibrary internal constructor(
 
     /** A work's page; as read earlier in the session at once, when it was. */
     fun work(id: String): Flow<Load<WorkDetail>> = flow {
-        val cached = seen.work(id)
-        // An episode's event names only the episode, but can change its series' Next Up.
-        // Keep events during the initial read until we know what this page shows.
-        var mayBeSeries = cached == null || cached.series != null
-        val stream = refreshing(invalidations, {
-            it.concerns(id) || it == Invalidation.ListsChanged || (mayBeSeries && it is Invalidation.UserStateChanged)
+        val stream = refreshing(invalidations, { work ->
+            affectsWork(id, work?.kind, work?.series?.nextUp?.id)
         }) {
-            connection.works.getWork(id).result().also { mayBeSeries = it.series != null }
+            connection.works.getWork(id).result()
         }.onEach(seen::read)
-        emitAll(reachability.load(stream, cached))
+        emitAll(reachability.load(stream, seen.work(id)))
     }
 
     /**
@@ -120,15 +118,25 @@ class SessionLibrary internal constructor(
 
     /** A person's page, for a search result, a credit or an author of a library's. */
     fun person(id: String): Flow<Load<Person>> = flow {
-        val stream = refreshing(invalidations, { it.touchesBooks() }) {
+        val stream = refreshing(invalidations, { affectsCatalog() }) {
             connection.works.getPerson(id).result()
+        }.transform { person ->
+            if (person.canLoadBiography == true) {
+                // Keep the credits visible even when the provider is slow or unavailable.
+                val previous = seen.person(id)?.overview
+                emit(person.copy(overview = previous))
+                val bio = done { connection.works.getPersonBiography(id).result() }
+                emit(person.copy(overview = bio.getOrNull()?.overview ?: previous, canLoadBiography = null))
+            } else {
+                emit(person)
+            }
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.person(id)))
     }
 
     /** A book series' page, for a book's series or a library's. */
     fun bookSeries(id: String): Flow<Load<BookSeries>> = flow {
-        val stream = refreshing(invalidations, { it.touchesBooks() }) {
+        val stream = refreshing(invalidations, { affectsCatalog() }) {
             connection.works.getBookSeries(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.bookSeries(id)))
@@ -136,7 +144,7 @@ class SessionLibrary internal constructor(
 
     /** A collection's page with its root works; as read earlier in the session at once, when it was. */
     fun collection(id: String): Flow<Load<Collection>> = flow {
-        val stream = refreshing(invalidations, { it is Invalidation.LibraryChanged || it is Invalidation.UserStateChanged }) {
+        val stream = refreshing(invalidations, { affectsMembers(id, it?.items) }) {
             connection.works.getCollection(id).result()
         }.onEach(seen::read)
         emitAll(reachability.load(stream, seen.collection(id)))
@@ -144,7 +152,7 @@ class SessionLibrary internal constructor(
 
     /** A series' seasons or a season's episodes. */
     fun children(workId: String): Flow<Load<List<WorkSummary>>> = reachability.load(
-        refreshing(invalidations, { it is Invalidation.LibraryChanged || it is Invalidation.UserStateChanged || it.concerns(workId) }) {
+        refreshing(invalidations, { affectsMembers(workId, it) }) {
             connection.works.listWorkChildren(workId).result().items
         }.onEach(seen::read),
     )
@@ -159,12 +167,15 @@ class SessionLibrary internal constructor(
         id,
         card,
         openOn,
-        WorkPageReads(
+        WorkPageSource(
             work = ::work,
             children = ::children,
             known = ::known,
             myListId = myListId,
             retryNow = reachability::retryNow,
+            saveTracks = { workId, update ->
+                connection.works.updateSeriesTrackPreferences(workId, update).result().also(seen::read)
+            },
         ),
         scope,
     )
@@ -214,17 +225,17 @@ class SessionLibrary internal constructor(
 
     internal suspend fun gridWorksPage(query: GridQuery, libraryKind: LibraryKind?, offset: Int, limit: Int): WorkSummaryPage =
         connection.works.queryWorks(
-            WorkQueryRequest(SmartLists.gridQuery(query, libraryKind), library = query.libraryId, offset = offset.takeIf { it > 0 }, limit = limit),
+            WorkQueryRequest(SmartLists.gridQuery(query, libraryKind), libraryId = query.libraryId, offset = offset.takeIf { it > 0 }, limit = limit),
         ).result()
 
     internal fun libraryFilters(libraryId: String): Flow<LibraryFilters> =
-        refreshing(invalidations, { it is Invalidation.WorkChanged || (it is Invalidation.LibraryChanged && libraryId in it.libraryIds) }) {
+        refreshing(invalidations, { this !is Invalidation.UserStateChanged && affectsCatalog(libraryId) }) {
             val kind = lastLibraries.firstOrNull { it.id == libraryId }?.kind
             coroutineScope {
                 val fields = if (kind == LibraryKind.Audiobooks) AUDIOBOOK_FILTER_FIELDS else FILTER_FIELDS
                 val values = fields.map { field -> async { fieldValues(field, libraryId) } }
                 val narrators = if (kind == null || kind == LibraryKind.Audiobooks) {
-                    async { connection.works.listWorkFieldValues("narrator", library = libraryId).result().items }
+                    async { connection.works.listWorkFieldValues("narrator", libraryId = libraryId).result().items }
                 } else {
                     null
                 }
@@ -247,22 +258,17 @@ class SessionLibrary internal constructor(
         }
 
     internal fun gridChanges(libraryId: String): Flow<Unit> = invalidations
-        .filter {
-            it == Invalidation.Everything ||
-                it is Invalidation.UserStateChanged ||
-                it is Invalidation.WorkChanged ||
-                (it is Invalidation.LibraryChanged && libraryId in it.libraryIds)
-        }
+        .filter { it.affectsCatalog(libraryId) }
         .map { }
 
     /** Search results populate the same cache as the grids and detail pages. */
     fun searchScreen(initial: String, limit: Int?, immediate: Boolean): LibrarySearch =
-        LibrarySearch(initial, immediate) { query ->
-            connection.works.searchWorks(query, limit).result().also(seen::read)
+        LibrarySearch(initial, immediate) { query, kind, offset ->
+            connection.works.searchCatalog(query, kind, offset, if (kind == null) limit else 40).result().also(seen::read)
         }
 
     private suspend fun fieldValues(field: String, libraryId: String): List<String> =
-        connection.works.listWorkFieldValues(field, library = libraryId).result().items.map { it.value }
+        connection.works.listWorkFieldValues(field, libraryId = libraryId).result().items.map { it.value }
 
     private suspend fun keptLibraries(): List<Library>? {
         val user = connection.user.value?.id ?: return null
@@ -290,12 +296,6 @@ class SessionLibrary internal constructor(
 
     private fun paged(key: String, changes: Flow<Unit>, settleMs: Long, read: suspend (Int, Int) -> GridPage) =
         GridPager(read, changes, reachability, seen, key, scope, Dispatchers.Default, settleMs)
-
-    private fun Invalidation.concerns(id: String) =
-        (this is Invalidation.WorkChanged && workId == id) || (this is Invalidation.UserStateChanged && id in workIds)
-
-    private fun Invalidation.touchesBooks() =
-        this is Invalidation.LibraryChanged || this is Invalidation.WorkChanged || this is Invalidation.UserStateChanged
 }
 
 @Serializable

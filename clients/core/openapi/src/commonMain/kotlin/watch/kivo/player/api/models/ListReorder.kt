@@ -31,18 +31,18 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param audioTrackId An audio track's `id`, or `default`.
- * @param subtitleTrackId A subtitle track's `id`, `off`, or `default`.
+ * @param workIds The works to move, in the order they are to be in.
+ * @param afterWorkId The work they go just after; without it they go first.
  */
 @Serializable
 
-data class TracksUpdate (
+data class ListReorder (
 
-    /* An audio track's `id`, or `default`. */
-    @SerialName(value = "audioTrackId") val audioTrackId: kotlin.String? = null,
+    /* The works to move, in the order they are to be in. */
+    @SerialName(value = "workIds") @Required val workIds: kotlin.collections.List<kotlin.String>,
 
-    /* A subtitle track's `id`, `off`, or `default`. */
-    @SerialName(value = "subtitleTrackId") val subtitleTrackId: kotlin.String? = null
+    /* The work they go just after; without it they go first. */
+    @SerialName(value = "afterWorkId") val afterWorkId: kotlin.String? = null
 
 ) {
 

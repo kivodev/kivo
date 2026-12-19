@@ -23,6 +23,7 @@
 
 package watch.kivo.player.api.models
 
+import watch.kivo.player.api.models.HomeLayoutRow
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -31,21 +32,13 @@ import kotlinx.serialization.encoding.*
 /**
  * 
  *
- * @param positionMs 
- * @param code What failed.
- * @param detail The player's own error text, for the server log.
+ * @param items 
  */
 @Serializable
 
-data class PlayFallback (
+data class HomeLayout (
 
-    @SerialName(value = "positionMs") @Required val positionMs: kotlin.Int,
-
-    /* What failed. */
-    @SerialName(value = "code") @Required val code: kotlin.String,
-
-    /* The player's own error text, for the server log. */
-    @SerialName(value = "detail") val detail: kotlin.String? = null
+    @SerialName(value = "items") @Required val items: kotlin.collections.List<HomeLayoutRow>
 
 ) {
 

@@ -33,9 +33,9 @@ func TestDialogueBoost(t *testing.T) {
 		{"AC-3 copied into a remux: to AAC",
 			Input{Caps: safari, Source: Source{Container: mkv, Video: h264(), Audio: audio("ac3", 6), DefaultAudio: true, Remuxable: true}},
 			6, true},
-		{"no keyframe index: the video encoded too",
+		{"no keyframe index: keep direct play",
 			Input{Caps: browser, Source: Source{Container: mp4, Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}},
-			2, true},
+			0, false},
 		{"a video transcode anyway, Opus copied: to AAC",
 			Input{Caps: browser, Source: Source{Container: mkv, Video: hevc10(), Audio: audio("opus", 2), DefaultAudio: true, Remuxable: true}},
 			2, true},
@@ -78,9 +78,23 @@ func TestDialogueBoost(t *testing.T) {
 	}
 }
 
+// A client may play the file but have no decoder for a boosted stream.
+func TestUnavailableBoostKeepsOriginalFile(t *testing.T) {
+	caps := alike([]string{"mp4"}, true, []VideoEntry{{Codec: "h264"}}, []AudioEntry{{Codec: "aac", MaxChannels: 2}})
+	caps.Video[0].Delivery = []Mode{File}
+	caps.Video = append(caps.Video, VideoEntry{Codec: "hevc", Delivery: []Mode{Stream}})
+	in := Input{Caps: caps, DialogueBoost: true, Source: Source{Container: "mov,mp4,m4a,3gp,3g2,mj2", Video: h264(), Audio: audio("aac", 2), DefaultAudio: true}}
+	if d := decided(in); !d.Playable || d.Delivery != File || d.DialogueBoost != nil {
+		t.Fatalf("want original file without boost, got %+v", d)
+	}
+	in.Settings.DisableDirectPlay = true
+	if d := decided(in); d.Playable {
+		t.Fatalf("direct play disabled, got %+v", d)
+	}
+}
+
 // TestDialogueBoostCopiesVideo checks that a boost never encodes video
-// that the play would otherwise copy or play directly. The exception is
-// video that can't be copied into the client's stream.
+// that the play would otherwise copy or play directly.
 func TestDialogueBoostCopiesVideo(t *testing.T) {
 	r := rand.New(rand.NewPCG(5, 6))
 	for range 5000 {
@@ -97,8 +111,7 @@ func TestDialogueBoostCopiesVideo(t *testing.T) {
 		}
 		v0, _ := plain.Selected(media.Video)
 		v, _ := d.Selected(media.Video)
-		inStream := judgeVideo(in.Caps.Video, videoCase{track: in.Source.Video.Track, delivery: Stream}).ok
-		if !v0.Transcoded() && v.Transcoded() && inStream {
+		if !v0.Transcoded() && v.Transcoded() {
 			t.Fatalf("a boost encoded the video: %+v for %+v", v, in)
 		}
 	}

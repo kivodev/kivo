@@ -40,7 +40,7 @@ func (h *playbackHandlers) playbackError(ctx context.Context, v users.Viewer, er
 	p, _ := problemFor(err)
 	titles, _ := h.query.Titles(ctx, v, playWorkIDs(limit.Plays)) // best effort, on an error path
 	for _, pl := range limit.Plays {
-		p.plays = append(p.plays, gen.PlaySummary{
+		p.plays = append(p.plays, gen.ActivePlaySummary{
 			ID: pl.ID, WorkID: pl.Work, Title: titles[pl.Work], ClientName: opt(pl.Client), StartedAt: pl.Started.UTC(),
 		})
 	}
@@ -56,17 +56,17 @@ func playWorkIDs(plays []playback.Play) []id.ID {
 	return out
 }
 
-func (h *playbackHandlers) ListPlays(ctx context.Context, _ gen.ListPlaysRequestObject) (gen.ListPlaysResponseObject, error) {
+func (h *playbackHandlers) ListActivePlays(ctx context.Context, _ gen.ListActivePlaysRequestObject) (gen.ListActivePlaysResponseObject, error) {
 	plays := h.playback.Plays()
 	byWork, err := h.playSummaries(ctx, plays)
 	if err != nil {
 		return nil, err
 	}
-	items := []gen.Play{}
+	items := []gen.ActivePlay{}
 	for _, pl := range plays {
 		items = append(items, playInfo(pl, byWork[pl.Work]))
 	}
-	return gen.ListPlays200JSONResponse(gen.PlayList{Items: items}), nil
+	return gen.ListActivePlays200JSONResponse(gen.ActivePlays{Items: items}), nil
 }
 
 // playSummaries reads the summaries of the played works that the admin may
@@ -84,22 +84,22 @@ func (h *playbackHandlers) playSummaries(ctx context.Context, plays []playback.P
 	return out, nil
 }
 
-// UpdatePlay is the play's heartbeat. It reports the position, which also
+// SendPlayHeartbeat is the play's heartbeat. It reports the position, which also
 // keeps the play alive.
-func (h *playbackHandlers) UpdatePlay(ctx context.Context, req gen.UpdatePlayRequestObject) (gen.UpdatePlayResponseObject, error) {
+func (h *playbackHandlers) SendPlayHeartbeat(ctx context.Context, req gen.SendPlayHeartbeatRequestObject) (gen.SendPlayHeartbeatResponseObject, error) {
 	b := req.Body
 	sub, err := parseSubtitleChoice(b.SubtitleTrackID)
 	if err != nil {
 		return nil, err
 	}
 	hb := playback.Heartbeat{
-		Position: duration(b.PositionMs), State: playback.PlayState(b.State), Subtitle: sub, Audio: b.AudioTrackID,
+		Position: duration(b.PositionMs), State: playback.PlayState(b.State), Subtitle: sub, Audio: b.AudioTrackID, SaveForSeries: deref(b.SaveForSeries),
 		SeekToFirstFrame: duration(deref(b.SeekToFirstFrameMs)), Bandwidth: int(deref(b.BandwidthBps)),
 	}
 	if err := h.playback.Heartbeat(ctx, callerOf(ctx).Caller, req.ID, hb); err != nil {
 		return nil, err
 	}
-	return gen.UpdatePlay204Response{}, nil
+	return gen.SendPlayHeartbeat204Response{}, nil
 }
 
 // StopPlay stops a play, with a message of at most 500 characters for its
@@ -147,7 +147,7 @@ func stopFailure(b *gen.StopPlayJSONRequestBody, c caller) (*playback.FailReport
 	return &playback.FailReport{Position: duration(*b.PositionMs), Code: string(*b.Code), Detail: deref(b.Detail)}, nil
 }
 
-func (h *playbackHandlers) FallbackPlay(ctx context.Context, req gen.FallbackPlayRequestObject) (gen.FallbackPlayResponseObject, error) {
+func (h *playbackHandlers) RetryPlayWithTranscoding(ctx context.Context, req gen.RetryPlayWithTranscodingRequestObject) (gen.RetryPlayWithTranscodingResponseObject, error) {
 	c := callerOf(ctx)
 	b := req.Body
 	failed := playback.FailReport{Position: duration(b.PositionMs), Code: string(b.Code), Detail: deref(b.Detail)}
@@ -155,7 +155,7 @@ func (h *playbackHandlers) FallbackPlay(ctx context.Context, req gen.FallbackPla
 	if err != nil {
 		return nil, h.playbackError(ctx, c.viewer, err)
 	}
-	return gen.FallbackPlay201JSONResponse(playStarted(st)), nil
+	return gen.RetryPlayWithTranscoding201JSONResponse(playStarted(st)), nil
 }
 
 // maxBandwidthTest is the most a bandwidth test sends. That is a few
@@ -183,7 +183,7 @@ func (h *playbackHandlers) GetBandwidthTest(ctx context.Context, req gen.GetBand
 func parseStartRequest(b *gen.StartPlayJSONRequestBody, req *request) (playback.StartRequest, error) {
 	r := playback.StartRequest{
 		Work: b.WorkID, Version: deref(b.VersionID), AudioTrack: b.AudioTrackID, Caps: parseCapabilities(b.Capabilities),
-		Settings: parseSettings(b.Settings), DialogueBoost: deref(b.DialogueBoost), Device: req.device, ClientIP: req.ip,
+		SaveForSeries: deref(b.SaveForSeries), Settings: parseSettings(b.Settings), DialogueBoost: deref(b.DialogueBoost), Device: req.device, ClientIP: req.ip,
 	}
 	var err error
 	if r.SubtitleTrack, err = parseSubtitleChoice(b.SubtitleTrackID); err != nil {

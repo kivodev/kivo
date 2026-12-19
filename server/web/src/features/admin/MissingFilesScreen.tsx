@@ -2,7 +2,7 @@ import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseInfiniteQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { getRouteApi, Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { fileQueries, useDeleteFile, useDeleteMissingFiles } from "@/api/files";
+import { fileQueries, useForgetMissingFile, useForgetMissingFiles } from "@/api/files";
 import { libraryQueries } from "@/api/libraries";
 import type { MediaFile } from "@/api/schemas";
 import { Button } from "@/components/Button";
@@ -25,7 +25,7 @@ export function MissingFilesScreen() {
   const files = useSuspenseInfiniteQuery(fileQueries.missing(libraryId));
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
   const name = libraries.find((l) => l.id === libraryId)?.name ?? "";
-  const forgetAll = useDeleteMissingFiles();
+  const forgetAll = useForgetMissingFiles();
   const [confirming, setConfirming] = useState(false);
   const items = files.data.pages.flatMap((p) => p.items);
   return (
@@ -77,7 +77,7 @@ export function MissingFilesScreen() {
         onCancel={() => setConfirming(false)}
         onConfirm={() => {
           setConfirming(false);
-          forgetAll.mutate({ params: { query: { status: "gone", libraryId } } });
+          forgetAll.mutate({ params: { query: { libraryId } } });
         }}
       >
         <Trans>Files that reappear are treated as new. Watch state is kept. Nothing on disk is deleted.</Trans>
@@ -88,10 +88,10 @@ export function MissingFilesScreen() {
 
 function MissingFileRow({ file }: { file: MediaFile }) {
   const { t } = useLingui();
-  const deleteFile = useDeleteFile();
+  const forgetMissingFile = useForgetMissingFile();
   const [confirming, setConfirming] = useState(false);
   const path = file.path;
-  const missingSince = file.goneAt ? formatDateTime(file.goneAt) : undefined;
+  const missingSince = file.missingSince ? formatDateTime(file.missingSince) : undefined;
 
   return (
     <AdminRow
@@ -100,7 +100,7 @@ function MissingFileRow({ file }: { file: MediaFile }) {
         <Button
           size="sm"
           aria-label={t`Forget ${path}`}
-          isPending={deleteFile.isPending}
+          isPending={forgetMissingFile.isPending}
           onPress={() => setConfirming(true)}
         >
           <Trans>Forget</Trans>
@@ -121,7 +121,7 @@ function MissingFileRow({ file }: { file: MediaFile }) {
           <Trans>Missing since {missingSince}</Trans>
         </span>
       )}
-      <FormError error={deleteFile.error} />
+      <FormError error={forgetMissingFile.error} />
       <ConfirmDialog
         isOpen={confirming}
         title={t`Forget ${path}?`}
@@ -129,7 +129,7 @@ function MissingFileRow({ file }: { file: MediaFile }) {
         tone="danger"
         onConfirm={() => {
           setConfirming(false);
-          deleteFile.mutate({ params: { path: { id: file.id } } });
+          forgetMissingFile.mutate({ params: { path: { id: file.id } } });
         }}
         onCancel={() => setConfirming(false)}
       >

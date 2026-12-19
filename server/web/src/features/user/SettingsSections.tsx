@@ -1,10 +1,10 @@
 import { Trans, useLingui } from "@lingui/react/macro";
 import { useSuspenseQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { homeQueries, homeRowKinds, useResetHomeRows, useSaveHomeRows } from "@/api/home";
-import { libraryQueries, useSaveLibraries } from "@/api/libraries";
+import { type ReactNode, useState } from "react";
+import { homeQueries, homeRowKinds, useResetHomeLayout, useSaveHomeLayout } from "@/api/home";
+import { libraryQueries, useSaveLibraryLayout } from "@/api/libraries";
 import { errorCode } from "@/api/problem";
-import type { HomeRowInfo, PlaybackPreferencesUpdate, SubtitleMode } from "@/api/schemas";
+import type { HomeLayoutRow, PlaybackPreferencesUpdate, SubtitleMode } from "@/api/schemas";
 import { serverQueries, useQualityLadder } from "@/api/server";
 import { useChangeServer } from "@/api/session";
 import { currentUserQueries, useUpdateCurrentUser } from "@/api/users";
@@ -34,7 +34,7 @@ import { ChangePasswordDialog } from "./ChangePasswordDialog";
 import { CreditsDialog } from "./CreditsDialog";
 import { HomeRowOrder, HomeRowsTv } from "./HomeRowOrder";
 import { LibraryOrder, LibraryPins } from "./LibraryOrder";
-import { SignOutHereButton } from "./Sessions";
+import { Sessions, SignOutHereButton } from "./Sessions";
 import { TvVersions } from "./TvVersions";
 
 // The settings page's sections, which the web and TV layouts both show.
@@ -81,6 +81,14 @@ export function AccountSection() {
           </SettingsRow>
         )}
       </SettingsCard>
+      {!isTv && (
+        <div id="devices" className="flex flex-col gap-2">
+          <h3 id="devices-title" className="text-sm font-medium text-text-muted">
+            <Trans>Signed-in devices</Trans>
+          </h3>
+          <Sessions aria-labelledby="devices-title" />
+        </div>
+      )}
       {!isTv && <ChangePasswordDialog isOpen={changingPassword} onClose={() => setChangingPassword(false)} />}
     </SettingsSection>
   );
@@ -107,25 +115,40 @@ function usePlaybackSave<K extends keyof PlaybackPreferencesUpdate>(key: K) {
   };
 }
 
+function Topic({ id, title, children }: { id: string; title: ReactNode; children: ReactNode }) {
+  if (isTv)
+    return (
+      <SettingsSection id={id} title={title}>
+        {children}
+      </SettingsSection>
+    );
+  return (
+    <div id={id === "playback" ? undefined : id}>
+      {id !== "playback" && <h3 className="mb-2 text-sm font-medium text-text-muted">{title}</h3>}
+      {children}
+    </div>
+  );
+}
+
 export function PlaybackSection() {
   const playback = useSuspenseQuery(currentUserQueries.current()).data.playback;
-  const remember = usePlaybackSave("rememberTracks");
+  const remember = usePlaybackSave("rememberSeriesTracks");
   const autoplayNext = usePlaybackSave("autoplayNext");
   return (
-    <SettingsSection id="playback" title={<Trans>Playback</Trans>}>
+    <Topic id="playback" title={<Trans>Playback</Trans>}>
       <SettingsCard scope="account">
         <SettingsRow label={<Trans>Play next episode automatically</Trans>} {...autoplayNext.row}>
           <Switch isSelected={autoplayNext.pending ?? playback.autoplayNext} onChange={autoplayNext.save} />
         </SettingsRow>
         <SettingsRow
-          label={<Trans>Remember choices per show</Trans>}
-          description={<Trans>Episodes use the audio and subtitle tracks last chosen for the show.</Trans>}
+          label={<Trans>Remember audio and subtitles</Trans>}
+          description={<Trans>Use the same audio and subtitle choices for the next episode of a show.</Trans>}
           {...remember.row}
         >
-          <Switch isSelected={remember.pending ?? playback.rememberTracks} onChange={remember.save} />
+          <Switch isSelected={remember.pending ?? playback.rememberSeriesTracks} onChange={remember.save} />
         </SettingsRow>
       </SettingsCard>
-    </SettingsSection>
+    </Topic>
   );
 }
 
@@ -150,7 +173,7 @@ export function AudioSection({ device, change }: DeviceProps) {
           />
         </SettingsRow>
       </SettingsCard>
-      <SettingsCard scope="device">
+      <SettingsCard scope="device" title={!isTv && <Trans>Output</Trans>}>
         <SettingsRow label={<Trans>Maximum audio channels</Trans>}>
           <Select
             options={channels}
@@ -208,6 +231,22 @@ export function SubtitlesSection({ device, change }: DeviceProps) {
           />
         </SettingsRow>
       </SettingsCard>
+      {!isTv && (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium text-text-muted">
+            <Trans>Appearance</Trans>
+          </h3>
+          <div className="flex min-h-28 items-center justify-center rounded-lg bg-linear-to-br from-accent to-player p-4 text-center">
+            <span
+              data-part="subtitle-preview"
+              data-subtitle-background={device.subtitleBackground}
+              className={`px-2 py-1 font-medium text-on-player ${device.subtitleSize === "large" ? "text-2xl" : device.subtitleSize === "small" ? "text-sm" : "text-lg"}`}
+            >
+              <Trans>This is only the beginning.</Trans>
+            </span>
+          </div>
+        </div>
+      )}
       <SettingsCard scope="device" footer={<Trans>Styled subtitles keep their own look.</Trans>}>
         <SettingsRow label={<Trans>Subtitle size</Trans>}>
           <Select
@@ -241,7 +280,7 @@ export function QualitySection({ device, change }: DeviceProps) {
     ...qualityLadder.map((rung) => ({ id: String(rung.bitrateBps), label: formatRung(rung) })),
   ];
   return (
-    <SettingsSection id="quality" title={<Trans>Quality</Trans>}>
+    <Topic id="quality" title={isTv ? <Trans>Quality</Trans> : <Trans>Streaming quality</Trans>}>
       <SettingsCard scope="device">
         <SettingsRow label={<Trans>Local network quality</Trans>}>
           <Select
@@ -261,7 +300,7 @@ export function QualitySection({ device, change }: DeviceProps) {
           />
         </SettingsRow>
       </SettingsCard>
-    </SettingsSection>
+    </Topic>
   );
 }
 
@@ -286,12 +325,12 @@ export function HomeSection() {
   const { t } = useLingui();
   const layout = useSuspenseQuery(homeQueries.layout()).data.items;
   const rows = layout.filter((r) => homeRowKinds.has(r.kind));
-  const saving = useSaveHomeRows();
-  const reset = useResetHomeRows();
+  const saving = useSaveHomeLayout();
+  const reset = useResetHomeLayout();
   const error = saving.error ?? reset.error;
   const problem = error ? describeProblem(errorCode(error)) : undefined;
   // Kinds this client doesn't show keep their slots; the rows it shows fill the others in their new order.
-  const save = (next: HomeRowInfo[]) => {
+  const save = (next: HomeLayoutRow[]) => {
     let shown = 0;
     saving.save(
       layout.map((row) => (homeRowKinds.has(row.kind) ? (next[shown++] ?? row) : row)),
@@ -335,7 +374,7 @@ export function HomeSection() {
 export function LibrariesSection() {
   const { t } = useLingui();
   const libraries = useSuspenseQuery(libraryQueries.list()).data.items;
-  const saving = useSaveLibraries();
+  const saving = useSaveLibraryLayout();
   const problem = saving.isError ? describeProblem(errorCode(saving.error)) : undefined;
   return (
     <SettingsSection id="libraries" title={<Trans>Libraries</Trans>}>

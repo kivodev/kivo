@@ -191,7 +191,7 @@ func (a *audible) author(ctx context.Context, country, asin string, fr freshness
 		Description string `json:"description"`
 		Image       string `json:"image"`
 	}
-	if err := a.audnexus(ctx, "authors", audibleRegion(country), asin, fr, fixed(ttlAuthor), &r); err != nil {
+	if err := a.audnexus(ctx, "authors", audibleRegion(country), asin, fr, fixed(ttlPerson), &r); err != nil {
 		return nil, err
 	}
 	out := &providerAuthor{ID: asin, Name: clean(r.Name, maxName), Bio: optText(plainText(r.Description), maxOverview)}
