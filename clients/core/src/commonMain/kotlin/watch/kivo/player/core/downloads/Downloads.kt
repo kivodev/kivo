@@ -6,10 +6,10 @@ import watch.kivo.player.api.check
 import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.downloads.db.Download as Row
 import watch.kivo.player.core.downloads.db.DownloadDatabase
-import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.DeviceSettings
 import kotlinx.coroutines.CoroutineScope
@@ -294,33 +294,31 @@ internal class Downloads(
     }
 
     /**
-     * A download ready to play with no server: its play as the player
-     * plays it, from its files here, starting where the user last left
-     * the work, as stored here.
-     *
-     * Catching up with the server goes on beside it: the outbox is sent,
-     * the server's position is read. While the server is answering
-     * the app's reads, play waits up to [CATCH_UP_WAIT] for that, so a work
-     * continued on another device resumes from there; past it, or while the
-     * server doesn't answer, play starts at once and the position the server
-     * gives later is the next play's.
+     * Offline, start from the local position immediately. Online, wait for a book's
+     * resume point before opening it. Video can start locally after [CATCH_UP_WAIT].
      */
     suspend fun offline(id: String): OfflinePlay {
         var row = store.row(id) ?: throw NoSuchElementException("no download $id")
         check(row.state == READY) { "download $id isn't ready" }
         val s = server.value?.takeIf { it.owns(row) }
         if (s != null) {
-            val catchUp = outbox.catchUp(s, row)
-            if (!s.unreachable.value) withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
+            when {
+                s.unreachable.value -> outbox.catchUp(s, row)
+                row.kind == WorkKind.Book.value -> outbox.refresh(s, row)
+                else -> {
+                    val catchUp = outbox.catchUp(s, row)
+                    withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
+                }
+            }
             row = store.row(id) ?: throw NoSuchElementException("download $id is no longer available")
         }
-        val work = kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
-        val position = row.position_ms ?: work.userState?.positionMs?.toLong() ?: 0
+        val work = checkNotNull(readableWork(row))
+        val position = work.userState?.positionMs?.toLong() ?: 0
         val plan = plan(row)
         return OfflinePlay(this, id, startedOffline(row, plan, position), work, plan)
     }
 
-    /** [workId] as it was downloaded, when the attached server's download of it is ready; null otherwise. */
+    /** [workId] with its local position, when the attached server's download of it is ready; null otherwise. */
     suspend fun storedWork(workId: String): WorkDetail? {
         val s = server.value ?: return null
         val row = withContext(background) { q.downloadByWork(s.connection.serverId, s.accountId, workId).executeAsOneOrNull() }

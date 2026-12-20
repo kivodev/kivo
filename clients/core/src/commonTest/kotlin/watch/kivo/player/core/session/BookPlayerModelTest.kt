@@ -1,5 +1,6 @@
 package watch.kivo.player.core.session
 
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.FileCapabilities
 import watch.kivo.player.api.models.Chapter
@@ -26,6 +27,7 @@ import watch.kivo.player.core.player.FakeEngine
 import watch.kivo.player.core.player.PlayerStatus
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -99,11 +101,17 @@ private class BookHarness(val scope: TestScope, startMs: Int = 0) {
 
     /** Whether opening the book fails, as when the server can't be reached. */
     var unopenable = false
+    var currentBook = book
+    var opening: CompletableDeferred<Unit>? = null
     val account = SessionAccount(connection, Autoplay(), {}, scope.backgroundScope)
     val model = BookPlayerModel(
         engine = engine,
         audio = audio,
-        open = { check(!unopenable) { "unreachable" }; BookSource(book, ServerPlays(connection.plays, connection.reachability), downloaded = false) },
+        open = {
+            opening?.await()
+            check(!unopenable) { "unreachable" }
+            BookSource(currentBook, ServerPlays(connection.plays, connection.reachability), downloaded = false)
+        },
         capabilities = { capabilities },
         readSpeed = { account.currentUser().playback.bookSpeed },
         saveSpeed = { account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
@@ -149,6 +157,53 @@ class BookPlayerModelTest {
         h.model.resume()
         runCurrent()
         assertEquals(30_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
+    }
+
+    @Test
+    fun skipsBeforePlayApplyToTheLatestPositionEvenAfterSwitchingDevices() = runTest {
+        val h = BookHarness(this)
+        h.model.restore { book.copy(userState = WorkUserState(false, positionMs = 60_000)) }
+        runCurrent()
+        h.model.skipBack()
+        h.model.skipBack()
+        assertEquals(40_000, h.model.state.value.player.positionMs)
+        h.currentBook = book.copy(userState = WorkUserState(false, positionMs = 900_000))
+        h.model.resume()
+        runCurrent()
+        assertEquals(880_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
+    }
+
+    @Test
+    fun anExplicitSeekBeforePlayReplacesPreviousSkips() = runTest {
+        val h = BookHarness(this)
+        h.model.restore { book }
+        runCurrent()
+        h.model.skipForward()
+        h.model.seek(120_000)
+        h.model.skipBack()
+        h.currentBook = book.copy(userState = WorkUserState(false, positionMs = 900_000))
+        h.model.resume()
+        runCurrent()
+        assertEquals(110_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
+    }
+
+    @Test
+    fun controlsDuringASlowOpenSurviveRepeatedPlayAndRetry() = runTest {
+        val h = BookHarness(this)
+        val gate = CompletableDeferred<Unit>()
+        h.opening = gate
+        h.unopenable = true
+        h.model.play("b1")
+        runCurrent()
+        h.model.seek(200_000)
+        h.model.play("b1")
+        gate.complete(Unit)
+        runCurrent()
+        h.model.skipBack()
+        h.unopenable = false
+        h.model.resume()
+        runCurrent()
+        assertEquals(190_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
     }
 
     @Test

@@ -51,6 +51,22 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
         }
     }
 
+    /** Make one attempt now, without waiting for a disconnected server to come back. */
+    suspend fun refresh(s: DownloadServer, row: Row) {
+        fun pending() = q.pendingProgress(row.server_id, row.account_id, row.work_id).executeAsOneOrNull() != null
+        if (pending()) {
+            quietly { send(s) }
+            if (pending()) return
+        }
+        val state = quietly { s.connection.works.getWork(row.work_id).result().userState } ?: return
+        // A book can be in progress again after it was finished.
+        val position = state.positionMs?.toLong() ?: if (state.played) 0L else return
+        q.transaction {
+            val current = q.download(row.id).executeAsOneOrNull() ?: return@transaction
+            if (current.position_ms == row.position_ms && !pending()) q.setPosition(position, row.id)
+        }
+    }
+
     private val catchingUp = mutableMapOf<String, Job>()
 
     /** Sync progress once per download. Offline playback can start before the server answers. */
@@ -59,16 +75,7 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
         val job = scope.launch(start = CoroutineStart.LAZY) {
             try {
                 s.reached()
-                quietly { send(s) }
-                quietly {
-                    if (q.pendingProgress(row.server_id, row.account_id, row.work_id).executeAsOneOrNull() != null) return@quietly
-                    val state = s.connection.works.getWork(row.work_id).result().userState ?: return@quietly
-                    val position = if (state.played) 0 else state.positionMs?.toLong() ?: return@quietly
-                    q.transaction {
-                        val now = q.download(row.id).executeAsOneOrNull() ?: return@transaction
-                        if (now.position_ms == row.position_ms) q.setPosition(position, row.id)
-                    }
-                }
+                refresh(s, row)
             } finally {
                 if (catchingUp[row.id] === currentCoroutineContext()[Job]) catchingUp.remove(row.id)
             }

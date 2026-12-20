@@ -19,6 +19,7 @@ import watch.kivo.player.api.models.TrackReason
 import watch.kivo.player.api.models.TrackTranscode
 import watch.kivo.player.api.models.UserLimits
 import watch.kivo.player.api.models.WorkUserState
+import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.FakeServer
 import watch.kivo.player.core.server.AddressChange
@@ -621,6 +622,62 @@ class DownloadsTest {
         assertNull(h.downloads.storedWork("w2"), "not downloaded")
     }
 
+    private suspend fun Harness.downloadBook(): String {
+        connect()
+        val book = Json.decodeFromString(WorkDetail.serializer(), WORK).copy(kind = WorkKind.Book)
+        server.on("GET", "/api/v1/works/w1") { json(WorkDetail.serializer(), book) }
+        val id = downloads.download(DownloadRequest("w1"))
+        scope.advanceUntilIdle()
+        arriveAll()
+        return id
+    }
+
+    @Test
+    fun reopeningADownloadRestoresLocalProgressInsteadOfTheOriginalSnapshot() = runTest {
+        val dir = createTempDirectory("book-resume").toFile()
+        val first = Harness(this, dir)
+        val id = first.downloadBook()
+        first.downloads.record(id, 1_500_000)
+        first.driver.close()
+
+        val again = Harness(this, dir, JdbcSqliteDriver("jdbc:sqlite:${File(dir, "downloads.db").path}"))
+        again.connect()
+        assertEquals(1_500_000, again.downloads.storedWork("w1")?.userState?.positionMs)
+    }
+
+    @Test
+    fun aDownloadedBookWaitsForSlowProgressButOpensImmediatelyOffline() = runTest {
+        val h = Harness(this)
+        val id = h.downloadBook()
+        val book = h.downloads.storedWork("w1")!!
+        h.server.on("GET", "/api/v1/works/w1") {
+            kotlinx.coroutines.delay(2_000)
+            // A previous completion does not cancel a new read.
+            json(WorkDetail.serializer(), book.copy(userState = WorkUserState(played = true, positionMs = 3_000_000)))
+        }
+        val copy = h.downloads.playable("w1")!!
+        assertEquals(3_000_000, copy.plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs)
+        assertEquals(3_000_000, copy.work.userState?.positionMs)
+
+        h.unreachable.value = true
+        val now = currentTime
+        assertEquals(3_000_000, h.startMs(id))
+        assertEquals(now, currentTime)
+    }
+
+    @Test
+    fun aCompletedBookDoesNotFallBackToThePositionAtDownload() = runTest {
+        val h = Harness(this)
+        val id = h.downloadBook()
+        val book = h.downloads.storedWork("w1")!!
+        assertEquals(60_000, book.userState?.positionMs)
+        h.server.on("GET", "/api/v1/works/w1") {
+            json(WorkDetail.serializer(), book.copy(userState = WorkUserState(played = true)))
+        }
+        assertEquals(0, h.startMs(id))
+        assertNull(h.downloads.storedWork("w1")?.userState?.positionMs)
+    }
+
     @Test
     fun pausingSendsOfflineProgressOnceEvenWithPeriodicHeartbeats() = runTest {
         val h = Harness(this)
@@ -640,6 +697,9 @@ class DownloadsTest {
         plays.heartbeat(id, paused)
         advanceUntilIdle()
         plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        h.clock += 60_000
+        plays.stop(id, watch.kivo.player.api.models.PlayStop(90_000))
         advanceUntilIdle()
         assertEquals(1, sent.size)
         assertTrue("90000" in sent.single())

@@ -78,7 +78,8 @@ internal class OfflinePlay internal constructor(
         override suspend fun reconnect(id: String, heartbeat: PlayHeartbeat) = heartbeat(id, heartbeat)
 
         override suspend fun stop(id: String, stop: PlayStop) {
-            stop.positionMs?.let { downloads.record(this@OfflinePlay.id, it.toLong()) }
+            val position = stop.positionMs
+            if (position != null && position != pausedAt) downloads.record(this@OfflinePlay.id, position.toLong())
             downloads.played()
         }
 

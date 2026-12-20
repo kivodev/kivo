@@ -1,6 +1,7 @@
 package watch.kivo.player.core.downloads
 
 import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.core.server.imagePath
 import watch.kivo.player.core.kivoJson
 import kotlinx.coroutines.flow.StateFlow
@@ -121,12 +122,18 @@ internal class DownloadStore(
     private fun poster(work: WorkDetail): String? = work.episode?.let { work.images.poster }?.let { imagePath(it.id, 480) }
 }
 
-/** [row]'s stored work, or null for one stored in a shape this app no longer reads. */
-internal fun readableWork(row: Row): WorkDetail? = try {
-    kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
-} catch (_: SerializationException) {
-    null
+/** The download owns the current position. Its metadata is a snapshot from when it was saved. */
+internal fun readableWork(row: Row): WorkDetail? {
+    val work = try {
+        kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
+    } catch (_: SerializationException) {
+        return null
+    }
+    val position = row.position_ms ?: return work
+    val state = work.userState ?: WorkUserState(played = false)
+    return work.copy(userState = state.copy(positionMs = position.toInt().takeIf { it > 0 }))
 }
+
 internal fun plan(row: Row): ServerDownload =
     kivoJson.decodeFromString(ServerDownload.serializer(), row.plan)
 
