@@ -260,7 +260,7 @@ private fun BoxScope.PlayMark(shown: () -> Boolean) {
 }
 
 /**
- * "4. Reload", then the runtime, or the time left in the accent, before up to
+ * "4. Reload", then the runtime, or "In progress" in the accent, before up to
  * [lines] lines of synopsis. While [lit], the text stop, it's dark on a flat
  * white fill. Its colours are given as it's drawn and the fill is drawn behind
  * it, so lighting it costs one card's text a draw.
@@ -271,15 +271,14 @@ private fun EpisodeText(episode: WorkSummary, current: Boolean, lines: Int, lit:
     val light = KivoTokens.light
     val e = episode.episode
     val position = episode.userState?.positionMs
-    val duration = episode.durationMs
-    val time = duration?.let { Display.runtime(it.toLong()) }
+    val status = if (position != null) stringResource(R.string.in_progress) else episode.durationMs?.let { Display.runtime(it.toLong()) }
     val synopsis = remember(e?.overview) { synopsisLine(e?.overview) }
-    val timeStyle = remember { TvType.small.copy(fontWeight = KivoTokens.FontWeights.medium) }
-    // The time sits at the line's start in its own colours, over its own invisible place in the running text.
-    val line = remember(time, synopsis) {
+    val statusStyle = remember { TvType.small.copy(fontWeight = KivoTokens.FontWeights.medium) }
+    // The status sits at the line's start in its own colours, over its own invisible place in the running text.
+    val line = remember(status, synopsis) {
         buildAnnotatedString {
-            if (time != null) {
-                withStyle(SpanStyle(color = Color.Transparent, fontWeight = KivoTokens.FontWeights.medium)) { append(time) }
+            if (status != null) {
+                withStyle(SpanStyle(color = Color.Transparent, fontWeight = KivoTokens.FontWeights.medium)) { append(status) }
                 if (synopsis != null) append(" · ")
             }
             if (synopsis != null) append(synopsis)
@@ -324,10 +323,10 @@ private fun EpisodeText(episode: WorkSummary, current: Boolean, lines: Int, lit:
                 overflow = TextOverflow.Ellipsis,
                 color = ColorProducer { if (lit()) light.text else colors.textMuted },
             )
-            if (time != null) {
+            if (status != null) {
                 BasicText(
-                    time,
-                    style = timeStyle,
+                    status,
+                    style = statusStyle,
                     maxLines = 1,
                     color = if (position != null) {
                         ColorProducer { if (lit()) light.accent else colors.accent }

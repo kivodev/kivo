@@ -90,7 +90,10 @@ export function PictureButtons({
 }) {
   const { t } = useLingui();
   return (
-    <div ref={overlayRef} className="absolute right-4 bottom-36 flex flex-col items-end gap-2 max-sm:bottom-44">
+    <div
+      ref={overlayRef}
+      className="absolute right-0 bottom-36 flex max-w-full flex-col items-end gap-2 px-4 max-sm:bottom-44 rail-short:bottom-28"
+    >
       {upNext && (
         <UpNextCard nextId={upNext.nextId} upNext={upNext.card} onPlay={upNext.onPlay} onHide={upNext.onHide} />
       )}

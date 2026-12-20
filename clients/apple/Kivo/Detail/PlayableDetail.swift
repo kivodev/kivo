@@ -230,12 +230,7 @@ struct PlayableDetail: View {
     }
 }
 
-/// The version, audio and subtitle choices, as small
-/// neutral menus: the version only with more than one, and the
-/// TrackPickers, each Automatic until a track is chosen; another version
-/// starts its tracks at Automatic. Subtitles' Search subtitles opens the
-/// search in a sheet; a subtitle downloaded there is the one chosen for the
-/// next play, and [downloaded] shows it among the tracks.
+/// A version change resets track choices to Automatic. A single audio track is read-only.
 private struct TrackChoices: View {
     let work: WorkDetail
     let version: Version?
@@ -258,59 +253,29 @@ private struct TrackChoices: View {
             selection: Binding(get: { choice.subtitleTrackId }, set: { model.chooseSubtitle(id: $0) }),
             search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
         )
-        if work.available, work.versions.count > 1 || !audio.tracks.isEmpty || audio.shows || subtitles.shows {
+        let hasAudio = audio.shows || !audio.tracks.isEmpty
+        if work.available, work.versions.count > 1 || hasAudio || subtitles.shows {
             VStack(alignment: .leading, spacing: 0) {
                 if work.versions.count > 1 {
-                    Menu {
+                    choice(String(localized: "Version"), systemImage: "square.3.layers.3d", value: version.map(DetailWords.versionLabel) ?? "") {
                         Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
                             ForEach(work.versions, id: \.id) { version in
                                 Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
                             }
                         }
-                    } label: {
-                        HStack {
-                            Text("Version").foregroundStyle(palette.textMuted)
-                            Spacer(minLength: 12)
-                            Text(version.map(DetailWords.versionLabel) ?? "").multilineTextAlignment(.trailing)
-                            Image(systemName: "chevron.down").font(.caption2.bold())
-                        }
-                        .font(.subheadline)
-                        .foregroundStyle(palette.text)
-                        .frame(minHeight: 48)
-                        .contentShape(Rectangle())
                     }
-                    if !audio.tracks.isEmpty || audio.shows || subtitles.shows { Divider() }
+                    if hasAudio || subtitles.shows { Divider() }
                 }
-                let sound = Group {
-                    if audio.shows {
-                        choice(audio.title, systemImage: Symbols.audio, value: audio.value) { audio }
-                    } else if let track = audio.tracks.first {
-                        Label(track.name, systemImage: Symbols.audio)
-                            .font(.subheadline)
-                            .foregroundStyle(palette.textMuted)
-                            .frame(minHeight: 44)
-                    }
+                if audio.shows {
+                    choice(audio.title, systemImage: Symbols.audio, value: audio.detailValue) { audio }
+                } else if let track = audio.tracks.first {
+                    row(audio.title, systemImage: Symbols.audio, value: track.name, selectable: false)
                 }
                 if subtitles.shows {
-                    let value = subtitles.value == String(localized: "Off") ? String(localized: "Subtitles off") : subtitles.value
-                    let captions = choice(subtitles.title, systemImage: Symbols.subtitles, value: value) { subtitles }
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 0) {
-                            sound
-                            Spacer(minLength: 16)
-                            captions
-                        }
-                        VStack(alignment: .leading, spacing: 0) {
-                            sound
-                            captions
-                        }
-                    }
-                } else {
-                    sound
+                    if hasAudio { Divider() }
+                    choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.detailValue) { subtitles }
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 6)
             .overlay(alignment: .top) { Divider() }
             .overlay(alignment: .bottom) { Divider() }
             .detailRow(EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20))
@@ -341,21 +306,27 @@ private struct TrackChoices: View {
         Menu {
             content().pickerStyle(.inline)
         } label: {
-            HStack(spacing: KivoTokens.spacing * 1.5) {
-                Image(systemName: systemImage)
-                    .foregroundStyle(palette.textMuted)
-                Text(value)
-                    .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(palette.textMuted)
-            }
-            .font(.subheadline)
-            .foregroundStyle(palette.text)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
+            row(title, systemImage: systemImage, value: value, selectable: true)
         }
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(value))
+    }
+
+    private func row(_ title: String, systemImage: String, value: String, selectable: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: systemImage).frame(width: 20)
+            Text(title).layoutPriority(1)
+            Spacer(minLength: 4)
+            Text(value)
+                .foregroundStyle(palette.text)
+                .multilineTextAlignment(.trailing)
+            if selectable {
+                Image(systemName: "chevron.down").font(.caption2.bold())
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(palette.textMuted)
+        .frame(minHeight: 48)
+        .contentShape(Rectangle())
     }
 }

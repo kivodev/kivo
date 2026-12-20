@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Text
 import com.mmcdole.kivo.android.tv.R
@@ -130,9 +131,10 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Row(Modifier.heroButtons(hero), horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
                         // Until the series is read, the button holds Next Up's place, and focus, as Play.
                         if (nextUp != null || work == null) {
-                            val position = nextUp?.userState?.positionMs
+                            val action = stringResource(if (nextUp?.userState?.positionMs != null) R.string.resume else R.string.play)
+                            val code = nextUp?.episode?.let(Display::episodeCode)?.replace(" · ", " ")
                             PlayButton(
-                                stringResource(if (position != null) R.string.resume else R.string.play),
+                                if (code == null) action else "$action $code",
                                 hero,
                             ) { nextUp?.let { navigator.push(Screen.Player(it.id)) } }
                             nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
@@ -144,8 +146,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                         MoreButton(head, hero, navigator)
                     }
                     Spacer(Modifier.height(HeroGapTight))
-                    // What the button plays: "S3 · E4 · Reload · 30 min left".
-                    HeroLine(if (nextUp == null) "" else listOfNotNull(nextUp.episode?.let(Display::episodeCode), nextUp.title).joinToString(" · "))
+                    Text(nextUp?.title.orEmpty(), style = TvType.smallStrong, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                     // Room for its focus outline, and enough that it's wholly off the screen with the episodes at the top.

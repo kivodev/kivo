@@ -27,8 +27,8 @@ struct ActionRow<Primary: View, Extra: View>: View {
             }
             if let secondary {
                 Text(secondary)
-                    .font(.footnote)
-                    .foregroundStyle(palette.textMuted)
+                    .font(work.kind == .series ? .subheadline : .footnote)
+                    .foregroundStyle(work.kind == .series ? palette.text : palette.textMuted)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
