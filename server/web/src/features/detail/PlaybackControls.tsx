@@ -104,7 +104,7 @@ type PlayButtonProps = {
  */
 export function PlayButton({ workId, positionMs, search = {} }: PlayButtonProps) {
   return (
-    <TvFocusable focusKey="play" autoFocus>
+    <TvFocusable focusKey="play" className="flex grow" autoFocus>
       <Link to="/watch/$workId" params={{ workId }} search={search} className={buttonClass("primary")} data-part="play">
         <Icon name="play" />
         {positionMs ? (

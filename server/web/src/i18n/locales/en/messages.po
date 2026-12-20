@@ -321,6 +321,7 @@ msgstr "Reorder {0}"
 msgid "Shown on the device you're signing in."
 msgstr "Shown on the device you're signing in."
 
+#: src/features/detail/DetailMenu.tsx
 #: src/features/detail/Overview.tsx
 msgid "More"
 msgstr "More"
@@ -1024,6 +1025,10 @@ msgstr "Add Rule"
 #: src/features/auth/LinkScreen.tsx
 msgid "{name} is signed in as {username}. You can close this page."
 msgstr "{name} is signed in as {username}. You can close this page."
+
+#: src/features/detail/WatchToggles.tsx
+msgid "Watchlist"
+msgstr "Watchlist"
 
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Every 90 days"
@@ -3242,10 +3247,6 @@ msgstr "Mark as watched"
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Never"
 msgstr "Never"
-
-#: src/features/admin/ItemAdminMenu.tsx
-msgid "More actions for {title}"
-msgstr "More actions for {title}"
 
 #: src/features/lists/SmartListRules.tsx
 msgid "Remove group"

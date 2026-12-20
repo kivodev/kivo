@@ -105,6 +105,8 @@ struct PlayableDetail: View {
                     }
                     .buttonBorderShape(.circle)
                 }
+            }
+            HStack(spacing: KivoTokens.spacing * 6) {
                 UserStateButtons(work: work, page: page)
                 if let read = page.work {
                     TrackChoices(work: read, version: version, choice: page.choice, model: model) { searching = true }

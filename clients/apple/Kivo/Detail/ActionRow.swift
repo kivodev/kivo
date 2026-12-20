@@ -2,16 +2,10 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// The row under a page's hero: the primary button, accent coloured, and
-/// any round button [primary] puts beside it, such as Play from Beginning,
-/// with a second line under it that says what it plays, then My List and
-/// Mark as Watched as neutral round buttons, and any [extra], such as
-/// Download. Where the primary button's label doesn't fit beside the
-/// round buttons, it takes the whole width with the round buttons under it.
-/// In a wide window the row keeps to the leading edge.
 struct ActionRow<Primary: View, Extra: View>: View {
     let work: WorkSummary
     let page: WorkPageState
+    var target: String?
     var secondary: String?
     @ViewBuilder let primary: () -> Primary
     @ViewBuilder var extra: () -> Extra
@@ -20,15 +14,21 @@ struct ActionRow<Primary: View, Extra: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: KivoTokens.spacing * 2) {
-            ActionRowLayout(spacing: 8, leading: true) {
-                primary()
-                roundButtons
-                    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            if let target {
+                Text(target).font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                    .accessibilityIdentifier("episode-target")
             }
+            HStack(spacing: 8) { primary() }
+            HStack(alignment: .top, spacing: 8) {
+                UserStateButtons(work: work, page: page)
+                extra()
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
             if let secondary {
                 Text(secondary)
-                    .font(work.kind == .series ? .subheadline : .footnote)
-                    .foregroundStyle(work.kind == .series ? palette.text : palette.textMuted)
+                    .font(.footnote)
+                    .foregroundStyle(palette.textMuted)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -37,99 +37,20 @@ struct ActionRow<Primary: View, Extra: View>: View {
         .wideWidth(KivoTokens.Container.form, wide: wide)
         .wideWidth(.infinity, wide: wide)
     }
-
-    @ViewBuilder private var roundButtons: some View {
-        UserStateButtons(work: work, page: page)
-        extra()
-    }
 }
 
-/// The action row's buttons: the first subview, the primary button, then
-/// the round buttons. In one row the primary button takes the width the
-/// round buttons leave, where its label fits; otherwise it takes the whole
-/// width with the round buttons under it, centred or on the leading edge.
-///
-/// It measures each button once at its ideal size and reports no
-/// alignment guides of its own, so the stacks around it don't ask down
-/// through every button for theirs. A ViewThatFits of the two arrangements
-/// measures both, over and over through those guides, and on iOS 27 the
-/// row's layout as the player turns the screen runs until the watchdog
-/// ends the app.
-struct ActionRowLayout: Layout {
-    let spacing: CGFloat
-    let leading: Bool
+/// A full-width tap target within one column of the detail actions.
+struct DetailActionLabel<Glyph: View>: View {
+    let title: String
+    @ViewBuilder let glyph: () -> Glyph
 
-    struct Measured {
-        var primary: CGSize
-        var buttons: [CGSize]
-
-        /// The round buttons side by side.
-        func buttonsWidth(spacing: CGFloat) -> CGFloat {
-            buttons.map(\.width).reduce(0, +) + spacing * CGFloat(max(0, buttons.count - 1))
+    var body: some View {
+        VStack(spacing: 5) {
+            glyph()
+            Text(title).font(.caption.weight(.medium)).multilineTextAlignment(.center).accessibilityHidden(true)
         }
-
-        var buttonsHeight: CGFloat { buttons.map(\.height).max() ?? 0 }
-
-        /// What the round buttons and the gap before them take beside the primary button.
-        func beside(spacing: CGFloat) -> CGFloat {
-            buttons.isEmpty ? 0 : spacing + buttonsWidth(spacing: spacing)
-        }
-
-        func fitsInRow(width: CGFloat, spacing: CGFloat) -> Bool {
-            primary.width + beside(spacing: spacing) <= width
-        }
-    }
-
-    func makeCache(subviews: Subviews) -> Measured {
-        Measured(
-            primary: subviews.first?.sizeThatFits(.unspecified) ?? .zero,
-            buttons: subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }
-        )
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) -> CGSize {
-        guard let primary = subviews.first else { return .zero }
-        let width = proposal.width ?? cache.primary.width + cache.beside(spacing: spacing)
-        if cache.fitsInRow(width: width, spacing: spacing) {
-            let primaryWidth = width - cache.beside(spacing: spacing)
-            let height = primary.sizeThatFits(ProposedViewSize(width: primaryWidth, height: nil)).height
-            return CGSize(width: width, height: max(height, cache.buttonsHeight))
-        }
-        let height = primary.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
-        let under = cache.buttons.isEmpty ? 0 : spacing + cache.buttonsHeight
-        return CGSize(width: max(width, cache.buttonsWidth(spacing: spacing)), height: height + under)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Measured) {
-        guard let primary = subviews.first else { return }
-        let buttons = Array(subviews.dropFirst())
-        if cache.fitsInRow(width: bounds.width, spacing: spacing) {
-            let primaryWidth = bounds.width - cache.beside(spacing: spacing)
-            primary.place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
-                          proposal: ProposedViewSize(width: primaryWidth, height: nil))
-            var x = bounds.minX + primaryWidth + spacing
-            for (button, size) in zip(buttons, cache.buttons) {
-                button.place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            return
-        }
-        let primaryHeight = primary.sizeThatFits(ProposedViewSize(width: bounds.width, height: nil)).height
-        primary.place(at: CGPoint(x: bounds.minX, y: bounds.minY), anchor: .topLeading,
-                      proposal: ProposedViewSize(width: bounds.width, height: primaryHeight))
-        let rowWidth = cache.buttonsWidth(spacing: spacing)
-        var x = leading ? bounds.minX : bounds.midX - rowWidth / 2
-        let y = bounds.minY + primaryHeight + spacing + cache.buttonsHeight / 2
-        for (button, size) in zip(buttons, cache.buttons) {
-            button.place(at: CGPoint(x: x, y: y), anchor: .leading, proposal: ProposedViewSize(size))
-            x += size.width + spacing
-        }
-    }
-}
-
-extension ActionRow where Extra == EmptyView {
-    init(work: WorkSummary, page: WorkPageState, secondary: String? = nil, @ViewBuilder primary: @escaping () -> Primary) {
-        self.init(work: work, page: page, secondary: secondary, primary: primary, extra: { EmptyView() })
+        .frame(maxWidth: .infinity, minHeight: 52)
+        .contentShape(Rectangle())
     }
 }
 
@@ -181,7 +102,7 @@ struct RestartButton: View {
     }
 }
 
-/// My List and Mark as Watched, as on every detail page: round, neutral buttons.
+/// Watchlist and completion actions for this work.
 struct UserStateButtons: View {
     let work: WorkSummary
     let page: WorkPageState
@@ -204,14 +125,15 @@ struct UserStateButtons: View {
             askedOnList = !onMyList
             server.session.workActions.setOnList(listId: myListId, workId: work.id, on: !onMyList)
         } label: {
-            Image(systemName: Symbols.myList(onMyList))
-                .roundButtonSymbol()
-                .symbolReplace(animated: askedOnList == onMyList)
-                .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))
+            DetailActionLabel(title: String(localized: "Watchlist")) {
+                Image(systemName: Symbols.myList(onMyList))
+                    .roundButtonSymbol()
+                    .symbolReplace(animated: askedOnList == onMyList)
+            }
+            .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .tint(onMyList ? palette.accent : palette.text)
+        .buttonStyle(.plain)
+        .foregroundStyle(onMyList ? palette.accent : palette.text)
         .disabled(myListId == nil)
         .accessibilityIdentifier("my-list")
         Button {
@@ -219,14 +141,15 @@ struct UserStateButtons: View {
             askedPlayed = !played
             server.session.workActions.setPlayed(workId: work.id, played: !played)
         } label: {
-            Image(systemName: Symbols.watched(played))
-                .roundButtonSymbol()
-                .symbolReplace(animated: askedPlayed == played)
-                .accessibilityLabel(Text(Words.markPlayed(!played, kind: work.kind)))
+            DetailActionLabel(title: Words.markPlayed(!played, kind: work.kind)) {
+                Image(systemName: Symbols.watched(played))
+                    .roundButtonSymbol()
+                    .symbolReplace(animated: askedPlayed == played)
+            }
+            .accessibilityLabel(Text(Words.markPlayed(!played, kind: work.kind)))
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .tint(palette.text)
+        .buttonStyle(.plain)
+        .foregroundStyle(palette.text)
         .accessibilityIdentifier("watched")
     }
 }
@@ -262,22 +185,19 @@ extension View {
     }
 }
 
-/// An ``ActionRow``'s skeleton: the primary button's capsule and
-/// [roundButtons] circles, each the size of the button it stands for.
 struct ActionRowSkeleton: View {
-    let roundButtons: Int
-
     var body: some View {
-        HStack(spacing: KivoTokens.spacing * 3) {
+        VStack(spacing: 8) {
             PlayButton(label: String(localized: "Play")) {}
                 .skeleton(Capsule())
-            ForEach(0..<roundButtons, id: \.self) { _ in
-                Button {} label: { Image(systemName: "plus").roundButtonSymbol() }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.circle)
-                    .skeleton(Circle())
+            HStack {
+                ForEach(0..<3, id: \.self) { _ in
+                    DetailActionLabel(title: String(localized: "Download")) {
+                        Image(systemName: "plus").roundButtonSymbol()
+                    }
+                    .skeleton(RoundedRectangle(cornerRadius: 8))
+                }
             }
         }
-        .controlSize(.large)
     }
 }

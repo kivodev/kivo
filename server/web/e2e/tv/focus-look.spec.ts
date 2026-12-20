@@ -199,7 +199,7 @@ test("a focused button turns white with dark text on itself, not on its wrapper"
   await expect.poll(async () => (await styleOf(play, "background-color"))["background-color"]).toBe(white);
   expect((await styleOf(wrapper, "box-shadow"))["box-shadow"]).toBe("none");
   // Play is the accent colour while something else has focus.
-  await press(page, "ArrowRight");
+  await press(page, "ArrowDown");
   await expectFocus(page, { key: "my-list" });
   await expect.poll(async () => (await styleOf(play, "background-color"))["background-color"]).not.toBe(white);
 });

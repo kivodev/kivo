@@ -1015,6 +1015,7 @@ public final class watch/kivo/player/core/display/FileFacts$Companion {
 public final class watch/kivo/player/core/display/FormatsKt {
 	public static final fun bitrate (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
 	public static final fun clock (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
+	public static final fun compactEpisodeCode (Lwatch/kivo/player/core/display/Display;Lwatch/kivo/player/api/models/EpisodeInfo;)Ljava/lang/String;
 	public static final fun count (Lwatch/kivo/player/core/display/Display;J)Ljava/lang/String;
 	public static final fun episodeCode (Lwatch/kivo/player/core/display/Display;Lwatch/kivo/player/api/models/EpisodeInfo;)Ljava/lang/String;
 	public static final fun problem (Lwatch/kivo/player/core/display/Display;Ljava/lang/String;)Ljava/lang/String;

@@ -9,6 +9,7 @@ import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.RequestProblem
 import watch.kivo.player.core.catalog.SeasonRef
+import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.session.KivoSession
 import watch.kivo.player.core.session.WorkPage
 import watch.kivo.player.core.session.WorkPageState
@@ -51,11 +52,14 @@ class DetailViewModel(
     /** The server's name, for a page that can't reach it. */
     val serverName: String = session.savedServer.value.name
 
-    /** The work's download: a movie's, episode's, video's or book's, with the version and tracks chosen here. */
+    /** Series offer Next Up directly alongside the season and series pickers. */
     val downloads: WorkDownloads? = session.downloads?.let { downloads ->
         val target = page.state.map { state ->
-            state.work?.takeIf { it.kind != WorkKind.Series && it.kind != WorkKind.Season }?.let {
-                DownloadTarget(state.choice, it.kind == WorkKind.Book)
+            val work = state.work ?: return@map null
+            when (work.kind) {
+                WorkKind.Season -> null
+                WorkKind.Series -> work.series?.nextUp?.let { DownloadTarget(PlayChoice(it.id), estimate = false) }
+                else -> DownloadTarget(state.choice)
             }
         }
         WorkDownloads(downloads, target, setting, viewModelScope)

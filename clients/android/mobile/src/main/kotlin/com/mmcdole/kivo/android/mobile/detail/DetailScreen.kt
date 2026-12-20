@@ -40,7 +40,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -84,6 +83,7 @@ import com.mmcdole.kivo.android.mobile.downloads.DownloadBadge
 import com.mmcdole.kivo.android.mobile.downloads.DownloadButton
 import com.mmcdole.kivo.android.mobile.downloads.EpisodesSheet
 import com.mmcdole.kivo.android.mobile.downloads.WorkDownloads
+import com.mmcdole.kivo.android.mobile.downloads.rememberNotificationAsk
 import com.mmcdole.kivo.android.mobile.app.handle
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
@@ -111,6 +111,7 @@ import watch.kivo.player.core.catalog.selectedVersion
 import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.runtime
@@ -191,7 +192,7 @@ private fun DetailPage(head: WorkSummary, state: DetailUiState, model: DetailVie
             }
             item(key = "end") { Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBars).padding(bottom = space(6))) }
         }
-        TopBar(if (titleShown) head.title else null, nav, cast = head.kind != WorkKind.Book)
+        TopBar(if (titleShown) head.title else null, nav, cast = head.kind != WorkKind.Book) { nav.addToList(head) }
     }
 }
 
@@ -212,7 +213,7 @@ internal fun InlineFailure(problem: RequestProblem, onRetry: () -> Unit, title: 
 
 /** The page's top bar over the artwork: back and Cast, then the page's colour and title once the title has scrolled away. */
 @Composable
-private fun TopBar(title: String?, nav: MobileNav, cast: Boolean) {
+private fun TopBar(title: String?, nav: MobileNav, cast: Boolean, addToList: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -225,6 +226,23 @@ private fun TopBar(title: String?, nav: MobileNav, cast: Boolean) {
         BackButton(nav)
         Text(title.orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (cast) CastButton()
+        Box {
+            var more by remember { mutableStateOf(false) }
+            IconButton(onClick = { more = true }, modifier = Modifier.testTag("more")) {
+                Icon(Icons.Default.MoreHoriz, stringResource(R.string.mobile_more))
+            }
+            DropdownMenu(more, onDismissRequest = { more = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.mobile_add_to_list)) },
+                    onClick = {
+                        more = false
+                        addToList()
+                    },
+                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
+                    modifier = Modifier.testTag("addToList"),
+                )
+            }
+        }
     }
 }
 
@@ -303,11 +321,6 @@ private fun metaLine(head: WorkSummary): String {
     ).joinToString(" · ")
 }
 
-/**
- * Play or Resume, as a pill across the page, and how far in
- * a started book is; then Play from beginning, Download, My List and
- * Watched. "This file is missing" in Play's place when nothing can play.
- */
 @Composable
 private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailViewModel, nav: MobileNav) {
     val work = state.page.work
@@ -325,9 +338,7 @@ private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailVi
     }
     Column(Modifier.padding(horizontal = space(4), vertical = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
         if (available) {
-            PlayButton(
-                stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
-            ) { play(fromStart = false) }
+            PlaybackButtons(position != null, ::play)
             val duration = head.durationMs
             if (book && duration != null && position != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(space(3))) {
@@ -341,72 +352,63 @@ private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailVi
                 Text(stringResource(R.string.mobile_file_missing), color = LocalKivo.current.warning, style = MaterialTheme.typography.titleSmall)
             }
         }
-        ActionRow(head, state, model, startOver = if (available && position != null) ({ play(fromStart = true) }) else null, addToList = { nav.addToList(head) })
+        ActionRow(head, state, model)
         state.download?.let { download ->
             Box(Modifier.fillMaxWidth(), contentAlignment = if (LocalWide.current) Alignment.CenterStart else Alignment.Center) { DownloadBadge(download) }
         }
     }
 }
 
-/** A series' Play: its next episode, or Resume it; its title under. My List and Watched beside. */
+private fun episodeTarget(next: WorkSummary): String {
+    val code = next.episode?.let(Display::compactEpisodeCode)
+    return listOfNotNull(code, next.title).joinToString(" · ")
+}
+
 @Composable
 private fun SeriesActions(head: WorkSummary, state: DetailUiState, model: DetailViewModel, nav: MobileNav) {
     val next = state.page.work?.series?.nextUp
     Column(Modifier.padding(horizontal = space(4), vertical = space(4)).wideWidth(KivoTokens.Container.form), verticalArrangement = Arrangement.spacedBy(space(3))) {
         if (next != null) {
-            val position = next.userState?.positionMs
-            val episode = next.episode
-            PlayButton(
-                stringResource(if (position != null) R.string.mobile_resume else R.string.mobile_play),
-            ) { nav.play(PlayChoice(next.id)) }
-            Text(listOfNotNull(episode?.let(Display::episodeCode), next.title).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(episodeTarget(next), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            PlaybackButtons(next.userState?.positionMs != null) { nav.play(PlayChoice(next.id), fromStart = it) }
         }
-        ActionRow(head, state, model, startOver = next?.takeIf { it.userState?.positionMs != null }?.let { { nav.play(PlayChoice(it.id), fromStart = true) } }, addToList = { nav.addToList(head) })
+        ActionRow(head, state, model)
     }
 }
 
-/** The pill-shaped 48 dp Play button, in the accent. */
 @Composable
-private fun PlayButton(label: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("play"),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-    ) {
-        Icon(Icons.Default.PlayArrow, null)
-        Spacer(Modifier.width(space(2)))
-        Text(label, style = MaterialTheme.typography.titleSmall)
+internal fun PlaybackButtons(resume: Boolean, play: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(space(2))) {
+        Button(
+            onClick = { play(false) },
+            modifier = Modifier.weight(1f).height(48.dp).testTag("play"),
+            shape = CircleShape,
+        ) {
+            Icon(Icons.Default.PlayArrow, null)
+            Spacer(Modifier.width(space(2)))
+            Text(stringResource(if (resume) R.string.mobile_resume else R.string.mobile_play), style = MaterialTheme.typography.titleSmall)
+        }
+        if (resume) {
+            IconButton(
+                onClick = { play(true) },
+                modifier = Modifier.testTag("startOver"),
+                colors = IconButtonDefaults.filledTonalIconButtonColors(),
+            ) {
+                Icon(Icons.Default.Replay, stringResource(R.string.mobile_start_over))
+            }
+        }
     }
 }
 
-/**
- * Play from beginning, Download, My List, Watched and More, an icon over a
- * word each; More opens Add to List. A series' Download offers the season
- * open or the whole series. On a device without downloads there's no Download.
- */
 @Composable
-private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailViewModel, startOver: (() -> Unit)?, addToList: () -> Unit) {
+private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailViewModel) {
     val onMyList = state.page.onMyList
     val played = state.page.played
     val download = state.download
     val downloads = model.downloads
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (LocalWide.current) Arrangement.spacedBy(space(3)) else Arrangement.SpaceEvenly) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         // At most an even share each, so large text wraps under its icon rather than running into the next.
         val cell = Modifier.weight(1f, fill = false)
-        if (head.kind != WorkKind.Series) {
-            RoundAction(Icons.Default.Replay, stringResource(R.string.mobile_start_over), "startOver", cell, enabled = startOver != null) { startOver?.invoke() }
-            if (download != null && downloads != null && (state.page.work?.available == true || download.item != null)) {
-                DownloadButton(
-                    download,
-                    book = head.kind == WorkKind.Book,
-                    DownloadActions(downloads::download, { downloads.pause() }, { downloads.resume() }, { downloads.retry() }, { downloads.remove() }, downloads::problemSeen),
-                    cell,
-                )
-            }
-        } else if (download != null && downloads != null) {
-            SeriesDownload(state, downloads, cell)
-        }
         RoundAction(
             if (onMyList) Icons.Default.Bookmark else Icons.Default.Add,
             stringResource(R.string.mobile_my_list),
@@ -417,24 +419,27 @@ private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailView
         ) { model.setOnMyList(head, !onMyList) }
         RoundAction(
             if (played) Icons.Default.CheckCircle else Icons.Outlined.CheckCircle,
-            stringResource(if (head.kind == WorkKind.Book) R.string.mobile_finished else R.string.mobile_watched),
+            markPlayedLabel(played, head.kind),
             "watched",
             cell,
             on = played,
-            description = markPlayedLabel(played, head.kind),
         ) { model.setPlayed(head, !played) }
-        Box(cell) {
-            var more by remember { mutableStateOf(false) }
-            RoundAction(Icons.Default.MoreHoriz, stringResource(R.string.mobile_more), "more") { more = true }
-            DropdownMenu(more, onDismissRequest = { more = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.mobile_add_to_list)) },
-                    onClick = {
-                        more = false
-                        addToList()
-                    },
-                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.PlaylistAdd, null) },
-                    modifier = Modifier.testTag("addToList"),
+        if (download != null && downloads != null) {
+            if (head.kind == WorkKind.Series) {
+                SeriesDownload(state, downloads, cell)
+            } else if (state.page.work?.available == true || download.item != null) {
+                DownloadButton(
+                    download,
+                    book = head.kind == WorkKind.Book,
+                    DownloadActions(
+                        download = { quality -> downloads.download(state.page.choice, quality) },
+                        pause = { downloads.pause() },
+                        resume = { downloads.resume() },
+                        retry = { downloads.retry() },
+                        remove = { downloads.remove() },
+                        problemSeen = downloads::problemSeen,
+                    ),
+                    cell,
                 )
             }
         }
@@ -472,14 +477,26 @@ private fun RoundAction(
     }
 }
 
-/** A series' Download: the season open, or the whole series, each opening the episodes sheet. */
+/** Download Next Up directly, or choose episodes from the open season or whole series. */
 @Composable
 private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     val seasons = state.page.seasons?.getOrNull().orEmpty()
+    val ask = rememberNotificationAsk()
+    val next = state.page.work?.series?.nextUp?.takeUnless { it.id == state.download?.item?.workId }
     Box(modifier) {
-        RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = seasons.isNotEmpty() && state.download?.asking != true) { open = true }
+        RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = (next != null || seasons.isNotEmpty()) && state.download?.asking != true) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }) {
+            if (next != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.mobile_download_named, episodeTarget(next))) },
+                    onClick = {
+                        open = false
+                        ask()
+                        downloads.download(PlayChoice(next.id))
+                    },
+                )
+            }
             state.page.displayedSeason?.let { season ->
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.mobile_download_named, season.title)) },
@@ -496,6 +513,7 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
                     open = false
                     downloads.chooseEpisodes(null, seasons)
                 },
+                enabled = seasons.isNotEmpty(),
                 modifier = Modifier.testTag("downloadSeries"),
             )
         }

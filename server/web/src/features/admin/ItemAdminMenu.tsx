@@ -4,9 +4,7 @@ import { type ReactElement, useEffect, useState } from "react";
 import { errorCode } from "@/api/problem";
 import type { WorkDetail } from "@/api/schemas";
 import { useRefreshWorkMetadata, useUnmatchWork, workQueries } from "@/api/works";
-import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Icon } from "@/components/Icon";
 import { Menu, MenuItem, MenuSeparator } from "@/components/Menu";
 import { describeProblem } from "@/i18n/problems";
 import { artworkKinds, ChooseArtworkDialog } from "./ChooseArtworkDialog";
@@ -30,7 +28,15 @@ type Open = "fixMatch" | "unmatch" | "edit" | "artwork" | "files" | undefined;
  * items (`children`). It has Fix match (Match for a book), Unmatch, Edit,
  * Choose artwork, Refresh metadata and Show files.
  */
-export function ItemAdminMenu({ work, children = [] }: { work: WorkDetail; children?: ReactElement[] }) {
+export function ItemAdminMenu({
+  work,
+  trigger,
+  children,
+}: {
+  work: WorkDetail;
+  trigger: ReactElement;
+  children: ReactElement[];
+}) {
   const { t } = useLingui();
   const [open, setOpen] = useState<Open>(undefined);
   const refresh = useRefreshWorkMetadata();
@@ -50,13 +56,7 @@ export function ItemAdminMenu({ work, children = [] }: { work: WorkDetail; child
 
   return (
     <span data-part="item-menu" className="flex items-center gap-2">
-      <Menu
-        trigger={
-          <Button aria-label={t`More actions for ${title}`} variant="secondary" size="icon">
-            <Icon name="more" />
-          </Button>
-        }
-      >
+      <Menu trigger={trigger}>
         {children}
         {children.length > 0 && <MenuSeparator />}
         {matchedKinds.has(work.kind) && (

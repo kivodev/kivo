@@ -131,8 +131,13 @@ class DetailSeedTest {
 
         seriesAnswers.complete(Unit)
         waitFor { shows(text("Baltimore.")) }
+        assertTrue(shows(text("S1 E1 · The Target")))
+        assertTrue(shows(text("Play")))
         assertTrue(focused(node("play")), "Play kept focus")
         assertFalse("GET /api/v1/works/season" in requests)
+
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+        waitFor { focused(node("Add to Watchlist")) || focused(node("Mark as watched")) }
     }
 
     @Test

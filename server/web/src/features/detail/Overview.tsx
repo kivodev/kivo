@@ -17,7 +17,7 @@ type Props = {
    */
   hold?: boolean;
   /** On TV, the lines shown beside the buttons before the full text panel, as an episode's page gives it more room. */
-  tvLines?: 3 | 7;
+  tvLines?: 3 | 4;
   /** On TV, heads the full text panel, such as the work's title. */
   title?: ReactNode;
 };
@@ -143,11 +143,11 @@ function TvOverview({ text, tvLines = 3, hold = false, title }: Props) {
     };
   }, [text, more]);
 
-  const held = hold ? (tvLines === 7 ? "min-h-7lh" : "min-h-3lh") : "";
+  const held = hold ? (tvLines === 4 ? "min-h-4lh" : "min-h-3lh") : "";
   return (
     <div data-part="overview" className="relative">
       {/* Its paragraphs run together here, for the most text in its lines; the panel keeps them apart. */}
-      <p ref={ref} className={`text-text-muted ${tvLines === 7 ? "line-clamp-7" : "line-clamp-3"} ${held}`}>
+      <p ref={ref} className={`text-text-muted ${tvLines === 4 ? "line-clamp-4" : "line-clamp-3"} ${held}`}>
         {cut === undefined ? (
           text
         ) : (

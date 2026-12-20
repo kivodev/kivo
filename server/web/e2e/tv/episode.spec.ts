@@ -25,7 +25,7 @@ test.describe("an episode's page", () => {
     const { y } = await overscan(page);
     const row = page.locator('[data-row="episodes"]');
     await expect(row.locator('[data-part="episode-card"]').first()).toBeVisible();
-    await press(page, "ArrowDown");
+    await press(page, "ArrowDown", "ArrowDown");
     await expectFocus(page, { key: "card:episodes:", name: "4. Reload" });
     await page.waitForTimeout(400);
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
@@ -34,13 +34,13 @@ test.describe("an episode's page", () => {
     await shot(page, "episode-still-stop");
   });
 
-  test("has no previous and next, and Up from any button goes to the series", async ({ page }) => {
+  test("has no previous and next, and Up through playback goes to the series", async ({ page }) => {
     await page.goto(`/works/${reload}`);
     await expectFocus(page, { key: "play" });
     expect(await page.locator('[data-tv-focus-key="next"], [data-tv-focus-key="previous"]').count()).toBe(0);
-    await press(page, "ArrowRight", "ArrowRight");
+    await press(page, "ArrowDown", "ArrowRight");
     expect((await focusOf(page)).key).not.toBe("play");
-    await press(page, "ArrowUp");
+    await press(page, "ArrowUp", "ArrowUp");
     await expectFocus(page, { key: "series" });
     await press(page, "ArrowDown");
     await expectFocus(page, { key: "play" });
@@ -49,7 +49,7 @@ test.describe("an episode's page", () => {
   test("Up from the row returns to the button you came from", async ({ page }) => {
     await page.goto(`/works/${reload}`);
     await expectFocus(page, { key: "play" });
-    await press(page, "ArrowRight");
+    await press(page, "ArrowDown", "ArrowRight");
     const button = (await focusOf(page)).key;
     expect(button).not.toBe("play");
     await press(page, "ArrowDown");
@@ -70,7 +70,7 @@ test.describe("an episode's page", () => {
     await page.goto(`/works/${long}`);
     await expectFocus(page, { key: "play" });
     await shot(page, "episode-long");
-    await press(page, "ArrowDown");
+    await press(page, "ArrowDown", "ArrowDown");
     await expectFocus(page, { part: "overview-open" });
     await shot(page, "episode-long-focus");
     await press(page, "Enter");
