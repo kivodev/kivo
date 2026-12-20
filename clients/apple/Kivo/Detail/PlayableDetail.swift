@@ -254,28 +254,22 @@ private struct TrackChoices: View {
             search: SubtitleSearch.shared.offered(version: version) ? { searching = true } : nil
         )
         let hasAudio = audio.shows || !audio.tracks.isEmpty
-        if work.available, work.versions.count > 1 || hasAudio || subtitles.shows {
-            VStack(alignment: .leading, spacing: 0) {
-                if work.versions.count > 1 {
-                    choice(String(localized: "Version"), systemImage: "square.3.layers.3d", value: version.map(DetailWords.versionLabel) ?? "") {
-                        Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
-                            ForEach(work.versions, id: \.id) { version in
-                                Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
-                            }
-                        }
+        let count = [work.versions.count > 1, hasAudio, subtitles.shows].filter { $0 }.count
+        if work.available, count > 0 {
+            // Keep one control as a row. Columns need room for their full text.
+            ViewThatFits(in: .horizontal) {
+                if count > 1 {
+                    HStack(spacing: 16) {
+                        controls(audio: audio, subtitles: subtitles, columns: true)
                     }
-                    if hasAudio || subtitles.shows { Divider() }
+                    .frame(minWidth: KivoTokens.Container.form)
+                    .padding(.vertical, 10)
                 }
-                if audio.shows {
-                    choice(audio.title, systemImage: Symbols.audio, value: audio.detailValue) { audio }
-                } else if let track = audio.tracks.first {
-                    row(audio.title, systemImage: Symbols.audio, value: track.name, selectable: false)
-                }
-                if subtitles.shows {
-                    if hasAudio { Divider() }
-                    choice(subtitles.title, systemImage: Symbols.subtitles, value: subtitles.detailValue) { subtitles }
+                VStack(alignment: .leading, spacing: 0) {
+                    controls(audio: audio, subtitles: subtitles, columns: false)
                 }
             }
+            .frame(maxWidth: KivoTokens.Container.prose, alignment: .leading)
             .overlay(alignment: .top) { Divider() }
             .overlay(alignment: .bottom) { Divider() }
             .detailRow(EdgeInsets(top: 12, leading: 20, bottom: 8, trailing: 20))
@@ -302,26 +296,64 @@ private struct TrackChoices: View {
         }
     }
 
-    private func choice<Content: View>(_ title: String, systemImage: String, value: String, @ViewBuilder content: () -> Content) -> some View {
+    @ViewBuilder private func controls(audio: TrackPicker, subtitles: TrackPicker, columns: Bool) -> some View {
+        let hasAudio = audio.shows || !audio.tracks.isEmpty
+        if work.versions.count > 1 {
+            choice(columns, String(localized: "Version"), systemImage: "square.3.layers.3d", value: version.map(DetailWords.versionLabel) ?? "") {
+                Picker(String(localized: "Version"), selection: Binding(get: { version?.id ?? "" }, set: { model.chooseVersion(id: $0) })) {
+                    ForEach(work.versions, id: \.id) { version in
+                        Text("\(DetailWords.versionLabel(version)) · \(Display.app.size(bytes: version.sizeBytes))").tag(version.id)
+                    }
+                }
+            }
+            if hasAudio || subtitles.shows { Divider() }
+        }
+        if audio.shows {
+            choice(columns, audio.title, systemImage: Symbols.audio, value: audio.detailValue) { audio }
+        } else if let track = audio.tracks.first {
+            row(columns, audio.title, systemImage: Symbols.audio, value: track.name, selectable: false)
+        }
+        if subtitles.shows {
+            if hasAudio { Divider() }
+            choice(columns, subtitles.title, systemImage: Symbols.subtitles, value: subtitles.detailValue) { subtitles }
+        }
+    }
+
+    private func choice<Content: View>(_ columns: Bool, _ title: String, systemImage: String, value: String, @ViewBuilder content: () -> Content) -> some View {
         Menu {
             content().pickerStyle(.inline)
         } label: {
-            row(title, systemImage: systemImage, value: value, selectable: true)
+            row(columns, title, systemImage: systemImage, value: value, selectable: true)
         }
         .accessibilityLabel(Text(title))
         .accessibilityValue(Text(value))
     }
 
-    private func row(_ title: String, systemImage: String, value: String, selectable: Bool) -> some View {
-        HStack(spacing: 8) {
+    private func row(_ columns: Bool, _ title: String, systemImage: String, value: String, selectable: Bool) -> some View {
+        let label = HStack(spacing: 8) {
             Image(systemName: systemImage).frame(width: 20)
-            Text(title).layoutPriority(1)
-            Spacer(minLength: 4)
-            Text(value)
-                .foregroundStyle(palette.text)
-                .multilineTextAlignment(.trailing)
+            Text(title)
+        }
+        let detail = HStack(spacing: 8) {
+            Text(value).foregroundStyle(palette.text)
             if selectable {
                 Image(systemName: "chevron.down").font(.caption2.bold())
+            }
+        }
+        return Group {
+            if columns {
+                VStack(alignment: .leading, spacing: 4) {
+                    label.font(.footnote)
+                    detail
+                }
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 8) {
+                    label.layoutPriority(1)
+                    Spacer(minLength: 4)
+                    detail.multilineTextAlignment(.trailing)
+                }
             }
         }
         .font(.subheadline)
