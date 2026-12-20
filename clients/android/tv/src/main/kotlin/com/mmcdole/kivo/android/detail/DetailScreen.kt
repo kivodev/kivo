@@ -385,12 +385,7 @@ private fun playable(head: WorkSummary, work: WorkDetail?, choices: PlayChoice) 
     work.available && work.selectedVersion(choices.versionId)?.available == true
 }
 
-/**
- * Play or Resume with the time, and beside Resume a round Play from
- * beginning; then [chips], My List, Played and the ⋯ menu; "This file is
- * missing" in Play's place when no version can play. They work from the
- * card before the page is read.
- */
+/** Playback above the work actions, using the card until the page loads. */
 @Composable
 private fun ActionRow(
     model: DetailViewModel,
@@ -409,32 +404,36 @@ private fun ActionRow(
     fun play(fromStart: Boolean) = navigator.push(
         Screen.Player(choices.copy(versionId = read?.selectedVersion(choices.versionId)?.id ?: choices.versionId), fromStart),
     )
-    Row(Modifier.heroButtons(hero), horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-        if (!playable) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                KivoIconView(KivoIcon.Alert, tint = Kivo.colors.warning)
-                Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
+    Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
+            if (!playable) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KivoIconView(KivoIcon.Alert, tint = Kivo.colors.warning)
+                    Text(stringResource(R.string.file_missing), style = TvType.bodyStrong, color = Kivo.colors.warning, modifier = Modifier.padding(start = Kivo.space(2)))
+                }
+            } else {
+                PlayButton(if (position != null) stringResource(R.string.resume) else stringResource(R.string.play), hero) { play(fromStart = false) }
+                if (position != null) RestartButton(hero) { play(fromStart = true) }
             }
-        } else {
-            PlayButton(if (position != null) stringResource(R.string.resume) else stringResource(R.string.play), hero) { play(fromStart = false) }
-            if (position != null) RestartButton(hero) { play(fromStart = true) }
+            chips?.invoke()
         }
-        chips?.invoke()
-        HeroIconButton(
-            if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
-            stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
-            hero,
-            "myList",
-            onMyList,
-        ) { model.setOnMyList(work.id, !onMyList) }
-        HeroIconButton(
-            KivoIcon.Watched,
-            stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
-            hero,
-            "played",
-            played,
-        ) { model.setPlayed(work.id, !played) }
-        MoreButton(work, hero, navigator)
+        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
+            HeroIconButton(
+                if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
+                stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
+                hero,
+                "myList",
+                onMyList,
+            ) { model.setOnMyList(work.id, !onMyList) }
+            HeroIconButton(
+                KivoIcon.Watched,
+                stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
+                hero,
+                "played",
+                played,
+            ) { model.setPlayed(work.id, !played) }
+            MoreButton(work, hero, navigator)
+        }
     }
 }
 
@@ -447,7 +446,7 @@ internal fun PlayButton(text: String, hero: HeroLevels, onClick: () -> Unit) {
         onClick = onClick,
         icon = KivoIcon.Play,
         primary = true,
-        modifier = Modifier.heroButton(hero, "play").height(ButtonHeight).testTag("play"),
+        modifier = Modifier.heroButton(hero, "play").widthIn(min = 170.dp).height(ButtonHeight).testTag("play"),
         contentPadding = ButtonPadding,
     )
 }
@@ -456,7 +455,15 @@ internal fun PlayButton(text: String, hero: HeroLevels, onClick: () -> Unit) {
 @Composable
 internal fun HeroIconButton(icon: KivoIcon, label: String, hero: HeroLevels, key: String, on: Boolean = false, onClick: () -> Unit) {
     OfferButton(hero, key)
-    IconButton(icon, label, onClick, Modifier.heroButton(hero, key), on = on, size = ButtonHeight, corners = KivoTokens.Radius.md)
+    val caption = when (key) {
+        "myList" -> stringResource(R.string.watchlist)
+        "more" -> stringResource(R.string.more)
+        else -> label
+    }
+    IconButton(
+        icon, label, onClick, Modifier.heroButton(hero, key).width(if (key == "played") 132.dp else 82.dp).height(46.dp),
+        on = on, size = ButtonHeight, corners = KivoTokens.Radius.md, container = Color.Transparent, caption = caption,
+    )
 }
 
 /** Play from beginning, beside Resume. */

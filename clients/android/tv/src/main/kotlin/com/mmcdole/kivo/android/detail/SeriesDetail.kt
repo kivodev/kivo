@@ -128,25 +128,28 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     Spacer(Modifier.height(HeroGap))
                     HeroLine(meta)
                     Spacer(Modifier.height(HeroGap))
-                    Row(Modifier.heroButtons(hero), horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-                        // Until the series is read, the button holds Next Up's place, and focus, as Play.
-                        if (nextUp != null || work == null) {
-                            val action = stringResource(if (nextUp?.userState?.positionMs != null) R.string.resume else R.string.play)
-                            val code = nextUp?.episode?.let(Display::episodeCode)?.replace(" · ", " ")
-                            PlayButton(
-                                if (code == null) action else "$action $code",
-                                hero,
-                            ) { nextUp?.let { navigator.push(Screen.Player(it.id)) } }
-                            nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
-                        }
-                        HeroIconButton(if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
-                        HeroIconButton(KivoIcon.Watched, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
-                            if (played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
-                        }
-                        MoreButton(head, hero, navigator)
+                    nextUp?.let { next ->
+                        val code = next.episode?.let(Display::episodeCode)?.replace(" · ", " ")
+                        Text(listOfNotNull(code, next.title).joinToString(" · "), style = TvType.smallStrong, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(HeroGapTight))
                     }
-                    Spacer(Modifier.height(HeroGapTight))
-                    Text(nextUp?.title.orEmpty(), style = TvType.smallStrong, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
+                            // Until the series is read, the button holds Next Up's place, and focus, as Play.
+                            if (nextUp != null || work == null) {
+                                val action = stringResource(if (nextUp?.userState?.positionMs != null) R.string.resume else R.string.play)
+                                PlayButton(action, hero) { nextUp?.let { navigator.push(Screen.Player(it.id)) } }
+                                nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
+                            HeroIconButton(if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
+                            HeroIconButton(KivoIcon.Watched, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
+                                if (played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
+                            }
+                            MoreButton(head, hero, navigator)
+                        }
+                    }
                     Spacer(Modifier.height(HeroGap))
                     OverviewSlot(hero, page, head.title, work?.overview)
                     // Room for its focus outline, and enough that it's wholly off the screen with the episodes at the top.

@@ -157,10 +157,8 @@ final class DownloadTests: XCTestCase {
         download.tap()
         open(library: "Shows")
         app.buttons["work"].firstMatch.tap()
-        let more = app.buttons["more"]
-        XCTAssert(more.waitForExistence(timeout: 20), "the series' page has no ⋯")
-        sleep(2)
-        more.tap()
+        XCTAssert(download.waitForExistence(timeout: 20), "the series has no Download")
+        download.tap()
         app.buttons["Download series"].tap()
         let original = app.buttons["download-original"]
         XCTAssert(original.waitForExistence(timeout: 20), "Download Series has no Original")
@@ -183,7 +181,7 @@ final class DownloadTests: XCTestCase {
         keep("ios-dl2-movie-ready")
 
         // Stream Instead plays from the server.
-        more.tap()
+        app.buttons["more"].tap()
         app.buttons["Stream instead"].tap()
         let pause = app.buttons["Pause"]
         XCTAssert(pause.waitForExistence(timeout: 30), "Stream Instead didn't play")

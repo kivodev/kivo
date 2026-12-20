@@ -3,6 +3,7 @@ package com.mmcdole.kivo.android.mobile.downloads
 import com.mmcdole.kivo.android.mobile.ui.sentence
 import com.mmcdole.kivo.android.quietly
 import watch.kivo.player.api.models.DownloadEstimate
+import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.Load
 import watch.kivo.player.core.display.Display
@@ -30,7 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** What a page's Download button downloads: a work, with the version and tracks chosen on its page; a book its original. */
-data class DownloadTarget(val choice: PlayChoice, val book: Boolean)
+data class DownloadTarget(val choice: PlayChoice, val pageKind: WorkKind)
 
 /** A null season means the whole series. The plan updates while the sheet is open. */
 data class EpisodesSheet(val season: WorkSummary?, val plan: EpisodePlan? = null)
@@ -71,7 +72,7 @@ class WorkDownloads(
     private val problem = MutableStateFlow<DownloadProblem?>(null)
 
     private val estimate: Flow<DownloadEstimate?> = targets.flatMapLatest { t ->
-        if (t == null) {
+        if (t == null || t.pageKind == WorkKind.Series) {
             flowOf(null)
         } else {
             flow {
@@ -100,7 +101,7 @@ class WorkDownloads(
         val t = targets.value ?: return
         act {
             Display.downloadProblem(
-                if (t.book) downloads.download(PlayChoice(t.choice.workId), DownloadQuality.Original) else downloads.download(t.choice, quality),
+                if (t.pageKind == WorkKind.Book) downloads.download(PlayChoice(t.choice.workId), DownloadQuality.Original) else downloads.download(t.choice, quality),
             )
         }
     }

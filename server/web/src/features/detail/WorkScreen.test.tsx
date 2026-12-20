@@ -343,7 +343,10 @@ describe("Series page", () => {
     serveMockApi();
     renderApp(`/works/${mockIds.expanse}`);
     expect(await screen.findByRole("link", { name: "Resume 30:00" })).toHaveAttribute("href", `/watch/${mockId(1303)}`);
-    expect(screen.getByText("S3 · E3 · Episode 3")).toBeInTheDocument();
+    const target = screen.getByText("S3 E3 · Episode 3");
+    const resume = screen.getByRole("link", { name: "Resume 30:00" });
+    expect(target.compareDocumentPosition(resume) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(resume).not.toHaveTextContent("Episode 3");
     expect(screen.getByText("2015 to 2022 · 4 seasons · ★ 8.5 · TV-14")).toBeInTheDocument();
     const strip = await screen.findByRole("navigation", { name: "Seasons" });
     expect(within(strip).getByRole("button", { name: /S3/ })).toHaveAttribute("aria-current", "true");
@@ -354,6 +357,20 @@ describe("Series page", () => {
         .map((b) => b.textContent),
     ).toEqual(["S1", "S2", "S38", "Specials2"]);
     expect(await screen.findByRole("link", { name: /E4 Reload/ })).toBeInTheDocument();
+  });
+
+  it("keeps Next Up and restart on the same episode when browsing another season", async () => {
+    serveMockApi();
+    const { router, user } = renderApp(`/works/${mockIds.expanse}`);
+    const strip = await screen.findByRole("navigation", { name: "Seasons" });
+    const second = within(strip).getByRole("button", { name: /S2/ });
+    await user.click(second);
+    await waitFor(() => expect(second).toHaveAttribute("aria-current", "true"));
+    expect(screen.getByText("S3 E3 · Episode 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Resume 30:00" })).toHaveAttribute("href", `/watch/${mockId(1303)}`);
+    await user.click(screen.getByRole("button", { name: "Play from beginning" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/watch/${mockId(1303)}`));
+    expect(router.state.location.search).toMatchObject({ from: "start" });
   });
 
   it("shows the series' trailers on YouTube in a Trailers row", async () => {

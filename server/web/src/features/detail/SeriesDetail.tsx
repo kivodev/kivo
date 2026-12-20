@@ -135,7 +135,7 @@ export function SeriesDetail({ work }: Props) {
           </p>
         }
         primary={nextUp && <PlayButton workId={nextUp.id} positionMs={nextPosition} />}
-        playing={nextUp && [episodeCode(nextUp), nextUp.title].filter(Boolean).join(" · ")}
+        playing={nextUp && [episodeCode(nextUp)?.replace(" · ", " "), nextUp.title].filter(Boolean).join(" · ")}
         onPlayFromStart={
           nextUp && nextPosition
             ? () => void navigate({ to: "/watch/$workId", params: { workId: nextUp.id }, search: { from: "start" } })

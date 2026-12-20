@@ -2,7 +2,7 @@ package com.mmcdole.kivo.android.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -96,6 +97,7 @@ fun IconButton(
     size: Dp = 44.dp,
     corners: Dp = KivoTokens.Radius.full,
     container: Color = Kivo.colors.surfaceRaised,
+    caption: String? = null,
 ) {
     val colors = Kivo.colors
     Surface(
@@ -114,7 +116,12 @@ fun IconButton(
         scale = ClickableSurfaceDefaults.scale(focusedScale = KivoTokens.Tv.focusScale, focusedDisabledScale = KivoTokens.Tv.focusScale),
         border = ClickableSurfaceDefaults.border(focusedDisabledBorder = focusRing(RoundedCornerShape(KivoTokens.Radius.full))),
     ) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { KivoIconView(icon, size = size / 2, contentDescription = label) }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            KivoIconView(icon, size = size / 2, contentDescription = label)
+            if (caption != null) {
+                Text(caption, style = TvType.smallStrong, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {})
+            }
+        }
     }
 }
 

@@ -2,7 +2,7 @@ import KivoCore
 import KivoUI
 import SwiftUI
 
-/// A detail page's Download button, round beside My List and
+/// A detail page's Download button, beside My List and
 /// Watched. A tap downloads at the download quality setting; a video's
 /// long press lists every quality on offer, the setting's checked; a book
 /// downloads its original. Once asked for, it shows where the download is:
@@ -83,8 +83,7 @@ struct DownloadButton: View {
                 }
             }
         }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
+        .buttonStyle(.plain)
         .tint(palette.text)
         .accessibilityIdentifier("download")
         .task(id: choice) {
@@ -139,6 +138,12 @@ private struct DownloadGlyph: View {
     @Environment(\.kivoPalette) private var palette
 
     var body: some View {
+        DetailActionLabel(title: item?.status is DownloadStatusReady ? String(localized: "Downloaded") : String(localized: "Download")) {
+            glyph
+        }
+    }
+
+    private var glyph: some View {
         Group {
             switch item.map({ onEnum(of: $0.status) }) {
             case nil where asking:

@@ -52,8 +52,9 @@ export function ItemAdminMenu({ work, children = [] }: { work: WorkDetail; child
     <span data-part="item-menu" className="flex items-center gap-2">
       <Menu
         trigger={
-          <Button aria-label={t`More actions for ${title}`} variant="secondary" size="icon">
+          <Button aria-label={t`More actions for ${title}`} variant="ghost" size="detail">
             <Icon name="more" />
+            {t`More`}
           </Button>
         }
       >

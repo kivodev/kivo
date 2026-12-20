@@ -72,8 +72,9 @@ export function DetailMenu({ work }: { work: WorkDetail }) {
       <Menu
         trigger={
           <TvFocusable focusKey="more">
-            <Button aria-label={t`More actions for ${work.title}`} variant="secondary" size="icon">
+            <Button aria-label={t`More actions for ${work.title}`} variant="ghost" size="detail">
               <Icon name="more" />
+              {t`More`}
             </Button>
           </TvFocusable>
         }

@@ -131,6 +131,8 @@ class DetailSeedTest {
 
         seriesAnswers.complete(Unit)
         waitFor { shows(text("Baltimore.")) }
+        assertTrue(shows(text("S1 E1 · The Target")))
+        assertTrue(shows(text("Play")))
         assertTrue(focused(node("play")), "Play kept focus")
         assertFalse("GET /api/v1/works/season" in requests)
     }

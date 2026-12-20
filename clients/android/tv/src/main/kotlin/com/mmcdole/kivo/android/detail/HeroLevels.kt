@@ -89,6 +89,6 @@ internal fun OfferButton(hero: HeroLevels, key: String) {
 
 /** Makes this the button [key] of the row of [hero]'s buttons, which [OfferButton] offers. */
 internal fun Modifier.heroButton(hero: HeroLevels, key: String): Modifier =
-    focusProperties { down = hero.down() }
+    focusProperties { if (key != "play" && key != "restart") down = hero.down() }
         .focusKey(hero.memory, key)
         .onFocusChanged { if (it.isFocused) hero.focused(key) }
