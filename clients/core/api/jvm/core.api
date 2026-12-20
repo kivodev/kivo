@@ -824,6 +824,7 @@ public final class watch/kivo/player/core/catalog/SmartListDraft {
 	public final fun inLibraries (Ljava/util/Set;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun isReady ()Z
 	public final fun named (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/SmartListDraft;
+	public final fun offersLibrary (Lwatch/kivo/player/api/models/Library;)Z
 	public final fun removingGroup (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun removingRule (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun rule (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/RuleDraft;
@@ -835,6 +836,7 @@ public final class watch/kivo/player/core/catalog/SmartListDraft {
 	public final fun togglingKind (Lwatch/kivo/player/api/models/WorkKind;Ljava/util/List;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun togglingLibrary (Ljava/lang/String;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 	public final fun withGroupMatch (Ljava/lang/String;Lwatch/kivo/player/api/models/RuleGroupMatch;)Lwatch/kivo/player/core/catalog/SmartListDraft;
+	public final fun withMatch (Lwatch/kivo/player/api/models/RuleGroupMatch;)Lwatch/kivo/player/core/catalog/SmartListDraft;
 }
 
 public final class watch/kivo/player/core/catalog/SmartListRefusal : java/lang/Enum {
@@ -2763,6 +2765,7 @@ public final class watch/kivo/player/core/session/SessionLists {
 	public final fun grid (Ljava/lang/String;Ljava/util/List;J)Lwatch/kivo/player/core/session/GridPager;
 	public static synthetic fun grid$default (Lwatch/kivo/player/core/session/SessionLists;Ljava/lang/String;Ljava/util/List;JILjava/lang/Object;)Lwatch/kivo/player/core/session/GridPager;
 	public final fun move (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun preview (Lwatch/kivo/player/api/models/WorkQuery;J)Lwatch/kivo/player/core/session/GridPager;
 	public final fun remove (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun rename (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setSort (Ljava/lang/String;Lwatch/kivo/player/api/models/ListSort;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2831,7 +2834,7 @@ public final class watch/kivo/player/core/session/SmartListEditor {
 	public final fun load (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkQuery;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun names (Lwatch/kivo/player/api/models/WorkQuery;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun save (Ljava/lang/String;Lwatch/kivo/player/core/catalog/SmartListDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun values (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun values (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class watch/kivo/player/core/session/SmartListStart {

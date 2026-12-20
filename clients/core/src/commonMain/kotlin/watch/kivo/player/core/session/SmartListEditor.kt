@@ -8,6 +8,7 @@ import watch.kivo.player.api.models.SmartListRulesInput
 import watch.kivo.player.api.models.WorkField
 import watch.kivo.player.api.models.WorkFieldType
 import watch.kivo.player.api.models.WorkFieldValue
+import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.api.models.WorkQuery
 import watch.kivo.player.api.models.WorkQueryRequest
@@ -40,25 +41,22 @@ class SmartListEditor internal constructor(private val connection: ServerConnect
     }
 
     @Throws(Exception::class)
-    suspend fun values(field: String, search: String): List<WorkFieldValue> {
+    suspend fun values(field: String, search: String, kinds: List<WorkKind>): List<WorkFieldValue> {
         if (search.isNotEmpty()) delay(READ_DELAY_MS)
-        return workFieldValues(field, search.trim().ifEmpty { null }, null)
+        return connection.works.listWorkFieldValues(field, search.trim().ifEmpty { null }, kinds = kinds).result().items
     }
 
     /** The fields a rule can use, for a builder. */
     @Throws(Exception::class)
     suspend fun fields(): List<WorkField> = connection.works.listWorkFields().result().items
 
-    /** A field's values the user can see: those matching [search], or the ones named by [ids]. */
-    private suspend fun workFieldValues(field: String, search: String?, ids: List<String>?): List<WorkFieldValue> =
-        connection.works.listWorkFieldValues(field, search, ids = ids).result().items
-
     /** The names of [query]'s chosen values, by `SmartLists.nameKey`, as far as they can be read. */
     @Throws(Exception::class)
     suspend fun names(query: WorkQuery, fields: List<WorkField>): Map<String, String> = buildMap {
         for ((field, values) in SmartLists.valuesToName(query, fields)) {
             quietly {
-                for (found in workFieldValues(field, null, values.toList())) put(SmartLists.nameKey(field, found.value), found.name)
+                val choices = connection.works.listWorkFieldValues(field, kinds = query.kinds, ids = values.toList()).result().items
+                for (found in choices) put(SmartLists.nameKey(field, found.value), found.name)
             }
         }
     }

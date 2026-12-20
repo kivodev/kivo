@@ -155,7 +155,8 @@ internal fun ruleValues(rule: RuleDraft, field: WorkField, names: Map<String, St
 @Composable
 internal fun rulesSummary(query: WorkQuery, fields: List<WorkField>, names: Map<String, String>): String {
     val root = query.where ?: return ""
-    return phrases(root, fields, names).joinToString(", ")
+    val joiner = if (root.match == RuleGroupMatch.Any) " ${stringResource(R.string.mobile_smart_or)} " else ", "
+    return phrases(root, fields, names).joinToString(joiner)
 }
 
 @Composable

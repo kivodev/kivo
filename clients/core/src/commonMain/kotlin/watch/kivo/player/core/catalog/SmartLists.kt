@@ -1,5 +1,6 @@
 package watch.kivo.player.core.catalog
 
+import watch.kivo.player.api.models.Library
 import watch.kivo.player.api.models.LibraryKind
 import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.ListSort
@@ -35,13 +36,13 @@ object SmartLists {
 
     /** A draft of [query] named [name], or of a new list when null. */
     fun draft(name: String, query: WorkQuery?, fields: List<WorkField>): SmartListDraft {
-        val base = SmartListDraft(name, query?.kinds ?: NEW_LIST_KINDS, sort = query?.sort.orEmpty(), maxWorks = query?.maxWorks)
+        val base = SmartListDraft(name, query?.kinds ?: NEW_LIST_KINDS, libraries = query?.libraryIds.orEmpty().toSet(), sort = query?.sort.orEmpty(), maxWorks = query?.maxWorks)
         val root = query?.where ?: return base
         val saved = root.rules.orEmpty()
-        val libraryAt = if (root.match == RuleGroupMatch.All) saved.indexOfFirst { it.field == LIBRARY_FIELD && it.op == ANY_OF } else -1
+        val libraryAt = if (base.libraries.isEmpty() && root.match == RuleGroupMatch.All) saved.indexOfFirst { it.field == LIBRARY_FIELD && it.op == ANY_OF } else -1
         return base.copy(
             match = root.match,
-            libraries = saved.getOrNull(libraryAt)?.propertyValues.orEmpty().toSet(),
+            libraries = saved.getOrNull(libraryAt)?.propertyValues?.toSet() ?: base.libraries,
             rules = saved.filterIndexed { index, _ -> index != libraryAt }.map { ruleDraft(it, fields) },
             groups = root.groups.orEmpty().map { group -> GroupDraft(group.match, group.rules.orEmpty().map { ruleDraft(it, fields) }) },
         )
@@ -51,7 +52,9 @@ object SmartLists {
     fun ruleDraft(rule: Rule, fields: List<WorkField>): RuleDraft {
         val field = fields.firstOrNull { it.field == rule.field }
         val arity = field?.ops?.firstOrNull { it.op == rule.op }?.arity ?: -1
-        return RuleDraft(rule.field, rule.op, arity, field?.type ?: WorkFieldType.Unknown, rule.propertyValues.orEmpty())
+        val values = rule.propertyValues.orEmpty()
+        val selected = if (rule.field == "tag") values.map { it.lowercase() }.distinct() else values
+        return RuleDraft(rule.field, rule.op, arity, field?.type ?: WorkFieldType.Unknown, selected)
     }
 
     /** Why a builder can't edit [query], or null if it can. */
@@ -231,26 +234,31 @@ data class SmartListDraft(
     val sort: List<SortKey> = emptyList(),
     val maxWorks: Int? = null,
 ) {
-    val isReady: Boolean
-        get() = name.isNotBlank() && kinds.isNotEmpty() && (rules + groups.flatMap { it.rules }).all { it.isComplete }
+    private val complete: Boolean
+        get() = kinds.isNotEmpty() && rules.all { it.isComplete } && groups.all { group -> group.rules.all { it.isComplete } }
 
-    /** An empty selection clears the count without querying the server. */
-    val previewQuery: WorkQuery? get() = if (kinds.isEmpty()) null else query
+    val isReady: Boolean get() = name.isNotBlank() && complete
+
+    /** Never show matches for a partial set of rules. */
+    val previewQuery: WorkQuery? get() = if (complete) query else null
 
     /** The query of the complete rules, for the count and for saving. */
     val query: WorkQuery
         get() {
-            val chosen = if (libraries.isEmpty()) emptyList() else listOf(Rule(SmartLists.LIBRARY_FIELD, ANY_OF, libraries.sorted()))
+            val chosen = if (libraries.isEmpty() || match == RuleGroupMatch.Any) emptyList() else listOf(Rule(SmartLists.LIBRARY_FIELD, ANY_OF, libraries.sorted()))
             val rootRules = chosen + rules.filter { it.isComplete }.map { it.toRule() }
             val rootGroups = groups.mapNotNull { group ->
                 group.rules.filter { it.isComplete }.map { it.toRule() }.takeIf { it.isNotEmpty() }?.let { RuleGroup(group.match, it) }
             }
             val root = if (rootRules.isEmpty() && rootGroups.isEmpty()) null else RuleGroup(match, rootRules.ifEmpty { null }, rootGroups.ifEmpty { null })
-            return WorkQuery(kinds, where = root, sort = sort.ifEmpty { null }, maxWorks = maxWorks)
+            val scope = libraries.takeIf { match == RuleGroupMatch.Any && it.isNotEmpty() }?.sorted()
+            return WorkQuery(kinds, libraryIds = scope, where = root, sort = sort.ifEmpty { null }, maxWorks = maxWorks)
         }
 
     /** The rule [id], in the root or a group. */
     fun rule(id: String): RuleDraft? = (rules + groups.flatMap { it.rules }).firstOrNull { it.id == id }
+
+    fun withMatch(match: RuleGroupMatch): SmartListDraft = copy(match = match)
 
     fun named(name: String): SmartListDraft = copy(name = name)
 
@@ -260,6 +268,15 @@ data class SmartListDraft(
 
     fun togglingKind(kind: WorkKind, offered: List<WorkKind>): SmartListDraft =
         showing(offered.filter { (it in kinds) != (it == kind) })
+
+    /** Keep a previous choice removable even after the kinds change. */
+    fun offersLibrary(library: Library): Boolean = library.id in libraries || when (library.kind) {
+        LibraryKind.Movies -> WorkKind.Movie in kinds
+        LibraryKind.Shows -> kinds.any { it == WorkKind.Series || it == WorkKind.Season || it == WorkKind.Episode }
+        LibraryKind.Videos -> WorkKind.Video in kinds
+        LibraryKind.Audiobooks -> WorkKind.Book in kinds
+        else -> false
+    }
 
     fun togglingLibrary(id: String): SmartListDraft = inLibraries(if (id in libraries) libraries - id else libraries + id)
 
@@ -299,7 +316,9 @@ data class SmartListDraft(
 
     fun removingRule(id: String): SmartListDraft = copy(
         rules = rules.filter { it.id != id },
-        groups = groups.map { group -> group.copy(rules = group.rules.filter { it.id != id }) },
+        groups = groups.mapNotNull { group ->
+            group.rules.filterNot { it.id == id }.takeIf { it.isNotEmpty() }?.let { group.copy(rules = it) }
+        },
     )
 
     fun addingGroup(group: GroupDraft): SmartListDraft = copy(groups = groups + group)
@@ -312,7 +331,7 @@ data class SmartListDraft(
 private const val ANY_OF = "anyOf"
 
 /** The query format this app knows. */
-private const val QUERY_VERSION = 1
+private const val QUERY_VERSION = 2
 
 /** What a new list shows. */
 private val NEW_LIST_KINDS = listOf(WorkKind.Movie)

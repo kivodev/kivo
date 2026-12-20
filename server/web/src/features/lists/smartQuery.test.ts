@@ -3,6 +3,18 @@ import type { WorkField } from "@/api/schemas";
 import { blankGroup, draftOf, queryOf, refusal, ruleComplete, storedValue, typedValue } from "./smartQuery";
 
 describe("draftOf and queryOf", () => {
+  it("keeps library scope outside an Any group and normalizes tag keys", () => {
+    const draft = draftOf("Mine", {
+      kinds: ["movie"],
+      libraryIds: ["lib"],
+      where: { match: "any", rules: [{ field: "tag", op: "anyOf", values: ["Christmas"] }] },
+    });
+    expect(queryOf(draft)).toMatchObject({
+      libraryIds: ["lib"],
+      where: { match: "any", rules: [{ field: "tag", op: "anyOf", values: ["christmas"] }] },
+    });
+  });
+
   it("round-trips a query, a root matching all's library rule becoming the Libraries row", () => {
     const query = {
       kinds: ["movie" as const],
@@ -77,7 +89,7 @@ describe("blankGroup", () => {
 
 describe("refusal", () => {
   it("refuses a newer version, an unknown field or operator, and an unknown sort", () => {
-    expect(refusal({ version: 2, kinds: ["movie"] }, [year])).toBe("newerVersion");
+    expect(refusal({ version: 3, kinds: ["movie"] }, [year])).toBe("newerVersion");
     expect(refusal({ kinds: ["movie"], sort: [{ field: "mood" }] }, [year])).toBe("unknownField");
     const rule = (field: string, op: string) => ({
       kinds: ["movie" as const],

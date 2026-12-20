@@ -35,6 +35,7 @@ import kotlinx.serialization.encoding.*
  *
  * @param kinds 
  * @param version 
+ * @param libraryIds Restrict matches to these libraries independently of the rule group. Omit for all accessible libraries.
  * @param `where` 
  * @param sort 
  * @param maxWorks 
@@ -46,6 +47,9 @@ data class WorkQuery (
     @SerialName(value = "kinds") @Required val kinds: kotlin.collections.List<watch.kivo.player.api.models.WorkKind>,
 
     @SerialName(value = "version") val version: kotlin.Int? = null,
+
+    /* Restrict matches to these libraries independently of the rule group. Omit for all accessible libraries. */
+    @SerialName(value = "libraryIds") val libraryIds: kotlin.collections.List<kotlin.String>? = null,
 
     @SerialName(value = "where") val `where`: RuleGroup? = null,
 

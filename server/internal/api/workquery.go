@@ -44,6 +44,9 @@ func problemFields(prefix string, problems []workquery.Problem) []gen.FieldError
 // wireQuery converts a query for the wire.
 func wireQuery(q workquery.Query) gen.WorkQuery {
 	out := gen.WorkQuery{Version: &q.Version, Kinds: each(q.Kinds, func(k catalog.WorkKind) gen.WorkKind { return gen.WorkKind(k) }), MaxWorks: q.MaxWorks}
+	if len(q.LibraryIDs) > 0 {
+		out.LibraryIds = &q.LibraryIDs
+	}
 	if q.Where != nil {
 		g := wireGroup(*q.Where)
 		out.Where = &g
@@ -82,7 +85,7 @@ func wireGroup(g workquery.RuleGroup) gen.RuleGroup {
 
 // workQuery converts a query from the wire.
 func workQuery(q gen.WorkQuery) workquery.Query {
-	out := workquery.Query{Version: deref(q.Version), MaxWorks: q.MaxWorks}
+	out := workquery.Query{Version: deref(q.Version), LibraryIDs: deref(q.LibraryIds), MaxWorks: q.MaxWorks}
 	for _, k := range q.Kinds {
 		out.Kinds = append(out.Kinds, catalog.WorkKind(k))
 	}
@@ -135,13 +138,14 @@ func (h *catalogHandlers) ListWorkFieldValues(ctx context.Context, req gen.ListW
 	}
 	for key := range params {
 		switch key {
-		case "libraryId", "ids", "q":
+		case "libraryId", "ids", "q", "kinds":
 		default:
 			return nil, invalid("unknown field-values parameter", field(key, "invalid"))
 		}
 	}
 	lib := deref(req.Params.LibraryID)
-	values, err := h.query.FieldValues(ctx, callerOf(ctx).viewer, req.Field, lib, deref(req.Params.Q), deref(req.Params.Ids))
+	kinds := each(deref(req.Params.Kinds), func(k gen.WorkKind) catalog.WorkKind { return catalog.WorkKind(k) })
+	values, err := h.query.FieldValues(ctx, callerOf(ctx).viewer, req.Field, lib, deref(req.Params.Q), deref(req.Params.Ids), kinds...)
 	if err != nil {
 		return nil, err
 	}

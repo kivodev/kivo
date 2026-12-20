@@ -5371,10 +5371,13 @@ type WorkLists struct {
 // format but Dolby Vision (`hdr10`, `hdr10plus`, `hlg`), and its
 // `dolbyVision` Dolby Vision.
 type WorkQuery struct {
-	Kinds    []WorkKind `json:"kinds"`
-	MaxWorks *int       `json:"maxWorks,omitempty"`
-	Sort     *[]SortKey `json:"sort,omitempty"`
-	Version  *int       `json:"version,omitempty"`
+	Kinds []WorkKind `json:"kinds"`
+
+	// LibraryIds Restrict matches to these libraries independently of the rule group. Omit for all accessible libraries.
+	LibraryIds *[]ID      `json:"libraryIds,omitempty"`
+	MaxWorks   *int       `json:"maxWorks,omitempty"`
+	Sort       *[]SortKey `json:"sort,omitempty"`
+	Version    *int       `json:"version,omitempty"`
 
 	// Where At least one rule or group. The root may hold groups; a group may hold rules only.
 	Where *RuleGroup `json:"where,omitempty"`
@@ -5803,7 +5806,8 @@ type ListCurrentUserPlaybackHistoryParams struct {
 
 // ListWorkFieldValuesParams defines parameters for ListWorkFieldValues.
 type ListWorkFieldValuesParams struct {
-	Q *string `form:"q,omitempty" json:"q,omitempty"`
+	Q     *string     `form:"q,omitempty" json:"q,omitempty"`
+	Kinds *[]WorkKind `form:"kinds,omitempty" json:"kinds,omitempty"`
 
 	// LibraryID Only the values of this library's top-level items.
 	LibraryID *ID       `form:"libraryId,omitempty" json:"libraryId,omitempty"`
@@ -9140,6 +9144,19 @@ func (siw *ServerInterfaceWrapper) ListWorkFieldValues(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kinds" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kinds", r.URL.Query(), &params.Kinds, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kinds"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kinds", Err: err})
 		}
 		return
 	}

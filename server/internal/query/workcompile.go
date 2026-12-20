@@ -84,6 +84,9 @@ func compile(q workquery.Query, vw viewer, now time.Time, seed string, only []ca
 	if q.Where != nil {
 		where = "\n  AND " + c.group(*q.Where)
 	}
+	if len(q.LibraryIDs) > 0 {
+		where += "\n  AND wl.library_id IN (SELECT unhex(value) FROM json_each(" + c.bind(id.Set(q.LibraryIDs...)) + "))"
+	}
 	columns, by, index := c.order(q.Sort, rd)
 	with := "WITH "
 	if c.played {
@@ -370,6 +373,9 @@ func (c *compiler) choiceRule(f *fieldDef, expr string, r workquery.Rule) string
 func (c *compiler) setRule(f *fieldDef, r workquery.Rule) string {
 	exists := func(where string) string {
 		return "EXISTS (SELECT 1 FROM " + f.from + " WHERE " + f.on + where + ")"
+	}
+	if f.Key == "tag" {
+		r.Values = tagKeys(r.Values)
 	}
 	switch r.Op {
 	case "isSet":

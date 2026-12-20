@@ -130,7 +130,7 @@ const valuesLimit = "100"
 // works w. sql selects each value and its name, with {works} after the
 // join of w, {seen} for the works to read and {limit} at its end.
 func workValues(name, sql string) *fieldValues {
-	all := stmt("Values"+name, strings.NewReplacer("{works}", "", "{seen}", visible, "{limit}", "\nLIMIT "+valuesLimit).Replace(sql))
+	all := stmt("Values"+name, strings.NewReplacer("{works}", "", "{seen}", visible+` AND (@kinds IS NULL OR w.kind IN (SELECT value FROM json_each(@kinds)))`, "{limit}", "\nLIMIT "+valuesLimit).Replace(sql))
 	return &fieldValues{all: &all, library: libraryValuesOf(name, sql)}
 }
 
@@ -174,7 +174,25 @@ WHERE (@q IS NULL OR instr(fold(p.name), @q) > 0)
 ORDER BY p.name{limit}`)
 }
 
+func tagKeys(values []string) []string {
+	keys := make([]string, len(values))
+	for i, v := range values {
+		keys[i] = strings.ToLower(v)
+	}
+	return keys
+}
+
 var (
+	tagValues = workValues("Tag", `
+SELECT tag_key(n.name), min(n.name)
+FROM tag n
+JOIN work_tag x ON x.tag_id=n.id
+JOIN work w ON w.id=x.work_id{works}
+WHERE (@q IS NULL OR instr(fold(n.name), @q)>0)
+  AND (@names IS NULL OR tag_key(n.name) IN (SELECT value FROM json_each(@names)))
+  AND {seen}
+GROUP BY tag_key(n.name)
+ORDER BY tag_key(n.name){limit}`)
 	collectionValues = workValues("Collection", `
 SELECT DISTINCT c.id, c.name
 FROM collection c
@@ -225,6 +243,7 @@ ORDER BY min(w.content_rating_age), w.content_rating{limit}`)
 SELECT l.id, l.name
 FROM library l
 WHERE l.deleting_at IS NULL
+  AND (@kinds IS NULL OR l.kind IN (SELECT value FROM json_each(@kinds)))
   AND (@q IS NULL OR instr(fold(l.name), @q) > 0)
   AND (@ids IS NULL OR l.id IN (SELECT unhex(value) FROM json_each(@ids)))
   AND `+libraryVisible+`
@@ -281,8 +300,7 @@ var fieldsByKey = func() map[string]*fieldDef {
 		"director":      {from: "credit x", on: creditOf("director"), value: "x.person_id", stmt: personValues("Director", "director")},
 		"library":       {expr: "wl.library_id", stmt: libraryValues},
 		"contentRating": {expr: "w.content_rating", inherit: "r.content_rating", stmt: contentRatingValues},
-		"tag": {from: "work_tag x JOIN tag n ON n.id = x.tag_id", on: "x.work_id = w.root_id", value: "n.name",
-			stmt: nameValues("Tag", "tag", "work_tag", "tag_id")},
+		"tag":           {from: "work_tag x JOIN tag n ON n.id = x.tag_id", on: "x.work_id = w.root_id", value: "tag_key(n.name)", stmt: tagValues},
 		"company": {from: "work_company x JOIN company n ON n.id = x.company_id", on: "x.work_id = w.root_id", value: "n.name",
 			stmt: nameValues("Company", "company", "work_company", "company_id")},
 		"resolution":   {bits: named(resolutionBits), column: "resolutions"},
@@ -331,15 +349,39 @@ var listSorts = map[string]*fieldDef{
 // that its top-level works have, all of them: what its grid's filters
 // offer. A field with no values to choose returns none; an unknown field,
 // or a library the Viewer doesn't see, returns ErrNotFound.
-func (s *Service) FieldValues(ctx context.Context, v users.Viewer, field string, lib id.ID, q string, ids []string) ([]workquery.FieldValue, error) {
+func (s *Service) FieldValues(ctx context.Context, v users.Viewer, field string, lib id.ID, q string, ids []string, kinds ...catalog.WorkKind) ([]workquery.FieldValue, error) {
 	f, ok := fieldsByKey[field]
 	if !ok {
 		return nil, ErrNotFound
+	}
+	for _, kind := range kinds {
+		if !slices.Contains(workquery.Kinds(), kind) {
+			return nil, invalid("kinds", "invalid", string(kind))
+		}
+	}
+	// Series metadata also supplies the rules on its seasons and episodes.
+	switch field {
+	case "genre", "tag", "company", "actor", "director", "rootWork", "contentRating":
+		if slices.Contains(kinds, catalog.KindSeason) || slices.Contains(kinds, catalog.KindEpisode) {
+			kinds = append(slices.Clone(kinds), catalog.KindSeries)
+		}
+	}
+	if field == "tag" {
+		ids = tagKeys(ids)
 	}
 	vw := viewerOf(v)
 	args, err := f.valueArgs(vw, lib, q, ids)
 	if err != nil {
 		return nil, err
+	}
+	if field == "library" {
+		var libraries []catalog.LibraryKind
+		for _, k := range kinds {
+			libraries = append(libraries, libraryOf[k])
+		}
+		args = append(args, sql.Named("kinds", set(libraries)))
+	} else {
+		args = append(args, sql.Named("kinds", set(kinds)))
 	}
 	var out []workquery.FieldValue
 	err = s.db.Read(ctx, func(tx *sql.Tx) error {

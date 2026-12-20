@@ -576,15 +576,16 @@ open class WorksApi : ApiClient {
 
     /**
      * List a field&#39;s values
-     * The values the caller can see for a field, for building a rule: those matching &#x60;q&#x60;, or with &#x60;ids&#x60; those values&#39; names, at most 100 of them. A malformed ID in &#x60;ids&#x60; is &#x60;400&#x60;. A field with no values to choose from returns none.  With &#x60;libraryId&#x60;, they are every value the library&#39;s top-level items the caller can see have, which is what its grid&#39;s filters offer: &#x60;genre&#x60; by name, &#x60;year&#x60; oldest first (it has values only with &#x60;libraryId&#x60;), &#x60;contentRating&#x60; in the order &#x60;listContentRatings&#x60; gives for the library&#39;s country and then any others youngest first, &#x60;resolution&#x60; largest first, &#x60;dynamicRange&#x60; with &#x60;hdr&#x60; first, and &#x60;narrator&#x60; by name. A library the caller can&#39;t see is &#x60;404&#x60;. &#x60;library&#x60; and &#x60;inList&#x60; have the same values with it as without. 
+     * The values the caller can see for a field, for building a rule: those matching &#x60;q&#x60;, or with &#x60;ids&#x60; those values&#39; names, at most 100 of them. A malformed ID in &#x60;ids&#x60; is &#x60;400&#x60;. A field with no values to choose from returns none.  Pass repeated &#x60;kinds&#x60; to suggest values for those media kinds. Tags match without regard to case. Tag suggestions combine case variants.  With &#x60;libraryId&#x60;, they are every value the library&#39;s top-level items the caller can see have, which is what its grid&#39;s filters offer: &#x60;genre&#x60; by name, &#x60;year&#x60; oldest first (it has values only with &#x60;libraryId&#x60;), &#x60;contentRating&#x60; in the order &#x60;listContentRatings&#x60; gives for the library&#39;s country and then any others youngest first, &#x60;resolution&#x60; largest first, &#x60;dynamicRange&#x60; with &#x60;hdr&#x60; first, and &#x60;narrator&#x60; by name. A library the caller can&#39;t see is &#x60;404&#x60;. &#x60;library&#x60; and &#x60;inList&#x60; have the same values with it as without. 
      * @param `field` 
      * @param q  (optional)
+     * @param kinds  (optional)
      * @param libraryId Only the values of this library&#39;s top-level items. (optional)
      * @param ids  (optional)
      * @return WorkFieldValueList
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun listWorkFieldValues(`field`: kotlin.String, q: kotlin.String? = null, libraryId: kotlin.String? = null, ids: kotlin.collections.List<kotlin.String>? = null): HttpResponse<WorkFieldValueList> {
+    open suspend fun listWorkFieldValues(`field`: kotlin.String, q: kotlin.String? = null, kinds: kotlin.collections.List<watch.kivo.player.api.models.WorkKind>? = null, libraryId: kotlin.String? = null, ids: kotlin.collections.List<kotlin.String>? = null): HttpResponse<WorkFieldValueList> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
@@ -593,6 +594,7 @@ open class WorksApi : ApiClient {
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
         q?.apply { localVariableQuery["q"] = listOf("$q") }
+        kinds?.apply { localVariableQuery["kinds"] = toMultiValue(this, "multi") }
         libraryId?.apply { localVariableQuery["libraryId"] = listOf("$libraryId") }
         ids?.apply { localVariableQuery["ids"] = toMultiValue(this, "multi") }
         val localVariableHeaders = mutableMapOf<String, String>()

@@ -1252,6 +1252,9 @@ export interface paths {
          *     of them. A malformed ID in `ids` is `400`. A field with no values
          *     to choose from returns none.
          *
+         *     Pass repeated `kinds` to suggest values for those media kinds.
+         *     Tags match without regard to case. Tag suggestions combine case variants.
+         *
          *     With `libraryId`, they are every value the library's top-level
          *     items the caller can see have, which is what its grid's filters
          *     offer: `genre` by name, `year` oldest first (it has values only
@@ -3656,6 +3659,8 @@ export interface components {
         WorkQuery: {
             version?: number;
             kinds: components["schemas"]["WorkKind"][];
+            /** @description Restrict matches to these libraries independently of the rule group. Omit for all accessible libraries. */
+            libraryIds?: components["schemas"]["ID"][];
             where?: components["schemas"]["RuleGroup"];
             sort?: components["schemas"]["SortKey"][];
             maxWorks?: number;
@@ -7771,6 +7776,7 @@ export interface operations {
         parameters: {
             query?: {
                 q?: string;
+                kinds?: components["schemas"]["WorkKind"][];
                 /** @description Only the values of this library's top-level items. */
                 libraryId?: components["schemas"]["ID"];
                 ids?: string[];

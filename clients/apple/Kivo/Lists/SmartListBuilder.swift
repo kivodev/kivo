@@ -119,6 +119,7 @@ private struct SmartListForm: View {
     @State private var names: [String: String] = [:]
     /// The live count as a line, nil before the first answer or with no kinds.
     @State private var matching: String?
+    @State private var canPreview = false
 
     var body: some View {
         Form {
@@ -133,49 +134,70 @@ private struct SmartListForm: View {
                     LabeledContent(String(localized: "Show"), value: draft.kinds.map(SmartListWords.kind).joined(separator: ", "))
                 }
                 .accessibilityIdentifier("smart-list-show")
-                // A root matching any would OR the libraries with the rules.
-                if draft.match == .all {
-                    NavigationLink {
-                        LibrariesPage(draft: $draft)
-                    } label: {
-                        LabeledContent(String(localized: "Libraries"), value: librariesLabel)
-                    }
-                    .accessibilityIdentifier("smart-list-libraries")
+                NavigationLink {
+                    LibrariesPage(draft: $draft)
+                } label: {
+                    LabeledContent(String(localized: "Libraries"), value: librariesLabel)
                 }
+                .accessibilityIdentifier("smart-list-libraries")
             }
             Section {
-                ForEach(draft.rules, id: \.id) { rule in
-                    row(rule)
-                }
-                .onDelete { remove(draft.rules, at: $0) }
-                addRule(toGroup: nil)
-                Button(String(localized: "Add Group")) { chooseField(.newGroup) }
-                    .accessibilityIdentifier("add-group")
-            } header: {
-                Text(draft.match == .any ? String(localized: "Match Any of These") : String(localized: "Match All of These"))
-            }
-            ForEach(draft.groups, id: \.id) { group in
-                Section {
-                    ForEach(group.rules, id: \.id) { rule in
-                        row(rule)
+                matchPicker(Binding(get: { draft.match }, set: { draft = draft.withMatch(match: $0) }))
+                ForEach(draft.rules, id: \.id) { rule in row(rule) }
+                    .onDelete { remove(draft.rules, at: $0) }
+                ForEach(draft.groups, id: \.id) { group in
+                    VStack(alignment: .leading, spacing: 0) {
+                        HStack {
+                            matchPicker(Binding(get: { group.match }, set: { draft = draft.withGroupMatch(id: group.id, match: $0) }), grouped: true)
+                            Menu {
+                                Button(String(localized: "Remove Group"), role: .destructive) {
+                                    draft = draft.removingGroup(id: group.id)
+                                }
+                            } label: {
+                                Image(systemName: "ellipsis").frame(width: 44, height: 44)
+                            }
+                            .accessibilityLabel(Text("Group actions"))
+                        }
+                        ForEach(group.rules, id: \.id) { rule in
+                            Divider()
+                            row(rule)
+                        }
+                        Divider()
+                        addRule(toGroup: group.id)
                     }
-                    .onDelete { remove(group.rules, at: $0) }
-                    addRule(toGroup: group.id)
-                    Button(String(localized: "Remove Group"), role: .destructive) {
-                        draft = draft.removingGroup(id: group.id)
-                    }
-                } header: {
-                    groupHeader(group)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 4)
+                    .background(palette.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                    .overlay(alignment: .leading) { Capsule().fill(palette.accent).frame(width: 3) }
                 }
+                HStack {
+                    addRule(toGroup: nil)
+                    Spacer()
+                    Button(String(localized: "Add Group"), systemImage: "plus") { chooseField(.newGroup) }
+                        .accessibilityIdentifier("add-group")
+                }
+                .buttonStyle(.borderless)
             }
-            Section {
-                sortPicker
-            } footer: {
-                if let matching {
-                    Text(matching)
-                        .monospacedDigit()
-                        .accessibilityIdentifier("smart-list-count")
+            Section { sortPicker }
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let matching {
+                NavigationLink {
+                    SmartListPreview(query: draft.query, session: server.session)
+                } label: {
+                    HStack {
+                        Text(matching).monospacedDigit().accessibilityIdentifier("smart-list-count")
+                        Spacer()
+                        Text("Preview")
+                        Image(systemName: "chevron.right").font(.caption.bold())
+                    }
+                    .padding()
+                    .background(palette.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 16))
+                    .padding(.horizontal)
                 }
+                .disabled(!canPreview)
+                .padding(.vertical, 8)
+                .background(.bar)
             }
         }
         // Each choice pushes its own list with a checkmark, as in the Settings app.
@@ -193,6 +215,7 @@ private struct SmartListForm: View {
                         rule: Binding(get: { draft.rule(id: id) ?? current }, set: { new in draft = draft.changingRule(id: id) { _ in new } }),
                         fields: offeredFields(keeping: current.field),
                         names: $names,
+                        kinds: draft.kinds,
                         session: server.session
                     )
                 }
@@ -227,33 +250,41 @@ private struct SmartListForm: View {
 
     /// A rule's row, opening its page: "Genre is Comedy".
     private func row(_ rule: RuleDraft) -> some View {
-        Button {
-            opened = .rule(rule.id)
-        } label: {
-            HStack(spacing: KivoTokens.spacing * 1.5) {
-                if let field = fields.first(where: { $0.field == rule.field }) {
-                    Text(SmartListWords.field(field))
-                        .foregroundStyle(palette.text)
-                    Text(SmartListWords.op(rule.op, type: field.type))
-                        .foregroundStyle(palette.textMuted)
-                    Text(rule.isComplete ? SmartListWords.values(rule, of: field, names: names) : String(localized: "Choose"))
-                        .foregroundStyle(rule.isComplete ? palette.text : palette.textMuted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(palette.textMuted)
+        HStack(spacing: 0) {
+            Button(role: .destructive) {
+                draft = draft.removingRule(id: rule.id)
+            } label: {
+                Image(systemName: "minus.circle.fill").frame(width: 44, height: 44)
             }
-            .lineLimit(1)
-            .contentShape(Rectangle())
+            .accessibilityLabel(Text("Remove rule"))
+            Button {
+                opened = .rule(rule.id)
+            } label: {
+                HStack {
+                    if let field = fields.first(where: { $0.field == rule.field }) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(SmartListWords.field(field)) \(SmartListWords.op(rule.op, type: field.type))")
+                                .font(.subheadline).foregroundStyle(palette.textMuted)
+                            Text(rule.isComplete ? SmartListWords.values(rule, of: field, names: names) : String(localized: "Choose"))
+                                .foregroundStyle(palette.text).lineLimit(2)
+                        }
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(palette.textMuted)
+                }
+                .frame(minHeight: 52)
+                .contentShape(Rectangle())
+            }
+            .accessibilityIdentifier("rule:\(rule.field)")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("rule:\(rule.field)")
+        .buttonStyle(.borderless)
     }
 
     /// Add Rule, in [groupId] or the root's: its field comes first.
     private func addRule(toGroup groupId: String?) -> some View {
-        Button(String(localized: "Add Rule")) { chooseField(.newRule(groupId: groupId)) }
+        Button(String(localized: "Add Rule"), systemImage: "plus") { chooseField(.newRule(groupId: groupId)) }
+            .frame(minHeight: 44)
+            .buttonStyle(.borderless)
             .accessibilityIdentifier("add-rule")
     }
 
@@ -276,22 +307,19 @@ private struct SmartListForm: View {
         opened = group.rules.first.map { .rule($0.id) }
     }
 
-    /// A group's heading, a menu of what the group matches.
-    private func groupHeader(_ group: GroupDraft) -> some View {
-        Menu {
-            Picker(String(localized: "Match"), selection: Binding(get: { group.match }, set: { draft = draft.withGroupMatch(id: group.id, match: $0) })) {
-                Text("Match Any of These").tag(RuleGroupMatch.any)
-                Text("Match All of These").tag(RuleGroupMatch.all)
+    private func matchPicker(_ selection: Binding<RuleGroupMatch>, grouped: Bool = false) -> some View {
+        let label = grouped ? String(localized: "Match in group") : String(localized: "Match")
+        return HStack {
+            Text(label).font(.subheadline.weight(.semibold))
+            Spacer()
+            Picker(label, selection: selection) {
+                Text("All").tag(RuleGroupMatch.all)
+                Text("Any").tag(RuleGroupMatch.any)
             }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: 3) {
-                Text(group.match == .all ? String(localized: "Match All of These") : String(localized: "Match Any of These"))
-                Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.semibold))
-            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 134)
+            .accessibilityIdentifier(grouped ? "group-match" : "list-match")
         }
-        .textCase(nil)
-        .accessibilityIdentifier("group-match")
     }
 
     /// The sorts: each sortable field the kinds offer, and the one saved,
@@ -316,14 +344,14 @@ private struct SmartListForm: View {
 
     /// Reads the count a moment after the rules stop changing.
     private func count() async {
-        guard let query = draft.previewQuery else {
-            matching = nil
-            return
-        }
+        canPreview = false
+        matching = nil
+        guard let query = draft.previewQuery else { return }
         do {
             let total = Int(try await server.session.lists.editor.count(query: query))
             guard !Task.isCancelled else { return }
             let line = SmartListWords.count(total, kinds: query.kinds)
+            canPreview = total > 0
             matching = total == 1 ? String(localized: "\(line) matches") : String(localized: "\(line) match")
         } catch {
             guard !Task.isCancelled else { return }

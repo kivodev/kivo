@@ -26,87 +26,113 @@ import { blankRule, type Draft, type DraftRule, isDurationOp, storedValue, typed
 
 export const debounceMs = 350;
 
-/** A list of rules, its match, Add Rule, and whatever ends the card. The match is a picker when it has `onMatch`. */
+/** A list of rules, its match, Add Rule, and whatever ends the card. The outer card contains its groups. */
 export function RuleCard({
   labels,
+  kinds,
+  onRemoveGroup,
   match,
   onMatch,
   rules,
   onRules,
   available,
   newRule,
+  onAddGroup,
   children,
 }: {
   labels: SmartLabels;
   match: Draft["match"];
-  onMatch?: (match: Draft["match"]) => void;
+  kinds: Draft["kinds"];
+  onRemoveGroup?: () => void;
+  onMatch: (match: Draft["match"]) => void;
   rules: DraftRule[];
   onRules: (rules: DraftRule[]) => void;
   available: (current?: string) => WorkField[];
+  onAddGroup?: () => void;
   newRule: () => DraftRule | undefined;
   children?: ReactNode;
 }) {
   const { t } = useLingui();
   return (
-    <section className="flex flex-col gap-1.5">
-      <h3 className="flex items-center gap-1 pl-4 text-sm font-semibold text-text-muted">
-        {!onMatch ? (
-          match === "any" ? (
-            <Trans>Match Any of These</Trans>
-          ) : (
-            <Trans>Match All of These</Trans>
-          )
-        ) : (
-          <Trans>
-            Match{" "}
-            <Select
-              variant="compact"
-              label={t`Match`}
-              options={[
-                { id: "all", label: t`All` },
-                { id: "any", label: t`Any` },
-              ]}
-              selected={match}
-              onChange={onMatch}
-            />{" "}
-            of These
-          </Trans>
+    <section
+      className={
+        onRemoveGroup ? "mx-3 my-2 rounded-md border-accent border-l-2 bg-surface-hover p-2" : "flex flex-col gap-1.5"
+      }
+    >
+      <div className="flex items-center justify-between gap-1 px-1 py-1 sm:px-3">
+        <span className="font-semibold text-sm">
+          <Trans>Match</Trans>
+        </span>
+        <fieldset
+          className="ml-auto flex gap-1 rounded-md bg-surface p-1"
+          aria-label={onRemoveGroup ? t`Match in group` : t`Match`}
+        >
+          {(["all", "any"] as const).map((mode) => (
+            <button
+              type="button"
+              key={mode}
+              aria-pressed={match === mode}
+              onClick={() => onMatch(mode)}
+              className="min-h-9 min-w-11 cursor-pointer rounded-sm px-2 sm:min-w-16 sm:px-3 font-medium text-sm hover:bg-surface-hover aria-pressed:bg-accent aria-pressed:text-on-accent"
+            >
+              {mode === "all" ? t`All` : t`Any`}
+            </button>
+          ))}
+        </fieldset>
+        {onRemoveGroup && (
+          <Button size="icon" variant="ghost" aria-label={t`Remove group`} onPress={onRemoveGroup}>
+            <Icon name="close" className="size-4" />
+          </Button>
         )}
-      </h3>
+      </div>
       <div className={settingsCardClass}>
         {rules.map((rule) => (
           <RuleRow
             key={rule.key}
             rule={rule}
+            kinds={kinds}
             labels={labels}
             available={available}
             onChange={(next) => onRules(rules.map((r) => (r.key === rule.key ? next : r)))}
             onRemove={() => onRules(rules.filter((r) => r.key !== rule.key))}
           />
         ))}
-        <button
-          type="button"
-          onClick={() => {
-            const rule = newRule();
-            if (rule) onRules([...rules, rule]);
-          }}
-          className="flex min-h-12 w-full cursor-pointer items-center px-4 text-left font-medium text-accent hover:bg-surface-hover"
-        >
-          <Trans>Add Rule</Trans>
-        </button>
         {children}
+        <div className="flex flex-wrap justify-between">
+          <button
+            type="button"
+            onClick={() => {
+              const rule = newRule();
+              if (rule) onRules([...rules, rule]);
+            }}
+            className="min-h-12 cursor-pointer px-4 font-medium text-accent hover:bg-surface-hover"
+          >
+            <Trans>Add Rule</Trans>
+          </button>
+          {onAddGroup && (
+            <button
+              type="button"
+              className="min-h-12 cursor-pointer px-4 font-medium text-accent hover:bg-surface-hover"
+              onClick={onAddGroup}
+            >
+              <Trans>Add Group</Trans>
+            </button>
+          )}
+        </div>
       </div>
     </section>
   );
 }
 
 function RuleRow({
+  kinds,
   rule,
   labels,
   available,
   onChange,
   onRemove,
 }: {
+  kinds: Draft["kinds"];
   rule: DraftRule;
   labels: SmartLabels;
   available: (current?: string) => WorkField[];
@@ -149,6 +175,7 @@ function RuleRow({
         arity !== 0 &&
         (field.valueSource ? (
           <ValuePicker
+            kinds={kinds}
             label={labels.field(field)}
             field={field}
             selected={rule.values}
@@ -276,6 +303,7 @@ function DurationValue({ value, onChange }: { value: string; onChange: (values: 
  * whatever the search shows.
  */
 export function ValuePicker({
+  kinds,
   label,
   field,
   selected,
@@ -284,6 +312,7 @@ export function ValuePicker({
 }: {
   label: string;
   field: WorkField;
+  kinds?: Draft["kinds"];
   selected: string[];
   /** What the picker says with nothing chosen, when that means something. */
   emptyLabel?: string;
@@ -300,12 +329,12 @@ export function ValuePicker({
   }, [text, q]);
   const searches = field.valueSource === "search";
   const results = useQuery({
-    ...workQueryQueries.values(field.field, searches ? q : ""),
+    ...workQueryQueries.values(field.field, searches ? q : "", kinds),
     enabled: open,
     placeholderData: keepPreviousData,
   });
   const named = useQuery({
-    ...workQueryQueries.names(field.field, selected),
+    ...workQueryQueries.names(field.field, selected, field.field === "library" ? undefined : kinds),
     enabled: selected.length > 0,
     placeholderData: keepPreviousData,
   });

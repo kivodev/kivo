@@ -2,11 +2,14 @@
 // It validates and serializes queries without reading the database.
 package workquery
 
-import "github.com/mmcdole/kivo/internal/catalog"
+import (
+	"github.com/mmcdole/kivo/internal/catalog"
+	"github.com/mmcdole/kivo/internal/id"
+)
 
 // The limits of a Query, and its current format's version.
 const (
-	queryVersion = 1
+	queryVersion = 2
 	maxRules     = 20
 	maxGroups    = 5 // including the root
 	maxSortKeys  = 3
@@ -19,11 +22,12 @@ const SortRandom = "random"
 // Query is what a query selects: kinds of works, a tree of rules, how
 // they sort, and how they're capped.
 type Query struct {
-	Version  int                `json:"version"`
-	Kinds    []catalog.WorkKind `json:"kinds"`
-	Where    *RuleGroup         `json:"where,omitempty"`
-	Sort     []SortKey          `json:"sort,omitempty"`
-	MaxWorks *int               `json:"maxWorks,omitempty"`
+	Version    int                `json:"version"`
+	Kinds      []catalog.WorkKind `json:"kinds"`
+	LibraryIDs []id.ID            `json:"libraryIds,omitempty"`
+	Where      *RuleGroup         `json:"where,omitempty"`
+	Sort       []SortKey          `json:"sort,omitempty"`
+	MaxWorks   *int               `json:"maxWorks,omitempty"`
 }
 
 // RuleGroup is a group of rules and sub-groups, joined by Match: "all" or
