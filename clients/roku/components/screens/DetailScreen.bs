@@ -179,10 +179,11 @@ sub showActions(work as KivoApi.WorkDetail)
             label = "Resume"
         end if
         choices.Push({ id: "play", label: label })
+        if resume then choices.Push({ id: "restart", label: "Restart" })
         if target.id <> work.id
-            ' What the button plays: "S3 · E4 · Reload".
-            line = [KivoUi.episodeCode(target.episode), target.title]
-            m.nextLine.text = line.Join(" · ")
+            code = KivoUi.episodeCode(target.episode).Replace(" · ", " ")
+            m.nextLine.text = target.title
+            if code <> "" then m.nextLine.text = code + " · " + target.title
         end if
     end if
     if target <> invalid and target.id = work.id and picksTracks(work)
@@ -192,6 +193,7 @@ sub showActions(work as KivoApi.WorkDetail)
         choices.Push({ id: "season", label: "Choose season" })
     end if
     if choices.Count() = 0 then choices.Push({ id: "more", label: "Options" })
+    m.actions.numRows = choices.Count()
     KivoUi.actions(m.actions, choices)
     m.panel.height = 16 + choices.Count() * 82
     m.panel.visible = true
@@ -419,6 +421,7 @@ sub onAction()
     end if
     if action = "more" then openMore()
     if action = "play" then playWork(false)
+    if action = "restart" then playWork(true)
 end sub
 
 sub playWork(fromStart as boolean)
@@ -617,8 +620,6 @@ sub openMore()
     end if
     items = []
     work = shownWork()
-    target = playTarget(work)
-    if target <> invalid and target.positionMs <> invalid and target.positionMs > 0 then items.Push({ id: "restart", label: "Play from beginning" })
     if m.myListId <> invalid
         label = "Add to Watchlist"
         if onMyList(work) then label = "Remove from Watchlist"
@@ -666,9 +667,7 @@ sub onMoreChosen(id as string)
         setPlayed(not played(shownWork()))
         return
     end if
-    if id = "restart"
-        playWork(true)
-    else if page = "confirm"
+    if page = "confirm"
         if id = "yes" then setPlayed(true)
     else if id = "series"
         m.top.navigate = { screen: "DetailScreen", params: { id: shownWork().episode.seriesId } }
