@@ -58,8 +58,8 @@ class DetailViewModel(
             val work = state.work ?: return@map null
             when (work.kind) {
                 WorkKind.Season -> null
-                WorkKind.Series -> work.series?.nextUp?.let { DownloadTarget(PlayChoice(it.id), work.kind) }
-                else -> DownloadTarget(state.choice, work.kind)
+                WorkKind.Series -> work.series?.nextUp?.let { DownloadTarget(PlayChoice(it.id), estimate = false) }
+                else -> DownloadTarget(state.choice)
             }
         }
         WorkDownloads(downloads, target, setting, viewModelScope)

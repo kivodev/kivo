@@ -12,6 +12,7 @@ import watch.kivo.player.core.catalog.problem
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.bitrate
 import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.delivered
 import watch.kivo.player.core.display.problem
@@ -81,10 +82,12 @@ class VectorsTest {
         formats.cases("runtime") { en.runtime(it.number) }
         formats.cases("timeLeft") { en.timeLeft(it.number) }
         formats.cases("clock") { en.clock(it.number) }
-        formats.cases("episodeCode") {
-            val e = it.jsonObject
-            en.episodeCode(EpisodeInfo(e.getValue("seasonNumber").jsonPrimitive.int, e.getValue("number").jsonPrimitive.int, "", "", e["endNumber"]?.jsonPrimitive?.int))
-        }
+        fun episode(e: JsonObject) = EpisodeInfo(
+            e.getValue("seasonNumber").jsonPrimitive.int, e.getValue("number").jsonPrimitive.int,
+            "", "", e["endNumber"]?.jsonPrimitive?.int,
+        )
+        formats.cases("episodeCode") { en.episodeCode(episode(it.jsonObject)) }
+        formats.cases("compactEpisodeCode") { en.compactEpisodeCode(episode(it.jsonObject)) }
         formats.cases("rung") { en.rung(it.decode(QualityRung.serializer())) }
         formats.cases("quality") {
             val q = it.jsonObject

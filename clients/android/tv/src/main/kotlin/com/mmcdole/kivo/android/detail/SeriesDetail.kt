@@ -61,7 +61,7 @@ import com.mmcdole.kivo.android.ui.rememberFocusMemory
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
-import watch.kivo.player.core.display.episodeCode
+import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.rating
 
 /** What a series' list leaves below its last row, so its episodes can come up to the screen's top. */
@@ -108,8 +108,6 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
         head.communityRating?.let { "★ ${Display.rating(it)}" },
         head.contentRating,
     ).joinToString(" · ")
-    val played = state.played
-    val onMyList = state.onMyList
     val server = LocalSession.current.session.baseUrl
 
     val pills = remember { FocusRequester() }
@@ -129,7 +127,7 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                     HeroLine(meta)
                     Spacer(Modifier.height(HeroGap))
                     nextUp?.let { next ->
-                        val code = next.episode?.let(Display::episodeCode)?.replace(" · ", " ")
+                        val code = next.episode?.let(Display::compactEpisodeCode)
                         Text(listOfNotNull(code, next.title).joinToString(" · "), style = TvType.smallStrong, color = Kivo.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Spacer(Modifier.height(HeroGapTight))
                     }
@@ -142,12 +140,8 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                                 nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-                            HeroIconButton(if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus, stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list), hero, "myList", onMyList) { model.setOnMyList(head.id, !onMyList) }
-                            HeroIconButton(KivoIcon.Watched, stringResource(if (played) R.string.mark_unplayed else R.string.mark_played), hero, "played", played) {
-                                if (played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
-                            }
-                            MoreButton(head, hero, navigator)
+                        WorkActionsRow(model, page, hero, navigator) {
+                            if (state.played) model.setPlayed(head.id, false) else confirming = head.id to (series?.unplayedCount ?: 0)
                         }
                     }
                     Spacer(Modifier.height(HeroGap))

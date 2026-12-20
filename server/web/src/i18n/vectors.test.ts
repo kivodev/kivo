@@ -36,6 +36,10 @@ describe("formats", () => {
     "episode code of %j is %j",
     (episode, out) => expect(formatEpisodeCode(episode)).toBe(out),
   );
+  it.each(formats.compactEpisodeCode as [{ seasonNumber: number; number: number; endNumber?: number }, string][])(
+    "compact episode code of %j is %j",
+    (episode, out) => expect(formatEpisodeCode(episode, "compact")).toBe(out),
+  );
 
   it.each(formats.rung as [{ bitrateBps: number; height: number }, string][])("rung %j is %j", (rung, out) =>
     expect(formatRung(rung)).toBe(out),

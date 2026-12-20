@@ -397,8 +397,6 @@ private fun ActionRow(
 ) {
     val work = page.head
     val read = page.work
-    val played = page.state.played
-    val onMyList = page.state.onMyList
     val playable = playable(work, read, choices)
     val position = if (read != null) read.resumeAt(choices.versionId) else work.userState?.positionMs
     fun play(fromStart: Boolean) = navigator.push(
@@ -417,23 +415,35 @@ private fun ActionRow(
             }
             chips?.invoke()
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-            HeroIconButton(
-                if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
-                stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
-                hero,
-                "myList",
-                onMyList,
-            ) { model.setOnMyList(work.id, !onMyList) }
-            HeroIconButton(
-                KivoIcon.Watched,
-                stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
-                hero,
-                "played",
-                played,
-            ) { model.setPlayed(work.id, !played) }
-            MoreButton(work, hero, navigator)
-        }
+        WorkActionsRow(model, page, hero, navigator) { model.setPlayed(work.id, !page.state.played) }
+    }
+}
+
+/** Only Down from the last row leaves the hero buttons. */
+@Composable
+internal fun WorkActionsRow(model: DetailViewModel, page: Page, hero: HeroLevels, navigator: Navigator, togglePlayed: () -> Unit) {
+    val work = page.head
+    val onMyList = page.state.onMyList
+    val played = page.state.played
+    Row(
+        Modifier.focusProperties { down = hero.down() },
+        horizontalArrangement = Arrangement.spacedBy(HeroGapTight),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        HeroIconButton(
+            if (onMyList) KivoIcon.Bookmark else KivoIcon.Plus,
+            stringResource(if (onMyList) R.string.remove_from_my_list else R.string.add_to_my_list),
+            hero, "myList", onMyList,
+            caption = stringResource(R.string.watchlist),
+        ) { model.setOnMyList(work.id, !onMyList) }
+        HeroIconButton(
+            KivoIcon.Watched,
+            stringResource(if (played) R.string.mark_unplayed else R.string.mark_played),
+            hero, "played", played,
+            width = 132.dp,
+            onClick = togglePlayed,
+        )
+        MoreButton(work, hero, navigator)
     }
 }
 
@@ -453,15 +463,19 @@ internal fun PlayButton(text: String, hero: HeroLevels, onClick: () -> Unit) {
 
 /** One of a hero's small buttons, the button [key] of its row. */
 @Composable
-internal fun HeroIconButton(icon: KivoIcon, label: String, hero: HeroLevels, key: String, on: Boolean = false, onClick: () -> Unit) {
+private fun HeroIconButton(
+    icon: KivoIcon,
+    label: String,
+    hero: HeroLevels,
+    key: String,
+    on: Boolean = false,
+    caption: String = label,
+    width: Dp = 82.dp,
+    onClick: () -> Unit,
+) {
     OfferButton(hero, key)
-    val caption = when (key) {
-        "myList" -> stringResource(R.string.watchlist)
-        "more" -> stringResource(R.string.more)
-        else -> label
-    }
     IconButton(
-        icon, label, onClick, Modifier.heroButton(hero, key).width(if (key == "played") 132.dp else 82.dp).height(46.dp),
+        icon, label, onClick, Modifier.heroButton(hero, key).width(width).height(46.dp),
         on = on, size = ButtonHeight, corners = KivoTokens.Radius.md, container = Color.Transparent, caption = caption,
     )
 }
@@ -475,7 +489,7 @@ internal fun RestartButton(hero: HeroLevels, onClick: () -> Unit) {
 
 /** The hero's ⋯: Go to series for an episode, and Go to library. */
 @Composable
-internal fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator) {
+private fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigator) {
     var open by remember { mutableStateOf(false) }
     val seriesId = work.episode?.seriesId
     val libraryId = work.libraryId
@@ -484,7 +498,7 @@ internal fun MoreButton(work: WorkSummary, hero: HeroLevels, navigator: Navigato
         if (libraryId != null) add(Choice("library", stringResource(R.string.go_to_library)))
     }
     if (choices.isEmpty()) return
-    HeroIconButton(KivoIcon.More, stringResource(R.string.more_actions), hero, "more") { open = true }
+    HeroIconButton(KivoIcon.More, stringResource(R.string.more_actions), hero, "more", caption = stringResource(R.string.more)) { open = true }
     if (open) {
         ChoicePanel(
             title = work.title,

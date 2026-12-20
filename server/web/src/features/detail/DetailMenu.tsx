@@ -2,12 +2,12 @@ import { useLingui } from "@lingui/react/macro";
 import { lazy, type ReactElement, Suspense, useState } from "react";
 import type { WorkDetail } from "@/api/schemas";
 import { useIsAdmin } from "@/api/users";
-import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { Menu, MenuItem } from "@/components/Menu";
 import { AddToListDialog } from "@/features/lists/AddToListDialog";
 import { isTv } from "@/tv/flag";
 import { TvFocusable } from "@/tv/focus";
+import { DetailAction } from "./DetailAction";
 
 // The item admin menu is in its own chunk, loaded for admins only, and not
 // in the TV build at all. The flag is read directly rather than isTv: the
@@ -56,11 +56,21 @@ export function DetailMenu({ work }: { work: WorkDetail }) {
   const dialog = choosingLists && (
     <AddToListDialog workId={work.id} title={work.title} onClose={() => setChoosingLists(false)} />
   );
+  const trigger = (
+    <TvFocusable focusKey="more">
+      <DetailAction aria-label={t`More actions for ${work.title}`}>
+        <Icon name="more" />
+        {t`More`}
+      </DetailAction>
+    </TvFocusable>
+  );
   if (isAdmin && ItemAdminMenu) {
     return (
       <>
         <Suspense fallback={null}>
-          <ItemAdminMenu work={work}>{items}</ItemAdminMenu>
+          <ItemAdminMenu work={work} trigger={trigger}>
+            {items}
+          </ItemAdminMenu>
         </Suspense>
         {dialog}
       </>
@@ -69,18 +79,7 @@ export function DetailMenu({ work }: { work: WorkDetail }) {
   if (items.length === 0) return null;
   return (
     <span data-part="item-menu">
-      <Menu
-        trigger={
-          <TvFocusable focusKey="more">
-            <Button aria-label={t`More actions for ${work.title}`} variant="ghost" size="detail">
-              <Icon name="more" />
-              {t`More`}
-            </Button>
-          </TvFocusable>
-        }
-      >
-        {items}
-      </Menu>
+      <Menu trigger={trigger}>{items}</Menu>
       {dialog}
     </span>
   );

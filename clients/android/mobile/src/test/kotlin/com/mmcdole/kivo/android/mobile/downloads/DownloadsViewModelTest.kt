@@ -174,7 +174,7 @@ class DownloadsViewModelTest : CoreTest() {
         assertEquals(listOf("original", "high", "standard"), ready.download?.estimate?.options?.map { it.quality })
         assertEquals(DownloadQuality.Standard, ready.download?.setting)
 
-        model.downloads!!.download(DownloadQuality.High)
+        model.downloads!!.download(ready.page.choice, DownloadQuality.High)
         val asking = awaitValue(model.state) { it.download?.asking == true }
         assertEquals(null, asking.download?.item, "nothing listed yet: the button shows it's waiting")
         gate.complete(Unit)
@@ -303,6 +303,23 @@ class DownloadsViewModelTest : CoreTest() {
             model.problemSeen()
             model.chooseEpisodes(null, listOf(season))
             awaitValue(model.state) { it.problem == null && it.episodes?.plan?.count == 1 }
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun downloadingTheSelectedEpisodeIgnoresAChangeInNextUp() {
+        episodes()
+        val downloads = signIn().downloads!!
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        try {
+            val selected = PlayChoice("e1")
+            val nextUp = DownloadTarget(PlayChoice("e2"), estimate = false)
+            val model = WorkDownloads(downloads, flowOf(nextUp), flowOf(DownloadQuality.Standard), scope)
+            model.download(selected)
+            awaitValue(downloads.items) { items -> items.any { it.workId == "e1" } }
+            assertTrue(asked.single().contains("\"workId\":\"e1\""), asked.single())
         } finally {
             scope.cancel()
         }

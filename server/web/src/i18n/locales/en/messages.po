@@ -321,7 +321,6 @@ msgstr "Reorder {0}"
 msgid "Shown on the device you're signing in."
 msgstr "Shown on the device you're signing in."
 
-#: src/features/admin/ItemAdminMenu.tsx
 #: src/features/detail/DetailMenu.tsx
 #: src/features/detail/Overview.tsx
 msgid "More"
@@ -3248,10 +3247,6 @@ msgstr "Mark as watched"
 #: src/features/libraries/EditLibraryForm.tsx
 msgid "Never"
 msgstr "Never"
-
-#: src/features/admin/ItemAdminMenu.tsx
-msgid "More actions for {title}"
-msgstr "More actions for {title}"
 
 #: src/features/lists/SmartListRules.tsx
 msgid "Remove group"

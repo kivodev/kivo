@@ -83,6 +83,7 @@ import com.mmcdole.kivo.android.mobile.downloads.DownloadBadge
 import com.mmcdole.kivo.android.mobile.downloads.DownloadButton
 import com.mmcdole.kivo.android.mobile.downloads.EpisodesSheet
 import com.mmcdole.kivo.android.mobile.downloads.WorkDownloads
+import com.mmcdole.kivo.android.mobile.downloads.rememberNotificationAsk
 import com.mmcdole.kivo.android.mobile.app.handle
 import com.mmcdole.kivo.android.mobile.theme.KivoTokens
 import com.mmcdole.kivo.android.mobile.theme.LocalKivo
@@ -110,6 +111,7 @@ import watch.kivo.player.core.catalog.selectedVersion
 import watch.kivo.player.core.catalog.youTubeTrailers
 import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
+import watch.kivo.player.core.display.compactEpisodeCode
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.rating
 import watch.kivo.player.core.display.runtime
@@ -358,7 +360,7 @@ private fun PlayActions(head: WorkSummary, state: DetailUiState, model: DetailVi
 }
 
 private fun episodeTarget(next: WorkSummary): String {
-    val code = next.episode?.let(Display::episodeCode)?.replace(" · ", " ")
+    val code = next.episode?.let(Display::compactEpisodeCode)
     return listOfNotNull(code, next.title).joinToString(" · ")
 }
 
@@ -429,7 +431,14 @@ private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailView
                 DownloadButton(
                     download,
                     book = head.kind == WorkKind.Book,
-                    DownloadActions(downloads::download, { downloads.pause() }, { downloads.resume() }, { downloads.retry() }, { downloads.remove() }, downloads::problemSeen),
+                    DownloadActions(
+                        download = { quality -> downloads.download(state.page.choice, quality) },
+                        pause = { downloads.pause() },
+                        resume = { downloads.resume() },
+                        retry = { downloads.retry() },
+                        remove = { downloads.remove() },
+                        problemSeen = downloads::problemSeen,
+                    ),
                     cell,
                 )
             }
@@ -473,7 +482,8 @@ private fun RoundAction(
 private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modifier: Modifier) {
     var open by remember { mutableStateOf(false) }
     val seasons = state.page.seasons?.getOrNull().orEmpty()
-    val next = state.page.work?.series?.nextUp?.takeIf { state.download?.item == null }
+    val ask = rememberNotificationAsk()
+    val next = state.page.work?.series?.nextUp?.takeUnless { it.id == state.download?.item?.workId }
     Box(modifier) {
         RoundAction(Icons.Default.Download, stringResource(R.string.mobile_download), "download", enabled = (next != null || seasons.isNotEmpty()) && state.download?.asking != true) { open = true }
         DropdownMenu(open, onDismissRequest = { open = false }) {
@@ -482,7 +492,8 @@ private fun SeriesDownload(state: DetailUiState, downloads: WorkDownloads, modif
                     text = { Text(stringResource(R.string.mobile_download_named, episodeTarget(next))) },
                     onClick = {
                         open = false
-                        downloads.download()
+                        ask()
+                        downloads.download(PlayChoice(next.id))
                     },
                 )
             }

@@ -79,7 +79,7 @@ enum DetailWords {
 
     static func episodeTarget(_ work: WorkSummary) -> String {
         guard let episode = work.episode else { return work.title }
-        let code = Display.app.episodeCode(episode: episode).replacingOccurrences(of: " · ", with: " ")
+        let code = Display.app.compactEpisodeCode(episode: episode)
         return "\(code) · \(work.title)"
     }
 

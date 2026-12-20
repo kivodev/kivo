@@ -4,11 +4,11 @@ import { useState } from "react";
 import { listQueries, useSetInList } from "@/api/lists";
 import type { WorkDetail } from "@/api/schemas";
 import { useSetPlayed } from "@/api/works";
-import { Button } from "@/components/Button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { useMarkLabel } from "@/components/workLabels";
 import { TvFocusable } from "@/tv/focus";
+import { DetailAction } from "./DetailAction";
 
 type Props = {
   work: WorkDetail;
@@ -32,9 +32,7 @@ export function WatchToggles({ work, cascadeCount = 0 }: Props) {
   return (
     <>
       <TvFocusable focusKey="my-list">
-        <Button
-          variant="ghost"
-          size="detail"
+        <DetailAction
           aria-label={onMyList ? t`Remove from Watchlist` : t`Add to Watchlist`}
           aria-pressed={onMyList}
           isDisabled={myList === undefined}
@@ -42,19 +40,17 @@ export function WatchToggles({ work, cascadeCount = 0 }: Props) {
         >
           {onMyList ? <Icon name="bookmark" className="size-5 fill-current" /> : <Icon name="plus" />}
           {t`Watchlist`}
-        </Button>
+        </DetailAction>
       </TvFocusable>
       <TvFocusable focusKey="played">
-        <Button
-          variant="ghost"
-          size="detail"
+        <DetailAction
           aria-label={markLabel}
           aria-pressed={played}
           onPress={() => (!played && cascadeCount > 1 ? setConfirming(true) : setPlayed(!played))}
         >
           <Icon name={played ? "checkCircleFill" : "checkCircle"} />
           {markLabel}
-        </Button>
+        </DetailAction>
       </TvFocusable>
       <ConfirmDialog
         isOpen={confirming}

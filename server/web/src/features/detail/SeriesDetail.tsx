@@ -10,7 +10,7 @@ import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Icon } from "@/components/Icon";
 import { LoadError } from "@/components/LoadError";
 import { Menu, MenuItem } from "@/components/Menu";
-import { episodeCode } from "@/components/workLabels";
+import { formatEpisodeCode } from "@/i18n/format";
 import { isTv } from "@/tv/flag";
 import { TvFocusable, TvFocusGroup } from "@/tv/focus";
 import { communityRating, DetailHeader } from "./DetailHeader";
@@ -135,7 +135,10 @@ export function SeriesDetail({ work }: Props) {
           </p>
         }
         primary={nextUp && <PlayButton workId={nextUp.id} positionMs={nextPosition} />}
-        playing={nextUp && [episodeCode(nextUp)?.replace(" · ", " "), nextUp.title].filter(Boolean).join(" · ")}
+        playing={
+          nextUp &&
+          [nextUp.episode && formatEpisodeCode(nextUp.episode, "compact"), nextUp.title].filter(Boolean).join(" · ")
+        }
         onPlayFromStart={
           nextUp && nextPosition
             ? () => void navigate({ to: "/watch/$workId", params: { workId: nextUp.id }, search: { from: "start" } })

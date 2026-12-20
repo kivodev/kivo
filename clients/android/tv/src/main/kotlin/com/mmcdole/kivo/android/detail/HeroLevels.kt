@@ -25,7 +25,7 @@ internal fun returningButton(last: String, offered: Set<String>): String = when 
 
 /**
  * How focus moves between a detail page's levels, read only as keys arrive:
- * the row of buttons, which focus coming into from anywhere returns to the
+ * the playback and action rows, which focus coming into from anywhere returns to the
  * button it left, or Play until there has been one; the description, when it
  * doesn't fit; then whatever is [below] it. With [levels] off, Down from the
  * buttons is left to where things are laid out, as under a movie's buttons,
@@ -74,7 +74,7 @@ internal fun rememberHeroLevels(memory: FocusMemory): HeroLevels {
     return remember(memory) { HeroLevels(memory, last) }
 }
 
-/** The row of a page's buttons, which focus coming in returns to the button it left. */
+/** The group of a page's buttons, which focus coming in returns to the button it left. */
 internal fun Modifier.heroButtons(hero: HeroLevels): Modifier =
     focusRequester(hero.buttons).focusProperties { onEnter = { hero.enterButtons() } }.focusGroup()
 
@@ -89,6 +89,5 @@ internal fun OfferButton(hero: HeroLevels, key: String) {
 
 /** Makes this the button [key] of the row of [hero]'s buttons, which [OfferButton] offers. */
 internal fun Modifier.heroButton(hero: HeroLevels, key: String): Modifier =
-    focusProperties { if (key != "play" && key != "restart") down = hero.down() }
-        .focusKey(hero.memory, key)
+    focusKey(hero.memory, key)
         .onFocusChanged { if (it.isFocused) hero.focused(key) }
