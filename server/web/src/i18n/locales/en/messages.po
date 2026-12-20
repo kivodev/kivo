@@ -2123,10 +2123,6 @@ msgstr "Refresh all metadata"
 msgid "Exit full screen"
 msgstr "Exit full screen"
 
-#: src/features/player/UpNextCard.tsx
-msgid "Playing in {seconds} s"
-msgstr "Playing in {seconds} s"
-
 #: src/features/admin/EditBookForm.tsx
 #: src/features/admin/EditFieldsDialog.tsx
 #: src/features/browse/BatchEditDialog.tsx
@@ -2573,6 +2569,10 @@ msgstr "watched"
 #: src/features/lists/SmartListRules.tsx
 msgid "min"
 msgstr "min"
+
+#: src/features/player/UpNextCard.tsx
+msgid "{seconds, plural, one {Up next in # second} other {Up next in # seconds}}"
+msgstr "{seconds, plural, one {Up next in # second} other {Up next in # seconds}}"
 
 #: src/features/browse/WorkCard.tsx
 #: src/features/detail/PlaybackControls.tsx

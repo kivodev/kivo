@@ -979,8 +979,10 @@ describe("Player markers and up next", () => {
     expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument();
     playTo(video(), 43 * 60 + 25);
     const card = await screen.findByRole("region", { name: "Up next" });
-    expect(await within(card).findByText("S3 · E5 “Episode 5”")).toBeInTheDocument();
-    expect(within(card).getByText("Playing in 35 s")).toBeInTheDocument();
+    expect(await within(card).findByText("Episode 5")).toBeInTheDocument();
+    expect(within(card).getByText("The Expanse")).toBeInTheDocument();
+    expect(within(card).getByText("· S3 E5")).toBeInTheDocument();
+    expect(within(card).getByText("Up next in 35 seconds")).toBeInTheDocument();
     // Skip Credits gives way to the card.
     expect(screen.queryByRole("button", { name: "Skip Credits" })).not.toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: "Play now" }));
@@ -1003,7 +1005,7 @@ describe("Player markers and up next", () => {
     // The credits start 90 seconds before the end of the 44-minute episode.
     playTo(video(), 42 * 60 + 30);
     const card = await screen.findByRole("region", { name: "Up next" });
-    expect(within(card).getByText("Playing in 10 s")).toBeInTheDocument();
+    expect(within(card).getByText("Up next in 10 seconds")).toBeInTheDocument();
     await user.click(within(card).getByRole("button", { name: "Watch credits" }));
     expect(screen.queryByRole("region", { name: "Up next" })).not.toBeInTheDocument();
   });
@@ -1044,9 +1046,9 @@ describe("Player markers and up next", () => {
   /** Plays on three episodes in a row from "Reload", until the episode after it asks "Still watching?". */
   async function playOnThrice(router: ReturnType<typeof renderApp>["router"], next: string) {
     const card = await screen.findByRole("region", { name: "Up next" });
-    expect(within(card).getByText("Playing in 30 s")).toBeInTheDocument();
+    expect(within(card).getByText("Up next in 30 seconds")).toBeInTheDocument();
     for (const workId of [next, mockIds.expanseReload]) {
-      expect(within(await playsOn(router, workId)).getByText("Playing in 30 s")).toBeInTheDocument();
+      expect(within(await playsOn(router, workId)).getByText("Up next in 30 seconds")).toBeInTheDocument();
     }
     return playsOn(router, next);
   }
@@ -1057,7 +1059,7 @@ describe("Player markers and up next", () => {
     const { router } = renderApp(`/watch/${mockIds.expanseReload}`);
     const card = await playOnThrice(router, next);
     expect(within(card).getByText("Still watching?")).toBeInTheDocument();
-    expect(within(card).queryByText(/Playing in/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Up next in/)).not.toBeInTheDocument();
     playToEnd(video());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(router.state.location.pathname).toBe(`/watch/${next}`);
@@ -1070,7 +1072,7 @@ describe("Player markers and up next", () => {
     const { router } = renderApp(`/watch/${mockIds.expanseReload}`);
     await playOnThrice(router, next);
     fireEvent.pointerMove(document.querySelector('[data-part="player"]') as Element);
-    expect(within(await playsOn(router, mockIds.expanseReload)).getByText("Playing in 30 s")).toBeInTheDocument();
+    expect(within(await playsOn(router, mockIds.expanseReload)).getByText("Up next in 30 seconds")).toBeInTheDocument();
   });
 
   it("keeps the run across each episode's player, and starts a new one after leaving the player", async () => {
@@ -1082,7 +1084,7 @@ describe("Player markers and up next", () => {
     await waitFor(() => expect(document.querySelector("video")).toBeNull());
     await router.navigate({ to: "/watch/$workId", params: { workId: next } });
     const card = await screen.findByRole("region", { name: "Up next" });
-    expect(within(card).getByText("Playing in 30 s")).toBeInTheDocument();
+    expect(within(card).getByText("Up next in 30 seconds")).toBeInTheDocument();
   });
 
   it("with autoplay off, shows the next episode without a countdown and waits at the end", async () => {
@@ -1092,7 +1094,7 @@ describe("Player markers and up next", () => {
     const { user, router } = renderApp(`/watch/${mockIds.expanseReload}`);
     const card = await screen.findByRole("region", { name: "Up next" });
     expect(within(card).getByText("Up next")).toBeInTheDocument();
-    expect(within(card).queryByText(/Playing in/)).not.toBeInTheDocument();
+    expect(within(card).queryByText(/Up next in/)).not.toBeInTheDocument();
     playToEnd(video());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(router.state.location.pathname).toBe(`/watch/${mockIds.expanseReload}`);

@@ -125,7 +125,7 @@
     <string name="played_state">Watch status</string>
     <string name="any">Any</string>
     <string name="unplayed">Unwatched</string>
-    <string name="filter_in_progress">In progress</string>
+    <string name="in_progress">In progress</string>
     <string name="played">Watched</string>
     <string name="lists">Lists</string>
     <string name="decade">Decade</string>

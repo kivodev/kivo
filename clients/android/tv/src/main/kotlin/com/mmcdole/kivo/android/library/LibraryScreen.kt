@@ -541,7 +541,7 @@ private fun filterLabel(filter: GridFilter): String = when (filter) {
     is GridFilter.Played -> stringResource(
         when (filter.state) {
             WorkPlayState.Unplayed -> R.string.unplayed
-            WorkPlayState.InProgress -> R.string.filter_in_progress
+            WorkPlayState.InProgress -> R.string.in_progress
             WorkPlayState.Played -> R.string.played
         },
     )

@@ -217,8 +217,8 @@ struct SeriesDetail: View {
             ActionRowSkeleton(roundButtons: 2)
                 .frame(maxWidth: .infinity, alignment: wide ? .leading : .center)
         } else if let nextUp = series.series?.nextUp {
-            ActionRow(work: series, page: page, secondary: DetailWords.secondLine(nextUp: nextUp)) {
-                PlayButton(label: nextUp.progress == nil ? String(localized: "Play") : String(localized: "Resume")) {
+            ActionRow(work: series, page: page, secondary: nextUp.title) {
+                PlayButton(label: DetailWords.play(nextUp: nextUp)) {
                     server.player.play(PlayChoice(workId: nextUp.id))
                 }
                 if nextUp.progress != nil {

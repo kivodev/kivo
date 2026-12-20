@@ -20,6 +20,11 @@ final class DetailWordsTests: XCTestCase {
         EpisodeInfo(seasonNumber: 1, number: 4, seriesId: "s", seriesTitle: "The Show", endNumber: nil, airDate: airDate, seasonId: nil, previousId: nil, nextId: nil, overview: nil)
     }
 
+    func testSeriesActionNamesTheEpisode() {
+        XCTAssertEqual(DetailWords.play(nextUp: work(episode: episode(airDate: nil))), "Play S1 E4")
+        XCTAssertEqual(DetailWords.play(nextUp: work()), "Play")
+    }
+
     func testMovieWithoutAnEditionHasNoShelfCaption() {
         let movie = work(year: 1995)
         XCTAssertNil(movie.movie)

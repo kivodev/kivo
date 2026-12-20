@@ -45,7 +45,7 @@ struct SeriesDetail: View {
                     MoreMenu(work: series)
                 }
                 if let nextUp = series.series?.nextUp {
-                    Text(DetailWords.secondLine(nextUp: nextUp))
+                    Text(nextUp.title)
                         .kivoStyle(KivoTokens.TextSize.sm)
                         .lineLimit(1)
                 }
