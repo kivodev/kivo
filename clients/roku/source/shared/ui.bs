@@ -55,9 +55,10 @@ namespace KivoUi
     end function
 
     ' An episode's code, such as "S1 · E2", from the shared words.
-    function episodeCode(episode as dynamic) as string
+    function episodeCode(episode as dynamic, compact = false as boolean) as string
         if episode = invalid or episode.seasonNumber = invalid or episode.number = invalid then return ""
         words = KivoDisplay.tables().words.episodeCode
+        if compact then words = KivoDisplay.tables().words.compactEpisodeCode
         place = words.one
         if episode.endNumber <> invalid and episode.endNumber <> episode.number then place = words.range.Replace("{end}", episode.endNumber.ToStr())
         return place.Replace("{season}", episode.seasonNumber.ToStr()).Replace("{episode}", episode.number.ToStr())

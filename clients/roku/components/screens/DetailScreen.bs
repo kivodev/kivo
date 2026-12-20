@@ -181,7 +181,7 @@ sub showActions(work as KivoApi.WorkDetail)
         choices.Push({ id: "play", label: label })
         if resume then choices.Push({ id: "restart", label: "Restart" })
         if target.id <> work.id
-            code = KivoUi.episodeCode(target.episode).Replace(" · ", " ")
+            code = KivoUi.episodeCode(target.episode, true)
             m.nextLine.text = target.title
             if code <> "" then m.nextLine.text = code + " · " + target.title
         end if
