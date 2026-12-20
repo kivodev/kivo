@@ -1433,6 +1433,7 @@ final class watch.kivo.player.core.catalog/SmartListDraft { // watch.kivo.player
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.catalog/SmartListDraft.hashCode|hashCode(){}[0]
     final fun inLibraries(kotlin.collections/Set<kotlin/String>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.inLibraries|inLibraries(kotlin.collections.Set<kotlin.String>){}[0]
     final fun named(kotlin/String): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.named|named(kotlin.String){}[0]
+    final fun offersLibrary(watch.kivo.player.api.models/Library): kotlin/Boolean // watch.kivo.player.core.catalog/SmartListDraft.offersLibrary|offersLibrary(watch.kivo.player.api.models.Library){}[0]
     final fun removingGroup(kotlin/String): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.removingGroup|removingGroup(kotlin.String){}[0]
     final fun removingRule(kotlin/String): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.removingRule|removingRule(kotlin.String){}[0]
     final fun rule(kotlin/String): watch.kivo.player.core.catalog/RuleDraft? // watch.kivo.player.core.catalog/SmartListDraft.rule|rule(kotlin.String){}[0]
@@ -1444,6 +1445,7 @@ final class watch.kivo.player.core.catalog/SmartListDraft { // watch.kivo.player
     final fun togglingKind(watch.kivo.player.api.models/WorkKind, kotlin.collections/List<watch.kivo.player.api.models/WorkKind>): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.togglingKind|togglingKind(watch.kivo.player.api.models.WorkKind;kotlin.collections.List<watch.kivo.player.api.models.WorkKind>){}[0]
     final fun togglingLibrary(kotlin/String): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.togglingLibrary|togglingLibrary(kotlin.String){}[0]
     final fun withGroupMatch(kotlin/String, watch.kivo.player.api.models/RuleGroupMatch): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.withGroupMatch|withGroupMatch(kotlin.String;watch.kivo.player.api.models.RuleGroupMatch){}[0]
+    final fun withMatch(watch.kivo.player.api.models/RuleGroupMatch): watch.kivo.player.core.catalog/SmartListDraft // watch.kivo.player.core.catalog/SmartListDraft.withMatch|withMatch(watch.kivo.player.api.models.RuleGroupMatch){}[0]
 }
 
 final class watch.kivo.player.core.catalog/SmartListSort { // watch.kivo.player.core.catalog/SmartListSort|null[0]
@@ -2801,6 +2803,7 @@ final class watch.kivo.player.core.session/SessionLists { // watch.kivo.player.c
 
     final fun all(kotlin/Boolean = ...): kotlinx.coroutines.flow/Flow<watch.kivo.player.core/Load<kotlin.collections/List<watch.kivo.player.api.models/WorkList>>> // watch.kivo.player.core.session/SessionLists.all|all(kotlin.Boolean){}[0]
     final fun grid(kotlin/String, kotlin.collections/List<watch.kivo.player.api.models/WorkKind>?, kotlin/Long = ...): watch.kivo.player.core.session/GridPager // watch.kivo.player.core.session/SessionLists.grid|grid(kotlin.String;kotlin.collections.List<watch.kivo.player.api.models.WorkKind>?;kotlin.Long){}[0]
+    final fun preview(watch.kivo.player.api.models/WorkQuery, kotlin/Long): watch.kivo.player.core.session/GridPager // watch.kivo.player.core.session/SessionLists.preview|preview(watch.kivo.player.api.models.WorkQuery;kotlin.Long){}[0]
     final suspend fun add(kotlin/String, kotlin/String): watch.kivo.player.core/Done<kotlin/Unit> // watch.kivo.player.core.session/SessionLists.add|add(kotlin.String;kotlin.String){}[0]
     final suspend fun create(kotlin/String): watch.kivo.player.core/Done<watch.kivo.player.api.models/WorkList> // watch.kivo.player.core.session/SessionLists.create|create(kotlin.String){}[0]
     final suspend fun customOrder(kotlin/String): kotlin.collections/List<watch.kivo.player.api.models/WorkSummary> // watch.kivo.player.core.session/SessionLists.customOrder|customOrder(kotlin.String){}[0]
@@ -2888,7 +2891,7 @@ final class watch.kivo.player.core.session/SmartListEditor { // watch.kivo.playe
     final suspend fun load(kotlin/String, watch.kivo.player.api.models/WorkQuery?): watch.kivo.player.core.session/SmartListStart // watch.kivo.player.core.session/SmartListEditor.load|load(kotlin.String;watch.kivo.player.api.models.WorkQuery?){}[0]
     final suspend fun names(watch.kivo.player.api.models/WorkQuery, kotlin.collections/List<watch.kivo.player.api.models/WorkField>): kotlin.collections/Map<kotlin/String, kotlin/String> // watch.kivo.player.core.session/SmartListEditor.names|names(watch.kivo.player.api.models.WorkQuery;kotlin.collections.List<watch.kivo.player.api.models.WorkField>){}[0]
     final suspend fun save(kotlin/String?, watch.kivo.player.core.catalog/SmartListDraft): watch.kivo.player.core/Done<watch.kivo.player.api.models/WorkList>? // watch.kivo.player.core.session/SmartListEditor.save|save(kotlin.String?;watch.kivo.player.core.catalog.SmartListDraft){}[0]
-    final suspend fun values(kotlin/String, kotlin/String): kotlin.collections/List<watch.kivo.player.api.models/WorkFieldValue> // watch.kivo.player.core.session/SmartListEditor.values|values(kotlin.String;kotlin.String){}[0]
+    final suspend fun values(kotlin/String, kotlin/String, kotlin.collections/List<watch.kivo.player.api.models/WorkKind>): kotlin.collections/List<watch.kivo.player.api.models/WorkFieldValue> // watch.kivo.player.core.session/SmartListEditor.values|values(kotlin.String;kotlin.String;kotlin.collections.List<watch.kivo.player.api.models.WorkKind>){}[0]
 }
 
 final class watch.kivo.player.core.session/SmartListStart { // watch.kivo.player.core.session/SmartListStart|null[0]

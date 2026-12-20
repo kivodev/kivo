@@ -2,7 +2,23 @@ package com.mmcdole.kivo.android.mobile.lists
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.runtime.DisposableEffect
+import com.mmcdole.kivo.android.mobile.library.PagedGrid
+import com.mmcdole.kivo.android.mobile.library.gridCardWidth
+import com.mmcdole.kivo.android.mobile.library.gridColumns
+import com.mmcdole.kivo.android.mobile.ui.CardShape
+import com.mmcdole.kivo.android.mobile.ui.LocalWide
+import com.mmcdole.kivo.android.mobile.ui.WorkCard
+import com.mmcdole.kivo.android.mobile.ui.listShapeOf
+import watch.kivo.player.core.session.GridItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,11 +31,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -106,6 +120,7 @@ fun SmartListBuilderScreen(session: ServerSession, route: SmartListBuilderRoute,
     val refusal = state.refusal
     BackHandler(page != BuilderPage.Form) { model.show(BuilderPage.Form) }
     when {
+        page == BuilderPage.Preview && draft != null -> PreviewPage(session, draft.query, nav, model)
         page == BuilderPage.Kinds && draft != null && fields != null -> KindsPage(draft, SmartLists.offeredKinds(fields), model)
         page == BuilderPage.Libraries && draft != null -> LibrariesPage(draft, state, model)
         page is BuilderPage.NewRule && draft != null && fields != null -> FieldsPage(SmartLists.offeredFields(fields, draft.kinds, null), model) { model.addRule(it, page.groupId) }
@@ -152,36 +167,67 @@ fun SmartListBuilderScreen(session: ServerSession, route: SmartListBuilderRoute,
     }
 }
 
+@Composable
+private fun PreviewPage(session: ServerSession, query: WorkQuery, nav: MobileNav, model: SmartListBuilderViewModel) {
+    val pager = remember(query) { session.session.lists.preview(query, 0) }
+    DisposableEffect(pager) { onDispose { pager.close() } }
+    val pages by pager.state.collectAsStateWithLifecycle()
+    Scaffold(topBar = { PageTopBar(stringResource(R.string.mobile_smart_preview), { model.show(BuilderPage.Form) }) }) { padding ->
+        BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+            val width = maxWidth - space(8)
+            val wide = LocalWide.current
+            val columns = gridColumns(width, CardShape.Poster, wide)
+            val cardWidth = gridCardWidth(width, columns, wide)
+            val problem = pages.problem
+            when {
+                problem != null -> Message(sentence(problem), null)
+                pages.total == null -> Loading()
+                pages.total == 0 -> Message(stringResource(R.string.mobile_smart_nothing_matches), null)
+                else -> PagedGrid(pager, rememberLazyGridState(), columns, PaddingValues(horizontal = space(4), vertical = space(2))) { _, item ->
+                    val work = (item as? GridItem.Work)?.work
+                    WorkCard(work, work?.let(::listShapeOf) ?: CardShape.Poster, cardWidth, { if (work != null) nav.openWork(work) }, null, captionLines = 1)
+                }
+            }
+        }
+    }
+}
+
 /** The builder's form: Name, Show and Libraries, the rules, the groups, Sort and the live count; each rule is a row opening its own page. */
 @Composable
 private fun BuilderForm(draft: SmartListDraft, fields: List<WorkField>, state: BuilderUiState, model: SmartListBuilderViewModel) {
-    Column(Modifier.wideWidth().fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(bottom = space(6))) {
-        OutlinedTextField(
-            value = draft.name,
-            onValueChange = model::setName,
-            label = { Text(stringResource(R.string.mobile_list_name)) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = space(4), vertical = space(2)).testTag("smartListName"),
-        )
-        SettingRow(stringResource(R.string.mobile_show), "smartListShow", detail = draft.kinds.map { kindName(it) }.joinToString(", ")) { model.show(BuilderPage.Kinds) }
-        // A root matching any would OR the libraries with the rules.
-        if (draft.match == RuleGroupMatch.All) {
+    Column(Modifier.wideWidth().fillMaxSize().imePadding()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = space(2))) {
+            OutlinedTextField(
+                value = draft.name,
+                onValueChange = model::setName,
+                label = { Text(stringResource(R.string.mobile_list_name)) },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = space(4), vertical = space(2)).testTag("smartListName"),
+            )
+            SettingRow(stringResource(R.string.mobile_show), "smartListShow", detail = draft.kinds.map { kindName(it) }.joinToString(", ")) { model.show(BuilderPage.Kinds) }
             SettingRow(stringResource(R.string.mobile_smart_libraries), "smartListLibraries", detail = librariesLabel(draft, state)) { model.show(BuilderPage.Libraries) }
+            MatchRow(draft.match, model::setMatch)
+            RuleRows(draft.rules, fields, state.names, model)
+            for (group in draft.groups) {
+                key(group.id) {
+                    OutlinedCard(Modifier.padding(horizontal = space(4), vertical = space(2))) {
+                        MatchRow(group.match, { model.setGroupMatch(group.id, it) }, { model.removeGroup(group.id) })
+                        RuleRows(group.rules, fields, state.names, model)
+                        ActionRow(stringResource(R.string.mobile_smart_add_rule), "addRule") { model.chooseField(BuilderPage.NewRule(group.id)) }
+                    }
+                }
+            }
+            ActionRow(stringResource(R.string.mobile_smart_add_rule), "addRule") { model.chooseField(BuilderPage.NewRule(null)) }
+            ActionRow(stringResource(R.string.mobile_smart_add_group), "addGroup") { model.chooseField(BuilderPage.NewGroup) }
+            SortRow(draft, fields, model)
         }
-        Label(stringResource(if (draft.match == RuleGroupMatch.Any) R.string.mobile_smart_match_any else R.string.mobile_smart_match_all))
-        RuleRows(draft.rules, fields, state.names, model)
-        ActionRow(stringResource(R.string.mobile_smart_add_rule), "addRule") { model.chooseField(BuilderPage.NewRule(null)) }
-        ActionRow(stringResource(R.string.mobile_smart_add_group), "addGroup") { model.chooseField(BuilderPage.NewGroup) }
-        for (group in draft.groups) {
-            key(group.id) {
-                GroupHeader(group.match) { model.setGroupMatch(group.id, it) }
-                RuleRows(group.rules, fields, state.names, model)
-                ActionRow(stringResource(R.string.mobile_smart_add_rule), "addRule") { model.chooseField(BuilderPage.NewRule(group.id)) }
-                SettingRow(stringResource(R.string.mobile_smart_remove_group), "removeGroup", danger = true) { model.removeGroup(group.id) }
+        matchingLine(draft, state)?.let { line ->
+            if ((state.matching ?: 0) > 0) {
+                SettingRow(line, "smartListCount", detail = stringResource(R.string.mobile_smart_preview)) { model.show(BuilderPage.Preview) }
+            } else {
+                Box(Modifier.testTag("smartListCount")) { Footnote(line) }
             }
         }
-        SortRow(draft, fields, model)
-        matchingLine(draft, state)?.let { line -> Box(Modifier.testTag("smartListCount")) { Footnote(line) } }
     }
 }
 
@@ -212,7 +258,7 @@ private fun RuleRows(rules: List<RuleDraft>, fields: List<WorkField>, names: Map
     for (rule in rules) {
         key(rule.id) {
             Swipeable(onDelete = { model.removeRule(rule.id) }) {
-                RuleRow(rule, fields.firstOrNull { it.field == rule.field }, names) { model.show(BuilderPage.EditingRule(rule.id)) }
+                RuleRow(rule, fields.firstOrNull { it.field == rule.field }, names, { model.removeRule(rule.id) }) { model.show(BuilderPage.EditingRule(rule.id)) }
             }
         }
     }
@@ -220,23 +266,16 @@ private fun RuleRows(rules: List<RuleDraft>, fields: List<WorkField>, names: Map
 
 /** A rule's row: "Genre is Comedy", or "Choose" until it's complete. */
 @Composable
-private fun RuleRow(rule: RuleDraft, field: WorkField?, names: Map<String, String>, onOpen: () -> Unit) {
+private fun RuleRow(rule: RuleDraft, field: WorkField?, names: Map<String, String>, onRemove: () -> Unit, onOpen: () -> Unit) {
+    if (field == null) return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     ListItem(
+        leadingContent = {
+            IconButton(onClick = onRemove) { Icon(Icons.Default.Close, stringResource(R.string.mobile_smart_remove_rule)) }
+        },
+        overlineContent = { Text("${fieldName(field)} ${opName(rule.op, field.type)}", color = muted) },
         headlineContent = {
-            if (field != null) {
-                Row(horizontalArrangement = Arrangement.spacedBy(space(2))) {
-                    Text(fieldName(field), maxLines = 1)
-                    Text(opName(rule.op, field.type), color = muted, maxLines = 1)
-                    Text(
-                        if (rule.isComplete) ruleValues(rule, field, names) else stringResource(R.string.mobile_smart_choose),
-                        Modifier.weight(1f),
-                        color = if (rule.isComplete) MaterialTheme.colorScheme.onSurface else muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            Text(if (rule.isComplete) ruleValues(rule, field, names) else stringResource(R.string.mobile_smart_choose), maxLines = 2, overflow = TextOverflow.Ellipsis)
         },
         trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = muted) },
         // Opaque, over the swipe's red.
@@ -245,30 +284,19 @@ private fun RuleRow(rule: RuleDraft, field: WorkField?, names: Map<String, Strin
     )
 }
 
-/** A group's heading, a menu of what the group matches. */
 @Composable
-private fun GroupHeader(match: RuleGroupMatch, onMatch: (RuleGroupMatch) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box(Modifier.padding(start = space(4), top = space(4))) {
-        Row(Modifier.clickable { open = true }.testTag("groupMatch"), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(if (match == RuleGroupMatch.All) R.string.mobile_smart_match_all else R.string.mobile_smart_match_any),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            Icon(Icons.Default.ArrowDropDown, null, tint = MaterialTheme.colorScheme.primary)
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            for ((value, label) in listOf(RuleGroupMatch.Any to R.string.mobile_smart_match_any, RuleGroupMatch.All to R.string.mobile_smart_match_all)) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(label)) },
-                    onClick = {
-                        open = false
-                        onMatch(value)
-                    },
-                    trailingIcon = { if (value == match) Icon(Icons.Default.Check, null) },
-                )
+private fun MatchRow(match: RuleGroupMatch, onMatch: (RuleGroupMatch) -> Unit, removeGroup: (() -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = space(4)), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.mobile_smart_mode), Modifier.weight(1f))
+        SingleChoiceSegmentedButtonRow {
+            listOf(RuleGroupMatch.All, RuleGroupMatch.Any).forEachIndexed { index, mode ->
+                SegmentedButton(match == mode, { onMatch(mode) }, SegmentedButtonDefaults.itemShape(index, 2)) {
+                    Text(stringResource(if (mode == RuleGroupMatch.All) R.string.mobile_smart_match_all else R.string.mobile_smart_match_any))
+                }
             }
+        }
+        if (removeGroup != null) {
+            IconButton(removeGroup, Modifier.testTag("removeGroup")) { Icon(Icons.Default.Close, stringResource(R.string.mobile_smart_remove_group)) }
         }
     }
 }
@@ -323,7 +351,7 @@ private fun KindsPage(draft: SmartListDraft, offered: List<WorkKind>, model: Sma
 private fun LibrariesPage(draft: SmartListDraft, state: BuilderUiState, model: SmartListBuilderViewModel) {
     SubPage(stringResource(R.string.mobile_smart_libraries), model) {
         CheckRow(stringResource(R.string.mobile_all), draft.libraries.isEmpty(), "library:all", model::clearLibraries)
-        for (library in state.libraries) {
+        for (library in state.libraries.filter(draft::offersLibrary)) {
             CheckRow(library.name, library.id in draft.libraries, "library:${library.name}") { model.toggleLibrary(library.id) }
         }
     }

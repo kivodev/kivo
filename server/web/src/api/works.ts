@@ -80,6 +80,28 @@ function groupPage<P extends GroupPath>(path: P, libraryId: string, index: numbe
   });
 }
 
+function workPages(body: WorkQueryRequest) {
+  return infiniteQueryOptions({
+    queryKey: [...pathKey(apiPaths.workQuery), { body }, "pages"] as const,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data, error } = await client.POST("/api/v1/works/query", {
+        signal,
+        body: { ...body, offset: pageParam > 0 ? pageParam : undefined },
+      });
+      if (error) throw error;
+      return data;
+    },
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => {
+      if (!last.items.length) return undefined;
+      const loaded = pages.reduce((n, p) => n + p.items.length, 0);
+      const total = pages[0]?.total;
+      if (total !== undefined) return loaded < total ? loaded : undefined;
+      return last.items.length === gridPageSize ? loaded : undefined;
+    },
+  });
+}
+
 export const workQueries = {
   detail: (id: string) => $api.queryOptions("get", "/api/v1/works/{id}", { params: { path: { id } } }),
 
@@ -149,25 +171,10 @@ export const workQueries = {
       unmatched: true,
       limit: gridPageSize,
     };
-    return infiniteQueryOptions({
-      queryKey: [...pathKey(apiPaths.workQuery), { body }, "pages"] as const,
-      queryFn: async ({ pageParam, signal }) => {
-        const { data, error } = await client.POST("/api/v1/works/query", {
-          signal,
-          body: { ...body, offset: pageParam > 0 ? pageParam : undefined },
-        });
-        if (error) throw error;
-        return data;
-      },
-      initialPageParam: 0,
-      getNextPageParam: (last, pages) => {
-        const loaded = pages.reduce((n, p) => n + p.items.length, 0);
-        const total = pages[0]?.total;
-        if (total !== undefined) return loaded < total ? loaded : undefined;
-        return last.items.length === gridPageSize ? loaded : undefined;
-      },
-    });
+    return workPages(body);
   },
+
+  preview: (query: WorkQueryRequest["query"]) => workPages({ query, limit: gridPageSize }),
 
   /**
    * The content ratings of a country. Parental controls use the server's

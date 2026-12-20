@@ -6,6 +6,7 @@ import watch.kivo.player.api.models.ListKind
 import watch.kivo.player.api.models.ListUpdate
 import watch.kivo.player.api.models.SmartListRulesInput
 import watch.kivo.player.api.models.WorkFieldList
+import watch.kivo.player.api.models.WorkFieldValueList
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkList
 import watch.kivo.player.api.models.WorkQuery
@@ -27,10 +28,19 @@ class SmartListEditorTest {
     private fun editor(server: FakeServer) = SmartListEditor(server.connection())
 
     @Test
+    fun choicesUseTheSelectedKinds() = runTest {
+        val server = FakeServer(StandardTestDispatcher(testScheduler))
+        val path = "/api/v1/work-fields/tag/values"
+        server.on("GET", path) { json(WorkFieldValueList.serializer(), WorkFieldValueList(emptyList())) }
+        editor(server).values("tag", "", listOf(WorkKind.Movie, WorkKind.Series))
+        assertEquals("kinds=movie&kinds=series", server.to("GET", path).single().query)
+    }
+
+    @Test
     fun aNewerQueryNeverOpensAsAnEditableDraft() = runTest {
         val server = FakeServer(StandardTestDispatcher(testScheduler))
         server.on("GET", "/api/v1/work-fields") { json(WorkFieldList.serializer(), WorkFieldList(emptyList())) }
-        val start = editor(server).load("Future", WorkQuery(listOf(WorkKind.Movie), version = 2))
+        val start = editor(server).load("Future", WorkQuery(listOf(WorkKind.Movie), version = 3))
         assertEquals(SmartListRefusal.NewerVersion, start.refusal)
         assertNull(start.draft)
     }

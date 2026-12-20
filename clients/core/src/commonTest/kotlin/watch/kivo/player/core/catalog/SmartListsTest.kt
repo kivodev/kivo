@@ -215,7 +215,7 @@ class SmartListsTest {
 
     @Test
     fun aNewerVersionIsRefused() {
-        assertEquals(SmartListRefusal.NewerVersion, SmartLists.refusal(WorkQuery(listOf(WorkKind.Movie), version = 2), fields))
+        assertEquals(SmartListRefusal.NewerVersion, SmartLists.refusal(WorkQuery(listOf(WorkKind.Movie), version = 3), fields))
         assertNull(SmartLists.refusal(WorkQuery(listOf(WorkKind.Movie), version = 1), fields))
     }
 
@@ -328,6 +328,15 @@ class SmartListsTest {
     }
 
     @Test
+    fun anyKeepsLibrariesOutsideTheAlternatives() {
+        val draft = SmartListDraft("Mine", listOf(WorkKind.Movie), libraries = setOf("l1"))
+            .withMatch(RuleGroupMatch.Any).addingRule(SmartLists.blankRule(field("genre"))!!.withValues(listOf("Comedy")), null)
+        assertEquals(listOf("l1"), draft.query.libraryIds)
+        assertEquals("genre", draft.query.where?.rules?.single()?.field)
+        assertEquals(draft.query, SmartLists.draft("Mine", draft.query, fields).query)
+    }
+
+    @Test
     fun aDraftOnlyEverChangesThroughACopy() {
         val rule = SmartLists.blankRule(field("genre"))!!
         val group = SmartLists.blankGroup(field("year", WorkFieldType.Number, null))
@@ -336,7 +345,7 @@ class SmartListsTest {
         assertEquals(RuleGroupMatch.All, draft.groups.single().match)
         val changed = draft.changingRule(rule.id) { it.withValues(listOf("Comedy")) }.removingRule(group.rules.single().id)
         assertEquals(listOf("Comedy"), changed.rules.single().values)
-        assertTrue(changed.groups.single().rules.isEmpty())
+        assertTrue(changed.groups.isEmpty())
         assertTrue(changed.removingGroup(group.id).groups.isEmpty())
         assertEquals(rule.id, changed.rule(rule.id)?.id)
     }

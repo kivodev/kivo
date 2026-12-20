@@ -331,8 +331,11 @@
     <string name="mobile_smart_nothing_matches">Nothing matches these rules yet.</string>
     <string name="mobile_smart_count_rules">%1$s. %2$s</string>
     <string name="mobile_smart_libraries">Libraries</string>
-    <string name="mobile_smart_match_all">Match All of These</string>
-    <string name="mobile_smart_match_any">Match Any of These</string>
+    <string name="mobile_smart_match_all">All</string>
+    <string name="mobile_smart_match_any">Any</string>
+    <string name="mobile_smart_mode">Match</string>
+    <string name="mobile_smart_preview">Preview</string>
+    <string name="mobile_smart_remove_rule">Remove rule</string>
     <string name="mobile_smart_add_rule">Add Rule</string>
     <string name="mobile_smart_add_group">Add Group</string>
     <string name="mobile_smart_remove_group">Remove Group</string>

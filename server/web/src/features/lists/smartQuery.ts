@@ -1,7 +1,7 @@
 import type { Rule, RuleGroup, SortKey, WorkField, WorkKind, WorkQuery } from "@/api/schemas";
 
 /** The newest query format this client reads. */
-const supportedVersion = 1;
+const supportedVersion = 2;
 
 type Match = RuleGroup["match"];
 
@@ -30,7 +30,14 @@ const newKey = () => ++lastKey;
 
 const libraryField = "library";
 
-const draftRule = (rule: Rule): DraftRule => ({ ...rule, key: newKey(), values: rule.values ?? [] });
+function draftRule(rule: Rule): DraftRule {
+  const values = rule.values ?? [];
+  return {
+    ...rule,
+    key: newKey(),
+    values: rule.field === "tag" ? [...new Set(values.map((v) => v.toLowerCase()))] : values,
+  };
+}
 
 /** The rule a new row starts with: no field until one is chosen. */
 export function emptyRule(): DraftRule {
@@ -63,11 +70,14 @@ export function rulesOf(query: WorkQuery): Rule[] {
 export function draftOf(name: string, query: WorkQuery): Draft {
   const rules = query.where?.rules ?? [];
   const match = query.where?.match ?? "all";
-  const libraries = match === "all" ? rules.find((r) => r.field === libraryField && r.op === "anyOf") : undefined;
+  const libraries =
+    !query.libraryIds?.length && match === "all"
+      ? rules.find((r) => r.field === libraryField && r.op === "anyOf")
+      : undefined;
   return {
     name,
     kinds: query.kinds,
-    libraries: libraries?.values ?? [],
+    libraries: libraries?.values ?? query.libraryIds ?? [],
     match,
     rules: rules.filter((r) => r !== libraries).map(draftRule),
     groups: (query.where?.groups ?? []).map((g) => ({
@@ -85,7 +95,9 @@ const wireRule = ({ field, op, values }: DraftRule): Rule => ({ field, op, ...(v
 /** The query a draft saves. The server stamps its version. */
 export function queryOf(draft: Draft): WorkQuery {
   const rules = [
-    ...(draft.libraries.length > 0 ? [{ field: libraryField, op: "anyOf", values: draft.libraries }] : []),
+    ...(draft.match === "all" && draft.libraries.length > 0
+      ? [{ field: libraryField, op: "anyOf", values: draft.libraries }]
+      : []),
     ...draft.rules.map(wireRule),
   ];
   const groups = draft.groups.map((g) => ({ match: g.match, rules: g.rules.map(wireRule) }));
@@ -96,6 +108,7 @@ export function queryOf(draft: Draft): WorkQuery {
   };
   return {
     kinds: draft.kinds,
+    ...(draft.match === "any" && draft.libraries.length ? { libraryIds: draft.libraries } : {}),
     ...(rules.length > 0 || groups.length > 0 ? { where } : {}),
     ...(draft.sort.length > 0 ? { sort: draft.sort } : {}),
     ...(draft.maxWorks !== undefined ? { maxWorks: draft.maxWorks } : {}),
