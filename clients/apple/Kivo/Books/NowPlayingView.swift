@@ -290,13 +290,12 @@ private struct ChapterSeekBar: View {
 private struct BottomRow: View {
     let book: BookPlayer
     @Binding var chaptersShown: Bool
-    @Environment(\.kivoPalette) private var palette
 
     var body: some View {
         HStack {
             speed
             Spacer()
-            volumeBoost
+            VolumeBoostMenu(book: book)
             Spacer()
             sleep
             Spacer()
@@ -336,26 +335,6 @@ private struct BottomRow: View {
         .accessibilityIdentifier("speed")
     }
 
-    /// Raises quiet speech on this device: Off, Low, Medium or High, live.
-    private var volumeBoost: some View {
-        let active = book.volumeBoost != .off
-        return Menu {
-            Picker(String(localized: "Volume boost"), selection: Binding(get: { book.volumeBoost }, set: { book.setVolumeBoost($0) })) {
-                ForEach(VolumeBoost.allCases, id: \.self) { boost in
-                    Text(BookWords.volumeBoost(boost)).tag(boost)
-                }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            Image(systemName: active ? "speaker.wave.3.fill" : "speaker.wave.2")
-                .font(.system(size: 19, weight: .semibold))
-                .frame(minWidth: 44, minHeight: 44)
-        }
-        .tint(active ? palette.accent : .primary)
-        .accessibilityLabel(Text("Volume boost, \(BookWords.volumeBoost(book.volumeBoost))"))
-        .accessibilityIdentifier("volumeBoost")
-    }
-
     /// The sleep timer: the time left on the button while it runs; the last choice first.
     private var sleep: some View {
         let running = book.sleep
@@ -393,6 +372,31 @@ private struct BottomRow: View {
         let all: [SleepChoice] = SleepChoice.companion.MINUTES.map { SleepChoice.Minutes(minutes: $0.int32Value) } + [SleepChoice.EndOfChapter.shared]
         guard let last = book.model.lastSleep else { return all }
         return [last] + all.filter { $0 != last }
+    }
+}
+
+/// Keep the open menu independent of playback position updates.
+private struct VolumeBoostMenu: View {
+    let book: BookPlayer
+    @Environment(\.kivoPalette) private var palette
+
+    var body: some View {
+        let active = book.volumeBoost != .off
+        return Menu {
+            Picker(String(localized: "Volume boost"), selection: Binding(get: { book.volumeBoost }, set: { book.setVolumeBoost($0) })) {
+                ForEach(VolumeBoost.allCases, id: \.self) { boost in
+                    Text(BookWords.volumeBoost(boost)).tag(boost)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            Image(systemName: active ? "speaker.wave.3.fill" : "speaker.wave.2")
+                .font(.system(size: 19, weight: .semibold))
+                .frame(minWidth: 44, minHeight: 44)
+        }
+        .tint(active ? palette.accent : .primary)
+        .accessibilityLabel(Text("Volume boost, \(BookWords.volumeBoost(book.volumeBoost))"))
+        .accessibilityIdentifier("volumeBoost")
     }
 }
 
