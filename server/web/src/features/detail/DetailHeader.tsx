@@ -30,8 +30,6 @@ type Props = {
   onPlayFromStart?: () => void;
   /** Pickers under the actions. */
   children?: ReactNode;
-  /** Buttons after the primary one in the row of actions, such as a TV's track pickers. */
-  actions?: ReactNode;
   /**
    * On TV, a hero as wide as the screen with room for a long overview, as
    * short as its contents, so the row below it shows on the first screen
@@ -100,6 +98,7 @@ export function HeroBackdrop({ image }: { image?: ImageRef }) {
       ) : (
         <div className="size-full bg-linear-to-bl from-surface-raised to-bg" />
       )}
+      {isTv && <div className="absolute inset-0 bg-linear-to-b from-bg/75 to-transparent to-35%" />}
       {/* Dark under the text on the left, clear on the right where the artwork shows. */}
       <div className="absolute inset-0 bg-linear-to-r from-bg from-0% via-bg/70 via-40% to-transparent to-85% phone:hidden" />
       <div className="absolute inset-0 bg-linear-to-t from-bg from-10% to-transparent to-60% phone:from-0% phone:to-55%" />
@@ -123,7 +122,6 @@ export function DetailHeader({
   playing,
   onPlayFromStart,
   children,
-  actions,
   tvWide = false,
   cascadeCount = 0,
   holdOverview = false,
@@ -176,17 +174,16 @@ export function DetailHeader({
 
             {primary && (
               <TvFocusGroup focusKey="hero-playback" enterOn="play" returns line>
-                <div className="flex max-w-sm items-center gap-3 tv:max-w-64 [&_[data-part=play]]:grow [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:rounded-full [&_[data-part=restart]]:rounded-full">
+                <div className="flex max-w-sm items-center gap-3 tv:max-w-72 [&_[data-part=play]]:grow [&_[data-part=play]]:min-h-12 [&_[data-part=play]]:rounded-full [&_[data-part=restart]]:rounded-full">
                   {primary}
                   {onPlayFromStart && <PlayFromStartButton onPress={onPlayFromStart} />}
                 </div>
               </TvFocusGroup>
             )}
             <TvFocusGroup focusKey="hero-actions" enterOn="my-list" returns line>
-              <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0">
+              <div className="flex flex-wrap items-center gap-2 phone:justify-around phone:gap-0 tv:max-w-72 tv:justify-around">
                 <WatchToggles work={work} cascadeCount={cascadeCount} />
                 <DetailMenu work={work} />
-                {actions}
               </div>
             </TvFocusGroup>
           </div>

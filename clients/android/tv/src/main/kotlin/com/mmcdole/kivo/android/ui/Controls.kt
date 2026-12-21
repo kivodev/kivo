@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
@@ -53,6 +54,24 @@ fun KivoButton(
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = Kivo.space(4), vertical = Kivo.space(2)),
 ) {
+    KivoButton(onClick, modifier, primary, enabled, contentPadding) {
+        if (icon != null) {
+            KivoIconView(icon, size = 20.dp)
+            if (text.isNotEmpty()) Spacer(Modifier.width(Kivo.space(2)))
+        }
+        if (text.isNotEmpty()) Text(text, style = ControlLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun KivoButton(
+    onClick: () -> Unit,
+    modifier: Modifier,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    contentPadding: PaddingValues,
+    content: @Composable RowScope.() -> Unit,
+) {
     val colors = Kivo.colors
     Button(
         onClick = onClick,
@@ -71,13 +90,8 @@ fun KivoButton(
         ),
         scale = ButtonDefaults.scale(focusedScale = KivoTokens.Tv.focusScale),
         contentPadding = contentPadding,
-    ) {
-        if (icon != null) {
-            KivoIconView(icon, size = 20.dp)
-            if (text.isNotEmpty()) Spacer(Modifier.width(Kivo.space(2)))
-        }
-        if (text.isNotEmpty()) Text(text, style = ControlLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+        content = content,
+    )
 }
 
 /**

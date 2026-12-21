@@ -629,6 +629,10 @@ msgstr "{kind} ({codec})"
 msgid "Name"
 msgstr "Name"
 
+#: src/features/detail/PlaybackControls.tsx
+msgid "Restart"
+msgstr "Restart"
+
 #: src/features/lists/smartLabels.ts
 msgid "Show or movie"
 msgstr "Show or movie"
@@ -2240,6 +2244,7 @@ msgstr "Server default"
 
 #: src/features/browse/useBrowseLabels.ts
 #: src/features/detail/SeriesDetail.tsx
+#: src/features/detail/WatchToggles.tsx
 #: src/features/history/HistoryScreen.tsx
 msgid "Watched"
 msgstr "Watched"

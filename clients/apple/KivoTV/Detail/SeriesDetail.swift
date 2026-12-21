@@ -39,10 +39,9 @@ struct SeriesDetail: View {
                             Button {
                                 server.play(nextUp.id, fromStart: true)
                             } label: {
-                                Image(systemName: Symbols.playFromBeginning)
+                                Label("Restart", systemImage: Symbols.playFromBeginning)
                                     .accessibilityLabel(Text("Play from beginning"))
                             }
-                            .buttonBorderShape(.circle)
                         }
                     }
                 }
@@ -50,6 +49,7 @@ struct SeriesDetail: View {
                     UserStateButtons(work: series, page: page)
                     MoreMenu(work: series)
                 }
+                .focusSection()
             }
         } rows: {
             if seasons.count > 1 {

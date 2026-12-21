@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -23,29 +24,15 @@ internal fun returningButton(last: String, offered: Set<String>): String = when 
     else -> "myList"
 }
 
-/**
- * How focus moves between a detail page's levels, read only as keys arrive:
- * the playback and action rows, which focus coming into from anywhere returns to the
- * button it left, or Play until there has been one; the description, when it
- * doesn't fit; then whatever is [below] it. With [levels] off, Down from the
- * buttons is left to where things are laid out, as under a movie's buttons,
- * where the pickers come first.
- */
+/** The playback, action and track rows form one group that remembers its last button. */
 @Stable
 internal class HeroLevels(val memory: FocusMemory, private val last: MutableState<String>) {
     val buttons = FocusRequester()
     val overview: FocusRequester = memory.requester(OVERVIEW)
     private val offered = HashSet<String>()
 
-    var levels = true
     var overviewStops = false
     var below: FocusRequester? = null
-
-    fun down(): FocusRequester = when {
-        !levels -> FocusRequester.Default
-        overviewStops -> overview
-        else -> below ?: FocusRequester.Default
-    }
 
     fun enterButtons() {
         memory.requester(returningButton(last.value, offered)).requestFocus()
@@ -76,7 +63,15 @@ internal fun rememberHeroLevels(memory: FocusMemory): HeroLevels {
 
 /** The group of a page's buttons, which focus coming in returns to the button it left. */
 internal fun Modifier.heroButtons(hero: HeroLevels): Modifier =
-    focusRequester(hero.buttons).focusProperties { onEnter = { hero.enterButtons() } }.focusGroup()
+    focusRequester(hero.buttons).focusProperties {
+        onEnter = { hero.enterButtons() }
+        onExit = {
+            if (requestedFocusDirection == FocusDirection.Down) {
+                val next = if (hero.overviewStops) hero.overview else hero.below
+                next?.requestFocus()
+            }
+        }
+    }.focusGroup()
 
 /** Says the row of [hero]'s buttons has the button [key] while this is composed, so focus can return to it. */
 @Composable

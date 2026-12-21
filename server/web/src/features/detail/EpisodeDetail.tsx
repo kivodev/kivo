@@ -73,9 +73,8 @@ export function EpisodeDetail({ work }: Props) {
         onPlayFromStart={onPlayFromStart}
         holdOverview={isTv}
         tvWide
-        actions={isTv ? <PlaybackPickers work={work} chips /> : undefined}
       >
-        {!isTv && <PlaybackPickers work={work} />}
+        <PlaybackPickers work={work} />
       </DetailHeader>
       {episode?.seasonId && (
         <section className="flex flex-col gap-4 px-4 pb-10 sm:px-8 tv:relative">
