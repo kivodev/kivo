@@ -137,27 +137,26 @@ func (s *Service) saveOffline(ctx context.Context, tx *store.Tx, user, work id.I
 }
 
 // Resume returns where a user left off in a work, for a play of version,
-// on the version's timeline. It returns zero to start from the beginning.
+// on the version's timeline, and when that state last changed. A zero
+// position starts playback from the beginning.
 // That includes a position before the "Continue Watching" floor, which
 // pages show as "Play" rather than "Resume". The position belongs to the
 // work and applies to its versions of the same edition as the version it
 // was saved on. A version of another edition starts from the beginning.
-func (s *Service) Resume(ctx context.Context, user, work, version id.ID) (time.Duration, error) {
-	st, err := s.q.GetState(ctx, dbq.GetStateParams{UserID: user, WorkID: work})
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, nil
-	}
+func (s *Service) Resume(ctx context.Context, user, work, version id.ID) (time.Duration, time.Time, error) {
+	st, err := getState(ctx, s.q, user, work)
 	if err != nil {
-		return 0, err
+		return 0, time.Time{}, err
 	}
+	updatedAt := time.UnixMilli(st.UpdatedAt)
 	if !st.Resumable {
-		return 0, nil
+		return 0, updatedAt, nil
 	}
 	same, err := s.sameEdition(ctx, st.VersionID, version)
 	if err != nil || !same {
-		return 0, err
+		return 0, updatedAt, err
 	}
-	return time.Duration(st.PositionMs) * time.Millisecond, nil
+	return time.Duration(st.PositionMs) * time.Millisecond, updatedAt, nil
 }
 
 // sameEdition reports whether version is of the edition that saved, the

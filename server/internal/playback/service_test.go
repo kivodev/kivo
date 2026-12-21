@@ -32,6 +32,7 @@ import (
 	"github.com/mmcdole/kivo/internal/store"
 	"github.com/mmcdole/kivo/internal/transcode"
 	"github.com/mmcdole/kivo/internal/users"
+	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 var ctx = context.Background()
@@ -200,7 +201,7 @@ func TestStartSkipsResumePastEnd(t *testing.T) {
 	if got := f.mustStart(m.Work).Start; got != 0 {
 		t.Fatalf("started at %v, want beginning", got)
 	}
-	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 90*time.Minute {
+	if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 90*time.Minute {
 		t.Fatalf("saved position %v (%v), want 90m", pos, err)
 	}
 }
@@ -262,7 +263,7 @@ func TestAHeartbeatThatFailsToWriteKeepsThePlay(t *testing.T) {
 	if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: 10*time.Minute + 10*time.Second}); err != nil {
 		t.Fatalf("the next heartbeat: %v", err)
 	}
-	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 10*time.Minute+10*time.Second {
+	if pos, _, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 10*time.Minute+10*time.Second {
 		t.Fatalf("position %v after the next heartbeat", pos)
 	}
 }
@@ -433,7 +434,7 @@ func TestStopRetriesFailedPark(t *testing.T) {
 		if err := <-stopped; err != nil {
 			t.Fatal(err)
 		}
-		if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 30*time.Minute {
+		if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 30*time.Minute {
 			t.Fatalf("resume after stop = %v, %v", pos, err)
 		}
 	})
@@ -460,7 +461,7 @@ func TestLateParkLeavesFinalPositionForStop(t *testing.T) {
 	if err := f.svc.close(ctx, pl, endStopped, ""); err != nil {
 		t.Fatal(err)
 	}
-	if pos, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 35*time.Minute {
+	if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 35*time.Minute {
 		t.Fatalf("resume after stop = %v, %v", pos, err)
 	}
 }
@@ -489,7 +490,7 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	if ended := f.Published(events.PlayEnded); len(ended) != 0 {
 		t.Fatalf("moving to dormant published PlayEnded: %+v", ended)
 	}
-	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 25*time.Minute {
+	if pos, _, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 25*time.Minute {
 		t.Fatalf("saved position %v, want 25m", pos)
 	}
 
@@ -527,7 +528,7 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	if plays := f.svc.Plays(); len(plays) != 1 || plays[0].ID != s.ID || plays[0].State != StatePlaying {
 		t.Fatalf("plays after Heartbeat wake: %+v", plays)
 	}
-	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 35*time.Minute {
+	if pos, _, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 35*time.Minute {
 		t.Fatalf("saved position after heartbeat wake %v, want 35m", pos)
 	}
 
@@ -565,7 +566,7 @@ func TestDirectFilePlayGoesDormantAndWakes(t *testing.T) {
 	if err := f.svc.Stop(ctx, f.Caller, f.Viewer, s.ID, StopRequest{Position: ptr(42 * time.Minute)}); err != nil {
 		t.Fatalf("stop on dormant play: %v", err)
 	}
-	if pos, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 42*time.Minute {
+	if pos, _, _ := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); pos != 42*time.Minute {
 		t.Fatalf("saved position after dormant stop %v, want 42m", pos)
 	}
 	if ended := f.Published(events.PlayEnded); len(ended) != 1 || ended[0].Data != (Ended{Play: s.ID}) {
@@ -2424,5 +2425,64 @@ func TestSeriesPickRequiresExplicitIntent(t *testing.T) {
 		if (got.Audio == &audio) != tc.wantAudio || (got.Subtitle == &sub) != tc.wantSub {
 			t.Errorf("save %v: got %+v", tc.save, got)
 		}
+	}
+}
+
+func TestPausedStreamCannotReplaceProgressFromAnotherPlayer(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		beat := func(play id.ID, pos time.Duration, paused bool) {
+			t.Helper()
+			time.Sleep(time.Second)
+			h := Heartbeat{Position: pos, State: StatePlaying}
+			if paused {
+				h.State = StatePaused
+			}
+			if err := f.svc.Heartbeat(ctx, f.Caller, play, h); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := func(pos time.Duration) {
+			t.Helper()
+			if got, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || got != pos {
+				t.Fatalf("resume %v, %v; want %v", got, err, pos)
+			}
+		}
+		tablet := f.mustStart(m.Work)
+		beat(tablet.ID, 10*time.Minute, true)
+		f.svc.mu.Lock()
+		f.svc.plays[tablet.ID].seen = time.Now().Add(-playTimeout - time.Second)
+		f.svc.mu.Unlock()
+		f.svc.endExpired(ctx)
+		phone := f.mustStart(m.Work)
+		beat(phone.ID, 45*time.Minute, false)
+		beat(phone.ID, 44*time.Minute, true)
+		want(44 * time.Minute)
+		beat(tablet.ID, 11*time.Minute, false)
+		want(44 * time.Minute)
+		beat(tablet.ID, 12*time.Minute, false)
+		pos := 13 * time.Minute
+		if err := f.svc.Stop(ctx, f.Caller, f.Viewer, tablet.ID, StopRequest{Position: &pos}); err != nil {
+			t.Fatal(err)
+		}
+		want(44 * time.Minute)
+	})
+}
+
+func TestStreamOpenedBeforeOfflineFinishSyncs(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 1)
+	finishedAt := time.Now().Add(-time.Hour)
+	stream := f.mustStart(m.Work)
+	err := f.State.ReportOffline(ctx, f.Viewer, m.Work, userstate.Offline{Version: m.Version, Position: 120 * time.Minute, At: finishedAt})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.svc.Heartbeat(ctx, f.Caller, stream.ID, Heartbeat{Position: 30 * time.Minute}); err != nil {
+		t.Fatal(err)
+	}
+	if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 0 {
+		t.Fatalf("stale stream reopened finished movie at %v, %v", pos, err)
 	}
 }

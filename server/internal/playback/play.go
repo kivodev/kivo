@@ -149,10 +149,12 @@ func (s *Service) start(ctx context.Context, p auth.Caller, v users.Viewer, r St
 		return Started{}, err
 	}
 	pl.Plan, pl.subtitle, pl.audio = c, c.SelectedSubtitle(), c.SelectedAudio()
+	pl.start, pl.baseUpdatedAt, err = s.deps.Userstate.Resume(ctx, p.User, r.Work, c.Version.ID)
+	if err != nil {
+		return Started{}, err
+	}
 	if r.Position != nil {
 		pl.start = *r.Position
-	} else if pl.start, err = s.deps.Userstate.Resume(ctx, p.User, r.Work, c.Version.ID); err != nil {
-		return Started{}, err
 	} else if duration := mediaplan.Duration(c.Files); duration > 0 && pl.start >= duration {
 		// The version may have shortened since the last play.
 		pl.start = 0
@@ -213,18 +215,19 @@ func (s *Service) recordStart(ctx context.Context, pl *play) {
 // s.mu.
 type play struct {
 	*mediaplan.Plan
-	id, user id.ID
-	caller   auth.Caller  // who started the play; its session or API key must stay alive
-	request  StartRequest // the request that started the play, so a fallback can start it again
-	client   string       // the name of the session or API key that started the play
-	username string       // the user's name when the play started
-	local    bool
-	limit    delivery.Limit // effective playback limit
-	cap      delivery.Limit // the cap the server sets regardless of the quality the client picks
-	start    time.Duration
-	tc       *transcode.Stream
-	started  time.Time
-	parking  sync.WaitGroup // a dormant save must finish before close writes the final position
+	id, user      id.ID
+	caller        auth.Caller  // who started the play; its session or API key must stay alive
+	request       StartRequest // the request that started the play, so a fallback can start it again
+	client        string       // the name of the session or API key that started the play
+	username      string       // the user's name when the play started
+	local         bool
+	limit         delivery.Limit // effective playback limit
+	cap           delivery.Limit // the cap the server sets regardless of the quality the client picks
+	start         time.Duration
+	tc            *transcode.Stream
+	started       time.Time
+	baseUpdatedAt time.Time
+	parking       sync.WaitGroup // a dormant save must finish before close writes the final position
 
 	// These fields are guarded by the service's mu.
 	seen      time.Time

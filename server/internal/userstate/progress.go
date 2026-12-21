@@ -29,6 +29,8 @@ const (
 type Progress struct {
 	Play, User, Version id.ID
 	Position            time.Duration
+	// BaseUpdatedAt identifies the progress read when this play opened.
+	BaseUpdatedAt time.Time
 	// At is when the play made the report. A report older than one already
 	// written for the same play is dropped. A report with the same time is
 	// also dropped unless it stops the play, so a heartbeat that races the
@@ -92,6 +94,17 @@ func (s *Service) Report(ctx context.Context, r Progress) error {
 			}
 			if ev.EndedAt > at || ev.EndedAt == at && !p.Stopped {
 				continue // a later report of this play is already written
+			}
+			if !p.BaseUpdatedAt.IsZero() {
+				st, err := getState(ctx, q, p.User, w)
+				if err != nil {
+					return err
+				}
+				// A play only knows the state it opened with and its own
+				// accepted reports. A rejected heartbeat must not advance either.
+				if st.UpdatedAt != max(p.BaseUpdatedAt.UnixMilli(), ev.EndedAt) && !p.advances(st) {
+					continue
+				}
 			}
 			if err := p.write(ctx, q, w, ev.Completed); err != nil {
 				return err

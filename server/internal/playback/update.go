@@ -126,7 +126,7 @@ func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress,
 func (pl *play) progress(stopped bool) userstate.Progress {
 	return userstate.Progress{
 		Play: pl.id, User: pl.user, Version: pl.Version.ID, Position: pl.position, At: pl.pendingAt, Stopped: stopped,
-		Client: pl.client, Local: pl.local,
+		Client: pl.client, Local: pl.local, BaseUpdatedAt: pl.baseUpdatedAt,
 	}
 }
 

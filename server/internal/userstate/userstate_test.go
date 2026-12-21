@@ -169,7 +169,7 @@ func TestAReportIsWrittenAtOnce(t *testing.T) {
 	m := f.movie("Heat", 2*time.Hour)
 	f.report(id.New(), m.Version, 10*time.Minute, time.Now(), false)
 	// After a crash at this point, a fresh service still sees the position.
-	if pos, err := f.service().Resume(ctx, f.user, m.Work, m.Version); err != nil || pos != 10*time.Minute {
+	if pos, _, err := f.service().Resume(ctx, f.user, m.Work, m.Version); err != nil || pos != 10*time.Minute {
 		t.Fatalf("after a crash: position %v, %v", pos, err)
 	}
 }
@@ -199,7 +199,7 @@ func TestResumeKeepsToItsEdition(t *testing.T) {
 		version id.ID
 		want    time.Duration
 	}{{"the version played", m.Version, 30 * time.Minute}, {"another of its edition", same, 30 * time.Minute}, {"another edition", cut, 0}} {
-		if pos, err := f.s.Resume(ctx, f.user, m.Work, c.version); err != nil || pos != c.want {
+		if pos, _, err := f.s.Resume(ctx, f.user, m.Work, c.version); err != nil || pos != c.want {
 			t.Errorf("%s resumes at %v, %v; want %v", c.name, pos, err, c.want)
 		}
 	}
@@ -258,7 +258,7 @@ func TestAFailedWriteReturnsItsError(t *testing.T) {
 	}
 	// The next heartbeat writes the play's position.
 	f.report(playID, m.Version, 40*time.Minute+10*time.Second, time.Now(), false)
-	if pos, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 40*time.Minute+10*time.Second {
+	if pos, _, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 40*time.Minute+10*time.Second {
 		t.Fatalf("position %v after the next report", pos)
 	}
 }
@@ -389,7 +389,7 @@ func TestTwoClientsLatestWinsAndNoPlayIsLost(t *testing.T) {
 		f.report(tv, m.Version, 30*time.Minute, time.Now(), false)
 		f.report(tv, m.Version, 30*time.Minute, time.Now(), true)
 		f.report(phone, m.Version, 40*time.Minute, phoneAt, true) // older report, written later
-		if pos, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 30*time.Minute {
+		if pos, _, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 30*time.Minute {
 			t.Fatalf("position %v, want the latest report (30m)", pos)
 		}
 		f.play(tv, m.Version, 95*time.Minute)
@@ -438,7 +438,7 @@ func TestMultiPartVersionResumesInTheRightPart(t *testing.T) {
 	v := f.b.Version([]id.ID{cd1, cd2}, movie)
 
 	f.play(id.New(), v, 150*time.Minute)
-	pos, err := f.s.Resume(ctx, f.user, movie, v)
+	pos, _, err := f.s.Resume(ctx, f.user, movie, v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -927,7 +927,7 @@ func TestRemoveFromContinue(t *testing.T) {
 	if st := f.state(f.user, m.Work); st.PositionMs != (30*time.Minute).Milliseconds() || !st.Resumable {
 		t.Errorf("after removing: %+v, want the position kept", st)
 	}
-	if pos, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 30*time.Minute {
+	if pos, _, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 30*time.Minute {
 		t.Errorf("resumes at %v after removing", pos)
 	}
 	if got := f.told(); len(got) != 1 || !slices.Equal(got[0].works, []id.ID{m.Work}) {
@@ -960,7 +960,7 @@ func TestResumeBelowFloorStartsOver(t *testing.T) {
 	f := newFixture(t)
 	m := f.movie("Heat", 2*time.Hour)
 	f.report(id.New(), m.Version, 3*time.Minute+53*time.Second, time.Now(), false)
-	if pos, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 0 {
+	if pos, _, _ := f.s.Resume(ctx, f.user, m.Work, m.Version); pos != 0 {
 		t.Fatalf("resumes at %v, before the floor", pos)
 	}
 }
