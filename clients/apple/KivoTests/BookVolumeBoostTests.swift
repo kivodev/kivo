@@ -32,7 +32,17 @@ final class BookVolumeBoostTests: XCTestCase {
     }
 
     func testLevelsLiftQuietSpeechProgressivelyWithoutClipping() {
-        let input = sine(amplitude: 0.08, frames: 4_800)
+        checkLevels(sine(amplitude: 0.08, frames: 4_800), minimumRatio: 1.25)
+    }
+
+    func testBoostDoesNotTurnDownLoudNarrationOrTheWordsAfterIt() {
+        let loud = sine(amplitude: 0.8, frames: 24_000)
+        let quiet = sine(amplitude: 0.05, frames: 4_800)
+        checkLevels(loud)
+        checkLevels(loud + quiet, skip: loud.count)
+    }
+
+    private func checkLevels(_ input: [Float], skip: Int = 0, minimumRatio: Float = 1) {
         let levels: [VolumeBoost] = [.off, .low, .medium, .high]
         let energies: [Float] = levels.map { boost in
             var processor = VolumeBoostProcessor()
@@ -44,11 +54,11 @@ final class BookVolumeBoostTests: XCTestCase {
                     processor.processNonInterleavedFloat([l.baseAddress!, r.baseAddress!], frameCount: input.count, boost: BoostParams(boost))
                 }
             }
-            XCTAssertTrue(left.allSatisfy { abs($0) < 0.95 }, "\(boost) clipped")
-            return rms(left)
+            XCTAssertTrue(left.allSatisfy { abs($0) <= VolumeBoost.companion.LIMITER_CEILING }, "\(boost) clipped")
+            return rms(Array(left.dropFirst(skip)))
         }
         for i in 0 ..< energies.count - 1 {
-            XCTAssertGreaterThan(energies[i + 1], energies[i] * 1.25, "\(levels[i + 1]) should be louder than \(levels[i])")
+            XCTAssertGreaterThan(energies[i + 1], energies[i] * minimumRatio, "\(levels[i + 1]) should be louder than \(levels[i])")
         }
     }
 
@@ -59,7 +69,7 @@ final class BookVolumeBoostTests: XCTestCase {
         interleaved.withUnsafeMutableBufferPointer { ptr in
             processor.processInterleavedFloat(ptr.baseAddress!, frameCount: 512, channelCount: 2, boost: BoostParams(.high))
         }
-        XCTAssertTrue(interleaved.allSatisfy { $0.isFinite && abs($0) <= 0.95 })
+        XCTAssertTrue(interleaved.allSatisfy { $0.isFinite && abs($0) <= VolumeBoost.companion.LIMITER_CEILING })
     }
 
     func testLiveLevelsMatchCore() {

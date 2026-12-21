@@ -54,7 +54,18 @@ class VolumeBoostAudioProcessorTest {
 
     @Test
     fun levelsLiftQuietSpeechProgressivelyWithoutClipping() {
-        val input = sine(amplitude = 0.08f, frames = 4_800)
+        checkLevels(sine(amplitude = 0.08f, frames = 4_800), minimumRatio = 1.25)
+    }
+
+    @Test
+    fun boostDoesNotTurnDownLoudNarrationOrTheWordsAfterIt() {
+        val loud = sine(amplitude = 0.8f, frames = 24_000)
+        val quiet = sine(amplitude = 0.05f, frames = 4_800)
+        checkLevels(loud)
+        checkLevels(loud + quiet, skip = loud.size)
+    }
+
+    private fun checkLevels(input: ShortArray, skip: Int = 0, minimumRatio: Double = 1.0) {
         val levels = listOf(VolumeBoost.Off, VolumeBoost.Low, VolumeBoost.Medium, VolumeBoost.High)
         val energies = levels.map { boost ->
             val processor = VolumeBoostAudioProcessor().apply { this.boost = boost }
@@ -63,10 +74,10 @@ class VolumeBoostAudioProcessorTest {
             processor.queueInput(pcm16(input))
             val out = readPcm16(processor.output)
             assertTrue(out.all { abs(it.toInt()) < 32_767 }, "$boost clipped")
-            rms(out)
+            rms(out.copyOfRange(skip, out.size))
         }
         for (i in 0 until energies.lastIndex) {
-            assertTrue(energies[i + 1] > energies[i] * 1.25, "${levels[i + 1]} (${energies[i + 1]}) should be louder than ${levels[i]} (${energies[i]})")
+            assertTrue(energies[i + 1] > energies[i] * minimumRatio, "${levels[i + 1]} (${energies[i + 1]}) should be louder than ${levels[i]} (${energies[i]})")
         }
     }
 
@@ -96,7 +107,7 @@ class VolumeBoostAudioProcessorTest {
         val burst = FloatArray(1024) { if (it % 2 == 0) 0.95f else -0.95f }
         processor.queueInput(pcmFloat(burst))
         val out = readPcmFloat(processor.output)
-        assertTrue(out.all { abs(it) <= 0.95f }, "peaks should stay under limiter ceiling")
+        assertTrue(out.all { abs(it) <= VolumeBoost.LIMITER_CEILING }, "peaks should stay under limiter ceiling")
         assertTrue(out.all { it.isFinite() })
     }
 }
