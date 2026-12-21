@@ -1,7 +1,9 @@
 import { useLingui } from "@lingui/react/macro";
 import type { WorkUserState } from "@/api/schemas";
 import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 import { formatClock } from "@/i18n/format";
+import { isTv } from "@/tv/flag";
 import { TvFocusable } from "@/tv/focus";
 import type { PlayerController } from "./engine/controller";
 
@@ -26,8 +28,15 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
       {finished ? t`Keep finished` : t`Jump`}
     </Button>
   );
-  const keep = (
-    <Button variant="secondary" onPress={() => run((c) => c.resolveProgress(progress, false))}>{t`Keep here`}</Button>
+  const keepHere = () => run((c) => c.resolveProgress(progress, false));
+  const keep = <Button variant="secondary" onPress={keepHere}>{t`Keep here`}</Button>;
+  const label = t`Keep playing here`;
+  const dismiss = (
+    <span title={label}>
+      <Button variant="ghost" size="icon" aria-label={label} onPress={keepHere}>
+        <Icon name="close" />
+      </Button>
+    </span>
   );
   return (
     <div
@@ -37,8 +46,17 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
       <span role="status" className="px-2 text-sm font-semibold tabular-nums">
         {finished ? t`Already finished` : t`Continue from ${formatClock(position)}?`}
       </span>
-      {tvDock ? <TvFocusable focusKey="dock:keep">{keep}</TvFocusable> : keep}
-      {tvDock ? <TvFocusable focusKey="dock:jump">{jump}</TvFocusable> : jump}
+      {isTv || finished ? (
+        <>
+          {tvDock ? <TvFocusable focusKey="dock:keep">{keep}</TvFocusable> : keep}
+          {tvDock ? <TvFocusable focusKey="dock:jump">{jump}</TvFocusable> : jump}
+        </>
+      ) : (
+        <div className="flex items-center gap-1">
+          {jump}
+          {dismiss}
+        </div>
+      )}
     </div>
   );
 }

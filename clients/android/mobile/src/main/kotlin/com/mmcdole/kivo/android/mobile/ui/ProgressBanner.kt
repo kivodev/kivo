@@ -2,8 +2,13 @@ package com.mmcdole.kivo.android.mobile.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -27,13 +32,22 @@ fun ProgressBanner(conflict: ProgressConflict, resolve: (Boolean) -> Unit) {
             itemVerticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                if (conflict.finished) stringResource(R.string.progress_finished)
-                else stringResource(R.string.progress_continue, Display.clock(conflict.positionMs)),
+                if (conflict.finished) stringResource(R.string.mobile_progress_finished)
+                else stringResource(R.string.mobile_progress_continue, Display.clock(conflict.positionMs)),
                 style = MaterialTheme.typography.labelLarge,
             )
-            TextButton(onClick = { resolve(false) }) { Text(stringResource(R.string.progress_keep)) }
-            Button(onClick = { resolve(true) }) {
-                Text(stringResource(if (conflict.finished) R.string.progress_keep_finished else R.string.progress_jump))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (conflict.finished) {
+                    TextButton(onClick = { resolve(false) }) { Text(stringResource(R.string.mobile_progress_keep)) }
+                }
+                Button(onClick = { resolve(true) }) {
+                    Text(stringResource(if (conflict.finished) R.string.mobile_progress_keep_finished else R.string.mobile_progress_jump))
+                }
+                if (!conflict.finished) {
+                    IconButton(onClick = { resolve(false) }) {
+                        Icon(Icons.Default.Close, stringResource(R.string.mobile_progress_keep_playing))
+                    }
+                }
             }
         }
     }

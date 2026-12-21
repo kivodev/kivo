@@ -334,6 +334,10 @@ msgstr "Missing files"
 msgid "Matches"
 msgstr "Matches"
 
+#: src/features/player/ProgressChoice.tsx
+msgid "Keep playing here"
+msgstr "Keep playing here"
+
 #: src/features/admin/UserScreen.tsx
 msgid "Block unrated items"
 msgstr "Block unrated items"
