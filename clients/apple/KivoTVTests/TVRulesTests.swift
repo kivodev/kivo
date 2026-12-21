@@ -12,7 +12,7 @@ final class TVRulesTests: XCTestCase {
             id: id, kind: kind, title: "Title \(id)", matchState: .matched, available: true,
             images: WorkImages(poster: ImageRef(id: "poster-\(id)", blurhash: nil, width: nil, height: nil), backdrop: nil, still: nil, logo: nil),
             year: nil, durationMs: KotlinInt(int: 600_000), communityRating: nil, communityVotes: nil, contentRating: nil, addedAt: nil,
-            userState: positionMs.map { WorkUserState(played: false, positionMs: KotlinInt(int: $0), versionId: nil, lastPlayedAt: nil, progressUpdatedAt: nil) },
+            userState: positionMs.map { WorkUserState(played: false, positionMs: KotlinInt(int: $0), versionId: nil, lastPlayedAt: nil, progressRevision: nil) },
             movie: nil, series: nil, season: nil, episode: episode, extra: nil, book: nil, libraryId: nil, path: nil
         )
     }

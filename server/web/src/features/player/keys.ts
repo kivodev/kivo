@@ -55,7 +55,7 @@ export type KeyContext = {
   /** A menu, the stream info or a dialog is open over the player. */
   menuOpen: boolean;
   /** The button over the picture, Skip or Up next's button. A remote reaches it while the controls are hidden. */
-  overlay?: "skip" | "upNext";
+  overlay?: "skip" | "upNext" | "progress";
   /**
    * Focus is in a control that handles this key itself, such as a field, a
    * button's Enter and Space, or a slider's arrows.
@@ -154,7 +154,7 @@ function remoteCommand(
     case "Enter":
       if (controlsVisible) return onScrubBar ? "scrubOk" : undefined;
       if (overlay === "skip") return "skip";
-      return overlay === "upNext" ? undefined : "togglePlay";
+      return overlay ? undefined : "togglePlay";
     case "ArrowLeft":
     case "ArrowRight": {
       const left = key === "ArrowLeft";

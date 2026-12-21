@@ -43,16 +43,13 @@ func (h *personalHandlers) ReportOfflineProgress(ctx context.Context, req gen.Re
 	v := callerOf(ctx).viewer
 	report := userstate.Offline{
 		Version: b.VersionID, Position: duration(*b.PositionMs), At: b.PlayedAt,
-		BaseUpdatedAt: req.Params.BaseUpdatedAt,
+		BaseRevision: req.Params.BaseRevision, Play: deref(req.Params.PlayID),
 	}
-	if err := h.userstate.ReportOffline(ctx, v, req.ID, report); err != nil {
-		return nil, err
-	}
-	st, err := h.query.Userstate(ctx, v, req.ID)
+	saved, err := h.userstate.ReportOffline(ctx, v, req.ID, report)
 	if err != nil {
 		return nil, err
 	}
-	return gen.ReportOfflineProgress200JSONResponse(userState(st)), nil
+	return gen.ReportOfflineProgress200JSONResponse(progressSnapshot(saved)), nil
 }
 
 func (h *personalHandlers) DismissResumeItem(ctx context.Context, req gen.DismissResumeItemRequestObject) (gen.DismissResumeItemResponseObject, error) {
@@ -60,4 +57,8 @@ func (h *personalHandlers) DismissResumeItem(ctx context.Context, req gen.Dismis
 		return nil, err
 	}
 	return gen.DismissResumeItem204Response{}, nil
+}
+
+func progressSnapshot(s userstate.Snapshot) gen.WorkUserState {
+	return gen.WorkUserState{Played: s.Played, PositionMs: opt(int(s.PositionMs)), VersionID: opt(s.Version), ProgressRevision: &s.Revision, LastPlayedAt: optTime(s.LastPlayed)}
 }

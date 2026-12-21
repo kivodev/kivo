@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.android.mobile.books
 
+import watch.kivo.player.core.player.ProgressConflict
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import watch.kivo.player.api.models.ImageRef
@@ -26,6 +27,7 @@ data class MiniPlayerUiState(
     val playing: Boolean = false,
     /** Opening the book or its play, before it can play. */
     val loading: Boolean = false,
+    val progressConflict: ProgressConflict? = null,
 )
 
 /**
@@ -43,6 +45,8 @@ class MiniPlayerViewModel(private val books: BookPlayerModel) : ViewModel() {
     /** Plays a book from where the user left it, or from its start; the mini player shows it. */
     fun play(workId: String, fromStart: Boolean) = books.play(workId, positionMs = if (fromStart) 0 else null)
 
+    fun resolveProgress(useSaved: Boolean) = books.resolveProgress(useSaved)
+
     fun togglePlay() = books.togglePlay()
 
     fun skipBack() = books.skipBack()
@@ -59,6 +63,7 @@ internal fun miniOf(state: BookPlayerState): MiniPlayerUiState {
         remainingMs = (progress?.listeningTimeMs(state.speed) ?: 0) / 60_000 * 60_000,
         fraction = ((progress?.fraction ?: 0.0) * 1000).toInt() / 1000f,
         playing = state.playing,
+        progressConflict = state.player.progressConflict,
         loading = state.player.status == PlayerStatus.Loading,
     )
 }

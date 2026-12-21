@@ -8,7 +8,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
-import kotlin.time.Instant
 import watch.kivo.player.api.models.Download as ServerDownload
 import watch.kivo.player.api.models.TrackDelivery
 import watch.kivo.player.core.downloads.db.Download as Row
@@ -132,8 +131,8 @@ internal fun readableWork(row: Row): WorkDetail? {
     }
     val position = row.position_ms ?: return work
     val state = work.userState ?: WorkUserState(played = false)
-    val revision = row.progress_revision?.let(Instant::fromEpochMilliseconds) ?: state.progressUpdatedAt
-    return work.copy(userState = state.copy(positionMs = position.toInt().takeIf { it > 0 }, progressUpdatedAt = revision))
+    val revision = row.progress_revision ?: state.progressRevision
+    return work.copy(userState = state.copy(positionMs = position.toInt().takeIf { it > 0 }, progressRevision = revision))
 }
 
 internal fun plan(row: Row): ServerDownload =

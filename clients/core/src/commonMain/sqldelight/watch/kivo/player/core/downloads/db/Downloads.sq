@@ -72,6 +72,7 @@ CREATE TABLE outbox (
   position_ms INTEGER NOT NULL,
   at INTEGER NOT NULL,
   base_revision INTEGER,
+  play_id TEXT,
   PRIMARY KEY (server_id, account_id, work_id)
 );
 
@@ -143,8 +144,8 @@ deleteFiles:
 DELETE FROM download_file WHERE download_id = ?;
 
 record:
-INSERT OR REPLACE INTO outbox (server_id, account_id, work_id, version_id, position_ms, at, base_revision)
-VALUES (?, ?, ?, ?, ?, ?, ?);
+INSERT OR REPLACE INTO outbox (server_id, account_id, work_id, version_id, position_ms, at, base_revision, play_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
 
 outbox:
 SELECT * FROM outbox WHERE server_id = ? AND account_id = ? ORDER BY at;
@@ -153,7 +154,7 @@ pendingProgress:
 SELECT * FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ?;
 
 sent:
-DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at = ? AND position_ms = ?;
+DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at = ? AND position_ms = ? AND play_id IS ?;
 
 -- More playback arrived while the previous position was being acknowledged.
 advanceBase:

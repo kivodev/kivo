@@ -177,38 +177,51 @@ func TestOfflineProgressFromTwoDevices(t *testing.T) {
 	e := newEnv(t, serving{})
 	path := "/api/v1/works/" + e.heat.Work.String() + "/offline-progress"
 	at := time.Now().UTC().Add(-time.Minute)
-	report := func(base time.Time, position, want int) time.Time {
+	report := func(base int64, position, status, want int) int64 {
 		t.Helper()
 		at = at.Add(time.Second)
-		w := e.do("POST", path+"?baseUpdatedAt="+base.Format(time.RFC3339Nano), e.adminToken, map[string]any{
+		w := e.do("POST", path+"?baseRevision="+strconv.FormatInt(base, 10), e.adminToken, map[string]any{
 			"positionMs": position, "playedAt": at, "versionId": e.heat.Version,
 		})
-		state := decode[struct {
-			PositionMs        int
-			ProgressUpdatedAt time.Time
-		}](t, w)
-		if w.Code != http.StatusOK || state.PositionMs != want || state.ProgressUpdatedAt.IsZero() {
-			t.Fatalf("from %v to %d, want %d: %d %s", base, position, want, w.Code, w.Body.String())
+		if w.Code != status {
+			t.Fatalf("from revision %d: %d %s", base, w.Code, w.Body.String())
 		}
-		return state.ProgressUpdatedAt
+		type state struct {
+			PositionMs       int
+			ProgressRevision int64
+		}
+		var saved state
+		if status == 409 {
+			problem := decode[struct {
+				Code     string
+				Progress state
+			}](t, w)
+			if problem.Code != "progressConflict" {
+				t.Fatalf("unexpected problem: %+v", problem)
+			}
+			saved = problem.Progress
+		} else {
+			saved = decode[state](t, w)
+		}
+		if saved.PositionMs != want || saved.ProgressRevision == 0 {
+			t.Fatalf("got %+v, want %d", saved, want)
+		}
+		return saved.ProgressRevision
 	}
-	fresh := time.UnixMilli(0).UTC()
-	phone := report(fresh, 1_800_000, 1_800_000)
-	report(fresh, 600_000, 1_800_000)
-	report(fresh, 650_000, 1_800_000)
-	report(phone, 1_790_000, 1_790_000) // The phone rewound ten seconds.
-	report(fresh, 2_000_000, 2_000_000) // The other device passed it.
-	finished := report(fresh, 20_000_000, 0)
-	report(phone, 1_900_000, 0)
-	reread := report(finished, 90_000, 90_000)
-	beforeMark := report(reread, 60_000, 60_000)
-
+	phone := report(0, 1_800_000, 200, 1_800_000)
+	report(0, 600_000, 409, 1_800_000)
+	rewind := report(phone, 1_790_000, 200, 1_790_000)
+	report(phone, 2_000_000, 409, 1_790_000) // Going further cannot undo another player's rewind.
+	at = at.Add(-time.Hour)                  // a device clock behind the server is still a valid writer
+	finished := report(rewind, 20_000_000, 200, 0)
+	report(phone, 1_900_000, 409, 0)
+	reread := report(finished, 90_000, 200, 90_000)
+	beforeMark := report(reread, 60_000, 200, 60_000)
 	mark := e.do("PATCH", "/api/v1/works/"+e.heat.Work.String()+"/user-state", e.adminToken, map[string]any{"played": true})
 	if mark.Code != http.StatusOK {
-		t.Fatalf("mark played: %d %s", mark.Code, mark.Body.String())
+		t.Fatal(mark.Body.String())
 	}
-	at = time.Now().UTC()
-	report(beforeMark, 600_000, 0)
+	report(beforeMark, 600_000, 409, 0)
 }
 
 func TestOfflineProgress(t *testing.T) {

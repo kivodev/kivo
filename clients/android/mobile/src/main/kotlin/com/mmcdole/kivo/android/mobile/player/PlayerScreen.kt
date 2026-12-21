@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.android.mobile.player
 
+import com.mmcdole.kivo.android.mobile.ui.ProgressBanner
 import android.graphics.Color as AndroidColor
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -180,6 +181,7 @@ fun PlayerScreen(session: ServerSession, route: PlayerRoute, nav: MobileNav) {
             horizontalAlignment = Alignment.End,
             verticalArrangement = Arrangement.spacedBy(space(3)),
         ) {
+            playback.progressConflict?.let { ProgressBanner(it, model::resolveProgress) }
             if (next != null && ui.upNext.shows && !failed) UpNextCard(next, ui.upNext, model::playNext, model::hideUpNext)
             if (marker != null && !failed) SkipButton(marker, model::skipMarker)
         }

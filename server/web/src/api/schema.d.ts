@@ -1360,16 +1360,10 @@ export interface paths {
         put?: never;
         /**
          * Report progress from an offline copy
-         * @description `positionMs`, `playedAt` and `versionId` report where a download was
-         *     played to with no server contact, from the app's progress outbox.
-         *     The report must be newer than the work's last update. When
-         *     `baseUpdatedAt` is supplied and another play has since updated the
-         *     work, only progress beyond its current position can replace it.
-         *     A completed work stays completed. The response includes the saved
-         *     position even below the Continue threshold. A video is
-         *     finished at the played threshold, a book with 5 minutes or less
-         *     left, and the play shows in watch history. A version that isn't
-         *     the work's is `404`.
+         * @description Report the latest position reached in this download. With baseRevision,
+         *     a stale report returns 409 with the current progress. Without it, older
+         *     clients use the time of the report. The response includes the saved
+         *     position even below the Continue threshold.
          */
         post: operations["reportOfflineProgress"];
         delete?: never;
@@ -2785,6 +2779,8 @@ export interface components {
             retryAfterSeconds?: number;
             /** @description For `invalidRequest`, what's wrong with which field. */
             errors?: components["schemas"]["FieldError"][];
+            /** @description Current saved progress for a progressConflict. */
+            progress?: components["schemas"]["WorkUserState"];
             /** @description For `streamLimit`, the user's plays, to show what is playing where. */
             plays?: components["schemas"]["ActivePlaySummary"][];
             /** @description For `playEnded`, the admin's words to the viewer, when they gave any. */
@@ -2800,7 +2796,7 @@ export interface components {
          *     doesn't know a code goes by the response's status.
          * @enum {string}
          */
-        ProblemCode: "invalidRequest" | "unauthenticated" | "invalidCredentials" | "wrongPassword" | "forbidden" | "crossOrigin" | "denied" | "notFound" | "expired" | "notReady" | "rangeNotSatisfiable" | "conflict" | "alreadySetUp" | "nameTaken" | "lastAdmin" | "ownUser" | "fileStillPresent" | "kindMismatch" | "notStoppable" | "streamLimit" | "notPlayable" | "noFallback" | "playEnded" | "throttled" | "rateLimited" | "providerUnavailable" | "notConfigured" | "quotaUsed" | "transcodeBusy" | "transcodeFailed" | "internal";
+        ProblemCode: "invalidRequest" | "unauthenticated" | "invalidCredentials" | "wrongPassword" | "forbidden" | "crossOrigin" | "denied" | "notFound" | "expired" | "notReady" | "rangeNotSatisfiable" | "conflict" | "progressConflict" | "alreadySetUp" | "nameTaken" | "lastAdmin" | "ownUser" | "fileStillPresent" | "kindMismatch" | "notStoppable" | "streamLimit" | "notPlayable" | "noFallback" | "playEnded" | "throttled" | "rateLimited" | "providerUnavailable" | "notConfigured" | "quotaUsed" | "transcodeBusy" | "transcodeFailed" | "internal";
         FieldError: {
             /** @description A JSON pointer into the body, or a parameter name. */
             field: string;
@@ -3915,10 +3911,10 @@ export interface components {
             /** Format: date-time */
             lastPlayedAt?: string;
             /**
-             * Format: date-time
+             * Format: int64
              * @description Identifies the last progress update, including manual changes to played status.
              */
-            progressUpdatedAt?: string;
+            progressRevision?: number;
         };
         SeriesTrackPreferencesUpdate: {
             /** @description An audio track's `id`, or `automatic`. */
@@ -8019,8 +8015,10 @@ export interface operations {
     reportOfflineProgress: {
         parameters: {
             query?: {
-                /** @description The progressUpdatedAt seen before offline play, or the Unix epoch if none. */
-                baseUpdatedAt?: string;
+                /** @description The progressRevision the player last synchronized, or zero if none. */
+                baseRevision?: number;
+                /** @description A unique ID for this offline play. Reuse it for subsequent reports. */
+                playId?: components["schemas"]["ID"];
             };
             header?: never;
             path: {
@@ -8061,6 +8059,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["Error"];
         };
     };
@@ -8974,7 +8973,10 @@ export interface operations {
     };
     startPlay: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Previous play replaced after expiry or a playback change. */
+                continuationOf?: components["schemas"]["ID"];
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -9099,7 +9101,10 @@ export interface operations {
     };
     sendPlayHeartbeat: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only when resolving a progress conflict, the revision the viewer chose against. */
+                baseRevision?: number;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["ID"];
@@ -9122,6 +9127,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             410: components["responses"]["PlayEnded"];
             default: components["responses"]["Error"];
         };

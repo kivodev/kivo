@@ -23,6 +23,7 @@ func (h *playbackHandlers) StartPlay(ctx context.Context, req gen.StartPlayReque
 		return nil, err
 	}
 	c := callerOf(ctx)
+	r.ContinuationOf = deref(req.Params.ContinuationOf)
 	st, err := h.playback.Start(ctx, c.Caller, c.viewer, r)
 	if err != nil {
 		return nil, h.playbackError(ctx, c.viewer, err)
@@ -93,7 +94,8 @@ func (h *playbackHandlers) SendPlayHeartbeat(ctx context.Context, req gen.SendPl
 		return nil, err
 	}
 	hb := playback.Heartbeat{
-		Position: duration(b.PositionMs), State: playback.PlayState(b.State), Subtitle: sub, Audio: b.AudioTrackID, SaveForSeries: deref(b.SaveForSeries),
+		ResolveRevision: req.Params.BaseRevision,
+		Position:        duration(b.PositionMs), State: playback.PlayState(b.State), Subtitle: sub, Audio: b.AudioTrackID, SaveForSeries: deref(b.SaveForSeries),
 		SeekToFirstFrame: duration(deref(b.SeekToFirstFrameMs)), Bandwidth: int(deref(b.BandwidthBps)),
 	}
 	if err := h.playback.Heartbeat(ctx, callerOf(ctx).Caller, req.ID, hb); err != nil {

@@ -2,19 +2,13 @@ package watch.kivo.player.core.downloads
 
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.coroutines.mapToList
-import watch.kivo.player.api.check
-import watch.kivo.player.api.models.PlaybackCapabilities
-import watch.kivo.player.api.models.DownloadEstimateItem
-import watch.kivo.player.api.models.WorkDetail
-import watch.kivo.player.core.server.ServerConnection
-import watch.kivo.player.core.downloads.db.Download as Row
-import watch.kivo.player.core.downloads.db.DownloadDatabase
-import watch.kivo.player.core.quietly
-import watch.kivo.player.core.settings.DeviceSettings
+import kotlin.coroutines.CoroutineContext
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -32,9 +26,16 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.FileSystem
 import okio.SYSTEM
-import kotlin.coroutines.CoroutineContext
-import kotlin.time.Clock
+import watch.kivo.player.api.check
+import watch.kivo.player.api.models.DownloadEstimateItem
+import watch.kivo.player.api.models.PlaybackCapabilities
+import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.core.downloads.db.Download as Row
+import watch.kivo.player.core.downloads.db.DownloadDatabase
 import watch.kivo.player.core.downloads.db.Download_file as FileRow
+import watch.kivo.player.core.quietly
+import watch.kivo.player.core.server.ServerConnection
+import watch.kivo.player.core.settings.DeviceSettings
 
 /**
  * Coordinates device downloads for the attached server.
@@ -69,7 +70,7 @@ internal class Downloads(
         reask = { updates.reask(it) },
         completed = { updates.forgetFetched() },
     )
-    private val outbox = ProgressOutbox(q, now, scope)
+    internal val outbox = ProgressOutbox(q, now, scope)
     private val room = Storage(q, disk, server, transfers::received)
 
     private val updates: DownloadSync = DownloadSync(store, server, transfers, now, background)
@@ -131,7 +132,15 @@ internal class Downloads(
         if (current.connection === connection && server.compareAndSet(current, null)) transfers.stopAll()
     }
 
+    private val progressUpdates = Channel<DownloadServer>(Channel.CONFLATED)
+
     init {
+        scope.launch {
+            for (s in progressUpdates) {
+                s.reached()
+                if (server.value === s) quietly { outbox.send(s) }
+            }
+        }
         scope.launch {
             server.flatMapLatest { s -> s?.connection?.address?.current?.drop(1) ?: emptyFlow() }.collect { quietly { transfers.restartAll() } }
         }
@@ -282,9 +291,9 @@ internal class Downloads(
     suspend fun pickUp() = transfers.pickUp()
 
     /** Records where offline play of a download is, in the outbox and on the download. */
-    fun record(id: String, positionMs: Long, baseUpdatedAt: Long): Long {
-        val row = store.row(id) ?: return baseUpdatedAt
-        return outbox.record(row, plan(row).versionId, positionMs, baseUpdatedAt)
+    fun record(id: String, positionMs: Long, baseRevision: Long, playId: String? = null) {
+        val row = store.row(id) ?: return
+        outbox.record(row, plan(row).versionId, positionMs, baseRevision, playId)
     }
 
     /** Sends the outbox ([ProgressOutbox]). */
@@ -340,10 +349,7 @@ internal class Downloads(
     /** Offline play of a download paused or ended: where it got to goes to the server. */
     internal fun played() {
         val s = server.value ?: return
-        scope.launch {
-            s.reached()
-            quietly { outbox.send(s) }
-        }
+        progressUpdates.trySend(s)
     }
 
     internal fun dir(id: String) = disk.dir(id)

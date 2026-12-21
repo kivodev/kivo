@@ -654,8 +654,8 @@ class KivoSessionTest {
         h.device.signedInTo("a")
         h.device.signedInTo("b")
         val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
-        store.record("a", "u", "w", "v", 1, 2, null)
-        store.record("b", "u", "w", "v", 1, 2, null)
+        store.record("a", "u", "w", "v", 1, 2, null, null)
+        store.record("b", "u", "w", "v", 1, 2, null, null)
         val a = h.core.restore(SavedServer("a", "a", listOf("http://a.test")))
 
         a.close()

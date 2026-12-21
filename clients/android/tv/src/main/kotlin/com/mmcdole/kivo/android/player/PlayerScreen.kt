@@ -66,6 +66,8 @@ import com.mmcdole.kivo.android.theme.Kivo
 import com.mmcdole.kivo.android.theme.TvType
 import com.mmcdole.kivo.android.ui.labelledTitle
 import watch.kivo.player.core.display.Display
+import watch.kivo.player.core.display.clock
+import androidx.compose.foundation.shape.RoundedCornerShape
 import watch.kivo.player.core.display.episodeCode
 import watch.kivo.player.core.display.size
 import com.mmcdole.kivo.android.ui.KivoButton
@@ -261,7 +263,9 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     // "Still watching?" as it appears, whatever the controls; else the player.
     val skipButton = remember { FocusRequester() }
     val playNow = remember { FocusRequester() }
+    val progressButton = remember { FocusRequester() }
     val overlayButton = when {
+        state.progressConflict != null && !stillWatching -> progressButton
         showUpNext -> playNow
         marker != null -> skipButton
         else -> null
@@ -334,6 +338,28 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
                 anchors = anchors,
                 covered = (menu == PlayerMenu.Info || menu == PlayerMenu.SubtitleSearch) && current != null,
             )
+        }
+
+        state.progressConflict?.let { conflict ->
+            Column(
+                Modifier.align(Alignment.TopEnd).padding(end = SafeEdge, top = SafeTop)
+                    .background(Kivo.colors.playerPanel, RoundedCornerShape(12.dp)).padding(Kivo.space(4)),
+                verticalArrangement = Arrangement.spacedBy(Kivo.space(3)),
+            ) {
+                Text(
+                    if (conflict.finished) stringResource(R.string.progress_finished)
+                    else stringResource(R.string.progress_continue, Display.clock(conflict.positionMs)),
+                    style = TvType.heading,
+                    color = Kivo.colors.onPlayer,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(Kivo.space(3))) {
+                    KivoButton(
+                        stringResource(if (conflict.finished) R.string.progress_keep_finished else R.string.progress_jump),
+                        { video.resolveProgress(true) }, Modifier.focusRequester(progressButton), primary = true,
+                    )
+                    KivoButton(stringResource(R.string.progress_keep), { video.resolveProgress(false) })
+                }
+            }
         }
 
         // Above the scrub bar, in from the screen's cropped edges as the controls are.

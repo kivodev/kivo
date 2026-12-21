@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.android.mobile.books
 
+import watch.kivo.player.core.player.ProgressConflict
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import watch.kivo.player.api.models.Chapter
@@ -24,6 +25,7 @@ data class NowPlayingUiState(
     val chapters: List<Chapter> = emptyList(),
     val playing: Boolean = false,
     val loading: Boolean = false,
+    val progressConflict: ProgressConflict? = null,
     /** The user's speed for books. */
     val speed: Double = 1.0,
     val sleep: SleepState = SleepState.Off,
@@ -48,12 +50,15 @@ class NowPlayingViewModel(private val books: BookPlayerModel) : ViewModel() {
         progress = state.progress,
         chapters = state.chapters?.list.orEmpty(),
         playing = state.playing,
+        progressConflict = state.player.progressConflict,
         loading = state.player.status == PlayerStatus.Loading,
         speed = state.speed,
         sleep = state.sleep,
         lastSleep = books.lastSleep,
         failure = state.failure,
     )
+
+    fun resolveProgress(useSaved: Boolean) = books.resolveProgress(useSaved)
 
     fun togglePlay() = books.togglePlay()
 

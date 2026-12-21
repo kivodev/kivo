@@ -2055,21 +2055,19 @@ paths:
       operationId: reportOfflineProgress
       summary: Report progress from an offline copy
       parameters:
-        - name: baseUpdatedAt
+        - name: baseRevision
           in: query
-          description: The progressUpdatedAt seen before offline play, or the Unix epoch if none.
-          schema: {type: string, format: date-time}
+          description: The progressRevision the player last synchronized, or zero if none.
+          schema: {type: integer, format: int64, minimum: 0}
+        - name: playId
+          in: query
+          description: A unique ID for this offline play. Reuse it for subsequent reports.
+          schema: {$ref: "#/components/schemas/ID"}
       description: |-
-        `positionMs`, `playedAt` and `versionId` report where a download was
-        played to with no server contact, from the app's progress outbox.
-        The report must be newer than the work's last update. When
-        `baseUpdatedAt` is supplied and another play has since updated the
-        work, only progress beyond its current position can replace it.
-        A completed work stays completed. The response includes the saved
-        position even below the Continue threshold. A video is
-        finished at the played threshold, a book with 5 minutes or less
-        left, and the play shows in watch history. A version that isn't
-        the work's is `404`.
+        Report the latest position reached in this download. With baseRevision,
+        a stale report returns 409 with the current progress. Without it, older
+        clients use the time of the report. The response includes the saved
+        position even below the Continue threshold.
       tags: [works]
       x-kivo-access: viewer
       requestBody:
@@ -2095,6 +2093,7 @@ paths:
         "400": {$ref: "#/components/responses/BadRequest"}
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
+        "409": {$ref: "#/components/responses/Conflict"}
         default: {$ref: "#/components/responses/Error"}
 
   /api/v1/works/{id}/user-state/tracks:
@@ -2999,6 +2998,11 @@ paths:
         can be made: `409` with code `notPlayable` and a `reason`.
       tags: [plays]
       x-kivo-access: cast
+      parameters:
+        - name: continuationOf
+          in: query
+          description: Previous play replaced after expiry or a playback change.
+          schema: {$ref: "#/components/schemas/ID"}
       requestBody:
         required: true
         content:
@@ -3096,6 +3100,11 @@ paths:
         stops.
       tags: [plays]
       x-kivo-access: cast
+      parameters:
+        - name: baseRevision
+          in: query
+          description: Only when resolving a progress conflict, the revision the viewer chose against.
+          schema: {type: integer, format: int64, minimum: 0}
       requestBody:
         required: true
         content:
@@ -3118,6 +3127,7 @@ paths:
         "401": {$ref: "#/components/responses/Unauthorized"}
         "404": {$ref: "#/components/responses/NotFound"}
         "410": {$ref: "#/components/responses/PlayEnded"}
+        "409": {$ref: "#/components/responses/Conflict"}
         default: {$ref: "#/components/responses/Error"}
 
   /api/v1/plays/{id}/stop:
@@ -4050,6 +4060,9 @@ components:
           type: array
           description: For `invalidRequest`, what's wrong with which field.
           items: {$ref: "#/components/schemas/FieldError"}
+        progress:
+          $ref: "#/components/schemas/WorkUserState"
+          description: Current saved progress for a progressConflict.
         plays:
           type: array
           description: For `streamLimit`, the user's plays, to show what is playing where.
@@ -4068,7 +4081,7 @@ components:
         A problem's stable code, which clients translate. A client that
         doesn't know a code goes by the response's status.
       x-extensible-enum: [invalidRequest, unauthenticated, invalidCredentials, wrongPassword, forbidden,
-        crossOrigin, denied, notFound, expired, notReady, rangeNotSatisfiable, conflict, alreadySetUp,
+        crossOrigin, denied, notFound, expired, notReady, rangeNotSatisfiable, conflict, progressConflict, alreadySetUp,
         nameTaken, lastAdmin, ownUser, fileStillPresent, kindMismatch, notStoppable,
         streamLimit, notPlayable, noFallback, playEnded, throttled, rateLimited, providerUnavailable,
         notConfigured, quotaUsed, transcodeBusy, transcodeFailed, internal]
@@ -5641,9 +5654,9 @@ components:
             gone. Resume continues its edition, and a version of another
             edition starts from the beginning.
         lastPlayedAt: {type: string, format: date-time}
-        progressUpdatedAt:
-          type: string
-          format: date-time
+        progressRevision:
+          type: integer
+          format: int64
           description: Identifies the last progress update, including manual changes to played status.
 
     SeriesTrackPreferencesUpdate:

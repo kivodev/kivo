@@ -350,4 +350,9 @@
     <string name="stream_limit_title">Stream limit reached</string>
     <string name="playback_stopped">Playback was stopped.</string>
     <string name="play_another_version">Play another version</string>
+    <string name="progress_continue">Continue from %1$s?</string>
+    <string name="progress_finished">Already finished</string>
+    <string name="progress_jump">Jump</string>
+    <string name="progress_keep_finished">Keep finished</string>
+    <string name="progress_keep">Keep watching here</string>
 </resources>

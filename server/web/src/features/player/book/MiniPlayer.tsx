@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { KeyDispatcher } from "@/features/player/keyDispatcher";
 import { backMs, forwardMs, type KeyCommand, mediaKeyCommand } from "@/features/player/keys";
+import { ProgressChoice } from "@/features/player/ProgressChoice";
 import { useFailureText } from "@/features/player/useFailureText";
 import { useMediaSession } from "@/features/player/useMediaSession";
 import { usePlayerKeys } from "@/features/player/usePlayerKeys";
@@ -139,6 +140,11 @@ function Dock({ book }: { book: WorkDetail }) {
     </Button>
   );
 
+  const choice = !open && state.progressConflict && (
+    <div className="absolute inset-x-3 bottom-full mb-2 flex justify-center">
+      <ProgressChoice progress={state.progressConflict} run={listening.run} close={listening.close} tvDock={isTv} />
+    </div>
+  );
   const progress = (
     <ProgressBar value={durationMs > 0 ? positionMs / durationMs : 0} thin className="absolute inset-x-0 top-0" />
   );
@@ -162,6 +168,7 @@ function Dock({ book }: { book: WorkDetail }) {
         className="fixed inset-x-0 bottom-0 z-30 box-content h-(--layout-mini-player-height) border-t border-border bg-surface pr-(--layout-tv-overscan-x) pb-(--layout-tv-overscan-y) pl-(--layout-tv-content-left)"
       >
         <RemoteMediaKeys listening={listening} />
+        {choice}
         {progress}
         <div className="flex h-full items-center gap-2 px-3 sm:px-4">
           <div className="flex min-w-0 flex-1 items-center gap-3">{cover}</div>
@@ -178,6 +185,7 @@ function Dock({ book }: { book: WorkDetail }) {
       data-part="mini-player"
       className="fixed inset-x-0 z-30 box-content h-(--layout-mini-player-height) border-t border-border bg-surface pr-(--layout-safe-area-right) pl-(--layout-safe-area-left) phone:bottom-(--layout-bottom-bar-inset) wide:bottom-0 wide:pb-(--layout-safe-area-bottom) wide:max-lg:left-(--layout-sidebar-collapsed-width) lg:left-(--layout-sidebar-width)"
     >
+      {choice}
       {progress}
       <div className="flex h-full items-center gap-2 px-3 sm:px-4">
         <AriaButton

@@ -253,7 +253,7 @@ func (q *Queries) GetList(ctx context.Context, arg GetListParams) (GetListRow, e
 }
 
 const getState = `-- name: GetState :one
-SELECT user_id, work_id, played, play_count, position_ms, resumable, rating, last_played_at, updated_at, version_id, continue_removed_at FROM user_state WHERE user_id = ?1 AND work_id = ?2
+SELECT user_id, work_id, played, play_count, position_ms, resumable, rating, last_played_at, updated_at, version_id, continue_removed_at, progress_revision FROM user_state WHERE user_id = ?1 AND work_id = ?2
 `
 
 type GetStateParams struct {
@@ -276,6 +276,7 @@ func (q *Queries) GetState(ctx context.Context, arg GetStateParams) (UserState, 
 		&i.UpdatedAt,
 		&i.VersionID,
 		&i.ContinueRemovedAt,
+		&i.ProgressRevision,
 	)
 	return i, err
 }
@@ -337,22 +338,24 @@ func (q *Queries) HomeRowStates(ctx context.Context, userID id.ID) ([]HomeRowSta
 }
 
 const insertEvent = `-- name: InsertEvent :exec
-INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+INSERT INTO play_event (id, user_id, work_id, version_id, play_id, started_at, ended_at, position_ms, completed, progress_revision)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
 ON CONFLICT (play_id, work_id) DO UPDATE SET
-  ended_at = excluded.ended_at, position_ms = excluded.position_ms, completed = completed OR excluded.completed
+  ended_at = excluded.ended_at, position_ms = excluded.position_ms, completed = completed OR excluded.completed,
+  progress_revision = excluded.progress_revision
 `
 
 type InsertEventParams struct {
-	ID         id.ID
-	UserID     id.ID
-	WorkID     id.ID
-	VersionID  id.ID
-	PlayID     id.ID
-	StartedAt  int64
-	EndedAt    int64
-	PositionMs int64
-	Completed  bool
+	ID               id.ID
+	UserID           id.ID
+	WorkID           id.ID
+	VersionID        id.ID
+	PlayID           id.ID
+	StartedAt        int64
+	EndedAt          int64
+	PositionMs       int64
+	Completed        bool
+	ProgressRevision int64
 }
 
 // A play's later reports continue its event.
@@ -367,6 +370,7 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.EndedAt,
 		arg.PositionMs,
 		arg.Completed,
+		arg.ProgressRevision,
 	)
 	return err
 }
@@ -568,7 +572,7 @@ func (q *Queries) MoveVersionEvents(ctx context.Context, arg MoveVersionEventsPa
 }
 
 const playEvent = `-- name: PlayEvent :one
-SELECT ended_at, completed FROM play_event WHERE play_id = ?1 AND work_id = ?2
+SELECT user_id, version_id, ended_at, completed, position_ms, progress_revision FROM play_event WHERE play_id = ?1 AND work_id = ?2
 `
 
 type PlayEventParams struct {
@@ -577,8 +581,12 @@ type PlayEventParams struct {
 }
 
 type PlayEventRow struct {
-	EndedAt   int64
-	Completed bool
+	UserID           id.ID
+	VersionID        id.ID
+	EndedAt          int64
+	Completed        bool
+	PositionMs       int64
+	ProgressRevision int64
 }
 
 // A play's event for a work: when its latest report written was, and whether
@@ -586,14 +594,22 @@ type PlayEventRow struct {
 func (q *Queries) PlayEvent(ctx context.Context, arg PlayEventParams) (PlayEventRow, error) {
 	row := q.db.QueryRowContext(ctx, playEvent, arg.PlayID, arg.WorkID)
 	var i PlayEventRow
-	err := row.Scan(&i.EndedAt, &i.Completed)
+	err := row.Scan(
+		&i.UserID,
+		&i.VersionID,
+		&i.EndedAt,
+		&i.Completed,
+		&i.PositionMs,
+		&i.ProgressRevision,
+	)
 	return i, err
 }
 
 const putState = `-- name: PutState :exec
-INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, rating, last_played_at, updated_at)
-VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, rating, last_played_at, updated_at, progress_revision)
+VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, 1)
 ON CONFLICT (user_id, work_id) DO UPDATE SET
+  progress_revision = progress_revision + 1,
   played = excluded.played, play_count = excluded.play_count, position_ms = excluded.position_ms,
   resumable = excluded.resumable, version_id = excluded.version_id, rating = excluded.rating,
   last_played_at = excluded.last_played_at, updated_at = excluded.updated_at
@@ -676,30 +692,27 @@ func (q *Queries) RenameList(ctx context.Context, arg RenameListParams) error {
 }
 
 const saveProgress = `-- name: SaveProgress :exec
-INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, last_played_at, updated_at)
-VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, CAST(?7 AS INTEGER), ?7)
+INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, version_id, last_played_at, updated_at, progress_revision)
+VALUES (?1, ?2, ?3, ?3, ?4, ?5, ?6, CAST(?7 AS INTEGER), ?7, ?8)
 ON CONFLICT (user_id, work_id) DO UPDATE SET
   played = played OR excluded.played, play_count = play_count + excluded.play_count,
-  position_ms = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN excluded.position_ms ELSE position_ms END,
-  resumable = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN excluded.resumable ELSE resumable END,
-  version_id = CASE WHEN excluded.last_played_at >= coalesce(last_played_at, 0) THEN excluded.version_id ELSE version_id END,
+  position_ms = excluded.position_ms, resumable = excluded.resumable, version_id = excluded.version_id,
   last_played_at = max(coalesce(last_played_at, 0), excluded.last_played_at),
-  updated_at = max(updated_at, excluded.updated_at)
-WHERE excluded.played OR excluded.updated_at >= user_state.updated_at
+  updated_at = max(updated_at, excluded.updated_at), progress_revision = excluded.progress_revision
 `
 
 type SaveProgressParams struct {
-	UserID     id.ID
-	WorkID     id.ID
-	CountPlay  bool
-	PositionMs int64
-	Resumable  bool
-	VersionID  id.ID
-	At         int64
+	UserID           id.ID
+	WorkID           id.ID
+	CountPlay        bool
+	PositionMs       int64
+	Resumable        bool
+	VersionID        id.ID
+	At               int64
+	ProgressRevision int64
 }
 
-// Count the first finish even if another play has since saved a newer
-// position. Only the latest play controls the resume point and version.
+// SaveProgress runs after the revision check in the same write transaction.
 func (q *Queries) SaveProgress(ctx context.Context, arg SaveProgressParams) error {
 	_, err := q.db.ExecContext(ctx, saveProgress,
 		arg.UserID,
@@ -709,6 +722,7 @@ func (q *Queries) SaveProgress(ctx context.Context, arg SaveProgressParams) erro
 		arg.Resumable,
 		arg.VersionID,
 		arg.At,
+		arg.ProgressRevision,
 	)
 	return err
 }
@@ -757,9 +771,10 @@ func (q *Queries) SetListSort(ctx context.Context, arg SetListSortParams) error 
 }
 
 const setPlayed = `-- name: SetPlayed :exec
-INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, updated_at)
-VALUES (?1, ?2, ?3, ?3, 0, 0, ?4)
+INSERT INTO user_state (user_id, work_id, played, play_count, position_ms, resumable, updated_at, progress_revision)
+VALUES (?1, ?2, ?3, ?3, 0, 0, ?4, 1)
 ON CONFLICT (user_id, work_id) DO UPDATE SET
+  progress_revision = progress_revision + 1,
   played = excluded.played, position_ms = 0, resumable = 0, updated_at = excluded.updated_at,
   play_count = CASE WHEN excluded.played AND play_count = 0 THEN 1 ELSE play_count END
 `
@@ -845,7 +860,7 @@ func (q *Queries) SmartListsForPersonMerge(ctx context.Context, person string) (
 }
 
 const statesOfWork = `-- name: StatesOfWork :many
-SELECT user_id, work_id, played, play_count, position_ms, resumable, rating, last_played_at, updated_at, version_id, continue_removed_at FROM user_state WHERE work_id = ?1
+SELECT user_id, work_id, played, play_count, position_ms, resumable, rating, last_played_at, updated_at, version_id, continue_removed_at, progress_revision FROM user_state WHERE work_id = ?1
 `
 
 func (q *Queries) StatesOfWork(ctx context.Context, workID id.ID) ([]UserState, error) {
@@ -869,6 +884,7 @@ func (q *Queries) StatesOfWork(ctx context.Context, workID id.ID) ([]UserState, 
 			&i.UpdatedAt,
 			&i.VersionID,
 			&i.ContinueRemovedAt,
+			&i.ProgressRevision,
 		); err != nil {
 			return nil, err
 		}

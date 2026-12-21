@@ -9,15 +9,18 @@ import type { PlayCreate, PlayFallbackRequest, PlayHeartbeat, PlayStarted, Previ
 // query functions do.
 
 /** Start playback. The server plays the version named, or the work's default one, and decides each track. */
-export async function startPlay(body: PlayCreate): Promise<PlayStarted> {
-  const { data, error } = await client.POST("/api/v1/plays", { body });
+export async function startPlay(body: PlayCreate, continuationOf?: string): Promise<PlayStarted> {
+  const { data, error } = await client.POST("/api/v1/plays", { body, params: { query: { continuationOf } } });
   if (error) throw error;
   return data;
 }
 
 /** The heartbeat. It reports the position, which also keeps the play alive. */
-export async function sendPlayHeartbeat(id: string, body: PlayHeartbeat): Promise<void> {
-  const { error } = await client.PATCH("/api/v1/plays/{id}", { params: { path: { id } }, body });
+export async function sendPlayHeartbeat(id: string, body: PlayHeartbeat, baseRevision?: number): Promise<void> {
+  const { error } = await client.PATCH("/api/v1/plays/{id}", {
+    params: { path: { id }, query: { baseRevision } },
+    body,
+  });
   if (error) throw error;
 }
 

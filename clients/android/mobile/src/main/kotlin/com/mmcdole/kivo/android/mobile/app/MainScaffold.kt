@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.android.mobile.app
 
+import com.mmcdole.kivo.android.mobile.ui.ProgressBanner
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -206,7 +207,10 @@ fun MainScaffold(session: ServerSession) {
                     when {
                         fullScreen -> Unit
                         cast != null && casting?.active == true -> CastMiniController(cast, onOpen = { nav.open(CastRemoteRoute) })
-                        book.shown -> MiniPlayer(book, onOpen = { nav.open(NowPlayingRoute) }, onBack = mini::skipBack, onToggle = mini::togglePlay)
+                        book.shown -> {
+                            book.progressConflict?.let { ProgressBanner(it, mini::resolveProgress) }
+                            MiniPlayer(book, onOpen = { nav.open(NowPlayingRoute) }, onBack = mini::skipBack, onToggle = mini::togglePlay)
+                        }
                     }
                 }
                 if (blocked) {

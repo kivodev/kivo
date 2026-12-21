@@ -156,8 +156,8 @@ func (f *fixture) play(playID, version id.ID, pos time.Duration) {
 func (f *fixture) state(user, work id.ID) dbq.UserState {
 	f.t.Helper()
 	var st dbq.UserState
-	err := f.b.DB.Reader().QueryRow(`SELECT played, play_count, position_ms, resumable, rating FROM user_state WHERE user_id = ? AND work_id = ?`, user, work).
-		Scan(&st.Played, &st.PlayCount, &st.PositionMs, &st.Resumable, &st.Rating)
+	err := f.b.DB.Reader().QueryRow(`SELECT played, play_count, position_ms, resumable, rating, progress_revision FROM user_state WHERE user_id = ? AND work_id = ?`, user, work).
+		Scan(&st.Played, &st.PlayCount, &st.PositionMs, &st.Resumable, &st.Rating, &st.ProgressRevision)
 	if err != nil && err != sql.ErrNoRows {
 		f.t.Fatal(err)
 	}
@@ -410,7 +410,12 @@ func TestDoubleEpisodeIsOneCombinedItem(t *testing.T) {
 	f.setDuration(file, 80*time.Minute)
 	v := f.b.Version([]id.ID{file}, e1.Work, e2)
 
-	f.play(id.New(), v, 20*time.Minute)
+	// Episode one has already been played on its own.
+	f.play(id.New(), e1.Version, 10*time.Minute)
+	base := f.state(f.user, e1.Work).ProgressRevision
+	if err := f.s.Report(ctx, userstate.Progress{Play: id.New(), User: f.user, Work: e1.Work, Version: v, BaseRevision: &base, Position: 20 * time.Minute, At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
 	if a, b := f.state(f.user, e1.Work), f.state(f.user, e2); a.PositionMs != b.PositionMs || !a.Resumable {
 		t.Fatalf("progress differs: %+v %+v", a, b)
 	}
@@ -473,7 +478,7 @@ func TestUpdateTellsChanged(t *testing.T) {
 	}
 	other := f.movie("Ronin", 2*time.Hour)
 	off := userstate.Offline{Version: other.Version, Position: time.Minute, At: time.Now()}
-	if err := f.s.ReportOffline(ctx, f.viewer(), m.Work, off); err == nil {
+	if _, err := f.s.ReportOffline(ctx, f.viewer(), m.Work, off); err == nil {
 		t.Fatal("an offline position of another work's version was written")
 	}
 	if got := f.told(); len(got) != 0 {
@@ -861,7 +866,8 @@ func TestOfflineProgressAppliesOnlyWhenNewer(t *testing.T) {
 	f.setDuration(file, 20*time.Hour)
 	version := f.b.Version([]id.ID{file}, work)
 	offline := func(pos time.Duration, at time.Time) error {
-		return f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: version, Position: pos, At: at})
+		_, err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: version, Position: pos, At: at})
+		return err
 	}
 	plays := func() (n, completed int) {
 		t.Helper()
@@ -908,7 +914,7 @@ func TestOfflineProgressAppliesOnlyWhenNewer(t *testing.T) {
 	}
 
 	other := f.movie("Heat", 2*time.Hour)
-	err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: other.Version, Position: time.Hour, At: time.Now()})
+	_, err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: other.Version, Position: time.Hour, At: time.Now()})
 	if !errors.Is(err, catalog.ErrNotFound) {
 		t.Fatalf("another work's version: %v", err)
 	}
@@ -1003,19 +1009,29 @@ func TestOfflineFinishAndReread(t *testing.T) {
 	f.setDuration(file, 20*time.Hour)
 	version := f.b.Version([]id.ID{file}, work)
 	at := time.Now()
-	send := func(base time.Time, pos, want time.Duration) time.Time {
+	send := func(base int64, pos, want time.Duration) int64 {
 		t.Helper()
 		at = at.Add(time.Second)
-		err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: version, Position: pos, At: at, BaseUpdatedAt: &base})
+		saved, err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: version, Position: pos, At: at, BaseRevision: &base})
+		if pos != want && pos < 20*time.Hour {
+			conflict, stale := errors.AsType[*userstate.Conflict](err)
+			if !stale || conflict.PositionMs != want.Milliseconds() || !conflict.Played {
+				t.Fatalf("stale progress: %+v, %v", conflict, err)
+			}
+			return base
+		}
+		if saved.PositionMs != want.Milliseconds() || saved.Revision != base+1 {
+			t.Fatalf("acknowledgment: %+v, %v", saved, err)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
 		if st := f.state(f.user, work); !st.Played || st.PositionMs != want.Milliseconds() || st.Resumable != (want >= 2*time.Minute) {
 			t.Fatalf("after %v: %+v, want %v", pos, st, want)
 		}
-		return at
+		return base + 1
 	}
-	fresh := time.UnixMilli(0)
+	fresh := int64(0)
 	finished := send(fresh, 20*time.Hour, 0)
 	send(fresh, time.Hour+30*time.Second, 0)
 	send(fresh, time.Hour+45*time.Second, 0)

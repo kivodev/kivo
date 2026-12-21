@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -15,17 +14,13 @@ import (
 	"github.com/mmcdole/kivo/internal/userstate/dbq"
 )
 
-// Offline is a position a user reached in a download while the server
-// couldn't be reached. ReportOffline writes it to each of the version's works
-// whose state is older than At unless another device is further ahead.
-// It is written the same way as a play's progress. It finishes a
-// work at the played threshold, which for a book means 5 minutes or less
-// left. It is also recorded as a play in the watch history.
+// Offline reports playback from a downloaded copy. Clients predating
+// revisions provide only the time they reached this position.
 type Offline struct {
-	BaseUpdatedAt *time.Time    // progress revision the player saw, nil for older clients
-	Version       id.ID         // the version played, which must belong to the work
-	Position      time.Duration // on the version's timeline
-	At            time.Time     // when the client reached the position
+	Play, Version id.ID
+	BaseRevision  *int64
+	Position      time.Duration
+	At            time.Time
 }
 
 // SetPlayed marks a work or all episodes under a series or season by hand.
@@ -53,19 +48,14 @@ func (s *Service) SetPlayed(ctx context.Context, v users.Viewer, work id.ID, pla
 }
 
 // ReportOffline accepts a download's position only for works covered by its version.
-func (s *Service) ReportOffline(ctx context.Context, v users.Viewer, work id.ID, o Offline) error {
+func (s *Service) ReportOffline(ctx context.Context, v users.Viewer, work id.ID, o Offline) (Snapshot, error) {
 	if err := s.deps.Catalog.Visible(ctx, v, work); err != nil {
-		return err
+		return Snapshot{}, err
 	}
-	user := v.User()
-	return s.db.Write(ctx, func(ctx context.Context, tx *store.Tx) error {
-		works, err := s.saveOffline(ctx, tx, user, work, o)
-		if err != nil {
-			return err
-		}
-		s.changed(tx, user, works...)
-		return nil
-	})
+	if o.Play.IsZero() {
+		o.Play = id.New()
+	}
+	return s.report(ctx, Progress{Play: o.Play, User: v.User(), Work: work, Version: o.Version, Position: o.Position, At: o.At, BaseRevision: o.BaseRevision, Offline: true})
 }
 
 // RemoveFromContinue takes a work the Viewer can see out of the Viewer's
@@ -107,56 +97,43 @@ func distinct(ids []id.ID) []id.ID {
 	})
 }
 
-// saveOffline applies a downloaded version's position only to works
-// without a newer server position.
-func (s *Service) saveOffline(ctx context.Context, tx *store.Tx, user, work id.ID, o Offline) ([]id.ID, error) {
-	p, err := s.position(ctx, tx, Progress{Play: id.New(), User: user, Version: o.Version, Position: o.Position, At: o.At})
+// ContinuationRevision returns the last save accepted from a previous
+// stream. An unknown play has no authority to replace a saved position.
+func (s *Service) ContinuationRevision(ctx context.Context, user, work, play id.ID) (int64, error) {
+	ev, err := s.q.PlayEvent(ctx, dbq.PlayEventParams{PlayID: play, WorkID: work})
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	if !slices.Contains(p.works, work) {
-		return nil, fmt.Errorf("%w: the version isn't the work's", catalog.ErrNotFound)
+	if ev.UserID != user {
+		return 0, nil
 	}
-	q := dbq.New(tx)
-	for _, w := range p.works {
-		st, err := getState(ctx, q, user, w)
-		if err != nil {
-			return nil, err
-		}
-		if st.UpdatedAt >= o.At.UnixMilli() {
-			continue
-		}
-		if o.BaseUpdatedAt != nil && st.UpdatedAt != o.BaseUpdatedAt.UnixMilli() && !p.advances(st) {
-			continue
-		}
-		if err := p.write(ctx, q, w, false); err != nil {
-			return nil, err
-		}
-	}
-	return p.works, nil
+	return ev.ProgressRevision, nil
 }
 
 // Resume returns where a user left off in a work, for a play of version,
-// on the version's timeline, and when that state last changed. A zero
+// on the version's timeline, and its progress revision. A zero
 // position starts playback from the beginning.
 // That includes a position before the "Continue Watching" floor, which
 // pages show as "Play" rather than "Resume". The position belongs to the
 // work and applies to its versions of the same edition as the version it
 // was saved on. A version of another edition starts from the beginning.
-func (s *Service) Resume(ctx context.Context, user, work, version id.ID) (time.Duration, time.Time, error) {
+func (s *Service) Resume(ctx context.Context, user, work, version id.ID) (time.Duration, int64, error) {
 	st, err := getState(ctx, s.q, user, work)
 	if err != nil {
-		return 0, time.Time{}, err
+		return 0, 0, err
 	}
-	updatedAt := time.UnixMilli(st.UpdatedAt)
+	revision := st.ProgressRevision
 	if !st.Resumable {
-		return 0, updatedAt, nil
+		return 0, revision, nil
 	}
 	same, err := s.sameEdition(ctx, st.VersionID, version)
 	if err != nil || !same {
-		return 0, updatedAt, err
+		return 0, revision, err
 	}
-	return time.Duration(st.PositionMs) * time.Millisecond, updatedAt, nil
+	return time.Duration(st.PositionMs) * time.Millisecond, revision, nil
 }
 
 // sameEdition reports whether version is of the edition that saved, the

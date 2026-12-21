@@ -8,6 +8,7 @@ import { FormError } from "@/components/FormError";
 import { Icon } from "@/components/Icon";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Select } from "@/components/Select";
+import { ProgressChoice } from "@/features/player/ProgressChoice";
 import { useFailureText } from "@/features/player/useFailureText";
 import { formatClock, formatRuntime } from "@/i18n/format";
 import { SkipControls } from "./SkipControls";
@@ -68,6 +69,9 @@ export function NowPlaying({ book, isOpen, onClose }: Props) {
               <Trans>Stop listening</Trans>
             </Button>
           </div>
+          {state.progressConflict && (
+            <ProgressChoice progress={state.progressConflict} run={listening.run} close={listening.close} />
+          )}
           <div className="grid gap-8 md:grid-cols-2">
             <div className="flex flex-col items-center gap-4">
               <div className="w-full max-w-72">

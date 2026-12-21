@@ -10,7 +10,7 @@ type Shown = {
   visible: boolean;
   live: boolean;
   /** The button over the picture: Skip, or Up next's. */
-  overlay: "skip" | "upNext" | undefined;
+  overlay: "skip" | "upNext" | "progress" | undefined;
   stillWatching: boolean;
   /** A menu, the stream info or a dialog is open over the player and keeps focus. */
   menuOpen: boolean;

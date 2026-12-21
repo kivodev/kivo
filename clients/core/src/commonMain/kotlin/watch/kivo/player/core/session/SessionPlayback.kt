@@ -3,14 +3,27 @@ package watch.kivo.player.core.session
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import co.touchlab.skie.configuration.annotations.DefaultArgumentInterop
+import io.ktor.client.call.body
+import io.ktor.client.request.get
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import watch.kivo.player.api.apis.PlaysApi
 import watch.kivo.player.api.check
 import watch.kivo.player.api.models.FileSubtitleAdd
 import watch.kivo.player.api.models.PlayCreate
 import watch.kivo.player.api.models.PlayFallbackRequest
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayStop
-import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 import watch.kivo.player.api.models.PreviewManifest
 import watch.kivo.player.api.models.QualityRung
@@ -25,25 +38,14 @@ import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.PlaySource
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.PlayerStatus
-import watch.kivo.player.core.server.Invalidation
+import watch.kivo.player.core.player.ProgressConflict
+import watch.kivo.player.core.player.conflict
 import watch.kivo.player.core.quietly
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.server.Reachability
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.QualityOption
 import watch.kivo.player.core.settings.qualityMenu
-import io.ktor.client.call.body
-import io.ktor.client.request.get
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Playing on this device ([KivoSession.playback]): the video player and the
@@ -195,13 +197,49 @@ data class ScrubPreviews(val url: String, val manifest: PreviewManifest)
 
 /** The server's plays. */
 internal class ServerPlays(private val api: PlaysApi, private val reachability: Reachability) : PlaySource {
-    override suspend fun start(request: PlayCreate): PlayStarted = api.startPlay(request).result()
+    override val conflicts = kotlinx.coroutines.flow.MutableStateFlow<ProgressConflict?>(null)
+    private var current: PlayStarted? = null
+    private var starting: PlayCreate? = null
+    private var choice: Long? = null
 
-    override suspend fun heartbeat(id: String, heartbeat: PlayHeartbeat) = api.sendPlayHeartbeat(id, heartbeat).check()
+    override suspend fun start(request: PlayCreate): PlayStarted {
+        val previous = current?.takeIf { it.workId == request.workId && request.positionMs != null }
+        if (previous == null) {
+            conflicts.value = null
+            choice = null
+        }
+        starting = request
+        return api.startPlay(request, previous?.id).result().also {
+            if (starting === request) current = it
+        }
+    }
+
+    override suspend fun resolve(conflict: ProgressConflict, useSaved: Boolean) {
+        if (!useSaved || !conflict.finished) choice = conflict.revision
+        conflicts.value = null
+    }
+
+    override suspend fun heartbeat(id: String, heartbeat: PlayHeartbeat) {
+        if (current?.id != id) return
+        val revision = choice
+        try {
+            api.sendPlayHeartbeat(id, heartbeat, revision).check()
+            if (current?.id == id && choice == revision) choice = null
+        } catch (e: watch.kivo.player.api.ProblemException) {
+            val conflict = e.problem?.progress?.conflict() ?: throw e
+            if (current?.id != id || choice != revision) return
+            choice = null
+            if (conflicts.value != null || conflict.needsChoice(heartbeat.positionMs.toLong())) conflicts.value = conflict
+            else if (heartbeat.state == "playing") choice = conflict.revision
+        }
+    }
 
     override suspend fun reconnect(id: String, heartbeat: PlayHeartbeat) = reachability.untilAnswered { heartbeat(id, heartbeat) }
 
     override suspend fun stop(id: String, stop: PlayStop) = api.stopPlay(id, stop).check()
 
-    override suspend fun fallback(id: String, request: PlayFallbackRequest): PlayStarted = api.retryPlayWithTranscoding(id, request).result()
+    override suspend fun fallback(id: String, request: PlayFallbackRequest): PlayStarted =
+        api.retryPlayWithTranscoding(id, request).result().also {
+            if (current?.id == id) current = it
+        }
 }

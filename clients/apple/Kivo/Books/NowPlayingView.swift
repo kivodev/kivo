@@ -20,6 +20,11 @@ struct NowPlayingView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     header
+                    if let conflict = book.progressConflict {
+                        ProgressBanner(conflict: conflict, resolve: book.resolveProgress)
+                            .padding(.horizontal, -12)
+                            .padding(.top, 8)
+                    }
                     Spacer(minLength: KivoTokens.spacing * 2)
                     if geometry.size.height > 480 {
                         BookCover(work: book.work, size: coverSize(geometry.size), radius: 12)
@@ -61,7 +66,7 @@ struct NowPlayingView: View {
     }
 
     private func coverSize(_ size: CGSize) -> CGFloat {
-        max(160, min(size.width - 56, size.height * 0.4))
+        max(160, min(size.width - 56, size.height * 0.4 - (book.progressConflict == nil ? 0 : 76)))
     }
 
     private var header: some View {

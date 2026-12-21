@@ -95,12 +95,16 @@ struct PlayerMenus: Equatable {
 /// with Hide or Watch credits; nothing between them.
 enum PlayerAction: Equatable {
     case none
+    case progress(String)
     case skip(String)
     case upNext(atCredits: Bool)
 
     @MainActor
     init(_ playback: VideoPlayback) {
-        if playback.upNext.shows, playback.next != nil {
+        if let conflict = playback.state?.progressConflict {
+            let time = Display.app.clock(ms: conflict.positionMs)
+            self = .progress(conflict.finished ? String(localized: "Keep finished") : String(localized: "Jump to \(time)"))
+        } else if playback.upNext.shows, playback.next != nil {
             self = .upNext(atCredits: playback.upNext.atCredits)
         } else if let marker = playback.marker {
             self = .skip(skipLabel(marker))
@@ -325,6 +329,11 @@ struct SystemPlayer: UIViewControllerRepresentable {
                 switch action {
                 case .none:
                     controller.contextualActions = []
+                case let .progress(label):
+                    controller.contextualActions = [
+                        UIAction(title: String(localized: "Keep watching here")) { _ in playback.player?.resolveProgress(useSaved: false) },
+                        UIAction(title: label) { _ in playback.player?.resolveProgress(useSaved: true) },
+                    ]
                 case let .skip(label):
                     controller.contextualActions = [UIAction(title: label) { _ in playback.skipPastMarker() }]
                 case let .upNext(atCredits):

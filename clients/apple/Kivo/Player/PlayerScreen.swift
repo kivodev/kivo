@@ -113,6 +113,14 @@ struct PlayerScreen: View {
                 }
                 status(controlsShown: controlsShown)
             }
+            .overlay(alignment: .top) {
+                if let conflict = model.state?.progressConflict {
+                    ProgressBanner(conflict: conflict) { model.playback.player?.resolveProgress(useSaved: $0) }
+                        .padding(.horizontal, 16)
+                        .padding(.top, controlsShown && !pad ? 64 : 12)
+                        .preferredColorScheme(.dark)
+                }
+            }
             .toolbar {
                 if pad, controlsShown {
                     PlayerTopBar(model: model, titleWidth: titleWidth, close: { dismiss() })

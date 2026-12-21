@@ -26,6 +26,7 @@ package watch.kivo.player.api.models
 import watch.kivo.player.api.models.ActivePlaySummary
 import watch.kivo.player.api.models.CapabilityMismatch
 import watch.kivo.player.api.models.FieldError
+import watch.kivo.player.api.models.WorkUserState
 
 import kotlinx.serialization.*
 import kotlinx.serialization.descriptors.*
@@ -45,6 +46,7 @@ import kotlinx.serialization.encoding.*
  * @param mismatch For `fileUnplayable`, the capability the file failed.
  * @param retryAfterSeconds For `throttled` and `rateLimited`, the `Retry-After` header's value.
  * @param errors For `invalidRequest`, what's wrong with which field.
+ * @param progress Current saved progress for a progressConflict.
  * @param plays For `streamLimit`, the user's plays, to show what is playing where.
  * @param message For `playEnded`, the admin's words to the viewer, when they gave any.
  * @param resetsAt For `quotaUsed`, when the quota resets, when the provider said.
@@ -83,6 +85,9 @@ data class Problem (
 
     /* For `invalidRequest`, what's wrong with which field. */
     @SerialName(value = "errors") val errors: kotlin.collections.List<FieldError>? = null,
+
+    /* Current saved progress for a progressConflict. */
+    @SerialName(value = "progress") val progress: WorkUserState? = null,
 
     /* For `streamLimit`, the user's plays, to show what is playing where. */
     @SerialName(value = "plays") val plays: kotlin.collections.List<ActivePlaySummary>? = null,

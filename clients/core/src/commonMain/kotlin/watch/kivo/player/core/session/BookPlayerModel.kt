@@ -188,6 +188,10 @@ class BookPlayerModel internal constructor(
         controller?.pause()
     }
 
+    fun resolveProgress(useSaved: Boolean) {
+        controller?.resolveProgress(useSaved, ::stop)
+    }
+
     fun skipBack() = move { at, _ -> at - SKIP_BACK_MS }
 
     fun skipForward() = move { at, _ -> at + SKIP_FORWARD_MS }

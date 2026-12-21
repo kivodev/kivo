@@ -135,7 +135,11 @@ struct MiniPlayerBar: ViewModifier {
 
     func body(content: Content) -> some View {
         if #available(iOS 26.1, *) {
-            content
+            content.safeAreaInset(edge: .bottom) {
+                if !server.cast.active, let conflict = book.progressConflict {
+                    ProgressBanner(conflict: conflict, resolve: book.resolveProgress).padding(.horizontal, 12)
+                }
+            }
         } else {
             content.safeAreaInset(edge: .bottom, spacing: 0) {
                 if server.cast.active {
@@ -145,6 +149,9 @@ struct MiniPlayerBar: ViewModifier {
                         .overlay(alignment: .bottom) { Divider() }
                 } else if book.loaded {
                     VStack(spacing: 0) {
+                        if let conflict = book.progressConflict {
+                            ProgressBanner(conflict: conflict, resolve: book.resolveProgress)
+                        }
                         GeometryReader { geometry in
                             palette.accent
                                 .frame(width: geometry.size.width * book.fraction)

@@ -86,6 +86,8 @@ class PlayerViewModel(
 
     fun handOff(cast: CastRemote): Boolean = cast.handOff(video)
 
+    fun resolveProgress(useSaved: Boolean) = video.resolveProgress(useSaved)
+
     fun togglePlay() {
         video.userActivity()
         video.togglePlay()

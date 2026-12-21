@@ -1,6 +1,6 @@
 import { retryPlayWithTranscoding, sendPlayHeartbeat, startPlay, stopPlay, subtitlesOff } from "@/api/playback";
 import { isProblem } from "@/api/problem";
-import type { PlayCreate, PlayHeartbeat, PlayStarted, PlayTrack, QualityRequest } from "@/api/schemas";
+import type { PlayCreate, PlayHeartbeat, PlayStarted, PlayTrack, QualityRequest, WorkUserState } from "@/api/schemas";
 import { isTv } from "@/tv/flag";
 import { lastBandwidth, measureBandwidth, withBandwidth } from "./bandwidth";
 import { capabilityReport } from "./capabilities";
@@ -66,6 +66,7 @@ export class PlayerController {
   #engine: Engine | undefined;
   /** Bumped by every start, fallback and teardown, so late answers to earlier ones are dropped. */
   #generation = 0;
+  #choice: number | undefined;
   #timer: ReturnType<typeof setInterval> | undefined;
   #bandwidthAbort: AbortController | undefined;
   #ready = false;
@@ -86,7 +87,7 @@ export class PlayerController {
   /** Whether the play starting should stay paused when ready, as one paused before a suspend does. */
   #startPaused = false;
   /** Whether suspend() stopped the play, and whether it was paused then. */
-  #suspended: { paused: boolean } | undefined;
+  #suspended: { paused: boolean; id: string } | undefined;
 
   constructor(
     media: HTMLMediaElement,
@@ -144,10 +145,15 @@ export class PlayerController {
   /** Starts a play, ending the current one first. A play started paused loads and waits. */
   async play(
     request: PlayRequest,
-    { paused = false, saveForSeries }: { paused?: boolean; saveForSeries?: string[] } = {},
+    {
+      paused = false,
+      saveForSeries,
+      continuationOf,
+    }: { continuationOf?: string; paused?: boolean; saveForSeries?: string[] } = {},
   ): Promise<void> {
     this.#suspended = undefined;
     const generation = this.#end();
+    this.#choice = undefined;
     this.#request = request;
     this.#startPaused = paused;
     this.#fallbacks = 0;
@@ -182,7 +188,7 @@ export class PlayerController {
         positionMs: request.positionMs === undefined ? undefined : Math.round(request.positionMs),
         dialogueBoost: request.dialogueBoost,
       };
-      const play = await startPlay(body);
+      const play = await (continuationOf ? startPlay(body, continuationOf) : startPlay(body));
       if (generation !== this.#generation) {
         // Superseded while starting, as StrictMode's double effects do in development.
         stopPlay(play.id, play.startMs).catch(() => {});
@@ -202,7 +208,7 @@ export class PlayerController {
     if (!this.#request) return Promise.resolve();
     return this.play(
       { ...this.#request, ...changes, positionMs: changes.positionMs ?? this.positionMs() },
-      { saveForSeries },
+      { saveForSeries, continuationOf: this.#play?.id },
     );
   }
 
@@ -366,7 +372,7 @@ export class PlayerController {
    */
   #suspend(): void {
     if (!this.#play) return;
-    this.#suspended = { paused: this.#engine?.paused() ?? true };
+    this.#suspended = { id: this.#play.id, paused: this.#engine?.paused() ?? true };
     this.#engine?.pause();
     this.#stopOnExit();
   }
@@ -378,7 +384,7 @@ export class PlayerController {
     if (!suspended || !this.#request || this.#play) return;
     void this.play(
       { ...this.#request, positionMs: this.positionMs() },
-      { paused: suspended.paused, saveForSeries: [] },
+      { paused: suspended.paused, continuationOf: suspended.id, saveForSeries: [] },
     );
   }
 
@@ -463,6 +469,7 @@ export class PlayerController {
         this.resume();
       }
     };
+    let wasPaused = false;
     const engine = await attachEngine(this.#media, play, {
       onReady: () => {
         if (!current()) return;
@@ -471,10 +478,14 @@ export class PlayerController {
         startWhenReady();
       },
       onPlay: () => {
-        if (current()) this.#dispatch({ type: "play" });
+        if (!current()) return;
+        this.#dispatch({ type: "play" });
+        if (wasPaused) this.#beat("playing");
+        wasPaused = false;
       },
       onPause: () => {
         if (!current()) return;
+        wasPaused = true;
         this.#dispatch({ type: "pause" });
         this.#beat("paused");
       },
@@ -556,7 +567,7 @@ export class PlayerController {
     try {
       if (failure.code === "networkError") {
         this.#dispatch({ type: "waiting" });
-        await sendPlayHeartbeat(play.id, { positionMs, state: paused ? "paused" : "buffering" });
+        await this.#report(play.id, { positionMs, state: paused ? "paused" : "buffering" });
         if (generation !== this.#generation) return;
         if (this.#reconnecting || failure.networkRetriesExhausted) {
           return this.#endFailed(failure, positionMs, "network");
@@ -594,7 +605,36 @@ export class PlayerController {
   #restartExpired(play: PlayStarted, positionMs: number, paused: boolean): void {
     this.#play = undefined;
     if (this.#request) {
-      void this.play({ ...this.#request, versionId: play.versionId, positionMs }, { paused, saveForSeries: [] });
+      void this.play(
+        { ...this.#request, versionId: play.versionId, positionMs },
+        { paused, continuationOf: play.id, saveForSeries: [] },
+      );
+    }
+  }
+
+  resolveProgress(progress: WorkUserState, jump: boolean): void {
+    this.#choice = progress.progressRevision;
+    this.#dispatch({ type: "progressConflict" });
+    if (jump) this.seek(progress.positionMs ?? 0);
+    else this.#beat();
+  }
+
+  async #report(id: string, body: PlayHeartbeat): Promise<void> {
+    const revision = this.#choice;
+    const generation = this.#generation;
+    try {
+      if (revision === undefined) await sendPlayHeartbeat(id, body);
+      else await sendPlayHeartbeat(id, body, revision);
+      if (generation === this.#generation && this.#choice === revision) this.#choice = undefined;
+    } catch (error) {
+      if (!isProblem(error) || !error.progress) throw error;
+      if (generation !== this.#generation || revision !== this.#choice) return;
+      this.#choice = undefined;
+      const progress = error.progress;
+      const position = progress.positionMs ?? 0;
+      if ((progress.played && position === 0) || Math.abs(position - body.positionMs) > 60_000) {
+        this.#dispatch({ type: "progressConflict", progress });
+      } else if (body.state === "playing") this.#choice = progress.progressRevision;
     }
   }
 
@@ -611,7 +651,7 @@ export class PlayerController {
       ...extra,
     };
     const generation = this.#generation;
-    sendPlayHeartbeat(play.id, body).catch((error: unknown) => {
+    this.#report(play.id, body).catch((error: unknown) => {
       // An unknown play means the server restarted, so start again at the saved position.
       if (isGone(error) && generation === this.#generation) {
         this.#restartExpired(play, body.positionMs, body.state === "paused");

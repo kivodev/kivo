@@ -189,6 +189,31 @@ class PlayControllerTest {
     }
 
     @Test
+    fun resumingAPausedPlayerOffersTheNewPositionBeforeItCanSave() = runTest {
+        val h = Harness(this)
+        h.answerStarts(play("s1"))
+        h.acceptBeats("s1")
+        h.controller.play(PlayRequest("w1"))
+        runCurrent()
+        h.engine.current.onReady()
+        h.engine.positionMs = 60_000
+        h.engine.pause()
+        runCurrent()
+        h.server.on("PATCH", "$START/s1") {
+            problem(HttpStatusCode.Conflict, "progressConflict", ""","progress":{"played":false,"positionMs":600000,"progressRevision":2}""")
+        }
+        h.controller.resume()
+        runCurrent()
+        assertEquals(600_000L, h.controller.state.value.progressConflict?.positionMs)
+        assertEquals(60_000L, h.engine.positionMs)
+        h.acceptBeats("s1")
+        h.controller.resolveProgress(false) { error("not finished") }
+        runCurrent()
+        assertNull(h.controller.state.value.progressConflict)
+        assertTrue(h.server.to("PATCH", "$START/s1").last().query.contains("baseRevision=2"))
+    }
+
+    @Test
     fun lateAnswersAreDropped() = runTest {
         val h = Harness(this)
         val firstAnswer = CompletableDeferred<Unit>()

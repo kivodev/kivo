@@ -227,6 +227,18 @@ internal class PlayController(
 
     fun skip(deltaMs: Long) = seek(positionMs() + deltaMs)
 
+    fun resolveProgress(useSaved: Boolean, onFinished: () -> Unit) {
+        val conflict = state.value.progressConflict ?: return
+        val play = current ?: return
+        scope.launch {
+            plays.resolve(conflict, useSaved)
+            if (current !== play) return@launch
+            if (useSaved && conflict.finished) onFinished()
+            else if (useSaved) seek(conflict.positionMs)
+            else beat()
+        }
+    }
+
     fun togglePlay() = if (engine.paused) resume() else pause()
 
     fun resume() {
@@ -326,6 +338,13 @@ internal class PlayController(
         loaded = true
         showTracks(play)
         heartbeat = scope.launch {
+            launch {
+                plays.conflicts.collect { conflict ->
+                    if (generation == this@PlayController.generation) {
+                        mutableState.value = state.value.copy(progressConflict = conflict)
+                    }
+                }
+            }
             while (true) {
                 delay(HEARTBEAT_INTERVAL)
                 beat()
@@ -351,6 +370,7 @@ internal class PlayController(
     /** The engine's reports for the load of [generation], dropped once it's past. */
     private fun events(generation: Int) = object : PlayerEngine.Events {
         private val latest get() = generation == this@PlayController.generation
+        private var wasPaused = false
 
         override fun onReady() {
             if (!latest) return
@@ -360,11 +380,15 @@ internal class PlayController(
         }
 
         override fun onPlay() {
-            if (latest) dispatch(PlayerAction.Play)
+            if (!latest) return
+            dispatch(PlayerAction.Play)
+            if (wasPaused) beat("playing")
+            wasPaused = false
         }
 
         override fun onPause() {
             if (!latest) return
+            wasPaused = true
             dispatch(PlayerAction.Pause)
             beat("paused")
         }

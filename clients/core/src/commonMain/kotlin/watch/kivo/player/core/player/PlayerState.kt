@@ -15,6 +15,7 @@ data class PlayerState(
     /** On the version's timeline. While seeking, the target. */
     val positionMs: Long = 0,
     val ended: Boolean = false,
+    val progressConflict: ProgressConflict? = null,
     val failure: PlayerFailure? = null,
     /** What the engine said when it failed, for diagnostics. */
     val detail: String? = null,

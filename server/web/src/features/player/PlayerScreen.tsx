@@ -26,6 +26,7 @@ import { PlaybackSettingsMenu } from "./PlaybackSettingsMenu";
 import { PlayerError } from "./PlayerError";
 import { LoadingSpinner, PictureButtons, TopBar, WindowButtons } from "./PlayerOverlays";
 import { PlayerVideo } from "./PlayerVideo";
+import { ProgressChoice } from "./ProgressChoice";
 import { ScrubBar } from "./ScrubBar";
 import { StreamInfo } from "./StreamInfo";
 import { SubtitleSearch } from "./SubtitleSearch";
@@ -131,7 +132,8 @@ export function PlayerScreen({ autoplayRun, onAutoplayRun }: Props) {
     run((c) => c.seek(m.endMs));
   };
   // The button over the picture. A remote focuses it while the controls are hidden.
-  const overlay = upNext.shows ? "upNext" : marker ? "skip" : undefined;
+  const conflict = !upNext.stillWatching && state.progressConflict;
+  const overlay = conflict ? "progress" : upNext.shows ? "upNext" : marker ? "skip" : undefined;
 
   // Anything that hides the controls, opens a menu over them or takes the media from live cancels a pending scrub.
   const cancelScrub = useEffectEvent(scrubbing.cancel);
@@ -455,17 +457,25 @@ export function PlayerScreen({ autoplayRun, onAutoplayRun }: Props) {
         </div>
       </div>
 
-      <PictureButtons
-        overlayRef={overlayRef}
-        upNext={
-          upNext.card && nextId ? { nextId, card: upNext.card, onPlay: upNext.playNow, onHide: upNext.hide } : undefined
-        }
-        marker={marker}
-        onSkip={(m) => {
-          reveal();
-          skipPast(m);
-        }}
-      />
+      {conflict ? (
+        <div ref={overlayRef} className="absolute inset-x-4 top-20 z-20 flex justify-center tv:justify-end">
+          <ProgressChoice progress={conflict} run={run} close={exit} />
+        </div>
+      ) : (
+        <PictureButtons
+          overlayRef={overlayRef}
+          upNext={
+            upNext.card && nextId
+              ? { nextId, card: upNext.card, onPlay: upNext.playNow, onHide: upNext.hide }
+              : undefined
+          }
+          marker={marker}
+          onSkip={(m) => {
+            reveal();
+            skipPast(m);
+          }}
+        />
+      )}
 
       {version?.parts[0] && (
         <SubtitleSearch

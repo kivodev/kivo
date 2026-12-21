@@ -88,7 +88,7 @@
           "Position": 2400000000000,
           "Version": "version:movie:Dune",
           "LastPlayed": "<time>",
-          "ProgressUpdatedAt": "<time>"
+          "ProgressRevision": 1
         },
         "Book": null,
         "Library": "library:Movies",
@@ -472,7 +472,7 @@
         "Position": 0,
         "Version": "version:Bluey 1x01-02",
         "LastPlayed": "<time>",
-        "ProgressUpdatedAt": "<time>"
+        "ProgressRevision": 1
       },
       "Book": null,
       "Library": "library:Shows",
@@ -557,7 +557,7 @@
         "Position": 0,
         "Version": "version:episode:The Expanse 1x01",
         "LastPlayed": "<time>",
-        "ProgressUpdatedAt": "<time>"
+        "ProgressRevision": 1
       },
       "Book": null,
       "Library": "library:Shows",
@@ -599,7 +599,7 @@
         "Position": 600000000000,
         "Version": "version:episode:The Expanse 1x02",
         "LastPlayed": "<time>",
-        "ProgressUpdatedAt": "<time>"
+        "ProgressRevision": 1
       },
       "Book": null,
       "Library": "library:Shows",
@@ -896,7 +896,7 @@
         "Position": 0,
         "Version": "version:Bluey 1x01-02",
         "LastPlayed": "<time>",
-        "ProgressUpdatedAt": "<time>"
+        "ProgressRevision": 1
       },
       "Book": null,
       "Library": "library:Shows",
@@ -1107,7 +1107,7 @@
         "Position": 2400000000000,
         "Version": "version:movie:Dune",
         "LastPlayed": "<time>",
-        "ProgressUpdatedAt": "<time>"
+        "ProgressRevision": 1
       },
       "Book": null,
       "Library": "library:Movies",
@@ -1550,7 +1550,7 @@
         "Position": 600000000000,
         "Version": "version:episode:The Expanse 1x02",
         "LastPlayed": "<time>",
-        "ProgressUpdatedAt": "<time>"
+        "ProgressRevision": 1
       },
       "Book": null,
       "Library": "library:Shows",
@@ -1654,7 +1654,7 @@
             "Position": 600000000000,
             "Version": "version:episode:The Expanse 1x02",
             "LastPlayed": "<time>",
-            "ProgressUpdatedAt": "<time>"
+            "ProgressRevision": 1
           },
           "Book": null,
           "Library": "library:Shows",
@@ -1699,7 +1699,7 @@
             "Position": 2400000000000,
             "Version": "version:movie:Dune",
             "LastPlayed": "<time>",
-            "ProgressUpdatedAt": "<time>"
+            "ProgressRevision": 1
           },
           "Book": null,
           "Library": "library:Movies",
@@ -2038,7 +2038,7 @@
             "Position": 2400000000000,
             "Version": "version:movie:Dune",
             "LastPlayed": "<time>",
-            "ProgressUpdatedAt": "<time>"
+            "ProgressRevision": 1
           },
           "Book": null,
           "Library": "library:Movies",
@@ -2251,7 +2251,7 @@
           "Position": 2400000000000,
           "Version": "version:movie:Dune",
           "LastPlayed": "<time>",
-          "ProgressUpdatedAt": "<time>"
+          "ProgressRevision": 1
         },
         "Book": null,
         "Library": "library:Movies",
@@ -2585,7 +2585,7 @@
           "Position": 2400000000000,
           "Version": "version:movie:Dune",
           "LastPlayed": "<time>",
-          "ProgressUpdatedAt": "<time>"
+          "ProgressRevision": 1
         },
         "Book": null,
         "Library": "library:Movies",

@@ -1,10 +1,25 @@
 package watch.kivo.player.core.session
 
+import kotlin.time.Duration
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import watch.kivo.player.api.models.PlayCreate
 import watch.kivo.player.api.models.PlayFallbackRequest
+import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.api.models.PlayStop
-import watch.kivo.player.api.models.PlayHeartbeat
 import watch.kivo.player.api.models.QualityRung
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.WorkDetail
@@ -22,23 +37,10 @@ import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.PlayerState
 import watch.kivo.player.core.player.PlayerUi
 import watch.kivo.player.core.player.PlayerUiRules
+import watch.kivo.player.core.player.ProgressConflict
 import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.Quality
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
-import kotlin.time.Duration
 
 /**
  * The video player ([SessionPlayback.videoPlayer]) of one work: the core's
@@ -237,6 +239,10 @@ class VideoPlayer internal constructor(
     fun positionMs(): Long = controller.positionMs()
 
     /** Plays, or pauses while playing. */
+    fun resolveProgress(useSaved: Boolean) {
+        controller.resolveProgress(useSaved) { change { it.copy(exit = PlayerExit.Back) } }
+    }
+
     fun togglePlay() = controller.togglePlay()
 
     fun pause() = controller.pause()
@@ -392,6 +398,10 @@ sealed interface PlayerExit {
 
 /** A download's plays, once [opened]. */
 private class DownloadPlays(private val opened: CompletableDeferred<OfflinePlay>) : PlaySource {
+    override val conflicts = kotlinx.coroutines.flow.flow { emitAll(opened.await().plays.conflicts) }
+
+    override suspend fun resolve(conflict: ProgressConflict, useSaved: Boolean) = opened.await().plays.resolve(conflict, useSaved)
+
     override suspend fun start(request: PlayCreate): PlayStarted = opened.await().plays.start(request)
 
     override suspend fun heartbeat(id: String, heartbeat: PlayHeartbeat) = opened.await().plays.heartbeat(id, heartbeat)

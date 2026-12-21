@@ -589,4 +589,9 @@
     <string name="mobile_move_up">Move up</string>
     <string name="mobile_move_down">Move down</string>
     <string name="mobile_see_all">See all</string>
+    <string name="progress_continue">Continue from %1$s?</string>
+    <string name="progress_finished">Already finished</string>
+    <string name="progress_jump">Jump</string>
+    <string name="progress_keep_finished">Keep finished</string>
+    <string name="progress_keep">Keep here</string>
 </resources>

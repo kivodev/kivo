@@ -31,4 +31,5 @@ type UserState struct {
 	UpdatedAt         int64
 	VersionID         id.ID
 	ContinueRemovedAt sql.NullInt64
+	ProgressRevision  int64
 }

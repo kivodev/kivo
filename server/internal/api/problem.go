@@ -16,6 +16,7 @@ import (
 	"github.com/mmcdole/kivo/internal/metadata"
 	"github.com/mmcdole/kivo/internal/playback"
 	"github.com/mmcdole/kivo/internal/subtitles"
+	"github.com/mmcdole/kivo/internal/userstate"
 )
 
 // statusClientClosed is nginx's status for a request whose client hung up
@@ -46,6 +47,7 @@ type problem struct {
 	reason     string
 	mismatch   *gen.CapabilityMismatch
 	plays      []gen.ActivePlaySummary
+	progress   *gen.WorkUserState
 	message    string    // an admin's words to a stopped play's viewer
 	resetsAt   time.Time // when a used-up quota resets
 }
@@ -75,7 +77,12 @@ func problemFor(err error) (problem, bool) {
 		f, ok = metadata.ErrUnavailable, true
 	}
 	if ok {
-		return faultProblem(err, f)
+		p, known := faultProblem(err, f)
+		if c, ok := errors.AsType[*userstate.Conflict](err); ok {
+			state := progressSnapshot(c.Snapshot)
+			p.progress = &state
+		}
+		return p, known
 	}
 	return problem{status: http.StatusInternalServerError, code: codeInternal}, false
 }
@@ -181,6 +188,7 @@ func (s *Server) document(r *http.Request, p problem) gen.Problem {
 		doc.Reason = optAs[gen.RefusalReason](p.reason)
 	}
 	doc.Mismatch = p.mismatch
+	doc.Progress = p.progress
 	if len(p.plays) > 0 {
 		doc.Plays = &p.plays
 	}

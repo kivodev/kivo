@@ -32,6 +32,7 @@ final class BookPlayer {
     private(set) var chapterIndex: Int32?
     /// "Chapter 12 · 4 hr 21 min left", or why it isn't playing.
     private(set) var miniLine: String?
+    private(set) var progressConflict: ProgressConflict?
     /// How far through the book, to a thousandth.
     private(set) var fraction: Double = 0
     private(set) var hasNext = false
@@ -85,6 +86,8 @@ final class BookPlayer {
         model.play(workId: workId, positionMs: positionMs.map { KotlinLong(value: $0) })
     }
 
+    func resolveProgress(_ useSaved: Bool) { model.resolveProgress(useSaved: useSaved) }
+
     func togglePlay() { model.togglePlay() }
 
     func skipBack() { model.skipBack() }
@@ -131,6 +134,7 @@ final class BookPlayer {
         let wasIdle = state.player.status == .idle
         state = next
         update(\.loaded, next.workId != nil)
+        update(\.progressConflict, next.player.progressConflict)
         update(\.work, next.work)
         update(\.playing, next.playing)
         update(\.loading, next.player.status == .loading && next.failure == nil)

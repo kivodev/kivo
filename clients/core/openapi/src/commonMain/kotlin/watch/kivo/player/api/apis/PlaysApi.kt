@@ -98,15 +98,17 @@ open class PlaysApi : ApiClient {
      * Report playback position and state every 10 seconds and on pause, seek or end. Include the download rate when measured. Send track IDs when switching during playback. Only include &#x60;saveForSeries&#x60; on the heartbeat reporting an explicit choice to remember for a series. Each one also keeps the play alive; a play with no heartbeat or media request for 2 minutes expires. Only the play&#39;s owner may send it. An unknown or expired play is &#x60;404&#x60;; the client starts a new one at its saved position. A play an admin stopped is &#x60;410&#x60; with code &#x60;playEnded&#x60; and the admin&#39;s &#x60;message&#x60;, for a while after; the client stops. 
      * @param id 
      * @param playHeartbeat 
+     * @param baseRevision Only when resolving a progress conflict, the revision the viewer chose against. (optional)
      * @return void
      */
-    open suspend fun sendPlayHeartbeat(id: kotlin.String, playHeartbeat: PlayHeartbeat): HttpResponse<Unit> {
+    open suspend fun sendPlayHeartbeat(id: kotlin.String, playHeartbeat: PlayHeartbeat, baseRevision: kotlin.Long? = null): HttpResponse<Unit> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
         val localVariableBody = playHeartbeat
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
+        baseRevision?.apply { localVariableQuery["baseRevision"] = listOf("$baseRevision") }
         val localVariableHeaders = mutableMapOf<String, String>()
 
         val localVariableConfig = RequestConfig<kotlin.Any?>(
@@ -130,16 +132,18 @@ open class PlaysApi : ApiClient {
      * Start play
      * Plays the version given, or the default one (&#x60;PlayCreate&#x60;), and decides each track from the capabilities in the request; nothing is stored per client. The play shows which client it&#39;s on by the caller&#39;s session&#39;s or API key&#39;s name. Over the user&#39;s stream limit: &#x60;409&#x60; with code &#x60;streamLimit&#x60; and the user&#39;s plays in &#x60;plays&#x60;. When the server&#39;s video transcodes are all in use or its transcode disk is full: &#x60;503&#x60; with code &#x60;transcodeBusy&#x60; and a &#x60;reason&#x60; (&#x60;transcodeLimit&#x60;, &#x60;storageFull&#x60;); try again later. When nothing this client can play can be made: &#x60;409&#x60; with code &#x60;notPlayable&#x60; and a &#x60;reason&#x60;. 
      * @param playCreate 
+     * @param continuationOf Previous play replaced after expiry or a playback change. (optional)
      * @return PlayStarted
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun startPlay(playCreate: PlayCreate): HttpResponse<PlayStarted> {
+    open suspend fun startPlay(playCreate: PlayCreate, continuationOf: kotlin.String? = null): HttpResponse<PlayStarted> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
         val localVariableBody = playCreate
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
+        continuationOf?.apply { localVariableQuery["continuationOf"] = listOf("$continuationOf") }
         val localVariableHeaders = mutableMapOf<String, String>()
 
         val localVariableConfig = RequestConfig<kotlin.Any?>(

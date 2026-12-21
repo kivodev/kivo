@@ -959,6 +959,7 @@ const (
 	ProblemCodeNotStoppable        ProblemCode = "notStoppable"
 	ProblemCodeOwnUser             ProblemCode = "ownUser"
 	ProblemCodePlayEnded           ProblemCode = "playEnded"
+	ProblemCodeProgressConflict    ProblemCode = "progressConflict"
 	ProblemCodeProviderUnavailable ProblemCode = "providerUnavailable"
 	ProblemCodeQuotaUsed           ProblemCode = "quotaUsed"
 	ProblemCodeRangeNotSatisfiable ProblemCode = "rangeNotSatisfiable"
@@ -1015,6 +1016,8 @@ func (e ProblemCode) Valid() bool {
 	case ProblemCodeOwnUser:
 		return true
 	case ProblemCodePlayEnded:
+		return true
+	case ProblemCodeProgressConflict:
 		return true
 	case ProblemCodeProviderUnavailable:
 		return true
@@ -4152,6 +4155,9 @@ type Problem struct {
 	// Plays For `streamLimit`, the user's plays, to show what is playing where.
 	Plays *[]ActivePlaySummary `json:"plays,omitempty"`
 
+	// Progress Current saved progress for a progressConflict.
+	Progress *WorkUserState `json:"progress,omitempty"`
+
 	// Reason For `transcodeBusy` and `notPlayable`, why. For `transcodeBusy`:
 	// `transcodeLimit` or `storageFull`. For `notPlayable`: `noTracks`,
 	// `fileUnplayable`, `subtitleUnplayable`, `transcodeFailed`
@@ -5530,8 +5536,8 @@ type WorkUserState struct {
 	// PositionMs The resume position, when in progress.
 	PositionMs *int `json:"positionMs,omitempty"`
 
-	// ProgressUpdatedAt Identifies the last progress update, including manual changes to played status.
-	ProgressUpdatedAt *time.Time `json:"progressUpdatedAt,omitempty"`
+	// ProgressRevision Identifies the last progress update, including manual changes to played status.
+	ProgressRevision *int64 `json:"progressRevision,omitempty"`
 
 	// VersionID The version last played, which `positionMs` is on; it may be
 	// gone. Resume continues its edition, and a version of another
@@ -5751,6 +5757,18 @@ type ListPlaybackHistoryParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// StartPlayParams defines parameters for StartPlay.
+type StartPlayParams struct {
+	// ContinuationOf Previous play replaced after expiry or a playback change.
+	ContinuationOf *ID `form:"continuationOf,omitempty" json:"continuationOf,omitempty"`
+}
+
+// SendPlayHeartbeatParams defines parameters for SendPlayHeartbeat.
+type SendPlayHeartbeatParams struct {
+	// BaseRevision Only when resolving a progress conflict, the revision the viewer chose against.
+	BaseRevision *int64 `form:"baseRevision,omitempty" json:"baseRevision,omitempty"`
+}
+
 // SearchCatalogParams defines parameters for SearchCatalog.
 type SearchCatalogParams struct {
 	Q string `form:"q" json:"q"`
@@ -5838,8 +5856,11 @@ type ListMatchCandidatesParams struct {
 
 // ReportOfflineProgressParams defines parameters for ReportOfflineProgress.
 type ReportOfflineProgressParams struct {
-	// BaseUpdatedAt The progressUpdatedAt seen before offline play, or the Unix epoch if none.
-	BaseUpdatedAt *time.Time `form:"baseUpdatedAt,omitempty" json:"baseUpdatedAt,omitempty"`
+	// BaseRevision The progressRevision the player last synchronized, or zero if none.
+	BaseRevision *int64 `form:"baseRevision,omitempty" json:"baseRevision,omitempty"`
+
+	// PlayID A unique ID for this offline play. Reuse it for subsequent reports.
+	PlayID *ID `form:"playId,omitempty" json:"playId,omitempty"`
 }
 
 // CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
@@ -6352,10 +6373,10 @@ type ServerInterface interface {
 	ListActivePlays(w http.ResponseWriter, r *http.Request)
 	// StartPlay Start play
 	// (POST /api/v1/plays)
-	StartPlay(w http.ResponseWriter, r *http.Request)
+	StartPlay(w http.ResponseWriter, r *http.Request, params StartPlayParams)
 	// SendPlayHeartbeat Send play heartbeat
 	// (PATCH /api/v1/plays/{id})
-	SendPlayHeartbeat(w http.ResponseWriter, r *http.Request, id ID)
+	SendPlayHeartbeat(w http.ResponseWriter, r *http.Request, id ID, params SendPlayHeartbeatParams)
 	// RetryPlayWithTranscoding Retry play as transcode
 	// (POST /api/v1/plays/{id}/fallback)
 	RetryPlayWithTranscoding(w http.ResponseWriter, r *http.Request, id ID)
@@ -8349,8 +8370,27 @@ func (siw *ServerInterfaceWrapper) ListActivePlays(w http.ResponseWriter, r *htt
 // StartPlay operation middleware
 func (siw *ServerInterfaceWrapper) StartPlay(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params StartPlayParams
+
+	// ------------- Optional query parameter "continuationOf" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "continuationOf", r.URL.Query(), &params.ContinuationOf, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "continuationOf"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "continuationOf", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.StartPlay(w, r)
+		siw.Handler.StartPlay(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8375,8 +8415,24 @@ func (siw *ServerInterfaceWrapper) SendPlayHeartbeat(w http.ResponseWriter, r *h
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SendPlayHeartbeatParams
+
+	// ------------- Optional query parameter "baseRevision" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "baseRevision", r.URL.Query(), &params.BaseRevision, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "baseRevision"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "baseRevision", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.SendPlayHeartbeat(w, r, id)
+		siw.Handler.SendPlayHeartbeat(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9558,15 +9614,28 @@ func (siw *ServerInterfaceWrapper) ReportOfflineProgress(w http.ResponseWriter, 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ReportOfflineProgressParams
 
-	// ------------- Optional query parameter "baseUpdatedAt" -------------
+	// ------------- Optional query parameter "baseRevision" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "baseUpdatedAt", r.URL.Query(), &params.BaseUpdatedAt, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "baseRevision", r.URL.Query(), &params.BaseRevision, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "baseUpdatedAt"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "baseRevision"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "baseUpdatedAt", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "baseRevision", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "playId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "playId", r.URL.Query(), &params.PlayID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "playId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "playId", Err: err})
 		}
 		return
 	}
@@ -15532,7 +15601,8 @@ func (response ListActivePlaysdefaultApplicationProblemPlusJSONResponse) VisitLi
 }
 
 type StartPlayRequestObject struct {
-	Body *StartPlayJSONRequestBody
+	Params StartPlayParams
+	Body   *StartPlayJSONRequestBody
 }
 
 type StartPlayResponseObject interface {
@@ -15635,8 +15705,9 @@ func (response StartPlaydefaultApplicationProblemPlusJSONResponse) VisitStartPla
 }
 
 type SendPlayHeartbeatRequestObject struct {
-	ID   ID `json:"id"`
-	Body *SendPlayHeartbeatJSONRequestBody
+	ID     ID `json:"id"`
+	Params SendPlayHeartbeatParams
+	Body   *SendPlayHeartbeatJSONRequestBody
 }
 
 type SendPlayHeartbeatResponseObject interface {
@@ -15695,6 +15766,22 @@ func (response SendPlayHeartbeat404ApplicationProblemPlusJSONResponse) VisitSend
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendPlayHeartbeat409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SendPlayHeartbeat409ApplicationProblemPlusJSONResponse) VisitSendPlayHeartbeatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -19464,6 +19551,22 @@ func (response ReportOfflineProgress404ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ReportOfflineProgress409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReportOfflineProgress409ApplicationProblemPlusJSONResponse) VisitReportOfflineProgressResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReportOfflineProgressdefaultApplicationProblemPlusJSONResponse struct {
 	Body       Problem
 	StatusCode int
@@ -22231,8 +22334,10 @@ func (sh *strictHandler) ListActivePlays(w http.ResponseWriter, r *http.Request)
 }
 
 // StartPlay operation middleware
-func (sh *strictHandler) StartPlay(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) StartPlay(w http.ResponseWriter, r *http.Request, params StartPlayParams) {
 	var request StartPlayRequestObject
+
+	request.Params = params
 
 	var body StartPlayJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -22262,10 +22367,11 @@ func (sh *strictHandler) StartPlay(w http.ResponseWriter, r *http.Request) {
 }
 
 // SendPlayHeartbeat operation middleware
-func (sh *strictHandler) SendPlayHeartbeat(w http.ResponseWriter, r *http.Request, id ID) {
+func (sh *strictHandler) SendPlayHeartbeat(w http.ResponseWriter, r *http.Request, id ID, params SendPlayHeartbeatParams) {
 	var request SendPlayHeartbeatRequestObject
 
 	request.ID = id
+	request.Params = params
 
 	var body SendPlayHeartbeatJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

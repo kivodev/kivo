@@ -2439,7 +2439,7 @@ func TestPausedStreamCannotReplaceProgressFromAnotherPlayer(t *testing.T) {
 			if paused {
 				h.State = StatePaused
 			}
-			if err := f.svc.Heartbeat(ctx, f.Caller, play, h); err != nil {
+			if err := f.svc.Heartbeat(ctx, f.Caller, play, h); err != nil && !isProgressConflict(err) {
 				t.Fatal(err)
 			}
 		}
@@ -2475,14 +2475,105 @@ func TestStreamOpenedBeforeOfflineFinishSyncs(t *testing.T) {
 	m := f.Movie("Heat", "mp4", 1)
 	finishedAt := time.Now().Add(-time.Hour)
 	stream := f.mustStart(m.Work)
-	err := f.State.ReportOffline(ctx, f.Viewer, m.Work, userstate.Offline{Version: m.Version, Position: 120 * time.Minute, At: finishedAt})
+	_, err := f.State.ReportOffline(ctx, f.Viewer, m.Work, userstate.Offline{Version: m.Version, Position: 120 * time.Minute, At: finishedAt})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.svc.Heartbeat(ctx, f.Caller, stream.ID, Heartbeat{Position: 30 * time.Minute}); err != nil {
+	if err := f.svc.Heartbeat(ctx, f.Caller, stream.ID, Heartbeat{Position: 30 * time.Minute}); err != nil && !isProgressConflict(err) {
 		t.Fatal(err)
 	}
 	if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 0 {
 		t.Fatalf("stale stream reopened finished movie at %v, %v", pos, err)
 	}
+}
+
+func TestFallbackDoesNotRollBackNewerProgress(t *testing.T) {
+	f := newFixture(t, 0)
+	m := f.Movie("Heat", "mp4", 1)
+	beat := func(s Started, minutes int) {
+		time.Sleep(5 * time.Millisecond)
+		if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: time.Duration(minutes) * time.Minute, State: StatePlaying}); err != nil && !isProgressConflict(err) {
+			t.Fatal(err)
+		}
+	}
+	tablet := f.mustStart(m.Work)
+	beat(tablet, 10)
+	phone := f.mustStart(m.Work)
+	beat(phone, 44)
+	beat(tablet, 11)
+	if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 44*time.Minute {
+		t.Fatalf("before fallback: %v %v", pos, err)
+	}
+	next, err := f.svc.Fallback(ctx, f.Caller, f.Viewer, tablet.ID, FailReport{Position: 11 * time.Minute, Code: "mediaDecodeError"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	beat(next, 12)
+	if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 44*time.Minute {
+		t.Fatalf("after fallback: %v %v, want 44m", pos, err)
+	}
+}
+
+func TestUnchangedPauseDoesNotUndoRewind(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		pause := func(s Started, minutes int) {
+			time.Sleep(time.Second)
+			if err := f.svc.Heartbeat(ctx, f.Caller, s.ID, Heartbeat{Position: time.Duration(minutes) * time.Minute, State: StatePaused}); err != nil && !isProgressConflict(err) {
+				t.Fatal(err)
+			}
+		}
+		tablet := f.mustStart(m.Work)
+		pause(tablet, 44)
+		phone := f.mustStart(m.Work)
+		pause(phone, 10)
+		if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 10*time.Minute {
+			t.Fatalf("before: %v %v", pos, err)
+		}
+		pause(tablet, 44)
+		if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 10*time.Minute {
+			t.Fatalf("after unchanged pause: %v %v, want 10m", pos, err)
+		}
+	})
+}
+
+func isProgressConflict(err error) bool {
+	_, ok := errors.AsType[*userstate.Conflict](err)
+	return ok
+}
+
+func TestProgressChoiceIsCheckedAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		a, b := f.mustStart(m.Work), f.mustStart(m.Work)
+		beat := func(play Started, pos int, rev *int64) error {
+			time.Sleep(time.Second)
+			return f.svc.Heartbeat(ctx, f.Caller, play.ID, Heartbeat{Position: time.Duration(pos) * time.Minute, ResolveRevision: rev})
+		}
+		if err := beat(a, 44, nil); err != nil {
+			t.Fatal(err)
+		}
+		conflict, ok := errors.AsType[*userstate.Conflict](beat(b, 10, nil))
+		if !ok || conflict.PositionMs != (44*time.Minute).Milliseconds() {
+			t.Fatal(conflict)
+		}
+		if err := beat(a, 45, nil); err != nil {
+			t.Fatal(err)
+		}
+		newer, ok := errors.AsType[*userstate.Conflict](beat(b, 10, &conflict.Revision))
+		if !ok || newer.Revision == conflict.Revision {
+			t.Fatal(newer)
+		}
+		if err := beat(b, 10, &newer.Revision); err != nil {
+			t.Fatal(err)
+		}
+		if err := beat(b, 11, nil); err != nil {
+			t.Fatal(err)
+		}
+		if pos, _, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || pos != 11*time.Minute {
+			t.Fatalf("got %v %v", pos, err)
+		}
+	})
 }

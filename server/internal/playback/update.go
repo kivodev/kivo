@@ -36,8 +36,9 @@ const (
 
 // Heartbeat is a client's progress report.
 type Heartbeat struct {
-	Position time.Duration
-	State    PlayState
+	ResolveRevision *int64
+	Position        time.Duration
+	State           PlayState
 	// SeekToFirstFrame is how long the first frame took to show after a
 	// seek. It feeds the diagnostics and the seek-time metrics.
 	SeekToFirstFrame time.Duration
@@ -108,6 +109,7 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		s.deps.Planner.RememberSwitch(ctx, pl.Plan, pl.user, pick)
 	}
 	s.notify()
+	report.ResolveRevision = h.ResolveRevision
 	return s.deps.Userstate.Report(ctx, report)
 }
 
@@ -126,7 +128,7 @@ func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress,
 func (pl *play) progress(stopped bool) userstate.Progress {
 	return userstate.Progress{
 		Play: pl.id, User: pl.user, Version: pl.Version.ID, Position: pl.position, At: pl.pendingAt, Stopped: stopped,
-		Client: pl.client, Local: pl.local, BaseUpdatedAt: pl.baseUpdatedAt,
+		Client: pl.client, Local: pl.local, Work: pl.Work, BaseRevision: &pl.baseRevision,
 	}
 }
 
@@ -393,6 +395,7 @@ func (s *Service) reportFailure(ctx context.Context, pl *play, f FailReport, wan
 // version and the tracks showing now. The play has been detached and closed.
 func (pl *play) fallbackRequest(pos time.Duration) StartRequest {
 	r := pl.request
+	r.ContinuationOf = pl.id
 	r.Version, r.Position = pl.Version.ID, &pos
 	if !pl.audio.IsZero() {
 		audio := pl.audio

@@ -10,6 +10,7 @@ import watch.kivo.player.api.models.PlayTrack
 import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.downloads.db.Download
 import watch.kivo.player.core.player.PlaySource
+import watch.kivo.player.core.player.ProgressConflict
 import watch.kivo.player.core.player.PlayTracks
 import watch.kivo.player.core.player.SUBTITLES_OFF
 import watch.kivo.player.core.player.TrackShow
@@ -43,12 +44,24 @@ internal class OfflinePlay internal constructor(
     }
 
     private inner class Plays(private val play: PlayStarted) : PlaySource {
+        @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+        private val playId = kotlin.uuid.Uuid.random().toString()
         private var pausedAt: Int? = null
+        private var discarded = false
+        override val conflicts = downloads.outbox.conflicts(id)
+
+        override suspend fun resolve(conflict: ProgressConflict, useSaved: Boolean) {
+            pausedAt = null
+            baseRevision = conflict.revision
+            discarded = useSaved && conflict.finished
+            downloads.outbox.resolve(id, conflict, useSaved)
+        }
+
         // A late sync can change the stored position while this player continues locally.
-        private var baseUpdatedAt = work.userState?.progressUpdatedAt?.toEpochMilliseconds() ?: 0L
+        private var baseRevision = work.userState?.progressRevision ?: 0L
 
         private fun record(positionMs: Int) {
-            baseUpdatedAt = downloads.record(this@OfflinePlay.id, positionMs.toLong(), baseUpdatedAt)
+            if (!discarded) downloads.record(this@OfflinePlay.id, positionMs.toLong(), baseRevision, playId)
         }
 
         /**
@@ -77,7 +90,7 @@ internal class OfflinePlay internal constructor(
             if (paused && pausedAt == heartbeat.positionMs) return
             pausedAt = heartbeat.positionMs.takeIf { paused }
             record(heartbeat.positionMs)
-            if (paused) downloads.played()
+            downloads.played()
         }
 
         /** The files are here: there's no server to wait for. */

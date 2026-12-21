@@ -195,7 +195,7 @@ func letterStarts(letters []query.Letter) *[]gen.LetterStart {
 func userState(st query.Userstate) gen.WorkUserState {
 	return gen.WorkUserState{
 		Played: st.Played, PositionMs: opt(ms(st.Position)), VersionID: opt(st.Version), LastPlayedAt: optTime(st.LastPlayed),
-		ProgressUpdatedAt: optTime(st.ProgressUpdatedAt),
+		ProgressRevision: opt(st.ProgressRevision),
 	}
 }
 

@@ -1644,6 +1644,11 @@ msgstr "{n, plural, one {# book} other {# books}}"
 msgid "Continue Watching"
 msgstr "Continue Watching"
 
+#. placeholder {0}: formatClock(position)
+#: src/features/player/ProgressChoice.tsx
+msgid "Continue from {0}?"
+msgstr "Continue from {0}?"
+
 #: src/features/admin/NetworkSettingsScreen.tsx
 msgid "Leave empty to use private address ranges. Other addresses are remote."
 msgstr "Leave empty to use private address ranges. Other addresses are remote."
@@ -1669,6 +1674,10 @@ msgstr "newest first"
 #: src/features/player/PlaybackSettingsMenu.tsx
 msgid "Limited to {0} for this play"
 msgstr "Limited to {0} for this play"
+
+#: src/features/player/ProgressChoice.tsx
+msgid "Jump"
+msgstr "Jump"
 
 #: src/features/admin/ApiKeysScreen.tsx
 msgid "Create an API key"
@@ -2192,6 +2201,10 @@ msgstr "{admin} added {user}"
 #: src/features/lists/SmartListRules.tsx
 msgid "days"
 msgstr "days"
+
+#: src/features/player/ProgressChoice.tsx
+msgid "Already finished"
+msgstr "Already finished"
 
 #: src/features/player/StreamInfo.tsx
 msgid "File"
@@ -2904,6 +2917,10 @@ msgstr "Opening {0}…"
 msgid "{0} is a Kivo server that isn't set up yet. Set it up in a browser, then press Open."
 msgstr "{0} is a Kivo server that isn't set up yet. Set it up in a browser, then press Open."
 
+#: src/features/player/ProgressChoice.tsx
+msgid "Keep here"
+msgstr "Keep here"
+
 #: src/features/lists/smartLabels.ts
 msgid "{count, plural, one {# week} other {# weeks}}"
 msgstr "{count, plural, one {# week} other {# weeks}}"
@@ -3461,6 +3478,10 @@ msgstr "Open a folder first"
 #: src/features/player/StreamInfo.tsx
 msgid "Delivery"
 msgstr "Delivery"
+
+#: src/features/player/ProgressChoice.tsx
+msgid "Keep finished"
+msgstr "Keep finished"
 
 #: src/features/admin/ActivityList.tsx
 msgid "{name} added to {library}"

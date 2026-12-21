@@ -1305,7 +1305,7 @@ PATCH /api/v1/works/<id1>/user-state
 200
 {
   "played": true,
-  "progressUpdatedAt": "<time>"
+  "progressRevision": 1
 }
 
 
@@ -2993,7 +2993,7 @@ GET /api/v1/plays
         "title": "Heat",
         "userState": {
           "played": true,
-          "progressUpdatedAt": "<time>"
+          "progressRevision": 1
         },
         "year": 1996
       },
@@ -3077,7 +3077,7 @@ GET /api/v1/plays
         "title": "Heat",
         "userState": {
           "played": true,
-          "progressUpdatedAt": "<time>"
+          "progressRevision": 1
         },
         "year": 1996
       },
@@ -3212,7 +3212,7 @@ GET /api/v1/plays
         "title": "Heat",
         "userState": {
           "played": true,
-          "progressUpdatedAt": "<time>"
+          "progressRevision": 1
         },
         "year": 1996
       },
@@ -3340,7 +3340,7 @@ GET /api/v1/home
             "lastPlayedAt": "<time>",
             "played": true,
             "positionMs": 600000,
-            "progressUpdatedAt": "<time>",
+            "progressRevision": 2,
             "versionId": "<id15>"
           },
           "year": 1996
@@ -3451,7 +3451,7 @@ GET /api/v1/home
           "userState": {
             "lastPlayedAt": "<time>",
             "played": false,
-            "progressUpdatedAt": "<time>",
+            "progressRevision": 1,
             "versionId": "<id15>"
           },
           "year": 1996

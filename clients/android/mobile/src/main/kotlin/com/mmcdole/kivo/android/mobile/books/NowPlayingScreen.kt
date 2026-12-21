@@ -1,5 +1,6 @@
 package com.mmcdole.kivo.android.mobile.books
 
+import com.mmcdole.kivo.android.mobile.ui.ProgressBanner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -122,6 +123,7 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Header(onClose = nav::back, onGoToBook = state.work?.let { { nav.replaceNowPlaying(WorkRoute(it.id)) } }, onStop = model::stop)
+        state.progressConflict?.let { ProgressBanner(it, model::resolveProgress) }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight).coerceAtMost(360.dp)
             Artwork(state.work?.images?.poster, side, Modifier.size(side).clip(RoundedCornerShape(16.dp)))

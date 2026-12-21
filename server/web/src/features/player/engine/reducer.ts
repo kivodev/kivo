@@ -1,5 +1,5 @@
 import { subtitlesOff } from "@/api/playback";
-import type { ActivePlaySummary, CapabilityMismatch, PlayStarted } from "@/api/schemas";
+import type { ActivePlaySummary, CapabilityMismatch, PlayStarted, WorkUserState } from "@/api/schemas";
 import { playTrack } from "./playTrack";
 
 // The player's state is a small reducer over idle, loading, playing,
@@ -23,6 +23,7 @@ export type PlayerFailure =
   | { kind: "ended"; message?: string };
 
 export type PlayerState = {
+  progressConflict?: WorkUserState;
   status: PlayerStatus;
   play?: PlayStarted;
   paused: boolean;
@@ -39,6 +40,7 @@ export type PlayerState = {
 };
 
 export type PlayerAction =
+  | { type: "progressConflict"; progress?: WorkUserState }
   /** A play is being requested, in place of the one there is, if any. */
   | { type: "start" }
   /** The server answered with a play, from a start or a fallback, and its media loads. */
@@ -77,6 +79,8 @@ export function isLive(status: PlayerStatus): boolean {
 
 export function playerReducer(state: PlayerState, action: PlayerAction): PlayerState {
   switch (action.type) {
+    case "progressConflict":
+      return { ...state, progressConflict: action.progress };
     // A switch shows the play it replaces, menus and all, until the server answers.
     case "start":
       return {

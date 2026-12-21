@@ -138,6 +138,7 @@
     "playEnded": "Playback was stopped.",
     "transcodeBusy": "The server can't start another transcode right now. Try again shortly.",
     "transcodeFailed": "The server couldn't convert this video.",
+    "progressConflict": "Your playback position changed.",
     "notReady": "This isn't ready yet. Try again in a moment.",
     "rangeNotSatisfiable": "Part of this file couldn't be read. Try again.",
     "internal": "Something went wrong on the server."

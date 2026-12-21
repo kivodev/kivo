@@ -96,6 +96,22 @@ describe("PlayerController", () => {
     controller.dispose();
   });
 
+  it("offers the saved position and sends the chosen revision only after confirmation", async () => {
+    const progress = { played: false, positionMs: 240_000, progressRevision: 3 };
+    startPlay.mockResolvedValueOnce(play);
+    sendPlayHeartbeat.mockRejectedValueOnce({ status: 409, code: "progressConflict", progress });
+    const dispatch = vi.fn();
+    const controller = new PlayerController(document.createElement("video"), dispatch, vi.fn());
+    await controller.play({ workId: "w1" });
+    attachedEvents?.onReady();
+    attachedEvents?.onPause();
+    await vi.waitFor(() => expect(dispatch).toHaveBeenCalledWith({ type: "progressConflict", progress }));
+    expect(sendPlayHeartbeat).toHaveBeenCalledTimes(1);
+    controller.resolveProgress(progress, false);
+    expect(sendPlayHeartbeat).toHaveBeenLastCalledWith("p1", expect.objectContaining({ positionMs: 60_000 }), 3);
+    controller.dispose();
+  });
+
   it("restarts a missing play at the last position without changing delivery settings", async () => {
     startPlay.mockResolvedValueOnce(play).mockResolvedValueOnce({ ...play, id: "next" });
     sendPlayHeartbeat.mockRejectedValueOnce({ status: 404, code: "notFound" });
@@ -104,7 +120,7 @@ describe("PlayerController", () => {
     attachedEvents?.onReady();
     attachedEvents?.onFailure({ code: "networkError", detail: "missing", networkRetriesExhausted: true });
     await vi.waitFor(() => expect(startPlay).toHaveBeenCalledTimes(2));
-    expect(startPlay).toHaveBeenLastCalledWith(expect.objectContaining({ positionMs: 60_000, versionId: "v1" }));
+    expect(startPlay).toHaveBeenLastCalledWith(expect.objectContaining({ positionMs: 60_000, versionId: "v1" }), "p1");
     expect(retryPlayWithTranscoding).not.toHaveBeenCalled();
     controller.dispose();
   });
