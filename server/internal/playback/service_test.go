@@ -220,6 +220,42 @@ func TestStartResumesAndStopSaves(t *testing.T) {
 	}
 }
 
+func TestPausedPlayCannotReplaceNewerProgress(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		f := newFixture(t, 0)
+		m := f.Movie("Heat", "mp4", 1)
+		tv := f.mustStart(m.Work)
+		beat := func(play id.ID, state PlayState, at time.Duration) {
+			t.Helper()
+			time.Sleep(time.Second)
+			if err := f.svc.Heartbeat(ctx, f.Caller, play, Heartbeat{Position: at, State: state}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		check := func(want time.Duration) {
+			t.Helper()
+			if got, err := f.State.Resume(ctx, f.Caller.User, m.Work, m.Version); err != nil || got != want {
+				t.Fatalf("resume = %v, %v; want %v", got, err, want)
+			}
+		}
+
+		beat(tv.ID, StatePaused, 20*time.Minute)
+		phone := f.mustStart(m.Work)
+		beat(phone.ID, StatePlaying, 45*time.Minute)
+		beat(tv.ID, StatePaused, 20*time.Minute)
+		check(45 * time.Minute)
+		if err := f.svc.Stop(ctx, f.Caller, f.Viewer, tv.ID, StopRequest{Position: ptr(20 * time.Minute)}); err != nil {
+			t.Fatal(err)
+		}
+		check(45 * time.Minute)
+
+		// A deliberate rewind while paused still counts.
+		beat(phone.ID, StatePaused, 46*time.Minute)
+		beat(phone.ID, StatePaused, 12*time.Minute)
+		check(12 * time.Minute)
+	})
+}
+
 func ptr[T any](v T) *T { return &v }
 
 func TestAnAdminEndsAPlayWhereItWas(t *testing.T) {

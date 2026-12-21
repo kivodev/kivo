@@ -113,3 +113,38 @@ func TestMigrationRegroupMissingParts(t *testing.T) {
 		t.Errorf("files: %s, want %s", got, want)
 	}
 }
+
+// 0082 restores short listens without touching finished books or videos.
+func TestMigrationResumeShortBookProgress(t *testing.T) {
+	ctx := context.Background()
+	db, path := testDB(t, through(t, "_regroup_missing_parts.sql"))
+	err := db.Write(ctx, func(ctx context.Context, tx *Tx) error {
+		_, err := tx.ExecContext(ctx, `
+            INSERT INTO user (id, username, created_at) VALUES (x'01', 'reader', 0);
+            INSERT INTO work (id, root_id, kind, title, sort_title, added_at) VALUES
+                (x'11', x'11', 'book', 'Replay', 'replay', 0),
+                (x'12', x'12', 'book', 'Finished', 'finished', 0),
+                (x'13', x'13', 'movie', 'Movie', 'movie', 0);
+            INSERT INTO user_state (user_id, work_id, played, position_ms, updated_at) VALUES
+                (x'01', x'11', 1, 90000, 1),
+                (x'01', x'12', 1, 0, 2),
+                (x'01', x'13', 0, 90000, 3);`)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	up, err := open(ctx, path, through(t, "_resume_short_book_progress.sql"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer up.Close()
+	var got string
+	if err := up.Reader().QueryRowContext(ctx, `SELECT group_concat(hex(work_id)) FROM user_state WHERE resumable`).Scan(&got); err != nil {
+		t.Fatal(err)
+	}
+	if got != "11" {
+		t.Fatalf("resumable works = %s, want 11", got)
+	}
+}

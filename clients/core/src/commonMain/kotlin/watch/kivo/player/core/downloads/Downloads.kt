@@ -9,7 +9,6 @@ import watch.kivo.player.api.models.WorkDetail
 import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.downloads.db.Download as Row
 import watch.kivo.player.core.downloads.db.DownloadDatabase
-import watch.kivo.player.core.kivoJson
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.settings.DeviceSettings
 import kotlinx.coroutines.CoroutineScope
@@ -314,13 +313,13 @@ internal class Downloads(
             if (!s.unreachable.value) withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
             row = store.row(id) ?: throw NoSuchElementException("download $id is no longer available")
         }
-        val work = kivoJson.decodeFromString(WorkDetail.serializer(), row.work)
-        val position = row.position_ms ?: work.userState?.positionMs?.toLong() ?: 0
+        val work = checkNotNull(readableWork(row))
+        val position = work.userState?.positionMs?.toLong() ?: 0
         val plan = plan(row)
         return OfflinePlay(this, id, startedOffline(row, plan, position), work, plan)
     }
 
-    /** [workId] as it was downloaded, when the attached server's download of it is ready; null otherwise. */
+    /** [workId] with its local position, when the attached server's download of it is ready; null otherwise. */
     suspend fun storedWork(workId: String): WorkDetail? {
         val s = server.value ?: return null
         val row = withContext(background) { q.downloadByWork(s.connection.serverId, s.accountId, workId).executeAsOneOrNull() }
