@@ -106,14 +106,15 @@ WHERE NOT w.provisional
 ORDER BY p.at DESC, w.id
 LIMIT @limit`)
 
-// continueListening lists the books in progress, chosen and ordered as
-// ContinueWatching does its videos.
+// A book can resume immediately. Wait two minutes before showing it on Home.
+const listeningFloor = 2 * time.Minute
+
 var continueListening = stmt("ContinueListening", `
 SELECT `+summaryColumns+`
 FROM user_state us
 JOIN work w ON w.id = us.work_id
 WHERE us.user_id = @user AND us.resumable AND NOT w.provisional
-  AND w.kind = 'book'
+  AND w.kind = 'book' AND us.position_ms >= @listening_floor
   AND `+notRemoved("us")+`
   AND `+notHidden+`
   AND `+visible+`
@@ -227,7 +228,7 @@ func rowItems(ctx context.Context, tx *sql.Tx, vw viewer, r HomeRowInfo) ([]Work
 		stale := sql.Named("stale_before", time.Now().Add(-seriesStaleAfter).UnixMilli())
 		return summaries(ctx, tx, continueWatching, vw.args(limit, stale))
 	case RowContinueListening:
-		return summaries(ctx, tx, continueListening, vw.args(limit))
+		return summaries(ctx, tx, continueListening, vw.args(limit, sql.Named("listening_floor", listeningFloor.Milliseconds())))
 	case RowList:
 		return listRow(ctx, tx, vw, r.list)
 	case RowRecentlyAdded:

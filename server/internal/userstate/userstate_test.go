@@ -304,7 +304,7 @@ func TestContinueWatchingFloorAndPlayedThreshold(t *testing.T) {
 }
 
 // A book ignores the played threshold. It is finished with 5 minutes or
-// less left, and in progress after 2 minutes whatever its length.
+// less left. Otherwise even the first minute can be resumed.
 func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 	f := newFixture(t)
 	_, folder := f.b.Library(catalog.Audiobooks)
@@ -324,11 +324,12 @@ func TestBookFinishedWithFiveMinutesLeft(t *testing.T) {
 		played, resumable bool
 		position          time.Duration
 	}{
-		{90 * time.Second, false, false, 90 * time.Second}, // under 2 minutes: saved but hidden
-		{3 * time.Minute, false, true, 3 * time.Minute},    // under 5% is in progress for a book
-		{19 * time.Hour, false, true, 19 * time.Hour},      // past the played threshold, still listening
+		{90 * time.Second, false, true, 90 * time.Second},
+		{3 * time.Minute, false, true, 3 * time.Minute}, // under 5% is in progress for a book
+		{19 * time.Hour, false, true, 19 * time.Hour},   // past the played threshold, still listening
 		{21*time.Hour - 6*time.Minute, false, true, 21*time.Hour - 6*time.Minute},
-		{21*time.Hour - 5*time.Minute, true, false, 0}, // 5 minutes left: finished, back to the start
+		{21*time.Hour - 5*time.Minute, true, false, 0},   // 5 minutes left: finished, back to the start
+		{90 * time.Second, true, true, 90 * time.Second}, // replay
 	} {
 		f.play(id.New(), version, c.pos)
 		st := f.state(f.user, work)
