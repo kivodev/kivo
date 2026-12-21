@@ -458,7 +458,10 @@ export function PlayerScreen({ autoplayRun, onAutoplayRun }: Props) {
       </div>
 
       {conflict ? (
-        <div ref={overlayRef} className="absolute inset-x-4 top-20 z-20 flex justify-center tv:justify-end">
+        <div
+          ref={overlayRef}
+          className="absolute inset-x-4 top-20 z-20 flex justify-center tv:inset-x-(--layout-tv-overscan-x) tv:top-(--layout-tv-overscan-y) tv:justify-end"
+        >
           <ProgressChoice progress={conflict} run={run} close={exit} />
         </div>
       ) : (

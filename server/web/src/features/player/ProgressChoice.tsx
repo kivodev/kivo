@@ -16,6 +16,7 @@ type Props = {
 
 export function ProgressChoice({ progress, run, close, tvDock }: Props) {
   const { t } = useLingui();
+  const tvVideo = isTv && !tvDock;
   const position = progress.positionMs ?? 0;
   const finished = progress.played && position === 0;
   const jump = (
@@ -32,7 +33,7 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
   const keepHere = () => run((c) => c.resolveProgress(progress, false));
   const keep = (
     <Button data-tv-face="" variant="secondary" onPress={keepHere}>
-      {isTv && !tvDock ? t`Keep watching here` : t`Keep here`}
+      {tvVideo ? t`Keep watching here` : t`Keep here`}
     </Button>
   );
   const label = t`Keep playing here`;
@@ -46,15 +47,24 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
   return (
     <div
       data-part="progress-choice"
-      className="flex flex-wrap items-center justify-center gap-2 rounded-lg bg-surface-raised p-2 text-text shadow-overlay"
+      className={
+        tvVideo
+          ? "flex flex-col items-start gap-3 rounded-lg bg-player-panel p-4 text-on-player shadow-overlay"
+          : "flex flex-wrap items-center justify-center gap-2 rounded-lg bg-surface-raised p-2 text-text shadow-overlay"
+      }
     >
-      <span role="status" className="px-2 text-sm font-semibold tabular-nums">
+      <span role="status" className={`font-semibold tabular-nums ${tvVideo ? "text-xl" : "px-2 text-sm"}`}>
         {finished ? t`Already finished` : t`Continue from ${formatClock(position)}?`}
       </span>
-      {isTv ? (
+      {tvVideo ? (
+        <div className="flex items-center gap-3">
+          {jump}
+          {keep}
+        </div>
+      ) : isTv ? (
         <>
-          {tvDock ? <TvFocusable focusKey="dock:jump">{jump}</TvFocusable> : jump}
-          {tvDock ? <TvFocusable focusKey="dock:keep">{keep}</TvFocusable> : keep}
+          <TvFocusable focusKey="dock:jump">{jump}</TvFocusable>
+          <TvFocusable focusKey="dock:keep">{keep}</TvFocusable>
         </>
       ) : finished ? (
         <>

@@ -91,19 +91,19 @@ struct PlayerMenus: Equatable {
     }
 }
 
-/// What the player's contextual action is: Skip, or up next's Play now
-/// with Hide or Watch credits; nothing between them.
+/// One prompt at a time. Still watching takes precedence over a resume choice.
 enum PlayerAction: Equatable {
     case none
-    case progress(String)
+    case progress(time: String?)
     case skip(String)
     case upNext(atCredits: Bool)
 
     @MainActor
     init(_ playback: VideoPlayback) {
-        if let conflict = playback.state?.progressConflict {
-            let time = Display.app.clock(ms: conflict.positionMs)
-            self = .progress(conflict.finished ? String(localized: "Keep finished") : String(localized: "Jump to \(time)"))
+        if playback.state?.failure != nil {
+            self = .none
+        } else if let conflict = playback.state?.progressConflict, playback.upNext.phase != .stillWatching {
+            self = .progress(time: conflict.finished ? nil : Display.app.clock(ms: conflict.positionMs))
         } else if playback.upNext.shows, playback.next != nil {
             self = .upNext(atCredits: playback.upNext.atCredits)
         } else if let marker = playback.marker {
@@ -159,6 +159,7 @@ struct SystemPlayer: UIViewControllerRepresentable {
         private var menus: PlayerMenus?
         private var action: PlayerAction?
         private var overlay: SubtitleOverlayView?
+        private weak var resumeCard: UIHostingController<ResumeCard>?
         private weak var searchScreen: UIViewController?
         private weak var searchPlayer: KivoCore.VideoPlayer?
         private var ending: Task<Void, Never>?
@@ -325,15 +326,12 @@ struct SystemPlayer: UIViewControllerRepresentable {
                 controller.transportBarCustomMenuItems = Self.items(menus, playback: playback, search: { [weak self] in self?.search() })
             }
             if action != self.action {
-                self.action = action
                 switch action {
                 case .none:
                     controller.contextualActions = []
-                case let .progress(label):
-                    controller.contextualActions = [
-                        UIAction(title: String(localized: "Keep watching here")) { _ in playback.player?.resolveProgress(useSaved: false) },
-                        UIAction(title: label) { _ in playback.player?.resolveProgress(useSaved: true) },
-                    ]
+                case let .progress(time):
+                    guard showResumeCard(time: time, on: controller, playback: playback) else { return }
+                    controller.contextualActions = []
                 case let .skip(label):
                     controller.contextualActions = [UIAction(title: label) { _ in playback.skipPastMarker() }]
                 case let .upNext(atCredits):
@@ -343,7 +341,35 @@ struct SystemPlayer: UIViewControllerRepresentable {
                         UIAction(title: String(localized: "Play now"), image: UIImage(systemName: Symbols.play)) { _ in playback.playNextNow() },
                     ]
                 }
+                self.action = action
+                if case .progress = action { return }
+                resumeCard?.dismiss(animated: false)
+                resumeCard = nil
             }
+        }
+
+        // Wait for the player or an open menu to finish presenting. Update the
+        // card in place if the saved time changes while the viewer is choosing.
+        private func showResumeCard(time: String?, on controller: AVPlayerViewController, playback: VideoPlayback) -> Bool {
+            let card = ResumeCard(
+                time: time,
+                useSaved: { playback.player?.resolveProgress(useSaved: true) },
+                keep: { playback.player?.resolveProgress(useSaved: false) },
+                exit: { [weak self] in self?.closed() },
+                toggle: playback.togglePlay
+            )
+            if let resumeCard {
+                resumeCard.rootView = card
+                return true
+            }
+            guard controller.viewIfLoaded?.window != nil, !controller.isBeingPresented,
+                  controller.presentedViewController == nil else { return false }
+            let host = UIHostingController(rootView: card)
+            host.modalPresentationStyle = .overFullScreen
+            host.view.backgroundColor = .clear
+            controller.present(host, animated: false)
+            resumeCard = host
+            return true
         }
 
         private static func items(_ menus: PlayerMenus, playback: VideoPlayback, search: @escaping () -> Void) -> [UIMenuElement] {

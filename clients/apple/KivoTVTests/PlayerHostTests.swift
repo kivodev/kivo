@@ -1,5 +1,6 @@
 import AVKit
 import KivoCore
+import SwiftUI
 import XCTest
 @testable import Kivo
 
@@ -80,6 +81,35 @@ final class PlayerHostTests: XCTestCase {
         try await waitForPresentation(controller)
         XCTAssertNil(controller.presentedViewController)
         XCTAssertFalse(playback.menuOpen)
+    }
+
+    func testResumeChoiceUpdatesInPlaceAndYieldsToPlayerControls() async throws {
+        server.play("movie")
+        let playback = try XCTUnwrap(server.player.playback)
+        let menus = PlayerMenus(playback)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first as? UIWindowScene)
+        let window = UIWindow(windowScene: scene)
+        let controller = AVPlayerViewController()
+        window.rootViewController = controller
+        window.isHidden = false
+        let coordinator = SystemPlayer.Coordinator()
+        coordinator.attach(to: controller, playback: playback)
+        defer {
+            coordinator.detach()
+            window.isHidden = true
+        }
+
+        coordinator.show(menus: menus, action: .progress(time: "41:12"))
+        try await waitForPresentation(controller)
+        let card = try XCTUnwrap(controller.presentedViewController as? UIHostingController<ResumeCard>)
+        XCTAssertEqual(card.rootView.time, "41:12")
+        coordinator.show(menus: menus, action: .progress(time: nil))
+        XCTAssertTrue(controller.presentedViewController === card)
+        XCTAssertNil(card.rootView.time)
+        coordinator.show(menus: menus, action: .skip("Skip credits"))
+        try await waitForPresentation(controller)
+        XCTAssertNil(controller.presentedViewController)
+        XCTAssertEqual(controller.contextualActions.first?.title, "Skip credits")
     }
 
     private func waitForPresentation(_ controller: UIViewController) async throws {
