@@ -72,11 +72,12 @@ func (s *Service) Heartbeat(ctx context.Context, p auth.Caller, sid id.ID, h Hea
 // play ended after it was found.
 func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 	s.mu.Lock()
-	report, ok := s.reportLocked(pl, h.Position)
-	if !ok {
+	if s.plays[pl.id] != pl || pl.dormant {
 		s.mu.Unlock()
 		return ErrNoPlay // the play ended after owned returned it
 	}
+	pl.recordPosition(h.Position)
+	report := pl.progress(false)
 	// A periodic report can arrive before the explicit pick for the same track.
 	var audio, subtitle *id.ID
 	if h.Subtitle != nil && pl.OffersSubtitle(*h.Subtitle) {
@@ -108,18 +109,21 @@ func (s *Service) heartbeat(ctx context.Context, pl *play, h Heartbeat) error {
 		s.deps.Planner.RememberSwitch(ctx, pl.Plan, pl.user, pick)
 	}
 	s.notify()
+	if report.At.IsZero() {
+		return nil
+	}
 	return s.deps.Userstate.Report(ctx, report)
 }
 
-// reportLocked records a play's position and returns the report to write.
-// It does nothing once the play has ended, because a report written after
-// the end would overwrite the progress the end wrote. s.mu is held.
-func (s *Service) reportLocked(pl *play, pos time.Duration) (userstate.Progress, bool) {
-	if s.plays[pl.id] != pl || pl.dormant {
-		return userstate.Progress{}, false
+// A heartbeat or stop at the same position keeps the time we reached it.
+// A play stopped at its start still records the version the viewer chose.
+// Hold s.mu.
+func (pl *play) recordPosition(pos time.Duration) {
+	if pos != pl.position {
+		pl.position, pl.pendingAt = pos, time.Now()
+	} else if pl.pendingAt.IsZero() && pos == pl.start {
+		pl.pendingAt = pl.started
 	}
-	pl.position, pl.pendingAt = pos, time.Now()
-	return pl.progress(false), true
 }
 
 // progress is the play's last report. Hold s.mu while the play is attached.
@@ -281,7 +285,7 @@ func (s *Service) take(pl *play, position *time.Duration) bool {
 		return false
 	}
 	if position != nil {
-		pl.position, pl.pendingAt = *position, time.Now()
+		pl.recordPosition(*position)
 	}
 	delete(s.plays, pl.id)
 	return true
