@@ -68,8 +68,8 @@ class BookPlayerModel internal constructor(
     val state: StateFlow<BookPlayerState> = mutableState.asStateFlow()
 
     private var controller: PlayController? = null
-    /** A seek before the source opens, also kept if opening fails. */
-    private var startPositionMs: Long? = null
+    /** Skips made before playback is ready are relative to the latest resume point. */
+    private val pendingSeeks = mutableListOf<(Long, BookChapters?) -> Long?>()
     private var loading: Job? = null
     private var chaptersOf: String? = null
     private val sleep = SleepTimer(now)
@@ -126,12 +126,19 @@ class BookPlayerModel internal constructor(
             resume()
             return
         }
-        val restored = sameBook && state.value.player.status == PlayerStatus.Idle
+        if (sameBook && state.value.player.status == PlayerStatus.Loading) {
+            positionMs?.let { seek(it) }
+            return
+        }
+        val restored = sameBook && controller == null
         if (!restored) close()
-        startPositionMs = positionMs ?: startPositionMs
+        if (positionMs != null) {
+            pendingSeeks.clear()
+            pendingSeeks.add { _, _ -> positionMs }
+        }
         val initial = if (restored) state.value else BookPlayerState(workId = workId, speed = state.value.speed, volumeBoost = state.value.volumeBoost)
         mutableState.value = initial.copy(
-            player = PlayerState(status = PlayerStatus.Loading, positionMs = startPositionMs ?: initial.player.positionMs),
+            player = PlayerState(status = PlayerStatus.Loading, positionMs = positionMs ?: initial.player.positionMs),
         )
         loadSpeed()
         loading = scope.launch {
@@ -145,8 +152,10 @@ class BookPlayerModel internal constructor(
             }
             scope.launch { quietly { remember(workId) } }
             val version = source.work.versions.firstOrNull()
-            val position = startPositionMs ?: source.work.userState?.positionMs?.toLong() ?: 0
             val chapters = version?.let { BookChapters(it) }
+            val resume = source.work.userState?.positionMs?.toLong() ?: 0L
+            val requested = takePendingSeek(resume, chapters)
+            val position = requested ?: resume
             mutableState.update { s ->
                 s.copy(work = source.work, downloaded = source.downloaded, chapters = chapters, progress = chapters?.progress(position))
             }
@@ -162,8 +171,7 @@ class BookPlayerModel internal constructor(
             this@BookPlayerModel.controller = controller
             audio.setSpeed(state.value.speed)
             audio.setVolumeBoost(state.value.volumeBoost)
-            controller.play(PlayRequest(workId, positionMs = startPositionMs))
-            startPositionMs = null
+            controller.play(PlayRequest(workId, positionMs = requested))
             controller.state.collect(::follow)
         }
     }
@@ -177,7 +185,7 @@ class BookPlayerModel internal constructor(
         val current = controller
         if (current == null) {
             val s = state.value
-            if (s.player.status != PlayerStatus.Loading) s.workId?.let { play(it, startPositionMs) }
+            if (s.player.status != PlayerStatus.Loading) s.workId?.let { play(it) }
             return
         }
         if (current.state.value.status == PlayerStatus.Error) {
@@ -195,16 +203,31 @@ class BookPlayerModel internal constructor(
         controller?.pause()
     }
 
-    fun skipBack() = seek(position() - SKIP_BACK_MS)
+    fun skipBack() = move { at, _ -> at - SKIP_BACK_MS }
 
-    fun skipForward() = seek(position() + SKIP_FORWARD_MS)
+    fun skipForward() = move { at, _ -> at + SKIP_FORWARD_MS }
 
     /** Moves to a position on the book's timeline. */
     fun seek(positionMs: Long) {
+        pendingSeeks.clear()
+        move { _, _ -> positionMs }
+    }
+
+    private fun clamp(positionMs: Long, chapters: BookChapters?): Long =
+        positionMs.coerceIn(0, chapters?.durationMs ?: Long.MAX_VALUE)
+
+    private fun takePendingSeek(startMs: Long, chapters: BookChapters?): Long? {
+        if (pendingSeeks.isEmpty()) return null
+        val position = pendingSeeks.fold(startMs) { at, seek -> clamp(seek(at, chapters) ?: at, chapters) }
+        pendingSeeks.clear()
+        return position
+    }
+
+    private fun move(target: (Long, BookChapters?) -> Long?) {
         val s = state.value
-        val clamped = s.chapters?.let { positionMs.coerceIn(0, it.durationMs) } ?: positionMs.coerceAtLeast(0)
-        if (s.workId != null && s.player.status == PlayerStatus.Idle) {
-            startPositionMs = clamped
+        val clamped = clamp(target(position(), s.chapters) ?: return, s.chapters)
+        if (s.workId != null && !s.player.live) {
+            pendingSeeks.add(target)
             mutableState.value = s.copy(player = s.player.copy(positionMs = clamped), progress = s.chapters?.progress(clamped))
         } else {
             controller?.seek(clamped)
@@ -221,14 +244,12 @@ class BookPlayerModel internal constructor(
 
     /** Back to the chapter's start, or to the chapter before's within 3 seconds of it. */
     fun previousChapter() {
-        val chapters = state.value.chapters ?: return
-        seek(chapters.previousMs(position()))
+        move { at, chapters -> chapters?.previousMs(at) }
     }
 
     /** To the next chapter's start; none in the last. */
     fun nextChapter() {
-        val chapters = state.value.chapters ?: return
-        chapters.nextMs(position())?.let(::seek)
+        move { at, chapters -> chapters?.nextMs(at) }
     }
 
     /** Plays a chapter from the list, from its start. */
@@ -301,7 +322,7 @@ class BookPlayerModel internal constructor(
     }
 
     private fun close() {
-        startPositionMs = null
+        pendingSeeks.clear()
         speedRead?.cancel()
         loading?.cancel()
         loading = null
@@ -315,6 +336,7 @@ class BookPlayerModel internal constructor(
     }
 
     private fun position(): Long {
+        if (!state.value.player.live) return state.value.player.positionMs
         val current = controller ?: return state.value.player.positionMs
         val player = current.state.value
         return if (player.status == PlayerStatus.Seeking) player.positionMs else current.positionMs()
@@ -333,6 +355,8 @@ class BookPlayerModel internal constructor(
             s.copy(player = player, chapters = chapters, progress = chapters?.progress(player.positionMs), failure = player.failure)
         }
         if (!hadChapters && mutableState.value.chapters != null) aimSleep(player.positionMs)
+        // A seek can also arrive after the play request was sent, before the engine is ready.
+        if (player.live) takePendingSeek(player.positionMs, state.value.chapters)?.let(::seek)
     }
 
     /** End of chapter follows the position to the chapter it's moved to. */

@@ -1,6 +1,7 @@
 package com.mmcdole.kivo.android.detail
 
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -26,6 +27,8 @@ import watch.kivo.player.api.models.MatchState
 import watch.kivo.player.api.models.SeasonInfo
 import watch.kivo.player.api.models.SeriesInfo
 import watch.kivo.player.api.models.ServerInfo
+import watch.kivo.player.api.models.Track
+import watch.kivo.player.api.models.TrackType
 import watch.kivo.player.api.models.Version
 import watch.kivo.player.api.models.VersionPart
 import watch.kivo.player.api.models.WorkDetail
@@ -34,6 +37,7 @@ import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.api.models.WorkSummary
 import watch.kivo.player.api.models.WorkSummaryList
 import watch.kivo.player.api.models.WorkSummaryPage
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.core.server.SavedServer
 import watch.kivo.player.core.session.KivoClient
 import io.ktor.client.engine.mock.MockEngine
@@ -86,6 +90,7 @@ class DetailSeedTest {
                 json(WorkSummaryPage.serializer(), WorkSummaryPage(listOf(card, season, card.copy(id = "gone", title = "Ronin")), 3))
             "/api/v1/works/series/children" -> json(WorkSummaryList.serializer(), WorkSummaryList(listOf(season, season2)))
             "/api/v1/works/season/children" -> json(WorkSummaryList.serializer(), WorkSummaryList(listOf(episode)))
+            "/api/v1/works/episode" -> json(WorkDetail.serializer(), episodeDetail)
             "/api/v1/works/movie" -> {
                 movieAnswers.await()
                 json(WorkDetail.serializer(), movie)
@@ -136,8 +141,31 @@ class DetailSeedTest {
         assertTrue(focused(node("play")), "Play kept focus")
         assertFalse("GET /api/v1/works/season" in requests)
 
-        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
-        waitFor { focused(node("Add to Watchlist")) || focused(node("Mark as watched")) }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitFor { focused(node("Add to Watchlist")) }
+    }
+
+    @Test
+    fun episodePlaybackActionsAndTracksAreSeparateRows() {
+        open("episode")
+        waitFor { focused(node("play")) && shows(text("Restart")) }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        waitFor { focused(node("restart")) }
+        press(KeyEvent.KEYCODE_DPAD_LEFT)
+        waitFor { focused(node("play")) }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitFor { focused(node("Add to Watchlist")) }
+        press(KeyEvent.KEYCODE_DPAD_RIGHT)
+        waitFor { focused(node("Mark as unwatched")) }
+        press(KeyEvent.KEYCODE_DPAD_DOWN)
+        waitFor { focused(node("subtitles")) }
+        press(KeyEvent.KEYCODE_DPAD_UP)
+        waitFor { focused(node("Add to Watchlist")) || focused(node("Mark as unwatched")) }
+    }
+
+    private fun press(key: Int) {
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(key)
     }
 
     @Test
@@ -221,6 +249,15 @@ class DetailSeedTest {
             id = "episode", kind = WorkKind.Episode, title = "The Target", matchState = MatchState.Matched, available = true,
             images = WorkImages(), durationMs = 3_600_000,
             episode = EpisodeInfo(1, 1, "series", "The Wire", seasonId = "season"),
+        )
+
+        val episodeDetail = movie.copy(
+            id = episode.id, kind = WorkKind.Episode, title = episode.title, episode = episode.episode,
+            userState = WorkUserState(played = true, positionMs = 300_000),
+            versions = listOf(movie.versions.single().copy(
+                workIds = listOf(episode.id),
+                tracks = listOf(Track("sub", TrackType.Subtitle, "srt", false, "English", "English")),
+            )),
         )
 
         val series = WorkDetail(

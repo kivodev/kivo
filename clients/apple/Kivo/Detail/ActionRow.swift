@@ -141,7 +141,7 @@ struct UserStateButtons: View {
             askedPlayed = !played
             server.session.workActions.setPlayed(workId: work.id, played: !played)
         } label: {
-            DetailActionLabel(title: Words.markPlayed(!played, kind: work.kind)) {
+            DetailActionLabel(title: work.kind == .book ? Words.markPlayed(!played, kind: work.kind) : String(localized: "Watched")) {
                 Image(systemName: Symbols.watched(played))
                     .roundButtonSymbol()
                     .symbolReplace(animated: askedPlayed == played)
@@ -149,7 +149,7 @@ struct UserStateButtons: View {
             .accessibilityLabel(Text(Words.markPlayed(!played, kind: work.kind)))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(palette.text)
+        .foregroundStyle(played ? palette.accent : palette.text)
         .accessibilityIdentifier("watched")
     }
 }

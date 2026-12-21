@@ -27,8 +27,8 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
     /** Records where offline play of [row] on [versionId] is, in the outbox and on the download. */
     fun record(row: Row, versionId: String, positionMs: Long) {
         q.transaction {
-            q.record(row.server_id, row.account_id, row.work_id, versionId, positionMs, now())
-            q.setPosition(positionMs, row.id)
+            val recorded = q.record(row.server_id, row.account_id, row.work_id, versionId, positionMs, now())
+            if (recorded.value > 0) q.setPosition(positionMs, row.id)
         }
     }
 
@@ -63,7 +63,7 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
                 quietly {
                     if (q.pendingProgress(row.server_id, row.account_id, row.work_id).executeAsOneOrNull() != null) return@quietly
                     val state = s.connection.works.getWork(row.work_id).result().userState ?: return@quietly
-                    val position = if (state.played) 0 else state.positionMs?.toLong() ?: return@quietly
+                    val position = state.positionMs?.toLong() ?: if (state.played) 0L else return@quietly
                     q.transaction {
                         val now = q.download(row.id).executeAsOneOrNull() ?: return@transaction
                         if (now.position_ms == row.position_ms) q.setPosition(position, row.id)

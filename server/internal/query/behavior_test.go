@@ -521,8 +521,19 @@ func TestBookRows(t *testing.T) {
 		t.Error("a book in Continue Watching")
 	}
 
-	// A book joins Continue Listening once it's started.
-	h.play(h.admin, version(h.churn), 10*time.Minute)
+	// A replay resumes immediately, but only joins Continue Listening at two minutes.
+	replay := version(h.leviathan)
+	h.play(h.admin, replay, 90*time.Second)
+	if pos, err := h.state.Resume(ctx, h.admin.User(), h.leviathan, replay); err != nil || pos != 90*time.Second {
+		t.Fatalf("book resumes at %v, %v", pos, err)
+	}
+	if st, err := h.q.Userstate(ctx, h.admin, h.leviathan); err != nil || !st.Played || st.Position != 90*time.Second {
+		t.Fatalf("replay state = %+v, %v", st, err)
+	}
+	if _, ok := find(row(rows(h.admin), query.RowContinueListening), h.leviathan); ok {
+		t.Error("90-second replay in Continue Listening")
+	}
+	h.play(h.admin, version(h.churn), 2*time.Minute)
 	home = rows(h.admin)
 	if want := []id.ID{h.churn, h.hailMary}; !slices.Equal(ids(row(home, query.RowContinueListening)), want) {
 		t.Errorf("Continue Listening = %v, want %v", ids(row(home, query.RowContinueListening)), want)

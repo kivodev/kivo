@@ -622,7 +622,7 @@ class DownloadsTest {
     }
 
     @Test
-    fun pausingSendsOfflineProgressOnceEvenWithPeriodicHeartbeats() = runTest {
+    fun aPausedDownloadDoesNotResendItsPositionOnHeartbeatOrClose() = runTest {
         val h = Harness(this)
         h.connect()
         val id = h.downloads.download(DownloadRequest("w1"))
@@ -637,12 +637,20 @@ class DownloadsTest {
             json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 90_000))
         }
         val paused = watch.kivo.player.api.models.PlayHeartbeat(positionMs = 90_000, state = "paused")
+        val listenedAt = h.clock
+        plays.heartbeat(id, paused.copy(state = "playing"))
+        h.clock += 10_000
         plays.heartbeat(id, paused)
         advanceUntilIdle()
         plays.heartbeat(id, paused)
+        advanceUntilIdle()
+        h.clock += 60_000
+        plays.stop(id, watch.kivo.player.api.models.PlayStop(90_000))
         advanceUntilIdle()
         assertEquals(1, sent.size)
-        assertTrue("90000" in sent.single())
+        val body = Json.parseToJsonElement(sent.single()).jsonObject
+        assertEquals(90_000, body["positionMs"]!!.jsonPrimitive.long)
+        assertEquals(Instant.fromEpochMilliseconds(listenedAt), Instant.parse(body["playedAt"]!!.jsonPrimitive.content))
     }
 
     @Test
@@ -665,6 +673,7 @@ class DownloadsTest {
         h.clock -= 120_000
         h.downloads.record(id, 500_000) // an older report, arriving late, doesn't win
         h.clock += 120_000
+        assertEquals(2_000_000, h.downloads.storedWork("w1")?.userState?.positionMs)
 
         // Back online: one POST, the latest.
         h.server.on("POST", "/api/v1/works/w1/offline-progress") {
@@ -832,6 +841,25 @@ class DownloadsTest {
     }
 
     private suspend fun Harness.startMs(id: String) = downloads.offline(id).plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs
+
+    @Test
+    fun aRestoredCardAndPlaybackUseTheSameSavedPosition() = runTest {
+        val (h, id) = heldBack(CompletableDeferred(Unit), serverPosition = 3_000_000)
+        assertEquals(1_500_000, h.downloads.storedWork("w1")?.userState?.positionMs)
+        val offline = h.downloads.offline(id)
+        assertEquals(3_000_000, offline.work.userState?.positionMs)
+        assertEquals(3_000_000, offline.plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs)
+    }
+
+    @Test
+    fun aPreviouslyFinishedDownloadResumesItsReplay() = runTest {
+        val (h, id) = heldBack(CompletableDeferred(Unit), serverPosition = 60_000)
+        h.server.on("GET", "/api/v1/works/w1") {
+            val replay = WORK.replace(""""played":false""", """"played":true""")
+            respond(replay, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+        }
+        assertEquals(60_000, h.startMs(id))
+    }
 
     @Test
     fun failedProgressReportsNeverRewindTheRetainedCopy() = runTest {

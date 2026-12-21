@@ -279,6 +279,20 @@ private struct ScrollableDescription: UIViewRepresentable {
     }
 }
 
+private struct DetailActionStyle: ButtonStyle {
+    @Environment(\.isFocused) private var focused
+    @Environment(\.kivoPalette) private var palette
+    var on = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.vertical, KivoTokens.spacing * 3)
+            .foregroundStyle(focused ? palette.bg : on ? palette.accent : palette.text)
+            .background(focused ? palette.text : .clear, in: RoundedRectangle(cornerRadius: KivoTokens.Radius.md))
+            .scaleEffect(configuration.isPressed ? 0.96 : focused ? 1.05 : 1)
+    }
+}
+
 private struct DetailActionLabel: View {
     let title: String
     let symbol: String
@@ -310,14 +324,15 @@ struct UserStateButtons: View {
             DetailActionLabel(title: String(localized: "Watchlist"), symbol: Symbols.myList(onMyList))
                 .accessibilityLabel(onMyList ? Text("Remove from Watchlist") : Text("Add to Watchlist"))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(DetailActionStyle(on: onMyList))
         .disabled(page.myListId == nil)
         Button {
             marks.setPlayed(workId: work.id, played: !played)
         } label: {
-            DetailActionLabel(title: Words.markPlayed(!played, kind: work.kind), symbol: Symbols.watched(played))
+            DetailActionLabel(title: String(localized: "Watched"), symbol: Symbols.watched(played))
+                .accessibilityLabel(Text(Words.markPlayed(!played, kind: work.kind)))
         }
-        .buttonStyle(.borderless)
+        .buttonStyle(DetailActionStyle(on: played))
     }
 }
 
@@ -345,7 +360,7 @@ struct MoreMenu: View {
             } label: {
                 DetailActionLabel(title: String(localized: "More"), symbol: Symbols.more)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(DetailActionStyle())
         }
     }
 }
