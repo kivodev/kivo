@@ -2042,6 +2042,7 @@ public abstract interface class watch/kivo/player/core/session/BookAudio {
 	public abstract fun fadeOut (J)V
 	public abstract fun restoreVolume ()V
 	public abstract fun setSpeed (D)V
+	public abstract fun setVolumeBoost (Lwatch/kivo/player/core/settings/VolumeBoost;)V
 }
 
 public final class watch/kivo/player/core/session/BookPlayerModel {
@@ -2059,6 +2060,7 @@ public final class watch/kivo/player/core/session/BookPlayerModel {
 	public final fun seekInChapter (IJ)V
 	public final fun setSleep (Lwatch/kivo/player/core/books/SleepChoice;)V
 	public final fun setSpeed (D)V
+	public final fun setVolumeBoost (Lwatch/kivo/player/core/settings/VolumeBoost;)V
 	public final fun skipBack ()V
 	public final fun skipForward ()V
 	public final fun stop ()V
@@ -2072,19 +2074,20 @@ public final class watch/kivo/player/core/session/BookPlayerModel$Companion {
 
 public final class watch/kivo/player/core/session/BookPlayerState {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;)V
-	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;)V
+	public synthetic fun <init> (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Lwatch/kivo/player/core/player/PlayerFailure;
 	public final fun component2 ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun component3 ()Z
 	public final fun component4 ()Lwatch/kivo/player/core/player/PlayerState;
 	public final fun component5 ()Lwatch/kivo/player/core/books/BookChapters;
 	public final fun component6 ()Lwatch/kivo/player/core/books/BookProgress;
 	public final fun component7 ()D
-	public final fun component8 ()Lwatch/kivo/player/core/books/SleepState;
-	public final fun component9 ()Lwatch/kivo/player/core/player/PlayerFailure;
-	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;)Lwatch/kivo/player/core/session/BookPlayerState;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/BookPlayerState;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;ILjava/lang/Object;)Lwatch/kivo/player/core/session/BookPlayerState;
+	public final fun component8 ()Lwatch/kivo/player/core/settings/VolumeBoost;
+	public final fun component9 ()Lwatch/kivo/player/core/books/SleepState;
+	public final fun copy (Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;)Lwatch/kivo/player/core/session/BookPlayerState;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/session/BookPlayerState;Ljava/lang/String;Lwatch/kivo/player/api/models/WorkDetail;ZLwatch/kivo/player/core/player/PlayerState;Lwatch/kivo/player/core/books/BookChapters;Lwatch/kivo/player/core/books/BookProgress;DLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/books/SleepState;Lwatch/kivo/player/core/player/PlayerFailure;ILjava/lang/Object;)Lwatch/kivo/player/core/session/BookPlayerState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getChapters ()Lwatch/kivo/player/core/books/BookChapters;
 	public final fun getDownloaded ()Z
@@ -2094,6 +2097,7 @@ public final class watch/kivo/player/core/session/BookPlayerState {
 	public final fun getProgress ()Lwatch/kivo/player/core/books/BookProgress;
 	public final fun getSleep ()Lwatch/kivo/player/core/books/SleepState;
 	public final fun getSpeed ()D
+	public final fun getVolumeBoost ()Lwatch/kivo/player/core/settings/VolumeBoost;
 	public final fun getWork ()Lwatch/kivo/player/api/models/WorkDetail;
 	public final fun getWorkId ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -2373,6 +2377,7 @@ public final class watch/kivo/player/core/session/KivoClient {
 	public final fun savedServers (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun serverAt (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setAllowDirectPlay (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun setBookVolumeBoost (Lwatch/kivo/player/core/settings/VolumeBoost;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setCellularDownloads (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setDialogueBoost (ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setDownloadQuality (Lwatch/kivo/player/core/settings/DownloadQuality;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -2914,20 +2919,22 @@ public final class watch/kivo/player/core/session/WorkPageState {
 
 public final class watch/kivo/player/core/settings/DeviceSettings {
 	public fun <init> ()V
-	public fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZ)V
-	public synthetic fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/settings/DownloadQuality;ZZ)V
+	public synthetic fun <init> (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/settings/DownloadQuality;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lwatch/kivo/player/core/settings/Quality;
 	public final fun component2 ()Lwatch/kivo/player/core/settings/Quality;
 	public final fun component3 ()Lwatch/kivo/player/core/caps/AudioSettings;
 	public final fun component4 ()Z
-	public final fun component5 ()Lwatch/kivo/player/core/settings/DownloadQuality;
-	public final fun component6 ()Z
+	public final fun component5 ()Lwatch/kivo/player/core/settings/VolumeBoost;
+	public final fun component6 ()Lwatch/kivo/player/core/settings/DownloadQuality;
 	public final fun component7 ()Z
-	public final fun copy (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZ)Lwatch/kivo/player/core/settings/DeviceSettings;
-	public static synthetic fun copy$default (Lwatch/kivo/player/core/settings/DeviceSettings;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/DownloadQuality;ZZILjava/lang/Object;)Lwatch/kivo/player/core/settings/DeviceSettings;
+	public final fun component8 ()Z
+	public final fun copy (Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/settings/DownloadQuality;ZZ)Lwatch/kivo/player/core/settings/DeviceSettings;
+	public static synthetic fun copy$default (Lwatch/kivo/player/core/settings/DeviceSettings;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/settings/Quality;Lwatch/kivo/player/core/caps/AudioSettings;ZLwatch/kivo/player/core/settings/VolumeBoost;Lwatch/kivo/player/core/settings/DownloadQuality;ZZILjava/lang/Object;)Lwatch/kivo/player/core/settings/DeviceSettings;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAllowDirectPlay ()Z
 	public final fun getAudio ()Lwatch/kivo/player/core/caps/AudioSettings;
+	public final fun getBookVolumeBoost ()Lwatch/kivo/player/core/settings/VolumeBoost;
 	public final fun getCellularDownloads ()Z
 	public final fun getDialogueBoost ()Z
 	public final fun getDownloadQuality ()Lwatch/kivo/player/core/settings/DownloadQuality;
@@ -3007,5 +3014,28 @@ public final class watch/kivo/player/core/settings/QualityOption {
 	public final fun getRung ()Lwatch/kivo/player/api/models/QualityRung;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class watch/kivo/player/core/settings/VolumeBoost : java/lang/Enum {
+	public static final field ATTACK_SECONDS D
+	public static final field Companion Lwatch/kivo/player/core/settings/VolumeBoost$Companion;
+	public static final field High Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static final field LIMITER_CEILING F
+	public static final field LIMITER_KNEE F
+	public static final field Low Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static final field Medium Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static final field Off Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static final field RELEASE_SECONDS D
+	public static final field THRESHOLD_LINEAR F
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMakeupLinear ()F
+	public final fun getSlope ()F
+	public final fun getValue ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static fun values ()[Lwatch/kivo/player/core/settings/VolumeBoost;
+}
+
+public final class watch/kivo/player/core/settings/VolumeBoost$Companion {
+	public final fun parseOrNull (Ljava/lang/String;)Lwatch/kivo/player/core/settings/VolumeBoost;
 }
 

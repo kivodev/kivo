@@ -25,6 +25,7 @@ import watch.kivo.player.core.json
 import watch.kivo.player.core.player.Autoplay
 import watch.kivo.player.core.player.FakeEngine
 import watch.kivo.player.core.player.PlayerStatus
+import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -75,13 +76,18 @@ private val capabilities = PlaybackCapabilities(
     file = FileCapabilities(containers = listOf("mp4")),
 )
 
-private class FakeAudio : BookAudio {
+internal class FakeAudio : BookAudio {
     val speeds = mutableListOf<Double>()
+    val boosts = mutableListOf<VolumeBoost>()
     val fades = mutableListOf<Long>()
     var restores = 0
 
     override fun setSpeed(speed: Double) {
         speeds += speed
+    }
+
+    override fun setVolumeBoost(boost: VolumeBoost) {
+        boosts += boost
     }
 
     override fun fadeOut(durationMs: Long) {
@@ -110,6 +116,7 @@ private class BookHarness(val scope: TestScope, startMs: Int = 0) {
         capabilities = { capabilities },
         readSpeed = { account.currentUser().playback.bookSpeed },
         saveSpeed = { account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
+        saveVolumeBoost = {},
         scope = scope.backgroundScope,
         now = { scope.testScheduler.currentTime },
     )

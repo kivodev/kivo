@@ -19,6 +19,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
     /// How a speed other than 1 keeps the pitch, on every item the engine loads; the book player's is for speech at up to 3×.
     var pitchAlgorithm: AVAudioTimePitchAlgorithm = .timeDomain
+    /// Optional audio mix applied to each loaded item once ready; returning nil leaves AVPlayer's output untouched.
+    var makeAudioMix: ((AVAsset) async -> AVAudioMix?)?
 
     /// Media URLs are relative to the API root and carry the play, so they need no token; a download's are absolute `file:` URLs.
     /// The root is at the server's address in use as each item loads.
@@ -45,6 +47,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     private var statusObservation: NSKeyValueObservation?
     private var notifications: [NSObjectProtocol] = []
     private var timeObserver: Any?
+    private var audioMixTask: Task<Void, Never>?
 
     init(mediaUrl: @escaping (String) -> String, subtitleStyle: SubtitleStyle) {
         self.mediaUrl = mediaUrl
@@ -170,6 +173,11 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
         if let item = player.currentItem, item.status == .readyToPlay { selectAudio(in: item) }
     }
 
+    /// Re-applies [makeAudioMix] to the item currently playing, if ready.
+    func refreshAudioMix() {
+        if let item = player.currentItem, item.status == .readyToPlay { applyAudioMix(to: item) }
+    }
+
     // MARK: Parts
 
     /// How far ahead of the playhead the player reads, instead of
@@ -207,6 +215,8 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
     }
 
     private func clearItem() {
+        audioMixTask?.cancel()
+        audioMixTask = nil
         itemObservation = nil
         pendingStart = nil
         notifications.forEach(NotificationCenter.default.removeObserver)
@@ -220,6 +230,7 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
             itemObservation = nil
             selectSubtitle(in: item)
             selectAudio(in: item)
+            applyAudioMix(to: item)
             if pendingStart.offsetMs > 0 {
                 seek(item, to: pendingStart.offsetMs)
             } else {
@@ -361,6 +372,21 @@ final class AVPlayerEngine: NSObject, PlayerEngine {
             // A later choice selects its own.
             guard let self, item === self.player.currentItem, self.subtitle as AnyObject? === wanted as AnyObject? else { return }
             item.select(option, in: group)
+        }
+    }
+
+    private func applyAudioMix(to item: AVPlayerItem) {
+        audioMixTask?.cancel()
+        audioMixTask = nil
+        guard let makeAudioMix else {
+            if item.audioMix != nil { item.audioMix = nil }
+            return
+        }
+        audioMixTask = Task { @MainActor [weak self, weak item] in
+            guard let item else { return }
+            let mix = await makeAudioMix(item.asset)
+            guard !Task.isCancelled, let self, item === self.player.currentItem else { return }
+            item.audioMix = mix
         }
     }
 

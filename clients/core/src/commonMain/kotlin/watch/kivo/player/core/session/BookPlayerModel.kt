@@ -22,6 +22,7 @@ import watch.kivo.player.core.player.PlayerFailure
 import watch.kivo.player.core.player.PlayerState
 import watch.kivo.player.core.player.PlayerStatus
 import watch.kivo.player.core.player.failureOf
+import watch.kivo.player.core.settings.VolumeBoost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -39,7 +40,7 @@ import kotlin.time.TimeSource
  * browses. It opens a book through [open], from a download or the server, and
  * keeps what the mini player, Now Playing and the lock screen show: the
  * chapter playing and where in it, the whole book's progress and time left,
- * the user's speed and the sleep timer. Its commands are theirs: play and
+ * the user's speed, volume boost and the sleep timer. Its commands are theirs: play and
  * pause, 10 seconds back and 30 forward, a seek within the chapter, previous
  * chapter with the 3-second rule, next chapter, a chapter from the list, the
  * speed, which it saves for the user on every device, the sleep timer, and
@@ -54,6 +55,7 @@ class BookPlayerModel internal constructor(
     private val capabilities: suspend () -> PlaybackCapabilities,
     private val readSpeed: suspend () -> Double,
     private val saveSpeed: suspend (Double) -> Unit,
+    private val saveVolumeBoost: suspend (VolumeBoost) -> Unit,
     private val scope: CoroutineScope,
     private val remember: suspend (String?) -> Unit = {},
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
@@ -80,13 +82,17 @@ class BookPlayerModel internal constructor(
             val work = quietly { lastBook() } ?: return@launch
             val chapters = work.versions.firstOrNull()?.let { BookChapters(it) }
             val position = work.userState?.positionMs?.toLong() ?: 0L
-            mutableState.value = BookPlayerState(
-                workId = work.id,
-                work = work,
-                player = PlayerState(positionMs = position),
-                chapters = chapters,
-                progress = chapters?.progress(position),
-            )
+            mutableState.update { s ->
+                BookPlayerState(
+                    workId = work.id,
+                    work = work,
+                    player = PlayerState(positionMs = position),
+                    chapters = chapters,
+                    progress = chapters?.progress(position),
+                    speed = s.speed,
+                    volumeBoost = s.volumeBoost,
+                )
+            }
         }
     }
 
@@ -115,7 +121,7 @@ class BookPlayerModel internal constructor(
             pendingSeeks.clear()
             pendingSeeks.add { _, _ -> positionMs }
         }
-        val initial = if (restored) state.value else BookPlayerState(workId = workId, speed = state.value.speed)
+        val initial = if (restored) state.value else BookPlayerState(workId = workId, speed = state.value.speed, volumeBoost = state.value.volumeBoost)
         mutableState.value = initial.copy(
             player = PlayerState(status = PlayerStatus.Loading, positionMs = positionMs ?: initial.player.positionMs),
         )
@@ -249,6 +255,16 @@ class BookPlayerModel internal constructor(
         }
     }
 
+    /** Settings and Now Playing both follow the saved device level. */
+    fun setVolumeBoost(boost: VolumeBoost) {
+        scope.launch { quietly { saveVolumeBoost(boost) } }
+    }
+
+    internal fun applyVolumeBoost(boost: VolumeBoost) {
+        audio.setVolumeBoost(boost)
+        mutableState.update { it.copy(volumeBoost = boost) }
+    }
+
     /** Starts the sleep timer afresh. */
     fun setSleep(choice: SleepChoice) {
         val position = position()
@@ -285,7 +301,7 @@ class BookPlayerModel internal constructor(
     fun stop() {
         close()
         scope.launch { quietly { remember(null) } }
-        mutableState.value = BookPlayerState(speed = state.value.speed)
+        mutableState.value = BookPlayerState(speed = state.value.speed, volumeBoost = state.value.volumeBoost)
     }
 
     private fun close() {
@@ -382,6 +398,8 @@ data class BookPlayerState(
     val progress: BookProgress? = null,
     /** The user's speed for books. */
     val speed: Double = 1.0,
+    /** How much the player boosts quiet speech on this device. */
+    val volumeBoost: VolumeBoost = VolumeBoost.Off,
     val sleep: SleepState = SleepState.Off,
     /** Why it isn't playing: the play's failure, or the book couldn't be opened. */
     val failure: PlayerFailure? = null,
@@ -391,10 +409,13 @@ data class BookPlayerState(
 
 /**
  * What the book player needs of the platform's audio beyond [PlayerEngine]:
- * the speed, keeping the pitch, and the sleep timer's fade.
+ * the speed keeping the pitch, volume boost, and the sleep timer's fade.
  */
 interface BookAudio {
     fun setSpeed(speed: Double)
+
+    /** Keeps this level across loads, including when set before playback starts. */
+    fun setVolumeBoost(boost: VolumeBoost)
 
     /** Lowers the volume to silence over [durationMs]. */
     fun fadeOut(durationMs: Long)

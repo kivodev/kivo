@@ -297,6 +297,40 @@ final enum class watch.kivo.player.core.settings/DownloadQuality : kotlin/Enum<w
     }
 }
 
+final enum class watch.kivo.player.core.settings/VolumeBoost : kotlin/Enum<watch.kivo.player.core.settings/VolumeBoost> { // watch.kivo.player.core.settings/VolumeBoost|null[0]
+    enum entry High // watch.kivo.player.core.settings/VolumeBoost.High|null[0]
+    enum entry Low // watch.kivo.player.core.settings/VolumeBoost.Low|null[0]
+    enum entry Medium // watch.kivo.player.core.settings/VolumeBoost.Medium|null[0]
+    enum entry Off // watch.kivo.player.core.settings/VolumeBoost.Off|null[0]
+
+    final val entries // watch.kivo.player.core.settings/VolumeBoost.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<watch.kivo.player.core.settings/VolumeBoost> // watch.kivo.player.core.settings/VolumeBoost.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val makeupLinear // watch.kivo.player.core.settings/VolumeBoost.makeupLinear|{}makeupLinear[0]
+        final fun <get-makeupLinear>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.makeupLinear.<get-makeupLinear>|<get-makeupLinear>(){}[0]
+    final val slope // watch.kivo.player.core.settings/VolumeBoost.slope|{}slope[0]
+        final fun <get-slope>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.slope.<get-slope>|<get-slope>(){}[0]
+    final val value // watch.kivo.player.core.settings/VolumeBoost.value|{}value[0]
+        final fun <get-value>(): kotlin/String // watch.kivo.player.core.settings/VolumeBoost.value.<get-value>|<get-value>(){}[0]
+
+    final fun valueOf(kotlin/String): watch.kivo.player.core.settings/VolumeBoost // watch.kivo.player.core.settings/VolumeBoost.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<watch.kivo.player.core.settings/VolumeBoost> // watch.kivo.player.core.settings/VolumeBoost.values|values#static(){}[0]
+
+    final object Companion { // watch.kivo.player.core.settings/VolumeBoost.Companion|null[0]
+        final const val ATTACK_SECONDS // watch.kivo.player.core.settings/VolumeBoost.Companion.ATTACK_SECONDS|{}ATTACK_SECONDS[0]
+            final fun <get-ATTACK_SECONDS>(): kotlin/Double // watch.kivo.player.core.settings/VolumeBoost.Companion.ATTACK_SECONDS.<get-ATTACK_SECONDS>|<get-ATTACK_SECONDS>(){}[0]
+        final const val LIMITER_CEILING // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_CEILING|{}LIMITER_CEILING[0]
+            final fun <get-LIMITER_CEILING>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_CEILING.<get-LIMITER_CEILING>|<get-LIMITER_CEILING>(){}[0]
+        final const val LIMITER_KNEE // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_KNEE|{}LIMITER_KNEE[0]
+            final fun <get-LIMITER_KNEE>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_KNEE.<get-LIMITER_KNEE>|<get-LIMITER_KNEE>(){}[0]
+        final const val RELEASE_SECONDS // watch.kivo.player.core.settings/VolumeBoost.Companion.RELEASE_SECONDS|{}RELEASE_SECONDS[0]
+            final fun <get-RELEASE_SECONDS>(): kotlin/Double // watch.kivo.player.core.settings/VolumeBoost.Companion.RELEASE_SECONDS.<get-RELEASE_SECONDS>|<get-RELEASE_SECONDS>(){}[0]
+        final const val THRESHOLD_LINEAR // watch.kivo.player.core.settings/VolumeBoost.Companion.THRESHOLD_LINEAR|{}THRESHOLD_LINEAR[0]
+            final fun <get-THRESHOLD_LINEAR>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.Companion.THRESHOLD_LINEAR.<get-THRESHOLD_LINEAR>|<get-THRESHOLD_LINEAR>(){}[0]
+
+        final fun parseOrNull(kotlin/String?): watch.kivo.player.core.settings/VolumeBoost? // watch.kivo.player.core.settings/VolumeBoost.Companion.parseOrNull|parseOrNull(kotlin.String?){}[0]
+    }
+}
+
 final enum class watch.kivo.player.core/ProblemCode : kotlin/Enum<watch.kivo.player.core/ProblemCode> { // watch.kivo.player.core/ProblemCode|null[0]
     enum entry InvalidCredentials // watch.kivo.player.core/ProblemCode.InvalidCredentials|null[0]
     enum entry InvalidRequest // watch.kivo.player.core/ProblemCode.InvalidRequest|null[0]
@@ -414,6 +448,7 @@ abstract interface watch.kivo.player.core.session/BookAudio { // watch.kivo.play
     abstract fun fadeOut(kotlin/Long) // watch.kivo.player.core.session/BookAudio.fadeOut|fadeOut(kotlin.Long){}[0]
     abstract fun restoreVolume() // watch.kivo.player.core.session/BookAudio.restoreVolume|restoreVolume(){}[0]
     abstract fun setSpeed(kotlin/Double) // watch.kivo.player.core.session/BookAudio.setSpeed|setSpeed(kotlin.Double){}[0]
+    abstract fun setVolumeBoost(watch.kivo.player.core.settings/VolumeBoost) // watch.kivo.player.core.session/BookAudio.setVolumeBoost|setVolumeBoost(watch.kivo.player.core.settings.VolumeBoost){}[0]
 }
 
 abstract interface watch.kivo.player.core.session/Device { // watch.kivo.player.core.session/Device|null[0]
@@ -2187,6 +2222,7 @@ final class watch.kivo.player.core.session/BookPlayerModel { // watch.kivo.playe
     final fun seekInChapter(kotlin/Int, kotlin/Long) // watch.kivo.player.core.session/BookPlayerModel.seekInChapter|seekInChapter(kotlin.Int;kotlin.Long){}[0]
     final fun setSleep(watch.kivo.player.core.books/SleepChoice) // watch.kivo.player.core.session/BookPlayerModel.setSleep|setSleep(watch.kivo.player.core.books.SleepChoice){}[0]
     final fun setSpeed(kotlin/Double) // watch.kivo.player.core.session/BookPlayerModel.setSpeed|setSpeed(kotlin.Double){}[0]
+    final fun setVolumeBoost(watch.kivo.player.core.settings/VolumeBoost) // watch.kivo.player.core.session/BookPlayerModel.setVolumeBoost|setVolumeBoost(watch.kivo.player.core.settings.VolumeBoost){}[0]
     final fun skipBack() // watch.kivo.player.core.session/BookPlayerModel.skipBack|skipBack(){}[0]
     final fun skipForward() // watch.kivo.player.core.session/BookPlayerModel.skipForward|skipForward(){}[0]
     final fun stop() // watch.kivo.player.core.session/BookPlayerModel.stop|stop(){}[0]
@@ -2200,7 +2236,7 @@ final class watch.kivo.player.core.session/BookPlayerModel { // watch.kivo.playe
 }
 
 final class watch.kivo.player.core.session/BookPlayerState { // watch.kivo.player.core.session/BookPlayerState|null[0]
-    constructor <init>(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.player/PlayerFailure? = ...) // watch.kivo.player.core.session/BookPlayerState.<init>|<init>(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.player.PlayerFailure?){}[0]
+    constructor <init>(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.settings/VolumeBoost = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.player/PlayerFailure? = ...) // watch.kivo.player.core.session/BookPlayerState.<init>|<init>(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.settings.VolumeBoost;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.player.PlayerFailure?){}[0]
 
     final val chapters // watch.kivo.player.core.session/BookPlayerState.chapters|{}chapters[0]
         final fun <get-chapters>(): watch.kivo.player.core.books/BookChapters? // watch.kivo.player.core.session/BookPlayerState.chapters.<get-chapters>|<get-chapters>(){}[0]
@@ -2218,21 +2254,24 @@ final class watch.kivo.player.core.session/BookPlayerState { // watch.kivo.playe
         final fun <get-sleep>(): watch.kivo.player.core.books/SleepState // watch.kivo.player.core.session/BookPlayerState.sleep.<get-sleep>|<get-sleep>(){}[0]
     final val speed // watch.kivo.player.core.session/BookPlayerState.speed|{}speed[0]
         final fun <get-speed>(): kotlin/Double // watch.kivo.player.core.session/BookPlayerState.speed.<get-speed>|<get-speed>(){}[0]
+    final val volumeBoost // watch.kivo.player.core.session/BookPlayerState.volumeBoost|{}volumeBoost[0]
+        final fun <get-volumeBoost>(): watch.kivo.player.core.settings/VolumeBoost // watch.kivo.player.core.session/BookPlayerState.volumeBoost.<get-volumeBoost>|<get-volumeBoost>(){}[0]
     final val work // watch.kivo.player.core.session/BookPlayerState.work|{}work[0]
         final fun <get-work>(): watch.kivo.player.api.models/WorkDetail? // watch.kivo.player.core.session/BookPlayerState.work.<get-work>|<get-work>(){}[0]
     final val workId // watch.kivo.player.core.session/BookPlayerState.workId|{}workId[0]
         final fun <get-workId>(): kotlin/String? // watch.kivo.player.core.session/BookPlayerState.workId.<get-workId>|<get-workId>(){}[0]
 
     final fun component1(): kotlin/String? // watch.kivo.player.core.session/BookPlayerState.component1|component1(){}[0]
+    final fun component10(): watch.kivo.player.core.player/PlayerFailure? // watch.kivo.player.core.session/BookPlayerState.component10|component10(){}[0]
     final fun component2(): watch.kivo.player.api.models/WorkDetail? // watch.kivo.player.core.session/BookPlayerState.component2|component2(){}[0]
     final fun component3(): kotlin/Boolean // watch.kivo.player.core.session/BookPlayerState.component3|component3(){}[0]
     final fun component4(): watch.kivo.player.core.player/PlayerState // watch.kivo.player.core.session/BookPlayerState.component4|component4(){}[0]
     final fun component5(): watch.kivo.player.core.books/BookChapters? // watch.kivo.player.core.session/BookPlayerState.component5|component5(){}[0]
     final fun component6(): watch.kivo.player.core.books/BookProgress? // watch.kivo.player.core.session/BookPlayerState.component6|component6(){}[0]
     final fun component7(): kotlin/Double // watch.kivo.player.core.session/BookPlayerState.component7|component7(){}[0]
-    final fun component8(): watch.kivo.player.core.books/SleepState // watch.kivo.player.core.session/BookPlayerState.component8|component8(){}[0]
-    final fun component9(): watch.kivo.player.core.player/PlayerFailure? // watch.kivo.player.core.session/BookPlayerState.component9|component9(){}[0]
-    final fun copy(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.player/PlayerFailure? = ...): watch.kivo.player.core.session/BookPlayerState // watch.kivo.player.core.session/BookPlayerState.copy|copy(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.player.PlayerFailure?){}[0]
+    final fun component8(): watch.kivo.player.core.settings/VolumeBoost // watch.kivo.player.core.session/BookPlayerState.component8|component8(){}[0]
+    final fun component9(): watch.kivo.player.core.books/SleepState // watch.kivo.player.core.session/BookPlayerState.component9|component9(){}[0]
+    final fun copy(kotlin/String? = ..., watch.kivo.player.api.models/WorkDetail? = ..., kotlin/Boolean = ..., watch.kivo.player.core.player/PlayerState = ..., watch.kivo.player.core.books/BookChapters? = ..., watch.kivo.player.core.books/BookProgress? = ..., kotlin/Double = ..., watch.kivo.player.core.settings/VolumeBoost = ..., watch.kivo.player.core.books/SleepState = ..., watch.kivo.player.core.player/PlayerFailure? = ...): watch.kivo.player.core.session/BookPlayerState // watch.kivo.player.core.session/BookPlayerState.copy|copy(kotlin.String?;watch.kivo.player.api.models.WorkDetail?;kotlin.Boolean;watch.kivo.player.core.player.PlayerState;watch.kivo.player.core.books.BookChapters?;watch.kivo.player.core.books.BookProgress?;kotlin.Double;watch.kivo.player.core.settings.VolumeBoost;watch.kivo.player.core.books.SleepState;watch.kivo.player.core.player.PlayerFailure?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.session/BookPlayerState.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.session/BookPlayerState.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // watch.kivo.player.core.session/BookPlayerState.toString|toString(){}[0]
@@ -2445,6 +2484,7 @@ final class watch.kivo.player.core.session/KivoClient { // watch.kivo.player.cor
     final suspend fun savedServers(): kotlin.collections/List<watch.kivo.player.core.server/SavedServer> // watch.kivo.player.core.session/KivoClient.savedServers|savedServers(){}[0]
     final suspend fun serverAt(kotlin/String): watch.kivo.player.core.server/FoundServer // watch.kivo.player.core.session/KivoClient.serverAt|serverAt(kotlin.String){}[0]
     final suspend fun setAllowDirectPlay(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setAllowDirectPlay|setAllowDirectPlay(kotlin.Boolean){}[0]
+    final suspend fun setBookVolumeBoost(watch.kivo.player.core.settings/VolumeBoost) // watch.kivo.player.core.session/KivoClient.setBookVolumeBoost|setBookVolumeBoost(watch.kivo.player.core.settings.VolumeBoost){}[0]
     final suspend fun setCellularDownloads(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setCellularDownloads|setCellularDownloads(kotlin.Boolean){}[0]
     final suspend fun setDialogueBoost(kotlin/Boolean) // watch.kivo.player.core.session/KivoClient.setDialogueBoost|setDialogueBoost(kotlin.Boolean){}[0]
     final suspend fun setDownloadQuality(watch.kivo.player.core.settings/DownloadQuality) // watch.kivo.player.core.session/KivoClient.setDownloadQuality|setDownloadQuality(watch.kivo.player.core.settings.DownloadQuality){}[0]
@@ -2989,12 +3029,14 @@ final class watch.kivo.player.core.session/WorkPageState { // watch.kivo.player.
 }
 
 final class watch.kivo.player.core.settings/DeviceSettings { // watch.kivo.player.core.settings/DeviceSettings|null[0]
-    constructor <init>(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // watch.kivo.player.core.settings/DeviceSettings.<init>|<init>(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean;kotlin.Boolean){}[0]
+    constructor <init>(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/VolumeBoost = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // watch.kivo.player.core.settings/DeviceSettings.<init>|<init>(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.VolumeBoost;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean;kotlin.Boolean){}[0]
 
     final val allowDirectPlay // watch.kivo.player.core.settings/DeviceSettings.allowDirectPlay|{}allowDirectPlay[0]
         final fun <get-allowDirectPlay>(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.allowDirectPlay.<get-allowDirectPlay>|<get-allowDirectPlay>(){}[0]
     final val audio // watch.kivo.player.core.settings/DeviceSettings.audio|{}audio[0]
         final fun <get-audio>(): watch.kivo.player.core.caps/AudioSettings // watch.kivo.player.core.settings/DeviceSettings.audio.<get-audio>|<get-audio>(){}[0]
+    final val bookVolumeBoost // watch.kivo.player.core.settings/DeviceSettings.bookVolumeBoost|{}bookVolumeBoost[0]
+        final fun <get-bookVolumeBoost>(): watch.kivo.player.core.settings/VolumeBoost // watch.kivo.player.core.settings/DeviceSettings.bookVolumeBoost.<get-bookVolumeBoost>|<get-bookVolumeBoost>(){}[0]
     final val cellularDownloads // watch.kivo.player.core.settings/DeviceSettings.cellularDownloads|{}cellularDownloads[0]
         final fun <get-cellularDownloads>(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.cellularDownloads.<get-cellularDownloads>|<get-cellularDownloads>(){}[0]
     final val dialogueBoost // watch.kivo.player.core.settings/DeviceSettings.dialogueBoost|{}dialogueBoost[0]
@@ -3010,10 +3052,11 @@ final class watch.kivo.player.core.settings/DeviceSettings { // watch.kivo.playe
     final fun component2(): watch.kivo.player.core.settings/Quality // watch.kivo.player.core.settings/DeviceSettings.component2|component2(){}[0]
     final fun component3(): watch.kivo.player.core.caps/AudioSettings // watch.kivo.player.core.settings/DeviceSettings.component3|component3(){}[0]
     final fun component4(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component4|component4(){}[0]
-    final fun component5(): watch.kivo.player.core.settings/DownloadQuality // watch.kivo.player.core.settings/DeviceSettings.component5|component5(){}[0]
-    final fun component6(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component6|component6(){}[0]
+    final fun component5(): watch.kivo.player.core.settings/VolumeBoost // watch.kivo.player.core.settings/DeviceSettings.component5|component5(){}[0]
+    final fun component6(): watch.kivo.player.core.settings/DownloadQuality // watch.kivo.player.core.settings/DeviceSettings.component6|component6(){}[0]
     final fun component7(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component7|component7(){}[0]
-    final fun copy(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): watch.kivo.player.core.settings/DeviceSettings // watch.kivo.player.core.settings/DeviceSettings.copy|copy(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun component8(): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.component8|component8(){}[0]
+    final fun copy(watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.settings/Quality = ..., watch.kivo.player.core.caps/AudioSettings = ..., kotlin/Boolean = ..., watch.kivo.player.core.settings/VolumeBoost = ..., watch.kivo.player.core.settings/DownloadQuality = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): watch.kivo.player.core.settings/DeviceSettings // watch.kivo.player.core.settings/DeviceSettings.copy|copy(watch.kivo.player.core.settings.Quality;watch.kivo.player.core.settings.Quality;watch.kivo.player.core.caps.AudioSettings;kotlin.Boolean;watch.kivo.player.core.settings.VolumeBoost;watch.kivo.player.core.settings.DownloadQuality;kotlin.Boolean;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // watch.kivo.player.core.settings/DeviceSettings.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // watch.kivo.player.core.settings/DeviceSettings.hashCode|hashCode(){}[0]
     final fun onLadder(kotlin.collections/List<watch.kivo.player.api.models/QualityRung>): watch.kivo.player.core.settings/DeviceSettings // watch.kivo.player.core.settings/DeviceSettings.onLadder|onLadder(kotlin.collections.List<watch.kivo.player.api.models.QualityRung>){}[0]

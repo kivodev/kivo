@@ -31,6 +31,7 @@ import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
 import watch.kivo.player.core.settings.Quality
 import watch.kivo.player.core.settings.QualityOption
+import watch.kivo.player.core.settings.VolumeBoost
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -150,6 +151,8 @@ class PreferencesViewModel(
     fun setMaxAudioChannels(channels: Int) = save { core.setMaxAudioChannels(channels) }
 
     fun setDialogueBoost(on: Boolean) = save { core.setDialogueBoost(on) }
+
+    fun setBookVolumeBoost(boost: VolumeBoost) = save { core.setBookVolumeBoost(boost) }
 
     fun setLocalQuality(quality: Quality) = save { core.setLocalQuality(quality) }
 

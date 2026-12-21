@@ -9,6 +9,8 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.mmcdole.kivo.android.player.ExoPlayerBridge
 import com.mmcdole.kivo.android.player.SessionPlayer
 import com.mmcdole.kivo.android.player.SessionPlayers
@@ -17,6 +19,7 @@ import com.mmcdole.kivo.android.player.updateMetadata
 import watch.kivo.player.api.models.PlayDelivery
 import watch.kivo.player.api.models.PlayStarted
 import watch.kivo.player.core.session.BookAudio
+import watch.kivo.player.core.settings.VolumeBoost
 import watch.kivo.player.core.player.PartTimeline
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.TrackShow
@@ -66,6 +69,8 @@ class Media3BookEngine(
     private var fade: Job? = null
     private var speed = 1f
     private var startMs = 0L
+    private var volumeBoost = VolumeBoost.Off
+    private var processor: VolumeBoostAudioProcessor? = null
 
     override val positionMs: Long
         get() = player?.let { timeline.position(it.currentMediaItemIndex, it.currentPosition) } ?: startMs
@@ -97,6 +102,7 @@ class Media3BookEngine(
         player?.stop()
         player?.clearMediaItems()
         player = null
+        processor = null
         withdraw?.invoke()
         withdraw = null
     }
@@ -130,6 +136,11 @@ class Media3BookEngine(
         player?.setPlaybackSpeed(this.speed)
     }
 
+    override fun setVolumeBoost(boost: VolumeBoost) {
+        volumeBoost = boost
+        processor?.boost = boost
+    }
+
     override fun fadeOut(durationMs: Long) {
         val player = player ?: return
         fade?.cancel()
@@ -150,7 +161,19 @@ class Media3BookEngine(
     }
 
     private fun build(): ExoPlayer {
-        val renderers = DefaultRenderersFactory(context).setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+        val boostProcessor = VolumeBoostAudioProcessor().also { it.boost = volumeBoost }
+        processor = boostProcessor
+        val renderers = object : DefaultRenderersFactory(context) {
+            override fun buildAudioSink(
+                context: Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(boostProcessor))
+                .build()
+        }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val player = ExoPlayer.Builder(context, renderers)
             .configurePlayback(C.AUDIO_CONTENT_TYPE_SPEECH)
             .setHandleAudioBecomingNoisy(true)

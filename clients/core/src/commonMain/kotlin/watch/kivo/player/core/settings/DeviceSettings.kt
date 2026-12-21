@@ -29,6 +29,8 @@ data class DeviceSettings(
     val audio: AudioSettings = AudioSettings(),
     /** Whether plays boost dialogue, as switched in the player. */
     val dialogueBoost: Boolean = false,
+    /** How much audiobook playback lifts quiet speech on this device. */
+    val bookVolumeBoost: VolumeBoost = VolumeBoost.Off,
     /** The quality videos download at, unless a download asks for another (phones and tablets): Standard on a phone, else High. */
     val downloadQuality: DownloadQuality = DownloadQuality.High,
     /** Whether downloads may use mobile data; otherwise they wait for Wi-Fi. */
@@ -39,6 +41,32 @@ data class DeviceSettings(
     /** These settings with both qualities as the server offers them ([Quality.onLadder]). */
     fun onLadder(rungs: List<QualityRung>): DeviceSettings =
         copy(localQuality = localQuality.onLadder(rungs), remoteQuality = remoteQuality.onLadder(rungs))
+}
+
+/**
+ * How much the book player raises quiet speech and evens out loudness on
+ * this device: Off plays the file untouched; Low, Medium and High add
+ * progressively stronger compression and makeup gain with peak limiting.
+ */
+enum class VolumeBoost(val value: String, ratio: Float, val makeupLinear: Float) {
+    Off("off", 1f, 1f),
+    Low("low", 2f, 1.9952623f), // +6 dB
+    Medium("medium", 3f, 3.5481339f), // +11 dB
+    High("high", 4f, 5.623413f), // +15 dB
+    ;
+
+    val slope = 1f - 1f / ratio
+
+    companion object {
+        const val ATTACK_SECONDS = 0.005
+        const val RELEASE_SECONDS = 0.200
+        const val THRESHOLD_LINEAR = 0.063095734f // -24 dBFS
+        const val LIMITER_KNEE = 0.7079458f // -3 dBFS
+        const val LIMITER_CEILING = 0.9440609f // -0.5 dBFS
+
+        /** The boost by its stored name, or null for one this version doesn't know. */
+        fun parseOrNull(value: String?): VolumeBoost? = entries.firstOrNull { it.value == value }
+    }
 }
 
 /**
@@ -86,6 +114,7 @@ internal class DeviceSettingsStore(
             maxChannels = this[Keys.maxAudioChannels]?.takeIf { it in listOf(2, 6, 8) },
         ),
         dialogueBoost = this[Keys.dialogueBoost] ?: false,
+        bookVolumeBoost = VolumeBoost.parseOrNull(this[Keys.bookVolumeBoost]) ?: VolumeBoost.Off,
         downloadQuality = DownloadQuality.parseOrNull(this[Keys.downloadQuality]) ?: downloadDefault,
         cellularDownloads = this[Keys.cellularDownloads] ?: false,
         allowDirectPlay = this[Keys.allowDirectPlay] ?: true,
@@ -97,6 +126,7 @@ internal class DeviceSettingsStore(
         set(Keys.passthrough, values.audio.passthrough.name)
         values.audio.maxChannels?.let { set(Keys.maxAudioChannels, it) } ?: remove(Keys.maxAudioChannels)
         set(Keys.dialogueBoost, values.dialogueBoost)
+        set(Keys.bookVolumeBoost, values.bookVolumeBoost.value)
         set(Keys.downloadQuality, values.downloadQuality.value)
         set(Keys.cellularDownloads, values.cellularDownloads)
         set(Keys.allowDirectPlay, values.allowDirectPlay)
@@ -108,6 +138,7 @@ internal class DeviceSettingsStore(
         val passthrough = stringPreferencesKey("kivo.audio.passthrough")
         val maxAudioChannels = intPreferencesKey("kivo.audio.maxChannels")
         val dialogueBoost = booleanPreferencesKey("kivo.audio.dialogueBoost")
+        val bookVolumeBoost = stringPreferencesKey("kivo.audio.bookVolumeBoost")
         val downloadQuality = stringPreferencesKey("kivo.download.quality")
         val cellularDownloads = booleanPreferencesKey("kivo.download.cellular")
         val allowDirectPlay = booleanPreferencesKey("kivo.playback.allowDirectPlay")

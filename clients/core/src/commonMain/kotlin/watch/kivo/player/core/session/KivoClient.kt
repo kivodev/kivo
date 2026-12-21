@@ -33,6 +33,7 @@ import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DeviceSettingsStore
 import watch.kivo.player.core.settings.DownloadQuality
 import watch.kivo.player.core.settings.Quality
+import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -475,6 +476,9 @@ class KivoClient internal constructor(
 
     @Throws(Exception::class)
     suspend fun setDialogueBoost(on: Boolean) = updateDeviceSettings { it.copy(dialogueBoost = on) }
+
+    @Throws(Exception::class)
+    suspend fun setBookVolumeBoost(boost: VolumeBoost) = updateDeviceSettings { it.copy(bookVolumeBoost = boost) }
 
 
     @Throws(Exception::class)
