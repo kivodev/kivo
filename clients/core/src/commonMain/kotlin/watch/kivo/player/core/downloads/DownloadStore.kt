@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.SerializationException
+import kotlin.time.Instant
 import watch.kivo.player.api.models.Download as ServerDownload
 import watch.kivo.player.api.models.TrackDelivery
 import watch.kivo.player.core.downloads.db.Download as Row
@@ -47,7 +48,7 @@ internal class DownloadStore(
                     work = kivoJson.encodeToString(WorkDetail.serializer(), work), title = work.title, kind = work.kind.value,
                     series_id = episode?.seriesId, series_title = episode?.seriesTitle, season = episode?.seasonNumber?.toLong(), episode = episode?.number?.toLong(),
                     size_bytes = created.sizeBytes,
-                    created_at = now(), completed_at = null, position_ms = null,
+                    created_at = now(), completed_at = null, position_ms = null, progress_revision = null,
                 ),
             )
             artwork(work)?.let { q.insertFile(fileRow(id, ARTWORK, ARTWORK_NAME, it)) }
@@ -131,7 +132,8 @@ internal fun readableWork(row: Row): WorkDetail? {
     }
     val position = row.position_ms ?: return work
     val state = work.userState ?: WorkUserState(played = false)
-    return work.copy(userState = state.copy(positionMs = position.toInt().takeIf { it > 0 }))
+    val revision = row.progress_revision?.let(Instant::fromEpochMilliseconds) ?: state.progressUpdatedAt
+    return work.copy(userState = state.copy(positionMs = position.toInt().takeIf { it > 0 }, progressUpdatedAt = revision))
 }
 
 internal fun plan(row: Row): ServerDownload =

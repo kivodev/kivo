@@ -994,3 +994,31 @@ func TestHomeRowsDeleteListPrunesRowAndValidatesPointer(t *testing.T) {
 		t.Fatalf("field = %+v (%v), want /items/1/id", field, ok)
 	}
 }
+
+func TestOfflineFinishAndReread(t *testing.T) {
+	f := newFixture(t)
+	_, folder := f.b.Library(catalog.Audiobooks)
+	work := f.b.Work(catalog.WorkInput{Kind: catalog.KindBook, Title: "Dune"})
+	file := f.b.File(folder, "Dune/Dune.m4b")
+	f.setDuration(file, 20*time.Hour)
+	version := f.b.Version([]id.ID{file}, work)
+	at := time.Now()
+	send := func(base time.Time, pos, want time.Duration) time.Time {
+		t.Helper()
+		at = at.Add(time.Second)
+		err := f.s.ReportOffline(ctx, f.viewer(), work, userstate.Offline{Version: version, Position: pos, At: at, BaseUpdatedAt: &base})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if st := f.state(f.user, work); !st.Played || st.PositionMs != want.Milliseconds() || st.Resumable != (want >= 2*time.Minute) {
+			t.Fatalf("after %v: %+v, want %v", pos, st, want)
+		}
+		return at
+	}
+	fresh := time.UnixMilli(0)
+	finished := send(fresh, 20*time.Hour, 0)
+	send(fresh, time.Hour+30*time.Second, 0)
+	send(fresh, time.Hour+45*time.Second, 0)
+	restarted := send(finished, 90*time.Second, 90*time.Second)
+	send(restarted, 3*time.Minute, 3*time.Minute)
+}

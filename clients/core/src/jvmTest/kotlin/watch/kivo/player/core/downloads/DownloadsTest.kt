@@ -637,7 +637,7 @@ class DownloadsTest {
         val dir = createTempDirectory("book-resume").toFile()
         val first = Harness(this, dir)
         val id = first.downloadBook()
-        first.downloads.record(id, 1_500_000, basePositionMs = 60_000)
+        first.downloads.record(id, 1_500_000, baseUpdatedAt = 0)
         first.driver.close()
 
         val again = Harness(this, dir, JdbcSqliteDriver("jdbc:sqlite:${File(dir, "downloads.db").path}"))
@@ -669,20 +669,21 @@ class DownloadsTest {
         val id = h.downloadBook()
         val path = "/api/v1/works/w1/offline-progress"
         val gate = CompletableDeferred<Unit>()
+        val accepted = Instant.fromEpochMilliseconds(h.clock)
         h.server.on("POST", path) {
             gate.await()
-            json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 120_000))
+            json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = 120_000, progressUpdatedAt = accepted))
         }
-        h.downloads.record(id, 120_000, basePositionMs = 60_000)
+        h.downloads.record(id, 120_000, baseUpdatedAt = 0)
         val sending = launch { h.downloads.sendOutbox() }
         runCurrent()
         h.clock += 100
-        h.downloads.record(id, 110_000, basePositionMs = 120_000)
+        h.downloads.record(id, 110_000, baseUpdatedAt = h.clock - 100)
         gate.complete(Unit)
         sending.join()
         h.downloads.sendOutbox()
         val reports = h.server.to("POST", path)
-        assertEquals(listOf("basePositionMs=60000", "basePositionMs=120000"), reports.map { it.query })
+        assertEquals(listOf("baseUpdatedAt=1970-01-01T00:00:00Z", "baseUpdatedAt=$accepted"), reports.map { java.net.URLDecoder.decode(it.query, "UTF-8") })
     }
 
     @Test
@@ -712,13 +713,32 @@ class DownloadsTest {
         copy.plays.stop(id, watch.kivo.player.api.models.PlayStop(80_000))
         advanceUntilIdle()
         val report = h.server.to("POST", path).single()
-        assertEquals("basePositionMs=60000", report.query)
+        assertEquals("baseUpdatedAt=1970-01-01T00:00:00Z", java.net.URLDecoder.decode(report.query, "UTF-8"))
         assertEquals(80_000, Json.parseToJsonElement(report.body).jsonObject["positionMs"]!!.jsonPrimitive.long)
 
         h.unreachable.value = true
         val now = currentTime
         assertEquals(3_000_000, h.startMs(id))
         assertEquals(now, currentTime)
+    }
+
+    @Test
+    fun aRereadKeepsItsPositionBelowTheContinueThreshold() = runTest {
+        val h = Harness(this)
+        val id = h.downloadBook()
+        val book = h.downloads.storedWork("w1")!!
+        val at = Instant.fromEpochMilliseconds(h.clock)
+        val state = WorkUserState(played = true, progressUpdatedAt = at)
+        h.server.on("POST", "/api/v1/works/w1/offline-progress") {
+            json(WorkUserState.serializer(), state.copy(positionMs = 90_000))
+        }
+        h.downloads.record(id, 90_000, baseUpdatedAt = 0)
+        h.downloads.sendOutbox()
+        h.server.on("GET", "/api/v1/works/w1") {
+            json(WorkDetail.serializer(), book.copy(userState = state))
+        }
+        assertEquals(90_000, h.startMs(id))
+        assertEquals(at, h.downloads.storedWork("w1")?.userState?.progressUpdatedAt)
     }
 
     @Test
@@ -775,11 +795,11 @@ class DownloadsTest {
         h.server.on("POST", "/api/v1/works/w1/offline-progress") { problem(HttpStatusCode.ServiceUnavailable, "unavailable") }
         val play = h.downloads.offline(id)
         assertEquals(60_000, play.plays.start(watch.kivo.player.api.models.PlayCreate("w1", caps)).startMs, "where the user left it")
-        h.downloads.record(id, 1_000_000, basePositionMs = 60_000)
+        h.downloads.record(id, 1_000_000, baseUpdatedAt = 0)
         h.clock += 60_000
-        h.downloads.record(id, 2_000_000, basePositionMs = 60_000)
+        h.downloads.record(id, 2_000_000, baseUpdatedAt = 0)
         h.clock -= 120_000
-        h.downloads.record(id, 500_000, basePositionMs = 60_000) // an older report, arriving late, doesn't win
+        h.downloads.record(id, 500_000, baseUpdatedAt = 0) // an older report, arriving late, doesn't win
         h.clock += 120_000
 
         // Back online: one POST, the latest.
@@ -934,7 +954,7 @@ class DownloadsTest {
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
         h.arriveAll()
-        h.downloads.record(id, position, basePositionMs = 60_000)
+        h.downloads.record(id, position, baseUpdatedAt = 0)
         h.server.on("POST", "/api/v1/works/w1/offline-progress") {
             gate.await()
             json(WorkUserState.serializer(), WorkUserState(played = false, positionMs = position.toInt()))
@@ -955,7 +975,7 @@ class DownloadsTest {
         val path = "/api/v1/works/w1/offline-progress"
         for (status in listOf(HttpStatusCode.ServiceUnavailable, HttpStatusCode.NotFound, HttpStatusCode.Forbidden)) {
             h.server.on("POST", path) { problem(status, "unavailable") }
-            h.downloads.record(id, 1_500_000, basePositionMs = 60_000)
+            h.downloads.record(id, 1_500_000, baseUpdatedAt = 0)
             repeat(2) { assertEquals(1_500_000, h.startMs(id), "report refused with $status") }
         }
         h.server.on("POST", path) {
@@ -985,7 +1005,7 @@ class DownloadsTest {
         val gate = CompletableDeferred<Unit>()
         val (h, id) = heldBack(gate, serverPosition = 3_000_000)
         assertEquals(1_500_000, h.startMs(id))
-        h.downloads.record(id, 1_600_000, basePositionMs = 60_000)
+        h.downloads.record(id, 1_600_000, baseUpdatedAt = 0)
         gate.complete(Unit)
         advanceUntilIdle()
         h.unreachable.value = true
@@ -1285,7 +1305,7 @@ class DownloadsTest {
         val id = h.downloads.download(DownloadRequest("w1"))
         advanceUntilIdle()
         h.arriveAll()
-        h.downloads.record(id, 1234, basePositionMs = 60_000)
+        h.downloads.record(id, 1234, baseUpdatedAt = 0)
         h.downloads.detach(h.connection)
         h.connection.signOut()
         assertNull(h.item())
@@ -1317,7 +1337,7 @@ class DownloadsTest {
         h.arriveAll()
         val bytes = h.downloads.storage().usedBytes
         assertTrue(bytes > 0)
-        h.downloads.record(first, 1234, basePositionMs = 60_000)
+        h.downloads.record(first, 1234, baseUpdatedAt = 0)
         h.downloads.detach(h.connection)
         h.connection.signOut()
 

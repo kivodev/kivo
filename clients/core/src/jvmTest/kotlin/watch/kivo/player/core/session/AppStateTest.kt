@@ -320,7 +320,7 @@ class AppStateTest {
     @Test
     fun anUnreachableServerWithDownloadsOnTheDeviceOpensWithoutIt() = appTest(withDownloads = true) { h ->
         DownloadDatabase(h.device.downloads!!.driver).downloadsQueries.insertDownload(
-            Row("d1", "server-1", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
+            Row("d1", "server-1", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null, null),
         )
         h.unreachable()
 
@@ -342,7 +342,7 @@ class AppStateTest {
     fun signingOutHidesLocalCopiesUntilTheSameAccountReturns() = appTest(withDownloads = true) { h ->
         val store = DownloadDatabase(h.device.downloads!!.driver).downloadsQueries
         store.insertDownload(
-            Row("d1", "server-1", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
+            Row("d1", "server-1", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null, null),
         )
         val session = h.core.restore(home)
         assertEquals("d1", session.downloads!!.items.first().single().id)
@@ -368,7 +368,7 @@ class AppStateTest {
     @Test
     fun anUnreachableServerWithDownloadsOfAnotherServerOnlyIsUnreachable() = appTest(withDownloads = true) { h ->
         DownloadDatabase(h.device.downloads!!.driver).downloadsQueries.insertDownload(
-            Row("d1", "server-2", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null),
+            Row("d1", "server-2", "u1", null, "w1", null, null, null, "standard", "ready", null, null, null, "{}", "{}", "Night Shift", "movie", null, null, null, null, 1, 1, 1, null, null),
         )
         h.unreachable()
 
@@ -385,7 +385,7 @@ class AppStateTest {
         DownloadDatabase(h.device.downloads!!.driver).downloadsQueries.insertDownload(
             Row(
                 "d1", "server-1", "u1", "r1", "w1", null, null, null, "high", "queued", null, null, null,
-                kivoJson.encodeToString(ServerDownload.serializer(), preparing), "{}", "Night Shift", "movie", null, null, null, null, 1, 1, null, null,
+                kivoJson.encodeToString(ServerDownload.serializer(), preparing), "{}", "Night Shift", "movie", null, null, null, null, 1, 1, null, null, null,
             ),
         )
         h.core.start()

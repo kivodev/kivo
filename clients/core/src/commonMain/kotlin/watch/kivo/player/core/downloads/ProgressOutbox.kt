@@ -2,6 +2,7 @@ package watch.kivo.player.core.downloads
 
 import watch.kivo.player.api.ProblemException
 import watch.kivo.player.api.models.OfflineProgress
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.result
 import watch.kivo.player.core.downloads.db.DownloadsQueries
 import kotlinx.coroutines.sync.Mutex
@@ -25,17 +26,17 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
     private val sending = Mutex()
 
     /** Records where offline play of [row] on [versionId] is, in the outbox and on the download. */
-    fun record(row: Row, versionId: String, positionMs: Long, basePositionMs: Long) {
-        q.transaction {
+    fun record(row: Row, versionId: String, positionMs: Long, baseUpdatedAt: Long): Long =
+        q.transactionWithResult {
             val at = now()
             val previous = pending(row)
-            if (previous != null && previous.at > at) return@transaction
-            // Heartbeats move the position, but the first one's starting point survives until sync.
-            val base = previous?.takeIf { it.version_id == versionId }?.base_position_ms ?: basePositionMs
+            if (previous != null && previous.at > at) return@transactionWithResult baseUpdatedAt
+            // Keep the last server timestamp seen before this batch of offline play.
+            val base = previous?.takeIf { it.version_id == versionId }?.base_revision ?: baseUpdatedAt
             q.record(row.server_id, row.account_id, row.work_id, versionId, positionMs, at, base)
             q.setPosition(positionMs, row.id)
+            at
         }
-    }
 
     /** Sends [s] the outbox: each work's latest offline position. */
     suspend fun send(s: DownloadServer) = sending.withLock {
@@ -48,7 +49,7 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
                         playedAt = Instant.fromEpochMilliseconds(entry.at),
                         versionId = entry.version_id,
                     ),
-                    basePositionMs = entry.base_position_ms?.toInt(),
+                    baseUpdatedAt = Instant.fromEpochMilliseconds(entry.base_revision ?: 0L),
                 ).result()
             } catch (e: ProblemException) {
                 if (e.status !in REFUSALS) throw e
@@ -61,13 +62,11 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
             q.transaction {
                 q.sent(entry.server_id, entry.account_id, entry.work_id, entry.at, entry.position_ms)
                 if (state == null) return@transaction
-                val saved = state.positionMs?.toLong() ?: if (state.played) 0L else return@transaction
-                val row = q.downloadByWork(entry.server_id, entry.account_id, entry.work_id).executeAsOneOrNull() ?: return@transaction
-                if (saved == entry.position_ms) {
-                    q.advanceBase(saved, entry.server_id, entry.account_id, entry.work_id, entry.version_id)
-                } else if (row.position_ms == entry.position_ms && pending(row) == null) {
-                    q.setPosition(saved, row.id)
+                if (state.progressUpdatedAt?.toEpochMilliseconds() == entry.at) {
+                    q.advanceBase(entry.at, entry.server_id, entry.account_id, entry.work_id, entry.version_id)
                 }
+                val row = q.downloadByWork(entry.server_id, entry.account_id, entry.work_id).executeAsOneOrNull() ?: return@transaction
+                if (row.position_ms == entry.position_ms && pending(row) == null) sync(row, state)
             }
         }
     }
@@ -80,12 +79,21 @@ internal class ProgressOutbox(private val q: DownloadsQueries, private val now: 
             if (pending(row) != null) return
         }
         val state = quietly { s.connection.works.getWork(row.work_id).result().userState } ?: return
-        // A book can be in progress again after it was finished.
-        val position = state.positionMs?.toLong() ?: if (state.played) 0L else return
         q.transaction {
             val current = q.download(row.id).executeAsOneOrNull() ?: return@transaction
-            if (current.position_ms == row.position_ms && pending(row) == null) q.setPosition(position, row.id)
+            if (current.position_ms == row.position_ms && current.progress_revision == row.progress_revision && pending(row) == null) sync(row, state)
         }
+    }
+
+    private fun sync(row: Row, state: WorkUserState) {
+        // A book can be in progress again after it was finished.
+        val revision = state.progressUpdatedAt?.toEpochMilliseconds()
+        val position = state.positionMs?.toLong() ?: when {
+            revision != null && row.progress_revision == revision -> return
+            state.played || revision != null -> 0L
+            else -> return
+        }
+        q.syncPosition(position, revision, row.id)
     }
 
     private val catchingUp = mutableMapOf<String, Job>()

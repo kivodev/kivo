@@ -177,21 +177,38 @@ func TestOfflineProgressFromTwoDevices(t *testing.T) {
 	e := newEnv(t, serving{})
 	path := "/api/v1/works/" + e.heat.Work.String() + "/offline-progress"
 	at := time.Now().UTC().Add(-time.Minute)
-	report := func(base, position, want int) {
+	report := func(base time.Time, position, want int) time.Time {
 		t.Helper()
 		at = at.Add(time.Second)
-		w := e.do("POST", path+"?basePositionMs="+strconv.Itoa(base), e.adminToken, map[string]any{
+		w := e.do("POST", path+"?baseUpdatedAt="+base.Format(time.RFC3339Nano), e.adminToken, map[string]any{
 			"positionMs": position, "playedAt": at, "versionId": e.heat.Version,
 		})
-		if w.Code != http.StatusOK || decode[map[string]any](t, w)["positionMs"] != float64(want) {
-			t.Fatalf("from %d to %d, want %d: %d %s", base, position, want, w.Code, w.Body.String())
+		state := decode[struct {
+			PositionMs        int
+			ProgressUpdatedAt time.Time
+		}](t, w)
+		if w.Code != http.StatusOK || state.PositionMs != want || state.ProgressUpdatedAt.IsZero() {
+			t.Fatalf("from %v to %d, want %d: %d %s", base, position, want, w.Code, w.Body.String())
 		}
+		return state.ProgressUpdatedAt
 	}
-	report(0, 1_800_000, 1_800_000)
-	report(0, 600_000, 1_800_000) // A stale device started at the beginning.
-	report(600_000, 650_000, 1_800_000)
-	report(1_800_000, 1_790_000, 1_790_000) // Back ten seconds.
-	report(650_000, 2_000_000, 2_000_000)   // The other device listened beyond it.
+	fresh := time.UnixMilli(0).UTC()
+	phone := report(fresh, 1_800_000, 1_800_000)
+	report(fresh, 600_000, 1_800_000)
+	report(fresh, 650_000, 1_800_000)
+	report(phone, 1_790_000, 1_790_000) // The phone rewound ten seconds.
+	report(fresh, 2_000_000, 2_000_000) // The other device passed it.
+	finished := report(fresh, 20_000_000, 0)
+	report(phone, 1_900_000, 0)
+	reread := report(finished, 90_000, 90_000)
+	beforeMark := report(reread, 60_000, 60_000)
+
+	mark := e.do("PATCH", "/api/v1/works/"+e.heat.Work.String()+"/user-state", e.adminToken, map[string]any{"played": true})
+	if mark.Code != http.StatusOK {
+		t.Fatalf("mark played: %d %s", mark.Code, mark.Body.String())
+	}
+	at = time.Now().UTC()
+	report(beforeMark, 600_000, 0)
 }
 
 func TestOfflineProgress(t *testing.T) {

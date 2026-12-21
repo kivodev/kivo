@@ -5530,6 +5530,9 @@ type WorkUserState struct {
 	// PositionMs The resume position, when in progress.
 	PositionMs *int `json:"positionMs,omitempty"`
 
+	// ProgressUpdatedAt Identifies the last progress update, including manual changes to played status.
+	ProgressUpdatedAt *time.Time `json:"progressUpdatedAt,omitempty"`
+
 	// VersionID The version last played, which `positionMs` is on; it may be
 	// gone. Resume continues its edition, and a version of another
 	// edition starts from the beginning.
@@ -5835,8 +5838,8 @@ type ListMatchCandidatesParams struct {
 
 // ReportOfflineProgressParams defines parameters for ReportOfflineProgress.
 type ReportOfflineProgressParams struct {
-	// BasePositionMs Resume point before unsynced playback began, including before any manual seek.
-	BasePositionMs *int `form:"basePositionMs,omitempty" json:"basePositionMs,omitempty"`
+	// BaseUpdatedAt The progressUpdatedAt seen before offline play, or the Unix epoch if none.
+	BaseUpdatedAt *time.Time `form:"baseUpdatedAt,omitempty" json:"baseUpdatedAt,omitempty"`
 }
 
 // CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
@@ -9555,15 +9558,15 @@ func (siw *ServerInterfaceWrapper) ReportOfflineProgress(w http.ResponseWriter, 
 	// Parameter object where we will unmarshal all parameters from the context
 	var params ReportOfflineProgressParams
 
-	// ------------- Optional query parameter "basePositionMs" -------------
+	// ------------- Optional query parameter "baseUpdatedAt" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "basePositionMs", r.URL.Query(), &params.BasePositionMs, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "baseUpdatedAt", r.URL.Query(), &params.BaseUpdatedAt, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "basePositionMs"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "baseUpdatedAt"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "basePositionMs", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "baseUpdatedAt", Err: err})
 		}
 		return
 	}

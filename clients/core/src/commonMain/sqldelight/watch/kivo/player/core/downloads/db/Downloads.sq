@@ -39,7 +39,8 @@ CREATE TABLE download (
   created_at INTEGER NOT NULL,
   completed_at INTEGER,
   -- Where offline play last left it.
-  position_ms INTEGER
+  position_ms INTEGER,
+  progress_revision INTEGER
 );
 CREATE INDEX download_server ON download (server_id, created_at);
 
@@ -70,7 +71,7 @@ CREATE TABLE outbox (
   version_id TEXT NOT NULL,
   position_ms INTEGER NOT NULL,
   at INTEGER NOT NULL,
-  base_position_ms INTEGER,
+  base_revision INTEGER,
   PRIMARY KEY (server_id, account_id, work_id)
 );
 
@@ -114,6 +115,9 @@ UPDATE download SET state = 'ready', reason = NULL, completed_at = ? WHERE id = 
 setPosition:
 UPDATE download SET position_ms = ? WHERE id = ?;
 
+syncPosition:
+UPDATE download SET position_ms = ?, progress_revision = ? WHERE id = ?;
+
 deleteDownload:
 DELETE FROM download WHERE id = ?;
 
@@ -139,7 +143,7 @@ deleteFiles:
 DELETE FROM download_file WHERE download_id = ?;
 
 record:
-INSERT OR REPLACE INTO outbox (server_id, account_id, work_id, version_id, position_ms, at, base_position_ms)
+INSERT OR REPLACE INTO outbox (server_id, account_id, work_id, version_id, position_ms, at, base_revision)
 VALUES (?, ?, ?, ?, ?, ?, ?);
 
 outbox:
@@ -153,5 +157,5 @@ DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at
 
 -- More playback arrived while the previous position was being acknowledged.
 advanceBase:
-UPDATE outbox SET base_position_ms = ?
+UPDATE outbox SET base_revision = ?
 WHERE server_id = ? AND account_id = ? AND work_id = ? AND version_id = ?;

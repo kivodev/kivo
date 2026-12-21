@@ -35,6 +35,7 @@ import kotlinx.serialization.encoding.*
  * @param positionMs The resume position, when in progress.
  * @param versionId The version last played, which `positionMs` is on; it may be gone. Resume continues its edition, and a version of another edition starts from the beginning. 
  * @param lastPlayedAt 
+ * @param progressUpdatedAt Identifies the last progress update, including manual changes to played status.
  */
 @Serializable
 
@@ -48,7 +49,10 @@ data class WorkUserState (
     /* The version last played, which `positionMs` is on; it may be gone. Resume continues its edition, and a version of another edition starts from the beginning.  */
     @SerialName(value = "versionId") val versionId: kotlin.String? = null,
 
-    @SerialName(value = "lastPlayedAt") val lastPlayedAt: kotlin.time.Instant? = null
+    @SerialName(value = "lastPlayedAt") val lastPlayedAt: kotlin.time.Instant? = null,
+
+    /* Identifies the last progress update, including manual changes to played status. */
+    @SerialName(value = "progressUpdatedAt") val progressUpdatedAt: kotlin.time.Instant? = null
 
 ) {
 

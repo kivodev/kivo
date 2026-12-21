@@ -1,1 +1,2 @@
-ALTER TABLE outbox ADD COLUMN base_position_ms INTEGER;
+ALTER TABLE download ADD COLUMN progress_revision INTEGER;
+ALTER TABLE outbox ADD COLUMN base_revision INTEGER;

@@ -22,10 +22,10 @@ import (
 // work at the played threshold, which for a book means 5 minutes or less
 // left. It is also recorded as a play in the watch history.
 type Offline struct {
-	BasePosition *time.Duration // resume point before playback, absent on earlier clients
-	Version      id.ID          // the version played, which must belong to the work
-	Position     time.Duration  // on the version's timeline
-	At           time.Time      // when the client reached the position
+	BaseUpdatedAt *time.Time    // progress revision the player saw, nil for older clients
+	Version       id.ID         // the version played, which must belong to the work
+	Position      time.Duration // on the version's timeline
+	At            time.Time     // when the client reached the position
 }
 
 // SetPlayed marks a work or all episodes under a series or season by hand.
@@ -126,9 +126,7 @@ func (s *Service) saveOffline(ctx context.Context, tx *store.Tx, user, work id.I
 		if st.UpdatedAt >= o.At.UnixMilli() {
 			continue
 		}
-		// A stale copy can advance the resume point. Only a listener who
-		// started from that point or later can move it back.
-		if o.BasePosition != nil && st.Resumable && st.PositionMs > max(o.BasePosition.Milliseconds(), p.Position.Milliseconds()) {
+		if o.BaseUpdatedAt != nil && st.UpdatedAt != o.BaseUpdatedAt.UnixMilli() && !p.advances(st) {
 			continue
 		}
 		if err := p.write(ctx, q, w, false); err != nil {

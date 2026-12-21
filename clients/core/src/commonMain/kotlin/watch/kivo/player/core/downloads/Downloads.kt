@@ -282,9 +282,9 @@ internal class Downloads(
     suspend fun pickUp() = transfers.pickUp()
 
     /** Records where offline play of a download is, in the outbox and on the download. */
-    fun record(id: String, positionMs: Long, basePositionMs: Long) {
-        val row = store.row(id) ?: return
-        outbox.record(row, plan(row).versionId, positionMs, basePositionMs)
+    fun record(id: String, positionMs: Long, baseUpdatedAt: Long): Long {
+        val row = store.row(id) ?: return baseUpdatedAt
+        return outbox.record(row, plan(row).versionId, positionMs, baseUpdatedAt)
     }
 
     /** Sends the outbox ([ProgressOutbox]). */

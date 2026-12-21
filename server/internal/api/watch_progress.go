@@ -41,13 +41,9 @@ func (h *personalHandlers) ReportOfflineProgress(ctx context.Context, req gen.Re
 		return nil, invalid("positionMs is negative", field("/positionMs", "outOfRange"))
 	}
 	v := callerOf(ctx).viewer
-	report := userstate.Offline{Version: b.VersionID, Position: duration(*b.PositionMs), At: b.PlayedAt}
-	if baseMs := req.Params.BasePositionMs; baseMs != nil {
-		if *baseMs < 0 {
-			return nil, invalid("basePositionMs is negative", field("/basePositionMs", "outOfRange"))
-		}
-		base := duration(*baseMs)
-		report.BasePosition = &base
+	report := userstate.Offline{
+		Version: b.VersionID, Position: duration(*b.PositionMs), At: b.PlayedAt,
+		BaseUpdatedAt: req.Params.BaseUpdatedAt,
 	}
 	if err := h.userstate.ReportOffline(ctx, v, req.ID, report); err != nil {
 		return nil, err

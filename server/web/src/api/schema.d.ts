@@ -1363,9 +1363,10 @@ export interface paths {
          * @description `positionMs`, `playedAt` and `versionId` report where a download was
          *     played to with no server contact, from the app's progress outbox.
          *     The report must be newer than the work's last update. When
-         *     `basePositionMs` is supplied, a resume point ahead of both the
-         *     base and the reported position is kept. The response always gives
-         *     the current state, including when the report was ignored. A video is
+         *     `baseUpdatedAt` is supplied and another play has since updated the
+         *     work, only progress beyond its current position can replace it.
+         *     A completed work stays completed. The response includes the saved
+         *     position even below the Continue threshold. A video is
          *     finished at the played threshold, a book with 5 minutes or less
          *     left, and the play shows in watch history. A version that isn't
          *     the work's is `404`.
@@ -3913,6 +3914,11 @@ export interface components {
             versionId?: components["schemas"]["ID"];
             /** Format: date-time */
             lastPlayedAt?: string;
+            /**
+             * Format: date-time
+             * @description Identifies the last progress update, including manual changes to played status.
+             */
+            progressUpdatedAt?: string;
         };
         SeriesTrackPreferencesUpdate: {
             /** @description An audio track's `id`, or `automatic`. */
@@ -8013,8 +8019,8 @@ export interface operations {
     reportOfflineProgress: {
         parameters: {
             query?: {
-                /** @description Resume point before unsynced playback began, including before any manual seek. */
-                basePositionMs?: number;
+                /** @description The progressUpdatedAt seen before offline play, or the Unix epoch if none. */
+                baseUpdatedAt?: string;
             };
             header?: never;
             path: {

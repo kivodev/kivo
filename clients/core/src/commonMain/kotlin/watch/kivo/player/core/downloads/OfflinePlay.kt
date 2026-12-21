@@ -45,11 +45,10 @@ internal class OfflinePlay internal constructor(
     private inner class Plays(private val play: PlayStarted) : PlaySource {
         private var pausedAt: Int? = null
         // A late sync can change the stored position while this player continues locally.
-        private var previousMs = play.startMs
+        private var baseUpdatedAt = work.userState?.progressUpdatedAt?.toEpochMilliseconds() ?: 0L
 
         private fun record(positionMs: Int) {
-            downloads.record(this@OfflinePlay.id, positionMs.toLong(), previousMs.toLong())
-            previousMs = positionMs
+            baseUpdatedAt = downloads.record(this@OfflinePlay.id, positionMs.toLong(), baseUpdatedAt)
         }
 
         /**

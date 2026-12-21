@@ -121,7 +121,7 @@ private class Players(private val scope: TestScope, withDownloads: Boolean = fal
             Row(
                 id, "server-1", "u1", null, work.id, null, null, null, "high", "ready", null, null, null,
                 kivoJson.encodeToString(ServerDownload.serializer(), plan), kivoJson.encodeToString(WorkDetail.serializer(), work),
-                work.title, "episode", "s1", "Severance", 1, work.episode?.number?.toLong(), 1, 1, 1, null,
+                work.title, "episode", "s1", "Severance", 1, work.episode?.number?.toLong(), 1, 1, 1, null, null,
             ),
         )
         q.insertFile(FileRow(id, "part-0.mp4", "part", "downloads/r-$id/files/0", 1, null, null, "done", 1, 0))

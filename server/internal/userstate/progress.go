@@ -110,6 +110,15 @@ func (s *Service) Report(ctx context.Context, r Progress) error {
 	})
 }
 
+// An out-of-date player can pass a saved position, but cannot reopen a
+// finished work. Resumable only controls whether the position appears on Home.
+func (p *position) advances(st dbq.UserState) bool {
+	if st.Played && st.PositionMs == 0 {
+		return false
+	}
+	return p.Position.Milliseconds() > st.PositionMs
+}
+
 // write saves the resume point and records the actual position in history.
 // Only the first finish counts, even if the viewer rewinds and finishes again.
 func (p *position) write(ctx context.Context, q *dbq.Queries, work id.ID, counted bool) error {
