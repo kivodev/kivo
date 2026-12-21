@@ -13,6 +13,7 @@ import watch.kivo.player.api.models.PlaybackPreferencesUpdate
 import watch.kivo.player.api.models.SubtitleMode
 import watch.kivo.player.api.models.UserLimits
 import watch.kivo.player.api.models.WorkDetail
+import watch.kivo.player.api.models.WorkUserState
 import watch.kivo.player.api.models.WorkImages
 import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.FakeServer
@@ -99,11 +100,12 @@ private class BookHarness(val scope: TestScope, startMs: Int = 0) {
 
     /** Whether opening the book fails, as when the server can't be reached. */
     var unopenable = false
+    var openedBook = book
     val account = SessionAccount(connection, Autoplay(), {}, scope.backgroundScope)
     val model = BookPlayerModel(
         engine = engine,
         audio = audio,
-        open = { check(!unopenable) { "unreachable" }; BookSource(book, ServerPlays(connection.plays, connection.reachability), downloaded = false) },
+        open = { check(!unopenable) { "unreachable" }; BookSource(openedBook, ServerPlays(connection.plays, connection.reachability), downloaded = false) },
         capabilities = { capabilities },
         readSpeed = { account.currentUser().playback.bookSpeed },
         saveSpeed = { account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
@@ -149,6 +151,20 @@ class BookPlayerModelTest {
         h.model.resume()
         runCurrent()
         assertEquals(30_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
+    }
+
+    @Test
+    fun skipsBeforePlaybackUseThePositionAvailableWhenTheBookOpens() = runTest {
+        val h = BookHarness(this)
+        h.model.restore { book.copy(userState = WorkUserState(played = false, positionMs = 60_000)) }
+        runCurrent()
+        h.model.skipBack()
+        assertEquals(50_000L, h.model.state.value.player.positionMs)
+        h.openedBook = book.copy(userState = WorkUserState(played = false, positionMs = 900_000))
+        h.model.resume()
+        h.model.skipBack()
+        runCurrent()
+        assertEquals(880_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
     }
 
     @Test

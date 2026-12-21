@@ -43,7 +43,14 @@ internal class OfflinePlay internal constructor(
     }
 
     private inner class Plays(private val play: PlayStarted) : PlaySource {
-        private var pausedAt: Int? = null
+        private var lastPosition = play.startMs
+        private var paused = false
+
+        private fun record(position: Int) {
+            if (position == lastPosition) return
+            downloads.record(this@OfflinePlay.id, position.toLong())
+            lastPosition = position
+        }
 
         /**
          * The download's play, at the request's position. A subtitle the
@@ -66,11 +73,10 @@ internal class OfflinePlay internal constructor(
         }
 
         override suspend fun heartbeat(id: String, heartbeat: PlayHeartbeat) {
-            // Periodic heartbeats while paused must not keep publishing an old position.
-            val paused = heartbeat.state == "paused"
-            if (paused && pausedAt == heartbeat.positionMs) return
-            pausedAt = heartbeat.positionMs.takeIf { paused }
-            downloads.record(this@OfflinePlay.id, heartbeat.positionMs.toLong())
+            val nowPaused = heartbeat.state == "paused"
+            if (nowPaused && paused && heartbeat.positionMs == lastPosition) return
+            record(heartbeat.positionMs)
+            paused = nowPaused
             if (paused) downloads.played()
         }
 
@@ -78,7 +84,7 @@ internal class OfflinePlay internal constructor(
         override suspend fun reconnect(id: String, heartbeat: PlayHeartbeat) = heartbeat(id, heartbeat)
 
         override suspend fun stop(id: String, stop: PlayStop) {
-            stop.positionMs?.let { downloads.record(this@OfflinePlay.id, it.toLong()) }
+            stop.positionMs?.let(::record)
             downloads.played()
         }
 
