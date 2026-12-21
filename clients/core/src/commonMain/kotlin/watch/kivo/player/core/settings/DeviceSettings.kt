@@ -13,6 +13,7 @@ import watch.kivo.player.core.caps.AudioSettings
 import watch.kivo.player.core.caps.PassthroughMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.math.ln
 
 /**
  * This device's settings the core plays and downloads by ("This device" in
@@ -43,26 +44,29 @@ data class DeviceSettings(
         copy(localQuality = localQuality.onLadder(rungs), remoteQuality = remoteQuality.onLadder(rungs))
 }
 
+private const val BOOST_THRESHOLD = 0.063095734f // -24 dBFS
+
 /**
  * How much the book player raises quiet speech and evens out loudness on
  * this device: Off plays the file untouched; Low, Medium and High add
  * progressively stronger compression and makeup gain with peak limiting.
  */
-enum class VolumeBoost(val value: String, ratio: Float, val makeupLinear: Float) {
-    Off("off", 1f, 1f),
-    Low("low", 2f, 1.9952623f), // +6 dB
-    Medium("medium", 3f, 3.5481339f), // +11 dB
-    High("high", 4f, 5.623413f), // +15 dB
+enum class VolumeBoost(val value: String, val makeupLinear: Float) {
+    Off("off", 1f),
+    Low("low", 1.9952623f), // +6 dB
+    Medium("medium", 3.5481339f), // +11 dB
+    High("high", 5.623413f), // +15 dB
     ;
 
-    val slope = 1f - 1f / ratio
+    // Taper the boost to unity at full scale. Only the limiter should reduce peaks.
+    val slope = ln(makeupLinear) / -ln(BOOST_THRESHOLD)
 
     companion object {
-        const val ATTACK_SECONDS = 0.005
+        const val ATTACK_SECONDS = 0.001
         const val RELEASE_SECONDS = 0.200
-        const val THRESHOLD_LINEAR = 0.063095734f // -24 dBFS
-        const val LIMITER_KNEE = 0.7079458f // -3 dBFS
-        const val LIMITER_CEILING = 0.9440609f // -0.5 dBFS
+        const val THRESHOLD_LINEAR = BOOST_THRESHOLD
+        const val LIMITER_KNEE = 0.63095737f // -4 dBFS
+        const val LIMITER_CEILING = 0.84139514f // -1.5 dBFS
 
         /** The boost by its stored name, or null for one this version doesn't know. */
         fun parseOrNull(value: String?): VolumeBoost? = entries.firstOrNull { it.value == value }
