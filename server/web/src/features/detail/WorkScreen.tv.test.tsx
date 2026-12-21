@@ -44,6 +44,7 @@ describe("Detail page on TV", () => {
     await waitFor(() => expect(focused()).toBe("my-list"));
     press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("played"));
+    expect(screen.getByRole("button", { name: "Mark as unwatched" })).toHaveTextContent(/^Watched$/);
     press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("more"));
   });
@@ -77,6 +78,7 @@ describe("Detail page on TV", () => {
     expect(screen.queryByText("YouTube ↗")).not.toBeInTheDocument();
     press("ArrowRight");
     await waitFor(() => expect(focused()).toBe("restart"));
+    expect(document.activeElement).toHaveTextContent("Restart");
     press("ArrowDown");
     await waitFor(() => expect(focused()).toBe("my-list"));
     press("ArrowUp");

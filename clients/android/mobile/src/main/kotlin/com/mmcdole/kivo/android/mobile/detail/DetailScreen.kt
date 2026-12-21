@@ -404,6 +404,7 @@ internal fun PlaybackButtons(resume: Boolean, play: (Boolean) -> Unit) {
 private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailViewModel) {
     val onMyList = state.page.onMyList
     val played = state.page.played
+    val markLabel = markPlayedLabel(played, head.kind)
     val download = state.download
     val downloads = model.downloads
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
@@ -419,10 +420,11 @@ private fun ActionRow(head: WorkSummary, state: DetailUiState, model: DetailView
         ) { model.setOnMyList(head, !onMyList) }
         RoundAction(
             if (played) Icons.Default.CheckCircle else Icons.Outlined.CheckCircle,
-            markPlayedLabel(played, head.kind),
+            if (head.kind == WorkKind.Book) markLabel else stringResource(R.string.mobile_watched),
             "watched",
             cell,
             on = played,
+            description = markLabel,
         ) { model.setPlayed(head, !played) }
         if (download != null && downloads != null) {
             if (head.kind == WorkKind.Series) {

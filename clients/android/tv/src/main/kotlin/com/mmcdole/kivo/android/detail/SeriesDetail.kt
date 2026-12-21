@@ -132,12 +132,10 @@ internal fun SeriesDetail(model: DetailViewModel, page: Page, navigator: Navigat
                         Spacer(Modifier.height(HeroGapTight))
                     }
                     Column(Modifier.heroButtons(hero), verticalArrangement = Arrangement.spacedBy(HeroGapTight)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(HeroGapTight), verticalAlignment = Alignment.CenterVertically) {
-                            // Until the series is read, the button holds Next Up's place, and focus, as Play.
-                            if (nextUp != null || work == null) {
-                                val action = stringResource(if (nextUp?.userState?.positionMs != null) R.string.resume else R.string.play)
-                                PlayButton(action, hero) { nextUp?.let { navigator.push(Screen.Player(it.id)) } }
-                                nextUp?.takeIf { it.userState?.positionMs != null }?.let { RestartButton(hero) { navigator.push(Screen.Player(it.id, fromStart = true)) } }
+                        // Keep Play focused while Next Up loads.
+                        if (nextUp != null || work == null) {
+                            PlaybackRow(hero, resume = nextUp?.userState?.positionMs != null) { fromStart ->
+                                nextUp?.let { navigator.push(Screen.Player(it.id, fromStart = fromStart)) }
                             }
                         }
                         WorkActionsRow(model, page, hero, navigator) {

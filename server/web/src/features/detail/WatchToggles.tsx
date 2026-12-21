@@ -49,7 +49,7 @@ export function WatchToggles({ work, cascadeCount = 0 }: Props) {
           onPress={() => (!played && cascadeCount > 1 ? setConfirming(true) : setPlayed(!played))}
         >
           <Icon name={played ? "checkCircleFill" : "checkCircle"} />
-          {markLabel}
+          {work.kind === "book" ? markLabel : t`Watched`}
         </DetailAction>
       </TvFocusable>
       <ConfirmDialog

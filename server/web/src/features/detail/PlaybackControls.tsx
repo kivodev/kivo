@@ -61,13 +61,20 @@ export function usePlayFromStart(work: WorkDetail): (() => void) | undefined {
     : undefined;
 }
 
-/** Play from beginning, a round button beside Resume. */
+/** Restart beside Resume, with a visible label on TV. */
 export function PlayFromStartButton({ onPress }: { onPress: () => void }) {
   const { t } = useLingui();
   return (
     <TvFocusable focusKey="restart">
-      <Button size="icon" aria-label={t`Play from beginning`} data-part="restart" onPress={onPress}>
+      <Button
+        size={isTv ? "md" : "icon"}
+        aria-label={isTv ? undefined : t`Play from beginning`}
+        data-part="restart"
+        onPress={onPress}
+        className="tv:min-h-12"
+      >
         <Icon name="replay" />
+        {isTv && <Trans>Restart</Trans>}
       </Button>
     </TvFocusable>
   );
@@ -119,12 +126,8 @@ export function PlayButton({ workId, positionMs, search = {} }: PlayButtonProps)
   );
 }
 
-/**
- * The version, audio and subtitle pickers. As `chips` they're buttons that
- * sit in the hero's row of buttons, as focus moves along it with them, as on
- * a TV's episode page.
- */
-export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chips?: boolean }) {
+/** Track and version choices share one row on TV. */
+export function PlaybackPickers({ work }: { work: WorkDetail }) {
   const { t } = useLingui();
   const [search, setSearch] = useDetailSearch();
   const version = selectedVersion(work, search.version);
@@ -176,17 +179,15 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
     <div
       data-part="pickers"
       className={
-        chips
-          ? "contents"
-          : isTv
-            ? "flex flex-wrap gap-x-6 gap-y-1"
-            : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-3 [&>*]:max-w-full [&_button]:max-w-full [&_button]:min-h-11 [&_[data-part=version-picker]]:w-full [&_[data-part=version-picker]]:justify-between"
+        isTv
+          ? "flex flex-wrap gap-2"
+          : "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-y border-border py-3 [&>*]:max-w-full [&_button]:max-w-full [&_button]:min-h-11 [&_[data-part=version-picker]]:w-full [&_[data-part=version-picker]]:justify-between"
       }
     >
       {work.versions.length > 1 && (
         <TvFocusable focusKey="version" face="inside">
           <Select
-            variant={chips ? "chip" : "inline"}
+            variant={isTv ? "chip" : "inline"}
             part="version-picker"
             value={
               !isTv && version && video && version.available
@@ -207,14 +208,14 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
       )}
       {audioPicker && (
         <TvFocusable focusKey="audio" face="inside">
-          <TrackPicker {...audio} chip={chips} selected={search.audio} onChange={(id) => pick("audio", id)} />
+          <TrackPicker {...audio} chip={isTv} selected={search.audio} onChange={(id) => pick("audio", id)} />
         </TvFocusable>
       )}
       {subtitlePicker && (
         <TvFocusable focusKey="subtitle" face="inside">
           <TrackPicker
             {...subtitle}
-            chip={chips}
+            chip={isTv}
             selected={search.subtitle}
             onChange={(id) => (id === searchSubtitles ? setSearching(true) : pick("subtitle", id))}
           />
@@ -235,5 +236,5 @@ export function PlaybackPickers({ work, chips = false }: { work: WorkDetail; chi
       )}
     </div>
   );
-  return chips ? pickers : <TvFocusGroup focusKey="pickers">{pickers}</TvFocusGroup>;
+  return <TvFocusGroup focusKey="pickers">{pickers}</TvFocusGroup>;
 }
