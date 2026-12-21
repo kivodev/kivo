@@ -37,13 +37,13 @@ class RemoteKeysTest {
     }
 
     @Test
-    fun overUpNextOkLeftAndRightAreItsButtons() {
-        val upNext = hidden.copy(overlay = Overlay.UpNext)
-        assertNull(playerCommand(KeyEvent.KEYCODE_DPAD_CENTER, upNext))
-        assertNull(playerCommand(KeyEvent.KEYCODE_DPAD_LEFT, upNext))
-        assertNull(playerCommand(KeyEvent.KEYCODE_DPAD_RIGHT, upNext))
-        assertEquals(PlayerCommand.ShowControls, playerCommand(KeyEvent.KEYCODE_DPAD_UP, upNext))
-        assertEquals(PlayerCommand.FocusTracks, playerCommand(KeyEvent.KEYCODE_DPAD_DOWN, upNext))
+    fun overAChoiceOkLeftAndRightGoToTheButtons() {
+        val choice = hidden.copy(overlay = Overlay.Choice)
+        assertNull(playerCommand(KeyEvent.KEYCODE_DPAD_CENTER, choice))
+        assertNull(playerCommand(KeyEvent.KEYCODE_DPAD_LEFT, choice))
+        assertNull(playerCommand(KeyEvent.KEYCODE_DPAD_RIGHT, choice))
+        assertEquals(PlayerCommand.ShowControls, playerCommand(KeyEvent.KEYCODE_DPAD_UP, choice))
+        assertEquals(PlayerCommand.FocusTracks, playerCommand(KeyEvent.KEYCODE_DPAD_DOWN, choice))
     }
 
     @Test
@@ -53,7 +53,7 @@ class RemoteKeysTest {
             assertEquals(PlayerCommand.HideControls, playerCommand(key, shown))
             assertEquals(PlayerCommand.Exit, playerCommand(key, hidden))
             assertEquals(PlayerCommand.Exit, playerCommand(key, hidden.copy(overlay = Overlay.Skip)))
-            assertEquals(PlayerCommand.Exit, playerCommand(key, hidden.copy(overlay = Overlay.UpNext)))
+            assertEquals(PlayerCommand.Exit, playerCommand(key, hidden.copy(overlay = Overlay.Choice)))
         }
     }
 

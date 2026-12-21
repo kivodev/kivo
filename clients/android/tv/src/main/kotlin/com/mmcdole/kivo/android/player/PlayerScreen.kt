@@ -171,6 +171,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     val showUpNext = model.screen.next != null && ui.upNext.shows
     val stillWatching = showUpNext && ui.upNext.phase == UpNextPhase.StillWatching
     val marker = ui.skipMarker
+    val progress = state.progressConflict.takeUnless { stillWatching }
     // A menu or panel open holds the controls up and up next's countdown, and drops a scrub.
     LaunchedEffect(menu != null) {
         if (menu != null) scrubTarget.cancel()
@@ -239,7 +240,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
         // Any input means someone is watching: up next may play on again, and the controls wait again to hide.
         video.userActivity()
         val overlay = when {
-            showUpNext -> Overlay.UpNext
+            progress != null || showUpNext -> Overlay.Choice
             marker != null -> Overlay.Skip
             else -> Overlay.None
         }
@@ -265,7 +266,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
     val playNow = remember { FocusRequester() }
     val progressButton = remember { FocusRequester() }
     val overlayButton = when {
-        state.progressConflict != null && !stillWatching -> progressButton
+        progress != null -> progressButton
         showUpNext -> playNow
         marker != null -> skipButton
         else -> null
@@ -340,7 +341,7 @@ fun PlayerScreen(session: ServerSession, args: Screen.Player, navigator: Navigat
             )
         }
 
-        state.progressConflict?.let { conflict ->
+        progress?.let { conflict ->
             Column(
                 Modifier.align(Alignment.TopEnd).padding(end = SafeEdge, top = SafeTop)
                     .background(Kivo.colors.playerPanel, RoundedCornerShape(12.dp)).padding(Kivo.space(4)),

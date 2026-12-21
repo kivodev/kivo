@@ -9,7 +9,7 @@ type Shown = {
   ready: boolean;
   visible: boolean;
   live: boolean;
-  /** The button over the picture: Skip, or Up next's. */
+  /** The controls over the picture. */
   overlay: "skip" | "upNext" | "progress" | undefined;
   stillWatching: boolean;
   /** A menu, the stream info or a dialog is open over the player and keeps focus. */
@@ -23,7 +23,7 @@ type Shown = {
  *   that showed them scrubs, which puts it on the scrub bar. While the media
  *   loads, play or pause is disabled, so it takes focus as the media goes
  *   live under the controls, if focus has nowhere else to be by then.
- * - Skip or Up next takes focus when it appears with the controls hidden, or
+ * - The first overlay button takes focus when it appears with the controls hidden, or
  *   when the controls hide under it.
  * - "Still watching?" takes focus as it appears, whatever the controls.
  *

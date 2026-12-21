@@ -359,6 +359,10 @@ msgstr "Optimize database"
 msgid "{0, plural, one {# chapter} other {# chapters}}"
 msgstr "{0, plural, one {# chapter} other {# chapters}}"
 
+#: src/features/player/ProgressChoice.tsx
+msgid "Keep watching here"
+msgstr "Keep watching here"
+
 #: src/features/lists/smartLabels.ts
 msgid "Play state"
 msgstr "Play state"

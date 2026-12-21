@@ -46,8 +46,8 @@ enum class PlayerCommand {
     Info,
 }
 
-/** The button over the picture while the controls are hidden. */
-enum class Overlay { None, Skip, UpNext }
+/** Remote input over the picture while the controls are hidden. Up next and resume both offer a choice. */
+enum class Overlay { None, Skip, Choice }
 
 /** What the player shows as a key goes down, which [playerCommand] maps the key by. */
 data class RemoteState(
@@ -69,7 +69,7 @@ data class RemoteState(
  * controls hidden, OK pauses or plays and shows them on play or pause, Left
  * and Right show them and scrub, Up shows them and Down shows them on the
  * track buttons; over a Skip button OK skips and Left and Right still
- * scrub, and over Up next OK, Left and Right are its buttons'. A scrub
+ * scrub, and over a choice OK, Left and Right go to its buttons. A scrub
  * pauses playback until OK or Play seeks to its target, or Back cancels it,
  * and either plays on if it played before. Null leaves the key to the
  * focused control.
@@ -97,10 +97,10 @@ private fun hiddenCommand(keyCode: Int, overlay: Overlay): PlayerCommand? = when
     in OkKeys -> when (overlay) {
         Overlay.None -> PlayerCommand.PauseOrResume
         Overlay.Skip -> PlayerCommand.Skip
-        Overlay.UpNext -> null
+        Overlay.Choice -> null
     }
-    KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay == Overlay.UpNext) null else PlayerCommand.ScrubBack
-    KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay == Overlay.UpNext) null else PlayerCommand.ScrubForward
+    KeyEvent.KEYCODE_DPAD_LEFT -> if (overlay == Overlay.Choice) null else PlayerCommand.ScrubBack
+    KeyEvent.KEYCODE_DPAD_RIGHT -> if (overlay == Overlay.Choice) null else PlayerCommand.ScrubForward
     KeyEvent.KEYCODE_DPAD_UP -> PlayerCommand.ShowControls
     KeyEvent.KEYCODE_DPAD_DOWN -> PlayerCommand.FocusTracks
     else -> null

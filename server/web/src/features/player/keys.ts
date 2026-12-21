@@ -54,7 +54,7 @@ export type KeyContext = {
   loading: boolean;
   /** A menu, the stream info or a dialog is open over the player. */
   menuOpen: boolean;
-  /** The button over the picture, Skip or Up next's button. A remote reaches it while the controls are hidden. */
+  /** The controls over the picture. A remote reaches it while the controls are hidden. */
   overlay?: "skip" | "upNext" | "progress";
   /**
    * Focus is in a control that handles this key itself, such as a field, a
@@ -139,7 +139,7 @@ function playerKey(
  *
  * With the controls hidden, OK plays or pauses, and Up and Down show them,
  * all with focus on play or pause. Left and Right show them and scrub. Over
- * a Skip button, OK skips and Left and Right still scrub. Over Up next, OK,
+ * a Skip button, OK skips and Left and Right still scrub. Over a choice, OK,
  * Left and Right go to its buttons.
  *
  * With the controls shown, the scrub bar takes Left and Right to scrub and
@@ -158,7 +158,7 @@ function remoteCommand(
     case "ArrowLeft":
     case "ArrowRight": {
       const left = key === "ArrowLeft";
-      const scrubs = controlsVisible ? onScrubBar : overlay !== "upNext";
+      const scrubs = controlsVisible ? onScrubBar : !overlay || overlay === "skip";
       if (scrubs) return left ? "scrubBack" : "scrubForward";
       return left ? "focusLeft" : "focusRight";
     }

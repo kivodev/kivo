@@ -20,6 +20,7 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
   const finished = progress.played && position === 0;
   const jump = (
     <Button
+      data-tv-face=""
       onPress={() => {
         if (finished) close();
         else run((c) => c.resolveProgress(progress, true));
@@ -29,7 +30,11 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
     </Button>
   );
   const keepHere = () => run((c) => c.resolveProgress(progress, false));
-  const keep = <Button variant="secondary" onPress={keepHere}>{t`Keep here`}</Button>;
+  const keep = (
+    <Button data-tv-face="" variant="secondary" onPress={keepHere}>
+      {isTv && !tvDock ? t`Keep watching here` : t`Keep here`}
+    </Button>
+  );
   const label = t`Keep playing here`;
   const dismiss = (
     <span title={label}>
@@ -46,10 +51,15 @@ export function ProgressChoice({ progress, run, close, tvDock }: Props) {
       <span role="status" className="px-2 text-sm font-semibold tabular-nums">
         {finished ? t`Already finished` : t`Continue from ${formatClock(position)}?`}
       </span>
-      {isTv || finished ? (
+      {isTv ? (
         <>
-          {tvDock ? <TvFocusable focusKey="dock:keep">{keep}</TvFocusable> : keep}
           {tvDock ? <TvFocusable focusKey="dock:jump">{jump}</TvFocusable> : jump}
+          {tvDock ? <TvFocusable focusKey="dock:keep">{keep}</TvFocusable> : keep}
+        </>
+      ) : finished ? (
+        <>
+          {keep}
+          {jump}
         </>
       ) : (
         <div className="flex items-center gap-1">

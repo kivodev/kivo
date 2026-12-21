@@ -3,9 +3,34 @@ import { describe, expect, it, vi } from "vitest";
 import { playTo } from "@/test/media";
 import { heartbeats, minute, playing, plays, resumeMs, stops, video } from "@/test/player";
 import { locationOf, renderApp, screen } from "@/test/render";
-import { mockIds, serveMockApi } from "@/test/server";
+import { http, mockIds, problem, serveMockApi, server } from "@/test/server";
 
 describe("Player on a TV remote", () => {
+  it("focuses Jump first and lets the remote select either resume action without scrubbing", async () => {
+    serveMockApi();
+    server.use(
+      http.patch(
+        "/api/v1/plays/{id}",
+        () =>
+          problem(409, "progressConflict", {
+            progress: { played: false, positionMs: 90 * minute, progressRevision: 3 },
+          }),
+        { once: true },
+      ),
+    );
+    const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
+    await playing();
+    video().pause();
+    const jump = await screen.findByRole("button", { name: "Jump" });
+    await user.keyboard("{GoBack}");
+    await waitFor(() => expect(jump).toHaveFocus());
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("button", { name: "Keep watching here" })).toHaveFocus();
+    expect(controls()).toBe("hidden");
+    await user.keyboard("{ArrowLeft}{Enter}");
+    await waitFor(() => expect(video().currentTime).toBe(90 * 60));
+  });
+
   it("starts a failure on Try again and moves along its recovery actions", async () => {
     serveMockApi();
     const { user } = renderApp(`/watch/${mockIds.dunePartTwo}`);
