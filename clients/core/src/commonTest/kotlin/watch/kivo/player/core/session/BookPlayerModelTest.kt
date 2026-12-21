@@ -28,7 +28,6 @@ import watch.kivo.player.core.player.PlayerStatus
 import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.http.HttpStatusCode
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -77,7 +76,7 @@ private val capabilities = PlaybackCapabilities(
     file = FileCapabilities(containers = listOf("mp4")),
 )
 
-private class FakeAudio : BookAudio {
+internal class FakeAudio : BookAudio {
     val speeds = mutableListOf<Double>()
     val boosts = mutableListOf<VolumeBoost>()
     val fades = mutableListOf<Long>()
@@ -109,7 +108,6 @@ private class BookHarness(val scope: TestScope, startMs: Int = 0) {
     /** Whether opening the book fails, as when the server can't be reached. */
     var unopenable = false
     var openedBook = book
-    val savedBoost = MutableStateFlow(VolumeBoost.Off)
     val account = SessionAccount(connection, Autoplay(), {}, scope.backgroundScope)
     val model = BookPlayerModel(
         engine = engine,
@@ -118,8 +116,7 @@ private class BookHarness(val scope: TestScope, startMs: Int = 0) {
         capabilities = { capabilities },
         readSpeed = { account.currentUser().playback.bookSpeed },
         saveSpeed = { account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
-        volumeBoost = savedBoost,
-        saveVolumeBoost = { savedBoost.value = it },
+        saveVolumeBoost = {},
         scope = scope.backgroundScope,
         now = { scope.testScheduler.currentTime },
     )
@@ -348,32 +345,6 @@ class BookPlayerModelTest {
         assertEquals(1.5, h.audio.speeds.last())
         val patch = body(h.server.to("PATCH", "/api/v1/users/me").single().body)
         assertEquals(1.5, patch["playback"]?.jsonObject?.get("bookSpeed")?.jsonPrimitive?.double)
-    }
-
-    @Test
-    fun volumeBoostAppliesLiveAndFollowsDeviceSettings() = runTest {
-        val h = BookHarness(this)
-        h.savedBoost.value = VolumeBoost.Medium
-        h.start()
-
-        assertEquals(VolumeBoost.Medium, h.model.state.value.volumeBoost)
-        assertEquals(VolumeBoost.Medium, h.audio.boosts.last())
-
-        h.model.setVolumeBoost(VolumeBoost.High)
-        runCurrent()
-        assertEquals(VolumeBoost.High, h.model.state.value.volumeBoost)
-        assertEquals(VolumeBoost.High, h.audio.boosts.last())
-        assertEquals(VolumeBoost.High, h.savedBoost.value)
-
-        // A change made from Settings reaches the playing book live.
-        h.savedBoost.value = VolumeBoost.Low
-        runCurrent()
-        assertEquals(VolumeBoost.Low, h.model.state.value.volumeBoost)
-        assertEquals(VolumeBoost.Low, h.audio.boosts.last())
-
-        h.model.stop()
-        runCurrent()
-        assertEquals(VolumeBoost.Low, h.model.state.value.volumeBoost)
     }
 
     @Test

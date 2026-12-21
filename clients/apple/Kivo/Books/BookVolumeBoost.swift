@@ -2,17 +2,16 @@ import AVFoundation
 import CoreMedia
 import Foundation
 import KivoCore
-import os
+import Synchronization
 
 /// Raises quiet speech and evens out audiobook loudness in real time without
 /// clipping, matching the Android book engine's curve.
 struct VolumeBoostProcessor {
-    private static let attackSeconds = 0.005
-    private static let releaseSeconds = 0.200
-    private static let thresholdLinear: Float = 0.063095734 // -24 dBFS
-    private static let limiterKnee: Float = 0.7079458 // -3 dBFS
-    private static let limiterCeiling: Float = 0.9440609 // -0.5 dBFS
-    private static let limiterSpan: Float = limiterCeiling - limiterKnee
+    private let attackSeconds = VolumeBoost.companion.ATTACK_SECONDS
+    private let releaseSeconds = VolumeBoost.companion.RELEASE_SECONDS
+    private let thresholdLinear = VolumeBoost.companion.THRESHOLD_LINEAR
+    private let limiterKnee = VolumeBoost.companion.LIMITER_KNEE
+    private let limiterSpan = VolumeBoost.companion.LIMITER_CEILING - VolumeBoost.companion.LIMITER_KNEE
 
     private var envelope: Float = 0
     private var attackCoeff: Float = 0
@@ -20,8 +19,8 @@ struct VolumeBoostProcessor {
 
     mutating func configure(sampleRate: Double) {
         let rate = max(1, sampleRate)
-        attackCoeff = Float(exp(-1.0 / (Self.attackSeconds * rate)))
-        releaseCoeff = Float(exp(-1.0 / (Self.releaseSeconds * rate)))
+        attackCoeff = Float(exp(-1.0 / (attackSeconds * rate)))
+        releaseCoeff = Float(exp(-1.0 / (releaseSeconds * rate)))
         envelope = 0
     }
 
@@ -29,9 +28,8 @@ struct VolumeBoostProcessor {
         envelope = 0
     }
 
-    mutating func processNonInterleavedFloat(_ channels: [UnsafeMutablePointer<Float>], frameCount: Int, boost: VolumeBoost) {
-        guard boost != .off, !channels.isEmpty, frameCount > 0 else { return }
-        let params = BoostParams(boost)
+    mutating func processNonInterleavedFloat(_ channels: [UnsafeMutablePointer<Float>], frameCount: Int, boost: BoostParams) {
+        guard boost.level != .off, !channels.isEmpty, frameCount > 0 else { return }
         let channelCount = channels.count
         for frame in 0 ..< frameCount {
             var peak: Float = 0
@@ -39,16 +37,15 @@ struct VolumeBoostProcessor {
                 let magnitude = abs(channels[c][frame])
                 if magnitude > peak { peak = magnitude }
             }
-            let gain = frameGain(peak: peak, params: params)
+            let gain = frameGain(peak: peak, params: boost)
             for c in 0 ..< channelCount {
                 channels[c][frame] = softLimit(channels[c][frame] * gain)
             }
         }
     }
 
-    mutating func processInterleavedFloat(_ samples: UnsafeMutablePointer<Float>, frameCount: Int, channelCount: Int, boost: VolumeBoost) {
-        guard boost != .off, channelCount > 0, frameCount > 0 else { return }
-        let params = BoostParams(boost)
+    mutating func processInterleavedFloat(_ samples: UnsafeMutablePointer<Float>, frameCount: Int, channelCount: Int, boost: BoostParams) {
+        guard boost.level != .off, channelCount > 0, frameCount > 0 else { return }
         for frame in 0 ..< frameCount {
             let base = frame * channelCount
             var peak: Float = 0
@@ -56,16 +53,15 @@ struct VolumeBoostProcessor {
                 let magnitude = abs(samples[base + c])
                 if magnitude > peak { peak = magnitude }
             }
-            let gain = frameGain(peak: peak, params: params)
+            let gain = frameGain(peak: peak, params: boost)
             for c in 0 ..< channelCount {
                 samples[base + c] = softLimit(samples[base + c] * gain)
             }
         }
     }
 
-    mutating func processNonInterleavedInt16(_ channels: [UnsafeMutablePointer<Int16>], frameCount: Int, boost: VolumeBoost) {
-        guard boost != .off, !channels.isEmpty, frameCount > 0 else { return }
-        let params = BoostParams(boost)
+    mutating func processNonInterleavedInt16(_ channels: [UnsafeMutablePointer<Int16>], frameCount: Int, boost: BoostParams) {
+        guard boost.level != .off, !channels.isEmpty, frameCount > 0 else { return }
         let channelCount = channels.count
         for frame in 0 ..< frameCount {
             var peak: Float = 0
@@ -73,7 +69,7 @@ struct VolumeBoostProcessor {
                 let magnitude = abs(Float(channels[c][frame]) / 32_768)
                 if magnitude > peak { peak = magnitude }
             }
-            let gain = frameGain(peak: peak, params: params)
+            let gain = frameGain(peak: peak, params: boost)
             for c in 0 ..< channelCount {
                 let limited = softLimit((Float(channels[c][frame]) / 32_768) * gain)
                 channels[c][frame] = Int16(max(-32_768, min(32_767, Int((limited * 32_767).rounded()))))
@@ -81,9 +77,8 @@ struct VolumeBoostProcessor {
         }
     }
 
-    mutating func processInterleavedInt16(_ samples: UnsafeMutablePointer<Int16>, frameCount: Int, channelCount: Int, boost: VolumeBoost) {
-        guard boost != .off, channelCount > 0, frameCount > 0 else { return }
-        let params = BoostParams(boost)
+    mutating func processInterleavedInt16(_ samples: UnsafeMutablePointer<Int16>, frameCount: Int, channelCount: Int, boost: BoostParams) {
+        guard boost.level != .off, channelCount > 0, frameCount > 0 else { return }
         for frame in 0 ..< frameCount {
             let base = frame * channelCount
             var peak: Float = 0
@@ -91,7 +86,7 @@ struct VolumeBoostProcessor {
                 let magnitude = abs(Float(samples[base + c]) / 32_768)
                 if magnitude > peak { peak = magnitude }
             }
-            let gain = frameGain(peak: peak, params: params)
+            let gain = frameGain(peak: peak, params: boost)
             for c in 0 ..< channelCount {
                 let limited = softLimit((Float(samples[base + c]) / 32_768) * gain)
                 samples[base + c] = Int16(max(-32_768, min(32_767, Int((limited * 32_767).rounded()))))
@@ -102,37 +97,28 @@ struct VolumeBoostProcessor {
     private mutating func frameGain(peak: Float, params: BoostParams) -> Float {
         let coeff = peak > envelope ? attackCoeff : releaseCoeff
         envelope = coeff * envelope + (1 - coeff) * peak
-        if envelope <= Self.thresholdLinear { return params.makeupLinear }
-        return params.makeupLinear * powf(Self.thresholdLinear / envelope, params.slope)
+        if envelope <= thresholdLinear { return params.makeupLinear }
+        return params.makeupLinear * powf(thresholdLinear / envelope, params.slope)
     }
 
     private func softLimit(_ sample: Float) -> Float {
         let magnitude = abs(sample)
-        if magnitude <= Self.limiterKnee { return sample }
-        let shaped = Self.limiterKnee + Self.limiterSpan * tanhf((magnitude - Self.limiterKnee) / Self.limiterSpan)
+        if magnitude <= limiterKnee { return sample }
+        let shaped = limiterKnee + limiterSpan * tanhf((magnitude - limiterKnee) / limiterSpan)
         return sample >= 0 ? shaped : -shaped
     }
 }
 
-private struct BoostParams {
+/// Copy the core's tuning before rendering so the callback stays entirely in Swift.
+struct BoostParams {
+    let level: VolumeBoost
     let slope: Float
     let makeupLinear: Float
 
-    init(_ boost: VolumeBoost) {
-        switch boost {
-        case .off:
-            slope = 0
-            makeupLinear = 1
-        case .low:
-            slope = 1 - 1 / 2
-            makeupLinear = 1.9952623 // +6 dB
-        case .medium:
-            slope = 1 - 1 / 3
-            makeupLinear = 3.5481339 // +11 dB
-        case .high:
-            slope = 1 - 1 / 4
-            makeupLinear = 5.623413 // +15 dB
-        }
+    init(_ level: VolumeBoost) {
+        self.level = level
+        slope = level.slope
+        makeupLinear = level.makeupLinear
     }
 }
 
@@ -140,12 +126,15 @@ private struct BoostParams {
 /// reading the live boost level on the render thread so level changes apply
 /// immediately without rebuilding the mix. Pre-effects runs before
 /// AVPlayer.volume, so the sleep timer's fade stays smooth.
-final class BookVolumeBoost: @unchecked Sendable {
-    private let level = OSAllocatedUnfairLock(initialState: VolumeBoost.off)
+final class BookVolumeBoost: Sendable {
+    private let levels = VolumeBoost.allCases.map(BoostParams.init)
+    private let index = Atomic<Int>(Int(VolumeBoost.off.ordinal))
+
+    fileprivate var parameters: BoostParams { levels[index.load(ordering: .relaxed)] }
 
     var boost: VolumeBoost {
-        get { level.withLock { $0 } }
-        set { level.withLock { $0 = newValue } }
+        get { parameters.level }
+        set { index.store(Int(newValue.ordinal), ordering: .relaxed) }
     }
 
     func makeAudioMix(for asset: AVAsset) async -> AVAudioMix? {
@@ -153,7 +142,7 @@ final class BookVolumeBoost: @unchecked Sendable {
         guard let tracks = try? await asset.loadTracks(withMediaType: .audio), let track = tracks.first else {
             return nil
         }
-        let context = TapContext(level: level)
+        let context = TapContext(boost: self)
         let retained = Unmanaged.passRetained(context).toOpaque()
         var callbacks = MTAudioProcessingTapCallbacks(
             version: kMTAudioProcessingTapCallbacksVersion_0,
@@ -184,7 +173,7 @@ final class BookVolumeBoost: @unchecked Sendable {
 }
 
 private final class TapContext {
-    let level: OSAllocatedUnfairLock<VolumeBoost>
+    let boost: BookVolumeBoost
     var processor = VolumeBoostProcessor()
     var isFloat = true
     var isNonInterleaved = true
@@ -194,8 +183,8 @@ private final class TapContext {
     var floatChannels: [UnsafeMutablePointer<Float>] = []
     var int16Channels: [UnsafeMutablePointer<Int16>] = []
 
-    init(level: OSAllocatedUnfairLock<VolumeBoost>) {
-        self.level = level
+    init(boost: BookVolumeBoost) {
+        self.boost = boost
     }
 }
 
@@ -231,8 +220,8 @@ private let tapProcess: MTAudioProcessingTapProcessCallback = { tap, numberFrame
     guard frames > 0 else { return }
 
     let context = Unmanaged<TapContext>.fromOpaque(MTAudioProcessingTapGetStorage(tap)).takeUnretainedValue()
-    let boost = context.level.withLock { $0 }
-    guard boost != .off else { return }
+    let boost = context.boost.parameters
+    guard boost.level != .off else { return }
 
     let buffers = UnsafeMutableAudioBufferListPointer(bufferListInOut)
     guard !buffers.isEmpty else { return }

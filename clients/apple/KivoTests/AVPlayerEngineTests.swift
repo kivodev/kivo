@@ -202,20 +202,20 @@ final class AVPlayerEngineTests: XCTestCase {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "two-audio", withExtension: "mp4"))
         let engine = Self.engine()
         defer { engine.unload() }
-        let boost = BookVolumeBoost()
-        engine.makeAudioMix = { asset in await boost.makeAudioMix(for: asset) }
+        let audio = BookAudioOutput(engine: engine)
 
         let events = Events()
         engine.load(play: Self.play("p1", url: url.absoluteString), events: events)
         try await until("file ready", seconds: 60) { events.readyCount == 1 }
         XCTAssertNil(engine.player.currentItem?.audioMix)
 
-        boost.boost = .high
-        engine.refreshAudioMix()
+        audio.setVolumeBoost(boost: .high)
         try await until("audio mix attached") { engine.player.currentItem?.audioMix != nil }
 
-        boost.boost = .off
-        engine.refreshAudioMix()
+        let mix = engine.player.currentItem?.audioMix
+        audio.setVolumeBoost(boost: .low)
+        XCTAssertTrue(engine.player.currentItem?.audioMix === mix)
+        audio.setVolumeBoost(boost: .off)
         try await until("audio mix detached") { engine.player.currentItem?.audioMix == nil }
     }
 

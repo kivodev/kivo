@@ -69,7 +69,8 @@ class Media3BookEngine(
     private var fade: Job? = null
     private var speed = 1f
     private var startMs = 0L
-    private val volumeBoost = VolumeBoostAudioProcessor()
+    private var volumeBoost = VolumeBoost.Off
+    private var processor: VolumeBoostAudioProcessor? = null
 
     override val positionMs: Long
         get() = player?.let { timeline.position(it.currentMediaItemIndex, it.currentPosition) } ?: startMs
@@ -101,6 +102,7 @@ class Media3BookEngine(
         player?.stop()
         player?.clearMediaItems()
         player = null
+        processor = null
         withdraw?.invoke()
         withdraw = null
     }
@@ -135,7 +137,8 @@ class Media3BookEngine(
     }
 
     override fun setVolumeBoost(boost: VolumeBoost) {
-        volumeBoost.boost = boost
+        volumeBoost = boost
+        processor?.boost = boost
     }
 
     override fun fadeOut(durationMs: Long) {
@@ -158,15 +161,17 @@ class Media3BookEngine(
     }
 
     private fun build(): ExoPlayer {
+        val boostProcessor = VolumeBoostAudioProcessor().also { it.boost = volumeBoost }
+        processor = boostProcessor
         val renderers = object : DefaultRenderersFactory(context) {
             override fun buildAudioSink(
                 context: Context,
                 enableFloatOutput: Boolean,
-                enableAudioTrackPlaybackParams: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
             ): AudioSink = DefaultAudioSink.Builder(context)
                 .setEnableFloatOutput(enableFloatOutput)
-                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
-                .setAudioProcessors(arrayOf(volumeBoost))
+                .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)
+                .setAudioProcessors(arrayOf(boostProcessor))
                 .build()
         }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         val player = ExoPlayer.Builder(context, renderers)

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Forward30
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
@@ -67,6 +68,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -336,18 +340,17 @@ private fun VolumeBoostButton(boost: VolumeBoost, onBoost: (VolumeBoost) -> Unit
     var open by remember { mutableStateOf(false) }
     val active = boost != VolumeBoost.Off
     val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    val level = volumeBoostLabel(boost)
     Box {
-        TextButton(onClick = { open = true }, modifier = Modifier.testTag("volumeBoost")) {
+        IconButton(onClick = { open = true }, modifier = Modifier.testTag("volumeBoost").semantics { stateDescription = level }) {
             Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.mobile_volume_boost), tint = tint)
-            if (active) {
-                Spacer(Modifier.width(space(1)))
-                Text(volumeBoostLabel(boost), style = MaterialTheme.typography.labelLarge, color = tint)
-            }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
             for (option in VolumeBoost.entries) {
                 DropdownMenuItem(
-                    text = { Text(volumeBoostLabel(option), fontWeight = if (option == boost) FontWeight.SemiBold else null) },
+                    text = { Text(volumeBoostLabel(option)) },
+                    modifier = Modifier.semantics { selected = option == boost },
+                    trailingIcon = { if (option == boost) Icon(Icons.Default.Check, null) },
                     onClick = {
                         open = false
                         onBoost(option)

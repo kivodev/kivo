@@ -6,15 +6,15 @@ import KivoCore
 /// pre-effects audio tap, and the sleep timer's fade, a ramp of the
 /// player's volume.
 final class BookAudioOutput: NSObject, BookAudio {
-    private let player: AVPlayer
-    private let volumeBoost: BookVolumeBoost
-    private let refreshAudioMix: () -> Void
+    private let engine: AVPlayerEngine
+    private var player: AVPlayer { engine.player }
+    private let volumeBoost = BookVolumeBoost()
     private var fade: Task<Void, Never>?
 
-    init(player: AVPlayer, volumeBoost: BookVolumeBoost, refreshAudioMix: @escaping () -> Void) {
-        self.player = player
-        self.volumeBoost = volumeBoost
-        self.refreshAudioMix = refreshAudioMix
+    init(engine: AVPlayerEngine) {
+        self.engine = engine
+        super.init()
+        engine.makeAudioMix = { [volumeBoost] asset in await volumeBoost.makeAudioMix(for: asset) }
     }
 
     func setSpeed(speed: Double) {
@@ -27,7 +27,7 @@ final class BookAudioOutput: NSObject, BookAudio {
         let isActive = boost != .off
         volumeBoost.boost = boost
         if wasActive != isActive {
-            refreshAudioMix()
+            engine.refreshAudioMix()
         }
     }
 

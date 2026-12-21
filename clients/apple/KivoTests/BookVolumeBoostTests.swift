@@ -24,7 +24,7 @@ final class BookVolumeBoostTests: XCTestCase {
         let original = left
         left.withUnsafeMutableBufferPointer { l in
             right.withUnsafeMutableBufferPointer { r in
-                processor.processNonInterleavedFloat([l.baseAddress!, r.baseAddress!], frameCount: 512, boost: .off)
+                processor.processNonInterleavedFloat([l.baseAddress!, r.baseAddress!], frameCount: 512, boost: BoostParams(.off))
             }
         }
         XCTAssertEqual(left, original)
@@ -41,7 +41,7 @@ final class BookVolumeBoostTests: XCTestCase {
             var right = input
             left.withUnsafeMutableBufferPointer { l in
                 right.withUnsafeMutableBufferPointer { r in
-                    processor.processNonInterleavedFloat([l.baseAddress!, r.baseAddress!], frameCount: input.count, boost: boost)
+                    processor.processNonInterleavedFloat([l.baseAddress!, r.baseAddress!], frameCount: input.count, boost: BoostParams(boost))
                 }
             }
             XCTAssertTrue(left.allSatisfy { abs($0) < 0.95 }, "\(boost) clipped")
@@ -57,9 +57,17 @@ final class BookVolumeBoostTests: XCTestCase {
         processor.configure(sampleRate: 48_000)
         var interleaved = (0 ..< 1_024).map { $0.isMultiple(of: 2) ? Float(0.95) : Float(-0.95) }
         interleaved.withUnsafeMutableBufferPointer { ptr in
-            processor.processInterleavedFloat(ptr.baseAddress!, frameCount: 512, channelCount: 2, boost: .high)
+            processor.processInterleavedFloat(ptr.baseAddress!, frameCount: 512, channelCount: 2, boost: BoostParams(.high))
         }
         XCTAssertTrue(interleaved.allSatisfy { $0.isFinite && abs($0) <= 0.95 })
+    }
+
+    func testLiveLevelsMatchCore() {
+        let tap = BookVolumeBoost()
+        for level in VolumeBoost.allCases {
+            tap.boost = level
+            XCTAssertEqual(tap.boost, level)
+        }
     }
 
     func testAudioMixIsNilWhenOffAndAttachedWhenBoosted() async throws {

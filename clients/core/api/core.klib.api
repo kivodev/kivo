@@ -305,6 +305,10 @@ final enum class watch.kivo.player.core.settings/VolumeBoost : kotlin/Enum<watch
 
     final val entries // watch.kivo.player.core.settings/VolumeBoost.entries|#static{}entries[0]
         final fun <get-entries>(): kotlin.enums/EnumEntries<watch.kivo.player.core.settings/VolumeBoost> // watch.kivo.player.core.settings/VolumeBoost.entries.<get-entries>|<get-entries>#static(){}[0]
+    final val makeupLinear // watch.kivo.player.core.settings/VolumeBoost.makeupLinear|{}makeupLinear[0]
+        final fun <get-makeupLinear>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.makeupLinear.<get-makeupLinear>|<get-makeupLinear>(){}[0]
+    final val slope // watch.kivo.player.core.settings/VolumeBoost.slope|{}slope[0]
+        final fun <get-slope>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.slope.<get-slope>|<get-slope>(){}[0]
     final val value // watch.kivo.player.core.settings/VolumeBoost.value|{}value[0]
         final fun <get-value>(): kotlin/String // watch.kivo.player.core.settings/VolumeBoost.value.<get-value>|<get-value>(){}[0]
 
@@ -312,6 +316,17 @@ final enum class watch.kivo.player.core.settings/VolumeBoost : kotlin/Enum<watch
     final fun values(): kotlin/Array<watch.kivo.player.core.settings/VolumeBoost> // watch.kivo.player.core.settings/VolumeBoost.values|values#static(){}[0]
 
     final object Companion { // watch.kivo.player.core.settings/VolumeBoost.Companion|null[0]
+        final const val ATTACK_SECONDS // watch.kivo.player.core.settings/VolumeBoost.Companion.ATTACK_SECONDS|{}ATTACK_SECONDS[0]
+            final fun <get-ATTACK_SECONDS>(): kotlin/Double // watch.kivo.player.core.settings/VolumeBoost.Companion.ATTACK_SECONDS.<get-ATTACK_SECONDS>|<get-ATTACK_SECONDS>(){}[0]
+        final const val LIMITER_CEILING // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_CEILING|{}LIMITER_CEILING[0]
+            final fun <get-LIMITER_CEILING>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_CEILING.<get-LIMITER_CEILING>|<get-LIMITER_CEILING>(){}[0]
+        final const val LIMITER_KNEE // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_KNEE|{}LIMITER_KNEE[0]
+            final fun <get-LIMITER_KNEE>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.Companion.LIMITER_KNEE.<get-LIMITER_KNEE>|<get-LIMITER_KNEE>(){}[0]
+        final const val RELEASE_SECONDS // watch.kivo.player.core.settings/VolumeBoost.Companion.RELEASE_SECONDS|{}RELEASE_SECONDS[0]
+            final fun <get-RELEASE_SECONDS>(): kotlin/Double // watch.kivo.player.core.settings/VolumeBoost.Companion.RELEASE_SECONDS.<get-RELEASE_SECONDS>|<get-RELEASE_SECONDS>(){}[0]
+        final const val THRESHOLD_LINEAR // watch.kivo.player.core.settings/VolumeBoost.Companion.THRESHOLD_LINEAR|{}THRESHOLD_LINEAR[0]
+            final fun <get-THRESHOLD_LINEAR>(): kotlin/Float // watch.kivo.player.core.settings/VolumeBoost.Companion.THRESHOLD_LINEAR.<get-THRESHOLD_LINEAR>|<get-THRESHOLD_LINEAR>(){}[0]
+
         final fun parseOrNull(kotlin/String?): watch.kivo.player.core.settings/VolumeBoost? // watch.kivo.player.core.settings/VolumeBoost.Companion.parseOrNull|parseOrNull(kotlin.String?){}[0]
     }
 }

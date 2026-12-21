@@ -3017,12 +3017,19 @@ public final class watch/kivo/player/core/settings/QualityOption {
 }
 
 public final class watch/kivo/player/core/settings/VolumeBoost : java/lang/Enum {
+	public static final field ATTACK_SECONDS D
 	public static final field Companion Lwatch/kivo/player/core/settings/VolumeBoost$Companion;
 	public static final field High Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static final field LIMITER_CEILING F
+	public static final field LIMITER_KNEE F
 	public static final field Low Lwatch/kivo/player/core/settings/VolumeBoost;
 	public static final field Medium Lwatch/kivo/player/core/settings/VolumeBoost;
 	public static final field Off Lwatch/kivo/player/core/settings/VolumeBoost;
+	public static final field RELEASE_SECONDS D
+	public static final field THRESHOLD_LINEAR F
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getMakeupLinear ()F
+	public final fun getSlope ()F
 	public final fun getValue ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lwatch/kivo/player/core/settings/VolumeBoost;
 	public static fun values ()[Lwatch/kivo/player/core/settings/VolumeBoost;

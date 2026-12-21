@@ -27,12 +27,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
@@ -43,7 +40,7 @@ import kotlin.time.TimeSource
  * browses. It opens a book through [open], from a download or the server, and
  * keeps what the mini player, Now Playing and the lock screen show: the
  * chapter playing and where in it, the whole book's progress and time left,
- * the user's speed and the sleep timer. Its commands are theirs: play and
+ * the user's speed, volume boost and the sleep timer. Its commands are theirs: play and
  * pause, 10 seconds back and 30 forward, a seek within the chapter, previous
  * chapter with the 3-second rule, next chapter, a chapter from the list, the
  * speed, which it saves for the user on every device, the sleep timer, and
@@ -58,8 +55,7 @@ class BookPlayerModel internal constructor(
     private val capabilities: suspend () -> PlaybackCapabilities,
     private val readSpeed: suspend () -> Double,
     private val saveSpeed: suspend (Double) -> Unit,
-    private val volumeBoost: Flow<VolumeBoost> = flowOf(VolumeBoost.Off),
-    private val saveVolumeBoost: suspend (VolumeBoost) -> Unit = {},
+    private val saveVolumeBoost: suspend (VolumeBoost) -> Unit,
     private val scope: CoroutineScope,
     private val remember: suspend (String?) -> Unit = {},
     private val now: () -> Long = TimeSource.Monotonic.markNow().let { start -> { start.elapsedNow().inWholeMilliseconds } },
@@ -79,17 +75,6 @@ class BookPlayerModel internal constructor(
     private var chapterEndMs = 0L
     private var speedRead: Job? = null
     private var savingSpeed: Job? = null
-    private var savingBoost: Job? = null
-
-    init {
-        scope.launch {
-            volumeBoost.distinctUntilChanged().collect { boost ->
-                if (savingBoost?.isActive == true) return@collect
-                mutableState.update { it.copy(volumeBoost = boost) }
-                audio.setVolumeBoost(boost)
-            }
-        }
-    }
 
     /** Restore only the book card. Play opens a fresh source at the latest saved position. */
     internal fun restore(lastBook: suspend () -> WorkDetail?) {
@@ -170,7 +155,6 @@ class BookPlayerModel internal constructor(
             )
             this@BookPlayerModel.controller = controller
             audio.setSpeed(state.value.speed)
-            audio.setVolumeBoost(state.value.volumeBoost)
             controller.play(PlayRequest(workId, positionMs = requested))
             controller.state.collect(::follow)
         }
@@ -271,15 +255,14 @@ class BookPlayerModel internal constructor(
         }
     }
 
-    /** Sets the volume boost here at once and keeps it on this device. */
+    /** Settings and Now Playing both follow the saved device level. */
     fun setVolumeBoost(boost: VolumeBoost) {
-        mutableState.update { it.copy(volumeBoost = boost) }
+        scope.launch { quietly { saveVolumeBoost(boost) } }
+    }
+
+    internal fun applyVolumeBoost(boost: VolumeBoost) {
         audio.setVolumeBoost(boost)
-        val previous = savingBoost
-        savingBoost = scope.launch {
-            previous?.join()
-            quietly { saveVolumeBoost(boost) }
-        }
+        mutableState.update { it.copy(volumeBoost = boost) }
     }
 
     /** Starts the sleep timer afresh. */
@@ -431,6 +414,7 @@ data class BookPlayerState(
 interface BookAudio {
     fun setSpeed(speed: Double)
 
+    /** Keeps this level across loads, including when set before playback starts. */
     fun setVolumeBoost(boost: VolumeBoost)
 
     /** Lowers the volume to silence over [durationMs]. */

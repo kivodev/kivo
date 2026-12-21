@@ -120,7 +120,7 @@ fun PlaybackSettingsScreen(session: ServerSession, nav: MobileNav) {
     })
 }
 
-/** Audio: the audio language, on the account; the most channels this device is sent, and dialogue boost. */
+/** Audio: the audio language, on the account; the most channels this device is sent, and the video and audiobook boosts. */
 @Composable
 fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
     val model = preferences(session, loadAccount = true)
@@ -136,7 +136,7 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
     val channelsNote = stringResource(R.string.mobile_max_channels_note)
     val boost = stringResource(R.string.mobile_dialogue_boost)
     val boostNote = stringResource(R.string.mobile_dialogue_boost_note)
-    val bookBoostLabel = stringResource(R.string.mobile_book_volume_boost)
+    val bookBoostLabel = stringResource(R.string.mobile_volume_boost)
     val bookBoostNote = stringResource(R.string.mobile_book_volume_boost_note)
     val bookBoostChoices = VolumeBoost.entries.map { Choice(it, volumeBoostLabel(it)) }
     PreferencesPage(
@@ -148,9 +148,11 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
             item { ChoiceRow(languageLabel, withChosen(languages, playback.audioLanguage), playback.audioLanguage, "audioLanguage") { vm.setAudioLanguage(it) } }
         },
         device = { settings, _, vm ->
+            item { Label(stringResource(R.string.mobile_audio_output)) }
             item { ChoiceRow(channelsLabel, channels, settings.audio.maxChannels ?: 0, "maxChannels") { vm.setMaxAudioChannels(it) } }
             item { Footnote(channelsNote) }
             item { Toggle(boost, settings.dialogueBoost, "dialogueBoost", detail = boostNote) { vm.setDialogueBoost(it) } }
+            item { Label(stringResource(R.string.mobile_audiobooks)) }
             item { ChoiceRow(bookBoostLabel, bookBoostChoices, settings.bookVolumeBoost, "bookVolumeBoost") { vm.setBookVolumeBoost(it) } }
             item { Footnote(bookBoostNote) }
         },

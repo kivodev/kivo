@@ -70,6 +70,7 @@ import watch.kivo.player.core.player.UpNextPhase
 import watch.kivo.player.core.problem
 import watch.kivo.player.core.proofOf
 import watch.kivo.player.core.settings.Quality
+import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.request.HttpRequestData
@@ -779,6 +780,34 @@ class KivoSessionTest {
         assertEquals(QualityRequest("limit", maxBitrateBps = 3_000_000), request.remoteQuality)
         assertFalse(request.dialogueBoost)
         player.dispose()
+    }
+
+    @Test
+    fun bookVolumeBoostFollowsThisDeviceUntilTheSessionCloses() = runTest {
+        val h = Harness(this)
+        h.device.signedInTo("server-1")
+        h.core.setBookVolumeBoost(VolumeBoost.Medium)
+        val session = h.core.restore(home)
+        val audio = FakeAudio()
+        val player = session.playback.bookPlayer(FakeEngine(), audio)
+        testScheduler.runCurrent()
+        assertEquals(VolumeBoost.Medium, audio.boosts.last())
+
+        player.setVolumeBoost(VolumeBoost.High)
+        testScheduler.runCurrent()
+        assertEquals(VolumeBoost.High, h.core.settings.first().bookVolumeBoost)
+        assertEquals(VolumeBoost.High, audio.boosts.last())
+
+        h.core.setBookVolumeBoost(VolumeBoost.Low)
+        testScheduler.runCurrent()
+        player.stop()
+        assertEquals(VolumeBoost.Low, player.state.value.volumeBoost)
+        assertEquals(VolumeBoost.Low, audio.boosts.last())
+
+        session.close()
+        h.core.setBookVolumeBoost(VolumeBoost.Off)
+        testScheduler.runCurrent()
+        assertEquals(VolumeBoost.Low, audio.boosts.last())
     }
 
     @Test

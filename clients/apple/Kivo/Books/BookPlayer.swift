@@ -42,9 +42,6 @@ final class BookPlayer {
     /// The sleep timer while it runs, its time left to the second.
     private(set) var sleep: SleepShown?
 
-    @ObservationIgnored private let engine: AVPlayerEngine
-    @ObservationIgnored private let volumeBoostTap: BookVolumeBoost
-    @ObservationIgnored private let audio: BookAudioOutput
     /// Artwork at the server's address in use.
     @ObservationIgnored private let artwork: () -> ArtworkSource
     @ObservationIgnored private var stateTask: Task<Void, Never>?
@@ -64,13 +61,8 @@ final class BookPlayer {
         self.artwork = artwork
         let engine = AVPlayerEngine(mediaUrl: { session.mediaUrl(relative: $0) }, subtitleStyle: SubtitleStyle(size: .medium, background: .none))
         engine.pitchAlgorithm = .spectral
-        let tap = BookVolumeBoost()
-        engine.makeAudioMix = { [tap] asset in await tap.makeAudioMix(for: asset) }
-        self.engine = engine
-        volumeBoostTap = tap
-        audio = BookAudioOutput(player: engine.player, volumeBoost: tap, refreshAudioMix: { [weak engine] in engine?.refreshAudioMix() })
         nowPlaying = MPNowPlayingSession(players: [engine.player])
-        model = session.playback.bookPlayer(engine: engine, audio: audio)
+        model = session.playback.bookPlayer(engine: engine, audio: BookAudioOutput(engine: engine))
         state = model.state.value
         stateTask = Task { [weak self, model] in
             for await state in model.state {

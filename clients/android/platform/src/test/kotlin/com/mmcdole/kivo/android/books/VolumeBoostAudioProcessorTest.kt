@@ -2,6 +2,7 @@ package com.mmcdole.kivo.android.books
 
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor.AudioFormat
+import androidx.media3.common.audio.AudioProcessor.StreamMetadata
 import watch.kivo.player.core.settings.VolumeBoost
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -44,7 +45,7 @@ class VolumeBoostAudioProcessorTest {
     fun offPassesSamplesThroughUntouched() {
         val processor = VolumeBoostAudioProcessor()
         processor.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
-        processor.flush()
+        processor.flush(StreamMetadata.DEFAULT)
         val input = sine(amplitude = 0.1f, frames = 512)
         processor.queueInput(pcm16(input))
         val output = readPcm16(processor.output)
@@ -58,7 +59,7 @@ class VolumeBoostAudioProcessorTest {
         val energies = levels.map { boost ->
             val processor = VolumeBoostAudioProcessor().apply { this.boost = boost }
             processor.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_16BIT))
-            processor.flush()
+            processor.flush(StreamMetadata.DEFAULT)
             processor.queueInput(pcm16(input))
             val out = readPcm16(processor.output)
             assertTrue(out.all { abs(it.toInt()) < 32_767 }, "$boost clipped")
@@ -70,10 +71,28 @@ class VolumeBoostAudioProcessorTest {
     }
 
     @Test
+    fun switchingOffClearsCompressionFromLoudPassages() {
+        val processor = VolumeBoostAudioProcessor()
+        processor.configure(AudioFormat(48_000, 1, C.ENCODING_PCM_FLOAT))
+        processor.flush(StreamMetadata.DEFAULT)
+        fun play(level: VolumeBoost, samples: FloatArray): FloatArray {
+            processor.boost = level
+            processor.queueInput(pcmFloat(samples))
+            return readPcmFloat(processor.output)
+        }
+
+        val quiet = floatArrayOf(0.01f)
+        val fresh = play(VolumeBoost.High, quiet).single()
+        play(VolumeBoost.High, FloatArray(4_800) { 0.9f })
+        play(VolumeBoost.Off, FloatArray(4_800))
+        assertEquals(fresh, play(VolumeBoost.High, quiet).single())
+    }
+
+    @Test
     fun loudTransientsAreLimitedBelowFullScaleInFloatPcm() {
         val processor = VolumeBoostAudioProcessor().apply { boost = VolumeBoost.High }
         processor.configure(AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
-        processor.flush()
+        processor.flush(StreamMetadata.DEFAULT)
         val burst = FloatArray(1024) { if (it % 2 == 0) 0.95f else -0.95f }
         processor.queueInput(pcmFloat(burst))
         val out = readPcmFloat(processor.output)
