@@ -26,6 +26,7 @@ import watch.kivo.player.core.player.Autoplay
 import watch.kivo.player.core.player.FakeEngine
 import watch.kivo.player.core.player.PlayerStatus
 import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -165,6 +166,26 @@ class BookPlayerModelTest {
         h.model.skipBack()
         runCurrent()
         assertEquals(880_000, body(h.server.to("POST", START).single().body)["positionMs"]?.jsonPrimitive?.int)
+    }
+
+    @Test
+    fun aChapterChosenWhileStartingTakesPrecedenceOverResume() = runTest {
+        val h = BookHarness(this)
+        val gate = CompletableDeferred<Unit>()
+        h.server.on("POST", START) {
+            gate.await()
+            json(PlayStarted.serializer(), play("s1", 600_000), HttpStatusCode.Created)
+        }
+        h.model.play("b1")
+        runCurrent()
+        assertEquals(1, h.server.to("POST", START).size)
+        h.model.play("b1", positionMs = 300_000)
+        gate.complete(Unit)
+        runCurrent()
+        h.engine.current.onReady()
+        runCurrent()
+        assertEquals(300_000L, h.engine.positionMs)
+        assertEquals(1, h.engine.loads.size)
     }
 
     @Test
