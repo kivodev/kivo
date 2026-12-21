@@ -160,6 +160,19 @@ class BookPlayerModelTest {
     }
 
     @Test
+    fun backgroundProgressUpdatesOnlyAnUntouchedRestoredBook() = runTest {
+        val h = BookHarness(this)
+        h.model.restore { book }
+        runCurrent()
+        h.model.refreshPosition("b1", 120_000)
+        assertEquals(120_000, h.model.state.value.player.positionMs)
+        h.model.skipBack()
+        h.model.refreshPosition("b1", 180_000)
+        assertEquals(110_000, h.model.state.value.player.positionMs)
+        assertTrue(h.engine.loads.isEmpty())
+    }
+
+    @Test
     fun skipsBeforePlayApplyToTheLatestPositionEvenAfterSwitchingDevices() = runTest {
         val h = BookHarness(this)
         h.model.restore { book.copy(userState = WorkUserState(false, positionMs = 60_000)) }

@@ -1362,8 +1362,10 @@ export interface paths {
          * Report progress from an offline copy
          * @description `positionMs`, `playedAt` and `versionId` report where a download was
          *     played to with no server contact, from the app's progress outbox.
-         *     The position is applied only when `playedAt` is newer than the work's last
-         *     update, so the latest play wins wherever it was; an older one is ignored. Then the usual rules apply: a video is
+         *     The report must be newer than the work's last update. When
+         *     `basePositionMs` is supplied, a resume point ahead of both the
+         *     base and the reported position is kept. The response always gives
+         *     the current state, including when the report was ignored. A video is
          *     finished at the played threshold, a book with 5 minutes or less
          *     left, and the play shows in watch history. A version that isn't
          *     the work's is `404`.
@@ -8010,7 +8012,10 @@ export interface operations {
     };
     reportOfflineProgress: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Resume point before unsynced playback began, including before any manual seek. */
+                basePositionMs?: number;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["ID"];

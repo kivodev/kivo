@@ -173,6 +173,27 @@ func TestOlderClientsKeepLocalCopies(t *testing.T) {
 	}
 }
 
+func TestOfflineProgressFromTwoDevices(t *testing.T) {
+	e := newEnv(t, serving{})
+	path := "/api/v1/works/" + e.heat.Work.String() + "/offline-progress"
+	at := time.Now().UTC().Add(-time.Minute)
+	report := func(base, position, want int) {
+		t.Helper()
+		at = at.Add(time.Second)
+		w := e.do("POST", path+"?basePositionMs="+strconv.Itoa(base), e.adminToken, map[string]any{
+			"positionMs": position, "playedAt": at, "versionId": e.heat.Version,
+		})
+		if w.Code != http.StatusOK || decode[map[string]any](t, w)["positionMs"] != float64(want) {
+			t.Fatalf("from %d to %d, want %d: %d %s", base, position, want, w.Code, w.Body.String())
+		}
+	}
+	report(0, 1_800_000, 1_800_000)
+	report(0, 600_000, 1_800_000) // A stale device started at the beginning.
+	report(600_000, 650_000, 1_800_000)
+	report(1_800_000, 1_790_000, 1_790_000) // Back ten seconds.
+	report(650_000, 2_000_000, 2_000_000)   // The other device listened beyond it.
+}
+
 func TestOfflineProgress(t *testing.T) {
 	e := newEnv(t, serving{})
 	state := "/api/v1/works/" + e.heat.Work.String() + "/offline-progress"

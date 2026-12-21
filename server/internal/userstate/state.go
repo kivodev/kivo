@@ -17,14 +17,15 @@ import (
 
 // Offline is a position a user reached in a download while the server
 // couldn't be reached. ReportOffline writes it to each of the version's works
-// whose state is older than At, so the latest play wins whichever client it
-// was on. It is written the same way as a play's progress. It finishes a
+// whose state is older than At unless another device is further ahead.
+// It is written the same way as a play's progress. It finishes a
 // work at the played threshold, which for a book means 5 minutes or less
 // left. It is also recorded as a play in the watch history.
 type Offline struct {
-	Version  id.ID         // the version played, which must belong to the work
-	Position time.Duration // on the version's timeline
-	At       time.Time     // when the client reached the position
+	BasePosition *time.Duration // resume point before playback, absent on earlier clients
+	Version      id.ID          // the version played, which must belong to the work
+	Position     time.Duration  // on the version's timeline
+	At           time.Time      // when the client reached the position
 }
 
 // SetPlayed marks a work or all episodes under a series or season by hand.
@@ -123,6 +124,11 @@ func (s *Service) saveOffline(ctx context.Context, tx *store.Tx, user, work id.I
 			return nil, err
 		}
 		if st.UpdatedAt >= o.At.UnixMilli() {
+			continue
+		}
+		// A stale copy can advance the resume point. Only a listener who
+		// started from that point or later can move it back.
+		if o.BasePosition != nil && st.Resumable && st.PositionMs > max(o.BasePosition.Milliseconds(), p.Position.Milliseconds()) {
 			continue
 		}
 		if err := p.write(ctx, q, w, false); err != nil {

@@ -6,7 +6,6 @@ import watch.kivo.player.api.check
 import watch.kivo.player.api.models.PlaybackCapabilities
 import watch.kivo.player.api.models.DownloadEstimateItem
 import watch.kivo.player.api.models.WorkDetail
-import watch.kivo.player.api.models.WorkKind
 import watch.kivo.player.core.server.ServerConnection
 import watch.kivo.player.core.downloads.db.Download as Row
 import watch.kivo.player.core.downloads.db.DownloadDatabase
@@ -283,9 +282,9 @@ internal class Downloads(
     suspend fun pickUp() = transfers.pickUp()
 
     /** Records where offline play of a download is, in the outbox and on the download. */
-    fun record(id: String, positionMs: Long) {
+    fun record(id: String, positionMs: Long, basePositionMs: Long) {
         val row = store.row(id) ?: return
-        outbox.record(row, plan(row).versionId, positionMs)
+        outbox.record(row, plan(row).versionId, positionMs, basePositionMs)
     }
 
     /** Sends the outbox ([ProgressOutbox]). */
@@ -293,23 +292,14 @@ internal class Downloads(
         server.value?.let { outbox.send(it) }
     }
 
-    /**
-     * Offline, start from the local position immediately. Online, wait for a book's
-     * resume point before opening it. Video can start locally after [CATCH_UP_WAIT].
-     */
+    /** Use the local position immediately offline and wait at most [CATCH_UP_WAIT] otherwise. */
     suspend fun offline(id: String): OfflinePlay {
         var row = store.row(id) ?: throw NoSuchElementException("no download $id")
         check(row.state == READY) { "download $id isn't ready" }
         val s = server.value?.takeIf { it.owns(row) }
         if (s != null) {
-            when {
-                s.unreachable.value -> outbox.catchUp(s, row)
-                row.kind == WorkKind.Book.value -> outbox.refresh(s, row)
-                else -> {
-                    val catchUp = outbox.catchUp(s, row)
-                    withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
-                }
-            }
+            val catchUp = outbox.catchUp(s, row)
+            if (!s.unreachable.value) withTimeoutOrNull(CATCH_UP_WAIT) { catchUp.join() }
             row = store.row(id) ?: throw NoSuchElementException("download $id is no longer available")
         }
         val work = checkNotNull(readableWork(row))
@@ -324,6 +314,15 @@ internal class Downloads(
         val row = withContext(background) { q.downloadByWork(s.connection.serverId, s.accountId, workId).executeAsOneOrNull() }
             ?.takeIf { it.state == READY } ?: return null
         return readableWork(row)
+    }
+
+    /** Warm the restored player's position. Play can join this same read. */
+    suspend fun refreshPosition(workId: String): Long? {
+        val s = server.value ?: return null
+        val row = q.downloadByWork(s.connection.serverId, s.accountId, workId).executeAsOneOrNull()
+            ?.takeIf { it.state == READY } ?: return null
+        outbox.catchUp(s, row).join()
+        return store.row(row.id)?.position_ms
     }
 
     /** Prefer a readable local copy when ready. */

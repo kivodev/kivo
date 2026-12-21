@@ -103,7 +103,7 @@ class KivoSession internal constructor(
             )
 
     private val live = LiveEvents(connection)
-    private val invalidations: Flow<Invalidation> = live.invalidations
+    internal val invalidations: Flow<Invalidation> = live.invalidations
     internal val reachability get() = connection.reachability
 
     /** The user's plays that ended elsewhere: by an admin, another client or expiry. */

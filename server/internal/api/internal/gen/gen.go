@@ -5833,6 +5833,12 @@ type ListMatchCandidatesParams struct {
 	Provider *ExternalProvider `form:"provider,omitempty" json:"provider,omitempty"`
 }
 
+// ReportOfflineProgressParams defines parameters for ReportOfflineProgress.
+type ReportOfflineProgressParams struct {
+	// BasePositionMs Resume point before unsynced playback began, including before any manual seek.
+	BasePositionMs *int `form:"basePositionMs,omitempty" json:"basePositionMs,omitempty"`
+}
+
 // CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
 type CreateAPIKeyJSONRequestBody = APIKeyCreate
 
@@ -6475,7 +6481,7 @@ type ServerInterface interface {
 	ListMatchCandidates(w http.ResponseWriter, r *http.Request, id ID, params ListMatchCandidatesParams)
 	// ReportOfflineProgress Report progress from an offline copy
 	// (POST /api/v1/works/{id}/offline-progress)
-	ReportOfflineProgress(w http.ResponseWriter, r *http.Request, id ID)
+	ReportOfflineProgress(w http.ResponseWriter, r *http.Request, id ID, params ReportOfflineProgressParams)
 	// RefreshWorkMetadata Refresh work metadata
 	// (POST /api/v1/works/{id}/refresh-metadata)
 	RefreshWorkMetadata(w http.ResponseWriter, r *http.Request, id ID)
@@ -9546,8 +9552,24 @@ func (siw *ServerInterfaceWrapper) ReportOfflineProgress(w http.ResponseWriter, 
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReportOfflineProgressParams
+
+	// ------------- Optional query parameter "basePositionMs" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "basePositionMs", r.URL.Query(), &params.BasePositionMs, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "basePositionMs"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "basePositionMs", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ReportOfflineProgress(w, r, id)
+		siw.Handler.ReportOfflineProgress(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19368,8 +19390,9 @@ func (response ListMatchCandidatesdefaultApplicationProblemPlusJSONResponse) Vis
 }
 
 type ReportOfflineProgressRequestObject struct {
-	ID   ID `json:"id"`
-	Body *ReportOfflineProgressJSONRequestBody
+	ID     ID `json:"id"`
+	Params ReportOfflineProgressParams
+	Body   *ReportOfflineProgressJSONRequestBody
 }
 
 type ReportOfflineProgressResponseObject interface {
@@ -23464,10 +23487,11 @@ func (sh *strictHandler) ListMatchCandidates(w http.ResponseWriter, r *http.Requ
 }
 
 // ReportOfflineProgress operation middleware
-func (sh *strictHandler) ReportOfflineProgress(w http.ResponseWriter, r *http.Request, id ID) {
+func (sh *strictHandler) ReportOfflineProgress(w http.ResponseWriter, r *http.Request, id ID, params ReportOfflineProgressParams) {
 	var request ReportOfflineProgressRequestObject
 
 	request.ID = id
+	request.Params = params
 
 	var body ReportOfflineProgressJSONRequestBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {

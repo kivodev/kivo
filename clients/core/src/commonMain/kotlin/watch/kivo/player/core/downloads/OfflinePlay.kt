@@ -44,6 +44,13 @@ internal class OfflinePlay internal constructor(
 
     private inner class Plays(private val play: PlayStarted) : PlaySource {
         private var pausedAt: Int? = null
+        // A late sync can change the stored position while this player continues locally.
+        private var previousMs = play.startMs
+
+        private fun record(positionMs: Int) {
+            downloads.record(this@OfflinePlay.id, positionMs.toLong(), previousMs.toLong())
+            previousMs = positionMs
+        }
 
         /**
          * The download's play, at the request's position. A subtitle the
@@ -70,7 +77,7 @@ internal class OfflinePlay internal constructor(
             val paused = heartbeat.state == "paused"
             if (paused && pausedAt == heartbeat.positionMs) return
             pausedAt = heartbeat.positionMs.takeIf { paused }
-            downloads.record(this@OfflinePlay.id, heartbeat.positionMs.toLong())
+            record(heartbeat.positionMs)
             if (paused) downloads.played()
         }
 
@@ -79,7 +86,7 @@ internal class OfflinePlay internal constructor(
 
         override suspend fun stop(id: String, stop: PlayStop) {
             val position = stop.positionMs
-            if (position != null && position != pausedAt) downloads.record(this@OfflinePlay.id, position.toLong())
+            if (position != null && position != pausedAt) record(position)
             downloads.played()
         }
 

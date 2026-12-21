@@ -70,6 +70,7 @@ CREATE TABLE outbox (
   version_id TEXT NOT NULL,
   position_ms INTEGER NOT NULL,
   at INTEGER NOT NULL,
+  base_position_ms INTEGER,
   PRIMARY KEY (server_id, account_id, work_id)
 );
 
@@ -137,17 +138,20 @@ DELETE FROM download_file WHERE download_id = ? AND name = ?;
 deleteFiles:
 DELETE FROM download_file WHERE download_id = ?;
 
--- The newer of what's kept and what's recorded wins.
 record:
-INSERT OR REPLACE INTO outbox (server_id, account_id, work_id, version_id, position_ms, at)
-SELECT :server_id, :account_id, :work_id, :version_id, :position_ms, :at
-WHERE NOT EXISTS (SELECT 1 FROM outbox WHERE server_id = :server_id AND account_id = :account_id AND work_id = :work_id AND at > :at);
+INSERT OR REPLACE INTO outbox (server_id, account_id, work_id, version_id, position_ms, at, base_position_ms)
+VALUES (?, ?, ?, ?, ?, ?, ?);
 
 outbox:
 SELECT * FROM outbox WHERE server_id = ? AND account_id = ? ORDER BY at;
 
 pendingProgress:
-SELECT 1 FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ?;
+SELECT * FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ?;
 
 sent:
-DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at = ?;
+DELETE FROM outbox WHERE server_id = ? AND account_id = ? AND work_id = ? AND at = ? AND position_ms = ?;
+
+-- More playback arrived while the previous position was being acknowledged.
+advanceBase:
+UPDATE outbox SET base_position_ms = ?
+WHERE server_id = ? AND account_id = ? AND work_id = ? AND version_id = ?;

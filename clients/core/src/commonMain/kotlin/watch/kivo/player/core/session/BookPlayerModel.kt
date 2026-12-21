@@ -90,6 +90,13 @@ class BookPlayerModel internal constructor(
         }
     }
 
+    /** A background reply may update the restored card until the user takes control. */
+    internal fun refreshPosition(workId: String, positionMs: Long) {
+        val s = state.value
+        if (s.workId != workId || s.player.status != PlayerStatus.Idle || pendingSeeks.isNotEmpty()) return
+        mutableState.value = s.copy(player = s.player.copy(positionMs = positionMs), progress = s.chapters?.progress(positionMs))
+    }
+
     /** The last sleep timer chosen, which the menu offers first. */
     val lastSleep: SleepChoice? get() = sleep.last
 

@@ -24,6 +24,8 @@ import watch.kivo.player.core.catalog.subtitleSearchFile
 import watch.kivo.player.core.player.PlayChoice
 import watch.kivo.player.core.player.PlaySource
 import watch.kivo.player.core.player.PlayerEngine
+import watch.kivo.player.core.player.PlayerStatus
+import watch.kivo.player.core.server.Invalidation
 import watch.kivo.player.core.quietly
 import watch.kivo.player.core.server.Reachability
 import watch.kivo.player.core.settings.DeviceSettings
@@ -32,6 +34,7 @@ import watch.kivo.player.core.settings.qualityMenu
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
@@ -161,6 +164,16 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
         if (key != null) model.restore {
             val id = preferences.data.first()[key] ?: return@restore null
             core.downloads?.storedWork(id) ?: connection.works.getWork(id).result()
+        }
+        val downloads = core.downloads
+        if (downloads != null) session.scope.launch {
+            model.state.map { if (it.player.status == PlayerStatus.Idle) it.workId else null }
+                .distinctUntilChanged().collectLatest { id ->
+                    if (id == null) return@collectLatest
+                    refreshing(session.invalidations, { this is Invalidation.UserStateChanged && id in workIds }) {
+                        downloads.refreshPosition(id)
+                    }.collect { position -> position?.let { model.refreshPosition(id, it) } }
+                }
         }
         session.scope.launch { session.playsEnded.collect { model.playEnded(it.playId, it.message) } }
         session.scope.launch {

@@ -789,19 +789,21 @@ open class WorksApi : ApiClient {
 
     /**
      * Report progress from an offline copy
-     * &#x60;positionMs&#x60;, &#x60;playedAt&#x60; and &#x60;versionId&#x60; report where a download was played to with no server contact, from the app&#39;s progress outbox. The position is applied only when &#x60;playedAt&#x60; is newer than the work&#39;s last update, so the latest play wins wherever it was; an older one is ignored. Then the usual rules apply: a video is finished at the played threshold, a book with 5 minutes or less left, and the play shows in watch history. A version that isn&#39;t the work&#39;s is &#x60;404&#x60;. 
+     * &#x60;positionMs&#x60;, &#x60;playedAt&#x60; and &#x60;versionId&#x60; report where a download was played to with no server contact, from the app&#39;s progress outbox. The report must be newer than the work&#39;s last update. When &#x60;basePositionMs&#x60; is supplied, a resume point ahead of both the base and the reported position is kept. The response always gives the current state, including when the report was ignored. A video is finished at the played threshold, a book with 5 minutes or less left, and the play shows in watch history. A version that isn&#39;t the work&#39;s is &#x60;404&#x60;.
      * @param id 
      * @param offlineProgress 
+     * @param basePositionMs Resume point before unsynced playback began, including before any manual seek. (optional)
      * @return WorkUserState
      */
     @Suppress("UNCHECKED_CAST")
-    open suspend fun reportOfflineProgress(id: kotlin.String, offlineProgress: OfflineProgress): HttpResponse<WorkUserState> {
+    open suspend fun reportOfflineProgress(id: kotlin.String, offlineProgress: OfflineProgress, basePositionMs: kotlin.Int? = null): HttpResponse<WorkUserState> {
 
         val localVariableAuthNames = listOf<String>("cookieAuth", "bearerAuth")
 
         val localVariableBody = offlineProgress
 
         val localVariableQuery = mutableMapOf<String, List<String>>()
+        basePositionMs?.apply { localVariableQuery["basePositionMs"] = listOf("$basePositionMs") }
         val localVariableHeaders = mutableMapOf<String, String>()
 
         val localVariableConfig = RequestConfig<kotlin.Any?>(
