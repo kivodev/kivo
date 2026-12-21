@@ -82,6 +82,19 @@ struct AudioSettingsView: View {
             } footer: {
                 Text("Makes speech clearer and evens out loud scenes, playing some audio as AAC.")
             }
+            #if os(iOS)
+            Section {
+                Picker(String(localized: "Audiobook volume boost"), selection: save.binding(settings.bookVolumeBoost) { boost in
+                    try await app.core.setBookVolumeBoost(boost: boost)
+                }) {
+                    ForEach(VolumeBoost.allCases, id: \.self) { boost in
+                        Text(BookWords.volumeBoost(boost)).tag(boost)
+                    }
+                }
+            } footer: {
+                Text("Raises quiet speech and evens out volume when listening to audiobooks.")
+            }
+            #endif
         }
     }
 }

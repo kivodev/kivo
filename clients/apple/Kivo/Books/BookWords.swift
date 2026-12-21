@@ -47,4 +47,13 @@ enum BookWords {
         }
     }
 
+    static func volumeBoost(_ boost: VolumeBoost) -> String {
+        switch boost {
+        case .off: String(localized: "Off")
+        case .low: String(localized: "Low")
+        case .medium: String(localized: "Medium")
+        case .high: String(localized: "High")
+        }
+    }
+
 }

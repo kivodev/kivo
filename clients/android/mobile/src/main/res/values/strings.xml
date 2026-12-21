@@ -290,6 +290,10 @@
     <string name="mobile_stop_listening">Stop listening</string>
     <string name="mobile_go_to_book">Go to book</string>
     <string name="mobile_read_by">read by %1$s</string>
+    <string name="mobile_volume_boost">Volume boost</string>
+    <string name="mobile_volume_boost_low">Low</string>
+    <string name="mobile_volume_boost_medium">Medium</string>
+    <string name="mobile_volume_boost_high">High</string>
 
     <!-- Search -->
     <string name="mobile_search_hint">Movies, shows, episodes, people</string>
@@ -552,6 +556,8 @@
     <string name="mobile_auto">Auto</string>
     <string name="mobile_stereo">Stereo</string>
     <string name="mobile_dialogue_boost_note">Makes speech clearer and evens out loud scenes, playing some audio as AAC.</string>
+    <string name="mobile_book_volume_boost">Audiobook volume boost</string>
+    <string name="mobile_book_volume_boost_note">Raises quiet speech and evens out volume when listening to audiobooks.</string>
     <string name="mobile_show_subtitles">Show subtitles</string>
     <string name="mobile_subtitles_forced">Only forced</string>
     <string name="mobile_subtitles_smart">Foreign audio only</string>

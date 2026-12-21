@@ -151,6 +151,8 @@ class SessionPlayback internal constructor(private val session: KivoSession) {
             capabilities = { core.report.report() },
             readSpeed = { session.account.currentUser().playback.bookSpeed },
             saveSpeed = { session.account.updatePlayback(PlaybackPreferencesUpdate(bookSpeed = it)) },
+            volumeBoost = core.settings.map { it.bookVolumeBoost },
+            saveVolumeBoost = { core.setBookVolumeBoost(it) },
             scope = core.scope,
             remember = { id ->
                 if (key != null) preferences.edit {

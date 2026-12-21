@@ -38,6 +38,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mmcdole.kivo.android.ServerSession
 import com.mmcdole.kivo.android.mobile.R
+import com.mmcdole.kivo.android.mobile.books.volumeBoostLabel
 import com.mmcdole.kivo.android.mobile.downloads.RemoveDownloadsDialog
 import com.mmcdole.kivo.android.mobile.home.rowTitle
 import com.mmcdole.kivo.android.mobile.home.shownKinds
@@ -60,6 +61,7 @@ import watch.kivo.player.core.display.size
 import watch.kivo.player.core.downloads.downloadQuality
 import watch.kivo.player.core.settings.DeviceSettings
 import watch.kivo.player.core.settings.DownloadQuality
+import watch.kivo.player.core.settings.VolumeBoost
 
 @Composable
 private fun preferences(
@@ -134,6 +136,9 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
     val channelsNote = stringResource(R.string.mobile_max_channels_note)
     val boost = stringResource(R.string.mobile_dialogue_boost)
     val boostNote = stringResource(R.string.mobile_dialogue_boost_note)
+    val bookBoostLabel = stringResource(R.string.mobile_book_volume_boost)
+    val bookBoostNote = stringResource(R.string.mobile_book_volume_boost_note)
+    val bookBoostChoices = VolumeBoost.entries.map { Choice(it, volumeBoostLabel(it)) }
     PreferencesPage(
         stringResource(R.string.mobile_audio),
         "audioSettings",
@@ -146,6 +151,8 @@ fun AudioSettingsScreen(session: ServerSession, nav: MobileNav) {
             item { ChoiceRow(channelsLabel, channels, settings.audio.maxChannels ?: 0, "maxChannels") { vm.setMaxAudioChannels(it) } }
             item { Footnote(channelsNote) }
             item { Toggle(boost, settings.dialogueBoost, "dialogueBoost", detail = boostNote) { vm.setDialogueBoost(it) } }
+            item { ChoiceRow(bookBoostLabel, bookBoostChoices, settings.bookVolumeBoost, "bookVolumeBoost") { vm.setBookVolumeBoost(it) } }
+            item { Footnote(bookBoostNote) }
         },
     )
 }

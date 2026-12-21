@@ -22,6 +22,7 @@ import watch.kivo.player.core.books.SleepState
 import watch.kivo.player.core.player.PlayerStatus
 import watch.kivo.player.core.player.PlayerEngine
 import watch.kivo.player.core.player.TrackShow
+import watch.kivo.player.core.settings.VolumeBoost
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import kotlin.test.Test
@@ -96,6 +97,9 @@ class BookViewModelsTest : CoreTest() {
         assertEquals(180_000L, awaitValue(model.state) { it.progress?.chapterIndex == 2 }.progress?.chapterStartMs)
         onMain { model.setSleep(SleepChoice.Minutes(15)) }
         assertIs<SleepState.Running>(awaitValue(model.state) { it.sleep is SleepState.Running }.sleep)
+        onMain { model.setVolumeBoost(VolumeBoost.High) }
+        assertEquals(VolumeBoost.High, awaitValue(model.state) { it.volumeBoost == VolumeBoost.High }.volumeBoost)
+        assertEquals(VolumeBoost.High, engine.boost)
         onMain { model.stop() }
         assertFalse(awaitValue(model.state) { !it.shown }.shown)
     }
@@ -106,6 +110,7 @@ private class AudioEngine : PlayerEngine, BookAudio {
     override var positionMs = 0L
     override var paused = true
     override val bandwidthBps: Long? = null
+    var boost: VolumeBoost = VolumeBoost.Off
     private var events: PlayerEngine.Events? = null
 
     override fun load(play: PlayStarted, events: PlayerEngine.Events) {
@@ -141,6 +146,10 @@ private class AudioEngine : PlayerEngine, BookAudio {
     override fun selectAudio(index: Int) = Unit
 
     override fun setSpeed(speed: Double) = Unit
+
+    override fun setVolumeBoost(boost: VolumeBoost) {
+        this.boost = boost
+    }
 
     override fun fadeOut(durationMs: Long) = Unit
 

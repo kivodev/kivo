@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Forward30
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -90,6 +91,7 @@ import watch.kivo.player.core.display.Display
 import watch.kivo.player.core.display.clock
 import watch.kivo.player.core.display.runtime
 import watch.kivo.player.core.player.failure
+import watch.kivo.player.core.settings.VolumeBoost
 
 /**
  * Now Playing, over the app: the large cover, the title and "Author · read
@@ -151,6 +153,7 @@ fun NowPlayingScreen(session: ServerSession, nav: MobileNav) {
         Spacer(Modifier.height(space(4)))
         Row(Modifier.fillMaxWidth().padding(bottom = space(4)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             SpeedButton(state.speed, model::setSpeed)
+            VolumeBoostButton(state.volumeBoost, model::setVolumeBoost)
             SleepButton(state, model)
             IconButton(onClick = { chaptersShown = true }, modifier = Modifier.testTag("chapters")) {
                 Icon(Icons.AutoMirrored.Filled.QueueMusic, stringResource(R.string.mobile_chapters))
@@ -326,6 +329,42 @@ private fun SpeedButton(speed: Double, onSpeed: (Double) -> Unit) {
 
 /** "1.25×". */
 private fun speedLabel(speed: Double): String = "%s×".format(if (speed % 1.0 == 0.0) speed.toInt().toString() else speed.toString())
+
+/** Raises quiet speech on this device: Off, Low, Medium or High, taking effect live. */
+@Composable
+private fun VolumeBoostButton(boost: VolumeBoost, onBoost: (VolumeBoost) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    val active = boost != VolumeBoost.Off
+    val tint = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+    Box {
+        TextButton(onClick = { open = true }, modifier = Modifier.testTag("volumeBoost")) {
+            Icon(Icons.AutoMirrored.Filled.VolumeUp, stringResource(R.string.mobile_volume_boost), tint = tint)
+            if (active) {
+                Spacer(Modifier.width(space(1)))
+                Text(volumeBoostLabel(boost), style = MaterialTheme.typography.labelLarge, color = tint)
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (option in VolumeBoost.entries) {
+                DropdownMenuItem(
+                    text = { Text(volumeBoostLabel(option), fontWeight = if (option == boost) FontWeight.SemiBold else null) },
+                    onClick = {
+                        open = false
+                        onBoost(option)
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun volumeBoostLabel(boost: VolumeBoost): String = when (boost) {
+    VolumeBoost.Off -> stringResource(R.string.mobile_off)
+    VolumeBoost.Low -> stringResource(R.string.mobile_volume_boost_low)
+    VolumeBoost.Medium -> stringResource(R.string.mobile_volume_boost_medium)
+    VolumeBoost.High -> stringResource(R.string.mobile_volume_boost_high)
+}
 
 /** The sleep timer: the time left beside the moon while it runs; its menu offers the last choice first, then Off and the rest. */
 @Composable
